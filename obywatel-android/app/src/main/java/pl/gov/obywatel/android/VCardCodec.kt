@@ -210,123 +210,7 @@ internal object VCardCodec {
      * Converts inline vCard PHOTO payloads to the profile's canonical Base64
      * representation. Remote PHOTO URIs are intentionally not fetched.
      */
-/**
- * Rozszerzony profil wizytówki na bazie vCard 4.0.
- * Dane kontaktowe używają standardowych właściwości RFC 6350; pozostałe
- * elementy są zachowywane w jawnych rozszerzeniach X-BCARD-*.
- */
-internal object ContactBusinessCardCodec {
-    private val fieldProperties = linkedMapOf(
-        "honorificPrefix" to "X-BCARD-HONORIFIC-PREFIX",
-        "honorificSuffix" to "X-BCARD-HONORIFIC-SUFFIX",
-        "department" to "X-BCARD-DEPARTMENT",
-        "roleDescription" to "X-BCARD-ROLE",
-        "phoneMobile" to "X-BCARD-PHONE-MOBILE",
-        "phoneWork" to "X-BCARD-PHONE-WORK",
-        "socialFacebook" to "X-BCARD-FACEBOOK",
-        "socialInstagram" to "X-BCARD-INSTAGRAM",
-        "socialLinkedin" to "X-BCARD-LINKEDIN",
-        "socialYoutube" to "X-BCARD-YOUTUBE",
-        "socialX" to "X-BCARD-SOCIAL-X",
-        "socialOther" to "X-BCARD-SOCIAL-OTHER",
-        "competencies" to "X-BCARD-COMPETENCIES",
-        "qualifications" to "X-BCARD-QUALIFICATIONS",
-        "services" to "X-BCARD-SERVICES",
-        "languages" to "X-BCARD-LANGUAGES",
-        "availability" to "X-BCARD-AVAILABILITY",
-        "contactNotes" to "X-BCARD-NOTES",
-        "logoUrl" to "X-BCARD-LOGO-URL"
-    )
-    private val propertyFields = fieldProperties.entries.associate { it.value to it.key }
 
-    fun encode(fields: Map<String, String>): String {
-        val given = fields["firstNames"].orEmpty().trim()
-        val family = fields["lastName"].orEmpty().trim()
-        val organization = fields["contactOrganization"].orEmpty().trim()
-        val displayName = listOf(fields["honorificPrefix"].orEmpty().trim(),
-            listOf(given, family).filter { it.isNotBlank() }.joinToString(" "))
-            .filter { it.isNotBlank() }.joinToString(" ").ifBlank { organization }
-        require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
-        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${VCardCodec.escape(displayName)}",
-            "N:${VCardCodec.escapeStructured(listOf(family, given, "", "", "").joinToString(";"))}")
-        if (organization.isNotBlank()) lines += "ORG:${VCardCodec.escape(organization)}"
-        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${VCardCodec.escape(it)}" }
-        fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TEL;TYPE=main,voice:${VCardCodec.escape(it)}" }
-        fields["contactEmail"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "EMAIL;TYPE=work:${VCardCodec.escape(it)}" }
-        fields["contactUrl"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "URL:${VCardCodec.escape(it)}" }
-        fields["contactAddress"].orEmpty().takeIf { it.isNotBlank() }?.let {
-            lines += "ADR;TYPE=work:${VCardCodec.escapeStructured(";;$it;;;;")}"
-        }
-        listOf("photo" to "PHOTO", "phoneMobile" to "X-BCARD-PHONE-MOBILE", "phoneWork" to "X-BCARD-PHONE-WORK")
-            .forEach { (key, property) ->
-                fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { value ->
-                    if (key == "photo") {
-                        val bytes = java.util.Base64.getDecoder().decode(value)
-                        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Zdjęcie musi mieć od 1 bajta do 5 MB." }
-                        val mime = if (bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte()) "image/png" else "image/jpeg"
-                        lines += "PHOTO:data:$mime;base64,$value"
-                    } else lines += "$property:${VCardCodec.escape(value)}"
-                }
-            }
-        fieldProperties.filterKeys { it != "phoneMobile" && it != "phoneWork" }.forEach { (key, property) ->
-            fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "$property:${VCardCodec.escape(it)}" }
-        }
-        lines += "END:VCARD"
-        return lines.joinToString("\r\n", postfix = "\r\n")
-    }
-
-    fun decode(raw: String): Map<String, String> {
-        val normalized = raw.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
-        val unfolded = mutableListOf<String>()
-        normalized.lines().filter { it.isNotEmpty() }.forEach { line ->
-            if ((line.startsWith(" ") || line.startsWith("\t")) && unfolded.isNotEmpty()) unfolded[unfolded.lastIndex] += line.drop(1)
-            else unfolded += line
-        }
-        require(unfolded.firstOrNull()?.equals("BEGIN:VCARD", true) == true &&
-            unfolded.lastOrNull()?.equals("END:VCARD", true) == true) { "Nieprawidłowa wizytówka vCard." }
-        val rawValues = linkedMapOf<String, MutableList<String>>()
-        val values = linkedMapOf<String, MutableList<String>>()
-        var version: String? = null
-        unfolded.drop(1).dropLast(1).forEach { line ->
-            val colon = line.indexOf(':')
-            require(colon > 0) { "Nieprawidłowa właściwość vCard." }
-            val left = line.substring(0, colon)
-            val key = left.substringBefore(';').substringAfterLast('.').uppercase()
-            val value = line.substring(colon + 1)
-            if (key == "VERSION") version = value
-            rawValues.getOrPut(key) { mutableListOf() }.add(value)
-            values.getOrPut(key) { mutableListOf() }.add(
-                value.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
-            )
-        }
-        require(version in setOf("2.1", "3.0", "4.0")) { "Obsługiwane wersje wizytówek: 2.1, 3.0 i 4.0." }
-        val result = linkedMapOf<String, String>()
-        val name = values["N"]?.firstOrNull().orEmpty().split(';')
-        name.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { result["firstNames"] = it }
-        name.firstOrNull()?.takeIf { it.isNotBlank() }?.let { result["lastName"] = it }
-        values["ORG"]?.firstOrNull()?.let { result["contactOrganization"] = it }
-        values["TITLE"]?.firstOrNull()?.let { result["contactTitle"] = it }
-        values["URL"]?.firstOrNull()?.let { result["contactUrl"] = it }
-        values["EMAIL"]?.firstOrNull()?.let { result["contactEmail"] = it }
-        values["ADR"]?.firstOrNull()?.split(';')?.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
-        values["TEL"]?.firstOrNull()?.let { result["contactPhone"] = it }
-        rawValues["PHOTO"]?.firstOrNull()?.let { rawPhoto ->
-            Regex("""^data:image/[A-Za-z0-9.+-]+;base64,(.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-                .find(rawPhoto)?.groupValues?.getOrNull(1)?.let { result["photo"] = it.filterNot(Char::isWhitespace) }
-        }
-        propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
-        unfolded.filter { it.substringBefore(':').substringBefore(';').equals("TEL", true) }.forEach { line ->
-            val left = line.substringBefore(':')
-            val value = line.substringAfter(':').replace("\\,", ",")
-            if (left.contains("CELL", true) || left.contains("MOBILE", true)) result.putIfAbsent("phoneMobile", value)
-            if (left.contains("WORK", true)) result.putIfAbsent("phoneWork", value)
-        }
-        require(result.isNotEmpty()) { "Plik nie zawiera danych wizytówki." }
-        return result
-    }
-}
-
-    }
 
     private fun normalizePhotoProperty(rawValue: String, parameters: List<String>): String? {
         val value = rawValue.trim()
@@ -528,5 +412,121 @@ internal object ContactBusinessCardCodec {
             if (char == ':' && !quoted) return index
         }
         return -1
+    }
+}
+
+/**
+ * Rozszerzony profil wizytówki na bazie vCard 4.0.
+ * Dane kontaktowe używają standardowych właściwości RFC 6350; pozostałe
+ * elementy są zachowywane w jawnych rozszerzeniach X-BCARD-*.
+ */
+internal object ContactBusinessCardCodec {
+    private val fieldProperties = linkedMapOf(
+        "honorificPrefix" to "X-BCARD-HONORIFIC-PREFIX",
+        "honorificSuffix" to "X-BCARD-HONORIFIC-SUFFIX",
+        "department" to "X-BCARD-DEPARTMENT",
+        "roleDescription" to "X-BCARD-ROLE",
+        "phoneMobile" to "X-BCARD-PHONE-MOBILE",
+        "phoneWork" to "X-BCARD-PHONE-WORK",
+        "socialFacebook" to "X-BCARD-FACEBOOK",
+        "socialInstagram" to "X-BCARD-INSTAGRAM",
+        "socialLinkedin" to "X-BCARD-LINKEDIN",
+        "socialYoutube" to "X-BCARD-YOUTUBE",
+        "socialX" to "X-BCARD-SOCIAL-X",
+        "socialOther" to "X-BCARD-SOCIAL-OTHER",
+        "competencies" to "X-BCARD-COMPETENCIES",
+        "qualifications" to "X-BCARD-QUALIFICATIONS",
+        "services" to "X-BCARD-SERVICES",
+        "languages" to "X-BCARD-LANGUAGES",
+        "availability" to "X-BCARD-AVAILABILITY",
+        "contactNotes" to "X-BCARD-NOTES",
+        "logoUrl" to "X-BCARD-LOGO-URL"
+    )
+    private val propertyFields = fieldProperties.entries.associate { it.value to it.key }
+
+    fun encode(fields: Map<String, String>): String {
+        val given = fields["firstNames"].orEmpty().trim()
+        val family = fields["lastName"].orEmpty().trim()
+        val organization = fields["contactOrganization"].orEmpty().trim()
+        val displayName = listOf(fields["honorificPrefix"].orEmpty().trim(),
+            listOf(given, family).filter { it.isNotBlank() }.joinToString(" "))
+            .filter { it.isNotBlank() }.joinToString(" ").ifBlank { organization }
+        require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
+        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${VCardCodec.escape(displayName)}",
+            "N:${VCardCodec.escapeStructured(listOf(family, given, "", "", "").joinToString(";"))}")
+        if (organization.isNotBlank()) lines += "ORG:${VCardCodec.escape(organization)}"
+        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${VCardCodec.escape(it)}" }
+        fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TEL;TYPE=main,voice:${VCardCodec.escape(it)}" }
+        fields["contactEmail"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "EMAIL;TYPE=work:${VCardCodec.escape(it)}" }
+        fields["contactUrl"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "URL:${VCardCodec.escape(it)}" }
+        fields["contactAddress"].orEmpty().takeIf { it.isNotBlank() }?.let {
+            lines += "ADR;TYPE=work:${VCardCodec.escapeStructured(";;$it;;;;")}"
+        }
+        listOf("photo" to "PHOTO", "phoneMobile" to "X-BCARD-PHONE-MOBILE", "phoneWork" to "X-BCARD-PHONE-WORK")
+            .forEach { (key, property) ->
+                fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { value ->
+                    if (key == "photo") {
+                        val bytes = java.util.Base64.getDecoder().decode(value)
+                        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Zdjęcie musi mieć od 1 bajta do 5 MB." }
+                        val mime = if (bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte()) "image/png" else "image/jpeg"
+                        lines += "PHOTO:data:$mime;base64,$value"
+                    } else lines += "$property:${VCardCodec.escape(value)}"
+                }
+            }
+        fieldProperties.filterKeys { it != "phoneMobile" && it != "phoneWork" }.forEach { (key, property) ->
+            fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "$property:${VCardCodec.escape(it)}" }
+        }
+        lines += "END:VCARD"
+        return lines.joinToString("\r\n", postfix = "\r\n")
+    }
+
+    fun decode(raw: String): Map<String, String> {
+        val normalized = raw.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
+        val unfolded = mutableListOf<String>()
+        normalized.lines().filter { it.isNotEmpty() }.forEach { line ->
+            if ((line.startsWith(" ") || line.startsWith("\t")) && unfolded.isNotEmpty()) unfolded[unfolded.lastIndex] += line.drop(1)
+            else unfolded += line
+        }
+        require(unfolded.firstOrNull()?.equals("BEGIN:VCARD", true) == true &&
+            unfolded.lastOrNull()?.equals("END:VCARD", true) == true) { "Nieprawidłowa wizytówka vCard." }
+        val rawValues = linkedMapOf<String, MutableList<String>>()
+        val values = linkedMapOf<String, MutableList<String>>()
+        var version: String? = null
+        unfolded.drop(1).dropLast(1).forEach { line ->
+            val colon = line.indexOf(':')
+            require(colon > 0) { "Nieprawidłowa właściwość vCard." }
+            val left = line.substring(0, colon)
+            val key = left.substringBefore(';').substringAfterLast('.').uppercase()
+            val value = line.substring(colon + 1)
+            if (key == "VERSION") version = value
+            rawValues.getOrPut(key) { mutableListOf() }.add(value)
+            values.getOrPut(key) { mutableListOf() }.add(
+                value.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+            )
+        }
+        require(version in setOf("2.1", "3.0", "4.0")) { "Obsługiwane wersje wizytówek: 2.1, 3.0 i 4.0." }
+        val result = linkedMapOf<String, String>()
+        val name = values["N"]?.firstOrNull().orEmpty().split(';')
+        name.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { result["firstNames"] = it }
+        name.firstOrNull()?.takeIf { it.isNotBlank() }?.let { result["lastName"] = it }
+        values["ORG"]?.firstOrNull()?.let { result["contactOrganization"] = it }
+        values["TITLE"]?.firstOrNull()?.let { result["contactTitle"] = it }
+        values["URL"]?.firstOrNull()?.let { result["contactUrl"] = it }
+        values["EMAIL"]?.firstOrNull()?.let { result["contactEmail"] = it }
+        values["ADR"]?.firstOrNull()?.split(';')?.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
+        values["TEL"]?.firstOrNull()?.let { result["contactPhone"] = it }
+        rawValues["PHOTO"]?.firstOrNull()?.let { rawPhoto ->
+            Regex("""^data:image/[A-Za-z0-9.+-]+;base64,(.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .find(rawPhoto)?.groupValues?.getOrNull(1)?.let { result["photo"] = it.filterNot(Char::isWhitespace) }
+        }
+        propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
+        unfolded.filter { it.substringBefore(':').substringBefore(';').equals("TEL", true) }.forEach { line ->
+            val left = line.substringBefore(':')
+            val value = line.substringAfter(':').replace("\\,", ",")
+            if (left.contains("CELL", true) || left.contains("MOBILE", true)) result.putIfAbsent("phoneMobile", value)
+            if (left.contains("WORK", true)) result.putIfAbsent("phoneWork", value)
+        }
+        require(result.isNotEmpty()) { "Plik nie zawiera danych wizytówki." }
+        return result
     }
 }
