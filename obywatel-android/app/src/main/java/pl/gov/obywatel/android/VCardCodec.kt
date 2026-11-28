@@ -507,7 +507,7 @@ internal object ContactBusinessCardCodec {
             }
             folded += current.toString()
         }
-        return folded.joinToString("\\r\\n", postfix = "\\r\\n")
+        return folded.joinToString("\r\n", postfix = "\r\n")
     }
 
     fun encode(fields: Map<String, String>): String {
@@ -549,7 +549,7 @@ internal object ContactBusinessCardCodec {
             lines += "LOGO:data:$logoMime;base64,$encodedLogo"
         }
         lines += "END:VCARD"
-        return lines.joinToString("\r\n", postfix = "\r\n")
+        return foldVCardLines(lines)
     }
 
     fun decode(raw: String): Map<String, String> {
@@ -572,28 +572,26 @@ internal object ContactBusinessCardCodec {
             val value = line.substring(colon + 1)
             if (key == "VERSION") version = value
             rawValues.getOrPut(key) { mutableListOf() }.add(value)
-            values.getOrPut(key) { mutableListOf() }.add(
-                value.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
-            )
+            values.getOrPut(key) { mutableListOf() }.add(unescapeValue(value))
         }
         require(version in setOf("2.1", "3.0", "4.0")) { "Obsługiwane wersje wizytówek: 2.1, 3.0 i 4.0." }
         val result = linkedMapOf<String, String>()
         val name = rawValues["N"]?.firstOrNull()?.let(::splitStructuredValue).orEmpty()
         name.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { result["firstNames"] = it }
         name.firstOrNull()?.takeIf { it.isNotBlank() }?.let { result["lastName"] = it }
-        values["ORG"]?.firstOrNull()?.let { result["contactOrganization"] = unescapeValue(it) }
-        values["TITLE"]?.firstOrNull()?.let { result["contactTitle"] = unescapeValue(it) }
-        values["URL"]?.firstOrNull()?.let { result["contactUrl"] = unescapeValue(it) }
-        values["EMAIL"]?.firstOrNull()?.let { result["contactEmail"] = unescapeValue(it) }
+        values["ORG"]?.firstOrNull()?.let { result["contactOrganization"] = it }
+        values["TITLE"]?.firstOrNull()?.let { result["contactTitle"] = it }
+        values["URL"]?.firstOrNull()?.let { result["contactUrl"] = it }
+        values["EMAIL"]?.firstOrNull()?.let { result["contactEmail"] = it }
         rawValues["ADR"]?.firstOrNull()?.let(::splitStructuredValue)?.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
-        values["TEL"]?.firstOrNull()?.let { result["contactPhone"] = unescapeValue(it) }
+        values["TEL"]?.firstOrNull()?.let { result["contactPhone"] = it }
         fun imageData(property: String): String? = rawValues[property]?.firstOrNull()?.let { rawImage ->
             Regex("""^data:image/[A-Za-z0-9.+-]+;base64,(.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .find(rawImage)?.groupValues?.getOrNull(1)?.filterNot(Char::isWhitespace)
         }
         imageData("PHOTO")?.let { result["photo"] = it }
         imageData("LOGO")?.let { result["companyLogo"] = it }
-        propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = unescapeValue(it) } }
+        propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
         unfolded.filter { it.substringBefore(':').substringBefore(';').equals("TEL", true) }.forEach { line ->
             val left = line.substringBefore(':')
             val value = line.substringAfter(':').replace("\\,", ",")
