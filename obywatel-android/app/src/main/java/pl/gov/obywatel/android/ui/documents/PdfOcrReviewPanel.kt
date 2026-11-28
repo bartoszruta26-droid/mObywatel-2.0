@@ -48,6 +48,8 @@ import pl.gov.obywatel.android.documentprocessing.EditableDocxExporter
 import pl.gov.obywatel.android.documentprocessing.DocxExportMode
 import pl.gov.obywatel.android.documentprocessing.ImageDocumentBlock
 import pl.gov.obywatel.android.documentprocessing.TextDocumentBlock
+import pl.gov.obywatel.android.documentprocessing.TableDocumentBlock
+import pl.gov.obywatel.android.documentprocessing.OcrTableReconstructor
 import pl.gov.obywatel.android.documentprocessing.FallbackTextRecognizerEngine
 import pl.gov.obywatel.android.documentprocessing.ImportedPdfDocumentProcessor
 import pl.gov.obywatel.android.documentprocessing.MlKitTextRecognizerEngine
@@ -170,12 +172,33 @@ internal fun PdfOcrReviewPanel(
                             val hasNativeText = page.blocks.any { it is TextDocumentBlock }
                             val ocrText = ocrByPage[page.number]?.result?.ocr?.text?.trim().orEmpty()
                             if (!hasNativeText && ocrText.isNotEmpty()) {
-                                page.copy(blocks = page.blocks + TextDocumentBlock(
+                                val ocrResult = ocrByPage[page.number]?.result?.ocr
+                                val lines = ocrResult?.blocks.orEmpty().flatMap { it.lines }
+                                val table = OcrTableReconstructor.detect(lines)
+                                val remainingText = if (table == null) ocrText else {
+                                    lines.filterNot { it in table.sourceLines }.joinToString("\\n") { it.text }
+                                        .ifBlank { "" }
+                                }
+                                val additions = mutableListOf<pl.gov.obywatel.android.documentprocessing.DocumentBlock>()
+                                if (table != null) additions += TableDocumentBlock(
+                                    id = "ocr-table-${page.number}",
+                                    rows = table.rows,
+                                    readingOrder = 0,
+                                    provenance = BlockProvenance(BlockOrigin.OCR, provider = "geometric-table-reconstruction")
+                                )
+                                if (remainingText.isNotBlank()) additions += TextDocumentBlock(
+                                    id = "ocr-page-${page.number}",
+                                    text = remainingText,
+                                    readingOrder = additions.size,
+                                    provenance = BlockProvenance(BlockOrigin.OCR, provider = "PP-OCRv6/ML Kit")
+                                )
+                                if (additions.isEmpty()) additions += TextDocumentBlock(
                                     id = "ocr-page-${page.number}",
                                     text = ocrText,
-                                    readingOrder = (page.blocks.maxOfOrNull { it.readingOrder } ?: -1) + 1,
+                                    readingOrder = 0,
                                     provenance = BlockProvenance(BlockOrigin.OCR, provider = "PP-OCRv6/ML Kit")
-                                ))
+                                )
+                                page.copy(blocks = page.blocks + additions)
                             } else page
                         })
                         editableDocument = extracted
