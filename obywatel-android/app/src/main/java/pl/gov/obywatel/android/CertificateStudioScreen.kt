@@ -243,8 +243,12 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 ?: error("Nie można odczytać pliku zasobu.")
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                 ?: error("Nie można zapisać wybranego pliku.")
+            ActivityHistoryStore.record(context, "Import i eksport", "Wyeksportowano zasób graficzny")
             status = "Wyeksportowano: ${asset.label}"
-        }.onFailure { status = "Eksport nie powiódł się: ${it.message ?: "błąd"}" }
+        }.onFailure {
+            ActivityHistoryStore.record(context, "Import i eksport", "Eksport zasobu graficznego", outcome = "Błąd")
+            status = "Eksport nie powiódł się: ${it.message ?: "błąd"}"
+        }
         exportAsset = null
     }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -259,8 +263,12 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 rights = "Wygenerowany lokalnie dokument PDF; zatwierdzenie i podpis należą do wystawcy.",
                 mimeType = "application/pdf")
             assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+            ActivityHistoryStore.record(context, "Dokumenty", "Wygenerowano certyfikat PDF")
         }.onSuccess { status = "Wygenerowano PDF i zapisano kopię w bibliotece." }
-            .onFailure { status = "Nie udało się wygenerować PDF: ${it.message ?: "błąd"}" }
+            .onFailure {
+                ActivityHistoryStore.record(context, "Dokumenty", "Generowanie certyfikatu PDF", outcome = "Błąd")
+                status = "Nie udało się wygenerować PDF: ${it.message ?: "błąd"}"
+            }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
