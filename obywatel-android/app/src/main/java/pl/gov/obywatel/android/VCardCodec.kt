@@ -476,6 +476,12 @@ internal object ContactBusinessCardCodec {
         fieldProperties.filterKeys { it != "phoneMobile" && it != "phoneWork" }.forEach { (key, property) ->
             fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "$property:${VCardCodec.escape(it)}" }
         }
+        fields["companyLogo"].orEmpty().takeIf { it.isNotBlank() }?.let { encodedLogo ->
+            val logoBytes = java.util.Base64.getDecoder().decode(encodedLogo)
+            require(logoBytes.isNotEmpty() && logoBytes.size <= 2 * 1024 * 1024) { "Logo musi mieć od 1 bajta do 2 MB." }
+            val logoMime = if (logoBytes.size >= 8 && logoBytes[0] == 0x89.toByte() && logoBytes[1] == 0x50.toByte()) "image/png" else "image/jpeg"
+            lines += "LOGO:data:$logoMime;base64,$encodedLogo"
+        }
         lines += "END:VCARD"
         return lines.joinToString("\r\n", postfix = "\r\n")
     }
@@ -515,10 +521,12 @@ internal object ContactBusinessCardCodec {
         values["EMAIL"]?.firstOrNull()?.let { result["contactEmail"] = it }
         values["ADR"]?.firstOrNull()?.split(';')?.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
         values["TEL"]?.firstOrNull()?.let { result["contactPhone"] = it }
-        rawValues["PHOTO"]?.firstOrNull()?.let { rawPhoto ->
+        fun imageData(property: String): String? = rawValues[property]?.firstOrNull()?.let { rawImage ->
             Regex("""^data:image/[A-Za-z0-9.+-]+;base64,(.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-                .find(rawPhoto)?.groupValues?.getOrNull(1)?.let { result["photo"] = it.filterNot(Char::isWhitespace) }
+                .find(rawImage)?.groupValues?.getOrNull(1)?.filterNot(Char::isWhitespace)
         }
+        imageData("PHOTO")?.let { result["photo"] = it }
+        imageData("LOGO")?.let { result["companyLogo"] = it }
         propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
         unfolded.filter { it.substringBefore(':').substringBefore(';').equals("TEL", true) }.forEach { line ->
             val left = line.substringBefore(':')
