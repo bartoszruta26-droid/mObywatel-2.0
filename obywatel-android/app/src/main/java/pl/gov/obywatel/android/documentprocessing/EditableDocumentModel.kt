@@ -115,18 +115,22 @@ data class DocumentImageAsset(
     val id: String,
     val fileName: String,
     val contentType: String,
-    val bytes: ByteArray
+    val bytes: ByteArray,
+    val pixelWidth: Int = 1,
+    val pixelHeight: Int = 1
 ) {
     init {
         require(id.isNotBlank() && fileName.isNotBlank() && bytes.isNotEmpty())
         require(contentType in setOf("image/png", "image/jpeg", "image/gif"))
+        require(pixelWidth > 0 && pixelHeight > 0)
     }
 
     override fun equals(other: Any?): Boolean =
         other is DocumentImageAsset && id == other.id && fileName == other.fileName &&
-            contentType == other.contentType && bytes.contentEquals(other.bytes)
+            contentType == other.contentType && pixelWidth == other.pixelWidth &&
+            pixelHeight == other.pixelHeight && bytes.contentEquals(other.bytes)
 
-    override fun hashCode(): Int = 31 * id.hashCode() + bytes.contentHashCode()
+    override fun hashCode(): Int = 31 * (31 * id.hashCode() + pixelWidth) + 31 * pixelHeight + bytes.contentHashCode()
 }
 
 /** Operacje edytora są czystymi transformacjami modelu; UI nie modyfikuje źródła PDF. */
