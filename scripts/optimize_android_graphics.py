@@ -69,12 +69,17 @@ def webp_candidate(source: Path) -> Path | None:
     target = source.with_suffix(".webp")
     if target.exists():
         try:
+            with Image.open(source) as original:
+                expected_size = ImageOps.exif_transpose(original).size
             with Image.open(target) as existing:
                 existing.verify()
-            if is_animated(target):
+            with Image.open(target) as existing:
+                matches_source_dimensions = existing.size == expected_size
+            if is_animated(target) or not matches_source_dimensions:
                 target.unlink(missing_ok=True)
             elif target.stat().st_size <= source.stat().st_size * 0.98:
-                # Preserve the original source in GitHub; WebP is an additional optimized copy.
+                # Reuse only a decodable WebP with the source's oriented dimensions.
+                # A stale same-name thumbnail must never replace a full-resolution asset.
                 return target
         except Exception:
             target.unlink(missing_ok=True)
