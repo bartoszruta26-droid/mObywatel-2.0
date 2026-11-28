@@ -18,6 +18,8 @@
 >
 > Jest to implementacja weryfikacyjna, nie zatwierdzona jeszcze wersja produkcyjna. CI kompilacji i testy urządzeniowe muszą potwierdzić zgodność modeli RapidOCR z Androidowym pipeline PaddleOCR, inicjalizację OpenCV/ONNX Runtime, jakość języka polskiego i zachowanie pamięci. Plik konfiguracji rozpoznawania jest pobierany z przypiętej rewizji modelu PaddlePaddle i walidowany strukturalnie; w odróżnieniu od wag ONNX nie ma w tym etapie osobnej przypiętej sumy SHA-256.
 >
+> **Walidacja CI — korekty:** w pierwszym przebiegu kompilacja aplikacji zatrzymała się na HTTP 429 z Maven Central; dodano zapasowy mirror Google-hosted Maven Central. Następny przebieg ujawnił błąd inferencji typu w teście jednostkowym adaptera fallback (samoodwołująca się właściwość `source`); poprawiono jawny typ i nazwę deskryptora. Należy ponownie uruchomić pełny zestaw na najnowszym SHA przed uznaniem kompilacji za zieloną.
+>
 > **Zakres nadal nieukończony:** model pośredni całego dokumentu, wykrywanie i odtwarzanie tabel, wyodrębnianie oryginalnych grafik PDF oraz generator DOCX z osadzonymi obrazami. Nie należy utożsamiać dodania lepszego OCR z ukończeniem konwertera PDF→DOCX.
 
 ---
