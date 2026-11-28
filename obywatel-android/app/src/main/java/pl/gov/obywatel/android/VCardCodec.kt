@@ -517,13 +517,13 @@ internal object ContactBusinessCardCodec {
         require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
         val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}",
             "N:${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}")
-        if (organization.isNotBlank()) lines += "ORG:${VCardCodec.escape(organization)}"
-        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${VCardCodec.escape(it)}" }
-        fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TEL;TYPE=main,voice:${VCardCodec.escape(it)}" }
-        fields["contactEmail"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "EMAIL;TYPE=work:${VCardCodec.escape(it)}" }
-        fields["contactUrl"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "URL:${VCardCodec.escape(it)}" }
+        if (organization.isNotBlank()) lines += "ORG:${escapeValue(organization)}"
+        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${escapeValue(it)}" }
+        fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TEL;TYPE=main,voice:${escapeValue(it)}" }
+        fields["contactEmail"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "EMAIL;TYPE=work:${escapeValue(it)}" }
+        fields["contactUrl"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "URL:${escapeValue(it)}" }
         fields["contactAddress"].orEmpty().takeIf { it.isNotBlank() }?.let {
-            lines += "ADR;TYPE=work:${VCardCodec.escapeStructured(";;$it;;;;")}"
+            lines += "ADR;TYPE=work:${listOf("", "", it, "", "", "", "").joinToString(";") { escapeValue(it) }}"
         }
         listOf("photo" to "PHOTO", "phoneMobile" to "X-BCARD-PHONE-MOBILE", "phoneWork" to "X-BCARD-PHONE-WORK")
             .forEach { (key, property) ->
@@ -533,11 +533,11 @@ internal object ContactBusinessCardCodec {
                         require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Zdjęcie musi mieć od 1 bajta do 5 MB." }
                         val mime = if (bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte()) "image/png" else "image/jpeg"
                         lines += "PHOTO:data:$mime;base64,$value"
-                    } else lines += "$property:${VCardCodec.escape(value)}"
+                    } else lines += "$property:${escapeValue(value)}"
                 }
             }
         fieldProperties.filterKeys { it != "phoneMobile" && it != "phoneWork" }.forEach { (key, property) ->
-            fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "$property:${VCardCodec.escape(it)}" }
+            fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "$property:${escapeValue(it)}" }
         }
         fields["companyLogo"].orEmpty().takeIf { it.isNotBlank() }?.let { encodedLogo ->
             val logoBytes = java.util.Base64.getDecoder().decode(encodedLogo)
