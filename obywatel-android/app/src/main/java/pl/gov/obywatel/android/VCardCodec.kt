@@ -368,7 +368,10 @@ internal object VCardCodec {
         while (i < value.length) {
             if (value[i] == '\\' && i + 1 < value.length) {
                 i++
+                out.append(when (value[i]) {
                     'n', 'N' -> '\n'
+                    else -> value[i]
+                })
             } else out.append(value[i])
             i++
         }
@@ -476,7 +479,7 @@ internal object ContactBusinessCardCodec {
         value.forEach { character ->
             when {
                 escaped -> { part.append('\\').append(character); escaped = false }
-                character == '\\\\' -> escaped = true
+                character == '\\' -> escaped = true
                 character == ';' -> { result += unescapeValue(part.toString()); part.setLength(0) }
                 else -> part.append(character)
             }
