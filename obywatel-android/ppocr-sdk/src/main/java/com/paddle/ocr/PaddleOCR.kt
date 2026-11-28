@@ -16,6 +16,7 @@ package com.paddle.ocr
 
 import android.content.Context
 import android.graphics.Bitmap
+import java.io.File
 import com.paddle.ocr.engine.OCREngine
 import com.paddle.ocr.engine.OCREngineResult
 import com.paddle.ocr.model.OCRRunResult
@@ -47,6 +48,25 @@ class PaddleOCR private constructor(
             val appContext = context.applicationContext
             return withContext(Dispatchers.IO) {
                 val engine = OCREngine(appContext, config, engineConfig)
+                PaddleOCR(engine)
+            }
+        }
+
+        suspend fun createFromFiles(
+            context: Context,
+            config: PaddleOCRConfig,
+            engineConfig: EngineConfig = EngineConfig(),
+            detModelFile: File,
+            recModelFile: File,
+            recConfigFile: File,
+        ): PaddleOCR {
+            require(detModelFile.isFile && detModelFile.canRead()) { "Model detekcji OCR nie jest dostępny." }
+            require(recModelFile.isFile && recModelFile.canRead()) { "Model rozpoznawania OCR nie jest dostępny." }
+            require(recConfigFile.isFile && recConfigFile.canRead()) { "Konfiguracja modelu OCR nie jest dostępna." }
+            val appContext = context.applicationContext
+            return withContext(Dispatchers.IO) {
+                val engine = OCREngine(appContext, config, engineConfig,
+                    detModelFile = detModelFile, recModelFile = recModelFile, recConfigFile = recConfigFile)
                 PaddleOCR(engine)
             }
         }
