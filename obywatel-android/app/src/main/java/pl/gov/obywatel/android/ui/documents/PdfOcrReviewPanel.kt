@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.gov.obywatel.android.ActivityHistoryStore
 import pl.gov.obywatel.android.documentprocessing.ImportedPdfDocumentProcessor
 import pl.gov.obywatel.android.documentprocessing.PdfPageProcessingResult
 
@@ -128,9 +129,15 @@ internal fun PdfOcrReviewPanel(
                                         }
                                         }
                                     }
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznano stronę dokumentu PDF",
+                                        details = "Strona: ${currentPage + 1}")
                                 } catch (cancelled: CancellationException) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie PDF",
+                                        outcome = "Anulowano")
                                     throw cancelled
                                 } catch (failure: Exception) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie strony PDF",
+                                        outcome = "Błąd")
                                     error = failure.message ?: "Nie udało się rozpoznać PDF."
                                 } finally {
                                     isProcessing = false
@@ -162,9 +169,15 @@ internal fun PdfOcrReviewPanel(
                                         }
                                         }
                                     }
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznano dokument PDF",
+                                        details = "Liczba stron: $pageCount")
                                 } catch (cancelled: CancellationException) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie dokumentu PDF",
+                                        outcome = "Anulowano")
                                     throw cancelled
                                 } catch (failure: Exception) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie dokumentu PDF",
+                                        outcome = "Błąd")
                                     error = failure.message ?: "Nie udało się rozpoznać PDF."
                                 } finally {
                                     isProcessing = false
