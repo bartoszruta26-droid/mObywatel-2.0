@@ -182,7 +182,6 @@ internal fun PdfOcrReviewPanel(
                             total = 1
                             isProcessing = true
                             val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
-                            val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
                             processingJob = scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
@@ -225,6 +224,7 @@ internal fun PdfOcrReviewPanel(
                             completed = 0
                             total = pageCount
                             isProcessing = true
+                            val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
                             processingJob = scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
