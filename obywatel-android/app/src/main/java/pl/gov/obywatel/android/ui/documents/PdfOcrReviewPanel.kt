@@ -90,14 +90,14 @@ internal fun PdfOcrReviewPanel(
                         enabled = !isProcessing && !installingModels,
                         onClick = {
                             installingModels = true
-                            modelStatus = "Pobieranie modeli PP-OCRv6…"
+                            modelStatus = "Pobieranie wielojęzycznych modeli PP-OCRv6 (język polski)…"
                             scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
                                         PaddleOcrModelInstaller(context).install()
                                     }
                                     enhancedModelsInstalled = true
-                                    modelStatus = "Model PP-OCRv6 zainstalowany. Możesz używać OCR rozszerzonego również bez dostępu do sieci."
+                                    modelStatus = "Model wielojęzyczny PP-OCRv6 (w tym język polski) zainstalowany. Możesz używać OCR rozszerzonego również bez dostępu do sieci."
                                 } catch (failure: Exception) {
                                     modelStatus = failure.message ?: "Nie udało się zainstalować modelu PP-OCRv6."
                                 } finally {
@@ -108,9 +108,9 @@ internal fun PdfOcrReviewPanel(
                     ) {
                         Text(
                             when {
-                                installingModels -> "Pobieranie modelu PP-OCRv6…"
+                                installingModels -> "Pobieranie modelu PP-OCRv6 (język polski)…"
                                 enhancedModelsInstalled -> "Sprawdź / uzupełnij model PP-OCRv6"
-                                else -> "Pobierz model PP-OCRv6 (około 32 MB)"
+                                else -> "Pobierz model PP-OCRv6 (w tym polski; około 32 MB)"
                             }
                         )
                     }
@@ -121,7 +121,7 @@ internal fun PdfOcrReviewPanel(
                         ) {
                             Text(
                                 if (enhancedOcrEnabled) "Wyłącz PP-OCRv6 — używaj ML Kit"
-                                else "Włącz PP-OCRv6 z kontrolą ML Kit"
+                                else "Włącz polski OCR PP-OCRv6 z kontrolą ML Kit"
                             )
                         }
                     }
