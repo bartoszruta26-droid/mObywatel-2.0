@@ -645,6 +645,7 @@ private const val DOCUMENT_DISPLAY_PREFS = "document_display_preferences"
 private const val DOCUMENT_DISPLAY_KEY_PREFIX = "placement_"
 internal val documentDisplayOptions = (listOf(
     Triple("profile", "Dane osobowe profilu", R.drawable.lib_ic_account),
+    Triple("contact_business_card", "Wizytówka kontaktowa z kodem QR", R.drawable.lib_ic_account),
     Triple("identity", "Dowód tożsamości", R.drawable.documents_identity_card),
     Triple("passport", "Dane paszportowe", R.drawable.documents_passport),
     Triple("registry", "Odpis z rejestru podmiotów", R.drawable.court_registry_icon),
@@ -771,6 +772,7 @@ internal val documentDisplayOptions = (listOf(
 
 internal fun documentVisibilityGroup(id: String): String = when {
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
+    id == "contact_business_card" -> "Służba zawodowa"
     id == "fund_purpose_disposition" -> "Służba państwowa"
     id == "financial_service" || DonationLedgerCatalog.find(id) != null -> "Służba finansowa"
     id == "payment_account_foundation" -> "Służba fundacyjna"
