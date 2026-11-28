@@ -176,7 +176,7 @@ internal fun PdfOcrReviewPanel(
                                 val lines = ocrResult?.blocks.orEmpty().flatMap { it.lines }
                                 val table = OcrTableReconstructor.detect(lines)
                                 val remainingText = if (table == null) ocrText else {
-                                    lines.filterNot { it in table.sourceLines }.joinToString("\\n") { it.text }
+                                    lines.filterNot { it in table.sourceLines }.joinToString("\n") { it.text }
                                         .ifBlank { "" }
                                 }
                                 val additions = mutableListOf<pl.gov.obywatel.android.documentprocessing.DocumentBlock>()
