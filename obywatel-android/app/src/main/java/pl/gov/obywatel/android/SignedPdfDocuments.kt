@@ -288,24 +288,42 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
     var deleteTarget by remember { mutableStateOf<SignedPdfRecord?>(null) }
 
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching { SignedPdfStore.importPdf(context, uri) }
-            .onSuccess {
-                records = SignedPdfStore.list(context)
-                pendingRecord = it
-                showSignatureChoice = true
-                ActivityHistoryStore.record(context, "Dokumenty", "Zaimportowano dokument PDF", it.name)
-            }
-            .onFailure { status = "Import PDF nie powiódł się: ${it.message ?: "błąd odczytu"}" }
+        if (uri != null) {
+            val startedAt = System.nanoTime()
+            runCatching { SignedPdfStore.importPdf(context, uri) }
+                .onSuccess {
+                    records = SignedPdfStore.list(context)
+                    pendingRecord = it
+                    showSignatureChoice = true
+                    ActivityHistoryStore.record(context, "Dokumenty", "Zaimportowano dokument PDF")
+                    ActivityDiagnostics.record(context, "signed-pdf", "Import dokumentu PDF", "Powodzenie",
+                        (System.nanoTime() - startedAt) / 1_000_000)
+                }
+                .onFailure {
+                    status = "Import PDF nie powiódł się: ${it.message ?: "błąd odczytu"}"
+                    ActivityDiagnostics.record(context, "signed-pdf", "Import dokumentu PDF", "Błąd",
+                        (System.nanoTime() - startedAt) / 1_000_000, it)
+                }
+        }
     }
     val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val id = pendingId
-        if (uri != null && id != null) runCatching { SignedPdfStore.attachSignature(context, id, uri) }
-            .onSuccess {
-                status = "Dołączono plik podpisu: $it"
-                records = SignedPdfStore.list(context)
-                ActivityHistoryStore.record(context, "Dokumenty", "Dołączono plik podpisu do PDF", it)
-            }
-            .onFailure { status = "Nie udało się dołączyć podpisu: ${it.message ?: "błąd odczytu"}" }
+        if (uri != null && id != null) {
+            val startedAt = System.nanoTime()
+            runCatching { SignedPdfStore.attachSignature(context, id, uri) }
+                .onSuccess {
+                    status = "Dołączono plik podpisu: $it"
+                    records = SignedPdfStore.list(context)
+                    ActivityHistoryStore.record(context, "Dokumenty", "Dołączono plik podpisu do PDF")
+                    ActivityDiagnostics.record(context, "signed-pdf", "Dołączenie pliku podpisu", "Powodzenie",
+                        (System.nanoTime() - startedAt) / 1_000_000)
+                }
+                .onFailure {
+                    status = "Nie udało się dołączyć podpisu: ${it.message ?: "błąd odczytu"}"
+                    ActivityDiagnostics.record(context, "signed-pdf", "Dołączenie pliku podpisu", "Błąd",
+                        (System.nanoTime() - startedAt) / 1_000_000, it)
+                }
+        }
         pendingId = null
     }
 
@@ -409,11 +427,21 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
         text = { Text("Usunięty zostanie PDF oraz dołączony plik podpisu z lokalnego archiwum.") },
         confirmButton = { Button(onClick = {
             val target = deleteTarget ?: return@Button
-            ActivityHistoryStore.record(context, "Dokumenty", "Usunięto dokument PDF", target.name)
-            SignedPdfStore.delete(context, target.id)
-            records = SignedPdfStore.list(context)
-            deleteTarget = null
-            showDelete = false
+            val startedAt = System.nanoTime()
+            runCatching { SignedPdfStore.delete(context, target.id) }
+                .onSuccess {
+                    ActivityHistoryStore.record(context, "Dokumenty", "Usunięto dokument PDF")
+                    ActivityDiagnostics.record(context, "signed-pdf", "Usunięcie dokumentu PDF", "Powodzenie",
+                        (System.nanoTime() - startedAt) / 1_000_000)
+                    records = SignedPdfStore.list(context)
+                    deleteTarget = null
+                    showDelete = false
+                }
+                .onFailure {
+                    status = "Nie udało się usunąć dokumentu PDF."
+                    ActivityDiagnostics.record(context, "signed-pdf", "Usunięcie dokumentu PDF", "Błąd",
+                        (System.nanoTime() - startedAt) / 1_000_000, it)
+                }
         }) { Text("Usuń") } },
         dismissButton = { TextButton(onClick = { showDelete = false; deleteTarget = null }) { Text("Anuluj") } }
     )

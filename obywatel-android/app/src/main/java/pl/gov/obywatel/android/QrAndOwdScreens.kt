@@ -642,6 +642,7 @@ private fun SaveQrImageButton(bitmap: Bitmap, fileName: String) {
         } else if (image == null) {
             saveMessage = "Brak obrazu do zapisania. Wygeneruj kod ponownie."
         } else {
+            val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
             runCatching {
                 val output = context.contentResolver.openOutputStream(uri, "wt")
                     ?: error("Android nie udostępnił strumienia zapisu.")
@@ -654,9 +655,19 @@ private fun SaveQrImageButton(bitmap: Bitmap, fileName: String) {
                 require(saved.width == image.width && saved.height == image.height) {
                     "Weryfikacja zapisu PNG nie powiodła się."
                 }
+                ActivityHistoryStore.record(context, "Import i eksport", "Wyeksportowano grafikę kodu QR",
+                    details = "PNG: ${saved.width} × ${saved.height} px")
+                ActivityDiagnostics.record(context, "qr.export", "Eksport grafiki QR", "Powodzenie",
+                    android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
                 "Zapisano grafikę QR jako PNG (${saved.width} × ${saved.height} px)."
             }.onSuccess { saveMessage = it }
-                .onFailure { saveMessage = "Błąd zapisu grafiki: ${it.message ?: "nieznany błąd"}" }
+                .onFailure {
+                    ActivityHistoryStore.record(context, "Import i eksport", "Eksport grafiki kodu QR",
+                        outcome = "Błąd")
+                    ActivityDiagnostics.record(context, "qr.export", "Eksport grafiki QR", "Błąd",
+                        android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, it)
+                    saveMessage = "Błąd zapisu grafiki: ${it.message ?: "nieznany błąd"}"
+                }
         }
     }
     OutlinedButton(

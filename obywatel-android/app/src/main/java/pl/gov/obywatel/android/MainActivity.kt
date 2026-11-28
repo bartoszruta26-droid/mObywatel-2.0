@@ -1281,6 +1281,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     )
 
     fun openService(title: String) {
+        ActivityHistoryStore.record(
+            context = context,
+            category = "Nawigacja",
+            action = "Otwarto usługę",
+            details = title
+        )
         when (title) {
             "Służba finansowa" -> showPaymentLedger = true
             "Portfel" -> showDemoDocuments = true
@@ -1296,6 +1302,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     fun openDocumentCard(documentId: String) {
+        ActivityHistoryStore.record(
+            context = context,
+            category = "Dokumenty",
+            action = "Otwarto dokument",
+            details = documentId
+        )
         // The same route is used from both home sections and the wallet.
         // Keep the source ID intact unless the registry declares a legacy alias.
         val route = DocumentRouteRegistry.find(documentId)
@@ -1648,6 +1660,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         }
                     }
                     showCertificates -> CertificateStudioScreen(onBack = { showCertificates = false }, onOpenDigitalCertificates = { settingsDocumentEditor = "signed_pdf" })
+                    activeService == "Historia działań" -> ActivityHistoryScreen(
+                        onBack = { activeService = null }
+                    )
                     activeService == "Informacje prawne" -> LegalInformationScreen(
                         onBack = { activeService = null }
                     )
@@ -2004,11 +2019,17 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     require(verified == snapshot) {
                                         "Weryfikacja zapisu nie powiodła się: odczytane dane różnią się od eksportowanych."
                                     }
+                                    ActivityHistoryStore.record(context, "Import i eksport",
+                                        "Wyeksportowano i zweryfikowano archiwum vCard",
+                                        details = "Liczba pól: ${snapshot.size}")
                                     "Zapisano i zweryfikowano ${snapshot.size} pól oraz katalog dokumentów (${bytes.size} bajtów) w pliku vCard."
                                 }
                             }
                             result.onSuccess { importStatus = it }
-                                .onFailure { importStatus = "Błąd eksportu: ${it.message ?: "nieznany błąd"}" }
+                                .onFailure {
+                                    ActivityHistoryStore.record(context, "Import i eksport", "Eksport archiwum vCard", outcome = "Błąd")
+                                    importStatus = "Błąd eksportu: ${it.message ?: "nieznany błąd"}"
+                                }
                             exportBusy = false
                             pendingExportUri = null
                         }
@@ -2567,8 +2588,12 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
             runCatching {
                 val bytes = ContactBusinessCardCodec.encode(fields.toMap()).toByteArray(Charsets.UTF_8)
                 context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Nie można zapisać pliku.")
+                ActivityHistoryStore.record(context, "Import i eksport", "Wyeksportowano wizytówkę vCard")
             }.onSuccess { status = "Wizytówka została wyeksportowana do pliku VCF." }
-                .onFailure { status = "Eksport nie powiódł się: ${it.message}" }
+                .onFailure {
+                    ActivityHistoryStore.record(context, "Import i eksport", "Eksport wizytówki vCard", outcome = "Błąd")
+                    status = "Eksport nie powiódł się: ${it.message}"
+                }
         }
     }
     val photoBytes = remember(fields["photo"]) {

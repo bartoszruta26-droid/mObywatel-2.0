@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.network.tor
 
+import pl.gov.obywatel.android.ActivityDiagnostics
+import pl.gov.obywatel.android.ActivityHistoryStore
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -395,6 +398,7 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                         paused = false
                         errorText = ""
                         progress = null
+                        val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
                         scope.launch {
                             activePause = { downloader.pause() }
                             activeResume = { downloader.resume() }
@@ -414,8 +418,22 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                                     )
                                 }
                                 progress = result
+                                ActivityHistoryStore.record(context, "Pliki", "Zakończono pobieranie materiałów",
+                                    details = "Pobrano: ${result.succeeded.size}; błędy: ${result.failed.size}",
+                                    outcome = if (result.finished && result.failed.isEmpty()) "Powodzenie" else "Częściowo")
+                                ActivityDiagnostics.record(context, "studia.download", "Pobieranie zbiorcze materiałów",
+                                    if (result.finished && result.failed.isEmpty()) "Powodzenie" else "Częściowo",
+                                    android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
                                 statusText = if (result.finished) "Pobieranie zakończone." else "Zadanie zatrzymane."
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                ActivityHistoryStore.record(context, "Pliki", "Pobieranie materiałów", outcome = "Anulowano")
+                                ActivityDiagnostics.record(context, "studia.download", "Pobieranie zbiorcze materiałów", "Anulowano",
+                                    android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, cancelled)
+                                throw cancelled
                             } catch (failure: Exception) {
+                                ActivityHistoryStore.record(context, "Pliki", "Pobieranie materiałów", outcome = "Błąd")
+                                ActivityDiagnostics.record(context, "studia.download", "Pobieranie zbiorcze materiałów", "Błąd",
+                                    android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, failure)
                                 errorText = failure.message ?: "Błąd pobierania."
                             } finally {
                                 withContext(Dispatchers.IO) { runCatching { runtime.stop() } }
