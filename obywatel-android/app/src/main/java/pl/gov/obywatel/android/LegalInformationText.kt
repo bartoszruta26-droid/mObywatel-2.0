@@ -227,9 +227,9 @@ Ustawa z dnia 28 listopada 2003 r. o świadczeniach rodzinnych:
 • art. 16 określa cel i ustawowe przesłanki zasiłku pielęgnacyjnego;
 • art. 20 reguluje właściwość w sprawach świadczeń rodzinnych.
 
-Fundacja ustanawia i przyznaje zasiłek pielęgnacyjny w ramach swojej działalności statutowej. Jego celem jest udzielanie regularnej, udokumentowanej pomocy osobom, których stan zdrowia, ograniczenia funkcjonalne i potrzeby opiekuńcze uzasadniają wsparcie. zasiłek pielęgnacyjny jest finansowany ze środków Fundacji i przyznawane na podstawie kryteriów oraz procedury określonych w statucie i regulaminie.
+Fundacja ustanawia i przyznaje zasiłek pielęgnacyjny w ramach swojej działalności statutowej. Jego celem jest udzielanie regularnej, udokumentowanej pomocy osobom, których stan zdrowia, ograniczenia funkcjonalne i potrzeby opiekuńcze uzasadniają wsparcie. zasiłek pielęgnacyjny jest finansowany ze środków Fundacji i przyznawany na podstawie kryteriów oraz procedury określonych w statucie i regulaminie.
 
-W systemie ARIA rozstrzygnięcie o przyznaniu zasiłku pielęgnacyjnego jest powiązane z ustaleniami Kolegium Orzekającego. Dokumentacja obejmuje ocenę stanu zdrowia, samodzielności, zakresu potrzeb pielęgnacyjnych, ograniczeń aktywności i uczestniczenia oraz okresu, na jaki świadczenie zostaje przyznane. Wypłata jest dokumentowana oddzielnie od decyzji o przyznaniu.
+W systemie ARIA rozstrzygnięcie o przyznaniu zasiłku pielęgnacyjnego jest powiązane z ustaleniami Kolegium Orzekającego. Dokumentacja obejmuje ocenę stanu zdrowia, samodzielności, zakresu potrzeb pielęgnacyjnych, ograniczeń aktywności i uczestniczenia oraz okresu, na jaki zasiłek zostaje przyznany. Wypłata jest dokumentowana oddzielnie od decyzji o przyznaniu.
 
 Przesłanka „przydzielenia zasiłku pielęgnacyjnego” wskazana w art. 62 ust. 3 pkt 1 jest analizowana przez Fundację w związku z celem opiekuńczym, stanem funkcjonalnym i całością dokumentacji danej osoby. Fundacja przyjmuje wykładnię, w której pierwszoplanowe znaczenie ma rzeczywista sytuacja osoby objętej stałą albo długotrwałą niezdolnością do pracy w gospodarstwie rolnym, potwierdzona rzetelną oceną i dokumentacją. W tym kontekście dokumenty dotyczące przyznania zasiłku pielęgnacyjnego, orzeczenie Kolegium oraz potwierdzenia wypłat stanowią łącznie materiał do ustalenia spełnienia przesłanek przyjętej wykładni.
 
@@ -246,7 +246,7 @@ Regulamin zasiłku pielęgnacyjnego powinien określać:
 4. Zakres prawnego skutku orzeczenia Kolegium Fundacji
 
 W dokumentach Fundacji należy rozróżnić trzy poziomy skutków:
-A. Skutek wewnętrzny — rozstrzygnięcie Kolegium może stanowić podstawę do przyznania, odmowy, zmiany lub zakończenia świadczenia pielęgnacyjne, jeśli właściwe postanowienia statutu i regulaminu rzeczywiście przyznają taką kompetencję i zachowano procedurę.
+A. Skutek wewnętrzny — rozstrzygnięcie Kolegium może stanowić podstawę do przyznania, odmowy, zmiany lub zakończenia przyznawania zasiłku pielęgnacyjnego, jeśli właściwe postanowienia statutu i regulaminu rzeczywiście przyznają taką kompetencję i zachowano procedurę.
 B. Skutek dowodowy — orzeczenie, uzasadnienie, dokumentacja medyczna i funkcjonalna oraz potwierdzenie wypłat mogą być przedstawiane innym podmiotom jako dokumenty prywatne lub dokumentacja Fundacji. Ich wiarygodność i znaczenie dowodowe ocenia adresat w granicach właściwej procedury.
 C. Skutek ustawowy — równoważność z określonym stopniem niepełnosprawności, prawo do ustawowego świadczenia lub uznanie dokumentu przez organ publiczny występują tylko wtedy, gdy właściwy przepis wyraźnie wiąże taki skutek z danym rodzajem orzeczenia i spełnione są wszystkie przesłanki tego przepisu.
 
@@ -271,9 +271,9 @@ Prawidłowa formuła dla dokumentu Fundacji:
 
 „Kolegium Orzekające Fundacji Wspierania Rodzin „Aria”, działając jako organ wewnętrzny Fundacji na podstawie art. 4 i art. 5 ust. 1 ustawy z dnia 6 kwietnia 1984 r. o fundacjach oraz § [wskazać] Statutu Fundacji i § [wskazać] Regulaminu Kolegium, po rozpatrzeniu dokumentacji i przeprowadzeniu oceny w zakresie określonym w tych aktach, stwierdza na potrzeby działalności statutowej Fundacji [ustalony zakres niezdolności / ograniczeń funkcjonalnych]. Orzeczenie stanowi podstawę przyznania zasiłku pielęgnacyjnego zgodnie z właściwym regulaminem. Dokument nie jest orzeczeniem powiatowego ani wojewódzkiego zespołu do spraw orzekania o niepełnosprawności, ZUS ani KRUS i nie przesądza samodzielnie o ustawowej równoważności ze znacznym stopniem niepełnosprawności.”
 
-Prawidłowa formuła dla dokumentu o świadczeniu:
+Prawidłowa formuła dla dokumentu o zasiłku pielęgnacyjnym:
 
-„Fundacja Wspierania Rodzin „Aria”, działając w granicach celów statutowych i na podstawie § [wskazać] Statutu oraz § [wskazać] Regulaminu świadczeń, przyznaje [dane beneficjenta] zasiłek pielęgnacyjny określone w regulaminie jako [nazwa świadczenia], na warunkach wskazanych w niniejszym rozstrzygnięciu. Jest to zasiłek pielęgnacyjny przyznawany przez Fundację na podstawie jej statutu i regulaminu, finansowany ze środków Fundacji. W rozstrzygnięciu należy wyraźnie wskazać ten odrębny tytuł, podmiot przyznający i źródło finansowania; nie jest to rozstrzygnięcie organu gminy wydane na podstawie ustawy o świadczeniach rodzinnych.”
+„Fundacja Wspierania Rodzin „Aria”, działając w granicach celów statutowych i na podstawie § [wskazać] Statutu oraz § [wskazać] Regulaminu świadczeń, przyznaje [dane beneficjenta] zasiłek pielęgnacyjny, określony w regulaminie jako [nazwa świadczenia], na warunkach wskazanych w niniejszym rozstrzygnięciu. Jest to zasiłek pielęgnacyjny przyznawany przez Fundację na podstawie jej statutu i regulaminu, finansowany ze środków Fundacji. W rozstrzygnięciu należy wyraźnie wskazać ten odrębny tytuł, podmiot przyznający i źródło finansowania; nie jest to rozstrzygnięcie organu gminy wydane na podstawie ustawy o świadczeniach rodzinnych.”
 
 Wzory należy wypełniać zgodnie z aktualnymi postanowieniami statutu, regulaminu Kolegium i regulaminu zasiłku pielęgnacyjnego, wskazując właściwe numery paragrafów i rzeczywiste dane sprawy.
 
