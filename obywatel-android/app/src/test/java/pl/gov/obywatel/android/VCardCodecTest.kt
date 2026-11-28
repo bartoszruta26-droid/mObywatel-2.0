@@ -355,4 +355,23 @@ END:VCARD
         assertEquals(fields, VCardCodec.decodeForImport(encoded))
     }
 
+    @Test
+    fun contactBusinessCardVCardRoundTripsExtendedFields() {
+        val source = mapOf(
+            "firstNames" to "Jan Adam", "lastName" to "Kowalski",
+            "honorificPrefix" to "dr hab.", "honorificSuffix" to "prof.",
+            "contactOrganization" to "Fundacja Aria", "contactTitle" to "Dyrektor",
+            "contactPhone" to "+48111111111", "phoneMobile" to "+48222222222",
+            "phoneWork" to "+48333333333", "contactEmail" to "jan@example.org",
+            "contactUrl" to "https://example.org", "socialLinkedin" to "https://linkedin.com/in/jan",
+            "competencies" to "Rehabilitacja; edukacja", "qualifications" to "Fizjoterapeuta",
+            "services" to "Konsultacje i szkolenia", "logoUrl" to "https://example.org/logo.png"
+        )
+        val encoded = ContactBusinessCardCodec.encode(source)
+        val restored = ContactBusinessCardCodec.decode(encoded)
+        source.forEach { (key, value) -> assertEquals(key, value, restored[key]) }
+        assertTrue(encoded.contains("VERSION:4.0"))
+        assertTrue(encoded.contains("X-BCARD-COMPETENCIES:"))
+    }
 }
+
