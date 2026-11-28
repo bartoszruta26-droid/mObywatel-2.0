@@ -167,7 +167,7 @@ internal object ContactImageQrTransfer {
         return lines.drop(1).filter { it.isNotBlank() }.associate { line ->
             val key = line.substringBefore("=")
             require(key in setOf("logo", "photo") && line.contains("=")) { "Nieznany rodzaj obrazu." }
-            key to android.util.Base64.decode(line.substringAfter("="), android.util.Base64.DEFAULT)
+            key to java.util.Base64.getDecoder().decode(line.substringAfter("="))
         }
     }
 }
