@@ -103,6 +103,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // PDF text-layer and embedded image extraction; raster OCR remains the fallback.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
     implementation("info.guardianproject:tor-android:0.4.9.14")
     implementation("com.google.zxing:core:3.5.3")
