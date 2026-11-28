@@ -355,4 +355,58 @@ END:VCARD
         assertEquals(fields, VCardCodec.decodeForImport(encoded))
     }
 
+    @Test
+    fun contactBusinessCardVCardRoundTripsExtendedFields() {
+        val source = mapOf(
+            "firstNames" to "Jan Adam", "lastName" to "Kowalski",
+            "honorificPrefix" to "dr hab.", "honorificSuffix" to "prof.",
+            "contactOrganization" to "Fundacja Aria", "contactTitle" to "Dyrektor",
+            "contactPhone" to "+48111111111", "phoneMobile" to "+48222222222",
+            "phoneWork" to "+48333333333", "contactEmail" to "jan@example.org",
+            "contactUrl" to "https://example.org", "socialLinkedin" to "https://linkedin.com/in/jan",
+            "competencies" to "Rehabilitacja; edukacja", "qualifications" to "Fizjoterapeuta",
+            "services" to "Konsultacje i szkolenia", "logoUrl" to "https://example.org/logo.png",
+            "companyLogo" to java.util.Base64.getEncoder().encodeToString(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x01))
+        )
+        val encoded = ContactBusinessCardCodec.encode(source)
+        val restored = ContactBusinessCardCodec.decode(encoded)
+        source.forEach { (key, value) -> assertEquals(key, value, restored[key]) }
+        assertTrue(encoded.contains("VERSION:4.0"))
+        assertTrue(encoded.contains("X-BCARD-COMPETENCIES:"))
+    }
+
+    @Test
+    fun contactBusinessCardPreservesPolishUtf8AndEscapedText() {
+        val source = mapOf(
+            "firstNames" to "Łukasz Żółć",
+            "lastName" to "Gęślą",
+            "honorificPrefix" to "dr hab.",
+            "contactOrganization" to "Fundacja Wspierania Rodzin „Aria”",
+            "contactTitle" to "Dyrektor ds. rehabilitacji",
+            "contactAddress" to "ul. Źródlana ąęłńóśźż; lokal 2",
+            "competencies" to "Rehabilitacja; terapia zajęciowa, edukacja",
+            "contactNotes" to "Zażółć gęślą jaźń\nLinia druga; przecinek, średnik; ukośnik \\ i znak"
+        )
+        val encoded = ContactBusinessCardCodec.encode(source)
+        assertTrue(encoded.toByteArray(Charsets.UTF_8).size > encoded.length)
+        assertTrue(encoded.contains("Łukasz Żółć"))
+        assertTrue(encoded.contains("Gęślą"))
+        assertTrue(encoded.contains("VERSION:4.0"))
+        val restored = ContactBusinessCardCodec.decode(encoded)
+        source.forEach { (key, value) -> assertEquals("Pole $key", value, restored[key]) }
+    }
+
+    @Test
+    fun contactBusinessCardFoldsLongUtf8LinesWithoutBreakingPolishCharacters() {
+        val longText = "Zażółć gęślą jaźń — " .repeat(18)
+        val encoded = ContactBusinessCardCodec.encode(mapOf(
+            "firstNames" to "Łukasz",
+            "lastName" to "Żółć",
+            "contactNotes" to longText
+        ))
+        val physicalLines = encoded.split("\r\n")
+        assertTrue(physicalLines.all { it.toByteArray(Charsets.UTF_8).size <= 75 })
+        assertEquals(longText, ContactBusinessCardCodec.decode(encoded)["contactNotes"])
+    }
+
 }

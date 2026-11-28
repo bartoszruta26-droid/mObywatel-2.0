@@ -135,6 +135,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -645,6 +646,7 @@ private const val DOCUMENT_DISPLAY_PREFS = "document_display_preferences"
 private const val DOCUMENT_DISPLAY_KEY_PREFIX = "placement_"
 internal val documentDisplayOptions = (listOf(
     Triple("profile", "Dane osobowe profilu", R.drawable.lib_ic_account),
+    Triple("contact_business_card", "Wizytówka kontaktowa z kodem QR", R.drawable.lib_ic_account),
     Triple("identity", "Dowód tożsamości", R.drawable.documents_identity_card),
     Triple("passport", "Dane paszportowe", R.drawable.documents_passport),
     Triple("registry", "Odpis z rejestru podmiotów", R.drawable.court_registry_icon),
@@ -771,6 +773,7 @@ internal val documentDisplayOptions = (listOf(
 
 internal fun documentVisibilityGroup(id: String): String = when {
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
+    id == "contact_business_card" -> "Służba zawodowa"
     id == "fund_purpose_disposition" -> "Służba państwowa"
     id == "financial_service" || DonationLedgerCatalog.find(id) != null -> "Służba finansowa"
     id == "payment_account_foundation" -> "Służba fundacyjna"
@@ -1454,6 +1457,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             initialDocumentId = settingsDocumentEditor?.substringAfter("civil:", "")?.ifBlank { null },
                             onEditGraphic = { key -> credentialAppearanceTarget = key })
                     }
+                    settingsDocumentEditor == "contact_business_card" -> ContactBusinessCardScreen(
+                        onBack = { settingsDocumentEditor = null; showSettingsMenu = true }
+                    )
                     settingsDocumentEditor == "children_health" -> CredentialAppearanceEditorEntry("children", onOpenAppearance = { credentialAppearanceTarget = it }) {
                         FamilyHealthRecordsScreen(initialSection = "children", onBack = { settingsDocumentEditor = null; showSettingsMenu = true })
                     }
@@ -2468,6 +2474,272 @@ private fun DocumentVisibilitySettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ContactBusinessCardScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val fields = remember { mutableStateMapOf<String, String>().apply {
+        putAll(OfficialDocumentStore.load(context)["contact_business_card"].orEmpty())
+    } }
+    var status by remember { mutableStateOf("") }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var imageQrFrames by remember { mutableStateOf<List<ContactImageQrFrame>>(emptyList()) }
+    var imageQrIndex by remember { mutableIntStateOf(0) }
+    var imageQrMode by remember { mutableStateOf("logo_photo") }
+    val scannedImageQrFrames = remember { mutableStateListOf<String>() }
+    val logoBytes = remember(fields["companyLogo"]) {
+        fields["companyLogo"]?.takeIf { it.isNotBlank() }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
+    }
+    var logoBitmap by remember(logoBytes) { mutableStateOf(logoBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }) }
+    var qrBranding by remember { mutableStateOf(if (logoBitmap == null) QR_BRAND_NONE else QR_BRAND_FILE) }
+    var showQr by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Nie można odczytać zdjęcia.")
+        }.onSuccess { bytes ->
+            if (bytes.size > 5 * 1024 * 1024) status = "Zdjęcie przekracza limit 5 MB."
+            else fields["photo"] = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        }.onFailure { status = it.message ?: "Błąd zdjęcia." }
+    }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Nie można odczytać logo.")
+        }.onSuccess { bytes ->
+            if (bytes.size > 2 * 1024 * 1024) status = "Logo przekracza limit 2 MB."
+            else {
+                fields["companyLogo"] = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                logoBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                qrBranding = QR_BRAND_FILE
+            }
+        }.onFailure { status = it.message ?: "Nie można odczytać logo." }
+    }
+    val imageQrScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        result.contents?.let { raw ->
+            runCatching {
+                require(raw.startsWith("BCARDIMG1|")) { "Zeskanowany kod nie należy do transferu obrazu wizytówki." }
+                val parts = raw.split("|", limit = 5)
+                require(parts.size == 5) { "Nieprawidłowa klatka QR." }
+                val expected = parts[3].toIntOrNull() ?: error("Nieprawidłowa liczba klatek.")
+                require(expected in 1..16) { "Nieprawidłowa liczba klatek." }
+                val existing = scannedImageQrFrames.filter { it.split("|", limit = 5).getOrNull(1) == parts[1] }
+                if (existing.none { it.split("|", limit = 5).getOrNull(2) == parts[2] }) scannedImageQrFrames.add(raw)
+                val received = scannedImageQrFrames.filter { it.split("|", limit = 5).getOrNull(1) == parts[1] }
+                if (received.size == expected) {
+                    val images = ContactImageQrTransfer.assemble(received)
+                    images["logo"]?.let { fields["companyLogo"] = Base64.encodeToString(it, Base64.NO_WRAP) }
+                    images["photo"]?.let { fields["photo"] = Base64.encodeToString(it, Base64.NO_WRAP) }
+                    images["logo"]?.let { logoBitmap = BitmapFactory.decodeByteArray(it, 0, it.size); qrBranding = QR_BRAND_FILE }
+                    OfficialDocumentStore.save(context, OfficialDocumentStore.load(context) +
+                        ("contact_business_card" to fields.toMap()))
+                    scannedImageQrFrames.clear()
+                    status = "Odtworzono i zapisano obrazy wizytówki z kodów QR."
+                } else {
+                    status = "Odebrano część ${parts[2]} z ${expected}. Zeskanuj kolejną część."
+                }
+            }.onFailure { status = "Nie udało się odczytać klatki QR: ${it.message}" }
+        }
+    }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("Nie można odczytać pliku.")
+                    require(bytes.size <= 10 * 1024 * 1024) { "Plik VCF przekracza limit 10 MB." }
+                    val raw = Charsets.UTF_8.newDecoder()
+                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                        .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+                    ContactBusinessCardCodec.decode(raw)
+                }
+            }
+            result.onSuccess { imported ->
+                fields.clear(); fields.putAll(imported)
+                qrBitmap = null; showQr = false
+                status = "Zaimportowano wizytówkę. Sprawdź dane i zapisz zmiany."
+            }.onFailure { status = "Import nie powiódł się: ${it.message}" }
+        }
+    }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/vcard")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val bytes = ContactBusinessCardCodec.encode(fields.toMap()).toByteArray(Charsets.UTF_8)
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Nie można zapisać pliku.")
+            }.onSuccess { status = "Wizytówka została wyeksportowana do pliku VCF." }
+                .onFailure { status = "Eksport nie powiódł się: ${it.message}" }
+        }
+    }
+    val photoBytes = remember(fields["photo"]) {
+        fields["photo"]?.takeIf { it.isNotBlank() }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
+    }
+    val photoBitmap = remember(photoBytes) {
+        photoBytes?.let { bytes ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 900) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 5.dp))
+        Text("Wizytówka kontaktowa", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Edytowalna wizytówka osoby, specjalisty lub organizacji. Dane są przechowywane lokalnie. Kod QR nie potwierdza tożsamości, kwalifikacji ani umocowania.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Fotografia i logo", fontWeight = FontWeight.Bold)
+                if (photoBitmap != null) Image(photoBitmap.asImageBitmap(), contentDescription = "Zdjęcie wizytówki",
+                    modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { photoPicker.launch("image/*") }) { Text(if (photoBitmap == null) "Dodaj zdjęcie" else "Zmień zdjęcie") }
+                    if (fields["photo"].orEmpty().isNotBlank()) TextButton(onClick = { fields["photo"] = "" }) { Text("Usuń") }
+                }
+                DemoDataField("logoUrl", "Adres logo (opcjonalny)", fields)
+                if (logoBitmap != null) Image(logoBitmap!!.asImageBitmap(), contentDescription = "Logo firmy",
+                    modifier = Modifier.size(96.dp), contentScale = ContentScale.Fit)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { logoPicker.launch("image/*") }) { Text(if (logoBitmap == null) "Dodaj logo firmy" else "Zmień logo firmy") }
+                    if (logoBitmap != null) TextButton(onClick = {
+                        fields["companyLogo"] = ""; logoBitmap = null; qrBranding = QR_BRAND_NONE
+                    }) { Text("Usuń logo") }
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Dane osoby i organizacji", fontWeight = FontWeight.Bold)
+                listOf(
+                    "firstNames" to "Imię / imiona", "lastName" to "Nazwisko",
+                    "honorificPrefix" to "Tytuły i formy grzecznościowe przed nazwiskiem",
+                    "honorificSuffix" to "Tytuły, stopnie i oznaczenia po nazwisku",
+                    "contactTitle" to "Stanowisko / funkcja", "contactOrganization" to "Organizacja / firma / instytucja",
+                    "department" to "Dział / jednostka", "roleDescription" to "Opis roli zawodowej lub społecznej",
+                    "contactPhone" to "Telefon główny", "phoneMobile" to "Telefon komórkowy",
+                    "phoneWork" to "Telefon służbowy", "contactEmail" to "Adres poczty elektronicznej",
+                    "contactAddress" to "Adres kontaktowy", "contactUrl" to "Strona internetowa",
+                    "socialFacebook" to "Facebook", "socialInstagram" to "Instagram",
+                    "socialLinkedin" to "LinkedIn", "socialYoutube" to "YouTube",
+                    "socialX" to "X / Twitter", "socialOther" to "Pozostałe media społecznościowe",
+                    "competencies" to "Kompetencje, specjalizacje i obszary wiedzy",
+                    "qualifications" to "Kwalifikacje, wykształcenie, certyfikaty i uprawnienia",
+                    "services" to "Oferowane usługi i zakres współpracy",
+                    "languages" to "Języki komunikacji", "availability" to "Godziny / sposób dostępności",
+                    "contactNotes" to "Dodatkowe informacje"
+                ).forEach { (key, label) -> DemoDataField(key, label, fields) }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Przenoszenie logo i zdjęcia przez QR", fontWeight = FontWeight.Bold)
+                Text("Program automatycznie zmniejsza obrazy do miniatur JPEG 128 × 128 i dzieli dane na kolejne, ponumerowane kody QR. Oryginalne zdjęcie i logo pozostają bez zmian w zapisanej wizytówce.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = imageQrMode == "logo", onClick = { imageQrMode = "logo" })
+                    Text("Samo logo")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = imageQrMode == "logo_photo", onClick = { imageQrMode = "logo_photo" })
+                    Text("Logo razem ze zdjęciem")
+                }
+                Button(onClick = {
+                    scope.launch {
+                        val result = withContext(Dispatchers.Default) {
+                            runCatching {
+                                val logo = logoBytes ?: error("Dodaj logo firmy.")
+                                val photo = if (imageQrMode == "logo_photo") photoBytes
+                                    ?: error("Dodaj zdjęcie albo wybierz opcję «Samo logo».") else null
+                                ContactImageQrTransfer.createFrames(logo, photo)
+                            }
+                        }
+                        result.onSuccess { frames ->
+                            imageQrFrames = frames
+                            imageQrIndex = 0
+                            status = "Przygotowano ${frames.size} kodów QR. Zeskanuj wszystkie po kolei."
+                        }.onFailure { status = it.message ?: "Nie udało się przygotować obrazów do QR." }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (imageQrMode == "logo") "Konwertuj logo na kod QR" else "Konwertuj logo i zdjęcie na kody QR")
+                }
+                OutlinedButton(onClick = {
+                    val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        .setPrompt("Zeskanuj kolejną część obrazu wizytówki").setBeepEnabled(false)
+                    imageQrScanner.launch(options)
+                }, modifier = Modifier.fillMaxWidth()) { Text("Odbierz obrazy z kodów QR") }
+                if (scannedImageQrFrames.isNotEmpty()) {
+                    Text("Odebrane części: ${scannedImageQrFrames.size}. Skanuj kolejne kody z tego samego transferu.",
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { scannedImageQrFrames.clear(); status = "Wyczyszczono nieukończony transfer." }) {
+                        Text("Anuluj odbieranie")
+                    }
+                }
+                if (imageQrFrames.isNotEmpty()) {
+                    val frame = imageQrFrames[imageQrIndex]
+                    Text("Część ${frame.index} z ${frame.total} · identyfikator ${frame.transferId}",
+                        style = MaterialTheme.typography.titleSmall)
+                    Image(frame.bitmap.asImageBitmap(), contentDescription = "Klatka QR ${frame.index} z ${frame.total}",
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { imageQrIndex = (imageQrIndex - 1).coerceAtLeast(0) },
+                            enabled = imageQrIndex > 0) { Text("Poprzedni kod") }
+                        Text("${frame.index}/${frame.total}", style = MaterialTheme.typography.labelLarge)
+                        OutlinedButton(onClick = { imageQrIndex = (imageQrIndex + 1).coerceAtMost(imageQrFrames.lastIndex) },
+                            enabled = imageQrIndex < imageQrFrames.lastIndex) { Text("Następny kod") }
+                    }
+                    Text("Odbiorca musi zeskanować każdą część tego transferu. Oryginalne zdjęcie nie jest przesyłane — kod zawiera skompresowaną miniaturę. Maksymalnie 16 części na transfer.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Zapis i wymiana danych", fontWeight = FontWeight.Bold)
+                Button(onClick = {
+                    runCatching {
+                        require(fields["firstNames"].orEmpty().isNotBlank() || fields["lastName"].orEmpty().isNotBlank() ||
+                            fields["contactOrganization"].orEmpty().isNotBlank()) { "Uzupełnij imię i nazwisko albo nazwę organizacji." }
+                        ContactBusinessCardCodec.encode(fields.toMap())
+                        OfficialDocumentStore.save(context, OfficialDocumentStore.load(context) +
+                            ("contact_business_card" to fields.toMap()))
+                    }.onSuccess { status = "Zapisano wizytówkę lokalnie." }
+                        .onFailure { status = it.message ?: "Błąd zapisu." }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz wizytówkę") }
+                OutlinedButton(onClick = { exportPicker.launch("wizytowka-kontaktowa.vcf") },
+                    modifier = Modifier.fillMaxWidth()) { Text("Eksportuj wizytówkę do VCF") }
+                OutlinedButton(onClick = { importPicker.launch(arrayOf("text/vcard", "text/x-vcard", "text/vcf", "text/plain", "*/*")) },
+                    modifier = Modifier.fillMaxWidth()) { Text("Importuj wizytówkę z VCF") }
+                OutlinedButton(onClick = {
+                    runCatching {
+                        val vcard = ContactBusinessCardCodec.encode(fields.toMap())
+                        generateBrandedQr(context, vcard, qrBranding, if (qrBranding == QR_BRAND_FILE) logoBitmap else null)
+                    }.onSuccess { bitmap -> qrBitmap = bitmap; showQr = true; status = "Wygenerowano kod QR z treścią wizytówki." }
+                        .onFailure { status = it.message ?: "Nie udało się wygenerować QR." }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Generuj kod QR z wizytówką") }
+                Text("Oznaczenie kodu QR", style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = qrBranding == QR_BRAND_NONE, onClick = { qrBranding = QR_BRAND_NONE })
+                    Text("Bez logo")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = qrBranding == QR_BRAND_FILE, onClick = {
+                        if (logoBitmap != null) qrBranding = QR_BRAND_FILE else logoPicker.launch("image/*")
+                    })
+                    Text("Logo własne")
+                }
+                if (showQr && qrBitmap != null) {
+                    Image(qrBitmap!!.asImageBitmap(), contentDescription = "Kod QR wizytówki",
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp))
+                    Text("QR zawiera pełną treść wizytówki. Rozbudowane wizytówki mogą przekroczyć pojemność pojedynczego kodu; wtedy użyj eksportu VCF albo umieść w QR wyłącznie adres strony wizytówki.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
     }
 }
 

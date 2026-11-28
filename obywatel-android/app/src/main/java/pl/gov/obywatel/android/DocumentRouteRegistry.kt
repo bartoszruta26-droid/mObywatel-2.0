@@ -30,6 +30,7 @@ object DocumentRouteRegistry {
     /** Every identifier exposed by the document visibility settings is registered. */
     val routes: Map<String, DocumentRoute> = (listOf(
         document("profile"),
+        document("contact_business_card"),
         document("identity"),
         document("passport"),
         specialized("registry", "registry_extract"),
