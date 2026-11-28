@@ -2487,6 +2487,7 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
     var imageQrFrames by remember { mutableStateOf<List<ContactImageQrFrame>>(emptyList()) }
     var imageQrIndex by remember { mutableIntStateOf(0) }
     var imageQrMode by remember { mutableStateOf("logo_photo") }
+    val scannedImageQrFrames = remember { mutableStateListOf<String>() }
     val logoBytes = remember(fields["companyLogo"]) {
         fields["companyLogo"]?.takeIf { it.isNotBlank() }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
     }
@@ -2513,6 +2514,32 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
                 qrBranding = QR_BRAND_FILE
             }
         }.onFailure { status = it.message ?: "Nie można odczytać logo." }
+    }
+    val imageQrScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        result.contents?.let { raw ->
+            runCatching {
+                require(raw.startsWith("BCARDIMG1|")) { "Zeskanowany kod nie należy do transferu obrazu wizytówki." }
+                val parts = raw.split("|", limit = 5)
+                require(parts.size == 5) { "Nieprawidłowa klatka QR." }
+                val expected = parts[3].toIntOrNull() ?: error("Nieprawidłowa liczba klatek.")
+                require(expected in 1..16) { "Nieprawidłowa liczba klatek." }
+                val existing = scannedImageQrFrames.filter { it.split("|", limit = 5).getOrNull(1) == parts[1] }
+                if (existing.none { it.split("|", limit = 5).getOrNull(2) == parts[2] }) scannedImageQrFrames.add(raw)
+                val received = scannedImageQrFrames.filter { it.split("|", limit = 5).getOrNull(1) == parts[1] }
+                if (received.size == expected) {
+                    val images = ContactImageQrTransfer.assemble(received)
+                    images["logo"]?.let { fields["companyLogo"] = Base64.encodeToString(it, Base64.NO_WRAP) }
+                    images["photo"]?.let { fields["photo"] = Base64.encodeToString(it, Base64.NO_WRAP) }
+                    images["logo"]?.let { logoBitmap = BitmapFactory.decodeByteArray(it, 0, it.size); qrBranding = QR_BRAND_FILE }
+                    OfficialDocumentStore.save(context, OfficialDocumentStore.load(context) +
+                        ("contact_business_card" to fields.toMap()))
+                    scannedImageQrFrames.clear()
+                    status = "Odtworzono i zapisano obrazy wizytówki z kodów QR."
+                } else {
+                    status = "Odebrano część ${parts[2]} z ${expected}. Zeskanuj kolejną część."
+                }
+            }.onFailure { status = "Nie udało się odczytać klatki QR: ${it.message}" }
+        }
     }
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -2636,6 +2663,18 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
                     }
                 }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (imageQrMode == "logo") "Konwertuj logo na kod QR" else "Konwertuj logo i zdjęcie na kody QR")
+                }
+                OutlinedButton(onClick = {
+                    val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        .setPrompt("Zeskanuj kolejną część obrazu wizytówki").setBeepEnabled(false)
+                    imageQrScanner.launch(options)
+                }, modifier = Modifier.fillMaxWidth()) { Text("Odbierz obrazy z kodów QR") }
+                if (scannedImageQrFrames.isNotEmpty()) {
+                    Text("Odebrane części: ${scannedImageQrFrames.size}. Skanuj kolejne kody z tego samego transferu.",
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { scannedImageQrFrames.clear(); status = "Wyczyszczono nieukończony transfer." }) {
+                        Text("Anuluj odbieranie")
+                    }
                 }
                 if (imageQrFrames.isNotEmpty()) {
                     val frame = imageQrFrames[imageQrIndex]
