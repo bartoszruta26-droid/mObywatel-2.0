@@ -238,20 +238,26 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
     }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
         val asset = exportAsset
+        val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
         if (uri != null && asset != null) runCatching {
             val bytes = DocumentBrandStore.fileBytes(context, asset.id, asset)
                 ?: error("Nie można odczytać pliku zasobu.")
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                 ?: error("Nie można zapisać wybranego pliku.")
             ActivityHistoryStore.record(context, "Import i eksport", "Wyeksportowano zasób graficzny")
+            ActivityDiagnostics.record(context, "certificate.assets", "Eksport zasobu graficznego", "Powodzenie",
+                android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
             status = "Wyeksportowano: ${asset.label}"
         }.onFailure {
             ActivityHistoryStore.record(context, "Import i eksport", "Eksport zasobu graficznego", outcome = "Błąd")
+            ActivityDiagnostics.record(context, "certificate.assets", "Eksport zasobu graficznego", "Błąd",
+                android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, it)
             status = "Eksport nie powiódł się: ${it.message ?: "błąd"}"
         }
         exportAsset = null
     }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
         if (uri != null) runCatching {
             val profile = certificateProfiles.first { it.id == standardId }
             renderCertificatePdf(context, uri, profile, issuer, recipient, course, scope,
@@ -264,9 +270,13 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 mimeType = "application/pdf")
             assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
             ActivityHistoryStore.record(context, "Dokumenty", "Wygenerowano certyfikat PDF")
+            ActivityDiagnostics.record(context, "certificate.pdf", "Generowanie certyfikatu PDF", "Powodzenie",
+                android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
         }.onSuccess { status = "Wygenerowano PDF i zapisano kopię w bibliotece." }
             .onFailure {
                 ActivityHistoryStore.record(context, "Dokumenty", "Generowanie certyfikatu PDF", outcome = "Błąd")
+                ActivityDiagnostics.record(context, "certificate.pdf", "Generowanie certyfikatu PDF", "Błąd",
+                    android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, it)
                 status = "Nie udało się wygenerować PDF: ${it.message ?: "błąd"}"
             }
     }
