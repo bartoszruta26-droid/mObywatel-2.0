@@ -7,9 +7,6 @@ import android.graphics.Bitmap
 import com.paddle.ocr.PaddleOCR
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import pl.gov.obywatel.android.documentprocessing.TextBounds
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Adapter from the isolated Paddle PP-OCRv6 Android SDK to the app's
