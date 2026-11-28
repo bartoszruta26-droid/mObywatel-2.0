@@ -7,4 +7,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "ObywatelAndroid"
-include(":app", ":pades-validator", ":pades-android")
+include(":app", ":pades-validator", ":pades-android", ":ppocr-sdk")

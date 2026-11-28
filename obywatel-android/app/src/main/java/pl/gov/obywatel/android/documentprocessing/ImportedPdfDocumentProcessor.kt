@@ -28,10 +28,11 @@ internal data class PdfPageProcessingResult(
 internal class ImportedPdfDocumentProcessor(
     private val contentResolver: ContentResolver,
     recognition: DocumentImageRecognition = DocumentImageRecognition(),
-    private val maxDimension: Int = DEFAULT_MAX_DIMENSION
+    private val maxDimension: Int = DEFAULT_MAX_DIMENSION,
+    textRecognizerEngine: TextRecognizerEngine? = null
 ) {
     private val engine = DocumentProcessingEngine(
-        textRecognizer = MlKitTextRecognizerEngine(recognition),
+        textRecognizer = textRecognizerEngine ?: MlKitTextRecognizerEngine(recognition),
         barcodeReader = MlKitBarcodeReaderEngine(recognition),
         fieldExtractor = DocumentOcrFieldExtractor(),
         providerName = "ml-kit-on-device",
