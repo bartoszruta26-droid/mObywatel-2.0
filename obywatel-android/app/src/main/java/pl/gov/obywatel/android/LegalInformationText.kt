@@ -227,7 +227,7 @@ Ustawa z dnia 28 listopada 2003 r. o świadczeniach rodzinnych:
 • art. 16 określa cel i ustawowe przesłanki zasiłku pielęgnacyjnego;
 • art. 20 reguluje właściwość w sprawach świadczeń rodzinnych.
 
-Fundacja ustanawia i przyznaje zasiłek pielęgnacyjny w ramach swojej działalności statutowej. Jego celem jest udzielanie regularnej, udokumentowanej pomocy osobom, których stan zdrowia, ograniczenia funkcjonalne i potrzeby opiekuńcze uzasadniają wsparcie. zasiłek pielęgnacyjny jest finansowany ze środków Fundacji i przyznawany na podstawie kryteriów oraz procedury określonych w statucie i regulaminie.
+Fundacja ustanawia i przyznaje zasiłek pielęgnacyjny w ramach swojej działalności statutowej. Jego celem jest udzielanie regularnej, udokumentowanej pomocy osobom, których stan zdrowia, ograniczenia funkcjonalne i potrzeby opiekuńcze uzasadniają wsparcie. Zasiłek pielęgnacyjny jest finansowany ze środków Fundacji i przyznawany na podstawie kryteriów oraz procedury określonych w statucie i regulaminie.
 
 W systemie ARIA rozstrzygnięcie o przyznaniu zasiłku pielęgnacyjnego jest powiązane z ustaleniami Kolegium Orzekającego. Dokumentacja obejmuje ocenę stanu zdrowia, samodzielności, zakresu potrzeb pielęgnacyjnych, ograniczeń aktywności i uczestniczenia oraz okresu, na jaki zasiłek zostaje przyznany. Wypłata jest dokumentowana oddzielnie od decyzji o przyznaniu.
 
