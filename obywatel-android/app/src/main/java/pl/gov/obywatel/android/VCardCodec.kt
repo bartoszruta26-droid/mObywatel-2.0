@@ -444,6 +444,15 @@ internal object ContactBusinessCardCodec {
     )
     private val propertyFields = fieldProperties.entries.associate { it.value to it.key }
 
+    private fun escapeValue(value: String): String = value
+        .replace("\\\\", "\\\\\\\\")
+        .replace("\\n", "\\\\n")
+        .replace(",", "\\\\,")
+        .replace(";", "\\\\;")
+
+    private fun escapeStructuredValue(value: String): String =
+        value.split(";").joinToString(";") { escapeValue(it) }
+
     fun encode(fields: Map<String, String>): String {
         val given = fields["firstNames"].orEmpty().trim()
         val family = fields["lastName"].orEmpty().trim()
@@ -452,8 +461,8 @@ internal object ContactBusinessCardCodec {
             listOf(given, family).filter { it.isNotBlank() }.joinToString(" "))
             .filter { it.isNotBlank() }.joinToString(" ").ifBlank { organization }
         require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
-        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${VCardCodec.escape(displayName)}",
-            "N:${VCardCodec.escapeStructured(listOf(family, given, "", "", "").joinToString(";"))}")
+        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}",
+            "N:${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}")
         if (organization.isNotBlank()) lines += "ORG:${VCardCodec.escape(organization)}"
         fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${VCardCodec.escape(it)}" }
         fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TEL;TYPE=main,voice:${VCardCodec.escape(it)}" }
