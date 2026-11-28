@@ -273,7 +273,7 @@ Prawidłowa formuła dla dokumentu Fundacji:
 
 Prawidłowa formuła dla dokumentu o zasiłku pielęgnacyjnym:
 
-„Fundacja Wspierania Rodzin „Aria”, działając w granicach celów statutowych i na podstawie § [wskazać] Statutu oraz § [wskazać] Regulaminu świadczeń, przyznaje [dane beneficjenta] zasiłek pielęgnacyjny, określony w regulaminie jako [nazwa świadczenia], na warunkach wskazanych w niniejszym rozstrzygnięciu. Jest to zasiłek pielęgnacyjny przyznawany przez Fundację na podstawie jej statutu i regulaminu, finansowany ze środków Fundacji. W rozstrzygnięciu należy wyraźnie wskazać ten odrębny tytuł, podmiot przyznający i źródło finansowania; nie jest to rozstrzygnięcie organu gminy wydane na podstawie ustawy o świadczeniach rodzinnych.”
+„Fundacja Wspierania Rodzin „Aria”, działając w granicach celów statutowych i na podstawie § [wskazać] Statutu oraz § [wskazać] Regulaminu zasiłku pielęgnacyjnego, przyznaje [dane beneficjenta] zasiłek pielęgnacyjny, określony w regulaminie jako [nazwa zasiłku], na warunkach wskazanych w niniejszym rozstrzygnięciu. Jest to zasiłek pielęgnacyjny przyznawany przez Fundację na podstawie jej statutu i regulaminu, finansowany ze środków Fundacji. W rozstrzygnięciu należy wyraźnie wskazać ten odrębny tytuł, podmiot przyznający i źródło finansowania; nie jest to rozstrzygnięcie organu gminy wydane na podstawie ustawy o świadczeniach rodzinnych.”
 
 Wzory należy wypełniać zgodnie z aktualnymi postanowieniami statutu, regulaminu Kolegium i regulaminu zasiłku pielęgnacyjnego, wskazując właściwe numery paragrafów i rzeczywiste dane sprawy.
 
