@@ -48,7 +48,7 @@ internal class PaddleOcrTextRecognizerEngine(
                 )
                 OcrLine(
                     text = text,
-                    confidence = item.confidence.coerceIn(0f, 1f),
+                    confidence = item.confidence.takeIf { it.isFinite() }?.coerceIn(0f, 1f),
                     bounds = bounds
                 )
             }
