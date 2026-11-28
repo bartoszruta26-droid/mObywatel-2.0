@@ -1,0 +1,145 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+
+package pl.gov.obywatel.android.documentprocessing
+
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EditableDocxExporterTest {
+    private val png = java.util.Base64.getDecoder().decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p3sAAAAASUVORK5CYII="
+    )
+
+    private fun sample(): EditableDocument = EditableDocument(
+        id = "sample",
+        title = "Dokument testowy",
+        pages = listOf(
+            EditablePage(
+                number = 1,
+                widthPoints = 595f,
+                heightPoints = 842f,
+                blocks = listOf(
+                    TextDocumentBlock(
+                        id = "heading",
+                        text = "Zażółć gęślą jaźń",
+                        role = TextRole.TITLE,
+                        bounds = DocumentBounds(0.1f, 0.08f, 0.9f, 0.16f),
+                        provenance = BlockProvenance(BlockOrigin.PDF_TEXT_LAYER)
+                    ),
+                    TableDocumentBlock(
+                        id = "table",
+                        rows = listOf(
+                            listOf(TableCell("Nazwa", isHeader = true), TableCell("Wartość", isHeader = true)),
+                            listOf(TableCell("Łącznie"), TableCell("123,45 zł"))
+                        )
+                    ),
+                    ImageDocumentBlock(
+                        id = "figure",
+                        asset = DocumentImageAsset(
+                            id = "image-1",
+                            fileName = "wykres.png",
+                            contentType = "image/png",
+                            bytes = png,
+                            pixelWidth = 1,
+                            pixelHeight = 1
+                        ),
+                        bounds = DocumentBounds(0.12f, 0.45f, 0.88f, 0.78f),
+                        alternativeText = "Wykres kontrolny"
+                    )
+                )
+            )
+        )
+    )
+
+    @Test
+    fun createsValidOpcPackageWithTablesAndEmbeddedImageRelationships() {
+        val bytes = EditableDocxExporter().exportToByteArray(sample(), DocxExportMode.FREE_EDITING)
+        val entries = readZip(bytes)
+
+        assertNotNull(entries["[Content_Types].xml"])
+        assertNotNull(entries["_rels/.rels"])
+        assertNotNull(entries["word/document.xml"])
+        assertNotNull(entries["word/_rels/document.xml.rels"])
+        assertNotNull(entries["word/styles.xml"])
+
+        val document = entries.getValue("word/document.xml").decodeToString()
+        assertTrue(document.contains("<w:tbl>"))
+        assertTrue(document.contains("<w:drawing>"))
+        assertTrue(document.contains("Zażółć gęślą jaźń"))
+        assertTrue(document.contains("123,45 zł"))
+
+        val relationships = entries.getValue("word/_rels/document.xml.rels").decodeToString()
+        val mediaEntry = Regex("""Target="media/([^"]+)"""").find(relationships)?.groupValues?.get(1)
+        assertNotNull(mediaEntry)
+        assertArrayEquals(png, entries["word/media/$mediaEntry"])
+        assertTrue(relationships.contains("""Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image""""))
+
+        entries.filterKeys { it.endsWith(".xml") || it.endsWith(".rels") }.forEach { (_, xml) ->
+            val factory = DocumentBuilderFactory.newInstance()
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
+        }
+    }
+
+    @Test
+    fun editorKeepsTextTableAndReadingOrderChangesInModel() {
+        val original = sample()
+        val edited = EditableDocumentEditor.replaceText(original, "heading", "Poprawiony tekst")
+        val tableEdited = EditableDocumentEditor.replaceTable(
+            edited,
+            "table",
+            listOf(listOf(TableCell("Kolumna A", isHeader = true)), listOf(TableCell("Dane")))
+        )
+        val reordered = EditableDocumentEditor.reorder(
+            tableEdited,
+            pageNumber = 1,
+            orderedBlockIds = listOf("figure", "table", "heading")
+        )
+
+        assertEquals("Zażółć gęślą jaźń", (original.pages.single().blocks[0] as TextDocumentBlock).text)
+        assertEquals("Poprawiony tekst", (reordered.pages.single().blocks[2] as TextDocumentBlock).text)
+        assertEquals(1, (reordered.pages.single().blocks[1] as TableDocumentBlock).rows.single().size)
+        assertEquals(listOf(0, 1, 2), reordered.pages.single().blocks.map { it.readingOrder })
+    }
+
+    @Test
+    fun exportModesProduceWordDocumentPackages() {
+        val exporter = EditableDocxExporter()
+        val faithful = readZip(exporter.exportToByteArray(sample(), DocxExportMode.FAITHFUL_LAYOUT))
+        val editable = readZip(exporter.exportToByteArray(sample(), DocxExportMode.FREE_EDITING))
+        assertTrue(faithful.getValue("word/document.xml").isNotEmpty())
+        assertTrue(editable.getValue("word/document.xml").isNotEmpty())
+        assertNotEquals(
+            faithful.getValue("word/document.xml").decodeToString(),
+            editable.getValue("word/document.xml").decodeToString()
+        )
+
+        // CI opens this fixture with LibreOffice Writer after validating the OPC ZIP package.
+        val fixture = java.io.File("build/outputs/pdf2ocr2doc-test-fixture.docx")
+        fixture.parentFile?.mkdirs()
+        fixture.writeBytes(exporter.exportToByteArray(sample(), DocxExportMode.FREE_EDITING))
+        assertTrue(fixture.isFile && fixture.length() > 0L)
+    }
+
+    private fun readZip(bytes: ByteArray): Map<String, ByteArray> {
+        val entries = linkedMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+            }
+        }
+        return entries
+    }
+}
