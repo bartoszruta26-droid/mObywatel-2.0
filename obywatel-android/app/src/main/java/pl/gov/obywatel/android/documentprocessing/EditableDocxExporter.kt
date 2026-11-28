@@ -111,7 +111,8 @@ class EditableDocxExporter {
             (bounds.width * 6.5f).coerceIn(0.25f, 6.5f)
         } else 5.8f
         val cx = (widthInches * 914400).toLong()
-        val cy = (cx * 0.66f).toLong()
+        val aspect = block.asset.pixelHeight.toFloat() / block.asset.pixelWidth.toFloat()
+        val cy = (cx * aspect).toLong().coerceAtLeast(1L)
         val description = escapeXml(block.alternativeText.ifBlank { block.asset.fileName })
         return """<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="$cx" cy="$cy"/><wp:docPr id="${block.id.hashCode().toLong().and(0x7fffffff).coerceAtLeast(1)}" name="$description" descr="$description"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="$description"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"""
     }
@@ -144,7 +145,8 @@ class EditableDocxExporter {
         val ext = extension(asset.contentType)
         val base = asset.fileName.substringBeforeLast('.', asset.fileName)
             .replace(Regex("[^A-Za-z0-9_-]"), "_").take(48).ifBlank { asset.id.take(12) }
-        return "$base.$ext"
+        val suffix = asset.id.replace(Regex("[^A-Za-z0-9_-]"), "_").take(16)
+        return "${base}_${suffix}.$ext"
     }
 
     private fun extension(contentType: String): String = when (contentType) {
