@@ -29,7 +29,7 @@ data class ModelConfig(
             val content = try {
                 context.assets.open(assetPath).bufferedReader().use { it.readText() }
             } catch (t: Throwable) {
-                throw OCRError.ConfigParseFailed(assetPath, t)
+                throw OCRError.ConfigParseFailed(sourceName, t)
             }
             return parseContent(content, assetPath)
         }
