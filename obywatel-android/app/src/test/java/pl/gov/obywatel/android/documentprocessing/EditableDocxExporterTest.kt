@@ -108,7 +108,10 @@ class EditableDocxExporterTest {
 
         assertEquals("Zażółć gęślą jaźń", (original.pages.single().blocks[0] as TextDocumentBlock).text)
         assertEquals("Poprawiony tekst", (reordered.pages.single().blocks[2] as TextDocumentBlock).text)
-        assertEquals(1, (reordered.pages.single().blocks[1] as TableDocumentBlock).rows.single().size)
+        val reorderedTable = reordered.pages.single().blocks[1] as TableDocumentBlock
+        assertEquals(2, reorderedTable.rows.size)
+        assertEquals(1, reorderedTable.rows.first().size)
+        assertEquals("Kolumna A", reorderedTable.rows.first().first().text)
         assertEquals(listOf(0, 1, 2), reordered.pages.single().blocks.map { it.readingOrder })
     }
 
