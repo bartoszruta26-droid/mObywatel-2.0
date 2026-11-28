@@ -414,8 +414,12 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                                     )
                                 }
                                 progress = result
+                                ActivityHistoryStore.record(context, "Pliki", "Zakończono pobieranie materiałów",
+                                    details = "Pobrano: ${result.successfulItemIds.size}; błędy: ${result.failedItems.size}",
+                                    outcome = if (result.finished && result.failedItems.isEmpty()) "Powodzenie" else "Częściowo")
                                 statusText = if (result.finished) "Pobieranie zakończone." else "Zadanie zatrzymane."
                             } catch (failure: Exception) {
+                                ActivityHistoryStore.record(context, "Pliki", "Pobieranie materiałów", outcome = "Błąd")
                                 errorText = failure.message ?: "Błąd pobierania."
                             } finally {
                                 withContext(Dispatchers.IO) { runCatching { runtime.stop() } }
