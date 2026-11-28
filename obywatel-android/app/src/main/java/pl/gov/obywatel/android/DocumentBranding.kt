@@ -520,7 +520,7 @@ internal object DocumentBrandStore {
         val asset = knownAsset?.takeIf { it.id == assetId } ?: list(context).firstOrNull { it.id == assetId } ?: return null
         if (asset.file.startsWith("remote:")) {
             val name = asset.file.removePrefix("remote:")
-            RemoteGraphicRepository.cachedGraphicBitmap(context, name)
+            return RemoteGraphicRepository.cachedGraphicBitmap(context, name)
                 ?: RemoteGraphicRepository.thumbnailBitmap(context, name)
         }
         if (asset.file.startsWith("resource:")) {
