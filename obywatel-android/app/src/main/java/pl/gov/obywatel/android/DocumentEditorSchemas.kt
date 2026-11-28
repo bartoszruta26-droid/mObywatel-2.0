@@ -20,6 +20,36 @@ private fun internationalDocumentFieldSet(documentId: String, specific: List<Doc
 
 internal fun documentEditorFieldDefinitions(documentId: String): List<DocumentEditorFieldDefinition> {
     val specific = when (documentId) {
+        "contact_business_card" -> fields(
+            Triple("firstNames", "Imię / imiona", ""),
+            Triple("lastName", "Nazwisko", ""),
+            Triple("honorificPrefix", "Tytuł przed nazwiskiem", ""),
+            Triple("honorificSuffix", "Tytuł po nazwisku", ""),
+            Triple("contactOrganization", "Organizacja / podmiot", ""),
+            Triple("contactTitle", "Stanowisko / funkcja", ""),
+            Triple("department", "Dział / jednostka organizacyjna", ""),
+            Triple("roleDescription", "Opis funkcji", ""),
+            Triple("contactPhone", "Telefon główny", ""),
+            Triple("phoneMobile", "Telefon komórkowy", ""),
+            Triple("phoneWork", "Telefon służbowy", ""),
+            Triple("contactEmail", "Poczta elektroniczna", ""),
+            Triple("contactUrl", "Witryna internetowa", ""),
+            Triple("contactAddress", "Adres", ""),
+            Triple("socialFacebook", "Facebook", ""),
+            Triple("socialInstagram", "Instagram", ""),
+            Triple("socialLinkedin", "LinkedIn", ""),
+            Triple("socialYoutube", "YouTube", ""),
+            Triple("socialX", "Profil X", ""),
+            Triple("socialOther", "Inne profile", ""),
+            Triple("competencies", "Kompetencje", ""),
+            Triple("qualifications", "Kwalifikacje", ""),
+            Triple("services", "Usługi", ""),
+            Triple("languages", "Języki", ""),
+            Triple("availability", "Dostępność / godziny kontaktu", ""),
+            Triple("contactNotes", "Dodatkowe informacje", ""),
+            Triple("photo", "Zdjęcie", ""),
+            Triple("companyLogo", "Logo", "")
+        )
         in setOf("vatican_passport_ordinary", "holy_see_passport_diplomatic", "holy_see_passport_service", "holy_see_passport_temporary_service") ->
             internationalDocumentEditorFields(documentId)
         in setOf("ecclesiastical_baptism_certificate", "ecclesiastical_marriage_certificate", "ecclesiastical_death_certificate") -> internationalDocumentFieldSet(documentId, fields(
