@@ -21,6 +21,7 @@ import android.content.Context
 import com.paddle.ocr.EngineConfig
 import com.paddle.ocr.model.OCRError
 import java.nio.FloatBuffer
+import java.io.File
 
 class ORTSessionManager(
     private val context: Context,
@@ -72,6 +73,27 @@ class ORTSessionManager(
         } finally {
             opts.close()
         }
+    }
+
+    fun loadModelsFromFiles(detModelFile: File, recModelFile: File) {
+        require(detModelFile.isFile && detModelFile.canRead()) { "Detection model is not readable." }
+        require(recModelFile.isFile && recModelFile.canRead()) { "Recognition model is not readable." }
+        val loadStart = System.currentTimeMillis()
+        env = OrtEnvironment.getEnvironment()
+        val opts = OrtSession.SessionOptions().apply {
+            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            setIntraOpNumThreads(config.numThreads)
+        }
+        try {
+            val ortEnv = env ?: throw OCRError.ModelLoadFailed("OCR", Exception("Environment not initialized"))
+            try { detSession = ortEnv.createSession(detModelFile.absolutePath, opts) }
+            catch (t: Throwable) { throw OCRError.ModelLoadFailed("detection", t) }
+            try { recSession = ortEnv.createSession(recModelFile.absolutePath, opts) }
+            catch (t: Throwable) { detSession?.close(); detSession = null; throw OCRError.ModelLoadFailed("recognition", t) }
+            detInputName = detSession!!.inputNames.iterator().next()
+            recInputName = recSession!!.inputNames.iterator().next()
+            coldLoadTimeMs = System.currentTimeMillis() - loadStart
+        } finally { opts.close() }
     }
 
     fun runDetection(input: FloatArray, shape: LongArray): Pair<FloatArray, LongArray> {
