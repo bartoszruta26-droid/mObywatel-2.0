@@ -365,7 +365,8 @@ END:VCARD
             "phoneWork" to "+48333333333", "contactEmail" to "jan@example.org",
             "contactUrl" to "https://example.org", "socialLinkedin" to "https://linkedin.com/in/jan",
             "competencies" to "Rehabilitacja; edukacja", "qualifications" to "Fizjoterapeuta",
-            "services" to "Konsultacje i szkolenia", "logoUrl" to "https://example.org/logo.png"
+            "services" to "Konsultacje i szkolenia", "logoUrl" to "https://example.org/logo.png",
+            "companyLogo" to java.util.Base64.getEncoder().encodeToString(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x01))
         )
         val encoded = ContactBusinessCardCodec.encode(source)
         val restored = ContactBusinessCardCodec.decode(encoded)
