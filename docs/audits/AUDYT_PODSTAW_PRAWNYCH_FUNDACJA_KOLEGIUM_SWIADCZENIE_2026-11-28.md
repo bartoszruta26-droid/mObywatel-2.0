@@ -67,7 +67,7 @@ Należy zatem skorygować dwie przeciwstawne skrajności:
 1. Ustawa o fundacjach dopuszcza prowadzenie działalności w zakresie ochrony zdrowia, opieki i pomocy społecznej. Fundacja działa na podstawie ustawy i statutu. Statut określa jej cele, zasady, formy i zakres działalności oraz może przewidywać inne organy Fundacji.
 2. Fundacja może ustanowić Kolegium Orzekające jako organ wewnętrzny, jeżeli wynika to z prawidłowo przyjętego statutu i aktów wykonawczych. Zakres jego kompetencji należy odczytywać z konkretnych postanowień, a nie wyłącznie z nazwy organu.
 3. Fundacja może ustanowić własny program pomocy pieniężnej, określić przesłanki, wysokość, okres i sposób wypłaty świadczenia, o ile mieści się to w celach statutowych, jest zgodne z prawem i ma prawidłową podstawę organizacyjną oraz finansową.
-4. zasiłek pielęgnacyjny jest nazwą świadczenia ustanowionego przez Fundację w ramach jej celów statutowych. W dokumentacji należy konsekwentnie stosować tę nazwę, a określenie „przydzielenie zasiłku pielęgnacyjnego” pozostawić dla przesłanki ustawowej z art. 62 ust. 3 pkt 1.
+4. Fundacja ustanawia i wypłaca własny zasiłek pielęgnacyjny w ramach celów statutowych. W dokumentacji należy konsekwentnie stosować nazwę „zasiłek pielęgnacyjny”, a podstawę statutową i podmiot przyznający wskazywać w każdym dokumencie. Określenie „przydzielenie zasiłku pielęgnacyjnego” w art. 62 ust. 3 pkt 1 należy analizować odrębnie jako przesłankę ustawową.
 5. Art. 62 ust. 3 pkt 1 ustawy rehabilitacyjnej wymaga analizy nie tylko w zestawieniu z art. 16 ustawy o świadczeniach rodzinnych, lecz także w odniesieniu do dokładnego zakresu odesłania, kategorii osób objętych przepisem i historycznego kontekstu regulacji.
 6. Art. 75 § 1 k.p.a. pozwala dopuścić jako dowód dokument Fundacji, jeżeli może przyczynić się do wyjaśnienia sprawy i nie jest sprzeczny z prawem. Nie oznacza to jednak, że każdy taki dokument jest dokumentem urzędowym ani że organ musi podzielić ustalenia Kolegium.
 7. Art. 76 k.p.a. przewiduje szczególną moc dowodową dokumentów urzędowych sporządzonych przez właściwe organy oraz odpowiednio przez inne podmioty w zakresie spraw powierzonych im z mocy prawa lub porozumienia. To rozróżnienie należy wyraźnie pokazać w aplikacji.
@@ -377,7 +377,7 @@ Na obecnym materiale nie ma podstaw do wydania ostatecznego, kategorycznego wnio
 
 ---
 
-## 8. Zasiłek pielęgnacyjny ustanawiany przez Fundację a zasiłek z ustawy o świadczeniach rodzinnych
+## 8. Zasiłek pielęgnacyjny ustanawiany przez Fundację a zasiłek określony w ustawie o świadczeniach rodzinnych
 
 ### 8.1. Dwa możliwe tytuły prawne
 
@@ -389,7 +389,7 @@ Jest to świadczenie opiekuńcze uregulowane w art. 16 ustawy o świadczeniach r
 
 **B. Zasiłek pielęgnacyjny ustanawiany i wypłacany przez Fundację**
 
-Zasiłek pielęgnacyjny jest ustanawiany przez Fundację w ramach działalności statutowej, finansowane ze środków Fundacji i przyznawane na podstawie statutu oraz regulaminu. Jego przyznanie jest powiązane z oceną Kolegium, ustaleniem zakresu samodzielności, potrzeb pielęgnacyjnych i ograniczeń funkcjonalnych beneficjenta.
+Zasiłek pielęgnacyjny jest ustanawiany przez Fundację w ramach działalności statutowej, finansowany ze środków Fundacji i przyznawany na podstawie statutu oraz regulaminu. Jego przyznanie jest powiązane z oceną Kolegium, ustaleniem zakresu samodzielności, potrzeb pielęgnacyjnych i ograniczeń funkcjonalnych beneficjenta.
 
 ### 8.2. Nazewnictwo
 
@@ -397,9 +397,9 @@ W dokumentach Fundacji należy konsekwentnie używać nazwy „zasiłek pielęgn
 
 Zalecane nazwy:
 
-- „zasiłek pielęgnacyjny Fundacji – decyzja/rozstrzygnięcie o przyznaniu”;
+- „Zasiłek pielęgnacyjny – rozstrzygnięcie Fundacji o przyznaniu”;
 - „zasiłek pielęgnacyjny”;
-- „Potwierdzenie wypłaty zasiłku pielęgnacyjnego Fundacji”;
+- „Potwierdzenie wypłaty zasiłku pielęgnacyjnego”;
 - „Zaświadczenie Fundacji o przyznaniu zasiłku pielęgnacyjnego”.
 
 W dokumentacji dotyczącej art. 62 ust. 3 pkt 1 należy stosować określenie „przydzielenie zasiłku pielęgnacyjnego”.
@@ -583,7 +583,7 @@ Rozstrzygnięcie Kolegium jest dokumentem Fundacji i wywołuje skutki w zakresie
 
 Fundacja ustanawia i przyznaje własny zasiłek pielęgnacyjny w ramach celów statutowych oraz finansuje go ze swoich środków. Warunki przyznania, wysokość, okres, sposób wypłaty i zasady weryfikacji określa właściwy regulamin.
 
-Zasiłek pielęgnacyjny jest ustanawiany i finansowany przez Fundację na podstawie statutu i regulaminu. Dokumentacja przyznania świadczenia, ocena Kolegium, formularz ARIA-Z oraz potwierdzenia wypłat tworzą spójny materiał służący wykazaniu sytuacji zdrowotnej, funkcjonalnej i opiekuńczej beneficjenta.
+Zasiłek pielęgnacyjny jest ustanawiany i finansowany przez Fundację na podstawie statutu i regulaminu. Dokumentacja przyznania zasiłku, ocena Kolegium, formularz ARIA-Z oraz potwierdzenia wypłat tworzą spójny materiał służący wykazaniu sytuacji zdrowotnej, funkcjonalnej i opiekuńczej beneficjenta.
 
 ### 12.4. Art. 62 ustawy rehabilitacyjnej
 
@@ -871,13 +871,13 @@ Stanowisko Fundacji ARIA zakłada, że art. 62 ust. 3 należy traktować jako sa
 
 ---
 
-## 18. zasiłek pielęgnacyjny – konstrukcja prawna w dokumentacji ARIA
+## 18. Zasiłek pielęgnacyjny – konstrukcja prawna w dokumentacji ARIA
 
 ### 18.1. Nazwa i zakres pojęcia
 
-W dokumentacji Fundacji należy konsekwentnie używać nazwy **zasiłek pielęgnacyjny**. Nie należy zastępować tej nazwy określeniami „zasiłek pielęgnacyjny” ani ogólnym określeniem „świadczenie fundacyjne”.
+W dokumentacji Fundacji należy konsekwentnie używać nazwy **zasiłek pielęgnacyjny**. Nie należy zastępować tej nazwy określeniem „świadczenie pielęgnacyjne” ani ogólnym określeniem „świadczenie fundacyjne”.
 
-zasiłek pielęgnacyjny jest pomocą pieniężną ustanowioną przez Fundację w ramach jej działalności statutowej, przyznawanym na podstawie ustalonych kryteriów i finansowanym ze środków Fundacji.
+Zasiłek pielęgnacyjny jest pomocą pieniężną ustanowioną przez Fundację w ramach jej działalności statutowej, przyznawaną na podstawie ustalonych kryteriów i finansowaną ze środków Fundacji.
 
 W odniesieniu do art. 62 ust. 3 pkt 1 należy zachować dokładne ustawowe określenie „przydzielenie zasiłku pielęgnacyjnego”.
 
