@@ -63,7 +63,7 @@ internal fun documentEditorFieldDefinitions(documentId: String): List<DocumentEd
             churchGraphicDocumentTargets().any { it.first == documentId } ||
                 familyEntityGraphicDocumentTargets().any { it.first == documentId } ||
                 (officialGraphicDocumentTargets().any { it.first == documentId } &&
-                    !documentId.startsWith("foundation_care_")) -> emptyList()
+                    !documentId.startsWith("foundation_")) -> emptyList()
             else -> documentEditorFieldDefinitionsForCatalog(documentId)
         }
     }
@@ -303,7 +303,7 @@ private fun documentEditorFieldDefinitionsForCatalog(documentId: String): List<D
             Triple("holderName", "Imię i nazwisko beneficjenta", ""),
             Triple("cardNumber", "Numer legitymacji", ""),
             Triple("caseNumber", "Numer sprawy / ewidencyjny", ""),
-            Triple("statusScope", "Zakres potwierdzenia uprawnienia do zasiłku pielęgnacyjnego", "osoba uprawniona do zasiłku pielęgnacyjnego Fundacji"),
+            Triple("statusScope", "Zakres potwierdzenia uprawnienia do świadczenia pielęgnacyjnego", "osoba uprawniona do świadczenia pielęgnacyjnego Fundacji"),
             Triple("statuteBasis", "Podstawa statutowa i regulaminowa", "konkretne paragrafy"),
             Triple("issueDate", "Data wydania", "DD-MM-RRRR"),
             Triple("validFrom", "Ważna od", "DD-MM-RRRR"),
@@ -337,13 +337,13 @@ private fun documentEditorFieldDefinitionsForCatalog(documentId: String): List<D
             Triple("issueDate", "Data wydania", "DD-MM-RRRR")
         )
         "foundation_care_allowance_award" -> fields(
-            Triple("foundationName", "Fundacja przyznająca zasiłek pielęgnacyjny", "Fundacja Wspierania Rodzin „Aria”"),
+            Triple("foundationName", "Fundacja przyznająca świadczenie pielęgnacyjne", "Fundacja Wspierania Rodzin „Aria”"),
             Triple("decisionNumber", "Numer i data rozstrzygnięcia", ""),
             Triple("decisionBody", "Organ Fundacji / osoba przyznająca świadczenie", ""),
             Triple("beneficiaryName", "Imię i nazwisko beneficjenta", ""),
             Triple("beneficiaryId", "Numer ewidencyjny beneficjenta", ""),
             Triple("statuteBasis", "Podstawa statutowa i regulaminowa – paragrafy", ""),
-            Triple("benefitType", "Rodzaj zasiłku pielęgnacyjnego", "zasiłek pielęgnacyjny przyznawany przez Fundację na podstawie statutu i regulaminu"),
+            Triple("benefitType", "Rodzaj świadczenia pielęgnacyjnego", "świadczenie pielęgnacyjne przyznawane przez Fundację na podstawie statutu i regulaminu"),
             Triple("benefitPurpose", "Cel i uzasadnienie przyznania", ""),
             Triple("benefitAmount", "Kwota i waluta", ""),
             Triple("paymentFrequency", "Częstotliwość wypłaty", ""),
@@ -356,7 +356,7 @@ private fun documentEditorFieldDefinitionsForCatalog(documentId: String): List<D
             Triple("deliveryConfirmation", "Potwierdzenie odbioru / doręczenia", "")
         )
         "foundation_care_allowance_payment_confirmation" -> fields(
-            Triple("foundationName", "Fundacja wypłacająca zasiłek pielęgnacyjny", "Fundacja Wspierania Rodzin „Aria”"),
+            Triple("foundationName", "Fundacja wypłacająca świadczenie pielęgnacyjne", "Fundacja Wspierania Rodzin „Aria”"),
             Triple("confirmationNumber", "Numer potwierdzenia", ""),
             Triple("awardReference", "Numer i data rozstrzygnięcia o przyznaniu", ""),
             Triple("beneficiaryName", "Imię i nazwisko beneficjenta", ""),
@@ -381,7 +381,7 @@ private fun documentEditorFieldDefinitionsForCatalog(documentId: String): List<D
             Triple("awardReference", "Numer i data rozstrzygnięcia Fundacji", ""),
             Triple("awardingBody", "Organ Fundacji / osoba przyznająca świadczenie", ""),
             Triple("statuteBasis", "Podstawa statutowa i regulaminowa – paragrafy", ""),
-            Triple("benefitName", "Nazwa zasiłku pielęgnacyjnego", "zasiłek pielęgnacyjny przyznany przez Fundację"),
+            Triple("benefitName", "Nazwa świadczenia pielęgnacyjnego", "świadczenie pielęgnacyjne przyznane przez Fundację"),
             Triple("awardDate", "Data przyznania", "DD-MM-RRRR"),
             Triple("benefitPeriod", "Okres przyznania", ""),
             Triple("benefitAmount", "Wysokość i częstotliwość – ujawnić w niezbędnym zakresie", ""),
