@@ -3,6 +3,8 @@
 
 package pl.gov.obywatel.android.ui.documents
 
+import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +36,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.gov.obywatel.android.documentprocessing.FallbackTextRecognizerEngine
 import pl.gov.obywatel.android.documentprocessing.ImportedPdfDocumentProcessor
+import pl.gov.obywatel.android.documentprocessing.MlKitTextRecognizerEngine
+import pl.gov.obywatel.android.documentprocessing.PaddleOcrModelInstaller
+import pl.gov.obywatel.android.documentprocessing.PaddleOcrTextRecognizerEngine
 import pl.gov.obywatel.android.documentprocessing.PdfPageProcessingResult
 
 @Composable
 internal fun PdfOcrReviewPanel(
-    uri: android.net.Uri,
+    uri: Uri,
     displayName: String,
     currentPage: Int,
     pageCount: Int,
@@ -53,6 +60,16 @@ internal fun PdfOcrReviewPanel(
     var total by remember(uri) { mutableStateOf(0) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var processingJob by remember(uri) { mutableStateOf<Job?>(null) }
+    var enhancedModelsInstalled by remember(uri) { mutableStateOf(false) }
+    var installingModels by remember(uri) { mutableStateOf(false) }
+    var enhancedOcrEnabled by remember(uri) { mutableStateOf(false) }
+    var modelStatus by remember(uri) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(uri) {
+        enhancedModelsInstalled = withContext(Dispatchers.IO) {
+            PaddleOcrModelInstaller(context).installedModels() != null
+        }
+    }
 
     OutlinedButton(
         onClick = { dialogVisible = true },
@@ -61,7 +78,7 @@ internal fun PdfOcrReviewPanel(
 
     if (dialogVisible) {
         AlertDialog(
-            onDismissRequest = { if (!isProcessing) dialogVisible = false },
+            onDismissRequest = { if (!isProcessing && !installingModels) dialogVisible = false },
             title = { Text("OCR dokumentu PDF") },
             text = {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -69,6 +86,48 @@ internal fun PdfOcrReviewPanel(
                         "Strony są renderowane i rozpoznawane kolejno. Wyniki pozostają propozycjami — aplikacja nie zapisuje ich automatycznie.",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    OutlinedButton(
+                        enabled = !isProcessing && !installingModels,
+                        onClick = {
+                            installingModels = true
+                            modelStatus = "Pobieranie modeli PP-OCRv6…"
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        PaddleOcrModelInstaller(context).install()
+                                    }
+                                    enhancedModelsInstalled = true
+                                    modelStatus = "Model PP-OCRv6 zainstalowany. Możesz używać OCR rozszerzonego również bez dostępu do sieci."
+                                } catch (failure: Exception) {
+                                    modelStatus = failure.message ?: "Nie udało się zainstalować modelu PP-OCRv6."
+                                } finally {
+                                    installingModels = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(
+                            when {
+                                installingModels -> "Pobieranie modelu PP-OCRv6…"
+                                enhancedModelsInstalled -> "Sprawdź / uzupełnij model PP-OCRv6"
+                                else -> "Pobierz model PP-OCRv6 (około 32 MB)"
+                            }
+                        )
+                    }
+                    if (enhancedModelsInstalled) {
+                        OutlinedButton(
+                            enabled = !isProcessing && !installingModels,
+                            onClick = { enhancedOcrEnabled = !enhancedOcrEnabled }
+                        ) {
+                            Text(
+                                if (enhancedOcrEnabled) "Wyłącz PP-OCRv6 — używaj ML Kit"
+                                else "Włącz PP-OCRv6 z kontrolą ML Kit"
+                            )
+                        }
+                    }
+                    modelStatus?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (isProcessing) {
                         CircularProgressIndicator(Modifier.padding(top = 12.dp))
                         Text(
@@ -81,8 +140,11 @@ internal fun PdfOcrReviewPanel(
                         }
                     }
                     error?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 8.dp))
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
                     }
                     results.forEach { pageResult ->
                         Text(
@@ -93,11 +155,15 @@ internal fun PdfOcrReviewPanel(
                         if (pageResult.error != null) {
                             Text(pageResult.error, color = MaterialTheme.colorScheme.error)
                         } else {
-                            Text(pageResult.result?.ocr?.text?.ifBlank { "Nie rozpoznano tekstu." }
-                                ?: "Nie rozpoznano tekstu.")
+                            Text(
+                                pageResult.result?.ocr?.text?.ifBlank { "Nie rozpoznano tekstu." }
+                                    ?: "Nie rozpoznano tekstu."
+                            )
                             pageResult.result?.barcodes?.forEach { barcode ->
-                                Text("Kod ${barcode.format}: ${barcode.rawValue}",
-                                    style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Kod ${barcode.format}: ${barcode.rawValue}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                     }
@@ -106,7 +172,7 @@ internal fun PdfOcrReviewPanel(
             confirmButton = {
                 Column {
                     Button(
-                        enabled = !isProcessing,
+                        enabled = !isProcessing && !installingModels,
                         onClick = {
                             results.clear()
                             error = null
@@ -116,16 +182,15 @@ internal fun PdfOcrReviewPanel(
                             processingJob = scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
-                                        ImportedPdfDocumentProcessor(context.contentResolver).process(
-                                        uri = uri,
-                                        displayName = displayName,
-                                        pageNumbers = currentPage..currentPage
-                                    ) { done, count, result ->
-                                        withContext(Dispatchers.Main.immediate) {
-                                            completed = done
-                                            total = count
-                                            results.add(result)
-                                        }
+                                        processPdfWithOcr(
+                                            context, uri, displayName,
+                                            currentPage..currentPage, enhancedOcrEnabled
+                                        ) { done, count, result ->
+                                            withContext(Dispatchers.Main.immediate) {
+                                                completed = done
+                                                total = count
+                                                results.add(result)
+                                            }
                                         }
                                     }
                                 } catch (cancelled: CancellationException) {
@@ -140,7 +205,7 @@ internal fun PdfOcrReviewPanel(
                         }
                     ) { Text("Bieżąca strona (${currentPage + 1})") }
                     Button(
-                        enabled = !isProcessing,
+                        enabled = !isProcessing && !installingModels,
                         onClick = {
                             results.clear()
                             error = null
@@ -150,16 +215,15 @@ internal fun PdfOcrReviewPanel(
                             processingJob = scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
-                                        ImportedPdfDocumentProcessor(context.contentResolver).process(
-                                        uri = uri,
-                                        displayName = displayName,
-                                        pageNumbers = 0 until pageCount
-                                    ) { done, count, result ->
-                                        withContext(Dispatchers.Main.immediate) {
-                                            completed = done
-                                            total = count
-                                            results.add(result)
-                                        }
+                                        processPdfWithOcr(
+                                            context, uri, displayName,
+                                            0 until pageCount, enhancedOcrEnabled
+                                        ) { done, count, result ->
+                                            withContext(Dispatchers.Main.immediate) {
+                                                completed = done
+                                                total = count
+                                                results.add(result)
+                                            }
                                         }
                                     }
                                 } catch (cancelled: CancellationException) {
@@ -176,10 +240,37 @@ internal fun PdfOcrReviewPanel(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { dialogVisible = false }, enabled = !isProcessing) {
-                    Text("Zamknij")
-                }
+                TextButton(
+                    onClick = { dialogVisible = false },
+                    enabled = !isProcessing && !installingModels
+                ) { Text("Zamknij") }
             }
         )
+    }
+}
+
+private suspend fun processPdfWithOcr(
+    context: Context,
+    uri: Uri,
+    displayName: String,
+    pageNumbers: IntRange,
+    useEnhancedOcr: Boolean,
+    onPageCompleted: suspend (completed: Int, total: Int, result: PdfPageProcessingResult) -> Unit
+) {
+    val enhancedEngine: PaddleOcrTextRecognizerEngine? =
+        if (useEnhancedOcr) PaddleOcrModelInstaller(context).createRecognizer() else null
+    try {
+        val recognizer = enhancedEngine?.let {
+            FallbackTextRecognizerEngine(
+                primary = it,
+                fallback = MlKitTextRecognizerEngine()
+            )
+        }
+        ImportedPdfDocumentProcessor(
+            contentResolver = context.contentResolver,
+            textRecognizerEngine = recognizer
+        ).process(uri, displayName, pageNumbers, onPageCompleted)
+    } finally {
+        enhancedEngine?.release()
     }
 }
