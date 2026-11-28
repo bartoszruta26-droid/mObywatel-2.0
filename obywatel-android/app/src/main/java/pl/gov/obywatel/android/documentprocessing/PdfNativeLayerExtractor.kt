@@ -41,8 +41,8 @@ internal class PdfNativeLayerExtractor(
                 val pages = pdf.pages.mapIndexed { index, page ->
                     val pageNumber = index + 1
                     val textStripper = PositionedPageTextStripper(
-                        pageWidth = page.mediaBox.width,
-                        pageHeight = page.mediaBox.height,
+                        pageWidth = page.cropBox.width,
+                        pageHeight = page.cropBox.height,
                         pageNumber = pageNumber
                     ).apply {
                         startPage = pageNumber
@@ -55,19 +55,29 @@ internal class PdfNativeLayerExtractor(
                     blocks += textStripper.blocks
 
                     var order = blocks.size
+                    var extractedImageBytes = 0L
                     val resources = page.resources
                     if (resources != null) {
                         for (name in resources.xObjectNames) {
                             val xObject = resources.getXObject(name)
                             if (xObject is PDImageXObject) {
                                 val bitmap = xObject.image
-                                try {
-                                    val png = ByteArrayOutputStream().use { output ->
-                                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                                            "Nie udało się zakodować obrazu PDF."
-                                        }
-                                        output.toByteArray()
+                                require(bitmap.width.toLong() * bitmap.height.toLong() <= MAX_IMAGE_PIXELS) {
+                                    "Obraz osadzony w PDF przekracza limit rozdzielczości."
+                                }
+                                val png = ByteArrayOutputStream().use { output ->
+                                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                                        "Nie udało się zakodować obrazu PDF."
                                     }
+                                    output.toByteArray()
+                                }
+                                require(png.size <= MAX_IMAGE_BYTES) {
+                                    "Obraz osadzony w PDF przekracza limit 30 MB."
+                                }
+                                extractedImageBytes += png.size
+                                require(extractedImageBytes <= MAX_PAGE_IMAGE_BYTES) {
+                                    "Łączny rozmiar grafik strony przekracza limit 120 MB."
+                                }
                                     val id = "pdf-image-$pageNumber-$order"
                                     blocks += ImageDocumentBlock(
                                         id = id,
@@ -87,17 +97,14 @@ internal class PdfNativeLayerExtractor(
                                         )
                                     )
                                     order++
-                                } finally {
-                                    if (!bitmap.isRecycled) bitmap.recycle()
-                                }
                             }
                         }
                     }
 
                     EditablePage(
                         number = pageNumber,
-                        widthPoints = page.mediaBox.width,
-                        heightPoints = page.mediaBox.height,
+                        widthPoints = page.cropBox.width,
+                        heightPoints = page.cropBox.height,
                         blocks = blocks
                     )
                 }
@@ -145,3 +152,8 @@ private class PositionedPageTextStripper(
         )
     }
 }
+
+
+private const val MAX_IMAGE_PIXELS = 40_000_000L
+private const val MAX_IMAGE_BYTES = 30 * 1024 * 1024
+private const val MAX_PAGE_IMAGE_BYTES = 120L * 1024L * 1024L
