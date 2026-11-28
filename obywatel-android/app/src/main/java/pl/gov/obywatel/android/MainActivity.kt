@@ -1281,6 +1281,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     )
 
     fun openService(title: String) {
+        ActivityHistoryStore.record(
+            context = context,
+            category = "Nawigacja",
+            action = "Otwarto usługę",
+            details = title
+        )
         when (title) {
             "Służba finansowa" -> showPaymentLedger = true
             "Portfel" -> showDemoDocuments = true
@@ -1296,6 +1302,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     fun openDocumentCard(documentId: String) {
+        ActivityHistoryStore.record(
+            context = context,
+            category = "Dokumenty",
+            action = "Otwarto dokument",
+            details = documentId
+        )
         // The same route is used from both home sections and the wallet.
         // Keep the source ID intact unless the registry declares a legacy alias.
         val route = DocumentRouteRegistry.find(documentId)
@@ -1648,6 +1660,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         }
                     }
                     showCertificates -> CertificateStudioScreen(onBack = { showCertificates = false }, onOpenDigitalCertificates = { settingsDocumentEditor = "signed_pdf" })
+                    activeService == "Historia działań" -> ActivityHistoryScreen(
+                        onBack = { activeService = null }
+                    )
                     activeService == "Informacje prawne" -> LegalInformationScreen(
                         onBack = { activeService = null }
                     )
