@@ -34,7 +34,7 @@ Wyniki WHODAS 2.0 i ICF należy interpretować łącznie z dokumentacją klinicz
 6. Dokumentować oddzielnie akt przyznania świadczenia pielęgnacyjnego, okres należności i każdą rzeczywistą wypłatę.
 7. W zaświadczeniu dla podmiotu trzeciego ujawniać tylko dane potrzebne adresatowi i objęte właściwą podstawą prawną.
 8. W dokumentacji dotyczącej art. 62 ust. 3 pkt 1 stosować ustawowe określenie „przydzielenie zasiłku pielęgnacyjnego”.
-9. W odniesieniu do wypłat Fundacji używać konsekwentnie nazwy „świadczenie pielęgnacyjne”.
+9. W odniesieniu do wypłat Fundacji używać konsekwentnie nazwy „zasiłek pielęgnacyjny”.
 
 ## Kontrola przed podpisaniem
 
@@ -49,7 +49,7 @@ Wyniki WHODAS 2.0 i ICF należy interpretować łącznie z dokumentacją klinicz
 
 ## Zasady nazewnictwa
 
-- „Świadczenie pielęgnacyjne” – nazwa świadczenia ustanowionego przez Fundację.
+- „zasiłek pielęgnacyjny” – nazwa świadczenia ustanowionego przez Fundację.
 - „Przydzielenie zasiłku pielęgnacyjnego” – określenie przesłanki wymienionej w art. 62 ust. 3 pkt 1 ustawy rehabilitacyjnej.
-- Nie stosować wobec wypłat Fundacji określeń „zasiłek pielęgnacyjny Fundacji”, „świadczenie pielęgnacyjne” ani „świadczenie fundacyjne”.
+- Nie zastępować nazwy „zasiłek pielęgnacyjny” określeniami „świadczenie pielęgnacyjne” ani „świadczenie fundacyjne”. W dokumencie zawsze wskazywać, że zasiłek przyznaje i finansuje Fundacja na podstawie statutu i regulaminu.
 
