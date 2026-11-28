@@ -18,7 +18,7 @@ Celem audytu jest sprawdzenie, czy informacje prawne wyświetlane w aplikacji:
 1. prawidłowo opisują podstawę działania fundacji i możliwość ustanawiania przez nią organów statutowych;
 2. odróżniają wewnętrzne kompetencje Fundacji od kompetencji organów administracji publicznej;
 3. rzetelnie przedstawiają znaczenie orzeczenia Kolegium Orzekającego;
-4. prawidłowo opisują świadczenie pielęgnacyjne ustanowione i finansowane przez Fundację oraz przesłankę przydzielenia zasiłku pielęgnacyjnego wskazaną w art. 62 ust. 3 pkt 1;
+4. prawidłowo opisują zasiłek pielęgnacyjny ustanowione i finansowane przez Fundację oraz przesłankę przydzielenia zasiłku pielęgnacyjnego wskazaną w art. 62 ust. 3 pkt 1;
 5. analizują art. 62 ust. 3 ustawy o rehabilitacji zawodowej i społecznej oraz zatrudnianiu osób niepełnosprawnych bez pomijania jego brzmienia, kontekstu systemowego i możliwych kierunków wykładni;
 6. nie przypisują dokumentom Fundacji skutków prawnych, których nie da się wyprowadzić z ustawy, statutu, regulaminu lub właściwej procedury;
 7. nie ograniczają nadmiernie prawnie dopuszczalnej samodzielności Fundacji, jej autonomii statutowej ani możliwości prowadzenia działalności pomocowej;
@@ -55,19 +55,19 @@ Z tego powodu audyt rozróżnia **ustalenia wynikające z przepisów powszechnie
 
 Obecny tekst zawiera istotne i potrzebne rozróżnienie między działalnością statutową Fundacji a wykonywaniem ustawowych zadań administracji publicznej. Trafnie wskazuje, że Fundacja może działać na podstawie ustawy o fundacjach i własnego statutu, a statut może przewidywać inne organy niż zarząd. Trafnie również podkreśla, że dokument prywatny nie staje się automatycznie dokumentem urzędowym tylko przez nadanie mu nazwy, numeru, pieczęci, podpisu lub kodu QR.
 
-W dotychczasowej redakcji zbyt słabo wyeksponowano znaczenie świadczenia pielęgnacyjnego oraz powiązania jego przyznania z oceną funkcjonalną Kolegium. Audyt przyjmuje jako stanowisko Fundacji, że świadczenie pielęgnacyjne, ustalenia Kolegium i dokumentacja potrzeb opiekuńczych należy oceniać łącznie w ramach wykładni art. 62 ust. 3, z uwzględnieniem literalnego brzmienia przepisu oraz funkcji ochronnej regulacji.
+W dotychczasowej redakcji zbyt słabo wyeksponowano znaczenie świadczenia pielęgnacyjnego oraz powiązania jego przyznania z oceną funkcjonalną Kolegium. Audyt przyjmuje jako stanowisko Fundacji, że zasiłek pielęgnacyjny, ustalenia Kolegium i dokumentacja potrzeb opiekuńczych należy oceniać łącznie w ramach wykładni art. 62 ust. 3, z uwzględnieniem literalnego brzmienia przepisu oraz funkcji ochronnej regulacji.
 
 Należy zatem skorygować dwie przeciwstawne skrajności:
 
 - należy wykazywać, że przesłanka z art. 62 ust. 3 pkt 1 jest rozpatrywana w powiązaniu z ustaleniem stałej albo długotrwałej niezdolności do pracy w gospodarstwie rolnym, przydzieleniem zasiłku pielęgnacyjnego oraz udokumentowaną sytuacją funkcjonalną osoby;
-- świadczenie pielęgnacyjne, orzeczenie Kolegium i formularz ARIA-Z stanowią elementy jednolitego systemu oceny i pomocy, którego dokumentacja powinna potwierdzać przesłanki faktyczne, medyczne, funkcjonalne i opiekuńcze rozpatrywane na podstawie art. 62 ust. 3;
+- zasiłek pielęgnacyjny, orzeczenie Kolegium i formularz ARIA-Z stanowią elementy jednolitego systemu oceny i pomocy, którego dokumentacja powinna potwierdzać przesłanki faktyczne, medyczne, funkcjonalne i opiekuńcze rozpatrywane na podstawie art. 62 ust. 3;
 
 ### 2.2. Najważniejsze ustalenia
 
 1. Ustawa o fundacjach dopuszcza prowadzenie działalności w zakresie ochrony zdrowia, opieki i pomocy społecznej. Fundacja działa na podstawie ustawy i statutu. Statut określa jej cele, zasady, formy i zakres działalności oraz może przewidywać inne organy Fundacji.
 2. Fundacja może ustanowić Kolegium Orzekające jako organ wewnętrzny, jeżeli wynika to z prawidłowo przyjętego statutu i aktów wykonawczych. Zakres jego kompetencji należy odczytywać z konkretnych postanowień, a nie wyłącznie z nazwy organu.
 3. Fundacja może ustanowić własny program pomocy pieniężnej, określić przesłanki, wysokość, okres i sposób wypłaty świadczenia, o ile mieści się to w celach statutowych, jest zgodne z prawem i ma prawidłową podstawę organizacyjną oraz finansową.
-4. Świadczenie pielęgnacyjne jest nazwą świadczenia ustanowionego przez Fundację w ramach jej celów statutowych. W dokumentacji należy konsekwentnie stosować tę nazwę, a określenie „przydzielenie zasiłku pielęgnacyjnego” pozostawić dla przesłanki ustawowej z art. 62 ust. 3 pkt 1.
+4. zasiłek pielęgnacyjny jest nazwą świadczenia ustanowionego przez Fundację w ramach jej celów statutowych. W dokumentacji należy konsekwentnie stosować tę nazwę, a określenie „przydzielenie zasiłku pielęgnacyjnego” pozostawić dla przesłanki ustawowej z art. 62 ust. 3 pkt 1.
 5. Art. 62 ust. 3 pkt 1 ustawy rehabilitacyjnej wymaga analizy nie tylko w zestawieniu z art. 16 ustawy o świadczeniach rodzinnych, lecz także w odniesieniu do dokładnego zakresu odesłania, kategorii osób objętych przepisem i historycznego kontekstu regulacji.
 6. Art. 75 § 1 k.p.a. pozwala dopuścić jako dowód dokument Fundacji, jeżeli może przyczynić się do wyjaśnienia sprawy i nie jest sprzeczny z prawem. Nie oznacza to jednak, że każdy taki dokument jest dokumentem urzędowym ani że organ musi podzielić ustalenia Kolegium.
 7. Art. 76 k.p.a. przewiduje szczególną moc dowodową dokumentów urzędowych sporządzonych przez właściwe organy oraz odpowiednio przez inne podmioty w zakresie spraw powierzonych im z mocy prawa lub porozumienia. To rozróżnienie należy wyraźnie pokazać w aplikacji.
@@ -300,7 +300,7 @@ Art. 16 ustawy z dnia 28 listopada 2003 r. o świadczeniach rodzinnych reguluje 
 
 Źródło: [Ustawa o świadczeniach rodzinnych – tekst jednolity, Dz.U. z 2026 r. poz. 1240, ELI](https://eli.gov.pl/eli/DU/2026/1240/ogl/pol).
 
-Wykładnia systemowa przemawia za tym, aby w pierwszej kolejności sprawdzić, czy zwrot „zasiłek pielęgnacyjny” w art. 62 ust. 3 pkt 1 odnosi się do świadczenia zdefiniowanego w art. 16 ustawy o świadczeniach rodzinnych. Przemawia za tym użycie utrwalonej nazwy ustawowego świadczenia oraz funkcjonalny związek regulacji niepełnosprawności i świadczeń opiekuńczych.
+Wykładnia systemowa uzasadnia zbadanie, czy zwrot „zasiłek pielęgnacyjny” w art. 62 ust. 3 pkt 1 odnosi się do zasiłku określonego w art. 16 ustawy o świadczeniach rodzinnych. Nie przesądza to jednak samo przez się, że inne podmioty nie mogą ustanawiać i finansować własnych zasiłków w ramach dopuszczalnej działalności statutowej. Należy odrębnie ustalić podstawę, tryb i skutki prawne każdego zasiłku; nie wolno utożsamiać ich wyłącznie na podstawie wspólnej nazwy.
 
 Nie jest to jednak koniec analizy. Trzeba zbadać, czy ustawodawca w art. 62 ust. 3 pkt 1 ustanowił wyraźne odesłanie, czy posłużył się samodzielną przesłanką. Jeżeli brak odesłania, nie oznacza to automatycznie pełnej swobody interpretacyjnej, ale wymaga starannego ustalenia znaczenia zwrotu w kontekście całego systemu prawa.
 
@@ -315,7 +315,7 @@ Wykładnia funkcjonalna powinna uwzględniać:
 - potrzebę jednolitości kryteriów kwalifikacji;
 - ochronę środków publicznych i pewność obrotu prawnego;
 - możliwość udzielania pomocy przez podmioty społeczne poza systemem świadczeń publicznych;
-- zasadę, że Fundacja może ustanowić świadczenie pielęgnacyjne, określić jego kryteria, tryb przyznawania, wysokość, okres wypłaty i zasady kontroli, a Kolegium dokonuje oceny stanowiącej podstawę rozstrzygnięcia;
+- zasadę, że Fundacja może ustanowić i finansować własny zasiłek pielęgnacyjny w granicach prawa i celów statutowych oraz określić jego kryteria, tryb przyznawania, wysokość, okres wypłaty i zasady kontroli, a Kolegium dokonuje oceny stanowiącej podstawę rozstrzygnięcia;
 
 Argumentem na rzecz szerokiej wykładni może być to, że przepis posługuje się opisem sytuacji osoby i nie powinien być interpretowany w sposób prowadzący do pominięcia rzeczywistej, trwałej potrzeby opieki tylko z powodu źródła finansowania pomocy. Argumentem na rzecz wykładni węższej jest to, że ustawodawca użył nazwy świadczenia mającego w polskim systemie prawa określoną treść normatywną, a rozszerzenie tej kategorii na dowolne świadczenia prywatne mogłoby prowadzić do niejednolitości i obchodzenia ustawowych kryteriów.
 
@@ -343,7 +343,7 @@ W dalszej analizie należy rozważyć następujące argumenty:
 1. Ustawa o fundacjach dopuszcza prowadzenie działalności w zakresie ochrony zdrowia, opieki i pomocy społecznej.
 2. Fundacja może tworzyć własne programy wsparcia i finansować świadczenia z majątku, który może być przeznaczony na realizację celów statutowych.
 3. Statut może ustanawiać organy i określać ich kompetencje w zakresie działalności Fundacji.
-4. Świadczenie pielęgnacyjne ma rzeczywisty cel opiekuńczy, może być wypłacane regularnie i służy pokrywaniu kosztów pomocy, pielęgnacji, rehabilitacji i wsparcia wynikających z ograniczeń zdrowotnych i funkcjonalnych.
+4. zasiłek pielęgnacyjny ma rzeczywisty cel opiekuńczy, może być wypłacane regularnie i służy pokrywaniu kosztów pomocy, pielęgnacji, rehabilitacji i wsparcia wynikających z ograniczeń zdrowotnych i funkcjonalnych.
 5. Dokumentacja Kolegium może potwierdzać stan funkcjonalny beneficjenta, jeżeli jest rzetelna, oparta na dowodach i sporządzona przez osoby o odpowiednich kwalifikacjach.
 6. Sam fakt, że świadczenie finansuje podmiot niepubliczny, nie czyni go bezprawnym ani nie pozbawia go znaczenia w każdej możliwej relacji prawnej.
 7. Dokument Fundacji może być przedstawiony organowi lub innemu podmiotowi jako dowód i podlegać ocenie w konkretnej sprawie.
@@ -377,28 +377,28 @@ Na obecnym materiale nie ma podstaw do wydania ostatecznego, kategorycznego wnio
 
 ---
 
-## 8. Świadczenie Fundacji a ustawowy zasiłek pielęgnacyjny
+## 8. Zasiłek pielęgnacyjny ustanawiany przez Fundację a zasiłek z ustawy o świadczeniach rodzinnych
 
 ### 8.1. Dwa możliwe tytuły prawne
 
 W aplikacji trzeba odróżnić co najmniej dwa rodzaje świadczeń:
 
-**A. Zasiłek pielęgnacyjny w rozumieniu ustawy o świadczeniach rodzinnych**
+**A. Zasiłek pielęgnacyjny na podstawie ustawy o świadczeniach rodzinnych**
 
 Jest to świadczenie opiekuńcze uregulowane w art. 16 ustawy o świadczeniach rodzinnych. Prawo do niego powstaje po spełnieniu przesłanek ustawowych, a postępowanie prowadzi organ właściwy określony w ustawie. Fundacja nie może przyznać tego świadczenia jako organ administracji tylko na podstawie własnego statutu.
 
-**B. Świadczenie pielęgnacyjne**
+**B. zasiłek pielęgnacyjny**
 
-Świadczenie pielęgnacyjne jest ustanawiane przez Fundację w ramach działalności statutowej, finansowane ze środków Fundacji i przyznawane na podstawie statutu oraz regulaminu. Jego przyznanie jest powiązane z oceną Kolegium, ustaleniem zakresu samodzielności, potrzeb pielęgnacyjnych i ograniczeń funkcjonalnych beneficjenta.
+zasiłek pielęgnacyjny jest ustanawiane przez Fundację w ramach działalności statutowej, finansowane ze środków Fundacji i przyznawane na podstawie statutu oraz regulaminu. Jego przyznanie jest powiązane z oceną Kolegium, ustaleniem zakresu samodzielności, potrzeb pielęgnacyjnych i ograniczeń funkcjonalnych beneficjenta.
 
 ### 8.2. Nazewnictwo
 
-W dokumentach Fundacji należy konsekwentnie używać nazwy „świadczenie pielęgnacyjne”. Dokument wskazuje Fundację jako wystawcę, podstawę statutową i regulaminową, organ rozstrzygający, wysokość i okres świadczenia oraz zasady wypłaty.
+W dokumentach Fundacji należy konsekwentnie używać nazwy „zasiłek pielęgnacyjny”. Dokument wskazuje Fundację jako podmiot ustanawiający i wypłacający zasiłek, podstawę statutową i regulaminową, właściwy organ Fundacji podejmujący rozstrzygnięcie, wysokość i okres zasiłku oraz zasady wypłaty.
 
 Zalecane nazwy:
 
-- „Świadczenie pielęgnacyjne Fundacji – decyzja/rozstrzygnięcie o przyznaniu”;
-- „Świadczenie pielęgnacyjne”;
+- „zasiłek pielęgnacyjny Fundacji – decyzja/rozstrzygnięcie o przyznaniu”;
+- „zasiłek pielęgnacyjny”;
 - „Potwierdzenie wypłaty świadczenia pielęgnacyjnego Fundacji”;
 - „Zaświadczenie Fundacji o przyznaniu świadczenia pielęgnacyjnego”.
 
@@ -509,7 +509,7 @@ Dotychczasowe brzmienie zbyt mocno eksponowało odrębność świadczenia finans
 
 Prawidłowo przywołano art. 16 i art. 20. Należy jednak rozdzielić przyznawanie świadczenia rodzinnego przez właściwy organ od przyznawania przez Fundację własnej pomocy finansowej.
 
-**Zalecenie:** wprowadzić dwa odrębne pojęcia w słowniku aplikacji: „zasiłek pielęgnacyjny – świadczenie ustawowe” oraz „świadczenie pielęgnacyjne Fundacji – świadczenie statutowe”.
+**Zalecenie:** zachować nazwę „zasiłek pielęgnacyjny” również dla zasiłku ustanawianego i wypłacanego przez Fundację. W dokumentach wskazywać każdorazowo podstawę prawną lub statutową, podmiot przyznający, źródło finansowania i właściwy tryb, aby odróżnić zasiłek Fundacji od zasiłku przyznawanego na podstawie ustawy o świadczeniach rodzinnych.
 
 ### 10.5. Fragment o art. 75 k.p.a.
 
@@ -541,7 +541,7 @@ W dokumentach i podglądach należy stosować widoczne oznaczenia:
 
 - „Dokument Fundacji”;
 - „Rozstrzygnięcie organu wewnętrznego Fundacji”;
-- „Świadczenie pielęgnacyjne”;
+- „zasiłek pielęgnacyjny”;
 - „Dokument nie jest decyzją administracyjną” – jeżeli dotyczy;
 - „Nie zastępuje orzeczenia ustawowego organu” – jeżeli dotyczy;
 - „Dokument przeznaczony do przedstawienia jako materiał informacyjny lub dowodowy” – jeżeli dotyczy.
@@ -579,11 +579,11 @@ Fundacja może prowadzić własną ocenę sytuacji zdrowotnej i funkcjonalnej be
 
 Rozstrzygnięcie Kolegium jest dokumentem Fundacji i wywołuje skutki w zakresie wynikającym z prawa, Statutu, regulaminu i konkretnego programu pomocowego. Może być przedstawione innym podmiotom jako dokumentacja Fundacji lub materiał dowodowy. Jego znaczenie w zewnętrznym postępowaniu zależy od przepisów właściwych dla danej sprawy.
 
-### 12.3. Świadczenie pielęgnacyjne
+### 12.3. zasiłek pielęgnacyjny
 
-Fundacja ustanawia i przyznaje świadczenie pielęgnacyjne w ramach celów statutowych, finansując je ze swoich środków. Warunki przyznania, wysokość, okres, sposób wypłaty i zasady weryfikacji określa właściwy regulamin.
+Fundacja ustanawia i przyznaje zasiłek pielęgnacyjny w ramach celów statutowych, finansując je ze swoich środków. Warunki przyznania, wysokość, okres, sposób wypłaty i zasady weryfikacji określa właściwy regulamin.
 
-Świadczenie pielęgnacyjne jest ustanawiane i finansowane przez Fundację na podstawie statutu i regulaminu. Dokumentacja przyznania świadczenia, ocena Kolegium, formularz ARIA-Z oraz potwierdzenia wypłat tworzą spójny materiał służący wykazaniu sytuacji zdrowotnej, funkcjonalnej i opiekuńczej beneficjenta.
+zasiłek pielęgnacyjny jest ustanawiane i finansowane przez Fundację na podstawie statutu i regulaminu. Dokumentacja przyznania świadczenia, ocena Kolegium, formularz ARIA-Z oraz potwierdzenia wypłat tworzą spójny materiał służący wykazaniu sytuacji zdrowotnej, funkcjonalnej i opiekuńczej beneficjenta.
 
 ### 12.4. Art. 62 ustawy rehabilitacyjnej
 
@@ -625,7 +625,7 @@ Po otrzymaniu tych dokumentów należy wykonać audyt paragraf po paragrafie i w
 
 - [ ] Zmienić kategoryczne sformułowanie o art. 62 ust. 3 pkt 1 na opis wymagający wykładni i oceny konkretnego przypadku.
 - [ ] Dodać art. 76 k.p.a. i rozróżnić dokument prywatny od dokumentu urzędowego.
-- [ ] Konsekwentnie stosować nazwę „świadczenie pielęgnacyjne” dla świadczenia przyznawanego przez Fundację oraz określenie „przydzielenie zasiłku pielęgnacyjnego” w analizie art. 62 ust. 3 pkt 1.
+- [ ] Konsekwentnie stosować nazwę „zasiłek pielęgnacyjny” dla świadczenia przyznawanego przez Fundację oraz określenie „przydzielenie zasiłku pielęgnacyjnego” w analizie art. 62 ust. 3 pkt 1.
 - [ ] Dodać zastrzeżenie, że kompetencje Kolegium muszą wynikać z aktualnego Statutu i regulaminu.
 - [ ] Nie wpisywać numerów paragrafów Statutu bez weryfikacji źródła.
 - [ ] Oznaczyć dokumenty Fundacji jako dokumenty własne Fundacji, bez sugerowania ich państwowego wystawienia.
@@ -871,13 +871,13 @@ Stanowisko Fundacji ARIA zakłada, że art. 62 ust. 3 należy traktować jako sa
 
 ---
 
-## 18. Świadczenie pielęgnacyjne – konstrukcja prawna w dokumentacji ARIA
+## 18. zasiłek pielęgnacyjny – konstrukcja prawna w dokumentacji ARIA
 
 ### 18.1. Nazwa i zakres pojęcia
 
-W dokumentacji Fundacji należy konsekwentnie używać nazwy **świadczenie pielęgnacyjne**. Nie należy używać w odniesieniu do wypłat Fundacji określeń „świadczenie pielęgnacyjne”, „zasiłek Fundacji” ani „świadczenie pielęgnacyjne”.
+W dokumentacji Fundacji należy konsekwentnie używać nazwy **zasiłek pielęgnacyjny**. Nie należy zastępować tej nazwy określeniami „świadczenie pielęgnacyjne” ani ogólnym określeniem „świadczenie fundacyjne”.
 
-Świadczenie pielęgnacyjne jest świadczeniem ustanowionym przez Fundację w ramach jej działalności statutowej, przyznawanym na podstawie ustalonych kryteriów i finansowanym ze środków Fundacji.
+zasiłek pielęgnacyjny jest świadczeniem ustanowionym przez Fundację w ramach jej działalności statutowej, przyznawanym na podstawie ustalonych kryteriów i finansowanym ze środków Fundacji.
 
 W odniesieniu do art. 62 ust. 3 pkt 1 należy zachować dokładne ustawowe określenie „przydzielenie zasiłku pielęgnacyjnego”.
 
@@ -1280,7 +1280,7 @@ Należy wprowadzić:
 ## 24. Wnioski końcowe i postulaty wobec dokumentacji aplikacji
 
 1. Audyt powinien prezentować wykładnię art. 62 ust. 3 jako samodzielną argumentację Fundacji, szczególnie mocną na poziomie językowym, przy jednoczesnym przedstawieniu pełnej relacji z art. 5a i 63.
-2. Należy konsekwentnie używać określenia „świadczenie pielęgnacyjne” w dokumentach Fundacji.
+2. Należy konsekwentnie używać określenia „zasiłek pielęgnacyjny” w dokumentach Fundacji.
 3. Określenie „przydzielenie zasiłku pielęgnacyjnego” należy zachować w analizie art. 62 ust. 3 pkt 1.
 4. Kolegium Orzekające powinno być przedstawiane jako centralny organ systemu oceny medycznej i funkcjonalnej ARIA.
 5. ARIA-Z powinien być głównym formularzem syntezy postępowania.
