@@ -18,10 +18,25 @@ class GraphicOptimizationTests(unittest.TestCase):
             source = Path(directory) / "document.png"
             target = Path(directory) / "document.webp"
             Image.new("RGB", (256, 256), "white").save(source, "PNG")
-            Image.new("RGB", (32, 32), "white").save(target, "WEBP", quality=60)
+            Image.new("RGB", (256, 256), "white").save(target, "WEBP", quality=60)
             self.assertEqual(optimizer.webp_candidate(source), target)
             self.assertTrue(source.exists())
             self.assertTrue(target.exists())
+
+
+    def test_existing_smaller_webp_with_wrong_dimensions_is_regenerated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "document.png"
+            target = Path(directory) / "document.webp"
+            Image.new("RGB", (256, 256), "white").save(source, "PNG")
+            Image.new("RGB", (32, 32), "red").save(target, "WEBP", quality=60)
+
+            result = optimizer.webp_candidate(source)
+
+            self.assertEqual(result, target)
+            with Image.open(result) as optimized:
+                self.assertEqual(optimized.size, (256, 256))
+            self.assertTrue(source.exists())
 
     def test_conversion_keeps_only_smaller_webp(self):
         with tempfile.TemporaryDirectory() as directory:
