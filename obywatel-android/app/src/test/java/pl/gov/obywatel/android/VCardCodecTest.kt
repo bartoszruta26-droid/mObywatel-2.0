@@ -385,7 +385,7 @@ END:VCARD
             "contactTitle" to "Dyrektor ds. rehabilitacji",
             "contactAddress" to "ul. Źródlana ąęłńóśźż; lokal 2",
             "competencies" to "Rehabilitacja; terapia zajęciowa, edukacja",
-            "contactNotes" to "Zażółć gęślą jaźń\nLinia druga; przecinek, średnik; ukośnik \\\\ i znak"
+            "contactNotes" to "Zażółć gęślą jaźń\nLinia druga; przecinek, średnik; ukośnik \\ i znak"
         )
         val encoded = ContactBusinessCardCodec.encode(source)
         assertTrue(encoded.toByteArray(Charsets.UTF_8).size > encoded.length)
