@@ -50,6 +50,17 @@ jobs:
         working-directory: obywatel-android
         run: gradle --no-daemon :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
 
+      - name: Validate DOCX package with LibreOffice Writer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-writer unzip
+          DOCX="obywatel-android/app/build/outputs/pdf2ocr2doc-test-fixture.docx"
+          test -s "$DOCX"
+          unzip -t "$DOCX"
+          mkdir -p "$RUNNER_TEMP/docx-roundtrip"
+          libreoffice --headless --convert-to pdf --outdir "$RUNNER_TEMP/docx-roundtrip" "$DOCX"
+          test -s "$RUNNER_TEMP/docx-roundtrip/pdf2ocr2doc-test-fixture.pdf"
+
       - name: Configure stable Android signing key
         id: configure-stable-signing
         if: github.event_name != 'pull_request'
