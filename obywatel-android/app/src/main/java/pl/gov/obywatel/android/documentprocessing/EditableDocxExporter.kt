@@ -65,7 +65,10 @@ class EditableDocxExporter {
             }
             if (pageIndex < document.pages.lastIndex) append("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""")
         }
-        append("""<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>""")
+        val firstPage = document.pages.first()
+        val pageWidthTwips = (firstPage.widthPoints * 20f).toInt().coerceAtLeast(1)
+        val pageHeightTwips = (firstPage.heightPoints * 20f).toInt().coerceAtLeast(1)
+        append("""<w:sectPr><w:pgSz w:w="$pageWidthTwips" w:h="$pageHeightTwips"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>""")
     }
 
     private fun textParagraph(block: TextDocumentBlock, mode: DocxExportMode): String {
@@ -77,7 +80,9 @@ class EditableDocxExporter {
         }
         val position = if (mode == DocxExportMode.FAITHFUL_LAYOUT && block.bounds != null) {
             val left = (block.bounds.left * 9000).toInt().coerceAtLeast(0)
-            """<w:ind w:left="$left"/>"""
+            val right = ((1f - block.bounds.right) * 9000).toInt().coerceAtLeast(0)
+            val before = (block.bounds.top * 9000).toInt().coerceAtLeast(0)
+            """<w:ind w:left="$left" w:right="$right"/><w:spacing w:before="$before" w:after="0"/>"""
         } else ""
         val runProperties = buildString {
             if (block.bold) append("<w:b/>")
@@ -114,7 +119,8 @@ class EditableDocxExporter {
         val aspect = block.asset.pixelHeight.toFloat() / block.asset.pixelWidth.toFloat()
         val cy = (cx * aspect).toLong().coerceAtLeast(1L)
         val description = escapeXml(block.alternativeText.ifBlank { block.asset.fileName })
-        return """<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="$cx" cy="$cy"/><wp:docPr id="${block.id.hashCode().toLong().and(0x7fffffff).coerceAtLeast(1)}" name="$description" descr="$description"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="$description"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"""
+        val docPrId = relationshipId.removePrefix("rIdImage").toIntOrNull() ?: 1
+        return """<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="$cx" cy="$cy"/><wp:docPr id="$docPrId" name="$description" descr="$description"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="$docPrId" name="$description"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"""
     }
 
     private fun contentTypes(images: List<ImageDocumentBlock>): String {
