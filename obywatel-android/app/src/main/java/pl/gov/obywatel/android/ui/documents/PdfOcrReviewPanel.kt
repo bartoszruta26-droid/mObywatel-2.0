@@ -90,7 +90,7 @@ internal fun PdfOcrReviewPanel(
                 try {
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(destination)?.use { it.write(bytes) }
-                            ?: error("Nie można zapisać pliku DOCX.")
+                            ?: throw IllegalStateException("Nie można zapisać pliku DOCX.")
                     }
                     modelStatus = "Zapisano dokument DOCX."
                 } catch (failure: Exception) {
@@ -111,7 +111,7 @@ internal fun PdfOcrReviewPanel(
                 try {
                     val asset = withContext(Dispatchers.IO) {
                         val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
-                            ?: error("Nie można odczytać wybranego obrazu.")
+                            ?: throw IllegalStateException("Nie można odczytać wybranego obrazu.")
                         require(bytes.size <= 20 * 1024 * 1024) { "Obraz przekracza limit 20 MB." }
                         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
@@ -173,7 +173,7 @@ internal fun PdfOcrReviewPanel(
                                 page.copy(blocks = page.blocks + TextDocumentBlock(
                                     id = "ocr-page-${page.number}",
                                     text = ocrText,
-                                    readingOrder = 0,
+                                    readingOrder = (page.blocks.maxOfOrNull { it.readingOrder } ?: -1) + 1,
                                     provenance = BlockProvenance(BlockOrigin.OCR, provider = "PP-OCRv6/ML Kit")
                                 ))
                             } else page
