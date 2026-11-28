@@ -4,7 +4,10 @@
 package pl.gov.obywatel.android.ui.documents
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,6 +39,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.gov.obywatel.android.documentprocessing.BlockOrigin
+import pl.gov.obywatel.android.documentprocessing.BlockProvenance
+import pl.gov.obywatel.android.documentprocessing.DocumentImageAsset
+import pl.gov.obywatel.android.documentprocessing.EditableDocument
+import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
+import pl.gov.obywatel.android.documentprocessing.EditableDocxExporter
+import pl.gov.obywatel.android.documentprocessing.DocxExportMode
+import pl.gov.obywatel.android.documentprocessing.ImageDocumentBlock
+import pl.gov.obywatel.android.documentprocessing.TextDocumentBlock
 import pl.gov.obywatel.android.documentprocessing.FallbackTextRecognizerEngine
 import pl.gov.obywatel.android.documentprocessing.ImportedPdfDocumentProcessor
 import pl.gov.obywatel.android.documentprocessing.MlKitTextRecognizerEngine
@@ -64,6 +76,71 @@ internal fun PdfOcrReviewPanel(
     var installingModels by remember(uri) { mutableStateOf(false) }
     var enhancedOcrEnabled by remember(uri) { mutableStateOf(false) }
     var modelStatus by remember(uri) { mutableStateOf<String?>(null) }
+    var editableDocument by remember(uri) { mutableStateOf<EditableDocument?>(null) }
+    var editorLoading by remember(uri) { mutableStateOf(false) }
+    var pendingImageBlockId by remember(uri) { mutableStateOf<String?>(null) }
+    var pendingDocxBytes by remember(uri) { mutableStateOf<ByteArray?>(null) }
+
+    val docxLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ) { destination ->
+        val bytes = pendingDocxBytes
+        if (destination != null && bytes != null) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(destination)?.use { it.write(bytes) }
+                            ?: error("Nie można zapisać pliku DOCX.")
+                    }
+                    modelStatus = "Zapisano dokument DOCX."
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Nie udało się zapisać DOCX."
+                } finally {
+                    pendingDocxBytes = null
+                }
+            }
+        } else {
+            pendingDocxBytes = null
+        }
+    }
+
+    val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { imageUri ->
+        val blockId = pendingImageBlockId
+        if (imageUri != null && blockId != null) {
+            scope.launch {
+                try {
+                    val asset = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+                            ?: error("Nie można odczytać wybranego obrazu.")
+                        require(bytes.size <= 20 * 1024 * 1024) { "Obraz przekracza limit 20 MB." }
+                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                        val mime = options.outMimeType
+                        require(mime in setOf("image/png", "image/jpeg", "image/gif")) {
+                            "Obsługiwane formaty obrazu: PNG, JPEG i GIF."
+                        }
+                        DocumentImageAsset(
+                            id = "replaced-${System.currentTimeMillis()}",
+                            fileName = imageUri.lastPathSegment ?: "obraz",
+                            contentType = mime,
+                            bytes = bytes,
+                            pixelWidth = options.outWidth,
+                            pixelHeight = options.outHeight
+                        )
+                    }
+                    editableDocument = editableDocument?.let {
+                        EditableDocumentEditor.replaceImage(it, blockId, asset)
+                    }
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Nie udało się zastąpić obrazu."
+                } finally {
+                    pendingImageBlockId = null
+                }
+            }
+        } else {
+            pendingImageBlockId = null
+        }
+    }
 
     LaunchedEffect(uri) {
         enhancedModelsInstalled = withContext(Dispatchers.IO) {
@@ -71,10 +148,73 @@ internal fun PdfOcrReviewPanel(
         }
     }
 
-    OutlinedButton(
-        onClick = { dialogVisible = true },
-        modifier = modifier.fillMaxWidth()
-    ) { Text("Rozpoznaj tekst PDF (OCR)") }
+    Column(modifier = modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { dialogVisible = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Rozpoznaj tekst PDF (OCR)") }
+        OutlinedButton(
+            enabled = !editorLoading && !isProcessing,
+            onClick = {
+                editorLoading = true
+                error = null
+                scope.launch {
+                    try {
+                        var extracted = withContext(Dispatchers.IO) {
+                            pl.gov.obywatel.android.documentprocessing.PdfNativeLayerExtractor(
+                                context, context.contentResolver
+                            ).extract(uri, displayName)
+                        }
+                        val ocrByPage = results.associateBy { it.pageNumber }
+                        extracted = extracted.copy(pages = extracted.pages.map { page ->
+                            val hasNativeText = page.blocks.any { it is TextDocumentBlock }
+                            val ocrText = ocrByPage[page.number]?.result?.ocr?.text?.trim().orEmpty()
+                            if (!hasNativeText && ocrText.isNotEmpty()) {
+                                page.copy(blocks = page.blocks + TextDocumentBlock(
+                                    id = "ocr-page-${page.number}",
+                                    text = ocrText,
+                                    readingOrder = 0,
+                                    provenance = BlockProvenance(BlockOrigin.OCR, provider = "PP-OCRv6/ML Kit")
+                                ))
+                            } else page
+                        })
+                        editableDocument = extracted
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "Nie udało się przygotować dokumentu do edycji."
+                    } finally {
+                        editorLoading = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (editorLoading) "Analizowanie warstwy PDF…" else "Otwórz edytor dokumentu PDF") }
+    }
+
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    editableDocument?.let { document ->
+        EditableDocumentEditorPanel(
+            document = document,
+            onDocumentChanged = { editableDocument = it },
+            onExport = { edited, mode ->
+                scope.launch {
+                    try {
+                        val bytes = withContext(Dispatchers.IO) {
+                            EditableDocxExporter().exportToByteArray(edited, mode)
+                        }
+                        pendingDocxBytes = bytes
+                        val suffix = if (mode == DocxExportMode.FAITHFUL_LAYOUT) "wierny-uklad" else "edycja"
+                        docxLauncher.launch("${displayName.substringBeforeLast('.', displayName)}-$suffix.docx")
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "Nie udało się wygenerować DOCX."
+                    }
+                }
+            },
+            onReplaceImage = { blockId ->
+                pendingImageBlockId = blockId
+                imageLauncher.launch("image/*")
+            }
+        )
+    }
 
     if (dialogVisible) {
         AlertDialog(
