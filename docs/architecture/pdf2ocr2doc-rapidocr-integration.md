@@ -66,9 +66,18 @@ Oficjalne źródła:
 - Parametry: https://rapidai.github.io/RapidOCRDocs/main/en/install_usage/rapidocr/parameters/
 - Projekty Android i Java wskazane przez RapidOCR: https://rapidai.github.io/RapidOCRDocs/main/en/related_projects/
 
-### 3.1. Modele językowe
+### 3.1. Modele językowe — wymaganie języka polskiego
 
-Lista modeli RapidOCR wskazuje PP-OCRv6 w wariantach tiny, small i medium. Dla detekcji i rozpoznawania warianty wielojęzyczne obejmują język polski (`pl`), a także wiele języków europejskich i słowiańskich.
+**Polski (pl) jest obsługiwany przez wielojęzyczne modele PP-OCRv6 tiny, small i medium.** Oficjalny rejestr RapidOCR 3.10.0 wymienia `pl` w zestawie języków modeli PP-OCRv6, a dokumentacja PaddleOCR przypisuje `pl` do rodziny PP-OCRv6. Wariant small używany w tym PR jest właściwym modelem bazowym dla polskich tekstów — nie należy zastępować go modelem oznaczonym wyłącznie jako English/Chinese ani używać konfiguracji słownika z innej rodziny modelu.
+
+Źródła rozstrzygające wybór:
+- RapidOCR — oficjalna lista modeli i języków PP-OCRv6: https://rapidai.github.io/RapidOCRDocs/main/en/model_list/
+- RapidOCR — rejestr modeli: https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml
+- PaddleOCR — lista języków i mapowanie pl na PP-OCRv6: https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/pipeline_usage/OCR.en.md
+
+**Samo zadeklarowane wsparcie pl nie jest jeszcze wynikiem jakościowym.** Przed oznaczeniem funkcji jako produkcyjnej należy wykonać benchmark polskich dokumentów. Zestaw musi zawierać wszystkie znaki: `ą ć ę ł ń ó ś ź ż` oraz ich wielkie odpowiedniki, polskie nazwy i odmianę, daty, kwoty, numery PESEL/NIP/REGON (jako tekst testowy, bez prawdziwych danych osobowych), tabele, formularze, drobny druk i skany o różnej jakości. Raport ma podawać co najmniej CER (Character Error Rate), WER (Word Error Rate), odsetek poprawnie rozpoznanych znaków diakrytycznych, czas strony i szczytowe zużycie pamięci.
+
+Dla polskich dokumentów aplikacja ma zachować UTF-8/Unicode bez transliteracji. Wynik OCR nie może usuwać ani zastępować polskich znaków; błędne lub niepewne fragmenty mają być oznaczone do korekty, a nie automatycznie naprawiane przez słownik bez zachowania oryginalnego odczytu.
 
 Zalecana kolejność prób:
 
@@ -245,3 +254,8 @@ Kryterium przejścia: wynik pośredni odtwarza wszystkie strony i nie gubi eleme
 **Przyjąć RapidOCR jako kandydata na opcjonalny, lokalny silnik OCR PP-OCRv6 dla Androida.** Nie dodawać jeszcze RapidDoc Java SDK ani starego demo RapidOcrAndroidOnnxCompose jako gotowych zależności produkcyjnych.
 
 Pierwszym zadaniem implementacyjnym powinien być mały, izolowany prototyp adaptera RapidOCR/ONNX Runtime dla Androida i benchmark polskiego korpusu. Dopiero po jego przejściu należy podłączyć silnik do `DocumentProcessingEngine`. Równolegle należy rozwijać niezależny model pośredni dokumentu i eksport DOCX, bo sama zamiana ML Kit na RapidOCR nie zapewni zachowania grafik i układu strony.
+
+
+## 10. Wymaganie językowe: polski
+
+Język polski jest wymaganiem podstawowym dla tej funkcji. PP-OCRv6 small z rejestru RapidOCR ma obsługę pl; aplikacja nie może jednak przedstawiać tej informacji jako gwarancji bezbłędnego odczytu. W interfejsie model należy opisać jako wielojęzyczny „PP-OCRv6 (w tym język polski)”. Test akceptacyjny musi wykazać poprawne rozpoznawanie polskich znaków diakrytycznych i polskich dokumentów na urządzeniu Android arm64. ML Kit pozostaje silnikiem awaryjnym, lecz jego wynik nie może po cichu zastępować wyniku PP-OCRv6 bez informacji o użytym silniku.
