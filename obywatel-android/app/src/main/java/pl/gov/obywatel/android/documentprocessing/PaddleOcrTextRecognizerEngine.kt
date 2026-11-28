@@ -21,6 +21,10 @@ internal class PaddleOcrTextRecognizerEngine(
 ) : TextRecognizerEngine {
     private val inferenceMutex = Mutex()
 
+    suspend fun release() {
+        inferenceMutex.withLock { ocr.release() }
+    }
+
     override suspend fun recognize(input: ProcessingInput): OcrText {
         val bitmapInput = input as? BitmapProcessingInput
             ?: throw IllegalArgumentException(
