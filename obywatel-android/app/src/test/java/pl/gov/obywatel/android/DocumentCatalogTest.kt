@@ -381,7 +381,7 @@ class DocumentCatalogTest {
         val farmNotice = officialDocTypes.single { it.id == "foundation_farm_work_incapacity_certificate" }.note
         assertTrue(farmNotice.contains("Kolegium Orzekającego Fundacji"))
         val allowanceNotice = officialDocTypes.single { it.id == "foundation_care_allowance_award" }.note
-        assertTrue(allowanceNotice.contains("świadczenia pielęgnacyjnego"))
+        assertTrue(allowanceNotice.contains("zasiłku pielęgnacyjnego"))
         assertTrue(allowanceNotice.contains("właściwy organ Fundacji"))
     }
 }
