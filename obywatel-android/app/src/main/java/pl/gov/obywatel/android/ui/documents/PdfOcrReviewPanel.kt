@@ -41,6 +41,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.gov.obywatel.android.ActivityDiagnostics
+import pl.gov.obywatel.android.ActivityHistoryStore
 import pl.gov.obywatel.android.documentprocessing.BlockOrigin
 import pl.gov.obywatel.android.documentprocessing.BlockProvenance
 import pl.gov.obywatel.android.documentprocessing.DocumentImageAsset
@@ -344,6 +346,7 @@ internal fun PdfOcrReviewPanel(
                             completed = 0
                             total = 1
                             isProcessing = true
+                            val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
                             processingJob = scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
@@ -358,9 +361,18 @@ internal fun PdfOcrReviewPanel(
                                             }
                                         }
                                     }
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznano stronę dokumentu PDF")
+                                    ActivityDiagnostics.record(context, "pdf.ocr", "OCR bieżącej strony PDF", "Powodzenie",
+                                        android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
                                 } catch (cancelled: CancellationException) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie PDF", outcome = "Anulowano")
+                                    ActivityDiagnostics.record(context, "pdf.ocr", "OCR bieżącej strony PDF", "Anulowano",
+                                        android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, cancelled)
                                     throw cancelled
                                 } catch (failure: Exception) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie strony PDF", outcome = "Błąd")
+                                    ActivityDiagnostics.record(context, "pdf.ocr", "OCR bieżącej strony PDF", "Błąd",
+                                        android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, failure)
                                     error = failure.message ?: "Nie udało się rozpoznać PDF."
                                 } finally {
                                     isProcessing = false
@@ -377,6 +389,7 @@ internal fun PdfOcrReviewPanel(
                             completed = 0
                             total = pageCount
                             isProcessing = true
+                            val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
                             processingJob = scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
@@ -391,9 +404,19 @@ internal fun PdfOcrReviewPanel(
                                             }
                                         }
                                     }
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznano dokument PDF",
+                                        details = "Liczba stron: $pageCount")
+                                    ActivityDiagnostics.record(context, "pdf.ocr", "OCR całego dokumentu PDF", "Powodzenie",
+                                        android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
                                 } catch (cancelled: CancellationException) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie dokumentu PDF", outcome = "Anulowano")
+                                    ActivityDiagnostics.record(context, "pdf.ocr", "OCR całego dokumentu PDF", "Anulowano",
+                                        android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, cancelled)
                                     throw cancelled
                                 } catch (failure: Exception) {
+                                    ActivityHistoryStore.record(context, "OCR", "Rozpoznawanie dokumentu PDF", outcome = "Błąd")
+                                    ActivityDiagnostics.record(context, "pdf.ocr", "OCR całego dokumentu PDF", "Błąd",
+                                        android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, failure)
                                     error = failure.message ?: "Nie udało się rozpoznać PDF."
                                 } finally {
                                     isProcessing = false
