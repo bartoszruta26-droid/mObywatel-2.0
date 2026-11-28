@@ -39,7 +39,7 @@ Wyniki WHODAS 2.0 i ICF należy interpretować łącznie z dokumentacją klinicz
 ## Kontrola przed podpisaniem
 
 - aktualność statutu i regulaminu;
-- kompetencja organu przyznającego świadczenie;
+- kompetencja organu Fundacji przyznającego zasiłek pielęgnacyjny;
 - prawidłowe umocowanie osoby podpisującej;
 - zgodność źródła finansowania i wypłaty z regulaminem;
 - zgodność dokumentacji medycznej z zakresem kompetencji członków Kolegium;
@@ -49,7 +49,7 @@ Wyniki WHODAS 2.0 i ICF należy interpretować łącznie z dokumentacją klinicz
 
 ## Zasady nazewnictwa
 
-- „zasiłek pielęgnacyjny” – nazwa świadczenia ustanowionego przez Fundację.
+- „zasiłek pielęgnacyjny” – nazwa zasiłku ustanowionego przez Fundację.
 - „Przydzielenie zasiłku pielęgnacyjnego” – określenie przesłanki wymienionej w art. 62 ust. 3 pkt 1 ustawy rehabilitacyjnej.
-- Nie zastępować nazwy „zasiłek pielęgnacyjny” określeniami „zasiłek pielęgnacyjny” ani „świadczenie fundacyjne”. W dokumencie zawsze wskazywać, że zasiłek przyznaje i finansuje Fundacja na podstawie statutu i regulaminu.
+- Nie zastępować nazwy „zasiłek pielęgnacyjny” określeniem „świadczenie pielęgnacyjne” ani ogólnym określeniem „świadczenie fundacyjne”. W dokumencie zawsze wskazywać, że zasiłek przyznaje i finansuje Fundacja na podstawie statutu i regulaminu.
 
