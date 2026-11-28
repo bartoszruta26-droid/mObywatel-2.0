@@ -16,6 +16,7 @@ package com.paddle.ocr.model
 
 import android.content.Context
 import com.paddle.ocr.util.YamlUtils
+import java.io.File
 
 data class ModelConfig(
     val characterList: List<String>,
@@ -27,8 +28,19 @@ data class ModelConfig(
             } catch (t: Throwable) {
                 throw OCRError.ConfigParseFailed(assetPath, t)
             }
+            return parseContent(content, assetPath)
+        }
+
+        fun parseFile(file: File): ModelConfig {
+            require(file.isFile && file.canRead()) { "Konfiguracja modelu OCR nie jest dostępna." }
+            val content = try { file.readText(Charsets.UTF_8) }
+            catch (t: Throwable) { throw OCRError.ConfigParseFailed(file.name, t) }
+            return parseContent(content, file.name)
+        }
+
+        private fun parseContent(content: String, sourceName: String): ModelConfig {
             val characterDict = try {
-                extractCharacterDict(content, assetPath)
+                extractCharacterDict(content, sourceName)
             } catch (e: OCRError.ConfigParseFailed) {
                 throw e
             } catch (t: Throwable) {
