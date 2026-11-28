@@ -339,7 +339,7 @@ private fun documentEditorFieldDefinitionsForCatalog(documentId: String): List<D
         "foundation_care_allowance_award" -> fields(
             Triple("foundationName", "Fundacja przyznająca zasiłek pielęgnacyjny", "Fundacja Wspierania Rodzin „Aria”"),
             Triple("decisionNumber", "Numer i data rozstrzygnięcia", ""),
-            Triple("decisionBody", "Organ Fundacji / osoba przyznająca świadczenie", ""),
+            Triple("decisionBody", "Organ Fundacji / osoba przyznająca zasiłek pielęgnacyjny", ""),
             Triple("beneficiaryName", "Imię i nazwisko beneficjenta", ""),
             Triple("beneficiaryId", "Numer ewidencyjny beneficjenta", ""),
             Triple("statuteBasis", "Podstawa statutowa i regulaminowa – paragrafy", ""),
@@ -379,7 +379,7 @@ private fun documentEditorFieldDefinitionsForCatalog(documentId: String): List<D
             Triple("beneficiaryName", "Imię i nazwisko beneficjenta", ""),
             Triple("beneficiaryIdentifier", "Minimalny identyfikator beneficjenta", ""),
             Triple("awardReference", "Numer i data rozstrzygnięcia Fundacji", ""),
-            Triple("awardingBody", "Organ Fundacji / osoba przyznająca świadczenie", ""),
+            Triple("awardingBody", "Organ Fundacji / osoba przyznająca zasiłek pielęgnacyjny", ""),
             Triple("statuteBasis", "Podstawa statutowa i regulaminowa – paragrafy", ""),
             Triple("benefitName", "Nazwa zasiłku pielęgnacyjnego", "zasiłek pielęgnacyjny przyznany przez Fundację"),
             Triple("awardDate", "Data przyznania", "DD-MM-RRRR"),
