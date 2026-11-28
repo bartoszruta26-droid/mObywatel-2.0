@@ -29,7 +29,7 @@ data class ModelConfig(
             val content = try {
                 context.assets.open(assetPath).bufferedReader().use { it.readText() }
             } catch (t: Throwable) {
-                throw OCRError.ConfigParseFailed(sourceName, t)
+                throw OCRError.ConfigParseFailed(assetPath, t)
             }
             return parseContent(content, assetPath)
         }
@@ -47,7 +47,7 @@ data class ModelConfig(
             } catch (e: OCRError.ConfigParseFailed) {
                 throw e
             } catch (t: Throwable) {
-                throw OCRError.ConfigParseFailed(assetPath, t)
+                throw OCRError.ConfigParseFailed(sourceName, t)
             }
             val charListWithSpace = characterDict.toMutableList().apply {
                 if (lastOrNull() != " ") add(" ")
