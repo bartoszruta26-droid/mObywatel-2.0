@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -49,6 +51,7 @@ internal object RemoteGraphicRepository {
     )
 
     @Volatile private var manifestCache: Map<String, Entry>? = null
+    private val downloadLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
 
     @Synchronized
     private fun manifest(context: Context): Map<String, Entry> {
@@ -87,13 +90,18 @@ internal object RemoteGraphicRepository {
                 ?: throw IllegalArgumentException("Grafika nie jest dostępna w katalogu zdalnym: $resourceName")
             val directory = File(context.noBackupFilesDir, CACHE_DIR).apply { mkdirs() }
             val destination = File(directory, "${entry.sha256}.webp")
-            if (destination.isFile && destination.length() == entry.fullBytes &&
-                sha256(destination) == entry.sha256) return@withContext destination
-            destination.delete()
+            // Serialize downloads for the same content digest. Different graphics
+            // remain independently downloadable, while concurrent callers for one
+            // resource reuse the first caller's verified cache entry.
+            val lock = downloadLocks.getOrPut(entry.sha256) { Mutex() }
+            lock.withLock {
+                if (destination.isFile && destination.length() == entry.fullBytes &&
+                    sha256(destination) == entry.sha256) return@withLock destination
+                destination.delete()
 
-            val url = RAW_BASE + entry.fullPath
-            val request = Request.Builder().url(url).header("Accept", "image/webp,image/*;q=0.8").build()
-            http.newCall(request).execute().use { response ->
+                val url = RAW_BASE + entry.fullPath
+                val request = Request.Builder().url(url).header("Accept", "image/webp,image/*;q=0.8").build()
+                http.newCall(request).execute().use { response ->
                 check(response.isSuccessful) { "Pobranie grafiki nie powiodło się (HTTP ${response.code})." }
                 val body = response.body ?: error("Serwer zwrócił pustą odpowiedź.")
                 val declaredLength = body.contentLength()
@@ -124,8 +132,9 @@ internal object RemoteGraphicRepository {
                 } finally {
                     temporary.delete()
                 }
+                }
+                destination
             }
-            destination
         }
 
     fun remoteResourceNames(context: Context): Set<String> =
