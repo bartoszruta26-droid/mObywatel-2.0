@@ -445,10 +445,10 @@ internal object ContactBusinessCardCodec {
     private val propertyFields = fieldProperties.entries.associate { it.value to it.key }
 
     private fun escapeValue(value: String): String = value
-        .replace("\\\\", "\\\\\\\\")
-        .replace("\\n", "\\\\n")
-        .replace(",", "\\\\,")
-        .replace(";", "\\\\;")
+        .replace("\\", "\\\\")
+        .replace("\n", "\\n")
+        .replace(",", "\\,")
+        .replace(";", "\\;")
 
     private fun escapeStructuredValue(value: String): String =
         value.split(";").joinToString(";") { escapeValue(it) }
