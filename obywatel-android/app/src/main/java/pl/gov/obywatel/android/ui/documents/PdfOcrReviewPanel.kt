@@ -6,6 +6,8 @@ package pl.gov.obywatel.android.ui.documents
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -112,9 +114,9 @@ internal fun PdfOcrReviewPanel(
             scope.launch {
                 try {
                     val asset = withContext(Dispatchers.IO) {
-                        val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
-                            ?: throw IllegalStateException("Nie można odczytać wybranego obrazu.")
-                        require(bytes.size <= 20 * 1024 * 1024) { "Obraz przekracza limit 20 MB." }
+                        val bytes = context.contentResolver.openInputStream(imageUri)?.use {
+                            it.readBounded(MAX_REPLACEMENT_IMAGE_BYTES)
+                        } ?: throw IllegalStateException("Nie można odczytać wybranego obrazu.")
                         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                         val mime = options.outMimeType
@@ -436,4 +438,21 @@ private suspend fun processPdfWithOcr(
     } finally {
         enhancedEngine?.release()
     }
+}
+
+
+private const val MAX_REPLACEMENT_IMAGE_BYTES = 20 * 1024 * 1024
+
+private fun InputStream.readBounded(maxBytes: Int): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var total = 0
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) break
+        total += count
+        require(total <= maxBytes) { "Obraz przekracza limit 20 MB." }
+        output.write(buffer, 0, count)
+    }
+    return output.toByteArray()
 }
