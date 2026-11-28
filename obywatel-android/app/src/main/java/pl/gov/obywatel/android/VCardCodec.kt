@@ -368,7 +368,7 @@ internal object VCardCodec {
         while (i < value.length) {
             if (value[i] == '\\' && i + 1 < value.length) {
                 i++
-                out.append(when (value[i]) { 'n', 'N' -> '\n'; else -> value[i] })
+                    'n', 'N' -> '\n'
             } else out.append(value[i])
             i++
         }
@@ -457,10 +457,10 @@ internal object ContactBusinessCardCodec {
         val result = StringBuilder()
         var index = 0
         while (index < value.length) {
-            if (value[index] == '\\\\' && index + 1 < value.length) {
+            if (value[index] == '\\' && index + 1 < value.length) {
                 index++
                 result.append(when (value[index]) {
-                    'n', 'N' -> '\\n'
+                    'n', 'N' -> '\n'
                     else -> value[index]
                 })
             } else result.append(value[index])
@@ -475,13 +475,13 @@ internal object ContactBusinessCardCodec {
         var escaped = false
         value.forEach { character ->
             when {
-                escaped -> { part.append('\\\\').append(character); escaped = false }
+                escaped -> { part.append('\\').append(character); escaped = false }
                 character == '\\\\' -> escaped = true
                 character == ';' -> { result += unescapeValue(part.toString()); part.setLength(0) }
                 else -> part.append(character)
             }
         }
-        if (escaped) part.append('\\\\')
+        if (escaped) part.append('\\')
         result += unescapeValue(part.toString())
         return result
     }
