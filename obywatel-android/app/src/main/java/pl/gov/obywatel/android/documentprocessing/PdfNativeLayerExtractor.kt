@@ -11,6 +11,7 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.TextPosition
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
@@ -39,25 +40,19 @@ internal class PdfNativeLayerExtractor(
                 require(!pdf.isEncrypted) { "Zaszyfrowany PDF wymaga wcześniejszego odblokowania." }
                 val pages = pdf.pages.mapIndexed { index, page ->
                     val pageNumber = index + 1
-                    val text = PDFTextStripper().apply {
+                    val textStripper = PositionedPageTextStripper(
+                        pageWidth = page.mediaBox.width,
+                        pageHeight = page.mediaBox.height,
+                        pageNumber = pageNumber
+                    ).apply {
                         startPage = pageNumber
                         endPage = pageNumber
                         sortByPosition = true
-                    }.getText(pdf).trim()
+                    }
+                    textStripper.getText(pdf)
 
                     val blocks = mutableListOf<DocumentBlock>()
-                    if (text.isNotEmpty()) {
-                        blocks += TextDocumentBlock(
-                            id = "pdf-text-$pageNumber",
-                            text = text,
-                            role = TextRole.PARAGRAPH,
-                            readingOrder = 0,
-                            provenance = BlockProvenance(
-                                origin = BlockOrigin.PDF_TEXT_LAYER,
-                                provider = "pdfbox-android"
-                            )
-                        )
-                    }
+                    blocks += textStripper.blocks
 
                     var order = blocks.size
                     val resources = page.resources
@@ -113,5 +108,40 @@ internal class PdfNativeLayerExtractor(
                 )
             }
         }
+    }
+}
+
+
+/** Captures PDF text fragments with page-relative geometry for layout-aware export. */
+private class PositionedPageTextStripper(
+    private val pageWidth: Float,
+    private val pageHeight: Float,
+    private val pageNumber: Int
+) : PDFTextStripper() {
+    val blocks = mutableListOf<TextDocumentBlock>()
+
+    override fun writeString(text: String, textPositions: MutableList<TextPosition>) {
+        val value = text.trim()
+        if (value.isEmpty() || textPositions.isEmpty()) return
+        val left = textPositions.minOf { it.xDirAdj }.coerceIn(0f, pageWidth)
+        val right = textPositions.maxOf { it.xDirAdj + it.widthDirAdj }.coerceIn(left, pageWidth)
+        val top = textPositions.minOf { it.yDirAdj - it.heightDir }.coerceIn(0f, pageHeight)
+        val bottom = textPositions.maxOf { it.yDirAdj }.coerceIn(top, pageHeight)
+        val bounds = if (pageWidth > 0f && pageHeight > 0f) DocumentBounds(
+            left = (left / pageWidth).coerceIn(0f, 1f),
+            top = (top / pageHeight).coerceIn(0f, 1f),
+            right = (right / pageWidth).coerceIn(0f, 1f),
+            bottom = (bottom / pageHeight).coerceIn(0f, 1f)
+        ) else null
+        blocks += TextDocumentBlock(
+            id = "pdf-text-$pageNumber-${blocks.size}",
+            text = value,
+            bounds = bounds,
+            readingOrder = blocks.size,
+            provenance = BlockProvenance(
+                origin = BlockOrigin.PDF_TEXT_LAYER,
+                provider = "pdfbox-android"
+            )
+        )
     }
 }
