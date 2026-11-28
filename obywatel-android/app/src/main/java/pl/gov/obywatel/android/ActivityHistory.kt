@@ -173,7 +173,7 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Wszystkie") }
     var showClearDialog by remember { mutableStateOf(false) }
-    val categories = listOf("Wszystkie", "Nawigacja", "Dokumenty", "Certyfikaty", "Ustawienia", "Informacje")
+    val categories = listOf("Wszystkie", "Nawigacja", "Dokumenty", "Pliki", "Import i eksport", "Certyfikaty", "Ustawienia", "Informacje")
     val visible = entries.filter { entry ->
         (selectedCategory == "Wszystkie" || entry.category == selectedCategory) &&
             (query.isBlank() || entry.action.contains(query, true) ||
