@@ -77,5 +77,58 @@ class GraphicOptimizationTests(unittest.TestCase):
             self.assertTrue((root / full_path).is_file(), full_path)
 
 
+    def test_manifest_sizes_hashes_and_thumbnail_files_match_committed_assets(self):
+        import hashlib
+        import json
+
+        root = Path(__file__).resolve().parents[1]
+        manifest_path = root / "obywatel-android/app/src/main/assets/graphic-thumbnails/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["count"], len(manifest["items"]))
+
+        for item in manifest["items"]:
+            for path_key, size_key, digest_key in (
+                ("full_path", "full_bytes", "full_sha256"),
+                ("thumbnail_asset_path", "thumbnail_bytes", "thumbnail_sha256"),
+            ):
+                asset = root / item[path_key]
+                self.assertTrue(asset.is_file(), item[path_key])
+                payload = asset.read_bytes()
+                self.assertEqual(len(payload), item[size_key], item[path_key])
+                self.assertEqual(
+                    hashlib.sha256(payload).hexdigest(),
+                    item[digest_key],
+                    item[path_key],
+                )
+
+    def test_only_two_approved_default_backgrounds_are_bundled_at_full_resolution(self):
+        import json
+
+        root = Path(__file__).resolve().parents[1]
+        manifest_path = root / "obywatel-android/app/src/main/assets/graphic-thumbnails/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        expected = {
+            "drawable-nodpi/tlo_poziome_oryginal.webp",
+            "drawable-nodpi/file_00000000d588820a9b141a8f2f8df7c5.webp",
+        }
+        self.assertEqual(
+            set(manifest["policy"]["bundled_full_resolution_exceptions"]),
+            expected,
+        )
+        bundled = {
+            item["bundled_full_resource_path"].removeprefix(
+                "obywatel-android/app/src/main/res/"
+            )
+            for item in manifest["items"]
+            if "bundled_full_resource_path" in item
+        }
+        self.assertEqual(bundled, expected)
+        for relative in expected:
+            self.assertTrue(
+                (root / "obywatel-android/app/src/main/res" / relative).is_file(),
+                relative,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
