@@ -3,6 +3,25 @@
 
 # Analiza i plan usprawnienia pdf2ocr2doc z wykorzystaniem RapidOCR
 
+> **Aktualizacja implementacyjna — 2026-11-28**
+>
+> Po przygotowaniu pierwotnej analizy znaleziono oficjalny projekt PaddleOCR Android PP-OCRv6:
+> https://github.com/PaddlePaddle/PaddleOCR/tree/main/deploy/ppocr-android
+> Dokumentacja opisuje osobny moduł SDK Android, ONNX Runtime 1.21.1, OpenCV 4.5.3, minSdk 26 oraz API zwracające tekst, pewność i czworokąty lokalizacji.
+>
+> W gałęzi `research/pdf2ocr2doc-rapidocr-spike` (PR #200) rozpoczęto integrację tego SDK z aplikacją:
+> - moduł `:ppocr-sdk` z kodem źródłowym na licencji Apache-2.0;
+> - obsługa lokalnych plików modelu ONNX i konfiguracji rozpoznawania;
+> - instalator PP-OCRv6 small z weryfikacją SHA-256 modeli wskazanych w rejestrze RapidOCR v3.10.0;
+> - adapter do kontraktów aplikacji i mechanizm jakościowego powrotu do ML Kit;
+> - panel pozwala jawnie pobrać model i włączyć silnik rozszerzony.
+>
+> Jest to implementacja weryfikacyjna, nie zatwierdzona jeszcze wersja produkcyjna. CI kompilacji i testy urządzeniowe muszą potwierdzić zgodność modeli RapidOCR z Androidowym pipeline PaddleOCR, inicjalizację OpenCV/ONNX Runtime, jakość języka polskiego i zachowanie pamięci. Plik konfiguracji rozpoznawania jest pobierany z przypiętej rewizji modelu PaddlePaddle i walidowany strukturalnie; w odróżnieniu od wag ONNX nie ma w tym etapie osobnej przypiętej sumy SHA-256.
+>
+> **Zakres nadal nieukończony:** model pośredni całego dokumentu, wykrywanie i odtwarzanie tabel, wyodrębnianie oryginalnych grafik PDF oraz generator DOCX z osadzonymi obrazami. Nie należy utożsamiać dodania lepszego OCR z ukończeniem konwertera PDF→DOCX.
+
+---
+
 Data analizy: 2026-11-28  
 Repozytorium: `bartoszruta26-droid/mObywatel-2.0`  
 Punkt odniesienia: `main` — `9748bd4173609bda70a4c3679aaed59f17dc6602`
