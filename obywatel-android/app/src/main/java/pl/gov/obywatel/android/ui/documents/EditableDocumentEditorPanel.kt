@@ -16,13 +16,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import pl.gov.obywatel.android.documentprocessing.DocumentBlock
 import pl.gov.obywatel.android.documentprocessing.EditableDocument
 import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
 import pl.gov.obywatel.android.documentprocessing.DocxExportMode
@@ -44,6 +44,7 @@ internal fun EditableDocumentEditorPanel(
     modifier: Modifier = Modifier
 ) {
     var current by remember(document.id) { mutableStateOf(document) }
+    LaunchedEffect(document) { current = document }
 
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
