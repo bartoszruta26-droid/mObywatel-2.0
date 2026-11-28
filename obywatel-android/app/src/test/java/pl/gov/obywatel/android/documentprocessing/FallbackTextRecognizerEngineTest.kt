@@ -10,8 +10,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class FallbackTextRecognizerEngineTest {
-    private val source = DocumentSourceDescriptor("test:page", "image/png")
-    private val input = object : ProcessingInput { override val source = source }
+    private val sourceDescriptor = DocumentSourceDescriptor("test:page", "image/png")
+    private val input = object : ProcessingInput { override val source: DocumentSourceDescriptor = sourceDescriptor }
 
     @Test
     fun usesPrimaryWhenResultIsUsable() = runBlocking {
