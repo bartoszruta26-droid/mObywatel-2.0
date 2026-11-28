@@ -56,6 +56,48 @@ internal data class ActivityHistoryEntry(
     val details: String
 )
 
+/**
+ * Lekki dziennik diagnostyczny aplikacji. Zapisuje wyłącznie metadane operacji:
+ * moduł, nazwę czynności, wynik, czas trwania i typ wyjątku. Nie zapisuje
+ * komunikatów wyjątków, ścieżek plików, treści dokumentów ani danych użytkownika.
+ *
+ * Wpisy trafiają do tego samego lokalnego, szyfrowanego i limitowanego rejestru
+ * co historia działań, dzięki czemu nie powstaje drugi, niezabezpieczony magazyn.
+ */
+internal object ActivityDiagnostics {
+    fun record(
+        context: Context,
+        module: String,
+        operation: String,
+        outcome: String,
+        durationMs: Long? = null,
+        error: Throwable? = null
+    ) {
+        val safeModule = module.filter { it.isLetterOrDigit() || it in "._-" }.take(48)
+        val safeOperation = operation.filter { it.isLetterOrDigit() || it in " ._-" }.trim().take(100)
+        if (safeModule.isBlank() || safeOperation.isBlank()) return
+
+        val details = buildList {
+            add("Moduł: $safeModule")
+            durationMs?.let { add("Czas: ${it.coerceAtLeast(0)} ms") }
+            error?.let {
+                val type = it.javaClass.simpleName.filter(Char::isLetterOrDigit).take(60)
+                if (type.isNotBlank()) add("Typ błędu: $type")
+            }
+        }.joinToString(" • ")
+
+        runCatching {
+            ActivityHistoryStore.record(
+                context = context,
+                category = "Diagnostyka",
+                action = safeOperation,
+                details = details,
+                outcome = outcome
+            )
+        }
+    }
+}
+
 internal object ActivityHistoryStore {
     private const val FILE_NAME = "activity-history.enc"
     private const val KEY_ALIAS = "obywatel_activity_history_key"
@@ -186,7 +228,7 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Wszystkie") }
     var showClearDialog by remember { mutableStateOf(false) }
-    val categories = listOf("Wszystkie", "Nawigacja", "Dokumenty", "Pliki", "Import i eksport", "Certyfikaty", "Ustawienia", "Informacje")
+    val categories = listOf("Wszystkie", "Nawigacja", "Dokumenty", "Pliki", "Import i eksport", "Certyfikaty", "Diagnostyka", "Ustawienia", "Informacje")
     val visible = entries.filter { entry ->
         (selectedCategory == "Wszystkie" || entry.category == selectedCategory) &&
             (query.isBlank() || entry.action.contains(query, true) ||
