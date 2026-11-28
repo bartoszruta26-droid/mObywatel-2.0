@@ -220,14 +220,14 @@ W systemie ARIA ustalenie niezdolności do pracy w gospodarstwie rolnym jest prz
 Fundacja przyjmuje wykładnię, zgodnie z którą brak warunku czasowego w art. 62 ust. 3 ma znaczenie normatywne. Stanowi ona podstawę stanowiska Fundacji w sprawach osób o stałej albo długotrwałej niezdolności do pracy w gospodarstwie rolnym. Uzasadnienie każdej sprawy powinno wykazywać przesłanki faktyczne, zakres niezdolności, trwałość lub długotrwałość ograniczeń oraz przesłankę stopnia wynikającą z ust. 3.
 
 
-3. Świadczenie pielęgnacyjne oraz przesłanka przydzielenia zasiłku pielęgnacyjnego
+3. zasiłek pielęgnacyjny oraz przesłanka przydzielenia zasiłku pielęgnacyjnego
 
 Ustawa z dnia 28 listopada 2003 r. o świadczeniach rodzinnych:
 • art. 2 pkt 2 zalicza zasiłek pielęgnacyjny do świadczeń opiekuńczych;
 • art. 16 określa cel i ustawowe przesłanki zasiłku pielęgnacyjnego;
 • art. 20 reguluje właściwość w sprawach świadczeń rodzinnych.
 
-Fundacja ustanawia i przyznaje świadczenie pielęgnacyjne w ramach swojej działalności statutowej. Jego celem jest udzielanie regularnej, udokumentowanej pomocy osobom, których stan zdrowia, ograniczenia funkcjonalne i potrzeby opiekuńcze uzasadniają wsparcie. Świadczenie pielęgnacyjne jest finansowane ze środków Fundacji i przyznawane na podstawie kryteriów oraz procedury określonych w statucie i regulaminie.
+Fundacja ustanawia i przyznaje zasiłek pielęgnacyjny w ramach swojej działalności statutowej. Jego celem jest udzielanie regularnej, udokumentowanej pomocy osobom, których stan zdrowia, ograniczenia funkcjonalne i potrzeby opiekuńcze uzasadniają wsparcie. zasiłek pielęgnacyjny jest finansowane ze środków Fundacji i przyznawane na podstawie kryteriów oraz procedury określonych w statucie i regulaminie.
 
 W systemie ARIA decyzja o przyznaniu świadczenia pielęgnacyjnego jest powiązana z ustaleniami Kolegium Orzekającego. Dokumentacja obejmuje ocenę stanu zdrowia, samodzielności, zakresu potrzeb pielęgnacyjnych, ograniczeń aktywności i uczestniczenia oraz okresu, na jaki świadczenie zostaje przyznane. Wypłata jest dokumentowana oddzielnie od decyzji o przyznaniu.
 
@@ -273,7 +273,7 @@ Prawidłowa formuła dla dokumentu Fundacji:
 
 Prawidłowa formuła dla dokumentu o świadczeniu:
 
-„Fundacja Wspierania Rodzin „Aria”, działając w granicach celów statutowych i na podstawie § [wskazać] Statutu oraz § [wskazać] Regulaminu świadczeń, przyznaje [dane beneficjenta] świadczenie pielęgnacyjne określone w regulaminie jako [nazwa świadczenia], na warunkach wskazanych w niniejszym rozstrzygnięciu. Jest to świadczenie pielęgnacyjne, a nie zasiłek pielęgnacyjny przyznany przez organ gminy na podstawie ustawy o świadczeniach rodzinnych.”
+„Fundacja Wspierania Rodzin „Aria”, działając w granicach celów statutowych i na podstawie § [wskazać] Statutu oraz § [wskazać] Regulaminu świadczeń, przyznaje [dane beneficjenta] zasiłek pielęgnacyjny określone w regulaminie jako [nazwa świadczenia], na warunkach wskazanych w niniejszym rozstrzygnięciu. Jest to zasiłek pielęgnacyjny przyznawany przez Fundację na podstawie jej statutu i regulaminu, finansowany ze środków Fundacji. W rozstrzygnięciu należy wyraźnie wskazać ten odrębny tytuł, podmiot przyznający i źródło finansowania; nie jest to rozstrzygnięcie organu gminy wydane na podstawie ustawy o świadczeniach rodzinnych.”
 
 Wzory należy wypełniać zgodnie z aktualnymi postanowieniami statutu, regulaminu Kolegium i regulaminu świadczenia pielęgnacyjnego, wskazując właściwe numery paragrafów i rzeczywiste dane sprawy.
 
