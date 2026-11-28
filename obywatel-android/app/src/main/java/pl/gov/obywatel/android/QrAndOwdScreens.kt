@@ -654,9 +654,15 @@ private fun SaveQrImageButton(bitmap: Bitmap, fileName: String) {
                 require(saved.width == image.width && saved.height == image.height) {
                     "Weryfikacja zapisu PNG nie powiodła się."
                 }
+                ActivityHistoryStore.record(context, "Import i eksport", "Wyeksportowano grafikę kodu QR",
+                    details = "PNG: ${saved.width} × ${saved.height} px")
                 "Zapisano grafikę QR jako PNG (${saved.width} × ${saved.height} px)."
             }.onSuccess { saveMessage = it }
-                .onFailure { saveMessage = "Błąd zapisu grafiki: ${it.message ?: "nieznany błąd"}" }
+                .onFailure {
+                    ActivityHistoryStore.record(context, "Import i eksport", "Eksport grafiki kodu QR",
+                        outcome = "Błąd")
+                    saveMessage = "Błąd zapisu grafiki: ${it.message ?: "nieznany błąd"}"
+                }
         }
     }
     OutlinedButton(
