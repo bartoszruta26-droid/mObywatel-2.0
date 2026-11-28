@@ -2484,6 +2484,9 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
     } }
     var status by remember { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var imageQrFrames by remember { mutableStateOf<List<ContactImageQrFrame>>(emptyList()) }
+    var imageQrIndex by remember { mutableIntStateOf(0) }
+    var imageQrMode by remember { mutableStateOf("logo_photo") }
     val logoBytes = remember(fields["companyLogo"]) {
         fields["companyLogo"]?.takeIf { it.isNotBlank() }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
     }
@@ -2600,6 +2603,57 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
                     "languages" to "Języki komunikacji", "availability" to "Godziny / sposób dostępności",
                     "contactNotes" to "Dodatkowe informacje"
                 ).forEach { (key, label) -> DemoDataField(key, label, fields) }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Przenoszenie logo i zdjęcia przez QR", fontWeight = FontWeight.Bold)
+                Text("Program automatycznie zmniejsza obrazy do miniatur JPEG 128 × 128 i dzieli dane na kolejne, ponumerowane kody QR. Oryginalne zdjęcie i logo pozostają bez zmian w zapisanej wizytówce.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = imageQrMode == "logo", onClick = { imageQrMode = "logo" })
+                    Text("Samo logo")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = imageQrMode == "logo_photo", onClick = { imageQrMode = "logo_photo" })
+                    Text("Logo razem ze zdjęciem")
+                }
+                Button(onClick = {
+                    scope.launch {
+                        val result = withContext(Dispatchers.Default) {
+                            runCatching {
+                                val logo = logoBytes ?: error("Dodaj logo firmy.")
+                                val photo = if (imageQrMode == "logo_photo") photoBytes
+                                    ?: error("Dodaj zdjęcie albo wybierz opcję «Samo logo».") else null
+                                ContactImageQrTransfer.createFrames(logo, photo)
+                            }
+                        }
+                        result.onSuccess { frames ->
+                            imageQrFrames = frames
+                            imageQrIndex = 0
+                            status = "Przygotowano ${frames.size} kodów QR. Zeskanuj wszystkie po kolei."
+                        }.onFailure { status = it.message ?: "Nie udało się przygotować obrazów do QR." }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (imageQrMode == "logo") "Konwertuj logo na kod QR" else "Konwertuj logo i zdjęcie na kody QR")
+                }
+                if (imageQrFrames.isNotEmpty()) {
+                    val frame = imageQrFrames[imageQrIndex]
+                    Text("Część ${frame.index} z ${frame.total} · identyfikator ${frame.transferId}",
+                        style = MaterialTheme.typography.titleSmall)
+                    Image(frame.bitmap.asImageBitmap(), contentDescription = "Klatka QR ${frame.index} z ${frame.total}",
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { imageQrIndex = (imageQrIndex - 1).coerceAtLeast(0) },
+                            enabled = imageQrIndex > 0) { Text("Poprzedni kod") }
+                        Text("${frame.index}/${frame.total}", style = MaterialTheme.typography.labelLarge)
+                        OutlinedButton(onClick = { imageQrIndex = (imageQrIndex + 1).coerceAtMost(imageQrFrames.lastIndex) },
+                            enabled = imageQrIndex < imageQrFrames.lastIndex) { Text("Następny kod") }
+                    }
+                    Text("Odbiorca musi zeskanować każdą część tego transferu. Oryginalne zdjęcie nie jest przesyłane — kod zawiera skompresowaną miniaturę. Maksymalnie 16 części na transfer.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Card(Modifier.fillMaxWidth()) {
