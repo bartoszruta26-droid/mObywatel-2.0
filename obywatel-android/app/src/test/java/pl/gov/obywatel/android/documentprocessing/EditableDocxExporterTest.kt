@@ -116,6 +116,12 @@ class EditableDocxExporterTest {
         val editable = readZip(exporter.exportToByteArray(sample(), DocxExportMode.FREE_EDITING))
         assertTrue(faithful.getValue("word/document.xml").isNotEmpty())
         assertTrue(editable.getValue("word/document.xml").isNotEmpty())
+
+        // CI opens this fixture with LibreOffice Writer after validating the OPC ZIP package.
+        val fixture = java.io.File("build/outputs/pdf2ocr2doc-test-fixture.docx")
+        fixture.parentFile?.mkdirs()
+        fixture.writeBytes(exporter.exportToByteArray(sample(), DocxExportMode.FREE_EDITING))
+        assertTrue(fixture.isFile && fixture.length() > 0L)
     }
 
     private fun readZip(bytes: ByteArray): Map<String, ByteArray> {
