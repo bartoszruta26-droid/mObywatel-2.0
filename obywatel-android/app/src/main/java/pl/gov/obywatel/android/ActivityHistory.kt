@@ -62,14 +62,27 @@ internal object ActivityHistoryStore {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 
     @Synchronized
-    fun record(context: Context, category: String, action: String, details: String = "") {
+    fun record(
+        context: Context,
+        category: String,
+        action: String,
+        details: String = "",
+        outcome: String = "Powodzenie"
+    ) {
+        val normalizedCategory = category.trim().take(60)
+        val normalizedAction = action.trim().take(160)
+        require(normalizedCategory.isNotEmpty()) { "Kategoria zdarzenia nie może być pusta." }
+        require(normalizedAction.isNotEmpty()) { "Opis zdarzenia nie może być pusty." }
+        val normalizedDetails = details.replace(Regex("[\\r\\n\\t]+"), " ").take(500)
+        val normalizedOutcome = outcome.trim().take(40)
         val entries = load(context).toMutableList()
         entries.add(0, ActivityHistoryEntry(
             id = java.util.UUID.randomUUID().toString(),
             timestamp = System.currentTimeMillis(),
-            category = category.take(60),
-            action = action.take(160),
-            details = details.take(500)
+            category = normalizedCategory,
+            action = normalizedAction,
+            details = if (normalizedOutcome.isBlank()) normalizedDetails
+                else listOf(normalizedDetails, normalizedOutcome).filter { it.isNotBlank() }.joinToString(" • ")
         ))
         save(context, entries.take(300))
     }
