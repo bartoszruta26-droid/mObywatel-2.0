@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import pl.gov.obywatel.android.ActivityHistoryStore
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,6 +58,12 @@ object ImportedDocumentStore {
             check(prefs.edit().putStringSet(KEY_URIS, updated).commit()) {
                 "Nie udało się zapisać listy dokumentów."
             }
+            ActivityHistoryStore.record(
+                context = context,
+                category = "Pliki",
+                action = "Dodano plik do biblioteki",
+                details = document.title
+            )
             return document
         } catch (failure: Exception) {
             if (!hadReadPermission) {
@@ -76,6 +83,7 @@ object ImportedDocumentStore {
         val wasStored = updated.remove(uri.toString())
         if (!wasStored) return
 
+        val removedDocument = runCatching { fromUri(context, uri) }.getOrNull()
         check(prefs.edit().putStringSet(KEY_URIS, updated).commit()) {
             "Nie udało się usunąć dokumentu z listy."
         }
@@ -90,6 +98,12 @@ object ImportedDocumentStore {
                 )
             }
         }
+        ActivityHistoryStore.record(
+            context = context,
+            category = "Pliki",
+            action = "Usunięto plik z biblioteki",
+            details = removedDocument?.title ?: "Dokument"
+        )
     }
 
 
@@ -187,6 +201,12 @@ object ImportedDocumentStore {
             check(preferences.edit().putStringSet(KEY_URIS, updatedUris).commit()) {
                 "Nie udało się zapisać listy załączników."
             }
+            ActivityHistoryStore.record(
+                context = context,
+                category = "Import i eksport",
+                action = "Zaimportowano archiwum plików",
+                details = "Liczba plików: ${items.length()}"
+            )
         } catch (failure: Exception) {
             preferences.edit().putStringSet(KEY_URIS, originalUris).commit()
             committedFiles.forEach { it.delete() }
