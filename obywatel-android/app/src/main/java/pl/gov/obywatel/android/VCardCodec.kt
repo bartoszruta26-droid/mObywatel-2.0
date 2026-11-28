@@ -326,6 +326,8 @@ internal object ContactBusinessCardCodec {
     }
 }
 
+    }
+
     private fun normalizePhotoProperty(rawValue: String, parameters: List<String>): String? {
         val value = rawValue.trim()
         val dataUri = Regex(
