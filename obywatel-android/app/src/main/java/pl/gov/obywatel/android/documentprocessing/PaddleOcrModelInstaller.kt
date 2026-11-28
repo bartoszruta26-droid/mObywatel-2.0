@@ -106,7 +106,7 @@ internal class PaddleOcrModelInstaller(
             check(response.isSuccessful) { "Pobranie modelu OCR nie powiodło się: HTTP ${response.code}." }
             val body = response.body ?: error("Serwer nie zwrócił danych modelu OCR.")
             val declaredLength = body.contentLength()
-            require(declaredLength in 1..maxBytes) { "Model OCR ma nieprawidłowy lub zbyt duży rozmiar." }
+            require(declaredLength == -1L || declaredLength in 1..maxBytes) { "Model OCR ma nieprawidłowy lub zbyt duży rozmiar." }
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
             try {
@@ -124,7 +124,7 @@ internal class PaddleOcrModelInstaller(
                         output.fd.sync()
                     }
                 }
-                require(total == declaredLength) { "Pobrany model OCR jest niekompletny." }
+                require(declaredLength < 0L || total == declaredLength) { "Pobrany model OCR jest niekompletny." }
                 val actual = digest.digest().toHex()
                 require(actual.equals(expectedSha256, ignoreCase = true)) {
                     "Suma kontrolna modelu OCR jest nieprawidłowa."
@@ -147,7 +147,7 @@ internal class PaddleOcrModelInstaller(
             check(response.isSuccessful) { "Pobranie konfiguracji OCR nie powiodło się: HTTP ${response.code}." }
             val body = response.body ?: error("Serwer nie zwrócił konfiguracji OCR.")
             val declaredLength = body.contentLength()
-            require(declaredLength in 1..MAX_CONFIG_BYTES) { "Konfiguracja OCR ma nieprawidłowy rozmiar." }
+            require(declaredLength == -1L || declaredLength in 1..MAX_CONFIG_BYTES) { "Konfiguracja OCR ma nieprawidłowy rozmiar." }
             try {
                 body.byteStream().use { input ->
                     FileOutputStream(temporary).use { output ->
@@ -161,7 +161,7 @@ internal class PaddleOcrModelInstaller(
                             output.write(buffer, 0, count)
                         }
                         output.fd.sync()
-                        require(total == declaredLength) { "Konfiguracja OCR jest niekompletna." }
+                        require(declaredLength < 0L || total == declaredLength) { "Konfiguracja OCR jest niekompletna." }
                     }
                 }
                 require(isValidConfig(temporary)) { "Konfiguracja modelu OCR ma nieoczekiwany format." }
@@ -210,7 +210,10 @@ internal class PaddleOcrModelInstaller(
                 java.nio.file.StandardCopyOption.ATOMIC_MOVE
             )
         } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-            check(source.renameTo(destination)) { "Nie można zapisać modelu OCR." }
+            if (!source.renameTo(destination)) {
+                destination.delete()
+                check(source.renameTo(destination)) { "Nie można zapisać modelu OCR." }
+            }
         }
     }
 
