@@ -2484,8 +2484,11 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
     } }
     var status by remember { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var logoBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var qrBranding by remember { mutableStateOf(QR_BRAND_NONE) }
+    val logoBytes = remember(fields["companyLogo"]) {
+        fields["companyLogo"]?.takeIf { it.isNotBlank() }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
+    }
+    var logoBitmap by remember(logoBytes) { mutableStateOf(logoBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }) }
+    var qrBranding by remember { mutableStateOf(if (logoBitmap == null) QR_BRAND_NONE else QR_BRAND_FILE) }
     var showQr by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -2497,9 +2500,16 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
         }.onFailure { status = it.message ?: "Błąd zdjęcia." }
     }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) runCatching { loadQrLogo(context, uri) }
-            .onSuccess { logoBitmap = it; qrBranding = QR_BRAND_FILE }
-            .onFailure { status = it.message ?: "Nie można odczytać logo." }
+        if (uri != null) runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Nie można odczytać logo.")
+        }.onSuccess { bytes ->
+            if (bytes.size > 2 * 1024 * 1024) status = "Logo przekracza limit 2 MB."
+            else {
+                fields["companyLogo"] = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                logoBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                qrBranding = QR_BRAND_FILE
+            }
+        }.onFailure { status = it.message ?: "Nie można odczytać logo." }
     }
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -2559,7 +2569,14 @@ private fun ContactBusinessCardScreen(onBack: () -> Unit) {
                     if (fields["photo"].orEmpty().isNotBlank()) TextButton(onClick = { fields["photo"] = "" }) { Text("Usuń") }
                 }
                 DemoDataField("logoUrl", "Adres logo (opcjonalny)", fields)
-                OutlinedButton(onClick = { logoPicker.launch("image/*") }) { Text(if (logoBitmap == null) "Wybierz logo do kodu QR" else "Zmień logo kodu QR") }
+                if (logoBitmap != null) Image(logoBitmap!!.asImageBitmap(), contentDescription = "Logo firmy",
+                    modifier = Modifier.size(96.dp), contentScale = ContentScale.Fit)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { logoPicker.launch("image/*") }) { Text(if (logoBitmap == null) "Dodaj logo firmy" else "Zmień logo firmy") }
+                    if (logoBitmap != null) TextButton(onClick = {
+                        fields["companyLogo"] = ""; logoBitmap = null; qrBranding = QR_BRAND_NONE
+                    }) { Text("Usuń logo") }
+                }
             }
         }
         Card(Modifier.fillMaxWidth()) {
