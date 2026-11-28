@@ -52,7 +52,7 @@ class FallbackTextRecognizerEngineTest {
     }
 
     @Test
-    fun cancellationIsNotSwallowed() = runBlocking {
+    fun cancellationIsNotSwallowed(): Unit = runBlocking {
         val engine = FallbackTextRecognizerEngine(
             primary = TextRecognizerEngine { throw CancellationException("cancelled") },
             fallback = TextRecognizerEngine { error("Fallback must not run") }
