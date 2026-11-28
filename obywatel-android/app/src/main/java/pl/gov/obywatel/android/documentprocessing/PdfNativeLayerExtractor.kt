@@ -38,6 +38,7 @@ internal class PdfNativeLayerExtractor(
         descriptor.use { input ->
             PDDocument.load(input).use { pdf ->
                 require(!pdf.isEncrypted) { "Zaszyfrowany PDF wymaga wcześniejszego odblokowania." }
+                var totalExtractedImageBytes = 0L
                 val pages = pdf.pages.mapIndexed { index, page ->
                     val pageNumber = index + 1
                     val textStripper = PositionedPageTextStripper(
@@ -75,8 +76,12 @@ internal class PdfNativeLayerExtractor(
                                     "Obraz osadzony w PDF przekracza limit 30 MB."
                                 }
                                 extractedImageBytes += png.size
+                                totalExtractedImageBytes += png.size
                                 require(extractedImageBytes <= MAX_PAGE_IMAGE_BYTES) {
-                                    "Łączny rozmiar grafik strony przekracza limit 120 MB."
+                                    "Łączny rozmiar grafik strony przekracza limit 50 MB."
+                                }
+                                require(totalExtractedImageBytes <= MAX_DOCUMENT_IMAGE_BYTES) {
+                                    "Łączny rozmiar grafik dokumentu przekracza limit 100 MB."
                                 }
                                     val id = "pdf-image-$pageNumber-$order"
                                     blocks += ImageDocumentBlock(
@@ -156,4 +161,5 @@ private class PositionedPageTextStripper(
 
 private const val MAX_IMAGE_PIXELS = 40_000_000L
 private const val MAX_IMAGE_BYTES = 30 * 1024 * 1024
-private const val MAX_PAGE_IMAGE_BYTES = 120L * 1024L * 1024L
+private const val MAX_PAGE_IMAGE_BYTES = 50L * 1024L * 1024L
+private const val MAX_DOCUMENT_IMAGE_BYTES = 100L * 1024L * 1024L
