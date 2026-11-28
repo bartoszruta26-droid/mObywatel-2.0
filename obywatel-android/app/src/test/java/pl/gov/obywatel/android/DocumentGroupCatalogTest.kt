@@ -31,6 +31,7 @@ class DocumentGroupCatalogTest {
         assertEquals("Służba rodowa", migrateDocumentGroupName("Dokumenty rodowe i rodzinne"))
         assertEquals("Moja własna grupa", migrateDocumentGroupName("Moja własna grupa"))
         assertEquals("Służba fundacyjna", migrateDocumentGroupAssignment("organization_foundation", "Służba gospodarcza"))
+        assertEquals("Służba fundacyjna", migrateDocumentGroupAssignment("foundation_farm_work_incapacity_certificate", "Służba osobista"))
         assertEquals("Służba stowarzyszeniowa", migrateDocumentGroupAssignment("organization_association", "Służba gospodarcza"))
         assertEquals("Moja własna grupa", migrateDocumentGroupAssignment("organization_foundation", "Moja własna grupa"))
     }
