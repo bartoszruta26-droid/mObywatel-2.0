@@ -875,7 +875,7 @@ Stanowisko Fundacji ARIA zakłada, że art. 62 ust. 3 należy traktować jako sa
 
 ### 18.1. Nazwa i zakres pojęcia
 
-W dokumentacji Fundacji należy konsekwentnie używać nazwy **zasiłek pielęgnacyjny**. Nie należy zastępować tej nazwy określeniem „świadczenie pielęgnacyjne” ani ogólnym określeniem „świadczenie fundacyjne”.
+W dokumentacji Fundacji należy konsekwentnie używać nazwy **zasiłek pielęgnacyjny**. W dokumentacji należy podawać tę nazwę wprost oraz wskazywać statutową i regulaminową podstawę przyznania, podmiot wypłacający i źródło finansowania.
 
 Zasiłek pielęgnacyjny jest pomocą pieniężną ustanowioną przez Fundację w ramach jej działalności statutowej, przyznawaną na podstawie ustalonych kryteriów i finansowaną ze środków Fundacji.
 
