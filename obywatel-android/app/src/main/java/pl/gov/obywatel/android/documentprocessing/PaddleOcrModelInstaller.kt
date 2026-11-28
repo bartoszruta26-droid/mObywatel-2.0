@@ -73,7 +73,7 @@ internal class PaddleOcrModelInstaller(
     suspend fun createRecognizer(): PaddleOcrTextRecognizerEngine = withContext(Dispatchers.IO) {
         val models = installedModels()
             ?: throw IllegalStateException("Najpierw pobierz i zainstaluj modele PP-OCRv6.")
-        check(OpenCVUtils.init(null)) { "Nie udało się uruchomić biblioteki OpenCV." }
+        check(OpenCVUtils.init(modelContext)) { "Nie udało się uruchomić biblioteki OpenCV." }
         val sdk = PaddleOCR.createFromFiles(
             context = modelContext,
             config = PaddleOCRConfig(
@@ -199,7 +199,7 @@ internal class PaddleOcrModelInstaller(
         return digest.digest().toHex()
     }
 
-    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+    private fun ByteArray.toHex(): String = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private fun replaceAtomically(source: File, destination: File) {
         try {
