@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.network.tor
 
+import pl.gov.obywatel.android.ActivityHistoryStore
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -415,9 +417,12 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                                 }
                                 progress = result
                                 ActivityHistoryStore.record(context, "Pliki", "Zakończono pobieranie materiałów",
-                                    details = "Pobrano: ${result.successfulItemIds.size}; błędy: ${result.failedItems.size}",
-                                    outcome = if (result.finished && result.failedItems.isEmpty()) "Powodzenie" else "Częściowo")
+                                    details = "Pobrano: ${result.succeeded.size}; błędy: ${result.failed.size}",
+                                    outcome = if (result.finished && result.failed.isEmpty()) "Powodzenie" else "Częściowo")
                                 statusText = if (result.finished) "Pobieranie zakończone." else "Zadanie zatrzymane."
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                ActivityHistoryStore.record(context, "Pliki", "Pobieranie materiałów", outcome = "Anulowano")
+                                throw cancelled
                             } catch (failure: Exception) {
                                 ActivityHistoryStore.record(context, "Pliki", "Pobieranie materiałów", outcome = "Błąd")
                                 errorText = failure.message ?: "Błąd pobierania."
