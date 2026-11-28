@@ -44,6 +44,12 @@ internal object OfficialDocumentStore {
         val root=JSONObject(); data.forEach { (id,values)-> val item=JSONObject(); values.forEach { (k,v)->item.put(k,v) }; root.put(id,item) }
         val target=file(context); val tmp=File(target.parentFile,target.name+".tmp"); tmp.writeBytes(crypt(root.toString().toByteArray(Charsets.UTF_8),true))
         if(!tmp.renameTo(target)){tmp.copyTo(target,true);tmp.delete()}
+        ActivityHistoryStore.record(
+            context = context,
+            category = "Dokumenty",
+            action = "Zapisano dane dokumentów",
+            details = "Liczba zapisanych pozycji: ${data.size}"
+        )
     }
     fun addAttachment(context:Context, uri:Uri, docId:String):String {
         val bytes=context.contentResolver.openInputStream(uri)?.use { input ->
