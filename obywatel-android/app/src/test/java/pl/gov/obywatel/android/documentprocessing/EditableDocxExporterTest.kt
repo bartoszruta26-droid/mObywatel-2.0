@@ -9,6 +9,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +31,7 @@ class EditableDocxExporterTest {
                         id = "heading",
                         text = "Zażółć gęślą jaźń",
                         role = TextRole.TITLE,
+                        bounds = DocumentBounds(0.1f, 0.08f, 0.9f, 0.16f),
                         provenance = BlockProvenance(BlockOrigin.PDF_TEXT_LAYER)
                     ),
                     TableDocumentBlock(
@@ -49,6 +51,7 @@ class EditableDocxExporterTest {
                             pixelWidth = 1,
                             pixelHeight = 1
                         ),
+                        bounds = DocumentBounds(0.12f, 0.45f, 0.88f, 0.78f),
                         alternativeText = "Wykres kontrolny"
                     )
                 )
@@ -116,6 +119,10 @@ class EditableDocxExporterTest {
         val editable = readZip(exporter.exportToByteArray(sample(), DocxExportMode.FREE_EDITING))
         assertTrue(faithful.getValue("word/document.xml").isNotEmpty())
         assertTrue(editable.getValue("word/document.xml").isNotEmpty())
+        assertNotEquals(
+            faithful.getValue("word/document.xml").decodeToString(),
+            editable.getValue("word/document.xml").decodeToString()
+        )
 
         // CI opens this fixture with LibreOffice Writer after validating the OPC ZIP package.
         val fixture = java.io.File("build/outputs/pdf2ocr2doc-test-fixture.docx")
