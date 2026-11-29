@@ -1910,6 +1910,15 @@ internal fun UnifiedCredentialCard(
                             alpha = 0.88f
                         )
                     }
+                    if (animationEnabled && settings.showBackground && background != null) {
+                        // Relief jest liczony z jasności rzeczywistego obrazu tła.
+                        CredentialBumpMapLayer(
+                            bitmap = background,
+                            pitch = sensorPitch,
+                            roll = sensorRoll,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     if (animationEnabled) {
                         // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
                         CredentialWatermarkLayer(
@@ -2427,6 +2436,115 @@ private fun CredentialWatermarkLayer(
             row++
         }
         canvas.restoreToCount(save)
+    }
+}
+
+@Composable
+private fun CredentialBumpMapLayer(
+    bitmap: android.graphics.Bitmap,
+    pitch: Float,
+    roll: Float,
+    modifier: Modifier = Modifier
+) {
+    // Niskorozdzielcza mapa normalnych powstaje raz dla danego obrazu tła.
+    // Pochodne jasności (Sobel) opisują lokalne wypukłości i zagłębienia.
+    val columns = 24
+    val rows = 32
+    val normalMap = remember(bitmap) {
+        val result = FloatArray(columns * rows * 2)
+        fun luminance(x: Int, y: Int): Float {
+            val px = x.coerceIn(0, bitmap.width - 1)
+            val py = y.coerceIn(0, bitmap.height - 1)
+            val pixel = bitmap.getPixel(px, py)
+            val red = android.graphics.Color.red(pixel) / 255f
+            val green = android.graphics.Color.green(pixel) / 255f
+            val blue = android.graphics.Color.blue(pixel) / 255f
+            return red * 0.2126f + green * 0.7152f + blue * 0.0722f
+        }
+        for (y in 0 until rows) {
+            for (x in 0 until columns) {
+                val px = ((x + 0.5f) / columns * bitmap.width).toInt()
+                val py = ((y + 0.5f) / rows * bitmap.height).toInt()
+                val gx = -luminance(px - 1, py - 1) + luminance(px + 1, py - 1) -
+                    2f * luminance(px - 1, py) + 2f * luminance(px + 1, py) -
+                    luminance(px - 1, py + 1) + luminance(px + 1, py + 1)
+                val gy = -luminance(px - 1, py - 1) - 2f * luminance(px, py - 1) -
+                    luminance(px + 1, py - 1) + luminance(px - 1, py + 1) +
+                    2f * luminance(px, py + 1) + luminance(px + 1, py + 1)
+                val index = (y * columns + x) * 2
+                result[index] = (-gx * 1.8f).coerceIn(-1f, 1f)
+                result[index + 1] = (-gy * 1.8f).coerceIn(-1f, 1f)
+            }
+        }
+        result
+    }
+    var phase by remember(bitmap) { mutableFloatStateOf(0f) }
+    LaunchedEffect(bitmap) {
+        while (true) {
+            withFrameNanos { phase = (it / 1_000_000_000f % 7f) / 7f }
+        }
+    }
+    ComposeCanvas(
+        modifier.graphicsLayer {
+            translationX = roll * 0.12f * density
+            translationY = -pitch * 0.10f * density
+        }
+    ) {
+        val cellWidth = size.width / columns
+        val cellHeight = size.height / rows
+        // Światło kierunkowe porusza się przeciwnie do pochylenia urządzenia.
+        val lightX = (0.42f - roll / 52f + kotlin.math.sin(phase * 6.28318f) * 0.12f)
+            .coerceIn(-0.8f, 0.8f)
+        val lightY = (0.62f + pitch / 52f).coerceIn(-0.8f, 0.8f)
+        val lightZ = 0.72f
+        val lightLength = kotlin.math.sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ)
+        val lx = lightX / lightLength
+        val ly = lightY / lightLength
+        val lz = lightZ / lightLength
+        for (y in 0 until rows) {
+            for (x in 0 until columns) {
+                val index = (y * columns + x) * 2
+                val nx = normalMap[index]
+                val ny = normalMap[index + 1]
+                val nz = 1f
+                val normalLength = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+                val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f)
+                // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
+                val specular = (diffuse * diffuse * diffuse * diffuse * diffuse).coerceIn(0f, 1f)
+                val alpha = (diffuse * 0.035f + specular * 0.20f).coerceIn(0f, 0.19f)
+                if (alpha > 0.012f) {
+                    drawRect(
+                        color = Color(0xFFDAF4FF).copy(alpha = alpha),
+                        topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
+                        size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
+                    )
+                }
+            }
+        }
+        // Promień światła (raylight): szeroki pas i wąska, intensywniejsza krawędź.
+        val rayPosition = (phase * 1.55f - 0.25f) * size.width + roll * size.width * 0.004f
+        val rayStart = androidx.compose.ui.geometry.Offset(rayPosition, -size.height * 0.12f)
+        val rayEnd = androidx.compose.ui.geometry.Offset(rayPosition + size.width * 0.52f, size.height * 1.08f)
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFF8BDFFF).copy(alpha = 0.025f),
+                    Color.White.copy(alpha = 0.105f),
+                    Color(0xFFB6E8FF).copy(alpha = 0.045f),
+                    Color.Transparent
+                ),
+                start = rayStart,
+                end = rayEnd
+            )
+        )
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.18f), Color.Transparent),
+                start = androidx.compose.ui.geometry.Offset(rayPosition + size.width * 0.22f, 0f),
+                end = androidx.compose.ui.geometry.Offset(rayPosition + size.width * 0.29f, size.height)
+            )
+        )
     }
 }
 
