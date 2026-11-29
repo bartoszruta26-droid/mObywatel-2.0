@@ -50,6 +50,24 @@ class BankAccountsNavigationTest {
         composeRule.waitForIdle()
     }
 
+    private fun waitForText(text: String, timeoutMillis: Long = 5_000) {
+        composeRule.waitUntil(timeoutMillis = timeoutMillis) {
+            composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForTag(tag: String, timeoutMillis: Long = 5_000) {
+        composeRule.waitUntil(timeoutMillis = timeoutMillis) {
+            composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForContentDescription(description: String, timeoutMillis: Long = 5_000) {
+        composeRule.waitUntil(timeoutMillis = timeoutMillis) {
+            composeRule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun expandVisibilityGroup(title: String) {
         composeRule.onNodeWithText(title).performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -102,14 +120,14 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("‹  Powrót do ekranu głównego")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        waitForContentDescription("Dokumenty")
 
         composeRule.onNodeWithContentDescription("Dokumenty").performClick()
-        composeRule.waitForIdle()
         // Karta nawigacyjna „Dokumenty” otwiera pulpit; portfel dokumentów
         // znajduje się pod nagłówkiem „Zarządzaj” na tym pulpicie.
+        waitForText("Zarządzaj")
         composeRule.onNodeWithText("Zarządzaj").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        waitForText("Konta bankowe")
         // Na pulpicie występuje kilka kart „Konta bankowe” (różne miejsca
         // prezentacji tego samego dokumentu). Wybierz pierwszą kartę w sekcji
         // „Zarządzaj”, zamiast wymagać globalnej unikalności tekstu.
@@ -118,12 +136,12 @@ class BankAccountsNavigationTest {
             .performScrollTo()
             .assertHasClickAction()
             .performClick()
-        composeRule.waitForIdle()
+        waitForTag("bank-accounts-screen-title")
         composeRule.onNodeWithTag("bank-accounts-screen-title").assertIsDisplayed()
         composeRule.onNodeWithText("Rejestr posiadanych rachunków bankowych (PLN i waluty obce)")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        waitForText("Podgląd wyłącznie do odczytu. Zmiana danych jest доступна w Więcej → Ustawienia → konkretny dokument.")
         composeRule.onNodeWithText(
             "Podgląd wyłącznie do odczytu. Zmiana danych jest dostępna w Więcej → Ustawienia → konkretny dokument."
         ).performScrollTo().assertIsDisplayed()
@@ -196,10 +214,10 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("‹  Powrót do ustawień").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        waitForContentDescription("Dokumenty")
         // Menu „Więcej” pozostaje wybraną zakładką po zamknięciu ustawień.
         composeRule.onNodeWithContentDescription("Dokumenty").performClick()
-        composeRule.waitForIdle()
+        waitForTag("dashboard-document-passport")
 
         composeRule.onNodeWithTag("dashboard-document-passport").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard-document-training").performScrollTo().assertIsDisplayed()
@@ -215,9 +233,9 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Powrót do ustawień").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        waitForContentDescription("Dokumenty")
         composeRule.onNodeWithContentDescription("Dokumenty").performClick()
-        composeRule.waitForIdle()
+        waitForTag("identity-dashboard-card-small")
 
         composeRule.onNodeWithTag("identity-dashboard-card-small").assertIsDisplayed()
     }
