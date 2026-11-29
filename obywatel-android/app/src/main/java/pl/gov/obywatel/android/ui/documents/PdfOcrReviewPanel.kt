@@ -98,8 +98,11 @@ internal fun PdfOcrReviewPanel(
                         context.contentResolver.openOutputStream(destination)?.use { it.write(bytes) }
                             ?: throw IllegalStateException("Nie można zapisać pliku DOCX.")
                     }
+                    ActivityHistoryStore.record(context, "Dokumenty", "Zapisano dokument DOCX", "Format: DOCX")
+                    ActivityDiagnostics.record(context, "pdf.docx", "Zapisanie dokumentu DOCX", "Powodzenie")
                     modelStatus = "Zapisano dokument DOCX."
                 } catch (failure: Exception) {
+                    ActivityDiagnostics.record(context, "pdf.docx", "Zapisanie dokumentu DOCX", "Błąd", error = failure)
                     error = failure.message ?: "Nie udało się zapisać DOCX."
                 } finally {
                     pendingDocxBytes = null
@@ -137,7 +140,9 @@ internal fun PdfOcrReviewPanel(
                     editableDocument = editableDocument?.let {
                         EditableDocumentEditor.replaceImage(it, blockId, asset)
                     }
+                    ActivityHistoryStore.record(context, "Dokumenty", "Zastąpiono obraz w dokumencie", "Nowy obraz: ${asset.pixelWidth} × ${asset.pixelHeight} px")
                 } catch (failure: Exception) {
+                    ActivityDiagnostics.record(context, "pdf.image", "Zastąpienie obrazu w dokumencie", "Błąd", error = failure)
                     error = failure.message ?: "Nie udało się zastąpić obrazu."
                 } finally {
                     pendingImageBlockId = null
@@ -206,7 +211,10 @@ internal fun PdfOcrReviewPanel(
                             } else page
                         })
                         editableDocument = extracted
+                        ActivityHistoryStore.record(context, "Import i eksport", "Zaimportowano PDF do edytora", "Liczba stron: ${extracted.pages.size}")
+                        ActivityDiagnostics.record(context, "pdf.import", "Przygotowanie dokumentu PDF do edycji", "Powodzenie", extracted.pages.size.toLong())
                     } catch (failure: Exception) {
+                        ActivityDiagnostics.record(context, "pdf.import", "Przygotowanie dokumentu PDF do edycji", "Błąd", error = failure)
                         error = failure.message ?: "Nie udało się przygotować dokumentu do edycji."
                     } finally {
                         editorLoading = false
@@ -229,6 +237,8 @@ internal fun PdfOcrReviewPanel(
                             EditableDocxExporter().exportToByteArray(edited, mode)
                         }
                         pendingDocxBytes = bytes
+                        ActivityHistoryStore.record(context, "Import i eksport", "Wygenerowano dokument DOCX", "Tryb: ${if (mode == DocxExportMode.FAITHFUL_LAYOUT) "wierny układ" else "swobodna edycja"}")
+                        ActivityDiagnostics.record(context, "pdf.docx", "Eksport dokumentu do DOCX", "Powodzenie")
                         val suffix = if (mode == DocxExportMode.FAITHFUL_LAYOUT) "wierny-uklad" else "edycja"
                         docxLauncher.launch("${displayName.substringBeforeLast('.', displayName)}-$suffix.docx")
                     } catch (failure: Exception) {

@@ -19,10 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import pl.gov.obywatel.android.ActivityHistoryStore
 import pl.gov.obywatel.android.documentprocessing.EditableDocument
 import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
 import pl.gov.obywatel.android.documentprocessing.DocxExportMode
@@ -43,7 +46,10 @@ internal fun EditableDocumentEditorPanel(
     onReplaceImage: (blockId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var current by remember(document.id) { mutableStateOf(document) }
+    val editedTextBlocks = remember(document.id) { mutableStateListOf<String>() }
+    val editedTableBlocks = remember(document.id) { mutableStateListOf<String>() }
     LaunchedEffect(document) { current = document }
 
     Column(
@@ -74,11 +80,11 @@ internal fun EditableDocumentEditorPanel(
                         )
                         OutlinedButton(
                             enabled = index > 0,
-                            onClick = { moveBlock(current, page.number, index, index - 1, onDocumentChanged) }
+                            onClick = { moveBlock(current, page.number, index, index - 1, onDocumentChanged); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
                         ) { Text("↑") }
                         OutlinedButton(
                             enabled = index < page.blocks.size - 1,
-                            onClick = { moveBlock(current, page.number, index, index + 1, onDocumentChanged) }
+                            onClick = { moveBlock(current, page.number, index, index + 1, onDocumentChanged); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
                         ) { Text("↓") }
                     }
                     when (block) {
@@ -88,6 +94,10 @@ internal fun EditableDocumentEditorPanel(
                                 onValueChange = { value ->
                                     current = EditableDocumentEditor.replaceText(current, block.id, value)
                                     onDocumentChanged(current)
+                                    if (block.id !in editedTextBlocks) {
+                                        editedTextBlocks.add(block.id)
+                                        ActivityHistoryStore.record(context, "Dokumenty", "Edytowano tekst dokumentu", "Liczba bloków tekstowych: ${editedTextBlocks.size}")
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 2,
@@ -108,6 +118,10 @@ internal fun EditableDocumentEditorPanel(
                                                 }
                                                 current = EditableDocumentEditor.replaceTable(current, block.id, updatedRows)
                                                 onDocumentChanged(current)
+                                                if (block.id !in editedTableBlocks) {
+                                                    editedTableBlocks.add(block.id)
+                                                    ActivityHistoryStore.record(context, "Dokumenty", "Edytowano tabelę dokumentu", "Liczba tabel: ${editedTableBlocks.size}")
+                                                }
                                             },
                                             modifier = Modifier.weight(1f),
                                             label = { Text(if (cell.isHeader) "Nagłówek" else "Komórka") },
