@@ -95,7 +95,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                         showClergyOffice = false
                         showFundRegulation = false
                         showDetailedPfcModel = false
-                                                        showNonParliamentaryMandate = false
+                        showNonParliamentaryMandate = false
                         showPublicAuthorityPfc = false
                     } else onBack()
                 }) {
