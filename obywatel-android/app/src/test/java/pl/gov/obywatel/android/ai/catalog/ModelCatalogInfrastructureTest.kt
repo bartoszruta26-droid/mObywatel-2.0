@@ -128,6 +128,27 @@ class ModelCatalogInfrastructureTest {
     }
 
     @Test
+    fun activationRejectsArtifactTamperedAfterInstallation() {
+        val bytes = "verified local model bytes".toByteArray()
+        val model = descriptorFor(bytes)
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("activation-work"), bytes, interrupt = false
+        )
+        val coordinator = createCoordinator(model, downloader, "activation")
+        val installed = coordinator.install(model.id, model.version)
+
+        File(installed.artifactPath).writeBytes("tampered model bytes".toByteArray())
+
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.activate(model.id, model.version)
+        }
+        val persisted = FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-activation.json")
+        ).list().single()
+        assertFalse("Tampered model must remain inactive", persisted.active)
+    }
+
+    @Test
     fun successfulInstallDiscardsTemporaryDownloadAndPersistsTask() {
         val bytes = "verified local model bytes".toByteArray()
         val model = descriptorFor(bytes)
