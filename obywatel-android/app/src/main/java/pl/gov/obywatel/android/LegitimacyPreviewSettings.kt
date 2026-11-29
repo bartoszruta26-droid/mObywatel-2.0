@@ -467,10 +467,10 @@ internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSetting
     if (settings.graphicElementsConfigured || settings.graphicElements.isNotEmpty()) settings.graphicElements
     else listOf(
         CredentialGraphicElement("graphic-1", settings.flagAssetId, x = 0f, y = 0f,
-            scale = 1.7f, rotation = settings.flagRotation, visible = settings.showFlag),
+            scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag),
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
             caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
-            x = 0f, y = 82f, scale = 4f, rotation = settings.crestRotation,
+            x = 0f, y = 96f, scale = 4f, rotation = settings.crestRotation,
             captionScale = 1.5f, captionPosition = "Pod grafiką", visible = settings.showCrest)
     )
 
@@ -1835,7 +1835,7 @@ internal fun UnifiedCredentialCard(
             val horizontalPadding = (cardWidth * 0.055f).coerceIn(9.dp, 22.dp)
             val verticalPadding = (bodyHeight * 0.045f).coerceIn(8.dp, 18.dp)
             val photoWidth = (cardWidth * if (horizontal) 0.27f else 0.26f).coerceAtLeast(54.dp)
-            val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.57f else 0.27f)
+            val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.57f else 0.24f)
             val fieldLabelSize = (cardWidth.value * 0.032f).coerceIn(9f, 13f).sp
             val fieldValueSize = (cardWidth.value * 0.044f).coerceIn(12f, 17f).sp
             val leftColumnWidth = if (horizontal) photoWidth + (cardWidth * 0.045f)
