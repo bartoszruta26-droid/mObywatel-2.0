@@ -2096,6 +2096,13 @@ internal fun UnifiedCredentialCard(
                     )
                     Spacer(Modifier.weight(1f))
                 }
+                if (animationEnabled) {
+                    CredentialSpecularLayer(
+                        pitch = sensorPitch,
+                        roll = sensorRoll,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
         Button(
@@ -2338,7 +2345,6 @@ internal fun CredentialValidityTile(valid: Boolean?) {
 }
 
 @Composable
-@Composable
 private fun CredentialWatermarkLayer(
     text: String,
     pitch: Float,
@@ -2374,7 +2380,6 @@ private fun CredentialWatermarkLayer(
             alpha = (opacity.coerceIn(0f, 0.18f) * 255f).toInt()
             textSize = (size.width * 0.035f * textScale).coerceIn(8f, 19f)
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            letterSpacing = 0.08f
         }
         val stepX = (size.width * 0.62f).coerceAtLeast(120f)
         val stepY = (size.height * 0.28f).coerceAtLeast(48f)
@@ -2391,6 +2396,60 @@ private fun CredentialWatermarkLayer(
             row++
         }
         canvas.restoreToCount(save)
+    }
+}
+
+@Composable
+private fun CredentialSpecularLayer(
+    pitch: Float,
+    roll: Float,
+    modifier: Modifier = Modifier
+) {
+    var sweep by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos { frameTime ->
+                sweep = ((frameTime / 1_000_000_000f) % 6f) / 6f
+            }
+        }
+    }
+    ComposeCanvas(
+        modifier.graphicsLayer {
+            // Refleks zachowuje się jak osobna, lekko wypukła tafla nad dokumentem.
+            translationX = roll * 0.22f * density
+            translationY = -pitch * 0.18f * density
+            rotationZ = roll * 0.018f
+        }
+    ) {
+        val diagonal = size.width * 0.72f
+        val travel = (sweep * 1.8f - 0.4f) * size.width + roll * size.width * 0.006f
+        val top = -size.height * 0.25f + pitch * size.height * 0.002f
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.015f),
+                    Color(0xFFB8E8FF).copy(alpha = 0.105f),
+                    Color.White.copy(alpha = 0.035f),
+                    Color.Transparent
+                ),
+                start = androidx.compose.ui.geometry.Offset(travel, top),
+                end = androidx.compose.ui.geometry.Offset(travel + diagonal, size.height * 1.2f)
+            )
+        )
+        // Wąski refleks o innym kącie tworzy wrażenie załamania światła.
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFBCEBFF).copy(alpha = 0.055f),
+                    Color.White.copy(alpha = 0.11f),
+                    Color.Transparent
+                ),
+                start = androidx.compose.ui.geometry.Offset(travel + diagonal * 0.42f, 0f),
+                end = androidx.compose.ui.geometry.Offset(travel + diagonal * 0.58f, size.height)
+            )
+        )
     }
 }
 
