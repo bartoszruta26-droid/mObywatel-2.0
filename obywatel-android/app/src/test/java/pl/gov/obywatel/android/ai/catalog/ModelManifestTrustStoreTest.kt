@@ -160,6 +160,20 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
+    fun rejectsOversizedPersistedEnvelopeWithoutReadingItUnbounded() {
+        val root = keyPair()
+        val file = File(temporaryFolder.root, "oversized/trust.json")
+        assertTrue(file.parentFile!!.mkdirs())
+        file.writeBytes(ByteArray(ModelManifestTrustStore.MAX_PERSISTED_ENVELOPE_BYTES + 1) { 0x20 })
+
+        val store = ModelManifestTrustStore(file, root.public)
+        val failure = assertThrows(IllegalStateException::class.java) {
+            store.currentVersion()
+        }
+        assertTrue(failure.cause is ModelManifestException)
+    }
+
+    @Test
     fun rejectsDuplicatePublicKeyMaterialUnderDifferentIds() {
         val root = keyPair()
         val modelKey = keyPair()
