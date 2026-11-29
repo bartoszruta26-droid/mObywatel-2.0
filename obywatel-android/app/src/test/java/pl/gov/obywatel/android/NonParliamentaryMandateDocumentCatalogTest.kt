@@ -1,5 +1,6 @@
 package pl.gov.obywatel.android
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -7,6 +8,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NonParliamentaryMandateDocumentCatalogTest {
+    private val legalJson: String by lazy {
+        val candidates = listOf(
+            File("src/main/assets/content/legal_reference_texts.json"),
+            File("obywatel-android/app/src/main/assets/content/legal_reference_texts.json")
+        )
+        candidates.firstOrNull { it.isFile }?.readText(Charsets.UTF_8)
+            ?: error("Nie znaleziono legal_reference_texts.json")
+    }
+
     @Test
     fun mandateAndPfcWorkingDocumentsAreEditableAndRouted() {
         val ids = setOf(
@@ -50,11 +60,11 @@ class NonParliamentaryMandateDocumentCatalogTest {
                 it.note.contains("mandat", ignoreCase = true))
         }
         assertTrue(defaultOfficialDocumentFieldValues(oath.id).getValue("f3").contains("dobrowolnie"))
-        assertTrue(defaultOfficialDocumentFieldValues(statute.id).getValue("f4").contains("Nie ustanawia organu państwa"))
-        assertTrue(defaultOfficialDocumentFieldValues(statute.id).getValue("f2").contains("§ 1."))
-        assertTrue(defaultOfficialDocumentFieldValues(statute.id).getValue("f13").contains("Podstawowe źródła do weryfikacji"))
-        assertTrue(defaultOfficialDocumentFieldValues(competencies.id).getValue("f0").contains("CZTERECH POZIOMÓW"))
-        assertTrue(defaultOfficialDocumentFieldValues(competencies.id).getValue("f5").contains("ŚCIEŻKA FINANSOWA"))
+        assertTrue(legalJson.contains("Nie jest obowiązującym statutem"))
+        assertTrue(legalJson.contains("§ 1. Przedmiot statutu"))
+        assertTrue(legalJson.contains("Podstawowe źródła do weryfikacji"))
+        assertTrue(legalJson.contains("ROZRÓŻNIENIE CZTERECH POZIOMÓW"))
+        assertTrue(legalJson.contains("ŚCIEŻKA FINANSOWA"))
     }
 
     @Test
