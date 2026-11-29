@@ -73,7 +73,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
             val type=officialDocTypes.first { it.id==selected }
             val values=records[type.id].orEmpty()
             val settingsState = rememberLegitimacyPreviewSettings(type.id)
-            val local = remember(type.id, records) { mutableStateMapOf<String, String>().apply { putAll(values) } }
+            val local = remember(type.id, records) { mutableStateMapOf<String, String>().apply { putAll(defaultOfficialDocumentFieldValues(type.id)); putAll(values) } }
             Text(type.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
             if(type.note.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) {
                 Text(type.note,Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
