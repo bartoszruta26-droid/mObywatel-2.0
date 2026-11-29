@@ -75,7 +75,7 @@ class EditableDocumentReviewProvenanceTest {
         )
         val block = corrected.pages.single().blocks.single() as TableDocumentBlock
 
-        assertEquals("Wiek\\t3S", block.provenance.originalText)
+        assertEquals("Wiek\t3S", block.provenance.originalText)
         assertEquals(BlockOrigin.OCR, block.provenance.origin)
         assertEquals("PP-OCRv6", block.provenance.provider)
         assertEquals(BlockReviewState.CORRECTED, block.provenance.reviewState)
