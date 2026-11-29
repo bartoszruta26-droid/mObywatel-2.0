@@ -1,3 +1,4 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
 <!-- SPDX-License-Identifier: EUPL-1.2 -->
 # Zadanie: Polski silnik syntezy mowy offline dla Androida
 
