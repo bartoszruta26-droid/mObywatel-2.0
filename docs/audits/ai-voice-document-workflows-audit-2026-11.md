@@ -261,3 +261,49 @@ Metadane katalogu powinny być oddzielone od plików wag. Aplikacja nie może po
 - **QA-AI-01:** zestaw porównawczy jakości polskiego dla LLM, ASR i TTS na reprezentatywnych tekstach i poleceniach, z oceną jakości, szybkości, pamięci i stabilności.
 
 **Zasada końcowa:** model jest wymiennym zasobem użytkownika, a nie stałym elementem kodu aplikacji. Aplikacja dostarcza stabilne interfejsy, kontrolę bezpieczeństwa, menedżer modeli i narzędzia pracy; użytkownik wybiera model odpowiedni dla swojego urządzenia i zadania.
+
+
+## 10. Polityka licencji i integracji modeli — wymaganie dla wszystkich modułów AI
+
+Repozytorium aplikacji używa oznaczenia SPDX EUPL-1.2. Nie należy wymagać, aby każdy model, runtime, biblioteka, głos i zestaw wag miał identyczną licencję. Różne licencje mogą współistnieć, jeśli konkretna forma użycia i dystrybucji pozwala spełnić wszystkie obowiązki. Jednocześnie samo określenie „open source” nie rozstrzyga praw do wag, danych treningowych ani komercyjnej redystrybucji.
+
+### 10.1. Analiza warstwowa
+
+Dla LLM, ASR, TTS, modeli obrazowych i animacji należy osobno rejestrować licencje:
+- kodu źródłowego i runtime;
+- wag/checkpointów;
+- tokenizerów, fonetyzatorów, głosów, adapterów i dodatków;
+- danych lub korpusów, jeżeli ich warunki są udostępnione;
+- bibliotek i narzędzi pomocniczych.
+
+Należy sprawdzać dokładną wersję licencji, wyjątki, dodatkowe warunki, ograniczenia komercyjne, prawa patentowe, obowiązki oznaczeń i redystrybucji. Licencja repozytorium kodu nie jest automatycznie licencją wszystkich pobieranych modeli.
+
+### 10.2. EUPL-1.2
+
+EUPL-1.2 przewiduje klauzulę zgodności i określony wykaz licencji kompatybilnych, obejmujący m.in. GPL 2/3, AGPL 3, LGPL 2.1/3, MPL 2, EPL 1.0, CeCILL 2.0/2.1, OSL 2.1/3.0 i EUPL 1.1/1.2. W konkretnym przypadku trzeba sprawdzić warunki klauzuli, dokładną wersję licencji i obowiązki przy dystrybucji. Nie jest to uniwersalna zgoda na dowolne łączenie licencji ani dowód, że licencje wag modeli są kompatybilne.
+
+### 10.3. Zasada doboru modelu
+
+Nie odrzucać modelu tylko dlatego, że jego licencja różni się od EUPL-1.2. Najpierw ustalić, czy można:
+1. dołączyć go do APK z zachowaniem wszystkich obowiązków;
+2. dystrybuować go jako odrębny pakiet;
+3. pozwolić użytkownikowi pobrać go z oficjalnego źródła, jeśli warunki nie pozwalają projektowi redystrybuować wag;
+4. uruchamiać go jako odrębny proces lub usługę, jeśli taka architektura jest dopuszczalna;
+5. używać alternatywnego checkpointu lub komponentu, jeżeli konkretny wariant nie spełnia wymagań.
+
+Separacja procesu lub pobieranie przez użytkownika nie może być traktowane jako automatyczne obejście warunków licencji.
+
+### 10.4. Statusy w katalogu
+
+- **Można dołączyć** — zweryfikowano planowaną dystrybucję.
+- **Można dołączyć warunkowo** — spełnić wskazane obowiązki.
+- **Tylko pobranie przez użytkownika** — aplikacja nie redystrybuuje zasobu.
+- **Odrębny komponent** — dopuszczalna jest określona, sprawdzona forma separacji.
+- **Wymaga wyjaśnienia** — licencja lub prawa do wag/danych są niejasne.
+- **Niedopuszczony dla tego zastosowania** — planowane użycie jest sprzeczne z warunkami.
+
+### 10.5. Wymagane pola rejestru
+
+Dla każdej wersji modelu zapisać: repozytorium, commit/tag, źródło wag, identyfikator checkpointu, SHA-256, licencję kodu, licencję wag i dodatków, formę dystrybucji, ograniczenia, obowiązki, status oceny i datę weryfikacji. Dodać skanowanie SPDX/SBOM, ale traktować je jako kontrolę techniczną, nie opinię prawną.
+
+**Wniosek:** celem jest możliwie szeroki, wymienny katalog otwartych modeli, a nie sztuczne ograniczenie go do jednej licencji. Decyzja dotyczy konkretnego modelu, jego konkretnej wersji i konkretnego sposobu użycia.
