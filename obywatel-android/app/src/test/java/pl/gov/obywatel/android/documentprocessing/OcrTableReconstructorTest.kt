@@ -50,9 +50,9 @@ class OcrTableReconstructorTest {
 
         assertNotNull(candidate)
         val rows = candidate!!.rows
-        assertEquals(3, rows.size)
-        assertEquals(listOf("Usługa A", "Rabat", "Usługa B"), rows.map { it[0].text })
-        assertEquals(listOf("100 zł", "", "200 zł"), rows.map { it[1].text })
+        assertEquals(4, rows.size)
+        assertEquals(listOf("Pozycja", "Usługa A", "Rabat", "Usługa B"), rows.map { it[0].text })
+        assertEquals(listOf("Kwota", "100 zł", "", "200 zł"), rows.map { it[1].text })
         assertTrueAllRowsHaveTwoColumns(rows)
         assertEquals(7, candidate.sourceLines.size)
     }
