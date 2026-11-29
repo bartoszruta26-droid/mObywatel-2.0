@@ -8,6 +8,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NonParliamentaryMandateDocumentCatalogTest {
+    private val documentJson: String by lazy {
+        val candidates = listOf(
+            File("src/main/assets/content/official_document_content.json"),
+            File("obywatel-android/app/src/main/assets/content/official_document_content.json")
+        )
+        candidates.firstOrNull { it.isFile }?.readText(Charsets.UTF_8)
+            ?: error("Nie znaleziono official_document_content.json")
+    }
+
     private val legalJson: String by lazy {
         val candidates = listOf(
             File("src/main/assets/content/legal_reference_texts.json"),
@@ -15,6 +24,19 @@ class NonParliamentaryMandateDocumentCatalogTest {
         )
         candidates.firstOrNull { it.isFile }?.readText(Charsets.UTF_8)
             ?: error("Nie znaleziono legal_reference_texts.json")
+    }
+
+    @Test
+    fun jsonCatalogContainsAllDocumentLabelsDefaultsAndSuggestions() {
+        val titleCount = Regex("\\"title\\"\\s*:").findAll(documentJson).count()
+        val defaultCount = Regex("\\"defaults\\"\\s*:").findAll(documentJson).count()
+        val suggestionCount = Regex("\\"suggestions\\"\\s*:").findAll(documentJson).count()
+        assertTrue("Oczekiwano co najmniej 200 wzorów dokumentów", titleCount >= 200)
+        assertTrue("Brak domyślnych pól dla większości dokumentów", defaultCount >= 200)
+        assertTrue("Brak list podpowiedzi", suggestionCount >= 100)
+        assertTrue(documentJson.contains("common_rights_nonparliamentary_statute"))
+        assertTrue(documentJson.contains("pfc_grant_settlement"))
+        assertTrue(documentJson.contains("Imię i nazwisko"))
     }
 
     @Test
