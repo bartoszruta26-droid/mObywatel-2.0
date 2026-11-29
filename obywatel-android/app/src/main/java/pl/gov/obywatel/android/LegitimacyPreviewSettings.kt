@@ -2857,8 +2857,12 @@ uniform float profile;
 
 float heightAt(float2 p) {
     half4 c = source.eval(p);
-    float luminance = dot(float3(c.r, c.g, c.b), float3(0.2126, 0.7152, 0.0722));
-    return float(c.a) * (0.22 + luminance * 0.78);
+    float alpha = float(c.a);
+    // BitmapShader zwraca kanały RGB z premultiplikowanym alfa.
+    // Najpierw odzyskujemy luminancję koloru, aby mapa SVG odpowiadała ścieżce CPU.
+    float3 straightRgb = float3(c.r, c.g, c.b) / max(alpha, 0.001);
+    float luminance = dot(straightRgb, float3(0.2126, 0.7152, 0.0722));
+    return alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78);
 }
 
 half4 main(float2 p) {
@@ -2881,8 +2885,10 @@ half4 main(float2 p) {
     float diffuse = max(dot(normal, light), 0.0);
 
     half4 center = source.eval(p);
-    float gloss = float(center.a) * (0.18 + dot(float3(center.r, center.g, center.b),
-        float3(0.2126, 0.7152, 0.0722)) * 0.82);
+    float centerAlpha = float(center.a);
+    float3 centerRgb = float3(center.r, center.g, center.b) / max(centerAlpha, 0.001);
+    float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
     float specular = pow(max(diffuse, 0.0), 12.0) * gloss;
     float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
     float phase = dot(p / resolution, float2(2.4, 1.7)) + time * 6.2831853;
