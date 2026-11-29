@@ -45,8 +45,16 @@ class ModelInstallationCoordinator(
             move(ModelInstallState.DOWNLOADING)
             downloadedFile = downloader.download(model)
             move(ModelInstallState.VERIFYING)
-            // The artifact store performs an independent streaming size and SHA-256
-            // check and only then publishes the final file via an atomic rename.
+            FileInputStream(downloadedFile).use { input ->
+                val verification = ModelIntegrityVerifier.verify(
+                    input,
+                    expectedSizeBytes = model.artifactSizeBytes,
+                    expectedSha256 = model.sha256
+                )
+                if (!verification.matchesExpectedDigest) {
+                    throw ModelManifestException("Suma SHA-256 pobranego modelu jest niezgodna.")
+                }
+            }
             move(ModelInstallState.CHECKING_COMPATIBILITY)
             val compatibility = ModelCompatibilityChecker.check(model, deviceProfile())
             if (!compatibility.compatible) {
