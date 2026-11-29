@@ -251,3 +251,62 @@ Dodać automatyczne skanowanie SPDX/SBOM i raport wykrywający brak licencji, ni
 ### 11.6. Kryterium odbioru
 
 Katalog nie może odrzucać modelu wyłącznie dlatego, że jego licencja różni się od EUPL-1.2 aplikacji. Ma pokazywać konkretny powód, obowiązki i dopuszczalny sposób użycia. Weryfikacja obejmuje kod, wagi, dodatki i plan dystrybucji. Nie wolno deklarować zgodności bez wskazania wersji licencji i sposobu integracji.
+
+
+## 12. Audyt istniejących komponentów graficznych — wynik przeglądu gałęzi main
+
+Przegląd wykonano na aktualnej gałęzi `main` po scaleniu PR #218. Wniosek: aplikacja ma już istotne elementy wspólnego edytora zasobów i wyglądu legitymacji. Należy je rozszerzać, a nie tworzyć drugi katalog grafik ani drugi niezależny mechanizm importu.
+
+### 12.1. Komponenty do ponownego wykorzystania
+
+1. **`DocumentBrandStore` — `DocumentBranding.kt`**
+   - centralny katalog zasobów graficznych i ich przypisań do dokumentów;
+   - import zasobów z identyfikatorem właściciela, kategorią, etykietą, prawami i typem MIME;
+   - podgląd bitmap, dostęp do oryginalnych bajtów i archiwizacja zasobów;
+   - szyfrowanie danych katalogu w pamięci aplikacji z użyciem Android Keystore/AES-GCM;
+   - limity rozmiaru, walidacja archiwum i atomowy zapis;
+   - obsługa SVG przez istniejący mechanizm bezpieczeństwa.
+2. **`LegitimacyPreviewSettingsPanel` — `LegitimacyPreviewSettings.kt`**
+   - istniejący ekran wspólnego/indywidualnego wyglądu;
+   - wieloelementowa lista grafik, dodawanie/usuwanie, zmiana kolejności i widoczności;
+   - wybór zasobów z katalogu, import PNG/JPEG/WebP/SVG;
+   - podpisy, skala, położenie, obrót i kolor elementów;
+   - trwałe zapisywanie ustawień oraz współdzielenie wyglądu między legitymacjami.
+3. **`GraphicAssetPreviewGrid`**
+   - istniejący wybór i podgląd zasobów. Powinien pozostać wspólnym selektorem dla nowych ekranów.
+4. **`SvgSafetyValidator`**
+   - istniejąca bramka bezpieczeństwa SVG: ograniczenia rozmiaru i złożoności, odrzucanie aktywnej zawartości, skryptów/zdarzeń, zewnętrznych odwołań i niebezpiecznych deklaracji XML.
+5. **Testy `LegitimacyPreviewSettingsTest`**
+   - potwierdzają m.in. nieograniczanie listy elementów do czterech, zachowanie pustej konfiguracji, kolorów i wyrównania podpisów oraz rozdzielenie wspólnego układu od indywidualnych zasobów dokumentu.
+
+### 12.2. Co już działa, a czego nie należy mylić z pełną pracownią
+
+Obecny panel jest edytorem kompozycji grafik przypisanych do legitymacji, a nie uniwersalnym edytorem grafiki. Oferuje parametry elementów i podgląd dokumentu, lecz nie stwierdzono w analizowanych plikach kompletnego, niezależnego obszaru roboczego z warstwami wektorowymi, krzywymi Béziera, grupowaniem, maskami, historią operacji i eksportem projektu SVG.
+
+Katalog zasobów przyjmuje SVG, ale podgląd jest rasteryzowany do bitmapy. To nie zastępuje zachowania edytowalnego dokumentu wektorowego. Istniejący walidator SVG celowo odrzuca animację i aktywną zawartość; nie należy osłabiać tych reguł tylko po to, by obsłużyć GIF/APNG.
+
+Nie potwierdzono w tym przeglądzie kompletnego kodera GIF/APNG ani wieloklatkowego edytora osi czasu. Sam import pliku graficznego i wyświetlenie podglądu nie jest równoznaczne z obsługą animacji.
+
+### 12.3. Zalecana architektura rozszerzenia
+
+- Pozostawić `DocumentBrandStore` jako katalog i magazyn zasobów. Rozszerzać jego metadane ostrożnie, z migracją wersji indeksu i zachowaniem kompatybilności archiwów.
+- Zachować `LegitimacyPreviewSettingsPanel` jako ekran edycji wyglądu legitymacji. Nie przenosić do niego całej uniwersalnej pracowni.
+- Zbudować nowy ekran pracowni jako klienta wspólnego modelu projektu graficznego; udostępnić z niego istniejący katalog przez `GraphicAssetPreviewGrid`/API `DocumentBrandStore`.
+- Wprowadzić odrębny model dokumentu wektorowego i warstw. Nie zapisywać źródłowego SVG jako samej bitmapy.
+- Wprowadzić osobny model osi czasu i klatek dla animacji. Nie zmieniać zachowania importu statycznych grafik.
+- `WatermarkComposer` powinien korzystać z tego samego modelu warstw i eksportować nowy plik, bez nadpisywania oryginału.
+- Dla GIF/APNG użyć osobnych, testowanych dekoderów/koderów. Nie kierować animowanych plików przez ścieżkę `decodeImage()`, która jest przeznaczona do statycznego podglądu.
+- Wszystkie nowe zasoby zapisywać z prawami, źródłem, MIME, wersją i sumą kontrolną; katalog musi zachować rozróżnienie zasobów wbudowanych, zdalnych i własnych.
+
+### 12.4. Kolejność prac po audycie
+
+1. Wyodrębnić i udokumentować stabilny interfejs katalogu zasobów bez zmiany zachowania istniejącego panelu legitymacji.
+2. Utworzyć model projektu graficznego i edytowalnego SVG; dodać testy serializacji/deserializacji i round-trip eksportu.
+3. Zbudować edytor warstw oraz podstawowe operacje: tekst, kształty, grafika, pozycja, skala, obrót, kolejność, blokada i cofanie/ponawianie.
+4. Dodać kompozytor znaków wodnych korzystający z tych samych warstw i wspólnego katalogu zasobów.
+5. Dodać deterministyczne kodery GIF/APNG i testy odtwarzania, przezroczystości, pętli, czasu klatek oraz pamięci.
+6. Dopiero potem podłączać LLM, modele obrazowe, animacyjne i interpolację przez wymienne adaptery.
+
+### 12.5. Kryterium ochrony istniejących funkcji
+
+Każdy etap musi zachować dotychczasowy import zasobów, przypisania grafik do dokumentów, szyfrowanie, eksport/import archiwum oraz ustawienia wspólnego wyglądu legitymacji. Wymagane są testy regresji dla istniejących scenariuszy. Nie wprowadzać zmian do działającego edytora legitymacji bez uzasadnionych testów i osobnego przeglądu.
