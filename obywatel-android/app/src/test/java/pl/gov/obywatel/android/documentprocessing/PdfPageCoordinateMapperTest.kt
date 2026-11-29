@@ -72,6 +72,20 @@ class PdfPageCoordinateMapperTest {
         assertEquals(PdfNormalizedPoint(0.75f, 0.4f), quad?.p11)
     }
 
+    @Test
+    fun keepsImageCornersOutsideCropBoxWhileClippingLegacyBounds() {
+        val mapper = PdfPageCoordinateMapper(rect(), 0)
+        val corners = listOf(
+            PdfPagePoint(-10f, 10f),
+            PdfPagePoint(30f, 10f),
+            PdfPagePoint(-10f, 40f),
+            PdfPagePoint(30f, 40f)
+        )
+        val quad = mapper.quadrilateral(corners)
+        assertEquals(PdfNormalizedPoint(-0.1f, 1.0333333f), quad?.p00)
+        assertEquals(DocumentBounds(0f, 0.93333334f, 0.1f, 1f), mapper.bounds(corners))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsNonOrthogonalPageRotation() {
         PdfPageCoordinateMapper(rect(), 45)
