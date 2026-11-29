@@ -4,7 +4,9 @@ package pl.gov.obywatel.android.ai.catalog
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.KeyFactory
 import java.security.PublicKey
@@ -110,7 +112,24 @@ class ModelManifestTrustStore(
     private fun readState(): JSONObject? {
         if (!stateFile.isFile) return null
         return try {
-            val envelope = JSONObject(stateFile.readText(Charsets.UTF_8))
+            // Odczyt jest ograniczony strumieniowo, aby uszkodzony lub podmieniony
+            // plik nie wymusił nieograniczonej alokacji pamięci przez readText().
+            val envelopeBytes = FileInputStream(stateFile).use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var totalBytes = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    totalBytes += count
+                    if (totalBytes > MAX_PERSISTED_ENVELOPE_BYTES) {
+                        throw ModelManifestException("Zapisany pakiet zaufania przekracza limit rozmiaru.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            val envelope = JSONObject(String(envelopeBytes, Charsets.UTF_8))
             val bytes = decodeBase64(envelope.getString("bundleBase64"), "zapisany pakiet kluczy")
             val signature = envelope.getString("signatureBase64")
             verifyRootSignedBundle(bytes, signature).also(::validateBundle)
@@ -165,10 +184,15 @@ class ModelManifestTrustStore(
         val temporary = File(parent, ".${stateFile.name}.${System.nanoTime()}.tmp")
         try {
             FileOutputStream(temporary).use { output ->
-                val envelope = JSONObject()
+                val envelopeBytes = JSONObject()
                     .put("bundleBase64", Base64.getEncoder().encodeToString(bundleBytes))
                     .put("signatureBase64", signatureBase64)
-                output.write(envelope.toString().toByteArray(Charsets.UTF_8))
+                    .toString()
+                    .toByteArray(Charsets.UTF_8)
+                require(envelopeBytes.size <= MAX_PERSISTED_ENVELOPE_BYTES) {
+                    "Zapisany pakiet zaufania przekracza limit rozmiaru."
+                }
+                output.write(envelopeBytes)
                 output.fd.sync()
             }
             try {
@@ -205,6 +229,7 @@ class ModelManifestTrustStore(
     companion object {
         const val SCHEMA_VERSION = 1
         const val MAX_BUNDLE_BYTES = 256 * 1024
+        const val MAX_PERSISTED_ENVELOPE_BYTES = 384 * 1024
         const val MAX_KEYS = 64
         const val MAX_KEY_BYTES = 16 * 1024
         const val MIN_RSA_BITS = 2048
