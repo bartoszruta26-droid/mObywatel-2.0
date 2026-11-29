@@ -9,6 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.security.MessageDigest
 
 class AiModelCatalogTest {
@@ -154,7 +155,7 @@ class AiModelCatalogTest {
         val descriptor = AiModelManifestParser.parse(manifest(modelJson())).models.single()
         val store = FileModelArtifactStore(temporaryFolder.newFolder("models"))
         assertThrows(ModelManifestException::class.java) {
-            store.install(descriptor, ByteArrayInputStream("tampered".toByteArray()))
+            store.install(descriptor, ByteArrayInputStream("local test modeX".toByteArray()))
         }
         assertThrows(IllegalArgumentException::class.java) {
             store.remove(descriptor.id, descriptor.version, isActive = true)
