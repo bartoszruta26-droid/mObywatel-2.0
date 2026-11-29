@@ -60,6 +60,8 @@ fun LegalInformationScreen(onBack: () -> Unit) {
         showDetailedPfcModel = false
         showNonParliamentaryMandate = false
         showPublicAuthorityPfc = false
+        showMandateCompetency = false
+        showMandateStatute = false
     }
     BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) { onBack() }
 
