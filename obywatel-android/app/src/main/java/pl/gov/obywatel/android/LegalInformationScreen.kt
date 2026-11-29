@@ -50,7 +50,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
     var showDetailedPfcModel by rememberSaveable { mutableStateOf(false) }
     var showNonParliamentaryMandate by rememberSaveable { mutableStateOf(false) }
     var showPublicAuthorityPfc by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+    BackHandler(enabled = showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc || showMandateCompetency || showMandateStatute) {
         showClergyOffice = false
         showFundRegulation = false
         showDetailedPfcModel = false
@@ -108,7 +108,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
             }
-            if (!showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc) {
+            if (!showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) {
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { showNonParliamentaryMandate = true },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
