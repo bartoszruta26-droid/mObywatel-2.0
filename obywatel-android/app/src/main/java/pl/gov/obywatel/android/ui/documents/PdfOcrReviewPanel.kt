@@ -102,6 +102,7 @@ internal fun PdfOcrReviewPanel(
                     ActivityDiagnostics.record(context, "pdf.docx", "Zapisanie dokumentu DOCX", "Powodzenie")
                     modelStatus = "Zapisano dokument DOCX."
                 } catch (failure: Exception) {
+                    ActivityDiagnostics.record(context, "pdf.docx", "Zapisanie dokumentu DOCX", "Błąd", error = failure)
                     error = failure.message ?: "Nie udało się zapisać DOCX."
                 } finally {
                     pendingDocxBytes = null
@@ -141,6 +142,7 @@ internal fun PdfOcrReviewPanel(
                     }
                     ActivityHistoryStore.record(context, "Dokumenty", "Zastąpiono obraz w dokumencie", "Nowy obraz: ${asset.pixelWidth} × ${asset.pixelHeight} px")
                 } catch (failure: Exception) {
+                    ActivityDiagnostics.record(context, "pdf.image", "Zastąpienie obrazu w dokumencie", "Błąd", error = failure)
                     error = failure.message ?: "Nie udało się zastąpić obrazu."
                 } finally {
                     pendingImageBlockId = null
@@ -212,6 +214,7 @@ internal fun PdfOcrReviewPanel(
                         ActivityHistoryStore.record(context, "Import i eksport", "Zaimportowano PDF do edytora", "Liczba stron: ${extracted.pages.size}")
                         ActivityDiagnostics.record(context, "pdf.import", "Przygotowanie dokumentu PDF do edycji", "Powodzenie", extracted.pages.size.toLong())
                     } catch (failure: Exception) {
+                        ActivityDiagnostics.record(context, "pdf.import", "Przygotowanie dokumentu PDF do edycji", "Błąd", error = failure)
                         error = failure.message ?: "Nie udało się przygotować dokumentu do edycji."
                     } finally {
                         editorLoading = false
