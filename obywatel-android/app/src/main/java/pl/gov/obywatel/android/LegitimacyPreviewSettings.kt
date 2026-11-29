@@ -1208,7 +1208,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                 choices = remember(documentKey, assets) {
                     listOf(Triple("", "Automatycznie — tło dokumentu", null)) +
                         assets.filter { asset ->
-                            asset.file.endsWith(".svg", true) ||
+                            (asset.file.endsWith(".svg", true) || asset.file.endsWith(".svg.enc", true)) ||
                                 asset.mimeType.equals("image/svg+xml", true) ||
                                 (asset.file.startsWith("resource:") && asset.kind in setOf(
                                     "Ikona wektorowa", "Ikona wektorowa kafelka",
