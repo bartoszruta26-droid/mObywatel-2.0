@@ -284,3 +284,66 @@ PODSTAWOWE ŹRÓDŁA PRAWNE
 
 Treść przepisów należy odczytywać w aktualnym brzmieniu, łącznie z właściwymi ustawami szczególnymi i orzecznictwem.
 """
+
+
+internal val CLERGY_OFFICE_INTERPRETATION = """
+DUCHOWNY, SZAFARZ I POSŁUGA KOŚCIELNA
+
+CHARAKTER POSŁUGI
+
+Duchowny jest osobą pełniącą posługę religijną we wspólnocie kościelnej na podstawie jej zasad wiary, porządku kanonicznego, statutu lub aktu właściwego organu. Szafarz wykonuje czynności liturgiczne albo duszpasterskie w zakresie wynikającym z przyjętej tradycji, święceń, ustanowienia lub udzielonego upoważnienia. Należy odróżniać urząd, święcenia, konsekrację, jurysdykcję, misję kanoniczną i szczególne upoważnienie do określonych czynności.
+
+MODEL POSŁUGI OPISANY W APLIKACJI
+
+W przyjętym modelu teologicznym kapłan jest rozumiany jako osoba ustanowiona z Bożego powołania, natchniona i uświęcona Duchem Świętym, powołana do służby Słowu, sprawowania posługi sakramentalnej i pasterzowania. Urząd biskupa tytularnego jest w tym modelu powierzany kapłanowi po ukończeniu 35. roku życia, po spełnieniu wymagań wspólnoty, przyjęciu święceń biskupich i udokumentowaniu aktu ustanowienia. Prezbiter lub diakon może być ustanawiany w tym modelu po ukończeniu 16. roku życia, z uwzględnieniem formacji, rozeznania, zgody oraz wymogów określonych przez właściwą wspólnotę.
+
+Wskazane granice wieku 35 i 16 lat opisują kryteria przyjęte w tym modelu organizacyjnym. Nie są przedstawiane jako powszechnie obowiązujące w Polsce lub jednolite dla wszystkich Kościołów i tradycji kanonicznych. Właściwe prawo kościelne może ustanawiać inne wymagania dotyczące wieku, formacji, święceń, wyboru, nominacji, konsekracji i objęcia urzędu.
+
+BISKUP TYTULARNY I PASTERZOWANIE
+
+Tytuł biskupa tytularnego, tytułowa stolica, konsekracja biskupia i zakres jurysdykcji są odrębnymi kwestiami. Sam tytuł nie przesądza o powierzeniu diecezji, wspólnoty lub określonego terytorium. Zakres pasterzowania wynika z aktu ustanowienia, właściwego porządku kościelnego i ewentualnego aktu powierzenia konkretnej wspólnoty. W dokumentacji należy wskazać wystawcę, podstawę kanoniczną lub statutową, datę, zakres i okres obowiązywania.
+
+DOKUMENTOWANIE
+
+Do dokumentów źródłowych mogą należeć: akt powołania lub nominacji, dokument święceń prezbiteratu, dokument konsekracji biskupiej, akt nadania tytułu biskupa tytularnego, dokument jurysdykcji, upoważnienie szafarza, zaświadczenie o formacji oraz wpis w księdze właściwej wspólnoty. Aplikacja może służyć do ewidencji i przygotowania wizualnych wzorów tych dokumentów. Samo wypełnienie formularza, wydruk, pieczęć graficzna lub kod QR nie zastępują autentycznego aktu wystawionego przez uprawniony organ kościelny.
+
+ODRĘBNOŚĆ PORZĄDKU KOŚCIELNEGO I PRAWA PAŃSTWOWEGO
+
+Wolność sumienia i religii oraz autonomia i niezależność związków wyznaniowych w swoim zakresie są chronione przez Konstytucję i ustawy. Skutki cywilnoprawne działalności kościelnej, osobowość prawna kościelnej jednostki organizacyjnej, reprezentacja i możliwość dokonywania czynności wobec osób trzecich wymagają jednak oceny według właściwych przepisów państwowych, dokumentów rejestrowych i zasad reprezentacji. Wpis w aplikacji nie stanowi decyzji organu państwowego i nie nadaje kompetencji publicznych.
+
+Dane o przekonaniach religijnych są szczególną kategorią danych osobowych. Ich podawanie powinno być dobrowolne, ograniczone do celu i odpowiednio chronione.
+""".trimIndent()
+
+internal val PFC_LEGAL_FRAMEWORK_TEXT = """
+PODSTAWY PRAWNE DOTACJI I ROZLICZANIA CELU PFC
+
+CHARAKTER REGULAMINU PROJEKTOWEGO
+
+Regulamin dotacji celowych i darowizn opisuje proponowany model organizacji Celu w ramach istniejącego państwowego funduszu celowego. Sam regulamin projektu nie tworzy państwowego funduszu celowego, nie zmienia planu finansowego Funduszu, nie przyznaje dotacji i nie przenosi ustawowych kompetencji dysponenta rachunku.
+
+WŁAŚCIWY FUNDUSZ I ORGAN
+
+Przed zastosowaniem modelu należy wskazać konkretny państwowy fundusz celowy, ustawę regulującą jego działanie, właściwego dysponenta, zakres zadań Funduszu i możliwości finansowania danego przedsięwzięcia. Zgodnie z art. 29 ustawy o finansach publicznych państwowy fundusz celowy jest tworzony na podstawie odrębnej ustawy, a jego gospodarka finansowa odbywa się na zasadach określonych w tej ustawie i przepisach o finansach publicznych. Kompetencje dotyczące rachunku Funduszu pozostają przy organie wskazanym w przepisach.
+
+DOTACJA I WNIOSEK
+
+Art. 126–127 ustawy o finansach publicznych określają pojęcie dotacji i kategorie dotacji celowych. Możliwość udzielenia dotacji wymaga właściwej podstawy prawnej, zgodności celu z zadaniami Funduszu, dostępności środków i zastosowania odpowiedniego trybu. Złożenie wniosku nie tworzy automatycznego roszczenia o przyznanie dotacji. Wniosek powinien opisywać zadanie, jego odbiorców, cele, harmonogram, budżet, mierniki, sposób realizacji i rozliczenia.
+
+UMOWA, WYDATKOWANIE I ROZLICZENIE
+
+Jeżeli właściwy tryb przewiduje umowę dotacji, dokument powinien określać co najmniej przedmiot i cel zadania, kwotę, terminy wykorzystania środków, zasady rozliczenia, zwrot środków niewykorzystanych lub wykorzystanych niezgodnie z przeznaczeniem oraz kontrolę. Art. 44 ustawy o finansach publicznych wiąże wydatki publiczne z zasadami celowości, oszczędności i uzyskiwania najlepszych efektów z danych nakładów. Art. 150–152 regulują określone przypadki udzielania, wykorzystywania i rozliczania dotacji; zakres ich zastosowania zależy od rodzaju podmiotu i podstawy finansowania.
+
+ROZDZIELNOŚĆ ŹRÓDEŁ FINANSOWANIA
+
+Dotacje publiczne i darowizny prywatne należy ewidencjonować odrębnie według ich tytułu prawnego, odbiorcy, rachunku, celu i warunków. Nie wolno przedstawiać prywatnych darowizn jako środków PFC ani środków publicznych jako prywatnych. Nie należy finansować dwukrotnie tego samego wydatku, jeżeli zakaz wynika z przepisów, umowy lub warunków finansowania.
+
+STATUS DYSPozyTORA CELU
+
+Określenie „Dyspozytor Celu” może opisywać funkcję organizacyjną w projekcie. Zakres czynności wobec środków publicznych musi wynikać z właściwej ustawy, aktu przyznania środków, umowy, upoważnienia lub innej skutecznej podstawy. Wewnętrzne ustanowienie funkcji nie jest samo przez się równoznaczne z ustawowym statusem dysponenta państwowego funduszu celowego ani z prawem do samodzielnego dysponowania rachunkiem Funduszu.
+
+DOKUMENTY DO WYPEŁNIENIA
+
+Wniosek o dotację, karta opisu Celu, budżet, harmonogram, oświadczenia, umowa i sprawozdanie są dokumentami roboczymi do indywidualnego uzupełnienia. Powinny być dostępne w katalogu formularzy jako wizualne i edytowalne dokumenty, a nie jako treść informacyjna ekranu prawnego. Wzór aplikacyjny nie zastępuje formularza urzędowego ani dokumentu wymaganego przez konkretny Fundusz.
+
+Informacja ma charakter ogólny. Przed złożeniem dokumentów należy sprawdzić aktualny tekst ustawy tworzącej konkretny Fundusz, przepisy o finansach publicznych, regulamin naboru i wzór umowy właściwego dysponenta.
+""".trimIndent()

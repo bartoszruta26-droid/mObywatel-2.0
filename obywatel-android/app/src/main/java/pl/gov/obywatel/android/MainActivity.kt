@@ -1676,7 +1676,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Służba gospodarcza" -> FamilyEntityDocumentsScreen(entityMode = true, serviceKey = "business", readOnly = true, onBack = { activeService = null })
                     activeService == "Służba stowarzyszeniowa" -> FamilyEntityDocumentsScreen(entityMode = true, serviceKey = "association", readOnly = true, onBack = { activeService = null })
                     activeService == "Dokumenty rejestru podmiotów" -> FamilyEntityDocumentsScreen(entityMode = true, readOnly = true, onBack = { activeService = null })
-                    activeService == "Formularze dokumentów" -> OfficialDocumentsScreen(onBack = { activeService = null }, readOnly = true)
+                    activeService == "Formularze dokumentów" -> OfficialDocumentsScreen(onBack = { activeService = null }, readOnly = false)
                     activeService == "Zasoby identyfikacji dokumentów" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { InstitutionalSymbolCatalogPanel(context = LocalContext.current, onSaved = { }); DocumentBrandAssetsScreen(onBack = { activeService = null }, readOnly = true) }
                     activeService == "Dokumenty PDF i podpisy elektroniczne" -> SignedPdfDocumentsScreen(onBack = { activeService = null }, allowImport = false, readOnly = true)
                     activeService == "Dane dzieci" -> FamilyHealthRecordsScreen(initialSection = "children", onBack = { activeService = null }, readOnly = true)
@@ -2213,7 +2213,6 @@ private fun MoreMenuScreen(
         ProfileActionCard("Pomoc i informacje", "Instrukcje korzystania z aplikacji", Icons.Filled.Info, onOpenHelp)
         ProfileActionCard("Ustawienia", "Dane, wygląd i preferencje", Icons.Filled.Settings, onOpenSettings)
         ProfileActionCard("Informacje prawne", "Podstawy prawne, prawa obywatelskie i zasady działania aplikacji", Icons.Filled.Description, onOpenLegalInformation)
-        ProfileActionCard("Regulamin dotacji celowych państwowego funduszu celowego", "Wyodrębniony cel rehabilitacyjno-opiekuńczy w ramach istniejącego funduszu", Icons.Filled.AccountBalance, onOpenLegalInformation)
     }
 }
 

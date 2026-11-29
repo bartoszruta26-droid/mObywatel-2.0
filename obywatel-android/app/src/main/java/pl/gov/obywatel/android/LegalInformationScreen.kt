@@ -45,38 +45,34 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun LegalInformationScreen(onBack: () -> Unit) {
+    var showClergyOffice by rememberSaveable { mutableStateOf(false) }
     var showFundRegulation by rememberSaveable { mutableStateOf(false) }
     var showDetailedPfcModel by rememberSaveable { mutableStateOf(false) }
-    var showEntrustmentDocument by rememberSaveable { mutableStateOf(false) }
-    var showCompanyFinancingAgreement by rememberSaveable { mutableStateOf(false) }
     var showNonParliamentaryMandate by rememberSaveable { mutableStateOf(false) }
     var showPublicAuthorityPfc by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showFundRegulation || showDetailedPfcModel || showEntrustmentDocument || showCompanyFinancingAgreement || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+    BackHandler(enabled = showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+        showClergyOffice = false
         showFundRegulation = false
         showDetailedPfcModel = false
-        showEntrustmentDocument = false
-        showCompanyFinancingAgreement = false
         showNonParliamentaryMandate = false
         showPublicAuthorityPfc = false
     }
-    BackHandler(enabled = !showFundRegulation && !showDetailedPfcModel && !showEntrustmentDocument && !showCompanyFinancingAgreement && !showNonParliamentaryMandate && !showPublicAuthorityPfc) { onBack() }
+    BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc) { onBack() }
 
     val displayedText = when {
-        showCompanyFinancingAgreement -> markdownToDisplayText(COMPANY_FINANCING_AGREEMENT_TEXT)
+        showClergyOffice -> CLERGY_OFFICE_INTERPRETATION
         showNonParliamentaryMandate -> NON_PARLIAMENTARY_MANDATE_INTERPRETATION
         showPublicAuthorityPfc -> PUBLIC_AUTHORITY_PFC_INTERPRETATION
-        showEntrustmentDocument -> markdownToDisplayText(ENTRUSTMENT_DOCUMENT_TEXT)
         showDetailedPfcModel -> DETAILED_PFC_MODEL_TEXT
-        showFundRegulation -> markdownToDisplayText(FUND_REGULATION_MARKDOWN)
+        showFundRegulation -> PFC_LEGAL_FRAMEWORK_TEXT
         else -> LEGAL_INFORMATION_TEXT
     }
     val pageTitle = when {
-        showCompanyFinancingAgreement -> "Umowa odpłatnego współfinansowania Celu"
+        showClergyOffice -> "Duchowny, szafarz i posługa biskupia"
         showNonParliamentaryMandate -> "Interpretacja prawna mandatu nieparlamentarnego"
         showPublicAuthorityPfc -> "Piastowanie organu władzy publicznej i Cel PFC"
-        showEntrustmentDocument -> "Powierzenie środków Dyspozytorowi Celu"
         showDetailedPfcModel -> "Szczegółowy model prawny Celu"
-        showFundRegulation -> "Regulamin dotacji celowych państwowego funduszu celowego"
+        showFundRegulation -> "Podstawy prawne dotacji i rozliczania Celu PFC"
         else -> "Informacje prawne"
     }
     val sections = displayedText.trim().split("\n")
@@ -95,11 +91,10 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 IconButton(onClick = {
-                    if (showFundRegulation || showDetailedPfcModel || showEntrustmentDocument || showCompanyFinancingAgreement || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+                    if (showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+                        showClergyOffice = false
                         showFundRegulation = false
                         showDetailedPfcModel = false
-                        showEntrustmentDocument = false
-                        showCompanyFinancingAgreement = false
                         showNonParliamentaryMandate = false
                         showPublicAuthorityPfc = false
                     } else onBack()
@@ -113,7 +108,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
             }
-            if (!showFundRegulation && !showDetailedPfcModel && !showEntrustmentDocument && !showCompanyFinancingAgreement && !showNonParliamentaryMandate && !showPublicAuthorityPfc) {
+            if (!showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc) {
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { showNonParliamentaryMandate = true },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
@@ -129,6 +124,24 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                             Text("Powołanie do służby Narodowi, publiczne ślubowanie i bezpośrednie sprawowanie władzy suwerena", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Icon(Icons.Filled.Description, contentDescription = "Otwórz interpretację")
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { showClergyOffice = true },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Column(Modifier.weight(1f)) {
+                            Text("Duchowny, szafarz i posługa biskupia", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text("Opis modelu posługi, święceń, wieku i dokumentowania urzędu kościelnego", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                        Icon(Icons.Filled.Description, contentDescription = "Otwórz informacje")
                     }
                 }
                 Spacer(Modifier.height(2.dp))
@@ -166,17 +179,17 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                         )
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Regulamin dotacji celowych państwowego funduszu celowego",
+                                "Podstawy prawne dotacji i rozliczania Celu PFC",
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                "Cel rehabilitacyjno-opiekuńczy w ramach istniejącego funduszu",
+                                "Ramy prawne, kompetencje właściwego dysponenta, warunki dotacji, ewidencji i rozliczenia",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
-                        Icon(Icons.Filled.Description, contentDescription = "Otwórz regulamin")
+                        Icon(Icons.Filled.Description, contentDescription = "Otwórz podstawy prawne")
                     }
                 }
                 Spacer(Modifier.height(2.dp))
@@ -195,42 +208,6 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                             Text("Rozwinięcie podstaw prawnych, modelu finansowania i odpowiedzialności Dyspozytora", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Filled.Description, contentDescription = "Otwórz szczegółowy model")
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { showEntrustmentDocument = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    androidx.compose.foundation.layout.Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Column(Modifier.weight(1f)) {
-                            Text("Dokument powierzenia środków Dyspozytorowi Celu", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Text("Wzór dla Celu Służby Narodowej — rachunek płatniczy i rozliczenie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                        Icon(Icons.Filled.Description, contentDescription = "Otwórz dokument")
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { showCompanyFinancingAgreement = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-                ) {
-                    androidx.compose.foundation.layout.Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                        Column(Modifier.weight(1f)) {
-                            Text("Umowa odpłatnego współfinansowania Celu", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                            Text("Wzór współpracy z przedsiębiorcą wraz z trzema załącznikami", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        }
-                        Icon(Icons.Filled.Description, contentDescription = "Otwórz umowę")
                     }
                 }
             }

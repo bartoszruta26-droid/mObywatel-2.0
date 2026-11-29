@@ -40,11 +40,41 @@ class LegalDocumentContentTest {
     }
 
     @Test
+    fun clergyLegalInformationExplainsCommunityModelAndSeparatesItFromStateLaw() {
+        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("35. roku życia"))
+        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("16. roku życia"))
+        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("nie są przedstawiane jako powszechnie obowiązujące", ignoreCase = true))
+        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("biskupa tytularnego"))
+    }
+
+    @Test
+    fun pfcLegalInformationContainsLegalFrameworkButNotEditableContractText() {
+        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("art. 29"))
+        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("art. 126–127", ignoreCase = true))
+        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("nie przyznaje dotacji"))
+        assertFalse(PFC_LEGAL_FRAMEWORK_TEXT.contains("Załącznik nr 1"))
+    }
+
+    @Test
+    fun pfcFormsAreEditableCatalogDocumentsWithPreviewFields() {
+        val ids = setOf("pfc_regulation_project", "pfc_funds_entrustment", "pfc_grant_application", "pfc_grant_settlement", "company_financing_agreement")
+        ids.forEach { id ->
+            val type = officialDocTypes.single { it.id == id }
+            assertTrue("Brak pól formularza: $id", type.fields.isNotEmpty())
+            assertTrue("Brak wizualnych pól dokumentu: $id", officialGraphicDocumentFields(id).isNotEmpty())
+        }
+        assertTrue(officialDocTypes.single { it.id == "pfc_grant_application" }.fields.any { it.contains("Wnioskowana kwota") })
+        assertTrue(officialDocTypes.single { it.id == "pfc_grant_settlement" }.fields.any { it.contains("Zestawienie wydatków") })
+    }
+
+    @Test
     fun kotlinStringConstantsStayBelowJvmUtf8ConstantLimit() {
         val limit = 65_535
         assertTrue(FUND_REGULATION_MARKDOWN.toByteArray(Charsets.UTF_8).size < limit)
         assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.toByteArray(Charsets.UTF_8).size < limit)
         assertTrue(LEGAL_INFORMATION_TEXT.toByteArray(Charsets.UTF_8).size < limit)
+        assertTrue(CLERGY_OFFICE_INTERPRETATION.toByteArray(Charsets.UTF_8).size < limit)
+        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.toByteArray(Charsets.UTF_8).size < limit)
     }
 
     @Test
