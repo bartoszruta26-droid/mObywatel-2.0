@@ -515,6 +515,8 @@ internal data class LegitimacyPreviewSettings(
     val flagAssetId: String = "",
     val backgroundAssetId: String = "",
     val logoAssetId: String = "",
+    val bumpMapAssetId: String = "",
+    val bumpMapStrength: Float = 1.0f,
     val graphicElements: List<CredentialGraphicElement> = emptyList(),
     val graphicElementsConfigured: Boolean = false,
     val crestCaption: String = "",
@@ -691,6 +693,8 @@ internal fun mergeSharedLegitimacyAppearance(
         valueOffsetY = shared.valueOffsetY,
         fontFamily = shared.fontFamily,
         fontColor = document.fontColor.ifBlank { shared.fontColor },
+        bumpMapAssetId = document.bumpMapAssetId.ifBlank { shared.bumpMapAssetId },
+        bumpMapStrength = if (document.bumpMapAssetId.isBlank()) shared.bumpMapStrength else document.bumpMapStrength,
         imageFilter = shared.imageFilter,
         graphicElements = shared.graphicElements,
         graphicElementsConfigured = shared.graphicElementsConfigured
@@ -725,6 +729,8 @@ internal object LegitimacyPreviewSettingsStore {
             flagAssetId = p.getString("${key}_flag", "").orEmpty(),
             backgroundAssetId = p.getString("${key}_background", "").orEmpty(),
             logoAssetId = p.getString("${key}_logo", "").orEmpty(),
+            bumpMapAssetId = p.getString("${key}_bump_map_asset", "").orEmpty(),
+            bumpMapStrength = p.getFloat("${key}_bump_map_strength", 1.0f).coerceIn(0f, 2.5f),
             graphicElements = decodeCredentialGraphicElements(p.getString("${key}_graphic_elements", null)),
             graphicElementsConfigured = p.getBoolean("${key}_graphic_elements_configured", false),
             crestCaption = p.getString("${key}_caption", "").orEmpty(),
@@ -809,6 +815,8 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_font_family", value.fontFamily)
                 .putString("${key}_font_color", value.fontColor)
                 .putString("${key}_graphic_elements", encodeCredentialGraphicElements(value.graphicElements))
+                .putString("${key}_bump_map_asset", value.bumpMapAssetId)
+                .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
                 .putBoolean("${key}_graphic_elements_configured", value.graphicElementsConfigured)
                 .putString("${key}_image_filter", value.imageFilter)
             listOf("crest", "flag", "background", "logo", "caption", "caption_position").forEach {
@@ -831,6 +839,8 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_tile_vector_motif", value.tileVectorMotifId)
                 .putString("${key}_tile_gradient_palette", value.tileGradientPaletteId)
                 .putString("${key}_logo", value.logoAssetId)
+                .putString("${key}_bump_map_asset", value.bumpMapAssetId)
+                .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
                 .putString("${key}_graphic_elements", encodeCredentialGraphicElements(value.graphicElements))
                 .putString("${key}_caption", value.crestCaption)
                 .putString("${key}_caption_position", value.captionPosition)
@@ -1181,6 +1191,50 @@ internal fun LegitimacyPreviewSettingsPanel(
                     Checkbox(checked = checked, onCheckedChange = onToggle)
                     Text(label, style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+            Text("Mapa wypukłości SVG", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Wybierz grafikę wektorową używaną jako źródło reliefu. Kształty i przezroczystość SVG zostaną zrasteryzowane do mapy wysokości. Możesz wskazać logo, godło, znak wodny albo hologram przypisany do tej legitymacji.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            GraphicAssetPreviewGrid(
+                title = "Źródło mapy wypukłości",
+                selectedId = settings.bumpMapAssetId,
+                choices = remember(documentKey, assets) {
+                    listOf(Triple("", "Automatycznie — tło dokumentu", null)) +
+                        assets.filter { asset ->
+                            asset.kind in setOf(
+                                "Herb", "Godło", "Logo", "Znak wodny",
+                                "Animowany hologram", "Grafika hologramu / zabezpieczenia",
+                                "Pieczęć", "Pieczęć graficzna (własna)", "Symbol",
+                                "Ikona wektorowa", "Tło wektorowe", "Grafika wektorowa tła kafelków"
+                            )
+                        }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
+                },
+                onSelect = { selected -> update(settings.copy(bumpMapAssetId = selected)) }
+            )
+            Text("Siła reliefu: ${"%.2f".format(settings.bumpMapStrength)}")
+            Slider(
+                value = settings.bumpMapStrength,
+                onValueChange = { strength -> update(settings.copy(bumpMapStrength = strength)) },
+                valueRange = 0f..2.5f
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = settings.bumpMapAssetId.isBlank(),
+                    onClick = { update(settings.copy(bumpMapAssetId = "")) },
+                    label = { Text("Tło") }
+                )
+                FilterChip(
+                    selected = settings.bumpMapStrength == 1f,
+                    onClick = { update(settings.copy(bumpMapStrength = 1f)) },
+                    label = { Text("Domyślna siła") }
+                )
+                FilterChip(
+                    selected = settings.bumpMapStrength == 0f,
+                    onClick = { update(settings.copy(bumpMapStrength = 0f)) },
+                    label = { Text("Wyłącz relief") }
+                )
             }
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
             Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
@@ -1779,6 +1833,9 @@ internal fun UnifiedCredentialCard(
                     ?: BitmapFactory.decodeResource(context.resources, fallbackBackgroundRes)
             }
     }
+    val bumpMapBitmap = remember(settings.bumpMapAssetId, background, assetsRevisionKey = assetRevision) {
+        credentialBumpMapBitmap(context, settings.bumpMapAssetId, background)
+    }
     val logo = remember(settings.logoAssetId, documentKey, assetRevision, title) {
         settings.logoAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
             ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Logo")
@@ -1913,7 +1970,8 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled && settings.showBackground && background != null) {
                         // Relief jest liczony z jasności rzeczywistego obrazu tła.
                         CredentialBumpMapLayer(
-                            bitmap = background,
+                            bitmap = bumpMapBitmap ?: background,
+                            strength = settings.bumpMapStrength,
                             pitch = sensorPitch,
                             roll = sensorRoll,
                             modifier = Modifier.fillMaxSize()
@@ -2484,6 +2542,31 @@ private fun CredentialWatermarkLayer(
     }
 }
 
+private fun credentialBumpMapBitmap(
+    context: Context,
+    assetId: String,
+    fallback: android.graphics.Bitmap?
+): android.graphics.Bitmap? {
+    if (assetId.isBlank()) return fallback
+    val asset = DocumentBrandStore.list(context).firstOrNull { it.id == assetId } ?: return fallback
+    val bytes = DocumentBrandStore.fileBytes(context, assetId, asset) ?: return fallback
+    val isSvg = asset.mimeType.equals("image/svg+xml", true) ||
+        asset.file.endsWith(".svg", true) ||
+        bytes.toString(Charsets.UTF_8).contains("<svg", ignoreCase = true)
+    if (!isSvg) {
+        return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: fallback
+    }
+    return runCatching {
+        val svg = com.caverock.androidsvg.SVG.getFromString(bytes.toString(Charsets.UTF_8))
+        val side = 512
+        android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+            val canvas = android.graphics.Canvas(bitmap)
+            canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+            svg.renderToCanvas(canvas, android.graphics.RectF(0f, 0f, side.toFloat(), side.toFloat()))
+        }
+    }.getOrElse { fallback }
+}
+
 @Composable
 private fun CredentialEdgeRimLayer(
     pitch: Float,
@@ -2540,6 +2623,7 @@ private fun CredentialEdgeRimLayer(
 @Composable
 private fun CredentialBumpMapLayer(
     bitmap: android.graphics.Bitmap,
+    strength: Float = 1f,
     pitch: Float,
     roll: Float,
     modifier: Modifier = Modifier
@@ -2557,7 +2641,10 @@ private fun CredentialBumpMapLayer(
             val red = android.graphics.Color.red(pixel) / 255f
             val green = android.graphics.Color.green(pixel) / 255f
             val blue = android.graphics.Color.blue(pixel) / 255f
-            return red * 0.2126f + green * 0.7152f + blue * 0.0722f
+            val luminance = red * 0.2126f + green * 0.7152f + blue * 0.0722f
+            val alpha = android.graphics.Color.alpha(pixel) / 255f
+            // W SVG przezroczystość wyznacza obrys, a jasność wnętrza — wysokość reliefu.
+            return alpha * (0.22f + luminance * 0.78f)
         }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
@@ -2570,8 +2657,8 @@ private fun CredentialBumpMapLayer(
                     luminance(px + 1, py - 1) + luminance(px - 1, py + 1) +
                     2f * luminance(px, py + 1) + luminance(px + 1, py + 1)
                 val index = (y * columns + x) * 2
-                result[index] = (-gx * 1.8f).coerceIn(-1f, 1f)
-                result[index + 1] = (-gy * 1.8f).coerceIn(-1f, 1f)
+                result[index] = (-gx * 1.8f * strength).coerceIn(-1.4f, 1.4f)
+                result[index + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
             }
         }
         result
