@@ -28,9 +28,9 @@ class NonParliamentaryMandateDocumentCatalogTest {
 
     @Test
     fun jsonCatalogContainsAllDocumentLabelsDefaultsAndSuggestions() {
-        val titleCount = Regex("\\"title\\"\\s*:").findAll(documentJson).count()
-        val defaultCount = Regex("\\"defaults\\"\\s*:").findAll(documentJson).count()
-        val suggestionCount = Regex("\\"suggestions\\"\\s*:").findAll(documentJson).count()
+        val titleCount = Regex("\"title\"\\s*:").findAll(documentJson).count()
+        val defaultCount = Regex("\"defaults\"\\s*:").findAll(documentJson).count()
+        val suggestionCount = Regex("\"suggestions\"\\s*:").findAll(documentJson).count()
         assertTrue("Oczekiwano co najmniej 200 wzorów dokumentów", titleCount >= 200)
         assertTrue("Brak domyślnych pól dla większości dokumentów", defaultCount >= 200)
         assertTrue("Brak list podpowiedzi", suggestionCount >= 100)
