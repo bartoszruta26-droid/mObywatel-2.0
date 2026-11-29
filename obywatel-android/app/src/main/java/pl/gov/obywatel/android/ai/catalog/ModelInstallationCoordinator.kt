@@ -4,6 +4,7 @@ package pl.gov.obywatel.android.ai.catalog
 
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
 
 /**
  * Orchestrates installation from an already authenticated catalog entry.
@@ -14,7 +15,7 @@ import java.io.FileInputStream
  */
 class ModelInstallationCoordinator(
     private val catalog: AiModelCatalog,
-    private val downloader: ResumableModelDownloader,
+    private val downloader: ModelArtifactDownloader,
     private val artifactStore: FileModelArtifactStore,
     private val registry: FileInstalledModelRegistry,
     private val deviceProfile: () -> DeviceModelProfile,
@@ -39,10 +40,13 @@ class ModelInstallationCoordinator(
         }
 
         var downloadedFile: File? = null
+        var downloadCompleted = false
+        var preservePartialDownload = false
         move(ModelInstallState.QUEUED)
         try {
             move(ModelInstallState.DOWNLOADING)
             downloadedFile = downloader.download(model)
+            downloadCompleted = true
             move(ModelInstallState.VERIFYING)
             FileInputStream(downloadedFile).use { input ->
                 val verification = ModelIntegrityVerifier.verify(
@@ -69,7 +73,8 @@ class ModelInstallationCoordinator(
                 version = model.version,
                 artifactPath = installedFile.absolutePath,
                 sha256 = model.sha256,
-                installedAtEpochMillis = nowEpochMillis()
+                installedAtEpochMillis = nowEpochMillis(),
+                task = model.task
             )
             try {
                 registry.upsert(record)
@@ -80,6 +85,11 @@ class ModelInstallationCoordinator(
             move(ModelInstallState.INSTALLED)
             return record
         } catch (failure: Throwable) {
+            // A transient I/O failure before download completion must keep the
+            // .part file and validator metadata so the next attempt can resume.
+            if (failure is IOException && !downloadCompleted) {
+                preservePartialDownload = true
+            }
             if (state != ModelInstallState.FAILED &&
                 ModelInstallStateMachine.canTransition(state, ModelInstallState.FAILED)) {
                 move(ModelInstallState.FAILED)
@@ -87,7 +97,7 @@ class ModelInstallationCoordinator(
             throw failure
         } finally {
             downloadedFile?.delete()
-            downloader.discard(model)
+            if (!preservePartialDownload) downloader.discard(model)
         }
     }
 
