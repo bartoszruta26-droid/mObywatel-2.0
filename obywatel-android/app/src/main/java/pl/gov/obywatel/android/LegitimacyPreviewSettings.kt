@@ -3225,10 +3225,41 @@ private fun CredentialSpecularLayer(
     modifier: Modifier = Modifier
 ) {
     var sweep by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
+    val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
+        .coerceIn(30f, 120f)
+    LaunchedEffect(displayRate) {
+        var lastUpdateNanos = 0L
+        var previousFrameNanos = 0L
+        var slowFrames = 0
+        var stableFrames = 0
+        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
+        val normalInterval = maxOf(targetFrameNanos, 16_000_000L)
+        var adaptiveInterval = normalInterval
         while (true) {
             withFrameNanos { frameTime ->
-                sweep = ((frameTime / 1_000_000_000f) % 6f) / 6f
+                if (previousFrameNanos != 0L) {
+                    val frameCost = frameTime - previousFrameNanos
+                    if (frameCost > targetFrameNanos * 1.45f) {
+                        slowFrames++
+                        stableFrames = 0
+                    } else if (frameCost < targetFrameNanos * 1.18f) {
+                        stableFrames++
+                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
+                    }
+                    if (slowFrames >= 4) {
+                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
+                        slowFrames = 0
+                    }
+                    if (stableFrames >= 90) {
+                        adaptiveInterval = normalInterval
+                        stableFrames = 0
+                    }
+                }
+                previousFrameNanos = frameTime
+                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
+                    sweep = ((frameTime / 1_000_000_000f) % 6f) / 6f
+                    lastUpdateNanos = frameTime
+                }
             }
         }
     }
