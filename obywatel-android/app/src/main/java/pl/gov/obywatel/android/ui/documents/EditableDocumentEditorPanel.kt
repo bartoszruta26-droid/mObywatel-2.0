@@ -94,7 +94,10 @@ internal fun EditableDocumentEditorPanel(
                                 onValueChange = { value ->
                                     current = EditableDocumentEditor.replaceText(current, block.id, value)
                                     onDocumentChanged(current)
-                                    if (block.id !in editedTextBlocks) editedTextBlocks.add(block.id)
+                                    if (block.id !in editedTextBlocks) {
+                                        editedTextBlocks.add(block.id)
+                                        ActivityHistoryStore.record(context, "Dokumenty", "Edytowano tekst dokumentu", "Liczba bloków tekstowych: ${editedTextBlocks.size}")
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 2,
@@ -115,7 +118,10 @@ internal fun EditableDocumentEditorPanel(
                                                 }
                                                 current = EditableDocumentEditor.replaceTable(current, block.id, updatedRows)
                                                 onDocumentChanged(current)
-                                                if (block.id !in editedTableBlocks) editedTableBlocks.add(block.id)
+                                                if (block.id !in editedTableBlocks) {
+                                                    editedTableBlocks.add(block.id)
+                                                    ActivityHistoryStore.record(context, "Dokumenty", "Edytowano tabelę dokumentu", "Liczba tabel: ${editedTableBlocks.size}")
+                                                }
                                             },
                                             modifier = Modifier.weight(1f),
                                             label = { Text(if (cell.isHeader) "Nagłówek" else "Komórka") },
@@ -137,16 +143,6 @@ internal fun EditableDocumentEditorPanel(
                     }
                 }
             }
-        }
-        if (editedTextBlocks.isNotEmpty() || editedTableBlocks.isNotEmpty()) {
-            OutlinedButton(
-                onClick = {
-                    ActivityHistoryStore.record(context, "Dokumenty", "Zatwierdzono korekty dokumentu", "Bloki tekstowe: ${editedTextBlocks.size}; tabele: ${editedTableBlocks.size}")
-                    editedTextBlocks.clear()
-                    editedTableBlocks.clear()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Zatwierdź korekty (${editedTextBlocks.size + editedTableBlocks.size})") }
         }
         Text("Eksport DOCX", style = MaterialTheme.typography.titleMedium)
         Button(
