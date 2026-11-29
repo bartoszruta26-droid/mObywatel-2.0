@@ -81,6 +81,12 @@ class LegalDocumentContentTest {
     fun longLegalTextsAreLoadedFromJsonInsteadOfKotlinConstants() {
         assertTrue(legalJson.length > 200_000)
         assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
+        val sourceRoots = listOf(
+            File("src/main/java/pl/gov/obywatel/android"),
+            File("obywatel-android/app/src/main/java/pl/gov/obywatel/android")
+        )
+        val sourceRoot = sourceRoots.firstOrNull { it.isDirectory }
+            ?: error("Nie znaleziono katalogu źródeł Kotlin")
         val sourceCandidates = listOf(
             "LegalInformationText.kt",
             "NonParliamentaryMandateText.kt",
@@ -88,7 +94,7 @@ class LegalDocumentContentTest {
             "PublicAuthorityPfcInterpretationText.kt",
             "DetailedPfcModelText.kt",
             "FundRegulationText.kt"
-        ).map { File("src/main/java/pl/gov/obywatel/android/$it") }
+        ).map { File(sourceRoot, it) }
         assertTrue(sourceCandidates.all { it.isFile && it.length() < 1_000L })
     }
 
