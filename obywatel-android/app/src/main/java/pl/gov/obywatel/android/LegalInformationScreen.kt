@@ -72,7 +72,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
         showMandateCompetency -> OfficialDocumentContentRepository.legalText(context, "mandate_competency", "Treść opracowania nie jest dostępna.")
         showMandateStatute -> OfficialDocumentContentRepository.legalText(context, "mandate_statute", "Treść opracowania nie jest dostępna.")
         showDetailedPfcModel -> OfficialDocumentContentRepository.legalText(context, "detailed_pfc_model", "Treść opracowania nie jest dostępna.")
-        showFundRegulation -> OfficialDocumentContentRepository.legalText(context, "pfc_legal_framework", "Treść opracowania nie jest dostępna.")
+        showFundRegulation -> OfficialDocumentContentRepository.legalText(context, "pfc_legal_framework_summary", "Treść opracowania nie jest dostępna.")
         else -> OfficialDocumentContentRepository.legalText(context, "legal_information", "Treść informacji prawnych nie jest dostępna.")
     }
     val displayedText = if (showMandateStatute || showFundRegulation || showDetailedPfcModel) markdownToDisplayText(rawText) else rawText
