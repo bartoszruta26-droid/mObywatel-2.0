@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 
 
 
@@ -45,11 +46,14 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun LegalInformationScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     var showClergyOffice by rememberSaveable { mutableStateOf(false) }
     var showFundRegulation by rememberSaveable { mutableStateOf(false) }
     var showDetailedPfcModel by rememberSaveable { mutableStateOf(false) }
     var showNonParliamentaryMandate by rememberSaveable { mutableStateOf(false) }
     var showPublicAuthorityPfc by rememberSaveable { mutableStateOf(false) }
+    var showMandateCompetency by rememberSaveable { mutableStateOf(false) }
+    var showMandateStatute by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc || showMandateCompetency || showMandateStatute) {
         showClergyOffice = false
         showFundRegulation = false
@@ -59,18 +63,23 @@ fun LegalInformationScreen(onBack: () -> Unit) {
     }
     BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) { onBack() }
 
-    val displayedText = when {
-        showClergyOffice -> CLERGY_OFFICE_INTERPRETATION
-        showNonParliamentaryMandate -> NON_PARLIAMENTARY_MANDATE_INTERPRETATION
-        showPublicAuthorityPfc -> PUBLIC_AUTHORITY_PFC_INTERPRETATION
-        showDetailedPfcModel -> DETAILED_PFC_MODEL_TEXT
-        showFundRegulation -> PFC_LEGAL_FRAMEWORK_TEXT
-        else -> LEGAL_INFORMATION_TEXT
+    val rawText = when {
+        showClergyOffice -> OfficialDocumentContentRepository.legalText(context, "clergy_office", "Treść opracowania nie jest dostępna.")
+        showNonParliamentaryMandate -> OfficialDocumentContentRepository.legalText(context, "non_parliamentary_mandate", "Treść opracowania nie jest dostępna.")
+        showPublicAuthorityPfc -> OfficialDocumentContentRepository.legalText(context, "public_authority_pfc", "Treść opracowania nie jest dostępna.")
+        showMandateCompetency -> OfficialDocumentContentRepository.legalText(context, "mandate_competency", "Treść opracowania nie jest dostępna.")
+        showMandateStatute -> OfficialDocumentContentRepository.legalText(context, "mandate_statute", "Treść opracowania nie jest dostępna.")
+        showDetailedPfcModel -> OfficialDocumentContentRepository.legalText(context, "detailed_pfc_model", "Treść opracowania nie jest dostępna.")
+        showFundRegulation -> OfficialDocumentContentRepository.legalText(context, "pfc_legal_framework", "Treść opracowania nie jest dostępna.")
+        else -> OfficialDocumentContentRepository.legalText(context, "legal_information", "Treść informacji prawnych nie jest dostępna.")
     }
+    val displayedText = if (showMandateStatute || showFundRegulation || showDetailedPfcModel) markdownToDisplayText(rawText) else rawText
     val pageTitle = when {
         showClergyOffice -> "Duchowny, szafarz i posługa biskupia"
         showNonParliamentaryMandate -> "Interpretacja prawna mandatu nieparlamentarnego"
         showPublicAuthorityPfc -> "Piastowanie organu władzy publicznej i Cel PFC"
+        showMandateCompetency -> "Schemat kompetencyjny mandatu nieparlamentarnego"
+        showMandateStatute -> "Projekt statutu Urzędu Przedstawiciela Służby Publicznej"
         showDetailedPfcModel -> "Szczegółowy model prawny Celu"
         showFundRegulation -> "Podstawy prawne dotacji i rozliczania Celu PFC"
         else -> "Informacje prawne"
@@ -91,12 +100,14 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 IconButton(onClick = {
-                    if (showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+                    if (showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc || showMandateCompetency || showMandateStatute) {
                         showClergyOffice = false
                         showFundRegulation = false
                         showDetailedPfcModel = false
                         showNonParliamentaryMandate = false
                         showPublicAuthorityPfc = false
+                        showMandateCompetency = false
+                        showMandateStatute = false
                     } else onBack()
                 }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć")
@@ -124,6 +135,27 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                             Text("Powołanie do służby Narodowi, ślubowanie i obywatelskie uczestnictwo w sprawach publicznych", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Icon(Icons.Filled.Description, contentDescription = "Otwórz interpretację")
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { showMandateCompetency = true },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Schemat kompetencyjny mandatu nieparlamentarnego", fontWeight = FontWeight.SemiBold)
+                        Text("Osiem sekcji: źródła mandatu, kolejność czynności, zakres zadań, granice kompetencji, role i kontrola finansowa.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { showMandateStatute = true },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Projekt statutu Urzędu Przedstawiciela Służby Publicznej", fontWeight = FontWeight.SemiBold)
+                        Text("Pełny projekt z rozdziałami i załącznikami — treść ładowana z pliku JSON.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.height(2.dp))
