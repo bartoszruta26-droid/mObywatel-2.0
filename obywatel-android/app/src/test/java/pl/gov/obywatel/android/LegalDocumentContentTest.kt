@@ -78,13 +78,18 @@ class LegalDocumentContentTest {
     }
 
     @Test
-    fun kotlinStringConstantsStayBelowJvmUtf8ConstantLimit() {
-        val limit = 65_535
-        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.toByteArray(Charsets.UTF_8).size < limit)
-        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
-        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
-        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
+    fun longLegalTextsAreLoadedFromJsonInsteadOfKotlinConstants() {
+        assertTrue(legalJson.length > 200_000)
+        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
+        val sourceCandidates = listOf(
+            "LegalInformationText.kt",
+            "NonParliamentaryMandateText.kt",
+            "NonParliamentaryMandateGovernanceText.kt",
+            "PublicAuthorityPfcInterpretationText.kt",
+            "DetailedPfcModelText.kt",
+            "FundRegulationText.kt"
+        ).map { File("src/main/java/pl/gov/obywatel/android/$it") }
+        assertTrue(sourceCandidates.all { it.isFile && it.length() < 1_000L })
     }
 
     @Test
