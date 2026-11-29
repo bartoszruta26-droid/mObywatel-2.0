@@ -48,6 +48,28 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
+    fun verifiesModelManifestOnlyThroughActiveKeyId() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = ModelManifestTrustStore(File(temporaryFolder.root, "manifest-trust.json"), root.public)
+        val keyBundle = bundle(1, JSONArray().put(entry("catalog-active", modelKey)))
+        store.installSignedBundle(keyBundle, sign(keyBundle, root))
+        val manifest = JSONObject().put("schemaVersion", 1).put("models", JSONArray().put(
+            JSONObject().put("id", "demo").put("version", "1.0").put("task", "llm")
+                .put("displayName", "Demo").put("languages", JSONArray(listOf("pl")))
+                .put("runtimeId", "test").put("artifactFormat", "GGUF")
+                .put("artifactSizeBytes", 1).put("sha256", "a".repeat(64))
+                .put("minimumRamBytes", JSONObject.NULL).put("requiredAbis", JSONArray())
+                .put("licenseId", "Apache-2.0").put("sourceUri", "https://models.example.org/demo.gguf")
+                .put("capabilities", JSONArray())
+        )).toString().toByteArray(Charsets.UTF_8)
+        assertEquals("demo", store.verifyManifest(manifest, sign(manifest, modelKey), "catalog-active").models.single().id)
+        assertThrows(ModelManifestException::class.java) {
+            store.verifyManifest(manifest, sign(manifest, modelKey), "unknown-key")
+        }
+    }
+
+    @Test
     fun rejectsModifiedBundleAndSignatureFromUntrustedRoot() {
         val root = keyPair()
         val attacker = keyPair()
