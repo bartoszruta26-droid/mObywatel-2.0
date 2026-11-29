@@ -67,6 +67,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -3304,8 +3305,9 @@ private fun DashboardDocumentGrid(
             .split("|").filter { it.isNotBlank() }
         val byId = documents.associateBy { it.first }
         val restored = savedOrder.mapNotNull { byId[it] }
-        (restored + documents.filterNot { item -> restored.any { it.first == item.first } })
-            .toMutableList()
+        mutableStateListOf<Triple<String, String, Int>>().apply {
+            addAll(restored + documents.filterNot { item -> restored.any { it.first == item.first } })
+        }
     }
     var draggedId by remember { mutableStateOf<String?>(null) }
     var dragStartIndex by remember { mutableIntStateOf(-1) }
@@ -3395,7 +3397,7 @@ private fun DashboardDocumentGrid(
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         draggedId = id
-                                        dragStartIndex = currentIndex
+                                        dragStartIndex = orderedDocuments.indexOfFirst { it.first == id }
                                         dragOffsetX = 0f
                                         dragOffsetY = 0f
                                     },
