@@ -53,11 +53,6 @@ class ModelManifestTrustStore(
         }
         val parsed = verifyRootSignedBundle(bundleBytes, signatureBase64)
 
-        try {
-            Unit
-        } catch (failure: Exception) {
-            throw ModelManifestException("Nieprawidłowy pakiet kluczy.", failure)
-        }
         val schema = parsed.optInt("schemaVersion", -1)
         if (schema != SCHEMA_VERSION) throw ModelManifestException("Nieobsługiwana wersja pakietu kluczy.")
         val version = parsed.optLong("version", -1L)
