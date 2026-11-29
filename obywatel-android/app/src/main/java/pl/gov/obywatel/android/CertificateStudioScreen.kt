@@ -310,7 +310,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
                 .forEachIndexed { index, item ->
-                    SegmentedButton(section == item.first, { section = item.first },
+                    SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
                         SegmentedButtonDefaults.itemShape(index, 4)) { Text(item.second) }
                 }
         }
@@ -450,15 +450,15 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             }
             "signature" -> {
                 Text("Generator tekstu do wektorowego SVG", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(signatureText, { signatureText = it }, label = { Text("Imię, nazwisko lub tekst") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(signatureColor, { signatureColor = it }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(signatureText, { signatureText = it; previewSvg = null }, label = { Text("Imię, nazwisko lub tekst") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(signatureColor, { signatureColor = it; previewSvg = null }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { signatureFontMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Krój podpisu: " + mapOf("script" to "Odręczny", "calligraphy" to "Kaligraficzny", "serif" to "Szeryfowy", "sans" to "Bezszeryfowy", "mono" to "Maszynowy")[signatureFont])
                     }
                     DropdownMenu(signatureFontMenu, { signatureFontMenu = false }) {
                         listOf("script" to "Odręczny", "calligraphy" to "Kaligraficzny", "serif" to "Szeryfowy", "sans" to "Bezszeryfowy", "mono" to "Maszynowy").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { signatureFont = id; signatureFontMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { signatureFont = id; signatureFontMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -475,17 +475,17 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             }
             "stamp" -> {
                 Text("Generator własnej pieczęci graficznej", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(stampOrganization, { stampOrganization = it }, label = { Text("Nazwa organizacji") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(stampCenter, { stampCenter = it }, label = { Text("Tekst środkowy") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(stampNumber, { stampNumber = it }, label = { Text("Numer / identyfikator") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(stampColor, { stampColor = it }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampOrganization, { stampOrganization = it; previewSvg = null }, label = { Text("Nazwa organizacji") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampCenter, { stampCenter = it; previewSvg = null }, label = { Text("Tekst środkowy") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampNumber, { stampNumber = it; previewSvg = null }, label = { Text("Numer / identyfikator") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampColor, { stampColor = it; previewSvg = null }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { stampShapeMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Kształt: " + mapOf("circle" to "Okrągły", "oval" to "Owalny", "rectangle" to "Prostokątny")[stampShape])
                     }
                     DropdownMenu(stampShapeMenu, { stampShapeMenu = false }) {
                         listOf("circle" to "Okrągły", "oval" to "Owalny", "rectangle" to "Prostokątny").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampShape = id; stampShapeMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampShape = id; stampShapeMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -495,7 +495,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     }
                     DropdownMenu(stampMotifMenu, { stampMotifMenu = false }) {
                         listOf("none" to "Bez ornamentu", "rosette" to "Rozeta", "star" to "Gwiazda", "leaf" to "Liść", "cross" to "Krzyż").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotif = id; stampMotifMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotif = id; stampMotifMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -505,7 +505,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     }
                     DropdownMenu(stampPositionMenu, { stampPositionMenu = false }) {
                         listOf("center" to "Środek", "side" to "Bok").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotifPosition = id; stampPositionMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotifPosition = id; stampPositionMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -515,11 +515,11 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     }
                     DropdownMenu(stampFontMenu, { stampFontMenu = false }) {
                         listOf("script" to "Odręczny", "calligraphy" to "Kaligraficzny", "serif" to "Szeryfowy", "sans" to "Bezszeryfowy", "mono" to "Maszynowy").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampFont = id; stampFontMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampFont = id; stampFontMenu = false; previewSvg = null })
                         }
                     }
                 }
-                OutlinedButton(onClick = { stampDistressed = !stampDistressed }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { stampDistressed = !stampDistressed; previewSvg = null }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (stampDistressed) "Efekt tuszu: postarzana odbitka" else "Efekt tuszu: czysta odbitka")
                 }
                 Text("Generator tworzy własny wzór graficzny SVG, nie odtwarza pieczęci urzędowych, państwowych ani notarialnych.",
