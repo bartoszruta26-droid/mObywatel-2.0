@@ -2845,6 +2845,62 @@ private fun CredentialEdgeRimLayer(
     }
 }
 
+private const val CREDENTIAL_OPTICAL_AGSL = """
+uniform shader source;
+uniform float2 resolution;
+uniform float2 mapStep;
+uniform float2 lightDir;
+uniform float2 tilt;
+uniform float time;
+uniform float strength;
+uniform float profile;
+
+float heightAt(float2 p) {
+    half4 c = source.eval(p);
+    float luminance = dot(float3(c.r, c.g, c.b), float3(0.2126, 0.7152, 0.0722));
+    return float(c.a) * (0.22 + luminance * 0.78);
+}
+
+half4 main(float2 p) {
+    float2 dx = float2(mapStep.x, 0.0);
+    float2 dy = float2(0.0, mapStep.y);
+    float h00 = heightAt(p - dx - dy);
+    float h10 = heightAt(p - dy);
+    float h20 = heightAt(p + dx - dy);
+    float h01 = heightAt(p - dx);
+    float h21 = heightAt(p + dx);
+    float h02 = heightAt(p - dx + dy);
+    float h12 = heightAt(p + dy);
+    float h22 = heightAt(p + dx + dy);
+
+    float gx = -h00 + h20 - 2.0 * h01 + 2.0 * h21 - h02 + h22;
+    float gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
+    float3 normal = normalize(float3(-gx * 1.8 * strength, -gy * 1.8 * strength, 1.0));
+    float3 light = normalize(float3(lightDir.x, lightDir.y, 0.82));
+    float3 view = normalize(float3(tilt.y * 0.045, -tilt.x * 0.045, 1.0));
+    float diffuse = max(dot(normal, light), 0.0);
+
+    half4 center = source.eval(p);
+    float gloss = float(center.a) * (0.18 + dot(float3(center.r, center.g, center.b),
+        float3(0.2126, 0.7152, 0.0722)) * 0.82);
+    float specular = pow(max(diffuse, 0.0), 12.0) * gloss;
+    float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
+    float phase = dot(p / resolution, float2(2.4, 1.7)) + time * 6.2831853;
+    float interference = 0.5 + 0.5 * sin(phase * 18.0 + (normal.x + normal.y) * 3.0);
+
+    float gain = profile < 0.5 ? 0.45 : (profile > 2.5 ? 1.55 : (profile > 1.5 ? 1.30 : 1.0));
+    float alpha = clamp((diffuse * 0.035 + specular * 0.18 + fresnel * 0.22) * gain, 0.0, 0.30);
+    float3 neutral = float3(0.72, 0.88, 1.0);
+    float3 spectral = float3(
+        0.72 + 0.22 * sin(phase * 6.0),
+        0.78 + 0.18 * sin(phase * 6.0 + 2.1),
+        0.92 + 0.08 * sin(phase * 6.0 + 4.2)
+    );
+    float3 tint = profile > 2.5 ? mix(neutral, spectral, 0.35 + interference * 0.45) : neutral;
+    return half4(half3(tint), half(alpha * (0.78 + interference * 0.22)));
+}
+""";
+
 @Composable
 private fun CredentialBumpMapLayer(
     bitmap: android.graphics.Bitmap,
@@ -2857,7 +2913,19 @@ private fun CredentialBumpMapLayer(
     raylight: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    // Mapa normalnych o adaptacyjnej rozdzielczości; powstaje tylko po zmianie zasobu lub siły reliefu.
+    val gpuShader = remember(bitmap) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { android.graphics.RuntimeShader(CREDENTIAL_OPTICAL_AGSL) }.getOrNull()
+        } else null
+    }
+    if (gpuShader != null) {
+        CredentialGpuOpticalLayer(
+            bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll,
+            profile = profile, columns = columns, raylight = raylight, modifier = modifier
+        )
+        return
+    }
+    // Zgodnościowy wariant Compose pozostaje dostępny dla Androida 8–12 i shaderów niedostępnych.
     val opticalMaps = remember(bitmap, strength, columns, rows) {
         val heights = FloatArray(columns * rows)
         val normals = FloatArray(columns * rows * 2)
@@ -3005,6 +3073,83 @@ private fun CredentialBumpMapLayer(
                 end = androidx.compose.ui.geometry.Offset(rayPosition + size.width * 0.29f, size.height)
             )
         )
+        }
+    }
+}
+
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun CredentialGpuOpticalLayer(
+    bitmap: android.graphics.Bitmap,
+    shader: android.graphics.RuntimeShader,
+    strength: Float,
+    pitch: Float,
+    roll: Float,
+    profile: String,
+    columns: Int,
+    raylight: Boolean,
+    modifier: Modifier
+) {
+    val bitmapShader = remember(bitmap) {
+        android.graphics.BitmapShader(
+            bitmap,
+            android.graphics.Shader.TileMode.CLAMP,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+    }
+    val paint = remember(shader) {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
+    }
+    var phase by remember(shader) { mutableFloatStateOf(0f) }
+    LaunchedEffect(shader, columns) {
+        var lastFrame = 0L
+        val interval = if (columns <= 24) 33_000_000L else 16_000_000L
+        while (true) {
+            withFrameNanos { frame ->
+                if (lastFrame == 0L || frame - lastFrame >= interval) {
+                    phase = (frame / 1_000_000_000f % 7f) / 7f
+                    lastFrame = frame
+                }
+            }
+        }
+    }
+    ComposeCanvas(
+        modifier.graphicsLayer {
+            translationX = roll * 0.12f * density
+            translationY = -pitch * 0.10f * density
+        }
+    ) {
+        val width = size.width.coerceAtLeast(1f)
+        val height = size.height.coerceAtLeast(1f)
+        val matrix = android.graphics.Matrix().apply {
+            setScale(bitmap.width / width, bitmap.height / height)
+        }
+        bitmapShader.setLocalMatrix(matrix)
+        shader.setInputShader("source", bitmapShader)
+        shader.setFloatUniform("resolution", width, height)
+        shader.setFloatUniform("mapStep", width / bitmap.width.coerceAtLeast(1), height / bitmap.height.coerceAtLeast(1))
+        val lightX = (0.42f - roll / 52f + kotlin.math.sin(phase * 6.28318f) * 0.12f).coerceIn(-0.8f, 0.8f)
+        val lightY = (0.62f + pitch / 52f).coerceIn(-0.8f, 0.8f)
+        shader.setFloatUniform("lightDir", lightX, lightY)
+        shader.setFloatUniform("tilt", pitch / 24f, roll / 24f)
+        shader.setFloatUniform("time", phase)
+        shader.setFloatUniform("strength", strength.coerceIn(0f, 2.5f))
+        shader.setFloatUniform("profile", when (profile) {
+            "matte" -> 0f
+            "glossy" -> 2f
+            "holographic" -> 3f
+            else -> 1f
+        })
+        drawContext.canvas.nativeCanvas.drawRect(0f, 0f, width, height, paint)
+        if (raylight) {
+            val rayPosition = (phase * 1.55f - 0.25f) * width + roll * width * 0.004f
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), Color.Transparent),
+                    start = androidx.compose.ui.geometry.Offset(rayPosition, 0f),
+                    end = androidx.compose.ui.geometry.Offset(rayPosition + width * 0.42f, height)
+                )
+            )
         }
     }
 }
