@@ -3,9 +3,6 @@
 
 package pl.gov.obywatel.android.documentprocessing
 
-import kotlin.math.max
-import kotlin.math.min
-
 /** PDF user-space rectangle. Coordinates use the PDF bottom-left origin. */
 internal data class PdfPageRect(
     val left: Float,
