@@ -516,6 +516,7 @@ internal data class LegitimacyPreviewSettings(
     val backgroundAssetId: String = "",
     val logoAssetId: String = "",
     val bumpMapAssetId: String = "",
+    val bumpMapConfigured: Boolean = false,
     val bumpMapStrength: Float = 1.0f,
     val graphicElements: List<CredentialGraphicElement> = emptyList(),
     val graphicElementsConfigured: Boolean = false,
@@ -693,8 +694,9 @@ internal fun mergeSharedLegitimacyAppearance(
         valueOffsetY = shared.valueOffsetY,
         fontFamily = shared.fontFamily,
         fontColor = document.fontColor.ifBlank { shared.fontColor },
-        bumpMapAssetId = document.bumpMapAssetId.ifBlank { shared.bumpMapAssetId },
-        bumpMapStrength = if (document.bumpMapAssetId.isBlank()) shared.bumpMapStrength else document.bumpMapStrength,
+        bumpMapAssetId = if (document.bumpMapConfigured) document.bumpMapAssetId else shared.bumpMapAssetId,
+        bumpMapConfigured = document.bumpMapConfigured || shared.bumpMapConfigured,
+        bumpMapStrength = if (document.bumpMapConfigured) document.bumpMapStrength else shared.bumpMapStrength,
         imageFilter = shared.imageFilter,
         graphicElements = shared.graphicElements,
         graphicElementsConfigured = shared.graphicElementsConfigured
@@ -730,6 +732,7 @@ internal object LegitimacyPreviewSettingsStore {
             backgroundAssetId = p.getString("${key}_background", "").orEmpty(),
             logoAssetId = p.getString("${key}_logo", "").orEmpty(),
             bumpMapAssetId = p.getString("${key}_bump_map_asset", "").orEmpty(),
+            bumpMapConfigured = p.getBoolean("${key}_bump_map_configured", false),
             bumpMapStrength = p.getFloat("${key}_bump_map_strength", 1.0f).coerceIn(0f, 2.5f),
             graphicElements = decodeCredentialGraphicElements(p.getString("${key}_graphic_elements", null)),
             graphicElementsConfigured = p.getBoolean("${key}_graphic_elements_configured", false),
@@ -816,6 +819,7 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_font_color", value.fontColor)
                 .putString("${key}_graphic_elements", encodeCredentialGraphicElements(value.graphicElements))
                 .putString("${key}_bump_map_asset", value.bumpMapAssetId)
+                .putBoolean("${key}_bump_map_configured", value.bumpMapConfigured)
                 .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
                 .putBoolean("${key}_graphic_elements_configured", value.graphicElementsConfigured)
                 .putString("${key}_image_filter", value.imageFilter)
@@ -840,6 +844,7 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_tile_gradient_palette", value.tileGradientPaletteId)
                 .putString("${key}_logo", value.logoAssetId)
                 .putString("${key}_bump_map_asset", value.bumpMapAssetId)
+                .putBoolean("${key}_bump_map_configured", value.bumpMapConfigured)
                 .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
                 .putString("${key}_graphic_elements", encodeCredentialGraphicElements(value.graphicElements))
                 .putString("${key}_caption", value.crestCaption)
@@ -1203,15 +1208,17 @@ internal fun LegitimacyPreviewSettingsPanel(
                 choices = remember(documentKey, assets) {
                     listOf(Triple("", "Automatycznie — tło dokumentu", null)) +
                         assets.filter { asset ->
-                            asset.kind in setOf(
-                                "Herb", "Godło", "Logo", "Znak wodny",
-                                "Animowany hologram", "Grafika hologramu / zabezpieczenia",
-                                "Pieczęć", "Pieczęć graficzna (własna)", "Symbol",
-                                "Ikona wektorowa", "Tło wektorowe", "Grafika wektorowa tła kafelków"
-                            )
+                            asset.file.endsWith(".svg", true) ||
+                                asset.mimeType.equals("image/svg+xml", true) ||
+                                asset.kind in setOf(
+                                    "Herb", "Godło", "Logo", "Znak wodny",
+                                    "Animowany hologram", "Grafika hologramu / zabezpieczenia",
+                                    "Pieczęć", "Pieczęć graficzna (własna)", "Symbol",
+                                    "Ikona wektorowa", "Tło wektorowe", "Grafika wektorowa tła kafelków"
+                                )
                         }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
                 },
-                onSelect = { selected -> update(settings.copy(bumpMapAssetId = selected)) }
+                onSelect = { selected -> update(settings.copy(bumpMapAssetId = selected, bumpMapConfigured = true)) }
             )
             Text("Siła reliefu: ${"%.2f".format(settings.bumpMapStrength)}")
             Slider(
@@ -1222,7 +1229,7 @@ internal fun LegitimacyPreviewSettingsPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = settings.bumpMapAssetId.isBlank(),
-                    onClick = { update(settings.copy(bumpMapAssetId = "")) },
+                    onClick = { update(settings.copy(bumpMapAssetId = "", bumpMapConfigured = true)) },
                     label = { Text("Tło") }
                 )
                 FilterChip(
