@@ -9,6 +9,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.util.Base64
@@ -38,7 +40,8 @@ class ModelCatalogInfrastructureTest {
         val registry = FileInstalledModelRegistry(file)
         val record = InstalledModelRecord(
             id = "demo-model", version = "1.0", artifactPath = "/models/demo/model.bin",
-            sha256 = "a".repeat(64), installedAtEpochMillis = 1234L
+            sha256 = "a".repeat(64), installedAtEpochMillis = 1234L,
+            task = AiModelTask.LLM
         )
         registry.upsert(record)
         assertEquals(record, FileInstalledModelRegistry(file).list().single())
@@ -54,6 +57,158 @@ class ModelCatalogInfrastructureTest {
         val registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry.json"))
         assertThrows(IllegalArgumentException::class.java) {
             registry.setActive("missing", "1.0")
+        }
+    }
+
+
+    @Test
+    fun registryKeepsAnActiveModelForEachTaskIndependently() {
+        val registry = FileInstalledModelRegistry(File(temporaryFolder.root, "task-registry.json"))
+        fun record(id: String, task: AiModelTask) = InstalledModelRecord(
+            id = id,
+            version = "1.0",
+            artifactPath = "/models/$id/model.bin",
+            sha256 = "b".repeat(64),
+            installedAtEpochMillis = 1234L,
+            task = task
+        )
+        registry.upsert(record("llm-one", AiModelTask.LLM))
+        registry.upsert(record("llm-two", AiModelTask.LLM))
+        registry.upsert(record("asr-one", AiModelTask.ASR))
+
+        registry.setActive("llm-one", "1.0")
+        registry.setActive("asr-one", "1.0")
+        registry.setActive("llm-two", "1.0")
+
+        val byId = FileInstalledModelRegistry(File(temporaryFolder.root, "task-registry.json"))
+            .list().associateBy { it.id }
+        assertFalse(byId.getValue("llm-one").active)
+        assertTrue(byId.getValue("llm-two").active)
+        assertTrue(byId.getValue("asr-one").active)
+    }
+
+    @Test
+    fun legacyRegistryWithoutTaskIsLoadedInactiveUntilReinstalled() {
+        val file = File(temporaryFolder.root, "legacy-registry.json")
+        file.writeText(
+            JSONObject().put("schemaVersion", 1).put(
+                "models",
+                JSONArray().put(
+                    JSONObject()
+                        .put("id", "legacy-model")
+                        .put("version", "1.0")
+                        .put("artifactPath", "/models/legacy/model.bin")
+                        .put("sha256", "c".repeat(64))
+                        .put("installedAtEpochMillis", 1234L)
+                        .put("active", true)
+                )
+            ).toString()
+        )
+
+        val legacy = FileInstalledModelRegistry(file).list().single()
+        assertNull(legacy.task)
+        assertFalse(legacy.active)
+    }
+
+    @Test
+    fun interruptedDownloadKeepsPartialFileAndResumeMetadata() {
+        val bytes = "a model payload that can be resumed".toByteArray()
+        val model = descriptorFor(bytes)
+        val workDirectory = temporaryFolder.newFolder("interrupted-work")
+        val downloader = TestDownloader(workDirectory, bytes, interrupt = true)
+        val coordinator = createCoordinator(model, downloader, "interrupted")
+
+        assertThrows(IOException::class.java) {
+            coordinator.install(model.id, model.version)
+        }
+
+        assertTrue(downloader.partial.isFile)
+        assertTrue(downloader.metadata.isFile)
+        assertEquals(0, downloader.discardCalls)
+    }
+
+    @Test
+    fun successfulInstallDiscardsTemporaryDownloadAndPersistsTask() {
+        val bytes = "verified local model bytes".toByteArray()
+        val model = descriptorFor(bytes)
+        val workDirectory = temporaryFolder.newFolder("successful-work")
+        val downloader = TestDownloader(workDirectory, bytes, interrupt = false)
+        val coordinator = createCoordinator(model, downloader, "successful")
+
+        val installed = coordinator.install(model.id, model.version)
+
+        assertEquals(AiModelTask.LLM, installed.task)
+        assertTrue(File(installed.artifactPath).isFile)
+        assertEquals(1, downloader.discardCalls)
+        assertFalse(downloader.partial.exists())
+        assertFalse(downloader.metadata.exists())
+    }
+
+    private fun descriptorFor(bytes: ByteArray): AiModelDescriptor {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        return AiModelDescriptor(
+            id = "demo-model",
+            version = "1.0",
+            task = AiModelTask.LLM,
+            displayName = "Demo",
+            languages = setOf("pl"),
+            runtimeId = "test-runtime",
+            artifactFormat = "GGUF",
+            artifactSizeBytes = bytes.size.toLong(),
+            sha256 = digest,
+            minimumRamBytes = 1024L,
+            requiredAbis = setOf("arm64-v8a"),
+            licenseId = "Apache-2.0",
+            sourceUri = "https://models.example.org/demo.gguf",
+            capabilities = setOf("chat")
+        )
+    }
+
+    private fun createCoordinator(
+        model: AiModelDescriptor,
+        downloader: ModelArtifactDownloader,
+        suffix: String
+    ) = ModelInstallationCoordinator(
+        catalog = ManifestBackedAiModelCatalog(AiModelManifest(1, listOf(model))),
+        downloader = downloader,
+        artifactStore = FileModelArtifactStore(temporaryFolder.newFolder("models-$suffix")),
+        registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-$suffix.json")),
+        deviceProfile = {
+            DeviceModelProfile(
+                supportedAbis = setOf("arm64-v8a"),
+                availableRamBytes = 8L * 1024 * 1024 * 1024,
+                availableStorageBytes = 8L * 1024 * 1024 * 1024
+            )
+        },
+        nowEpochMillis = { 123L }
+    )
+
+    private class TestDownloader(
+        private val workDirectory: File,
+        private val bytes: ByteArray,
+        private val interrupt: Boolean
+    ) : ModelArtifactDownloader {
+        val partial = File(workDirectory, "demo-model-1.0.part")
+        val metadata = File(workDirectory, "demo-model-1.0.resume.json")
+        var discardCalls = 0
+
+        override fun download(model: AiModelDescriptor): File {
+            if (!workDirectory.exists()) workDirectory.mkdirs()
+            if (interrupt) {
+                partial.writeBytes(bytes.copyOfRange(0, (bytes.size / 2).coerceAtLeast(1)))
+                metadata.writeText("validator")
+                throw IOException("Przerwane połączenie.")
+            }
+            partial.writeBytes(bytes)
+            metadata.writeText("validator")
+            return partial
+        }
+
+        override fun discard(model: AiModelDescriptor) {
+            discardCalls++
+            partial.delete()
+            metadata.delete()
         }
     }
 
