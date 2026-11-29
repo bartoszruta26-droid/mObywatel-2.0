@@ -10,6 +10,7 @@ import org.junit.Before
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -58,7 +59,11 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
+        // Ekran główny może utrzymywać animacje, więc czekamy na konkretny cel nawigacji.
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription("Więcej")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
