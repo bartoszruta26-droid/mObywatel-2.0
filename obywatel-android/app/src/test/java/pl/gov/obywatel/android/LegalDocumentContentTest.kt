@@ -81,4 +81,22 @@ class LegalDocumentContentTest {
     fun generalLegalInformationDoesNotDuplicatePfcRegulation() {
         assertFalse(LEGAL_INFORMATION_TEXT.contains("REGULAMIN DOTACJI CELOWYCH — CEL REHABILITACYJNO-OPIEKUŃCZY"))
     }
+
+    @Test
+    fun nonParliamentaryMandateCompetencyAndStatuteAreAvailableAsSeparateLegalTiles() {
+        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("Powołanie osobiste"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("mandat ustawowy"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("wymagają wyraźnej podstawy ustawowej"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("Projekt statutu"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("§ 17. Podstawowe reguły finansowania"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("§ 23. Odpowiedzialność"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
+        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
+    }
+
+    @Test
+    fun nonParliamentaryMandateExplainsDifferenceFromParliamentaryMandate() {
+        assertTrue(NON_PARLIAMENTARY_MANDATE_INTERPRETATION.contains("STATUS PRAWNY POWOŁANIA I MANDATU"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_INTERPRETATION.contains("nie ustanawiają odrębnego mandatu nieparlamentarnego"))
+    }
 }
