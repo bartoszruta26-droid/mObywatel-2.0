@@ -17,52 +17,92 @@ class LegalDocumentContentTest {
             ?: error("Nie znaleziono jawnego katalogu legal_reference_texts.json")
     }
 
+    private fun legalText(key: String): String {
+        val marker = "\"$key\": "
+        val markerIndex = legalJson.indexOf(marker)
+        require(markerIndex >= 0) { "Brak klucza JSON: $key" }
+        val start = legalJson.indexOf('"', markerIndex + marker.length)
+        require(start >= 0) { "Brak wartości JSON: $key" }
+        val result = StringBuilder()
+        var i = start + 1
+        while (i < legalJson.length) {
+            val c = legalJson[i++]
+            if (c == '"') return result.toString()
+            if (c != '\\') {
+                result.append(c)
+                continue
+            }
+            require(i < legalJson.length) { "Niepełna sekwencja ucieczki JSON: $key" }
+            when (val escaped = legalJson[i++]) {
+                'n' -> result.append('\n')
+                'r' -> result.append('\r')
+                't' -> result.append('\t')
+                'b' -> result.append('\b')
+                'f' -> result.append('\u000C')
+                '"', '\\', '/' -> result.append(escaped)
+                'u' -> {
+                    require(i + 4 <= legalJson.length)
+                    result.append(legalJson.substring(i, i + 4).toInt(16).toChar())
+                    i += 4
+                }
+                else -> error("Nieznana sekwencja JSON: $escaped")
+            }
+        }
+        error("Niedomknięty tekst JSON: $key")
+    }
+
     @Test
     fun pfcRegulationContainsAllExpectedChapters() {
-        assertTrue(legalJson.contains("§ 17. Cel rehabilitacyjno-opiekuńczy"))
-        assertTrue(legalJson.contains("§ 19. Samodzielne ustanowienie Projektu i funkcji Dyspozytora"))
-        assertTrue(legalJson.contains("§ 22. Zasada zachowania rozróżnień prawnych"))
+        val text = legalText("pfc_legal_framework")
+        assertTrue(text.contains("§ 17. Cel rehabilitacyjno-opiekuńczy"))
+        assertTrue(text.contains("§ 19. Samodzielne ustanowienie Projektu i funkcji Dyspozytora"))
+        assertTrue(text.contains("§ 22. Zasada zachowania rozróżnień prawnych"))
     }
 
     @Test
     fun entrustmentDocumentContainsFullSourceTerms() {
-        assertTrue(ENTRUSTMENT_DOCUMENT_TEXT.contains("Podmiot powierzający środki"))
-        assertTrue(ENTRUSTMENT_DOCUMENT_TEXT.contains("rachunek"))
-        assertTrue(ENTRUSTMENT_DOCUMENT_TEXT.contains("rozliczenie"))
+        val text = legalText("entrustment_document")
+        assertTrue(text.contains("Podmiot powierzający środki"))
+        assertTrue(text.contains("rachunek"))
+        assertTrue(text.contains("rozliczenie"))
     }
 
     @Test
     fun detailedPfcModelPreservesFullLegalAnalysis() {
-        assertTrue(legalJson.length > 100_000)
-        assertTrue(legalJson.contains("art. 29 ust. 3"))
-        assertTrue(legalJson.contains("art. 43 ustawy o finansach publicznych"))
-        assertTrue(legalJson.contains("Art. 104"))
+        val text = legalText("detailed_pfc_model")
+        assertTrue(text.length > 100_000)
+        assertTrue(text.contains("art. 29 ust. 3"))
+        assertTrue(text.contains("art. 43 ustawy o finansach publicznych"))
+        assertTrue(text.contains("Art. 104"))
     }
 
     @Test
     fun companyAgreementContainsPaidModelAndAllThreeAnnexes() {
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Nie jest to darowizna"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("§ 9. Wynagrodzenie Dyspozytora i rozliczenia podatkowe"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Załącznik nr 1 – Uzasadnienie gospodarcze"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Załącznik nr 2 – Plan działań"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Załącznik nr 3 – Plan finansowania"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Uzupełniona lista kontrolna przed podpisaniem"))
+        val text = legalText("company_financing_agreement")
+        assertTrue(text.contains("Nie jest to darowizna"))
+        assertTrue(text.contains("§ 9. Wynagrodzenie Dyspozytora i rozliczenia podatkowe"))
+        assertTrue(text.contains("Załącznik nr 1 – Uzasadnienie gospodarcze"))
+        assertTrue(text.contains("Załącznik nr 2 – Plan działań"))
+        assertTrue(text.contains("Załącznik nr 3 – Plan finansowania"))
+        assertTrue(text.contains("Uzupełniona lista kontrolna przed podpisaniem"))
     }
 
     @Test
     fun clergyLegalInformationExplainsCommunityModelAndSeparatesItFromStateLaw() {
-        assertTrue(legalJson.contains("35. roku życia"))
-        assertTrue(legalJson.contains("16. roku życia"))
-        assertTrue(legalJson.contains("nie są przedstawiane jako powszechnie obowiązujące", ignoreCase = true))
-        assertTrue(legalJson.contains("biskupa tytularnego"))
+        val text = legalText("clergy_office")
+        assertTrue(text.contains("35. roku życia"))
+        assertTrue(text.contains("16. roku życia"))
+        assertTrue(text.contains("nie są przedstawiane jako powszechnie obowiązujące", ignoreCase = true))
+        assertTrue(text.contains("biskupa tytularnego"))
     }
 
     @Test
     fun pfcLegalInformationContainsLegalFrameworkButNotEditableContractText() {
-        assertTrue(legalJson.contains("art. 29"))
-        assertTrue(legalJson.contains("art. 126–127", ignoreCase = true))
-        assertTrue(legalJson.contains("nie przyznaje dotacji"))
-        assertFalse(legalJson.contains("Załącznik nr 1"))
+        val text = legalText("pfc_legal_framework_summary")
+        assertTrue(text.contains("art. 29"))
+        assertTrue(text.contains("art. 126–127", ignoreCase = true))
+        assertTrue(text.contains("nie przyznaje dotacji"))
+        assertFalse(text.contains("Załącznik nr 1"))
     }
 
     @Test
@@ -79,39 +119,49 @@ class LegalDocumentContentTest {
 
     @Test
     fun longLegalTextsAreLoadedFromJsonInsteadOfKotlinConstants() {
-        assertTrue(legalJson.length > 200_000)
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
+        assertTrue(legalJson.length > 300_000)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size > 65_535)
+        val sourceRoots = listOf(
+            File("src/main/java/pl/gov/obywatel/android"),
+            File("obywatel-android/app/src/main/java/pl/gov/obywatel/android")
+        )
+        val sourceRoot = sourceRoots.firstOrNull { it.isDirectory }
+            ?: error("Nie znaleziono katalogu źródeł Kotlin")
         val sourceCandidates = listOf(
             "LegalInformationText.kt",
             "NonParliamentaryMandateText.kt",
             "NonParliamentaryMandateGovernanceText.kt",
             "PublicAuthorityPfcInterpretationText.kt",
             "DetailedPfcModelText.kt",
-            "FundRegulationText.kt"
-        ).map { File("src/main/java/pl/gov/obywatel/android/$it") }
+            "FundRegulationText.kt",
+            "CompanyFinancingAgreementText.kt",
+            "EntrustmentDocumentText.kt"
+        ).map { File(sourceRoot, it) }
         assertTrue(sourceCandidates.all { it.isFile && it.length() < 1_000L })
     }
 
     @Test
     fun generalLegalInformationAndPfcRegulationHaveSeparateJsonEntries() {
-        assertTrue(legalJson.contains("\"legal_information\""))
-        assertTrue(legalJson.contains("\"pfc_legal_framework\""))
+        assertTrue(legalText("legal_information").isNotBlank())
+        assertTrue(legalText("pfc_legal_framework").isNotBlank())
     }
 
     @Test
     fun nonParliamentaryMandateCompetencyAndStatuteAreAvailableAsSeparateLegalTiles() {
-        assertTrue(legalJson.contains("Powołanie osobiste"))
-        assertTrue(legalJson.contains("mandat ustawowy"))
-        assertTrue(legalJson.contains("KOMPETENCJE WYMAGAJĄCE WYRAŹNEJ PODSTAWY USTAWOWEJ"))
-        assertTrue(legalJson.contains("Projekt statutu"))
-        assertTrue(legalJson.contains("§ 17. Podstawowe reguły finansowania"))
-        assertTrue(legalJson.contains("§ 23. Odpowiedzialność"))
-        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size > 65_535)
+        val competency = legalText("mandate_competency")
+        val statute = legalText("mandate_statute")
+        assertTrue(competency.contains("Powołanie osobiste"))
+        assertTrue(competency.contains("mandat ustawowy", ignoreCase = true))
+        assertTrue(competency.contains("KOMPETENCJE WYMAGAJĄCE WYRAŹNEJ PODSTAWY USTAWOWEJ"))
+        assertTrue(statute.contains("Projekt statutu"))
+        assertTrue(statute.contains("§ 17. Podstawowe reguły finansowania"))
+        assertTrue(statute.contains("§ 23. Odpowiedzialność"))
     }
 
     @Test
     fun nonParliamentaryMandateExplainsDifferenceFromParliamentaryMandate() {
-        assertTrue(legalJson.contains("STATUS PRAWNY POWOŁANIA I MANDATU"))
-        assertTrue(legalJson.contains("nie ustanawiają odrębnego mandatu nieparlamentarnego"))
+        val text = legalText("non_parliamentary_mandate")
+        assertTrue(text.contains("STATUS PRAWNY POWOŁANIA I MANDATU"))
+        assertTrue(text.contains("nie ustanawiają odrębnego mandatu nieparlamentarnego"))
     }
 }
