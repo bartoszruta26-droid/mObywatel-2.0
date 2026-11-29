@@ -190,3 +190,64 @@ Nazwy są propozycją kontraktów, nie nakazem tworzenia klas bez sprawdzenia is
 ## 10. Ważne zastrzeżenia
 
 Repozytoria wymienione w tym dokumencie są kandydatami do analizy, nie rekomendacją automatycznej instalacji ani potwierdzeniem otwartej licencji wszystkich wag. Licencje kodu, checkpointów, danych treningowych, dodatków i modeli pochodnych trzeba analizować oddzielnie. Nie zakładać, że ciężkie modele generowania obrazu lub wideo będą działać bezpośrednio na typowym telefonie Android. Dla nich przewidzieć opcjonalny runtime na komputerze/serwerze kontrolowanym przez użytkownika oraz lokalny tryb uproszczony.
+
+
+## 11. Polityka zgodności licencji — szeroki katalog, bez automatycznego odrzucania
+
+Aplikacja jest oznaczona SPDX jako EUPL-1.2. Nie wolno przyjmować uproszczonej reguły, że komponent musi mieć identyczną licencję jak aplikacja. Różne licencje mogą współistnieć, jeżeli sposób integracji i dystrybucji pozwala spełnić wszystkie mające zastosowanie warunki. Zgodność należy oceniać dla konkretnego przypadku, a nie wyłącznie na podstawie nazwy licencji.
+
+### 11.1. Rozróżnienie przed oceną
+
+Dla każdego zasobu zapisać osobno:
+- licencję kodu źródłowego silnika/runtime;
+- licencję wag konkretnego checkpointu i jego wariantu;
+- licencję tokenizerów, fonetyzatorów, głosów, adapterów, LoRA i dodatków;
+- warunki zbiorów danych oraz ewentualne ograniczenia użycia wynikające z kart modelu;
+- licencję bibliotek i narzędzi pomocniczych;
+- warunki znaków towarowych, patentów, eksportu i ograniczeń użycia, jeżeli występują.
+
+Nie zakładać, że licencja repozytorium obejmuje wagi, pliki pobierane z zewnętrznych serwisów, dane treningowe lub wszystkie modele opublikowane przez tego samego autora.
+
+### 11.2. EUPL-1.2 i zgodność
+
+EUPL-1.2 zawiera własną klauzulę zgodności i wykaz licencji, pod którymi w określonych przypadkach można dystrybuować utwór pochodny oparty na utworze EUPL i innym utworze objętym licencją zgodną. Wykaz w dodatku obejmuje m.in. GPL 2/3, AGPL 3, LGPL 2.1/3, MPL 2, EPL 1.0, CeCILL 2.0/2.1, OSL 2.1/3.0 i EUPL 1.1/1.2. To nie jest automatyczna zgoda na dowolne łączenie wszystkich komponentów ani dowód, że każda licencja modelu znajduje się na tej liście. Trzeba sprawdzić dokładne brzmienie wersji licencji i obowiązki przy dystrybucji.
+
+Dla kodu na licencjach MIT, BSD, ISC i Apache-2.0 należy zwykle rozważyć dołączenie z zachowaniem wymaganych informacji, tekstów licencji, oznaczeń zmian i warunków patentowych. W przypadku Apache-2.0 nie wolno zakładać zgodności z każdym wariantem GPL; istotne są m.in. wersje GPL i charakter połączenia. Licencje copyleft i weak-copyleft wymagają osobnej analizy zakresu utworu połączonego, plików objętych licencją i obowiązków udostępnienia kodu.
+
+### 11.3. Preferowany sposób integracji
+
+Kolejność preferencji:
+1. Dołączenie komponentu do aplikacji, jeżeli licencje i sposób połączenia na to pozwalają.
+2. Dystrybucja jako odrębny, wyraźnie oznaczony moduł lub pakiet, gdy jego licencja nakłada odrębne obowiązki.
+3. Pobieranie modelu bezpośrednio przez użytkownika z oficjalnego źródła, jeżeli warunki pozwalają na takie użycie, lecz nie na redystrybucję wag przez projekt.
+4. Uruchamianie jako odrębny proces lub usługa lokalna/serwerowa, jeżeli jest to prawnie i technicznie dopuszczalne; sama separacja procesu nie jest automatycznym obejściem copyleft ani ograniczeń licencji.
+5. Odrzucenie tylko wtedy, gdy nie da się spełnić warunków albo ograniczenia są sprzeczne z planowanym zastosowaniem.
+
+### 11.4. Status w katalogu
+
+Każdy model i komponent otrzymuje jeden z następujących statusów:
+- **Można dołączyć** — przeanalizowano licencje i obowiązki dla planowanej formy dystrybucji.
+- **Można dołączyć warunkowo** — wymagane są konkretne działania, np. dołączenie tekstu licencji, informacji o zmianach, źródeł lub udostępnienie kodu objętego copyleft.
+- **Tylko pobranie przez użytkownika** — projekt nie redystrybuuje wag/pakietu; użytkownik pobiera je z oficjalnego źródła i akceptuje warunki.
+- **Odrębny komponent** — można używać w określonej, prawnie zweryfikowanej architekturze separacji.
+- **Wymaga wyjaśnienia** — brak jednoznacznej licencji, sprzeczne metadane, niejasne prawa do wag/danych albo dodatkowe warunki.
+- **Niedopuszczony dla tego zastosowania** — licencja lub prawa nie pozwalają na zamierzone użycie.
+
+Brak pliku LICENSE, licencja „research only”, „non-commercial”, „no derivatives”, niejasna karta modelu albo sprzeczność między repozytorium i kartą wag nie może być automatycznie interpretowana jako swoboda komercyjnego użycia.
+
+### 11.5. Rejestr obowiązków i audyt
+
+Dla każdej wersji komponentu przechowywać:
+- pełny identyfikator repozytorium, commit/tag i URL źródła;
+- nazwę oraz wersję licencji i kopię tekstu licencji lub odnośnik do oficjalnego tekstu;
+- identyfikator checkpointu, wersję, sumę SHA-256 i źródło pobrania;
+- wynik oceny kodu, wag i dodatków oddzielnie;
+- formę użycia: APK, osobny pakiet, pobranie użytkownika, lokalny serwer;
+- obowiązki dystrybucyjne, wymagane oznaczenia, źródła i ograniczenia;
+- osobę/status zatwierdzenia oraz datę ponownej weryfikacji.
+
+Dodać automatyczne skanowanie SPDX/SBOM i raport wykrywający brak licencji, nieznane identyfikatory, duplikaty oraz rozbieżności. Wynik skanera jest wskazówką do przeglądu, a nie automatyczną opinią prawną.
+
+### 11.6. Kryterium odbioru
+
+Katalog nie może odrzucać modelu wyłącznie dlatego, że jego licencja różni się od EUPL-1.2 aplikacji. Ma pokazywać konkretny powód, obowiązki i dopuszczalny sposób użycia. Weryfikacja obejmuje kod, wagi, dodatki i plan dystrybucji. Nie wolno deklarować zgodności bez wskazania wersji licencji i sposobu integracji.
