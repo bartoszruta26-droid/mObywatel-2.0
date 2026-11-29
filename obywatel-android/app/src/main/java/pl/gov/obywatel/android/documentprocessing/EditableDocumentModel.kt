@@ -58,13 +58,32 @@ data class DocumentBounds(
 
 enum class BlockOrigin { PDF_TEXT_LAYER, PDF_IMAGE, OCR, MANUAL }
 
+/** Stan kontroli jakości bloku niezależny od jego pierwotnego źródła. */
+enum class BlockReviewState { UNREVIEWED, NEEDS_REVIEW, CORRECTED, APPROVED }
+
 data class BlockProvenance(
+    /** Pierwotne źródło danych; korekta ręczna nie nadpisuje tej informacji. */
     val origin: BlockOrigin,
     val provider: String? = null,
     val confidence: Float? = null,
-    val sourceObjectId: String? = null
+    val sourceObjectId: String? = null,
+    /** Oryginalny odczyt zachowany przy pierwszej ręcznej korekcie. */
+    val originalText: String? = null,
+    val reviewState: BlockReviewState = BlockReviewState.UNREVIEWED,
+    /** Ostatni podmiot, który zmienił treść lub zasób bloku. */
+    val lastEditedBy: BlockOrigin? = null
 ) {
-    init { require(confidence == null || confidence in 0f..1f) }
+    init {
+        require(confidence == null || confidence in 0f..1f)
+        require(provider == null || provider.isNotBlank())
+        require(sourceObjectId == null || sourceObjectId.isNotBlank())
+    }
+
+    fun markCorrected(originalContent: String? = null): BlockProvenance = copy(
+        originalText = originalText ?: originalContent,
+        reviewState = BlockReviewState.CORRECTED,
+        lastEditedBy = BlockOrigin.MANUAL
+    )
 }
 
 data class TextDocumentBlock(
@@ -138,13 +157,18 @@ object EditableDocumentEditor {
     fun replaceText(document: EditableDocument, blockId: String, text: String): EditableDocument =
         document.mapBlock(blockId) { block ->
             require(block is TextDocumentBlock) { "Wybrany element nie jest blokiem tekstowym." }
-            block.copy(text = text, provenance = BlockProvenance(BlockOrigin.MANUAL))
+            block.copy(text = text, provenance = block.provenance.markCorrected(block.text))
         }
 
     fun replaceTable(document: EditableDocument, blockId: String, rows: List<List<TableCell>>): EditableDocument =
         document.mapBlock(blockId) { block ->
             require(block is TableDocumentBlock) { "Wybrany element nie jest tabelą." }
-            block.copy(rows = rows, provenance = BlockProvenance(BlockOrigin.MANUAL))
+            block.copy(
+                rows = rows,
+                provenance = block.provenance.markCorrected(block.rows.joinToString("\n") { row ->
+                    row.joinToString("\t") { cell -> cell.text }
+                })
+            )
         }
 
     fun reorder(document: EditableDocument, pageNumber: Int, orderedBlockIds: List<String>): EditableDocument {
@@ -170,7 +194,7 @@ object EditableDocumentEditor {
     fun replaceImage(document: EditableDocument, blockId: String, asset: DocumentImageAsset): EditableDocument =
         document.mapBlock(blockId) { block ->
             require(block is ImageDocumentBlock) { "Wybrany element nie jest obrazem." }
-            block.copy(asset = asset, provenance = BlockProvenance(BlockOrigin.MANUAL))
+            block.copy(asset = asset, provenance = block.provenance.markCorrected())
         }
 
     private fun EditableDocument.mapBlock(id: String, transform: (DocumentBlock) -> DocumentBlock): EditableDocument {
