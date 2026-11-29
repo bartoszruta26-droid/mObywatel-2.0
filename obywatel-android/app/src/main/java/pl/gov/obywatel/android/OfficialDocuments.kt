@@ -127,7 +127,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                 OutlinedButton(onClick = { onEditGraphic(type.id) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Edytuj wygląd graficzny")
                 }
-                val previewFields = type.fields.mapIndexed { index, label ->
+                val previewFields = documentFields.mapIndexed { index, label ->
                     Triple("field_$index", label.uppercase(), local["f$index"].orEmpty().ifBlank { "—" })
                 }
                 Text("Podgląd dokumentu", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
@@ -152,7 +152,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                     .onFailure { status="Błąd zapisu: ${it.message}" }
             },modifier=Modifier.fillMaxWidth()) { Text("Zapisz zmiany") }
             DocumentPdfExportButton(type.title, local.mapKeys { (key, _) ->
-                if (key.startsWith("f")) type.fields.getOrNull(key.removePrefix("f").toIntOrNull() ?: -1) ?: key else key
+                if (key.startsWith("f")) documentFields.getOrNull(key.removePrefix("f").toIntOrNull() ?: -1) ?: key else key
             }, documentType = type.id)
             if(status.isNotBlank()) Text(status,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
             TextButton(onClick={selected=null;status=""}) { Text("Wróć do katalogu") }
