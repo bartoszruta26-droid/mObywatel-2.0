@@ -65,7 +65,6 @@ class ModelManifestTrustStore(
             ?: throw ModelManifestException("Brak listy kluczy w pakiecie.")
         if (entries.length() !in 1..MAX_KEYS) throw ModelManifestException("Nieprawidłowa liczba kluczy.")
         val identities = HashSet<String>()
-        var activeCount = 0
         for (index in 0 until entries.length()) {
             val item = entries.getJSONObject(index)
             val id = item.optString("keyId", "")
@@ -77,9 +76,7 @@ class ModelManifestTrustStore(
             val status = runCatching {
                 ModelSigningKeyStatus.valueOf(item.optString("status", ""))
             }.getOrElse { throw ModelManifestException("Nieznany status klucza podpisującego.") }
-            if (status == ModelSigningKeyStatus.ACTIVE) activeCount++
         }
-        if (activeCount == 0) throw ModelManifestException("Pakiet musi zawierać co najmniej jeden aktywny klucz.")
         persist(bundleBytes, signatureBase64)
         version
     }
