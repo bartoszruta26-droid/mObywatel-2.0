@@ -60,7 +60,7 @@ class EditableDocxExporter {
                 when (block) {
                     is TextDocumentBlock -> append(textParagraph(block, mode))
                     is TableDocumentBlock -> append(tableXml(block))
-                    is ImageDocumentBlock -> append(imageParagraph(block, mode, relationships[block.asset.id]!!))
+                    is ImageDocumentBlock -> append(imageParagraph(block, mode, relationships[block.asset.id]!!, page))
                 }
             }
             if (pageIndex < document.pages.lastIndex) append("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""")
@@ -109,18 +109,31 @@ class EditableDocxExporter {
     private fun imageParagraph(
         block: ImageDocumentBlock,
         mode: DocxExportMode,
-        relationshipId: String
+        relationshipId: String,
+        page: EditablePage
     ): String {
         val bounds = block.bounds
-        val widthInches = if (mode == DocxExportMode.FAITHFUL_LAYOUT && bounds != null) {
-            (bounds.width * 6.5f).coerceIn(0.25f, 6.5f)
-        } else 5.8f
-        val cx = (widthInches * 914400).toLong()
-        val aspect = block.asset.pixelHeight.toFloat() / block.asset.pixelWidth.toFloat()
+        val faithful = mode == DocxExportMode.FAITHFUL_LAYOUT && bounds != null
+        val aspect = block.asset.pixelHeight.toDouble() / block.asset.pixelWidth.toDouble()
+        val pageWidthEmu = (page.widthPoints * 12700.0).toLong().coerceAtLeast(1L)
+        val pageHeightEmu = (page.heightPoints * 12700.0).toLong().coerceAtLeast(1L)
+        val boxWidthEmu = if (faithful) (bounds!!.width * pageWidthEmu).toLong() else (5.8 * 914400).toLong()
+        val boxHeightEmu = if (faithful) (bounds!!.height * pageHeightEmu).toLong() else (boxWidthEmu * aspect).toLong()
+        // Fit the image inside the source rectangle without distorting its aspect ratio.
+        val scale = minOf(1.0, boxWidthEmu.toDouble() / (boxHeightEmu / aspect).coerceAtLeast(1.0))
+        val cx = (boxWidthEmu * scale).toLong().coerceAtLeast(1L)
         val cy = (cx * aspect).toLong().coerceAtLeast(1L)
+        val x = if (faithful) (bounds!!.left * pageWidthEmu).toLong() + (boxWidthEmu - cx) / 2L else 0L
+        val y = if (faithful) (bounds!!.top * pageHeightEmu).toLong() + (boxHeightEmu - cy) / 2L else 0L
         val description = escapeXml(block.alternativeText.ifBlank { block.asset.fileName })
         val docPrId = relationshipId.removePrefix("rIdImage").toIntOrNull() ?: 1
-        return """<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="$cx" cy="$cy"/><wp:docPr id="$docPrId" name="$description" descr="$description"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="$docPrId" name="$description"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"""
+        val drawingPosition = if (faithful) {
+            """<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>$x</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>$y</wp:posOffset></wp:positionV><wp:extent cx="$cx" cy="$cy"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="$docPrId" name="$description" descr="$description"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>"""
+        } else {
+            """<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="$cx" cy="$cy"/><wp:docPr id="$docPrId" name="$description" descr="$description"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>"""
+        }
+        val drawingEnd = if (faithful) "</wp:anchor>" else "</wp:inline>"
+        return """<w:p><w:r><w:drawing>$drawingPosition<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="$docPrId" name="$description"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>$drawingEnd</w:drawing></w:r></w:p>"""
     }
 
     private fun contentTypes(images: List<ImageDocumentBlock>): String {
