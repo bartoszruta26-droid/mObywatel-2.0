@@ -46,9 +46,17 @@ internal class PdfNativeLayerExtractor(
                 val pages = pdf.pages.mapIndexed { index, page ->
                     val pageNumber = index + 1
                     val cropBox = page.cropBox
-                    val pageRotation = ((page.rotation % 360) + 360) % 360
-                    val pageWidth = if (pageRotation == 90 || pageRotation == 270) cropBox.height else cropBox.width
-                    val pageHeight = if (pageRotation == 90 || pageRotation == 270) cropBox.width else cropBox.height
+                    val pageMapper = PdfPageCoordinateMapper(
+                        cropBox = PdfPageRect(
+                            left = cropBox.lowerLeftX,
+                            bottom = cropBox.lowerLeftY,
+                            right = cropBox.upperRightX,
+                            top = cropBox.upperRightY
+                        ),
+                        rotationDegrees = page.rotation
+                    )
+                    val pageWidth = pageMapper.displayWidthPoints
+                    val pageHeight = pageMapper.displayHeightPoints
                     val textStripper = PositionedPageTextStripper(
                         pageWidth = pageWidth,
                         pageHeight = pageHeight,
@@ -66,9 +74,8 @@ internal class PdfNativeLayerExtractor(
                     var order = blocks.size
                     var extractedImageBytes = 0L
                     val imageScanner = PageImagePlacementScanner(
-                        pageWidth = pageWidth,
-                        pageHeight = pageHeight
-                    ) { xObject, resourceName, bounds ->
+                        pageMapper = pageMapper
+                    ) { xObject, resourceName, bounds, quadrilateral ->
                         val bitmap = xObject.image
                         require(bitmap.width.toLong() * bitmap.height.toLong() <= MAX_IMAGE_PIXELS) {
                             "Obraz osadzony w PDF przekracza limit rozdzielczości."
@@ -103,6 +110,7 @@ internal class PdfNativeLayerExtractor(
                             ),
                             bounds = bounds,
                             readingOrder = order,
+                            quadrilateral = quadrilateral,
                             provenance = BlockProvenance(
                                 origin = BlockOrigin.PDF_IMAGE,
                                 provider = "pdfbox-android",
@@ -136,9 +144,8 @@ internal class PdfNativeLayerExtractor(
  * each image invocation with the active current transformation matrix.
  */
 private class PageImagePlacementScanner(
-    private val pageWidth: Float,
-    private val pageHeight: Float,
-    private val onImage: (PDImageXObject, String, DocumentBounds?) -> Unit
+    private val pageMapper: PdfPageCoordinateMapper,
+    private val onImage: (PDImageXObject, String, DocumentBounds?, DocumentQuadrilateral?) -> Unit
 ) : PDFStreamEngine() {
 
     override fun processOperator(operator: Operator, operands: MutableList<COSBase>) {
@@ -146,7 +153,13 @@ private class PageImagePlacementScanner(
             val resourceName = operands[0] as? COSName
             val xObject = if (resourceName != null) getResources()?.getXObject(resourceName) else null
             if (xObject is PDImageXObject) {
-                onImage(xObject, resourceName!!.name, currentImageBounds())
+                val corners = currentImageCorners()
+                onImage(
+                    xObject,
+                    resourceName!!.name,
+                    pageMapper.bounds(corners),
+                    pageMapper.quadrilateral(corners)
+                )
             }
         }
         // The standard Do processor descends into Form XObjects. Keeping this
@@ -154,22 +167,12 @@ private class PageImagePlacementScanner(
         super.processOperator(operator, operands)
     }
 
-    private fun currentImageBounds(): DocumentBounds? {
-        if (pageWidth <= 0f || pageHeight <= 0f) return null
-        val corners = listOf(
-            transformedPoint(0f, 0f),
-            transformedPoint(1f, 0f),
-            transformedPoint(0f, 1f),
-            transformedPoint(1f, 1f)
-        )
-        val left = (corners.minOf { it.x } / pageWidth).coerceIn(0f, 1f)
-        val right = (corners.maxOf { it.x } / pageWidth).coerceIn(left, 1f)
-        // PDF user space has its origin at the lower-left; the model uses top-left.
-        val top = (1f - corners.maxOf { it.y } / pageHeight).coerceIn(0f, 1f)
-        val bottom = (1f - corners.minOf { it.y } / pageHeight).coerceIn(top, 1f)
-        if (right <= left || bottom <= top) return null
-        return DocumentBounds(left, top, right, bottom)
-    }
+    private fun currentImageCorners(): List<PdfPagePoint> = listOf(
+        transformedPoint(0f, 0f),
+        transformedPoint(1f, 0f),
+        transformedPoint(0f, 1f),
+        transformedPoint(1f, 1f)
+    ).map { PdfPagePoint(it.x, it.y) }
 }
 
 /** Captures PDF text fragments with page-relative geometry for layout-aware export. */
