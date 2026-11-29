@@ -1233,11 +1233,9 @@ internal fun LegitimacyPreviewSettingsPanel(
                         OutlinedTextField(
                             value = element.tintColor,
                             onValueChange = { color ->
-                                if (color.isBlank() || Regex("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$").matches(color)) {
-                                    update(settings.copy(graphicElements = editableGraphics.map {
-                                        if (it.id == element.id) it.copy(tintColor = color.uppercase()) else it
-                                    }))
-                                }
+                                update(settings.copy(graphicElements = editableGraphics.map {
+                                    if (it.id == element.id) it.copy(tintColor = color.take(9).uppercase()) else it
+                                }))
                             },
                             label = { Text("Kolor HEX — puste pole zachowuje oryginał") },
                             singleLine = true,
