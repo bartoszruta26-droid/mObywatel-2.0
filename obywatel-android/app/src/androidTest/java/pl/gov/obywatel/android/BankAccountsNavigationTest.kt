@@ -54,18 +54,21 @@ class BankAccountsNavigationTest {
     }
 
     private fun waitForText(text: String, timeoutMillis: Long = 5_000) {
+        composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitUntil(timeoutMillis = timeoutMillis) {
             composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     private fun waitForTag(tag: String, timeoutMillis: Long = 5_000) {
+        composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitUntil(timeoutMillis = timeoutMillis) {
             composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     private fun waitForContentDescription(description: String, timeoutMillis: Long = 5_000) {
+        composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitUntil(timeoutMillis = timeoutMillis) {
             composeRule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
         }
@@ -96,10 +99,9 @@ class BankAccountsNavigationTest {
         }
 
         // Ręczny zegar musi przejść przez animację zmiany ekranu po każdym kliknięciu.
-        // Samo waitForIdle() opróżnia kolejkę zdarzeń, ale nie przesuwa czasu animacji.
+        // Bez przesunięcia zegara testowego przejście animacji nie zostanie zakończone.
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(2_000)
-        advanceAfterInteraction()
 
         // Drugi ekran logowania uruchamia lokalny tryb demonstracyjny.
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
