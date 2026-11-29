@@ -16,7 +16,7 @@ class LegitimacyPreviewSettingsTest {
         assertEquals("graphic-2", elements[1].id)
         assertEquals("Rzeczpospolita\nPolska", elements[1].caption)
         assertEquals("Pod grafiką", elements[1].captionPosition)
-        assertEquals(1.7f, elements[0].scale)
+        assertEquals(2f, elements[0].scale)
         assertEquals(4f, elements[1].scale)
         assertEquals(1.5f, elements[1].captionScale)
         assertTrue(elements[1].y > elements[0].y)
