@@ -2897,7 +2897,9 @@ half4 main(float2 p) {
         0.92 + 0.08 * sin(phase * 6.0 + 4.2)
     );
     float3 tint = profile > 2.5 ? mix(neutral, spectral, 0.35 + interference * 0.45) : neutral;
-    return half4(half3(tint), half(alpha * (0.78 + interference * 0.22)));
+    float finalAlpha = alpha * (0.78 + interference * 0.22);
+    // AGSL zwraca kolor z premultiplikowanym kanałem alfa, zgodnie z kompozycją Android Canvas.
+    return half4(half3(tint * finalAlpha), half(finalAlpha));
 }
 """;
 
