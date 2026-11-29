@@ -173,7 +173,7 @@ class ResumableModelDownloader(
         var connection: HttpURLConnection? = null
         try {
             var current = source.toURL()
-            repeat(6) {
+            for (redirectCount in 0..5) {
                 val candidate = (current.openConnection() as HttpURLConnection).apply {
                     connectTimeout = connectTimeoutMillis
                     readTimeout = readTimeoutMillis
@@ -200,7 +200,7 @@ class ResumableModelDownloader(
                     current = redirected
                 } else {
                     connection = candidate
-                    return@repeat
+                    break
                 }
             }
             val active = connection ?: throw ModelManifestException("Zbyt wiele przekierowań źródła modelu.")
