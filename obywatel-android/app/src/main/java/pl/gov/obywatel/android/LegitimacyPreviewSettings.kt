@@ -2978,12 +2978,39 @@ private fun CredentialBumpMapLayer(
         CredentialOpticalMaps(heights = heights, normals = normals, gloss = gloss)
     }
     var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
-    LaunchedEffect(bitmap, columns, rows) {
+    val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
+        .coerceIn(30f, 120f)
+    LaunchedEffect(bitmap, columns, rows, displayRate) {
         var lastUpdateNanos = 0L
-        val minimumFrameInterval = if (columns <= 24) 33_000_000L else 16_000_000L
+        var previousFrameNanos = 0L
+        var slowFrames = 0
+        var stableFrames = 0
+        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
+        val normalInterval = if (columns <= 24) maxOf(targetFrameNanos, 33_000_000L)
+            else targetFrameNanos
+        var adaptiveInterval = normalInterval
         while (true) {
             withFrameNanos { frameTime ->
-                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= minimumFrameInterval) {
+                if (previousFrameNanos != 0L) {
+                    val frameCost = frameTime - previousFrameNanos
+                    if (frameCost > targetFrameNanos * 1.45f) {
+                        slowFrames++
+                        stableFrames = 0
+                    } else if (frameCost < targetFrameNanos * 1.18f) {
+                        stableFrames++
+                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
+                    }
+                    if (slowFrames >= 4) {
+                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
+                        slowFrames = 0
+                    }
+                    if (stableFrames >= 90) {
+                        adaptiveInterval = normalInterval
+                        stableFrames = 0
+                    }
+                }
+                previousFrameNanos = frameTime
+                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
                     phase = (frameTime / 1_000_000_000f % 7f) / 7f
                     lastUpdateNanos = frameTime
                 }
