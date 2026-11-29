@@ -58,7 +58,12 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
+        // Ekran główny może utrzymywać animacje, dlatego nie czekamy na globalną
+        // bezczynność Compose. Czekamy na konkretny element docelowej nawigacji.
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription("Więcej")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
