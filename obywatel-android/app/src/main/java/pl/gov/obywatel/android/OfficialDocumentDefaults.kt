@@ -76,6 +76,19 @@ internal fun defaultOfficialDocumentFieldValues(documentId: String): Map<String,
         "f13" to "Wniosek o rozpatrzenie możliwości ujęcia zadania w planie finansowym, jeżeli przewiduje to właściwy tryb.",
         "f17" to "Proszę o wskazanie właściwego trybu, podstawy prawnej, wymaganych dokumentów i możliwości rozpatrzenia przedstawionego Celu."
     )
+    "common_rights_nonparliamentary_mandate" -> mapOf(
+        "f2" to "Deklarowany mandat społeczny / organizacyjny — do opisania na podstawie rzeczywistego aktu lub porozumienia.",
+        "f5" to "Zakres reprezentacji wyłącznie w granicach udokumentowanego umocowania; bez kompetencji organu państwa.",
+        "f8" to "Zgodnie z dokumentem źródłowym i zasadami podmiotu powierzającego; do uzupełnienia.",
+        "f9" to "Uchwała, porozumienie, pełnomocnictwo lub inne dokumenty źródłowe — do dołączenia."
+    )
+    "pfc_grant_settlement" -> mapOf(
+        "f0" to "Sprawozdanie robocze — dane do uzupełnienia po realizacji Celu.",
+        "f2" to "Okres sprawozdawczy i termin wynikają z umowy lub instrukcji właściwego dysponenta.",
+        "f10" to "Darowizny i wkład własny wykazywać oddzielnie od dotacji publicznej.",
+        "f14" to "Oświadczam, że dane zostaną sprawdzone z dokumentacją źródłową przed podpisaniem.",
+        "f15" to "Do podpisu osoby uprawnionej po weryfikacji sprawozdania."
+    )
     "pfc_regulation_project" -> mapOf(
         "f0" to "Do uzupełnienia: nazwa konkretnego PFC oraz ustawa tworząca Fundusz.",
         "f1" to "Do potwierdzenia: właściwy dysponent Funduszu i organ rozpatrujący wnioski.",
