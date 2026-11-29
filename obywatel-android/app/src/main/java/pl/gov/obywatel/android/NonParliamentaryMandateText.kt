@@ -172,4 +172,17 @@ Ustawa o wykonywaniu mandatu posła i senatora — tekst jednolity, Dz.U. 2026 p
 INTERPRETACJA PRZYJĘTA W PROJEKCIE
 
 Mandat Posła z Powołania jest w Projekcie wyrazem osobistego, publicznego i odpowiedzialnego przyjęcia służby Narodowi. Jego początek stanowi powołanie, następnie publiczne ślubowanie i ustanowienie mandatu nieparlamentarnego. Wybór parlamentarny jest odrębnym etapem, który może nastąpić później. Całość koncepcji opiera się na suwerenności Narodu, godności człowieka, dobru wspólnym, pokojowym działaniu, prawdzie, sprawiedliwości i poszanowaniu praw wszystkich osób.
+
+
+STATUS PRAWNY POWOŁANIA I MANDATU — ROZRÓŻNIENIE KONIECZNE
+
+W niniejszym Projekcie „powołanie” oznacza najpierw osobisty akt przyjęcia zobowiązania do służby Narodowi. Może ono poprzedzać wybór parlamentarny w chronologii i w sensie etycznym, społecznym oraz organizacyjnym. Nie należy jednak utożsamiać go z formalnym powołaniem na stanowisko publiczne, które wymaga kompetencji podmiotu powołującego i podstawy prawnej.
+
+Należy rozróżniać: (1) powołanie osobiste do służby, (2) mandat społeczny lub projektowy dokumentujący dobrowolne zobowiązanie, (3) mandat publiczny ustanowiony ustawą i uzyskany w procedurze przewidzianej prawem, oraz (4) wykonywanie kompetencji przypisanych organowi. Pierwsze dwa poziomy mogą być realizowane jako inicjatywa obywatelska. Poziom trzeci i czwarty wymagają właściwej podstawy prawnej.
+
+Art. 96 Konstytucji określa skład Sejmu i tryb wyborów. Kandydowanie i zgłaszanie list odbywa się według Kodeksu wyborczego, natomiast uzyskanie mandatu posła następuje w wyniku wyborów i ustalenia ich wyników zgodnie z prawem. Ustawa o wykonywaniu mandatu posła i senatora reguluje wykonywanie już uzyskanego mandatu parlamentarnego, w tym ślubowanie i obowiązki; jej art. 1–2 nie ustanawiają odrębnego mandatu nieparlamentarnego.
+
+Art. 4 Konstytucji uznaje Naród za podmiot władzy zwierzchniej i wskazuje przedstawicielstwo oraz bezpośrednie sprawowanie władzy jako sposoby jej wykonywania. Konkretny tryb referendum, inicjatywy obywatelskiej, petycji i innych form uczestnictwa wynika jednak z odpowiednich przepisów. Samo powołanie ani ślubowanie prywatne nie daje prawa do wydawania wiążących poleceń, rozstrzygania spraw innych osób, reprezentowania państwa, korzystania z immunitetu lub dysponowania środkami publicznymi.
+
+To rozróżnienie nie umniejsza społecznego ani moralnego znaczenia dobrowolnego powołania. Chroni natomiast projekt przed przypisaniem mu skutków prawnych, których przepisy nie ustanawiają, i pozwala wskazać, jakie kompetencje powinny zostać uregulowane w przyszłej ustawie.
 """.trimIndent()
