@@ -1931,6 +1931,14 @@ internal fun UnifiedCredentialCard(
                             opacity = 0.055f, textScale = 1.18f
                         )
                     }
+                    if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
+                        // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
+                        CredentialCastShadowLayer(
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
+                            centerX = 0.82f, centerY = 0.78f,
+                            widthFraction = 0.25f, heightFraction = 0.13f
+                        )
+                    }
                     if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
                         AnimatedHologram(
                             assetId = settings.hologramAssetId,
@@ -1945,6 +1953,19 @@ internal fun UnifiedCredentialCard(
                                     scaleY = if (animationEnabled) 1.035f else 1f
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                 }
+                        )
+                    }
+                    if (animationEnabled) {
+                        // Miękkie cienie wspólnej płaszczyzny zdjęcia, godła, logo i danych.
+                        CredentialCastShadowLayer(
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.62f,
+                            centerX = 0.34f, centerY = 0.42f,
+                            widthFraction = 0.31f, heightFraction = 0.39f
+                        )
+                        CredentialCastShadowLayer(
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.52f,
+                            centerX = 0.70f, centerY = 0.48f,
+                            widthFraction = 0.42f, heightFraction = 0.30f
                         )
                     }
                     Row(
@@ -2459,6 +2480,71 @@ private fun CredentialSpecularLayer(
                 start = androidx.compose.ui.geometry.Offset(travel + diagonal * 0.42f, 0f),
                 end = androidx.compose.ui.geometry.Offset(travel + diagonal * 0.58f, size.height)
             )
+        )
+    }
+}
+
+@Composable
+private fun CredentialCastShadowLayer(
+    pitch: Float,
+    roll: Float,
+    depth: Float,
+    centerX: Float,
+    centerY: Float,
+    widthFraction: Float,
+    heightFraction: Float
+) {
+    ComposeCanvas(
+        Modifier.fillMaxSize().graphicsLayer {
+            // Cień ma własną płaszczyznę: jego przesunięcie jest większe
+            // niż przesunięcie powierzchni, która go rzuca.
+            translationX = roll * depth * 0.30f * density
+            translationY = -pitch * depth * 0.26f * density
+        }
+    ) {
+        val tiltX = roll / 24f
+        val tiltY = pitch / 24f
+        val shadowWidth = size.width * widthFraction
+        val shadowHeight = size.height * heightFraction
+        val castX = size.width * (0.018f + tiltX * 0.018f) * depth
+        val castY = size.height * (0.022f + tiltY * 0.020f) * depth
+        val center = androidx.compose.ui.geometry.Offset(
+            size.width * centerX + castX,
+            size.height * centerY + castY
+        )
+        val blurRadius = maxOf(shadowWidth, shadowHeight) * 0.72f
+        // Szeroki, miękki półcień oraz węższy cień kontaktowy dają wrażenie
+        // uniesienia warstwy nad podłożem bez twardych, sztucznych krawędzi.
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.19f * depth),
+                    Color.Black.copy(alpha = 0.075f * depth),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = blurRadius
+            ),
+            topLeft = androidx.compose.ui.geometry.Offset(
+                center.x - shadowWidth * 0.58f,
+                center.y - shadowHeight * 0.48f
+            ),
+            size = androidx.compose.ui.geometry.Size(shadowWidth * 1.16f, shadowHeight * 0.96f)
+        )
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.12f * depth),
+                    Color.Transparent
+                ),
+                center = androidx.compose.ui.geometry.Offset(center.x, center.y + shadowHeight * 0.08f),
+                radius = blurRadius * 0.42f
+            ),
+            topLeft = androidx.compose.ui.geometry.Offset(
+                center.x - shadowWidth * 0.46f,
+                center.y - shadowHeight * 0.34f
+            ),
+            size = androidx.compose.ui.geometry.Size(shadowWidth * 0.92f, shadowHeight * 0.68f)
         )
     }
 }
