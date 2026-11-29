@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.WebView
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.format.DateTimeParseException
 
 private data class CertificateStandardProfile(
@@ -186,7 +189,17 @@ private val certificateAssetKinds = setOf(
 internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificates: () -> Unit = {}) {
     val context = LocalContext.current
     val globalAppearanceSettings = rememberLegitimacyPreviewSettings(GLOBAL_LEGITIMACY_APPEARANCE_KEY)
-    var assets by remember { mutableStateOf(DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }) }
+    var assets by remember { mutableStateOf<List<BrandAsset>>(emptyList()) }
+    val assetRefreshScope = rememberCoroutineScope()
+    fun refreshAssets() {
+        assetRefreshScope.launch {
+            val loadedAssets = withContext(Dispatchers.IO) {
+                DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+            }
+            assets = loadedAssets
+        }
+    }
+    LaunchedEffect(context) { refreshAssets() }
     var section by remember { mutableStateOf("generator") }
     var status by remember { mutableStateOf("") }
     var previewSvg by remember { mutableStateOf<String?>(null) }
@@ -242,7 +255,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         if (uri != null) runCatching {
             DocumentBrandStore.import(context, uri, resourceOwner.trim().ifBlank { "Biblioteka użytkownika" },
                 importKind, resourceName.trim().ifBlank { uri.lastPathSegment?.substringAfterLast('/') ?: importKind })
-            assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+            refreshAssets()
             status = "Dodano zasób do biblioteki."
             resourceName = ""
         }.onFailure { status = "Import nie powiódł się: ${it.message ?: "błąd"}" }
