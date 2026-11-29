@@ -210,4 +210,19 @@ class ModelManifestTrustStoreTest {
         assertNull(store.trustedKey("revoked"))
         assertEquals(1L, store.currentVersion())
     }
+    @Test
+    fun rejectsReplayOfTheExactSameSignedBundleVersion() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = ModelManifestTrustStore(File(temporaryFolder.root, "same-version-replay/trust.json"), root.public)
+        val bytes = bundle(7, JSONArray().put(entry("catalog-a", modelKey)))
+        val signature = sign(bytes, root)
+
+        assertEquals(7L, store.installSignedBundle(bytes, signature))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(bytes, signature)
+        }
+        assertEquals(7L, store.currentVersion())
+    }
+
 }
