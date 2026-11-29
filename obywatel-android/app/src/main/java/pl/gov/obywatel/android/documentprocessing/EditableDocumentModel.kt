@@ -56,6 +56,24 @@ data class DocumentBounds(
     val height: Float get() = bottom - top
 }
 
+
+/**
+ * Four normalized corners of a transformed page object in clockwise order.
+ * Unlike DocumentBounds, this retains rotation and skew information.
+ */
+data class DocumentQuadrilateral(
+    val topLeft: PdfNormalizedPoint,
+    val topRight: PdfNormalizedPoint,
+    val bottomRight: PdfNormalizedPoint,
+    val bottomLeft: PdfNormalizedPoint
+)
+
+data class PdfNormalizedPoint(val x: Float, val y: Float) {
+    init {
+        require(x in 0f..1f && y in 0f..1f)
+    }
+}
+
 enum class BlockOrigin { PDF_TEXT_LAYER, PDF_IMAGE, OCR, MANUAL }
 
 data class BlockProvenance(
@@ -108,7 +126,8 @@ data class ImageDocumentBlock(
     override val bounds: DocumentBounds? = null,
     override val readingOrder: Int = 0,
     override val provenance: BlockProvenance = BlockProvenance(BlockOrigin.PDF_IMAGE),
-    val alternativeText: String = ""
+    val alternativeText: String = "",
+    val quadrilateral: DocumentQuadrilateral? = null
 ) : DocumentBlock
 
 data class DocumentImageAsset(
