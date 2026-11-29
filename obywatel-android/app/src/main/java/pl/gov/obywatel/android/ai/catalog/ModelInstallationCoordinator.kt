@@ -1,0 +1,108 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android.ai.catalog
+
+import java.io.File
+import java.io.FileInputStream
+
+/**
+ * Orchestrates installation from an already authenticated catalog entry.
+ *
+ * Call from a background worker/IO dispatcher. The coordinator does not own
+ * signing keys: the supplied catalog must have been built from a verified,
+ * signed manifest by the application trust layer.
+ */
+class ModelInstallationCoordinator(
+    private val catalog: AiModelCatalog,
+    private val downloader: ResumableModelDownloader,
+    private val artifactStore: FileModelArtifactStore,
+    private val registry: FileInstalledModelRegistry,
+    private val deviceProfile: () -> DeviceModelProfile,
+    private val nowEpochMillis: () -> Long = System::currentTimeMillis
+) {
+    @Synchronized
+    fun install(
+        modelId: String,
+        version: String,
+        onState: (ModelInstallState) -> Unit = {}
+    ): InstalledModelRecord {
+        val model = catalog.find(modelId, version)
+            ?: throw ModelManifestException("Model nie występuje w uwierzytelnionym katalogu.")
+        require(registry.list().none { it.id == modelId && it.version == version }) {
+            "Ta wersja modelu jest już zarejestrowana."
+        }
+
+        var state = ModelInstallState.AVAILABLE
+        fun move(next: ModelInstallState) {
+            state = ModelInstallStateMachine.transition(state, next)
+            onState(state)
+        }
+
+        var installedFile: File? = null
+        var downloadedFile: File? = null
+        move(ModelInstallState.QUEUED)
+        try {
+            move(ModelInstallState.DOWNLOADING)
+            downloadedFile = downloader.download(model)
+            move(ModelInstallState.VERIFYING)
+            // The artifact store performs an independent streaming size and SHA-256
+            // check and only then publishes the final file via an atomic rename.
+            move(ModelInstallState.CHECKING_COMPATIBILITY)
+            val compatibility = ModelCompatibilityChecker.check(model, deviceProfile())
+            if (!compatibility.compatible) {
+                throw ModelManifestException(
+                    "Urządzenie nie spełnia wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
+                )
+            }
+            installedFile = FileInputStream(downloadedFile).use { input ->
+                artifactStore.install(model, input)
+            }
+            val record = InstalledModelRecord(
+                id = model.id,
+                version = model.version,
+                artifactPath = installedFile.absolutePath,
+                sha256 = model.sha256,
+                installedAtEpochMillis = nowEpochMillis()
+            )
+            try {
+                registry.upsert(record)
+            } catch (failure: Throwable) {
+                artifactStore.remove(model.id, model.version, isActive = false)
+                installedFile = null
+                throw failure
+            }
+            move(ModelInstallState.INSTALLED)
+            return record
+        } catch (failure: Throwable) {
+            if (state != ModelInstallState.FAILED &&
+                ModelInstallStateMachine.canTransition(state, ModelInstallState.FAILED)) {
+                move(ModelInstallState.FAILED)
+            }
+            throw failure
+        } finally {
+            downloadedFile?.delete()
+            downloader.discard(model)
+        }
+    }
+
+    @Synchronized
+    fun activate(modelId: String, version: String) {
+        val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
+            ?: throw IllegalArgumentException("Model nie jest zainstalowany.")
+        val artifact = File(record.artifactPath)
+        require(artifact.isFile && artifact.length() > 0L) {
+            "Plik zainstalowanego modelu jest niedostępny."
+        }
+        registry.setActive(modelId, version)
+    }
+
+    @Synchronized
+    fun remove(modelId: String, version: String): Boolean {
+        val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
+            ?: return false
+        require(!record.active) { "Najpierw dezaktywuj model." }
+        val removed = artifactStore.remove(modelId, version, isActive = false)
+        if (removed) registry.remove(modelId, version)
+        return removed
+    }
+}
