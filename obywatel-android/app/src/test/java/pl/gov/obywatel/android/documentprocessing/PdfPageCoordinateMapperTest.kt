@@ -41,6 +41,20 @@ class PdfPageCoordinateMapperTest {
         )
     }
 
+    @Test
+    fun mapsAllFourTransformedImageCornersBeforeBuildingBounds() {
+        val mapper = PdfPageCoordinateMapper(rect(), 0)
+        val bounds = mapper.bounds(
+            listOf(
+                PdfPagePoint(50f, 80f),
+                PdfPagePoint(150f, 80f),
+                PdfPagePoint(50f, 180f),
+                PdfPagePoint(150f, 180f)
+            )
+        )
+        assertEquals(DocumentBounds(0.2f, 0.46666667f, 0.7f, 0.8f), bounds)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsNonOrthogonalPageRotation() {
         PdfPageCoordinateMapper(rect(), 45)
