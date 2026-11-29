@@ -70,7 +70,7 @@ data class DocumentQuadrilateral(
 
 data class PdfNormalizedPoint(val x: Float, val y: Float) {
     init {
-        require(x in 0f..1f && y in 0f..1f)
+        require(x.isFinite() && y.isFinite())
     }
 }
 
