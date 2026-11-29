@@ -60,6 +60,14 @@ class PdfPageCoordinateMapperTest {
         assertNotNull(q); assertEquals(-0.1f,q!!.p00.x,0.00001f); assertEquals(1.0333333f,q.p00.y,0.00001f)
         assertBounds(DocumentBounds(0f,0.93333334f,0.1f,1f),m.bounds(corners))
     }
+    @Test fun appliesOneHundredEightyDegreeRotationBeforeNormalization() {
+        val m = PdfPageCoordinateMapper(rect(), 180)
+        assertPoint(1f, 0f, m.map(PdfPagePoint(10f, 20f)))
+        assertPoint(0f, 1f, m.map(PdfPagePoint(210f, 320f)))
+        assertEquals(200f, m.displayWidthPoints)
+        assertEquals(300f, m.displayHeightPoints)
+    }
+
     @Test(expected = IllegalArgumentException::class) fun rejectsNonOrthogonalPageRotation() {
         PdfPageCoordinateMapper(rect(),45)
     }
