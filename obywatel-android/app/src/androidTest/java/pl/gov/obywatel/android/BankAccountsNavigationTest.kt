@@ -52,17 +52,25 @@ class BankAccountsNavigationTest {
     }
 
     private fun enterDemoMode() {
-        // Plansza z godłem jest wyświetlana przez 1,5 s przed ekranem powitalnym.
+        // Ekran powitalny może być poprzedzony systemową planszą startową.
         composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Zaloguj się", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        // Przejście do lokalnego trybu demonstracyjnego prowadzi przez dwa ekrany logowania.
+
+        // Ręczny zegar musi przejść przez animację zmiany ekranu po każdym kliknięciu.
+        // Samo waitForIdle() opróżnia kolejkę zdarzeń, ale nie przesuwa czasu animacji.
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.waitForIdle()
+
+        // Drugi ekran logowania uruchamia lokalny tryb demonstracyjny.
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
-        // Ekran główny może utrzymywać animacje, więc czekamy na konkretny cel nawigacji.
+        composeRule.mainClock.advanceTimeBy(2_000)
+        composeRule.waitForIdle()
+
+        // Nie czekamy na globalną bezczynność animowanego pulpitu.
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithContentDescription("Więcej")
                 .fetchSemanticsNodes().isNotEmpty()
