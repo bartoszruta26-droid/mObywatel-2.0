@@ -31,6 +31,14 @@ class ModelManifestTrustStore(
     private val pinnedRootKey: PublicKey
 ) {
     private val lock = Any()
+    private val rootSignatureBytes = (pinnedRootKey as? RSAPublicKey)?.let { root ->
+        val bits = root.modulus.bitLength()
+        require(bits in MIN_RSA_BITS..MAX_RSA_BITS) {
+            "Zakotwiczony klucz główny RSA musi mieć od 2048 do 8192 bitów."
+        }
+        (bits + 7) / 8
+    } ?: throw IllegalArgumentException("Klucz główny magazynu zaufania musi być kluczem RSA.")
+    private val maxRootSignatureBase64Chars = ((rootSignatureBytes + 2) / 3) * 4
 
     fun currentVersion(): Long = synchronized(lock) { readState()?.getLong("version") ?: 0L }
 
@@ -53,47 +61,39 @@ class ModelManifestTrustStore(
             "Pakiet kluczy jest pusty albo przekracza limit."
         }
         val parsed = verifyRootSignedBundle(bundleBytes, signatureBase64)
+        validateBundle(parsed)
 
-        val schema = parsed.optInt("schemaVersion", -1)
-        if (schema != SCHEMA_VERSION) throw ModelManifestException("Nieobsługiwana wersja pakietu kluczy.")
-        val version = parsed.optLong("version", -1L)
-        val previousVersion = readState()?.optLong("version", 0L) ?: 0L
+        val version = parsed.getLong("version")
+        val previousVersion = readState()?.getLong("version") ?: 0L
         if (version <= previousVersion) {
             throw ModelManifestException("Odrzucono cofnięcie lub ponowne użycie wersji pakietu kluczy.")
-        }
-        val entries = parsed.optJSONArray("keys")
-            ?: throw ModelManifestException("Brak listy kluczy w pakiecie.")
-        if (entries.length() !in 1..MAX_KEYS) throw ModelManifestException("Nieprawidłowa liczba kluczy.")
-        val identities = HashSet<String>()
-        for (index in 0 until entries.length()) {
-            val item = entries.getJSONObject(index)
-            val id = item.optString("keyId", "")
-            if (!KEY_ID_PATTERN.matches(id) || !identities.add(id)) {
-                throw ModelManifestException("Nieprawidłowy lub powtórzony identyfikator klucza.")
-            }
-            val encoded = item.optString("publicKeyX509", "")
-            val key = decodeRsaKey(encoded)
-            val status = runCatching {
-                ModelSigningKeyStatus.valueOf(item.optString("status", ""))
-            }.getOrElse { throw ModelManifestException("Nieznany status klucza podpisującego.") }
         }
         persist(bundleBytes, signatureBase64)
         version
     }
 
     /** Verify model manifests only with a currently active key in this root-authenticated keyring. */
-    fun verifyManifest(manifestBytes: ByteArray, signatureBase64: String, keyId: String): AiModelManifest {
-        val key = trustedKey(keyId)
-            ?: throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
-        return SignedModelManifestVerifier.verify(
-            manifestBytes,
-            signatureBase64,
-            Base64.getEncoder().encodeToString(key.encoded)
-        )
-    }
+    fun verifyManifest(manifestBytes: ByteArray, signatureBase64: String, keyId: String): AiModelManifest =
+        synchronized(lock) {
+            // Weryfikacja podpisu i odczyt statusu klucza tworzą jedną sekcję krytyczną.
+            // Unieważnienie nie może nastąpić pomiędzy pobraniem klucza a sprawdzeniem manifestu.
+            val key = trustedKey(keyId)
+                ?: throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
+            SignedModelManifestVerifier.verify(
+                manifestBytes,
+                signatureBase64,
+                Base64.getEncoder().encodeToString(key.encoded)
+            )
+        }
 
     private fun verifyRootSignedBundle(bundleBytes: ByteArray, signatureBase64: String): JSONObject {
+        if (signatureBase64.length > maxRootSignatureBase64Chars) {
+            throw ModelManifestException("Podpis pakietu kluczy przekracza limit dla zakotwiczonego klucza RSA.")
+        }
         val signatureBytes = decodeBase64(signatureBase64, "podpis pakietu kluczy")
+        if (signatureBytes.size != rootSignatureBytes) {
+            throw ModelManifestException("Nieprawidłowa długość podpisu pakietu kluczy.")
+        }
         val verifier = Signature.getInstance("SHA256withRSA")
         verifier.initVerify(pinnedRootKey)
         verifier.update(bundleBytes)
@@ -113,12 +113,46 @@ class ModelManifestTrustStore(
             val envelope = JSONObject(stateFile.readText(Charsets.UTF_8))
             val bytes = decodeBase64(envelope.getString("bundleBase64"), "zapisany pakiet kluczy")
             val signature = envelope.getString("signatureBase64")
-            verifyRootSignedBundle(bytes, signature).also {
-                require(it.optInt("schemaVersion", -1) == SCHEMA_VERSION)
-                require(it.optLong("version", 0L) > 0L)
-            }
+            verifyRootSignedBundle(bytes, signature).also(::validateBundle)
         } catch (failure: Exception) {
             throw IllegalStateException("Stan zaufanych kluczy jest uszkodzony albo ma nieprawidłowy podpis.", failure)
+        }
+    }
+
+    private fun validateBundle(parsed: JSONObject) {
+        if (parsed.optInt("schemaVersion", -1) != SCHEMA_VERSION) {
+            throw ModelManifestException("Nieobsługiwana wersja pakietu kluczy.")
+        }
+        if (parsed.optLong("version", -1L) <= 0L) {
+            throw ModelManifestException("Wersja pakietu kluczy musi być dodatnia.")
+        }
+        val entries = parsed.optJSONArray("keys")
+            ?: throw ModelManifestException("Brak listy kluczy w pakiecie.")
+        if (entries.length() !in 1..MAX_KEYS) {
+            throw ModelManifestException("Nieprawidłowa liczba kluczy.")
+        }
+
+        val identities = HashSet<String>()
+        val fingerprints = HashSet<String>()
+        for (index in 0 until entries.length()) {
+            val item = entries.optJSONObject(index)
+                ?: throw ModelManifestException("Nieprawidłowy wpis klucza podpisującego.")
+            val id = item.optString("keyId", "")
+            if (!KEY_ID_PATTERN.matches(id) || !identities.add(id)) {
+                throw ModelManifestException("Nieprawidłowy lub powtórzony identyfikator klucza.")
+            }
+            val key = decodeRsaKey(item.optString("publicKeyX509", ""))
+            val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(key.encoded)
+                .joinToString("") { byte -> "%02x".format(byte) }
+            if (!fingerprints.add(fingerprint)) {
+                throw ModelManifestException("Ten sam klucz publiczny występuje pod różnymi identyfikatorami.")
+            }
+            runCatching {
+                ModelSigningKeyStatus.valueOf(item.optString("status", ""))
+            }.getOrElse {
+                throw ModelManifestException("Nieznany status klucza podpisującego.")
+            }
         }
     }
 
