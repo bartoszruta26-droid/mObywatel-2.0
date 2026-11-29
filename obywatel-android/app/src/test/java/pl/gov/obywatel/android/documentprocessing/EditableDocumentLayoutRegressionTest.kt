@@ -62,7 +62,9 @@ class EditableDocumentLayoutRegressionTest {
         assertEquals(originalHeading.bounds, editedHeading.bounds)
         assertEquals(originalHeading.bold, editedHeading.bold)
         assertEquals(originalHeading.italic, editedHeading.italic)
-        assertEquals(BlockOrigin.MANUAL, editedHeading.provenance.origin)
+        assertEquals(BlockOrigin.PDF_TEXT_LAYER, editedHeading.provenance.origin)
+        assertEquals(BlockReviewState.CORRECTED, editedHeading.provenance.reviewState)
+        assertEquals(BlockOrigin.MANUAL, editedHeading.provenance.lastEditedBy)
         assertNotEquals(originalHeading.provenance, editedHeading.provenance)
     }
 
@@ -120,6 +122,8 @@ class EditableDocumentLayoutRegressionTest {
         assertEquals("Oryginalna wartość", originalTable.rows.single().single().text)
         assertEquals("Skorygowana wartość", editedTable.rows.single().single().text)
         assertEquals(secondPage, edited.pages[1])
-        assertEquals(BlockOrigin.MANUAL, editedTable.provenance.origin)
+        assertEquals(BlockOrigin.OCR, editedTable.provenance.origin)
+        assertEquals(BlockReviewState.CORRECTED, editedTable.provenance.reviewState)
+        assertEquals(BlockOrigin.MANUAL, editedTable.provenance.lastEditedBy)
     }
 }
