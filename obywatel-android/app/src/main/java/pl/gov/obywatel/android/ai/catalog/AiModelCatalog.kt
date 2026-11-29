@@ -39,6 +39,58 @@ data class AiModelManifest(
 class ModelManifestException(message: String, cause: Throwable? = null) :
     IllegalArgumentException(message, cause)
 
+/** Read-only catalog contract; UI and use cases do not depend on a concrete runtime. */
+interface AiModelCatalog {
+    fun list(task: AiModelTask? = null, language: String? = null): List<AiModelDescriptor>
+    fun find(id: String, version: String): AiModelDescriptor?
+}
+
+class ManifestBackedAiModelCatalog(manifest: AiModelManifest) : AiModelCatalog {
+    private val entries = manifest.models.associateBy { it.id to it.version }
+
+    override fun list(task: AiModelTask?, language: String?): List<AiModelDescriptor> =
+        entries.values
+            .asSequence()
+            .filter { task == null || it.task == task }
+            .filter { language.isNullOrBlank() || language in it.languages }
+            .sortedWith(compareBy<AiModelDescriptor> { it.task.name }.thenBy { it.displayName.lowercase(Locale.ROOT) })
+            .toList()
+
+    override fun find(id: String, version: String): AiModelDescriptor? = entries[id to version]
+}
+
+data class DeviceModelProfile(
+    val supportedAbis: Set<String>,
+    val availableRamBytes: Long,
+    val availableStorageBytes: Long
+)
+
+data class ModelCompatibility(
+    val compatible: Boolean,
+    val reasons: List<String>
+)
+
+/** Conservative device gate; a runtime adapter may add stricter checks. */
+object ModelCompatibilityChecker {
+    fun check(model: AiModelDescriptor, device: DeviceModelProfile): ModelCompatibility {
+        val reasons = buildList {
+            if (model.requiredAbis.isNotEmpty() &&
+                model.requiredAbis.none { it in device.supportedAbis }) {
+                add("Brak zgodnego ABI urządzenia.")
+            }
+            val requiredRam = model.minimumRamBytes
+            if (requiredRam != null && device.availableRamBytes < requiredRam) {
+                add("Za mało dostępnej pamięci RAM.")
+            }
+            if (device.availableStorageBytes < model.artifactSizeBytes) {
+                add("Za mało wolnego miejsca na artefakt modelu.")
+            }
+        }
+        return ModelCompatibility(reasons.isEmpty(), reasons)
+    }
+}
+
+
 /**
  * Strict parser for a small, data-only model manifest.
  *
