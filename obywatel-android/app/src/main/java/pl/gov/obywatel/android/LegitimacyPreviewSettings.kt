@@ -1209,7 +1209,11 @@ internal fun LegitimacyPreviewSettingsPanel(
                     listOf(Triple("", "Automatycznie — tło dokumentu", null)) +
                         assets.filter { asset ->
                             asset.file.endsWith(".svg", true) ||
-                                asset.mimeType.equals("image/svg+xml", true)
+                                asset.mimeType.equals("image/svg+xml", true) ||
+                                (asset.file.startsWith("resource:") && asset.kind in setOf(
+                                    "Ikona wektorowa", "Ikona wektorowa kafelka",
+                                    "Tło wektorowe", "Grafika wektorowa tła kafelków"
+                                ))
                         }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
                 },
                 onSelect = { selected -> update(settings.copy(bumpMapAssetId = selected, bumpMapConfigured = true)) }
@@ -2550,6 +2554,19 @@ private fun credentialBumpMapBitmap(
 ): android.graphics.Bitmap? {
     if (assetId.isBlank()) return fallback
     val asset = DocumentBrandStore.list(context).firstOrNull { it.id == assetId } ?: return fallback
+    if (asset.file.startsWith("resource:")) {
+        val resourceName = asset.file.removePrefix("resource:")
+        val resourceId = context.resources.getIdentifier(resourceName, "drawable", context.packageName)
+        if (resourceId == 0) return fallback
+        return runCatching {
+            val drawable = context.getDrawable(resourceId) ?: return fallback
+            val side = 512
+            android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+                drawable.setBounds(0, 0, side, side)
+                drawable.draw(android.graphics.Canvas(bitmap))
+            }
+        }.getOrElse { fallback }
+    }
     val bytes = DocumentBrandStore.fileBytes(context, assetId, asset) ?: return fallback
     val isSvg = asset.mimeType.equals("image/svg+xml", true) ||
         asset.file.endsWith(".svg", true) ||
