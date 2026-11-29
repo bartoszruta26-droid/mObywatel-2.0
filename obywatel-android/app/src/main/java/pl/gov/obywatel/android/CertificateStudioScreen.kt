@@ -329,29 +329,29 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     DropdownMenu(standardMenu, { standardMenu = false }) {
                         certificateProfiles.forEach { p ->
                             DropdownMenuItem(text = { Text("${p.title} — ${p.reference}") },
-                                onClick = { standardId = p.id; standardMenu = false })
+                                onClick = { standardId = p.id; standardMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         }
                     }
                 }
                 val profile = certificateProfiles.first { it.id == standardId }
                 Text(profile.purpose, style = MaterialTheme.typography.bodySmall)
                 Text(profile.limitation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                OutlinedTextField(issuer, { issuer = it }, label = { Text("Wystawca / organizacja") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(recipient, { recipient = it }, label = { Text("Imię i nazwisko odbiorcy") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(course, { course = it }, label = { Text("Nazwa szkolenia / potwierdzenia") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(scope, { scope = it }, label = { Text("Program / efekty uczenia się") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                OutlinedTextField(hours, { hours = it }, label = { Text("Liczba godzin (opcjonalnie)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Data wydania (RRRR-MM-DD)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(number, { number = it }, label = { Text("Numer / identyfikator certyfikatu") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(signatory, { signatory = it }, label = { Text("Osoba upoważniona do podpisu") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(issuer, { issuer = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Wystawca / organizacja") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(recipient, { recipient = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Imię i nazwisko odbiorcy") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(course, { course = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Nazwa szkolenia / potwierdzenia") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(scope, { scope = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Program / efekty uczenia się") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(hours, { hours = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Liczba godzin (opcjonalnie)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(issueDate, { issueDate = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Data wydania (RRRR-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(number, { number = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Numer / identyfikator certyfikatu") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(signatory, { signatory = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Osoba upoważniona do podpisu") }, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { signatureMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Podpis graficzny: " + (assets.firstOrNull { it.id == signatureId }?.label ?: "brak"))
                     }
                     DropdownMenu(signatureMenu, { signatureMenu = false }) {
-                        DropdownMenuItem(text = { Text("Bez podpisu graficznego") }, onClick = { signatureId = ""; signatureMenu = false })
+                        DropdownMenuItem(text = { Text("Bez podpisu graficznego") }, onClick = { signatureId = ""; signatureMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         assets.filter { it.kind in setOf("Wzór podpisu odręcznego", "Podpis wektorowy (tekst)") }.forEach { a ->
-                            DropdownMenuItem(text = { Text(a.label) }, onClick = { signatureId = a.id; signatureMenu = false })
+                            DropdownMenuItem(text = { Text(a.label) }, onClick = { signatureId = a.id; signatureMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         }
                     }
                 }
@@ -360,9 +360,9 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                         Text("Pieczęć graficzna: " + (assets.firstOrNull { it.id == stampId }?.label ?: "brak"))
                     }
                     DropdownMenu(stampMenu, { stampMenu = false }) {
-                        DropdownMenuItem(text = { Text("Bez pieczęci") }, onClick = { stampId = ""; stampMenu = false })
+                        DropdownMenuItem(text = { Text("Bez pieczęci") }, onClick = { stampId = ""; stampMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         assets.filter { it.kind in setOf("Pieczęć", "Pieczęć graficzna (własna)") }.forEach { a ->
-                            DropdownMenuItem(text = { Text(a.label) }, onClick = { stampId = a.id; stampMenu = false })
+                            DropdownMenuItem(text = { Text(a.label) }, onClick = { stampId = a.id; stampMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         }
                     }
                 }
