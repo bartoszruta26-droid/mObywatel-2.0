@@ -1895,7 +1895,14 @@ internal fun UnifiedCredentialCard(
                         Image(
                             background.asImageBitmap(),
                             contentDescription = "Tło dokumentu",
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                // Najgłębsza warstwa: porusza się najmniej i skaluje,
+                                // aby przy wychyleniu nie odsłaniać krawędzi karty.
+                                translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
+                                translationY = if (animationEnabled) sensorPitch * 0.16f * density else 0f
+                                scaleX = if (animationEnabled) 1.045f else 1f
+                                scaleY = if (animationEnabled) 1.045f else 1f
+                            },
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             alpha = 0.88f
                         )
@@ -1906,11 +1913,22 @@ internal fun UnifiedCredentialCard(
                             modifier = Modifier.align(Alignment.BottomEnd)
                                 .offset(x = settings.hologramOffsetX.dp, y = settings.hologramOffsetY.dp)
                                 .size((cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp))
-                                .graphicsLayer { alpha = settings.hologramAlpha.coerceIn(0f, 1f) }
+                                .graphicsLayer {
+                                    // Warstwa hologramu znajduje się optycznie najbliżej widza.
+                                    translationX = if (animationEnabled) sensorRoll * 0.72f * density else 0f
+                                    translationY = if (animationEnabled) -sensorPitch * 0.62f * density else 0f
+                                    scaleX = if (animationEnabled) 1.035f else 1f
+                                    scaleY = if (animationEnabled) 1.035f else 1f
+                                    alpha = settings.hologramAlpha.coerceIn(0f, 1f)
+                                }
                         )
                     }
                     Row(
-                        Modifier.fillMaxSize().padding(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            // Warstwa zdjęcia, godła, logo i danych ma średnią głębię.
+                            translationX = if (animationEnabled) sensorRoll * 0.42f * density else 0f
+                            translationY = if (animationEnabled) -sensorPitch * 0.36f * density else 0f
+                        }.padding(
                             horizontal = horizontalPadding,
                             vertical = verticalPadding
                         ),
@@ -2032,6 +2050,11 @@ internal fun UnifiedCredentialCard(
                     Modifier.align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(footerHeight)
+                        .graphicsLayer {
+                            // Pasek statusu ma własną paralaksę, niezależną od treści.
+                            translationX = if (animationEnabled) sensorRoll * 0.16f * density else 0f
+                            translationY = if (animationEnabled) -sensorPitch * 0.12f * density else 0f
+                        }
                         .background(Color(0xFF414047))
                         .padding(horizontal = horizontalPadding, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
