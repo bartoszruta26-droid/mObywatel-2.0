@@ -2921,8 +2921,11 @@ private fun CredentialBumpMapLayer(
     raylight: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val gpuShader = remember(bitmap) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    // RuntimeShader wymaga renderowania sprzętowego. W podglądach,
+    // testach i oknach używających software Canvas pozostaje ścieżka Compose.
+    val hardwareAccelerated = androidx.compose.ui.platform.LocalView.current.isHardwareAccelerated
+    val gpuShader = remember(bitmap, hardwareAccelerated) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hardwareAccelerated) {
             runCatching { android.graphics.RuntimeShader(CREDENTIAL_OPTICAL_AGSL) }.getOrNull()
         } else null
     }
