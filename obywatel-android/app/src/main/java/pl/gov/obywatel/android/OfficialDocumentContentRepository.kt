@@ -70,6 +70,16 @@ internal object OfficialDocumentContentRepository {
         (0 until values.length()).map { values.getString(it) }
     }.getOrDefault(emptyList())
 
+    fun legalText(context: Context, key: String, fallback: String = ""): String = runCatching {
+        val file = File(File(context.filesDir, "official-content"), "legal_reference_texts.json")
+        if (!file.exists() || runCatching { JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 1 }.getOrDefault(true)) {
+            val temp = File(file.parentFile, "legal_reference_texts.json.tmp")
+            context.assets.open("content/legal_reference_texts.json").use { input -> temp.outputStream().use(input::copyTo) }
+            if (!temp.renameTo(file)) { temp.copyTo(file, overwrite = true); temp.delete() }
+        }
+        JSONObject(file.readText(Charsets.UTF_8)).getJSONObject("texts").optString(key).takeIf { it.isNotBlank() } ?: fallback
+    }.getOrDefault(fallback)
+
     /** Explicit refresh for future content updates; does not touch user records. */
     @Synchronized
     fun refresh(context: Context) {
