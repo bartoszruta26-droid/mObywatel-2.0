@@ -2134,6 +2134,14 @@ internal fun UnifiedCredentialCard(
                             phaseOffset = 0.71f, speedFactor = 1.32f,
                             opacity = 0.055f, textScale = 1.18f
                         )
+                        if (watermarkOpticalBitmap != null && settings.watermarkBumpStrength > 0f) {
+                            CredentialBumpMapLayer(
+                                bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
+                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                columns = opticalGrid.first, rows = opticalGrid.second,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                     if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
                         // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
@@ -2144,20 +2152,28 @@ internal fun UnifiedCredentialCard(
                         )
                     }
                     if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
-                        AnimatedHologram(
-                            assetId = settings.hologramAssetId,
-                            modifier = Modifier.align(Alignment.BottomEnd)
+                        Box(
+                            Modifier.align(Alignment.BottomEnd)
                                 .offset(x = settings.hologramOffsetX.dp, y = settings.hologramOffsetY.dp)
                                 .size((cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp))
                                 .graphicsLayer {
-                                    // Warstwa hologramu znajduje się optycznie najbliżej widza.
                                     translationX = if (animationEnabled) sensorRoll * 0.72f * density else 0f
                                     translationY = if (animationEnabled) -sensorPitch * 0.62f * density else 0f
                                     scaleX = if (animationEnabled) 1.035f else 1f
                                     scaleY = if (animationEnabled) 1.035f else 1f
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                 }
-                        )
+                        ) {
+                            AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
+                            if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
+                                CredentialBumpMapLayer(
+                                    bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
+                                    pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                    columns = opticalGrid.first, rows = opticalGrid.second,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
                     }
                     if (animationEnabled) {
                         // Miękkie cienie wspólnej płaszczyzny zdjęcia, godła, logo i danych.
@@ -2230,6 +2246,14 @@ internal fun UnifiedCredentialCard(
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                             colorFilter = imageFilter
                                         )
+                                        if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
+                                            CredentialBumpMapLayer(
+                                                bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
+                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                columns = opticalGrid.first, rows = opticalGrid.second,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
                                     } else {
                                         Text("FOTOGRAFIA", fontSize = fieldLabelSize, color = Color(0xFF59616A))
                                     }
@@ -2250,6 +2274,14 @@ internal fun UnifiedCredentialCard(
                                     assetRevision = assetRevision,
                                     title = title
                                 )
+                                if (animationEnabled && crestOpticalBitmap != null && settings.crestBumpStrength > 0f) {
+                                    CredentialBumpMapLayer(
+                                        bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
+                                        pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                        columns = opticalGrid.first, rows = opticalGrid.second,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                             }
                         }
 
@@ -2259,20 +2291,28 @@ internal fun UnifiedCredentialCard(
                         ) {
                             if (settings.showLogo && logo != null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Image(
-                                        logo.asImageBitmap(),
-                                        contentDescription = "Logo wystawcy",
-                                        modifier = Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp))
-                                            .graphicsLayer {
-                                                // Logo ma własną głębokość i subtelne wychylenie.
+                                    Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp))) {
+                                        Image(
+                                            logo.asImageBitmap(),
+                                            contentDescription = "Logo wystawcy",
+                                            modifier = Modifier.fillMaxSize().graphicsLayer {
                                                 translationX = if (animationEnabled) sensorRoll * 0.48f * density else 0f
                                                 translationY = if (animationEnabled) -sensorPitch * 0.40f * density else 0f
                                                 rotationY = if (animationEnabled) sensorRoll * 0.12f else 0f
                                                 rotationX = if (animationEnabled) -sensorPitch * 0.12f else 0f
                                                 cameraDistance = 32f * density
                                             },
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                                    )
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                        )
+                                        if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
+                                            CredentialBumpMapLayer(
+                                                bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
+                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                columns = opticalGrid.first, rows = opticalGrid.second,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             if (horizontal) {
@@ -2866,7 +2906,7 @@ private fun CredentialBumpMapLayer(
                 // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
                 val viewDot = ((1f - kotlin.math.abs(pitch) / 42f * 0.34f - kotlin.math.abs(roll) / 42f * 0.34f)
                     .coerceIn(0.18f, 1f))
-                val fresnel = kotlin.math.pow((1f - viewDot).coerceIn(0f, 1f), 5f)
+                val fresnel = (1f - viewDot).coerceIn(0f, 1f).let { kotlin.math.pow(it.toDouble(), 5.0).toFloat() }
                 val diffractionPhase = (nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f)
                 val interference = (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
                 val profileGain = when (profile) {
