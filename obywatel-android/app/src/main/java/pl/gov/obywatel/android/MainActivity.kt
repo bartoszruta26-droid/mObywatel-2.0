@@ -65,6 +65,8 @@ import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -3294,6 +3296,30 @@ private fun DashboardDocumentGrid(
         "list" -> 1
         else -> 2
     }
+    val preferences = remember(context) {
+        context.getSharedPreferences("dashboard_document_preferences", Context.MODE_PRIVATE)
+    }
+    val orderedDocuments = remember(documents) {
+        val savedOrder = preferences.getString("document_order", "").orEmpty()
+            .split("|").filter { it.isNotBlank() }
+        val byId = documents.associateBy { it.first }
+        val restored = savedOrder.mapNotNull { byId[it] }
+        (restored + documents.filterNot { item -> restored.any { it.first == item.first } })
+            .toMutableList()
+    }
+    var draggedId by remember { mutableStateOf<String?>(null) }
+    var dragStartIndex by remember { mutableIntStateOf(-1) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+
+    fun persistOrder() {
+        val previous = preferences.getString("document_order", "").orEmpty()
+            .split("|").filter { it.isNotBlank() }
+        val currentIds = orderedDocuments.map { it.first }
+        val merged = currentIds + previous.filterNot { it in currentIds }
+        preferences.edit().putString("document_order", merged.joinToString("|")).apply()
+    }
+
     // Jeden nasłuch czujnika na całą siatkę, zamiast osobnego listenera dla każdego kafelka.
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -3315,7 +3341,6 @@ private fun DashboardDocumentGrid(
                     SensorManager.getOrientation(rotationMatrix, orientation)
                     val targetPitch = orientation[1].coerceIn(-0.20f, 0.20f)
                     val targetRoll = orientation[2].coerceIn(-0.20f, 0.20f)
-                    // Filtr dolnoprzepustowy ogranicza drgania i nadaje ruchowi miękkość.
                     sensorPitch += (targetPitch - sensorPitch) * 0.18f
                     sensorRoll += (targetRoll - sensorRoll) * 0.18f
                 }
@@ -3333,20 +3358,22 @@ private fun DashboardDocumentGrid(
     val targetRotationY = if (motionEnabled) (sensorRoll * 8.5f).coerceIn(-1.7f, 1.7f) else 0f
     val animatedRotationX by animateFloatAsState(targetRotationX, tween(180), label = "document-tile-pitch")
     val animatedRotationY by animateFloatAsState(targetRotationY, tween(180), label = "document-tile-roll")
-    val rows = documents.chunked(columns)
+    val rows = orderedDocuments.chunked(columns)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (id, title, iconRes) ->
+                    val currentIndex = orderedDocuments.indexOfFirst { it.first == id }
+                    val isDragged = draggedId == id
                     val interactionSource = remember(id) { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
-                        targetValue = if (motionEnabled && pressed) 0.975f else 1f,
+                        targetValue = if (motionEnabled && pressed) 0.975f else if (isDragged) 1.035f else 1f,
                         animationSpec = tween(durationMillis = 115),
                         label = "document-tile-press-scale"
                     )
                     val elevation by animateDpAsState(
-                        targetValue = if (motionEnabled) { if (pressed) 1.dp else 3.dp } else 1.dp,
+                        targetValue = if (isDragged) 10.dp else if (motionEnabled && !pressed) 3.dp else 1.dp,
                         animationSpec = tween(durationMillis = 140),
                         label = "document-tile-elevation"
                     )
@@ -3359,12 +3386,56 @@ private fun DashboardDocumentGrid(
                                 rotationX = if (motionEnabled) animatedRotationX else 0f
                                 rotationY = if (motionEnabled) animatedRotationY else 0f
                                 cameraDistance = 28f * density
-                                shadowElevation = if (motionEnabled) elevation.toPx() else 0f
+                                shadowElevation = if (motionEnabled || isDragged) elevation.toPx() else 0f
+                                translationX = if (isDragged) dragOffsetX else 0f
+                                translationY = if (isDragged) dragOffsetY else 0f
+                                alpha = if (isDragged) 0.92f else 1f
+                            }
+                            .pointerInput(id, columns, orderedDocuments.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggedId = id
+                                        dragStartIndex = currentIndex
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        if (draggedId == id && dragStartIndex >= 0) {
+                                            dragOffsetX += dragAmount.x
+                                            dragOffsetY += dragAmount.y
+                                            val cellWidth = size.width + 8.dp.toPx()
+                                            val cellHeight = size.height + 8.dp.toPx()
+                                            val columnDelta = (dragOffsetX / cellWidth).roundToInt()
+                                            val rowDelta = (dragOffsetY / cellHeight).roundToInt()
+                                            val targetIndex = (dragStartIndex + rowDelta * columns + columnDelta)
+                                                .coerceIn(0, orderedDocuments.lastIndex)
+                                            val fromIndex = orderedDocuments.indexOfFirst { it.first == id }
+                                            if (fromIndex >= 0 && targetIndex != fromIndex) {
+                                                val moved = orderedDocuments.removeAt(fromIndex)
+                                                orderedDocuments.add(targetIndex.coerceIn(0, orderedDocuments.size), moved)
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        persistOrder()
+                                        draggedId = null
+                                        dragStartIndex = -1
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragCancel = {
+                                        draggedId = null
+                                        dragStartIndex = -1
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                    }
+                                )
                             }
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null
-                            ) { onOpen(id) }
+                            ) { if (draggedId == null) onOpen(id) }
                             .testTag("dashboard-document-$id"),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -3430,7 +3501,6 @@ private fun DashboardDocumentGrid(
         }
     }
 }
-
 private fun documentTileIconResource(context: Context, documentKey: String, fallback: Int): Int {
     val selected = context.getSharedPreferences("legitimacy_preview_preferences", Context.MODE_PRIVATE)
         .getString("${documentKey}_tile_icon", "").orEmpty()
