@@ -71,21 +71,23 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
             }
         } else {
             val type=officialDocTypes.first { it.id==selected }
+            val documentTitle = OfficialDocumentContentRepository.title(context, type.id, type.title)
+            val documentFields = OfficialDocumentContentRepository.fields(context, type.id, type.fields)
             val values=records[type.id].orEmpty()
             val settingsState = rememberLegitimacyPreviewSettings(type.id)
             val local = remember(type.id, records) { mutableStateMapOf<String, String>().apply { putAll(defaultOfficialDocumentFieldValues(type.id)); putAll(values) } }
-            Text(type.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
+            Text(documentTitle,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
             if(type.note.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) {
                 Text(type.note,Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
             }
             if (readOnly) {
                 val previewSettings = settingsState.value
-                val previewFields = type.fields.mapIndexed { index, label ->
+                val previewFields = documentFields.mapIndexed { index, label ->
                     Triple("field_$index", label.uppercase(), local["f$index"].orEmpty().ifBlank { "—" })
                 }
                 CredentialCardSides(
                     documentKey = type.id,
-                    title = type.title.uppercase(),
+                    title = documentTitle.uppercase(),
                     subtitle = "PODGLĄD EWIDENCYJNY",
                     holderName = local.values.firstOrNull { it.isNotBlank() } ?: "DANE DOKUMENTU",
                     fields = previewFields,
@@ -97,7 +99,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                 if (!LocalDocumentOcrStageRendered.current) {
                     GeneralDocumentOcrEditor("civil", local, context) { status = it }
                 }
-                type.fields.forEachIndexed { index, label ->
+                documentFields.forEachIndexed { index, label ->
                     DocumentFieldEditor(
                         documentKey = type.id,
                         fieldKey = "field_$index",
