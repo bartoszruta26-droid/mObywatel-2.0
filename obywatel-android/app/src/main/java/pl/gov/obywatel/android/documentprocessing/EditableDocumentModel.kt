@@ -58,13 +58,32 @@ data class DocumentBounds(
 
 enum class BlockOrigin { PDF_TEXT_LAYER, PDF_IMAGE, OCR, MANUAL }
 
+/** Stan kontroli jakości bloku niezależny od jego pierwotnego źródła. */
+enum class BlockReviewState { UNREVIEWED, NEEDS_REVIEW, CORRECTED, APPROVED }
+
 data class BlockProvenance(
+    /** Pierwotne źródło danych; korekta ręczna nie nadpisuje tej informacji. */
     val origin: BlockOrigin,
     val provider: String? = null,
     val confidence: Float? = null,
-    val sourceObjectId: String? = null
+    val sourceObjectId: String? = null,
+    /** Oryginalny odczyt zachowany przy pierwszej ręcznej korekcie. */
+    val originalText: String? = null,
+    val reviewState: BlockReviewState = BlockReviewState.UNREVIEWED,
+    /** Ostatni podmiot, który zmienił treść lub zasób bloku. */
+    val lastEditedBy: BlockOrigin? = null
 ) {
-    init { require(confidence == null || confidence in 0f..1f) }
+    init {
+        require(confidence == null || confidence in 0f..1f)
+        require(provider == null || provider.isNotBlank())
+        require(sourceObjectId == null || sourceObjectId.isNotBlank())
+    }
+
+    fun markCorrected(originalContent: String? = null): BlockProvenance = copy(
+        originalText = originalText ?: originalContent,
+        reviewState = BlockReviewState.CORRECTED,
+        lastEditedBy = BlockOrigin.MANUAL
+    )
 }
 
 data class TextDocumentBlock(
