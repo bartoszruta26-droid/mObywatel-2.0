@@ -45,6 +45,31 @@ internal object OfficialDocumentStore {
         val target=file(context); val tmp=File(target.parentFile,target.name+".tmp"); tmp.writeBytes(crypt(root.toString().toByteArray(Charsets.UTF_8),true))
         if(!tmp.renameTo(target)){tmp.copyTo(target,true);tmp.delete()}
     }
+
+    /**
+     * Seed only absent fields. Existing user values, including intentionally blank
+     * values, are never overwritten. The merged defaults are stored encrypted.
+     */
+    fun loadWithDefaults(context: Context): Map<String, Map<String, String>> {
+        val existing = load(context)
+        val merged = existing.toMutableMap()
+        var changed = false
+        officialDocTypes.forEach { type ->
+            val defaults = defaultOfficialDocumentFieldValues(type.id)
+            if (defaults.isNotEmpty()) {
+                val current = merged[type.id].orEmpty().toMutableMap()
+                defaults.forEach { (key, value) ->
+                    if (key !in current) {
+                        current[key] = value
+                        changed = true
+                    }
+                }
+                if (current.isNotEmpty()) merged[type.id] = current
+            }
+        }
+        if (changed) save(context, merged)
+        return merged
+    }
     fun addAttachment(context:Context, uri:Uri, docId:String):String {
         val bytes=context.contentResolver.openInputStream(uri)?.use { input ->
             val out=java.io.ByteArrayOutputStream(); val buf=ByteArray(8192); var total=0
