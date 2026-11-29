@@ -92,14 +92,26 @@ class EditableDocxExporter {
     }
 
     private fun tableXml(block: TableDocumentBlock): String = buildString {
+        val columnCount = block.rows.maxOf { row -> row.sumOf { it.columnSpan } }
+        val columnWidth = (9000 / columnCount).coerceAtLeast(1)
         append("""<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="808080"/><w:left w:val="single" w:sz="4" w:color="808080"/><w:bottom w:val="single" w:sz="4" w:color="808080"/><w:right w:val="single" w:sz="4" w:color="808080"/><w:insideH w:val="single" w:sz="4" w:color="B0B0B0"/><w:insideV w:val="single" w:sz="4" w:color="B0B0B0"/></w:tblBorders></w:tblPr>""")
+        append("<w:tblGrid>")
+        repeat(columnCount) { append("""<w:gridCol w:w="$columnWidth"/>""") }
+        append("</w:tblGrid>")
         block.rows.forEach { row ->
             append("<w:tr>")
+            var occupiedColumns = 0
             row.forEach { cell ->
                 val span = if (cell.columnSpan > 1) """<w:gridSpan w:val="${cell.columnSpan}"/>""" else ""
                 val shading = if (cell.isHeader) """<w:shd w:fill="E7EDF5"/>""" else ""
                 val bold = if (cell.isHeader) "<w:b/>" else ""
                 append("""<w:tc><w:tcPr>$span$shading</w:tcPr><w:p><w:r><w:rPr>$bold</w:rPr><w:t xml:space="preserve">${escapeXml(cell.text)}</w:t></w:r></w:p></w:tc>""")
+                occupiedColumns += cell.columnSpan
+            }
+            // OCR may miss a cell. Emit an explicit empty Word cell rather than
+            // shifting all following rows into a different column structure.
+            repeat((columnCount - occupiedColumns).coerceAtLeast(0)) {
+                append("<w:tc><w:tcPr></w:tcPr><w:p/></w:tc>")
             }
             append("</w:tr>")
         }
