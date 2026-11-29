@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
@@ -52,17 +53,29 @@ class FileInstalledModelRegistry(private val registryFile: File) {
         if (!registryFile.exists()) return@synchronized emptyList()
         val root = runCatching { JSONObject(registryFile.readText(Charsets.UTF_8)) }
             .getOrElse { throw IllegalStateException("Rejestr modeli jest uszkodzony.", it) }
-        require(root.optInt("schemaVersion") == 1) { "Nieobsługiwana wersja rejestru modeli." }
+        val schemaVersion = root.optInt("schemaVersion", -1)
+        require(schemaVersion == 1 || schemaVersion == 2) {
+            "Nieobsługiwana wersja rejestru modeli."
+        }
         val array = root.optJSONArray("models") ?: JSONArray()
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
+            val task = if (!item.has("task") || item.isNull("task")) {
+                null
+            } else {
+                runCatching { AiModelTask.valueOf(item.getString("task")) }
+                    .getOrElse { throw IllegalStateException("Nieznane zadanie modelu w rejestrze.", it) }
+            }
             InstalledModelRecord(
                 id = item.getString("id"),
                 version = item.getString("version"),
                 artifactPath = item.getString("artifactPath"),
                 sha256 = item.getString("sha256"),
                 installedAtEpochMillis = item.getLong("installedAtEpochMillis"),
-                active = item.optBoolean("active", false)
+                task = task,
+                // Legacy records without task metadata are deliberately inactive:
+                // their previous global active flag cannot be mapped safely.
+                active = task != null && item.optBoolean("active", false)
             )
         }
     }
@@ -71,16 +84,21 @@ class FileInstalledModelRegistry(private val registryFile: File) {
         require(record.id.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")))
         require(record.version.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")))
         require(record.sha256.matches(Regex("^[0-9a-fA-F]{64}$")))
+        require(record.task != null) { "Każdy nowy rekord modelu musi określać zadanie AI." }
         val records = list().filterNot { it.id == record.id && it.version == record.version } + record
         persist(records)
     }
 
     fun setActive(id: String, version: String) = synchronized(lock) {
         val records = list()
-        require(records.any { it.id == id && it.version == version }) {
-            "Nie można aktywować modelu, którego nie ma w rejestrze."
-        }
-        persist(records.map { it.copy(active = it.id == id && it.version == version) })
+        val selected = records.singleOrNull { it.id == id && it.version == version }
+            ?: throw IllegalArgumentException("Nie można aktywować modelu, którego nie ma w rejestrze.")
+        val selectedTask = selected.task
+            ?: throw IllegalStateException("Nie można aktywować rekordu bez przypisanego zadania AI.")
+        // LLM, ASR and TTS each keep their own active model.
+        persist(records.map {
+            it.copy(active = it.task == selectedTask && it.id == id && it.version == version)
+        })
     }
 
     fun remove(id: String, version: String) = synchronized(lock) {
@@ -95,12 +113,13 @@ class FileInstalledModelRegistry(private val registryFile: File) {
         val parent = registryFile.absoluteFile.parentFile
             ?: throw IllegalStateException("Brak katalogu rejestru.")
         if (!parent.exists() && !parent.mkdirs()) throw IllegalStateException("Nie można utworzyć katalogu rejestru.")
-        val root = JSONObject().put("schemaVersion", 1)
+        val root = JSONObject().put("schemaVersion", 2)
         val array = JSONArray()
         records.forEach { record ->
             array.put(JSONObject()
                 .put("id", record.id)
                 .put("version", record.version)
+                .put("task", requireNotNull(record.task).name)
                 .put("artifactPath", record.artifactPath)
                 .put("sha256", record.sha256.lowercase())
                 .put("installedAtEpochMillis", record.installedAtEpochMillis)
@@ -133,6 +152,7 @@ data class InstalledModelRecord(
     val artifactPath: String,
     val sha256: String,
     val installedAtEpochMillis: Long,
+    val task: AiModelTask? = null,
     val active: Boolean = false
 )
 
@@ -141,13 +161,20 @@ data class InstalledModelRecord(
  * and a server validator (ETag or Last-Modified). Redirects may not change host,
  * scheme or port. Invoke from a worker/IO dispatcher, never the UI thread.
  */
+interface ModelArtifactDownloader {
+    fun download(model: AiModelDescriptor): File
+    fun discard(model: AiModelDescriptor)
+}
+
+/** Keeps the partial file and validator metadata when a transfer is interrupted. */
 class ResumableModelDownloader(
     private val workDirectory: File,
     private val maximumBytes: Long = AiModelManifestParser.MAX_ARTIFACT_BYTES,
     private val connectTimeoutMillis: Int = 15_000,
     private val readTimeoutMillis: Int = 30_000
-) {
-    fun download(model: AiModelDescriptor): File {
+) : ModelArtifactDownloader {
+    @Synchronized
+    override fun download(model: AiModelDescriptor): File {
         require(model.artifactSizeBytes in 1..maximumBytes) { "Nieprawidłowy rozmiar modelu." }
         val source = URI(model.sourceUri)
         require(source.scheme.equals("https", true) && !source.host.isNullOrBlank() &&
@@ -268,8 +295,8 @@ class ResumableModelDownloader(
                     output.fd.sync()
                 }
             }
-            require(partial.length() == model.artifactSizeBytes) {
-                "Pobieranie nie jest kompletne; plik tymczasowy zachowano do wznowienia."
+            if (partial.length() != model.artifactSizeBytes) {
+                throw IOException("Pobieranie nie jest kompletne; plik tymczasowy zachowano do wznowienia.")
             }
             return partial
         } finally {
@@ -277,7 +304,8 @@ class ResumableModelDownloader(
         }
     }
 
-    fun discard(model: AiModelDescriptor) {
+    @Synchronized
+    override fun discard(model: AiModelDescriptor) {
         val safeName = "${model.id}-${model.version}".replace(Regex("[^A-Za-z0-9._+-]"), "_")
         File(workDirectory, "$safeName.part").delete()
         File(workDirectory, "$safeName.resume.json").delete()
