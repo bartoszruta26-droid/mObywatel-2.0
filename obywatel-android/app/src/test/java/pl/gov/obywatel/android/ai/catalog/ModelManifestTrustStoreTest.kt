@@ -211,6 +211,43 @@ class ModelManifestTrustStoreTest {
         assertEquals(1L, store.currentVersion())
     }
     @Test
+    fun rotatesSigningKeyAndRejectsRevokedKeyAfterPersistedReload() {
+        val root = keyPair()
+        val oldModelKey = keyPair()
+        val newModelKey = keyPair()
+        val file = File(temporaryFolder.root, "rotation/trust.json")
+        val store = ModelManifestTrustStore(file, root.public)
+
+        val initialBundle = bundle(10, JSONArray().put(entry("catalog-old", oldModelKey)))
+        store.installSignedBundle(initialBundle, sign(initialBundle, root))
+        val manifest = manifestBytes()
+        assertEquals(
+            "demo",
+            store.verifyManifest(manifest, sign(manifest, oldModelKey), "catalog-old").models.single().id
+        )
+
+        val rotatedBundle = bundle(
+            11,
+            JSONArray()
+                .put(entry("catalog-old", oldModelKey, "REVOKED"))
+                .put(entry("catalog-new", newModelKey, "ACTIVE"))
+        )
+        store.installSignedBundle(rotatedBundle, sign(rotatedBundle, root))
+
+        val reloadedStore = ModelManifestTrustStore(file, root.public)
+        assertEquals(11L, reloadedStore.currentVersion())
+        assertNull(reloadedStore.trustedKey("catalog-old"))
+        assertEquals(newModelKey.public, reloadedStore.trustedKey("catalog-new"))
+        assertThrows(ModelManifestException::class.java) {
+            reloadedStore.verifyManifest(manifest, sign(manifest, oldModelKey), "catalog-old")
+        }
+        assertEquals(
+            "demo",
+            reloadedStore.verifyManifest(manifest, sign(manifest, newModelKey), "catalog-new").models.single().id
+        )
+    }
+
+    @Test
     fun rejectsReplayOfTheExactSameSignedBundleVersion() {
         val root = keyPair()
         val modelKey = keyPair()
