@@ -53,7 +53,7 @@ internal val nonParliamentaryMandateDocumentTypes = listOf(
             "Podpis osoby przyjmującej / świadków — jeżeli dotyczy",
             "Załączniki / dowody złożenia"
         ),
-        "Protokół dokumentuje dobrowolne oświadczenie. Nie zastępuje ślubowania poselskiego z art. 104 Konstytucji RP ani ślubowania wymaganego ustawą dla określonej służby lub urzędu. Nie nadaje statusu funkcjonariusza ani uprawnień publicznych."
+        "Protokół dokumentuje dobrowolne oświadczenie. Nie zastępuje ślubowania poselskiego z art. 104 Konstytucji RP ani ślubowania wymaganego ustawą dla określonej służby lub urzędu. Nie nadaje mandatu parlamentarnego, statusu funkcjonariusza ani kompetencji publicznych."
     ),
     OfficialDocType(
         "common_rights_nonparliamentary_statute",
