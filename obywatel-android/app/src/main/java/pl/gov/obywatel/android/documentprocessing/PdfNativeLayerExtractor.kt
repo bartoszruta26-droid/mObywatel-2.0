@@ -10,6 +10,10 @@ import android.net.Uri
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.contentstream.PDFStreamEngine
+import com.tom_roush.pdfbox.contentstream.operator.Operator
+import com.tom_roush.pdfbox.cos.COSBase
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import java.io.ByteArrayOutputStream
@@ -57,54 +61,53 @@ internal class PdfNativeLayerExtractor(
 
                     var order = blocks.size
                     var extractedImageBytes = 0L
-                    val resources = page.resources
-                    if (resources != null) {
-                        for (name in resources.xObjectNames) {
-                            val xObject = resources.getXObject(name)
-                            if (xObject is PDImageXObject) {
-                                val bitmap = xObject.image
-                                require(bitmap.width.toLong() * bitmap.height.toLong() <= MAX_IMAGE_PIXELS) {
-                                    "Obraz osadzony w PDF przekracza limit rozdzielczości."
-                                }
-                                val png = ByteArrayOutputStream().use { output ->
-                                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                                        "Nie udało się zakodować obrazu PDF."
-                                    }
-                                    output.toByteArray()
-                                }
-                                require(png.size <= MAX_IMAGE_BYTES) {
-                                    "Obraz osadzony w PDF przekracza limit 30 MB."
-                                }
-                                extractedImageBytes += png.size
-                                totalExtractedImageBytes += png.size
-                                require(extractedImageBytes <= MAX_PAGE_IMAGE_BYTES) {
-                                    "Łączny rozmiar grafik strony przekracza limit 50 MB."
-                                }
-                                require(totalExtractedImageBytes <= MAX_DOCUMENT_IMAGE_BYTES) {
-                                    "Łączny rozmiar grafik dokumentu przekracza limit 100 MB."
-                                }
-                                    val id = "pdf-image-$pageNumber-$order"
-                                    blocks += ImageDocumentBlock(
-                                        id = id,
-                                        asset = DocumentImageAsset(
-                                            id = id,
-                                            fileName = "strona-$pageNumber-obraz-$order.png",
-                                            contentType = "image/png",
-                                            bytes = png,
-                                            pixelWidth = bitmap.width,
-                                            pixelHeight = bitmap.height
-                                        ),
-                                        readingOrder = order,
-                                        provenance = BlockProvenance(
-                                            origin = BlockOrigin.PDF_IMAGE,
-                                            provider = "pdfbox-android",
-                                            sourceObjectId = name.name
-                                        )
-                                    )
-                                    order++
-                            }
+                    val imageScanner = PageImagePlacementScanner(
+                        pageWidth = page.cropBox.width,
+                        pageHeight = page.cropBox.height
+                    ) { xObject, resourceName, bounds ->
+                        val bitmap = xObject.image
+                        require(bitmap.width.toLong() * bitmap.height.toLong() <= MAX_IMAGE_PIXELS) {
+                            "Obraz osadzony w PDF przekracza limit rozdzielczości."
                         }
+                        val png = ByteArrayOutputStream().use { output ->
+                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                                "Nie udało się zakodować obrazu PDF."
+                            }
+                            output.toByteArray()
+                        }
+                        require(png.size <= MAX_IMAGE_BYTES) {
+                            "Obraz osadzony w PDF przekracza limit 30 MB."
+                        }
+                        extractedImageBytes += png.size
+                        totalExtractedImageBytes += png.size
+                        require(extractedImageBytes <= MAX_PAGE_IMAGE_BYTES) {
+                            "Łączny rozmiar grafik strony przekracza limit 50 MB."
+                        }
+                        require(totalExtractedImageBytes <= MAX_DOCUMENT_IMAGE_BYTES) {
+                            "Łączny rozmiar grafik dokumentu przekracza limit 100 MB."
+                        }
+                        val id = "pdf-image-$pageNumber-$order"
+                        blocks += ImageDocumentBlock(
+                            id = id,
+                            asset = DocumentImageAsset(
+                                id = id,
+                                fileName = "strona-$pageNumber-obraz-$order.png",
+                                contentType = "image/png",
+                                bytes = png,
+                                pixelWidth = bitmap.width,
+                                pixelHeight = bitmap.height
+                            ),
+                            bounds = bounds,
+                            readingOrder = order,
+                            provenance = BlockProvenance(
+                                origin = BlockOrigin.PDF_IMAGE,
+                                provider = "pdfbox-android",
+                                sourceObjectId = resourceName
+                            )
+                        )
+                        order++
                     }
+                    imageScanner.processPage(page)
 
                     EditablePage(
                         number = pageNumber,
