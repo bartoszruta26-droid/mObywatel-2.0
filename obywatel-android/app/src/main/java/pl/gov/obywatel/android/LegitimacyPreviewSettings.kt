@@ -1714,6 +1714,47 @@ internal fun UnifiedCredentialCard(
     var showIdentityDetails by remember(documentKey) { mutableStateOf(false) }
     var showShortcuts by remember(documentKey) { mutableStateOf(false) }
     var animationEnabled by remember(documentKey) { mutableStateOf(false) }
+    var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
+    var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
+    val rotationVectorSensor = remember(context) {
+        (context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager)
+            ?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
+    }
+    val sensorManager = remember(context) {
+        context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+    }
+    DisposableEffect(animationEnabled, rotationVectorSensor, sensorManager) {
+        if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
+            val rotationMatrix = FloatArray(9)
+            val orientation = FloatArray(3)
+            val listener = object : android.hardware.SensorEventListener {
+                override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                    android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
+                    // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
+                    val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
+                    val nextRoll = Math.toDegrees(orientation[2].toDouble()).toFloat().coerceIn(-24f, 24f)
+                    sensorPitch = sensorPitch * 0.78f + nextPitch * 0.22f
+                    sensorRoll = sensorRoll * 0.78f + nextRoll * 0.22f
+                }
+                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+            }
+            sensorManager.registerListener(
+                listener,
+                rotationVectorSensor,
+                android.hardware.SensorManager.SENSOR_DELAY_GAME
+            )
+            onDispose {
+                sensorManager.unregisterListener(listener)
+                sensorPitch = 0f
+                sensorRoll = 0f
+            }
+        } else {
+            sensorPitch = 0f
+            sensorRoll = 0f
+            onDispose { }
+        }
+    }
     val animationRotation by animateFloatAsState(
         targetValue = if (animationEnabled) 7f else 0f,
         animationSpec = tween(durationMillis = 650),
@@ -1814,8 +1855,12 @@ internal fun UnifiedCredentialCard(
 
     Card(
         modifier = Modifier.fillMaxWidth().graphicsLayer {
-            rotationY = animationRotation
-            cameraDistance = 24f * density
+            // rotationVector łączy żyroskop, akcelerometr i magnetometr, jeśli są dostępne.
+            rotationY = if (animationEnabled) (sensorRoll * 0.72f + animationRotation) else animationRotation
+            rotationX = if (animationEnabled) -sensorPitch * 0.72f else 0f
+            translationX = if (animationEnabled) sensorRoll * 0.35f * density else 0f
+            translationY = if (animationEnabled) sensorPitch * 0.18f * density else 0f
+            cameraDistance = 28f * density
         },
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -2019,8 +2064,14 @@ internal fun UnifiedCredentialCard(
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2879D8)),
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
         ) {
-            Text(if (animationEnabled) "Wyłącz animację" else "Włącz animację",
-                color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(
+                when {
+                    animationEnabled && rotationVectorSensor == null -> "Wyłącz animację"
+                    animationEnabled -> "Wyłącz animację"
+                    else -> "Włącz animację 3D"
+                },
+                color = Color.White, fontWeight = FontWeight.SemiBold
+            )
         }
         Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
