@@ -39,7 +39,8 @@ internal fun defaultOfficialDocumentFieldValues(documentId: String): Map<String,
         "f11" to "Wprowadza się rejestr konfliktów interesów, ograniczenia dostępu do danych, procedurę skarg i zasady odpowiedzialności.",
         "f12" to "Zmiany statutu wymagają uchwały podmiotu uprawnionego; zakończenie działalności następuje w trybie zgodnym z właściwą formą prawną.",
         "f13" to "Postanowienia przejściowe nie nadają wstecznie kompetencji ani statusu publicznego.",
-        "f14" to "Projekt wymaga przeglądu prawnego i przyjęcia przez podmiot posiadający właściwe umocowanie."
+        "f14" to "Podmiot uprawniony do uchwalenia statutu i podstawa jego umocowania — do uzupełnienia po weryfikacji.",
+        "f15" to "Data, miejsce i podpisy — do uzupełnienia po przyjęciu projektu przez uprawniony podmiot."
     )
     "common_rights_nonparliamentary_competency_scheme" -> mapOf(
         "f0" to "Osobiste zobowiązanie i motywacja; nie jest źródłem kompetencji wobec osób trzecich.",
@@ -74,7 +75,8 @@ internal fun defaultOfficialDocumentFieldValues(documentId: String): Map<String,
         "f10" to "Źródła publiczne, darowizny prywatne i wkład własny należy ewidencjonować oddzielnie; kwoty do uzupełnienia.",
         "f12" to "Proponowany realizator i zakres zadań do oceny przez właściwy organ; brak domniemania umocowania.",
         "f13" to "Wniosek o rozpatrzenie możliwości ujęcia zadania w planie finansowym, jeżeli przewiduje to właściwy tryb.",
-        "f17" to "Proszę o wskazanie właściwego trybu, podstawy prawnej, wymaganych dokumentów i możliwości rozpatrzenia przedstawionego Celu."
+        "f16" to "Proszę o wskazanie właściwego trybu, podstawy prawnej, wymaganych dokumentów i możliwości rozpatrzenia przedstawionego Celu.",
+        "f17" to "Data, miejsce i podpis osoby uprawnionej — do uzupełnienia."
     )
     "common_rights_nonparliamentary_mandate" -> mapOf(
         "f2" to "Deklarowany mandat społeczny / organizacyjny — do opisania na podstawie rzeczywistego aktu lub porozumienia.",
@@ -97,7 +99,7 @@ internal fun defaultOfficialDocumentFieldValues(documentId: String): Map<String,
         "f6" to "Dobro wspólne, równe traktowanie, jawność, efektywność, oszczędność i rozliczalność.",
         "f9" to "Źródła publiczne, darowizny prywatne i wkład własny — ewidencjonowane odrębnie.",
         "f10" to "Oddzielna ewidencja źródeł, odrębne rachunki lub subkonta zgodnie z wymaganiami prawnymi.",
-        "f22" to "PROJEKT — niezatwierdzony; nie ustanawia dotacji, Funduszu ani kompetencji dysponenta."
+        "f22" to "Projekt roboczy; organ zatwierdzający, numer, wersja i data wejścia w życie pozostają do uzupełnienia."
     )
     "pfc_funds_entrustment" -> mapOf(
         "f0" to "Cel służby Narodowi — projekt zadania; PFC do wskazania.",
