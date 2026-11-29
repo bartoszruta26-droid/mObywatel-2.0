@@ -83,6 +83,24 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
+    fun persistedTrustBundleIsReverifiedAgainstPinnedRootOnEveryRead() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "tamper/trust.json")
+        val store = ModelManifestTrustStore(file, root.public)
+        val bytes = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
+        store.installSignedBundle(bytes, sign(bytes, root))
+
+        val envelope = JSONObject(file.readText())
+        val signature = envelope.getString("signatureBase64")
+        envelope.put("signatureBase64", (if (signature.first() == 'A') "B" else "A") + signature.drop(1))
+        file.writeText(envelope.toString())
+
+        assertThrows(IllegalStateException::class.java) { store.currentVersion() }
+        assertThrows(IllegalStateException::class.java) { store.trustedKey("catalog-a") }
+    }
+
+    @Test
     fun rejectsDuplicateKeyIdsAndBundlesWithoutActiveKeys() {
         val root = keyPair()
         val modelKey = keyPair()
