@@ -626,7 +626,7 @@ private fun renderCertificatePdf(
     signatureId: String, stampId: String
 ): ByteArray {
     val pdf = PdfDocument()
-    try {
+    return try {
         val width = 842
         val height = 595
         val page = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, 1).create())
