@@ -45,9 +45,13 @@ internal class PdfNativeLayerExtractor(
                 var totalExtractedImageBytes = 0L
                 val pages = pdf.pages.mapIndexed { index, page ->
                     val pageNumber = index + 1
+                    val cropBox = page.cropBox
+                    val pageRotation = ((page.rotation % 360) + 360) % 360
+                    val pageWidth = if (pageRotation == 90 || pageRotation == 270) cropBox.height else cropBox.width
+                    val pageHeight = if (pageRotation == 90 || pageRotation == 270) cropBox.width else cropBox.height
                     val textStripper = PositionedPageTextStripper(
-                        pageWidth = page.cropBox.width,
-                        pageHeight = page.cropBox.height,
+                        pageWidth = pageWidth,
+                        pageHeight = pageHeight,
                         pageNumber = pageNumber
                     ).apply {
                         startPage = pageNumber
@@ -62,8 +66,8 @@ internal class PdfNativeLayerExtractor(
                     var order = blocks.size
                     var extractedImageBytes = 0L
                     val imageScanner = PageImagePlacementScanner(
-                        pageWidth = page.cropBox.width,
-                        pageHeight = page.cropBox.height
+                        pageWidth = pageWidth,
+                        pageHeight = pageHeight
                     ) { xObject, resourceName, bounds ->
                         val bitmap = xObject.image
                         require(bitmap.width.toLong() * bitmap.height.toLong() <= MAX_IMAGE_PIXELS) {
@@ -111,8 +115,8 @@ internal class PdfNativeLayerExtractor(
 
                     EditablePage(
                         number = pageNumber,
-                        widthPoints = page.cropBox.width,
-                        heightPoints = page.cropBox.height,
+                        widthPoints = pageWidth,
+                        heightPoints = pageHeight,
                         blocks = blocks
                     )
                 }
