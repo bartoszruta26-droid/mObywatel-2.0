@@ -3103,14 +3103,43 @@ private fun CredentialGpuOpticalLayer(
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
     }
     var phase by remember(shader) { mutableFloatStateOf(0f) }
-    LaunchedEffect(shader, columns) {
-        var lastFrame = 0L
-        val interval = if (columns <= 24) 33_000_000L else 16_000_000L
+    val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
+        .coerceIn(30f, 120f)
+    LaunchedEffect(shader, columns, displayRate) {
+        var lastUpdate = 0L
+        var previousFrame = 0L
+        var slowFrames = 0
+        var stableFrames = 0
+        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
+        val normalInterval = if (columns <= 24) maxOf(targetFrameNanos, 33_000_000L)
+            else targetFrameNanos
+        var adaptiveInterval = normalInterval
         while (true) {
             withFrameNanos { frame ->
-                if (lastFrame == 0L || frame - lastFrame >= interval) {
+                if (previousFrame != 0L) {
+                    val frameCost = frame - previousFrame
+                    if (frameCost > targetFrameNanos * 1.45f) {
+                        slowFrames++
+                        stableFrames = 0
+                    } else if (frameCost < targetFrameNanos * 1.18f) {
+                        stableFrames++
+                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
+                    }
+                    // Po kilku przeciążonych klatkach zmniejszamy częstotliwość zmian shadera.
+                    if (slowFrames >= 4) {
+                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
+                        slowFrames = 0
+                    }
+                    // Powrót do pełnej płynności następuje dopiero po dłuższym stabilnym okresie.
+                    if (stableFrames >= 90) {
+                        adaptiveInterval = normalInterval
+                        stableFrames = 0
+                    }
+                }
+                previousFrame = frame
+                if (lastUpdate == 0L || frame - lastUpdate >= adaptiveInterval) {
                     phase = (frame / 1_000_000_000f % 7f) / 7f
-                    lastFrame = frame
+                    lastUpdate = frame
                 }
             }
         }
