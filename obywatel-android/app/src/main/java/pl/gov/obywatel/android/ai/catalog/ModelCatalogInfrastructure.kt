@@ -35,7 +35,9 @@ object SignedModelManifestVerifier {
         val verifier = Signature.getInstance("SHA256withRSA")
         verifier.initVerify(publicKey)
         verifier.update(manifestBytes)
-        if (!verifier.verify(signatureBytes)) {
+        val signatureValid = runCatching { verifier.verify(signatureBytes) }
+            .getOrElse { throw ModelManifestException("Nie można zweryfikować podpisu manifestu.", it) }
+        if (!signatureValid) {
             throw ModelManifestException("Podpis manifestu jest nieprawidłowy.")
         }
         return AiModelManifestParser.parse(manifestBytes.toString(Charsets.UTF_8))
