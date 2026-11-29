@@ -135,7 +135,7 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
-    fun rejectsDuplicateKeyIdsAndBundlesWithoutActiveKeys() {
+    fun rejectsDuplicateKeyIdsAndAllowsBundleThatRevokesEverySigningKey() {
         val root = keyPair()
         val modelKey = keyPair()
         val store = ModelManifestTrustStore(File(temporaryFolder.root, "trust.json"), root.public)
@@ -145,8 +145,8 @@ class ModelManifestTrustStoreTest {
             store.installSignedBundle(duplicate, sign(duplicate, root))
         }
         val allRevoked = bundle(1, JSONArray().put(entry("revoked", modelKey, "REVOKED")))
-        assertThrows(ModelManifestException::class.java) {
-            store.installSignedBundle(allRevoked, sign(allRevoked, root))
-        }
+        assertEquals(1L, store.installSignedBundle(allRevoked, sign(allRevoked, root)))
+        assertNull(store.trustedKey("revoked"))
+        assertEquals(1L, store.currentVersion())
     }
 }
