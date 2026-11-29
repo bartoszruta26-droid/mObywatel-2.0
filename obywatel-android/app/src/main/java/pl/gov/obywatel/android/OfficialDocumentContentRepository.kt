@@ -102,6 +102,15 @@ internal object OfficialDocumentContentRepository {
             temp.copyTo(target, overwrite = true)
             temp.delete()
         }
+        val legalFile = File(target.parentFile, "legal_reference_texts.json")
+        val legalTemp = File(target.parentFile, "legal_reference_texts.json.tmp")
+        context.assets.open("content/legal_reference_texts.json").use { input ->
+            legalTemp.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (!legalTemp.renameTo(legalFile)) {
+            legalTemp.copyTo(legalFile, overwrite = true)
+            legalTemp.delete()
+        }
         cached = null
         legalTextsCached = null
     }
