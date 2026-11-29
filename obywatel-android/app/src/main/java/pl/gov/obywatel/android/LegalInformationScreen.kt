@@ -121,7 +121,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                         Icon(Icons.Filled.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         Column(Modifier.weight(1f)) {
                             Text("Mandat Posła z Powołania — mandat nieparlamentarny", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("Powołanie do służby Narodowi, publiczne ślubowanie i bezpośrednie sprawowanie władzy suwerena", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text("Powołanie do służby Narodowi, ślubowanie i obywatelskie uczestnictwo w sprawach publicznych", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Icon(Icons.Filled.Description, contentDescription = "Otwórz interpretację")
                     }
