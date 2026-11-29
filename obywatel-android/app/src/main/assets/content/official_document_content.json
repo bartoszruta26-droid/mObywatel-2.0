@@ -25,7 +25,28 @@
           "pełnomocnictwo",
           "inny dokument źródłowy"
         ]
-      }
+      },
+      "title": "Akt przyjęcia powołania i ustanowienia mandatu społecznego — projekt",
+      "fields": [
+        "Status dokumentu i wersja",
+        "Imię i nazwisko osoby składającej deklarację",
+        "Nazwa wspólnoty / organizacji / inicjatywy — jeżeli dotyczy",
+        "Rodzaj mandatu: osobiste zobowiązanie / mandat społeczny / mandat organizacyjny",
+        "Treść przyjętego powołania do dobrowolnej służby Narodowi",
+        "Data i sposób przyjęcia powołania",
+        "Podmiot lub osoby powierzające mandat — jeżeli istnieją",
+        "Uchwała / porozumienie / inny dokument źródłowy — numer i data",
+        "Cel służby i obszar podejmowanych działań",
+        "Zakres czynności: konsultacje, petycje, inicjatywy, edukacja i pomoc społeczna",
+        "Zakres reprezentacji oraz krąg osób, których stanowisko jest reprezentowane",
+        "Wyraźne ograniczenia reprezentacji i czynności wymagających odrębnego umocowania",
+        "Okres obowiązywania i zasady aktualizacji",
+        "Warunki zakończenia, odwołania lub wygaśnięcia zobowiązania",
+        "Zasady jawności, dokumentowania, sprawozdawczości i ochrony danych",
+        "Zasady konfliktu interesów, odpowiedzialności i ochrony osób trzecich",
+        "Data, miejsce i podpis osoby składającej deklarację",
+        "Załączniki i dokumenty źródłowe"
+      ]
     },
     "common_rights_nonparliamentary_oath": {
       "defaults": {
@@ -49,7 +70,25 @@
           "nagranie",
           "inny dowód"
         ]
-      }
+      },
+      "title": "Protokół dobrowolnego ślubowania służby Narodowi",
+      "fields": [
+        "Status protokołu: projekt / złożono / potwierdzono / odwołano",
+        "Imię i nazwisko osoby składającej ślubowanie",
+        "Rodzaj służby i deklarowanego mandatu",
+        "Treść roty ślubowania",
+        "Data i miejsce złożenia ślubowania",
+        "Osoba przyjmująca ślubowanie — jeżeli została wskazana",
+        "Świadkowie / osoby obecne — dobrowolnie",
+        "Sposób utrwalenia: podpis / protokół / nagranie / inny dowód",
+        "Numer i data protokołu",
+        "Dobrowolnie przyjęte standardy: prawda, sprawiedliwość, pokój, jawność i odpowiedzialność",
+        "Zobowiązanie do poszanowania Konstytucji, ustaw, praw i wolności osób trzecich",
+        "Ograniczenia: brak przymusu, immunitetu i kompetencji publicznych bez podstawy ustawowej",
+        "Podpis osoby składającej ślubowanie",
+        "Podpis osoby przyjmującej / świadków — jeżeli dotyczy",
+        "Załączniki / dowody złożenia"
+      ]
     },
     "common_rights_nonparliamentary_statute": {
       "defaults": {
@@ -76,7 +115,26 @@
           "projekt do konsultacji",
           "tekst przyjęty przez uprawniony podmiot"
         ]
-      }
+      },
+      "title": "Projekt statutu Urzędu Przedstawiciela Służby Publicznej — dokument edytowalny",
+      "fields": [
+        "Tytuł i wersja projektu statutu",
+        "Preambuła: dobro wspólne, służba, godność i prawa człowieka",
+        "Rozdział I — nazwa, charakter i cele przedsięwzięcia",
+        "Rozdział II — zasady działania i dobrowolność uczestnictwa",
+        "Rozdział III — status prawny i granice działania",
+        "Rozdział IV — mandat społeczny, powołanie i ślubowanie",
+        "Rozdział V — zadania przedstawicielskie, konsultacyjne i edukacyjne",
+        "Rozdział VI — struktura organizacyjna i podział ról",
+        "Rozdział VII — zasady podejmowania decyzji i dokumentowania",
+        "Rozdział VIII — jawność, sprawozdawczość i dostęp do informacji",
+        "Rozdział IX — finanse, darowizny, rachunkowość i kontrola",
+        "Rozdział X — konflikt interesów, ochrona danych i odpowiedzialność",
+        "Rozdział XI — zmiana statutu, zawieszenie i zakończenie działalności",
+        "Postanowienia przejściowe i końcowe",
+        "Organ / osoby uchwalające statut i podstawa ich umocowania",
+        "Data, miejsce, podpisy i wykaz załączników"
+      ]
     },
     "common_rights_nonparliamentary_competency_scheme": {
       "defaults": {
@@ -93,7 +151,22 @@
         "f10": "Przegląd po zmianie prawa, aktu źródłowego lub zakresu działania.",
         "f11": "Uwagi, zmiany i wynik weryfikacji — do uzupełnienia."
       },
-      "suggestions": {}
+      "suggestions": {},
+      "title": "Schemat kompetencyjny mandatu nieparlamentarnego",
+      "fields": [
+        "1. Rozróżnienie czterech poziomów",
+        "2. Model kolejności czynności",
+        "3. Katalog proponowanych zadań — wariant opiniodawczo-rzeczniczy",
+        "4. Kompetencje wymagające wyraźnej podstawy ustawowej",
+        "5. Podział ról w Urzędzie",
+        "6. Ścieżka finansowa — warunek legalnego dysponowania",
+        "7. Podstawy prawne do weryfikacji",
+        "8. Status informacji w aplikacji",
+        "Zakres terytorialny, przedmiotowy i czasowy — do uzupełnienia",
+        "Dokument źródłowy potwierdzający każdą kompetencję",
+        "Data przeglądu schematu i osoba odpowiedzialna",
+        "Uwagi, zmiany i wynik weryfikacji"
+      ]
     },
     "pfc_goal_definition": {
       "defaults": {
@@ -117,7 +190,28 @@
           "opiekunowie",
           "organizacje realizujące zadanie"
         ]
-      }
+      },
+      "title": "Karta ustanowienia Celu w ramach państwowego funduszu celowego — projekt",
+      "fields": [
+        "Nazwa Celu",
+        "Państwowy fundusz celowy i ustawa tworząca Fundusz",
+        "Właściwy dysponent Funduszu i organ zatwierdzający",
+        "Podstawa ustawowa zadania i zgodność z zakresem Funduszu",
+        "Problem publiczny i uzasadnienie potrzeby",
+        "Cel główny i cele szczegółowe",
+        "Beneficjenci i kryteria równego dostępu",
+        "Zakres rzeczowy, terytorialny i czasowy",
+        "Działania, świadczenia i koszty kwalifikowalne",
+        "Proponowany realizator i osoba odpowiedzialna merytorycznie",
+        "Proponowany Dyspozytor Celu — wyłącznie w zakresie prawnie powierzonej funkcji",
+        "Budżet, źródła finansowania i wkład własny",
+        "Mierniki produktu, rezultatu i jakości",
+        "Harmonogram i kamienie milowe",
+        "Zasady rachunkowości, rozdzielenia źródeł i kontroli",
+        "Ryzyka, konflikt interesów i środki zaradcze",
+        "Tryb zatwierdzenia, zmiany i zakończenia Celu",
+        "Załączniki: kosztorys, plan, regulamin, opinie i dokumenty źródłowe"
+      ]
     },
     "pfc_minister_request": {
       "defaults": {
@@ -141,7 +235,28 @@
           "darowizny",
           "wkład własny"
         ]
-      }
+      },
+      "title": "Wniosek do właściwego ministra o rozpatrzenie Celu PFC i trybu jego realizacji",
+      "fields": [
+        "Adresat: minister / dysponent właściwego Funduszu",
+        "Dane wnioskodawcy i podstawa reprezentacji",
+        "Nazwa i opis proponowanego Celu",
+        "Nazwa Funduszu i ustawa tworząca Fundusz",
+        "Przepisy określające zadania Funduszu",
+        "Uzasadnienie zgodności Celu z ustawowym zakresem Funduszu",
+        "Proponowany tryb: dotacja / umowa / konkurs / inny tryb ustawowy",
+        "Opis beneficjentów, kryteriów i zasad równego dostępu",
+        "Plan rzeczowy, harmonogram i wskaźniki",
+        "Wnioskowana kwota i szczegółowy kosztorys",
+        "Źródła finansowania: środki publiczne / darowizny / wkład własny — odrębnie",
+        "Proponowany realizator i zakres jego odpowiedzialności",
+        "Proponowany zakres czynności Dyspozytora — do zatwierdzenia przez uprawniony organ",
+        "Propozycja ujęcia zadania w planie finansowym — jeżeli właściwy tryb na to pozwala",
+        "Zasady kontroli, rachunkowości, sprawozdawczości i zwrotu środków",
+        "Wykaz załączników i dokumentów źródłowych",
+        "Żądanie / wniosek końcowy",
+        "Data, miejsce, podpis osoby uprawnionej"
+      ]
     },
     "common_rights_nonparliamentary_mandate": {
       "title": "Zaświadczenie ewidencyjne o deklarowanym mandacie nieparlamentarnym",
