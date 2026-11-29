@@ -1833,7 +1833,7 @@ internal fun UnifiedCredentialCard(
                     ?: BitmapFactory.decodeResource(context.resources, fallbackBackgroundRes)
             }
     }
-    val bumpMapBitmap = remember(settings.bumpMapAssetId, background, assetsRevisionKey = assetRevision) {
+    val bumpMapBitmap = remember(settings.bumpMapAssetId, background, assetRevision) {
         credentialBumpMapBitmap(context, settings.bumpMapAssetId, background)
     }
     val logo = remember(settings.logoAssetId, documentKey, assetRevision, title) {
@@ -2632,7 +2632,7 @@ private fun CredentialBumpMapLayer(
     // Pochodne jasności (Sobel) opisują lokalne wypukłości i zagłębienia.
     val columns = 24
     val rows = 32
-    val normalMap = remember(bitmap) {
+    val normalMap = remember(bitmap, strength) {
         val result = FloatArray(columns * rows * 2)
         fun luminance(x: Int, y: Int): Float {
             val px = x.coerceIn(0, bitmap.width - 1)
