@@ -101,7 +101,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                 IconButton(onClick = {
                     if (showClergyOffice || showFundRegulation || showDetailedPfcModel || showEntrustmentDocument || showCompanyFinancingAgreement || showNonParliamentaryMandate || showPublicAuthorityPfc) {
                         showClergyOffice = false
-        showFundRegulation = false
+                        showFundRegulation = false
                         showDetailedPfcModel = false
                         showEntrustmentDocument = false
                         showCompanyFinancingAgreement = false
@@ -199,7 +199,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
-                        Icon(Icons.Filled.Description, contentDescription = "Otwórz regulamin")
+                        Icon(Icons.Filled.Description, contentDescription = "Otwórz podstawy prawne")
                     }
                 }
                 Spacer(Modifier.height(2.dp))
