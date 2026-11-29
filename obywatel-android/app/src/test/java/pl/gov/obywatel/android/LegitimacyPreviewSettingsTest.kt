@@ -15,11 +15,15 @@ class LegitimacyPreviewSettingsTest {
         assertEquals("graphic-1", elements[0].id)
         assertEquals("graphic-2", elements[1].id)
         assertEquals("Rzeczpospolita\nPolska", elements[1].caption)
-        assertEquals("Pod herbem", elements[1].captionPosition)
+        assertEquals("Pod grafiką", elements[1].captionPosition)
+        assertEquals(1.7f, elements[0].scale)
+        assertEquals(4f, elements[1].scale)
+        assertEquals(1.5f, elements[1].captionScale)
+        assertTrue(elements[1].y > elements[0].y)
     }
 
     @Test
-    fun sharedCredentialGraphicsCanUseFourUnrestrictedAssetsAndOptionalCaptions() {
+    fun sharedCredentialGraphicsCanUseMoreThanFourUnrestrictedAssetsAndOptionalCaptions() {
         val elements = (1..5).map { index ->
             CredentialGraphicElement(
                 id = "custom-$index", assetId = "asset-$index",
@@ -29,10 +33,30 @@ class LegitimacyPreviewSettingsTest {
         }
         val settings = LegitimacyPreviewSettings(graphicElements = elements)
         val effective = defaultCredentialGraphicElements(settings)
-        assertEquals("Maksymalnie cztery elementy powinny trafić do układu.", 4, effective.size)
+        assertEquals("Lista elementów nie może być ograniczona do czterech pozycji.", 5, effective.size)
         assertEquals("asset-1", effective[0].assetId)
         assertEquals("", effective[1].caption)
         assertEquals("asset-4", effective[3].assetId)
+        assertEquals("asset-5", effective[4].assetId)
+    }
+
+    @Test
+    fun explicitlyConfiguredEmptyGraphicListDoesNotRestoreDefaultFlagAndEmblem() {
+        val settings = LegitimacyPreviewSettings(graphicElements = emptyList(), graphicElementsConfigured = true)
+        assertTrue(defaultCredentialGraphicElements(settings).isEmpty())
+    }
+
+    @Test
+    fun graphicElementColorAndCaptionAlignmentArePreserved() {
+        val element = CredentialGraphicElement(
+            id = "custom", assetId = "asset", caption = "Opis",
+            tintColor = "#FFB5122B", captionAlignment = "Prawo"
+        )
+        val result = defaultCredentialGraphicElements(
+            LegitimacyPreviewSettings(graphicElements = listOf(element))
+        )
+        assertEquals("#FFB5122B", result.single().tintColor)
+        assertEquals("Prawo", result.single().captionAlignment)
     }
 
     @Test
