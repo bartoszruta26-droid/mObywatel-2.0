@@ -475,7 +475,7 @@ internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSetting
     )
 
 private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElement>): String =
-    JSONArray().apply { elements.take(32).forEach { e ->
+    JSONArray().apply { elements.forEach { e ->
         put(JSONObject().put("id", e.id).put("assetId", e.assetId).put("caption", e.caption)
             .put("x", e.x).put("y", e.y).put("scale", e.scale).put("rotation", e.rotation)
             .put("captionScale", e.captionScale).put("captionPosition", e.captionPosition).put("visible", e.visible)
@@ -494,7 +494,7 @@ private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphi
             e.optDouble("captionScale", 1.0).toFloat().coerceIn(0.5f, 4f),
             e.optString("captionPosition", "Po prawej"), e.optBoolean("visible", true),
             e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"))
-    }.take(32)
+    }
 }.getOrDefault(emptyList())
 internal data class LegitimacyPreviewSettings(
     val showCard: Boolean = true,
@@ -1183,7 +1183,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                 }
             }
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
-            Text("Lista może zawierać do 32 niezależnych elementów. Każdy element może być dowolną grafiką, mieć własny kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
+            Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
             val editableGraphics = defaultCredentialGraphicElements(settings)
             editableGraphics.forEachIndexed { index, element ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -1229,7 +1229,20 @@ internal fun LegitimacyPreviewSettingsPanel(
                             label = { Text("Podpis — opcjonalny") }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
                         Text("Rozmiar grafiki: ${"%.2f".format(element.scale)}")
                         Slider(element.scale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(scale = scale) else it })) }, valueRange = 0.25f..6f)
-                        Text("Kolor grafiki")
+                        Text("Kolor grafiki i podpisu")
+                        OutlinedTextField(
+                            value = element.tintColor,
+                            onValueChange = { color ->
+                                if (color.isBlank() || Regex("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$").matches(color)) {
+                                    update(settings.copy(graphicElements = editableGraphics.map {
+                                        if (it.id == element.id) it.copy(tintColor = color.uppercase()) else it
+                                    }))
+                                }
+                            },
+                            label = { Text("Kolor HEX — puste pole zachowuje oryginał") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("" to "Oryginalny", "#FF000000" to "Czarny", "#FF17365D" to "Granat",
                                 "#FFB5122B" to "Czerwony", "#FF167A50" to "Zielony", "#FFB8860B" to "Złoty").forEach { (color, label) ->
@@ -1263,11 +1276,9 @@ internal fun LegitimacyPreviewSettingsPanel(
                 }
             }
             OutlinedButton(onClick = {
-                if (editableGraphics.size < 32) {
-                    val id = "graphic-${java.util.UUID.randomUUID()}"
-                    update(settings.copy(graphicElements = editableGraphics + CredentialGraphicElement(id = id)))
-                }
-            }, enabled = editableGraphics.size < 32, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size}/32)") }
+                val id = "graphic-${java.util.UUID.randomUUID()}"
+                update(settings.copy(graphicElements = editableGraphics + CredentialGraphicElement(id = id)))
+            }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size + 1})") }
             Text("Widoczność pól ustawiasz bezpośrednio przy odpowiednim polu danych.", style = MaterialTheme.typography.bodySmall)
             }
             if (assetSelectionOnly || documentKey != GLOBAL_LEGITIMACY_APPEARANCE_KEY) {
