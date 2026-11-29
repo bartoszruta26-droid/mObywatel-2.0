@@ -138,13 +138,18 @@ object EditableDocumentEditor {
     fun replaceText(document: EditableDocument, blockId: String, text: String): EditableDocument =
         document.mapBlock(blockId) { block ->
             require(block is TextDocumentBlock) { "Wybrany element nie jest blokiem tekstowym." }
-            block.copy(text = text, provenance = BlockProvenance(BlockOrigin.MANUAL))
+            block.copy(text = text, provenance = block.provenance.markCorrected(block.text))
         }
 
     fun replaceTable(document: EditableDocument, blockId: String, rows: List<List<TableCell>>): EditableDocument =
         document.mapBlock(blockId) { block ->
             require(block is TableDocumentBlock) { "Wybrany element nie jest tabelą." }
-            block.copy(rows = rows, provenance = BlockProvenance(BlockOrigin.MANUAL))
+            block.copy(
+                rows = rows,
+                provenance = block.provenance.markCorrected(block.rows.joinToString("\n") { row ->
+                    row.joinToString("\t") { cell -> cell.text }
+                })
+            )
         }
 
     fun reorder(document: EditableDocument, pageNumber: Int, orderedBlockIds: List<String>): EditableDocument {
@@ -170,7 +175,7 @@ object EditableDocumentEditor {
     fun replaceImage(document: EditableDocument, blockId: String, asset: DocumentImageAsset): EditableDocument =
         document.mapBlock(blockId) { block ->
             require(block is ImageDocumentBlock) { "Wybrany element nie jest obrazem." }
-            block.copy(asset = asset, provenance = BlockProvenance(BlockOrigin.MANUAL))
+            block.copy(asset = asset, provenance = block.provenance.markCorrected())
         }
 
     private fun EditableDocument.mapBlock(id: String, transform: (DocumentBlock) -> DocumentBlock): EditableDocument {
