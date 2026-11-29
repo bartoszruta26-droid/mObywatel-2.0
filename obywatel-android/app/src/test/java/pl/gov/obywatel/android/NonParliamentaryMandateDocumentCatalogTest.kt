@@ -51,6 +51,10 @@ class NonParliamentaryMandateDocumentCatalogTest {
         }
         assertTrue(defaultOfficialDocumentFieldValues(oath.id).getValue("f3").contains("dobrowolnie"))
         assertTrue(defaultOfficialDocumentFieldValues(statute.id).getValue("f4").contains("Nie ustanawia organu państwa"))
+        assertTrue(defaultOfficialDocumentFieldValues(statute.id).getValue("f2").contains("§ 1."))
+        assertTrue(defaultOfficialDocumentFieldValues(statute.id).getValue("f13").contains("Podstawowe źródła do weryfikacji"))
+        assertTrue(defaultOfficialDocumentFieldValues(competencies.id).getValue("f0").contains("CZTERECH POZIOMÓW"))
+        assertTrue(defaultOfficialDocumentFieldValues(competencies.id).getValue("f5").contains("ŚCIEŻKA FINANSOWA"))
     }
 
     @Test
