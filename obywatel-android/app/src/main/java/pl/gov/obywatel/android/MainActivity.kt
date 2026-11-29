@@ -7,6 +7,18 @@ import pl.gov.obywatel.android.network.tor.TorClientSettingsScreen
 import pl.gov.obywatel.android.network.tor.StudiaOnlineBulkDownloadScreen
 
 import android.os.Bundle
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -3276,28 +3288,101 @@ private fun DashboardDocumentGrid(
     onOpen: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val motionEnabled = LocalApplicationAppearance.current.documentTileMotionEnabled
     val columns = when (tileStyle) {
         "small" -> 3
         "list" -> 1
         else -> 2
     }
+    // Jeden nasłuch czujnika na całą siatkę, zamiast osobnego listenera dla każdego kafelka.
+    val sensorManager = remember(context) {
+        context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    }
+    val rotationSensor = remember(sensorManager) {
+        sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+            ?: sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    }
+    var sensorPitch by remember { mutableFloatStateOf(0f) }
+    var sensorRoll by remember { mutableFloatStateOf(0f) }
+    DisposableEffect(motionEnabled, rotationSensor, sensorManager) {
+        if (motionEnabled && rotationSensor != null) {
+            val rotationMatrix = FloatArray(9)
+            val orientation = FloatArray(3)
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (event.sensor.type != rotationSensor.type) return
+                    SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                    SensorManager.getOrientation(rotationMatrix, orientation)
+                    val targetPitch = orientation[1].coerceIn(-0.20f, 0.20f)
+                    val targetRoll = orientation[2].coerceIn(-0.20f, 0.20f)
+                    // Filtr dolnoprzepustowy ogranicza drgania i nadaje ruchowi miękkość.
+                    sensorPitch += (targetPitch - sensorPitch) * 0.18f
+                    sensorRoll += (targetRoll - sensorRoll) * 0.18f
+                }
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+            sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+            onDispose { sensorManager.unregisterListener(listener) }
+        } else {
+            sensorPitch = 0f
+            sensorRoll = 0f
+            onDispose { }
+        }
+    }
+    val targetRotationX = if (motionEnabled) (-sensorPitch * 8.5f).coerceIn(-1.7f, 1.7f) else 0f
+    val targetRotationY = if (motionEnabled) (sensorRoll * 8.5f).coerceIn(-1.7f, 1.7f) else 0f
+    val animatedRotationX by animateFloatAsState(targetRotationX, tween(180), label = "document-tile-pitch")
+    val animatedRotationY by animateFloatAsState(targetRotationY, tween(180), label = "document-tile-roll")
     val rows = documents.chunked(columns)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (id, title, iconRes) ->
+                    val interactionSource = remember(id) { MutableInteractionSource() }
+                    val pressed by interactionSource.collectIsPressedAsState()
+                    val scale by animateFloatAsState(
+                        targetValue = if (motionEnabled && pressed) 0.975f else 1f,
+                        animationSpec = tween(durationMillis = 115),
+                        label = "document-tile-press-scale"
+                    )
+                    val elevation by animateDpAsState(
+                        targetValue = if (motionEnabled) { if (pressed) 1.dp else 3.dp } else 1.dp,
+                        animationSpec = tween(durationMillis = 140),
+                        label = "document-tile-elevation"
+                    )
                     Card(
                         modifier = Modifier.weight(1f)
                             .height(when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp })
-                            .clickable { onOpen(id) }
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                rotationX = if (motionEnabled) animatedRotationX else 0f
+                                rotationY = if (motionEnabled) animatedRotationY else 0f
+                                cameraDistance = 28f * density
+                                shadowElevation = if (motionEnabled) elevation.toPx() else 0f
+                            }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { onOpen(id) }
                             .testTag("dashboard-document-$id"),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         if (tileStyle == "list") {
                             Box(Modifier.fillMaxSize()) {
                                 DocumentTileArtwork(id, Modifier.fillMaxSize())
+                                if (motionEnabled) {
+                                    Box(Modifier.fillMaxSize().background(
+                                        Brush.radialGradient(
+                                            colors = listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
+                                            center = Offset.Zero,
+                                            radius = 360f
+                                        )
+                                    ))
+                                }
                                 Row(Modifier.fillMaxSize().padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween) {
@@ -3316,6 +3401,15 @@ private fun DashboardDocumentGrid(
                         } else {
                             Box(Modifier.fillMaxSize()) {
                                 DocumentTileArtwork(id, Modifier.fillMaxSize())
+                                if (motionEnabled) {
+                                    Box(Modifier.fillMaxSize().background(
+                                        Brush.radialGradient(
+                                            colors = listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
+                                            center = Offset.Zero,
+                                            radius = 360f
+                                        )
+                                    ))
+                                }
                                 Text(title, color = Color.White,
                                     style = if (tileStyle == "small") MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
