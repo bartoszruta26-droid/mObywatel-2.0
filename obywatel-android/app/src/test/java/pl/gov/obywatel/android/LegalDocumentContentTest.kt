@@ -26,9 +26,9 @@ class LegalDocumentContentTest {
 
     @Test
     fun entrustmentDocumentContainsFullSourceTerms() {
-        assertTrue(ENTRUSTMENT_DOCUMENT_TEXT.contains("Podmiot powierzający środki"))
-        assertTrue(ENTRUSTMENT_DOCUMENT_TEXT.contains("rachunek"))
-        assertTrue(ENTRUSTMENT_DOCUMENT_TEXT.contains("rozliczenie"))
+        assertTrue(legalJson.contains("Podmiot powierzający środki"))
+        assertTrue(legalJson.contains("rachunek"))
+        assertTrue(legalJson.contains("rozliczenie"))
     }
 
     @Test
@@ -41,12 +41,12 @@ class LegalDocumentContentTest {
 
     @Test
     fun companyAgreementContainsPaidModelAndAllThreeAnnexes() {
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Nie jest to darowizna"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("§ 9. Wynagrodzenie Dyspozytora i rozliczenia podatkowe"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Załącznik nr 1 – Uzasadnienie gospodarcze"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Załącznik nr 2 – Plan działań"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Załącznik nr 3 – Plan finansowania"))
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.contains("Uzupełniona lista kontrolna przed podpisaniem"))
+        assertTrue(legalJson.contains("Nie jest to darowizna"))
+        assertTrue(legalJson.contains("§ 9. Wynagrodzenie Dyspozytora i rozliczenia podatkowe"))
+        assertTrue(legalJson.contains("Załącznik nr 1 – Uzasadnienie gospodarcze"))
+        assertTrue(legalJson.contains("Załącznik nr 2 – Plan działań"))
+        assertTrue(legalJson.contains("Załącznik nr 3 – Plan finansowania"))
+        assertTrue(legalJson.contains("Uzupełniona lista kontrolna przed podpisaniem"))
     }
 
     @Test
@@ -80,7 +80,7 @@ class LegalDocumentContentTest {
     @Test
     fun longLegalTextsAreLoadedFromJsonInsteadOfKotlinConstants() {
         assertTrue(legalJson.length > 200_000)
-        assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < 65_535)
         val sourceRoots = listOf(
             File("src/main/java/pl/gov/obywatel/android"),
             File("obywatel-android/app/src/main/java/pl/gov/obywatel/android")
@@ -93,7 +93,9 @@ class LegalDocumentContentTest {
             "NonParliamentaryMandateGovernanceText.kt",
             "PublicAuthorityPfcInterpretationText.kt",
             "DetailedPfcModelText.kt",
-            "FundRegulationText.kt"
+            "FundRegulationText.kt",
+            "CompanyFinancingAgreementText.kt",
+            "EntrustmentDocumentText.kt"
         ).map { File(sourceRoot, it) }
         assertTrue(sourceCandidates.all { it.isFile && it.length() < 1_000L })
     }
