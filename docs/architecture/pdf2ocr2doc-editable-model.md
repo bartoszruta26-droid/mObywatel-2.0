@@ -60,7 +60,7 @@ Edytor operuje na kopii modelu. Zmiany nie nadpisują oryginalnego PDF.
 - obrazy osadzone przez DrawingML `a:blip r:embed`.
 
 Tryby:
-1. `FAITHFUL_LAYOUT` – pozycjonowanie akapitów i skalowanie grafik na podstawie dostępnych współrzędnych; jest to odwzorowanie przybliżone, dopóki ekstraktor nie zapisuje macierzy transformacji wszystkich obiektów PDF.
+1. `FAITHFUL_LAYOUT` – akapity zachowują przybliżone położenie, a grafiki z dostępnym `bounds` są osadzane jako zakotwiczone obiekty DrawingML względem strony (pozycja X/Y i rozmiar pola, z zachowaniem proporcji obrazu). Jest to mechanizm eksportu, nie pełna rekonstrukcja źródła: obecny ekstraktor PDF nadal nie wyznacza `bounds` obrazów na podstawie macierzy transformacji operatorów `Do`, więc obrazy wydobyte bezpośrednio z PDF wymagają jeszcze uzupełnienia geometrii.
 2. `FREE_EDITING` – naturalny przepływ akapitów, edytowalne tabele Worda i obrazy jako niezależne obiekty.
 
 ### Walidacja
