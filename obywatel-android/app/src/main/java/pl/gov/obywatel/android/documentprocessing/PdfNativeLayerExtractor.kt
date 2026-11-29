@@ -75,7 +75,7 @@ internal class PdfNativeLayerExtractor(
                     var extractedImageBytes = 0L
                     val imageScanner = PageImagePlacementScanner(
                         pageMapper = pageMapper
-                    ) { xObject, resourceName, bounds ->
+                    ) { xObject, resourceName, bounds, quadrilateral ->
                         val bitmap = xObject.image
                         require(bitmap.width.toLong() * bitmap.height.toLong() <= MAX_IMAGE_PIXELS) {
                             "Obraz osadzony w PDF przekracza limit rozdzielczości."
@@ -110,6 +110,7 @@ internal class PdfNativeLayerExtractor(
                             ),
                             bounds = bounds,
                             readingOrder = order,
+                            quadrilateral = quadrilateral,
                             provenance = BlockProvenance(
                                 origin = BlockOrigin.PDF_IMAGE,
                                 provider = "pdfbox-android",
@@ -144,7 +145,7 @@ internal class PdfNativeLayerExtractor(
  */
 private class PageImagePlacementScanner(
     private val pageMapper: PdfPageCoordinateMapper,
-    private val onImage: (PDImageXObject, String, DocumentBounds?) -> Unit
+    private val onImage: (PDImageXObject, String, DocumentBounds?, DocumentQuadrilateral?) -> Unit
 ) : PDFStreamEngine() {
 
     override fun processOperator(operator: Operator, operands: MutableList<COSBase>) {
@@ -152,7 +153,13 @@ private class PageImagePlacementScanner(
             val resourceName = operands[0] as? COSName
             val xObject = if (resourceName != null) getResources()?.getXObject(resourceName) else null
             if (xObject is PDImageXObject) {
-                onImage(xObject, resourceName!!.name, currentImageBounds())
+                val corners = currentImageCorners()
+                onImage(
+                    xObject,
+                    resourceName!!.name,
+                    pageMapper.bounds(corners),
+                    pageMapper.quadrilateral(corners)
+                )
             }
         }
         // The standard Do processor descends into Form XObjects. Keeping this
@@ -160,15 +167,12 @@ private class PageImagePlacementScanner(
         super.processOperator(operator, operands)
     }
 
-    private fun currentImageBounds(): DocumentBounds? {
-        val corners = listOf(
-            transformedPoint(0f, 0f),
-            transformedPoint(1f, 0f),
-            transformedPoint(0f, 1f),
-            transformedPoint(1f, 1f)
-        ).map { PdfPagePoint(it.x, it.y) }
-        return pageMapper.bounds(corners)
-    }
+    private fun currentImageCorners(): List<PdfPagePoint> = listOf(
+        transformedPoint(0f, 0f),
+        transformedPoint(1f, 0f),
+        transformedPoint(0f, 1f),
+        transformedPoint(1f, 1f)
+    ).map { PdfPagePoint(it.x, it.y) }
 }
 
 /** Captures PDF text fragments with page-relative geometry for layout-aware export. */
