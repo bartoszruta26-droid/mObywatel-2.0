@@ -289,7 +289,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             DocumentBrandStore.importBytes(context, "Grafiki własne",
                 if (previewTitle.contains("pieczęć", ignoreCase = true)) "Pieczęć graficzna (własna)" else "Podpis wektorowy (tekst)",
                 previewTitle, bytes, rights = "Grafika SVG wygenerowana lokalnie przez użytkownika.", mimeType = "image/svg+xml")
-            assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+            refreshAssets()
             ActivityHistoryStore.record(context, "Dokumenty", "Zapisano grafikę SVG: $previewTitle")
             status = "Zapisano grafikę SVG i dodano kopię do biblioteki zasobów."
         }.onFailure { status = "Nie udało się zapisać grafiki: ${it.message ?: "błąd"}" }
@@ -304,7 +304,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 "Certyfikat — ${recipient.take(48)} — ${course.take(55)}", pdfBytes,
                 rights = "Wygenerowany lokalnie dokument PDF; zatwierdzenie i podpis należą do wystawcy.",
                 mimeType = "application/pdf")
-            assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+            refreshAssets()
             ActivityHistoryStore.record(context, "Dokumenty", "Zapisano certyfikat PDF")
             ActivityDiagnostics.record(context, "certificate.pdf", "Zapis certyfikatu PDF", "Powodzenie",
                 android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
@@ -613,7 +613,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 DocumentBrandStore.importBytes(context, editOwner, asset.kind, editLabel, bytes,
                     rights = editRights, version = editVersion.toIntOrNull()?.coerceAtLeast(1) ?: asset.version,
                     createdAt = asset.createdAt, mimeType = asset.mimeType, assetId = asset.id)
-                assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+                refreshAssets()
                 status = "Zaktualizowano zasób."; editAsset = null
             }.onFailure { status = "Błąd edycji: ${it.message ?: "błąd"}" } }) { Text("Zapisz") } },
             dismissButton = { TextButton(onClick = { editAsset = null }) { Text("Anuluj") } })
@@ -623,7 +623,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             text = { Text("Usunięcie jest trwałe. Zasób może być używany w innych dokumentach.") },
             confirmButton = { TextButton(onClick = {
                 DocumentBrandStore.delete(context, asset.id)
-                assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+                refreshAssets()
                 if (signatureId == asset.id) signatureId = ""
                 if (stampId == asset.id) stampId = ""
                 deleteAsset = null; status = "Usunięto zasób."
