@@ -92,6 +92,29 @@ class EditableDocxExporterTest {
     }
 
     @Test
+    fun padsMissingOcrCellsToKeepTheWordTableGridRectangular() {
+        val source = sample()
+        val page = source.pages.single()
+        val table = TableDocumentBlock(
+            id = "uneven-table",
+            rows = listOf(
+                listOf(TableCell("Pozycja"), TableCell("Kwota")),
+                listOf(TableCell("Rabat"))
+            )
+        )
+        val document = source.copy(pages = listOf(page.copy(blocks = listOf(table))))
+        val entries = readZip(EditableDocxExporter().exportToByteArray(document, DocxExportMode.FREE_EDITING))
+        val xml = entries.getValue("word/document.xml").decodeToString()
+
+        assertTrue(xml.contains("<w:tblGrid><w:gridCol"))
+        val rows = Regex("<w:tr>(.*?)</w:tr>").findAll(xml).map { it.groupValues[1] }.toList()
+        assertEquals(2, rows.size)
+        rows.forEach { row -> assertEquals(2, Regex("<w:tc>").findAll(row).count()) }
+        assertTrue("Brakującą komórkę należy wyeksportować jako pustą komórkę Worda.",
+            rows.last().contains("<w:tc><w:tcPr></w:tcPr><w:p/></w:tc>"))
+    }
+
+    @Test
     fun editorKeepsTextTableAndReadingOrderChangesInModel() {
         val original = sample()
         val edited = EditableDocumentEditor.replaceText(original, "heading", "Poprawiony tekst")
