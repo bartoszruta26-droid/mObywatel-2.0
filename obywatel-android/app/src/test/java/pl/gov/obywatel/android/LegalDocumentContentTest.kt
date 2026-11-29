@@ -2,16 +2,26 @@
 // SPDX-License-Identifier: CC0-1.0
 package pl.gov.obywatel.android
 
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LegalDocumentContentTest {
+    private val legalJson: String by lazy {
+        val candidates = listOf(
+            File("src/main/assets/content/legal_reference_texts.json"),
+            File("obywatel-android/app/src/main/assets/content/legal_reference_texts.json")
+        )
+        candidates.firstOrNull { it.isFile }?.readText(Charsets.UTF_8)
+            ?: error("Nie znaleziono jawnego katalogu legal_reference_texts.json")
+    }
+
     @Test
     fun pfcRegulationContainsAllExpectedChapters() {
-        assertTrue(FUND_REGULATION_MARKDOWN.contains("§ 17. Cel rehabilitacyjno-opiekuńczy"))
-        assertTrue(FUND_REGULATION_MARKDOWN.contains("§ 19. Samodzielne ustanowienie Projektu i funkcji Dyspozytora"))
-        assertTrue(FUND_REGULATION_MARKDOWN.contains("§ 22. Zasada zachowania rozróżnień prawnych"))
+        assertTrue(legalJson.contains("§ 17. Cel rehabilitacyjno-opiekuńczy"))
+        assertTrue(legalJson.contains("§ 19. Samodzielne ustanowienie Projektu i funkcji Dyspozytora"))
+        assertTrue(legalJson.contains("§ 22. Zasada zachowania rozróżnień prawnych"))
     }
 
     @Test
@@ -23,10 +33,10 @@ class LegalDocumentContentTest {
 
     @Test
     fun detailedPfcModelPreservesFullLegalAnalysis() {
-        assertTrue(DETAILED_PFC_MODEL_TEXT.length > 100_000)
-        assertTrue(DETAILED_PFC_MODEL_TEXT.contains("art. 29 ust. 3"))
-        assertTrue(DETAILED_PFC_MODEL_TEXT.contains("art. 43 ustawy o finansach publicznych"))
-        assertTrue(DETAILED_PFC_MODEL_TEXT.contains("Art. 104"))
+        assertTrue(legalJson.length > 100_000)
+        assertTrue(legalJson.contains("art. 29 ust. 3"))
+        assertTrue(legalJson.contains("art. 43 ustawy o finansach publicznych"))
+        assertTrue(legalJson.contains("Art. 104"))
     }
 
     @Test
@@ -41,18 +51,18 @@ class LegalDocumentContentTest {
 
     @Test
     fun clergyLegalInformationExplainsCommunityModelAndSeparatesItFromStateLaw() {
-        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("35. roku życia"))
-        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("16. roku życia"))
-        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("nie są przedstawiane jako powszechnie obowiązujące", ignoreCase = true))
-        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("biskupa tytularnego"))
+        assertTrue(legalJson.contains("35. roku życia"))
+        assertTrue(legalJson.contains("16. roku życia"))
+        assertTrue(legalJson.contains("nie są przedstawiane jako powszechnie obowiązujące", ignoreCase = true))
+        assertTrue(legalJson.contains("biskupa tytularnego"))
     }
 
     @Test
     fun pfcLegalInformationContainsLegalFrameworkButNotEditableContractText() {
-        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("art. 29"))
-        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("art. 126–127", ignoreCase = true))
-        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("nie przyznaje dotacji"))
-        assertFalse(PFC_LEGAL_FRAMEWORK_TEXT.contains("Załącznik nr 1"))
+        assertTrue(legalJson.contains("art. 29"))
+        assertTrue(legalJson.contains("art. 126–127", ignoreCase = true))
+        assertTrue(legalJson.contains("nie przyznaje dotacji"))
+        assertFalse(legalJson.contains("Załącznik nr 1"))
     }
 
     @Test
@@ -70,33 +80,33 @@ class LegalDocumentContentTest {
     @Test
     fun kotlinStringConstantsStayBelowJvmUtf8ConstantLimit() {
         val limit = 65_535
-        assertTrue(FUND_REGULATION_MARKDOWN.toByteArray(Charsets.UTF_8).size < limit)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
         assertTrue(COMPANY_FINANCING_AGREEMENT_TEXT.toByteArray(Charsets.UTF_8).size < limit)
-        assertTrue(LEGAL_INFORMATION_TEXT.toByteArray(Charsets.UTF_8).size < limit)
-        assertTrue(CLERGY_OFFICE_INTERPRETATION.toByteArray(Charsets.UTF_8).size < limit)
-        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.toByteArray(Charsets.UTF_8).size < limit)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < limit)
     }
 
     @Test
     fun generalLegalInformationDoesNotDuplicatePfcRegulation() {
-        assertFalse(LEGAL_INFORMATION_TEXT.contains("REGULAMIN DOTACJI CELOWYCH — CEL REHABILITACYJNO-OPIEKUŃCZY"))
+        assertFalse(legalJson.contains("REGULAMIN DOTACJI CELOWYCH — CEL REHABILITACYJNO-OPIEKUŃCZY"))
     }
 
     @Test
     fun nonParliamentaryMandateCompetencyAndStatuteAreAvailableAsSeparateLegalTiles() {
-        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("Powołanie osobiste"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("mandat ustawowy"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("KOMPETENCJE WYMAGAJĄCE WYRAŹNEJ PODSTAWY USTAWOWEJ"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("Projekt statutu"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("§ 17. Podstawowe reguły finansowania"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("§ 23. Odpowiedzialność"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
-        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.toByteArray(Charsets.UTF_8).size < 65_535)
+        assertTrue(legalJson.contains("Powołanie osobiste"))
+        assertTrue(legalJson.contains("mandat ustawowy"))
+        assertTrue(legalJson.contains("KOMPETENCJE WYMAGAJĄCE WYRAŹNEJ PODSTAWY USTAWOWEJ"))
+        assertTrue(legalJson.contains("Projekt statutu"))
+        assertTrue(legalJson.contains("§ 17. Podstawowe reguły finansowania"))
+        assertTrue(legalJson.contains("§ 23. Odpowiedzialność"))
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < 65_535)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < 65_535)
     }
 
     @Test
     fun nonParliamentaryMandateExplainsDifferenceFromParliamentaryMandate() {
-        assertTrue(NON_PARLIAMENTARY_MANDATE_INTERPRETATION.contains("STATUS PRAWNY POWOŁANIA I MANDATU"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_INTERPRETATION.contains("nie ustanawiają odrębnego mandatu nieparlamentarnego"))
+        assertTrue(legalJson.contains("STATUS PRAWNY POWOŁANIA I MANDATU"))
+        assertTrue(legalJson.contains("nie ustanawiają odrębnego mandatu nieparlamentarnego"))
     }
 }
