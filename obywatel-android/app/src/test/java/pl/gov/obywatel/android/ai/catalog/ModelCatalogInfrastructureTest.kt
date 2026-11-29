@@ -137,7 +137,8 @@ class ModelCatalogInfrastructureTest {
         val coordinator = createCoordinator(model, downloader, "activation")
         val installed = coordinator.install(model.id, model.version)
 
-        File(installed.artifactPath).writeBytes("tampered model bytes".toByteArray())
+        val tamperedBytes = bytes.copyOf().also { it[0] = (it[0].toInt() xor 0x01).toByte() }
+        File(installed.artifactPath).writeBytes(tamperedBytes)
 
         assertThrows(ModelManifestException::class.java) {
             coordinator.activate(model.id, model.version)
