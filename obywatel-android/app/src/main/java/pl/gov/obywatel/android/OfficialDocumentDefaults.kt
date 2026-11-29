@@ -95,7 +95,6 @@ internal fun defaultOfficialDocumentFieldValues(documentId: String): Map<String,
         "f8" to "Rachunek i posiadacz do wpisania wyłącznie na podstawie dokumentu źródłowego.",
         "f9" to "Autoryzacja zgodna z planem finansowym, zasadą rozdziału obowiązków i kontrolą dowodów księgowych.",
         "f15" to "Kontrola, korekta, zwrot środków i odpowiedzialność zgodnie z ustawą, umową i aktem powierzenia.",
-        "f16" to "PROJEKT — niepodpisany i niewywołujący skutku powierzenia."
     )
     "pfc_grant_application" -> mapOf(
         "f0" to "PFC i właściwy organ — do ustalenia na podstawie konkretnej ustawy i naboru.",
