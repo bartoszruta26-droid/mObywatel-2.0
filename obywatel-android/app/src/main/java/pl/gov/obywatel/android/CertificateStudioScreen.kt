@@ -534,7 +534,37 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
             }
         }
-undefined    }
+        if (previewSvg != null && section in setOf("signature", "stamp")) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Podgląd wygenerowanej grafiki", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(previewTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val svgData = android.util.Base64.encodeToString(previewSvg!!.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(260.dp),
+                        factory = { viewContext -> WebView(viewContext).apply {
+                            settings.javaScriptEnabled = false
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.domStorageEnabled = false
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        } },
+                        update = { webView ->
+                            webView.loadDataWithBaseURL(null,
+                                "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body style='margin:0;background:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh'><img style='max-width:100%;max-height:100vh;object-fit:contain' src='data:image/svg+xml;base64,$svgData'></body></html>",
+                                "text/html", "UTF-8", null)
+                        }
+                    )
+                    Button(onClick = { previewSavePicker.launch(previewFileName) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Zapisz grafikę")
+                    }
+                    Text("Podgląd nie zapisuje pliku. Zapis następuje dopiero po wybraniu przycisku powyżej.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    }
 
     editAsset?.let { asset ->
         AlertDialog(onDismissRequest = { editAsset = null }, title = { Text("Edycja zasobu") },
