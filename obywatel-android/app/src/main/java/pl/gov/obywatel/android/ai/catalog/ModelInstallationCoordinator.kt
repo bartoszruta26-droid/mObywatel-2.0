@@ -109,6 +109,27 @@ class ModelInstallationCoordinator(
         require(artifact.isFile && artifact.length() > 0L) {
             "Plik zainstalowanego modelu jest niedostępny."
         }
+        val descriptor = catalog.find(modelId, version)
+            ?: throw ModelManifestException("Model nie występuje już w uwierzytelnionym katalogu.")
+        require(descriptor.sha256.equals(record.sha256, ignoreCase = true)) {
+            "Suma kontrolna rekordu instalacji nie odpowiada uwierzytelnionemu katalogowi."
+        }
+        val verification = FileInputStream(artifact).use { input ->
+            ModelIntegrityVerifier.verify(
+                input,
+                expectedSizeBytes = descriptor.artifactSizeBytes,
+                expectedSha256 = descriptor.sha256
+            )
+        }
+        if (!verification.matchesExpectedDigest) {
+            throw ModelManifestException("Plik modelu zmienił się po instalacji; aktywacja została odrzucona.")
+        }
+        val compatibility = ModelCompatibilityChecker.check(descriptor, deviceProfile())
+        if (!compatibility.compatible) {
+            throw ModelManifestException(
+                "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
+            )
+        }
         registry.setActive(modelId, version)
     }
 
