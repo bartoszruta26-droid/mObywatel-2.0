@@ -58,14 +58,14 @@ data class DocumentBounds(
 
 
 /**
- * Four normalized corners of a transformed page object in clockwise order.
- * Unlike DocumentBounds, this retains rotation and skew information.
+ * Four normalized corners corresponding to the image-local coordinates (0,0), (1,0),
+ * (0,1), and (1,1), respectively. Unlike DocumentBounds, this retains rotation and skew.
  */
 data class DocumentQuadrilateral(
-    val topLeft: PdfNormalizedPoint,
-    val topRight: PdfNormalizedPoint,
-    val bottomRight: PdfNormalizedPoint,
-    val bottomLeft: PdfNormalizedPoint
+    val p00: PdfNormalizedPoint,
+    val p10: PdfNormalizedPoint,
+    val p01: PdfNormalizedPoint,
+    val p11: PdfNormalizedPoint
 )
 
 data class PdfNormalizedPoint(val x: Float, val y: Float) {
