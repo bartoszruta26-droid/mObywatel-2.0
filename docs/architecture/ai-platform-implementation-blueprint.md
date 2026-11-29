@@ -227,6 +227,18 @@ Każdy model ma osobny rekord metadanych i plik artefaktu. Zalecane stany:
 
 SHA-256 wykrywa zmianę pliku, ale sam nie potwierdza autentyczności źródła. Manifest musi być pobrany z kontrolowanego źródła lub podpisany; w dalszym etapie należy rozważyć podpisy Ed25519 i rotację kluczy.
 
+### 5.2.1. Pochodzenie manifestu i granice ochrony przed rollbackiem
+
+- Podpis manifestu obejmuje dokładne bajty UTF-8, a identyfikator klucza podpisującego musi wskazywać klucz o statusie ACTIVE w pakiecie uwierzytelnionym kluczem root.
+- Klucz publiczny root jest kotwicą aplikacji. Nie wolno pobierać go z tego samego niezaufanego katalogu co manifest ani automatycznie ufać kluczowi dołączonemu do odpowiedzi serwera.
+- Pakiet kluczy jest podpisany przez root, ma wersję monotoniczną i obsługuje rotację oraz unieważnienie. Odrzucane są wersje niższe i ponowne użycie tej samej wersji, o ile zachowano wiarygodny stan lokalny.
+- Zapis wersji w prywatnym pliku aplikacji, nawet atomowy i objęty kontrolą podpisu, **nie jest odpornym licznikiem monotonicznym**. Nie chroni przed przywróceniem starszej kopii pliku, obrazem systemu ani rollbackiem na urządzeniu zrootowanym. Nie wolno opisywać takiego rozwiązania jako pełnej ochrony anti-rollback.
+- Produkcyjna ochrona wymaga niezależnego kotwiczenia wersji: zweryfikowanego, odpornego na rollback mechanizmu sprzętowego dostępnego na danym urządzeniu albo zewnętrznego, podpisanego punktu kontrolnego z polityką wiążącą go z urządzeniem. Samo użycie Android Keystore lub StrongBox nie dowodzi istnienia ogólnego licznika monotonicznego; trzeba sprawdzić konkretną gwarancję API i sprzętu.
+- Gdy urządzenie nie zapewnia wymaganej gwarancji, system musi jawnie oznaczyć ograniczony poziom ochrony albo odmówić trybu wymagającego odporności na rollback. Nie wolno zastępować brakującej gwarancji samą datą, zegarem systemowym lub plikiem w katalogu aplikacji.
+- Manifest należy ponownie zweryfikować przed instalacją i aktywacją modelu. Po rotacji lub unieważnieniu klucza wcześniej pobrany katalog nie może pozostać bezterminowo zaufany.
+- Procedura odzyskiwania po utracie lub resecie kotwicy musi być jawna, podpisana i audytowalna; nie może automatycznie obniżać wersji zaufania.
+
+
 ### 5.3. Ochrona danych użytkownika
 
 - Wagi pobrane przez użytkownika przechowywać poza zasobami APK i nie usuwać przy aktualizacji aplikacji.
