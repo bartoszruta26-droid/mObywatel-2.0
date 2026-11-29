@@ -55,6 +55,23 @@ class PdfPageCoordinateMapperTest {
         assertEquals(DocumentBounds(0.2f, 0.46666667f, 0.7f, 0.8f), bounds)
     }
 
+    @Test
+    fun preservesFourDistinctCornersForSkewedImagePlacement() {
+        val mapper = PdfPageCoordinateMapper(rect(), 0)
+        val quad = mapper.quadrilateral(
+            listOf(
+                PdfPagePoint(50f, 80f),
+                PdfPagePoint(150f, 100f),
+                PdfPagePoint(60f, 180f),
+                PdfPagePoint(160f, 200f)
+            )
+        )
+        assertEquals(PdfNormalizedPoint(0.2f, 0.8f), quad?.p00)
+        assertEquals(PdfNormalizedPoint(0.7f, 0.73333335f), quad?.p10)
+        assertEquals(PdfNormalizedPoint(0.25f, 0.46666667f), quad?.p01)
+        assertEquals(PdfNormalizedPoint(0.75f, 0.4f), quad?.p11)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsNonOrthogonalPageRotation() {
         PdfPageCoordinateMapper(rect(), 45)
