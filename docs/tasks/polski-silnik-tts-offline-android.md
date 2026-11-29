@@ -17,10 +17,11 @@ Dodać do aplikacji Android niezależny, całkowicie lokalny polski silnik synte
 - Praca **wyłącznie offline**: brak usług chmurowych, wysyłania tekstu i telemetrii modułu; brak zależności od sieci podczas syntezy.
 - Android, Kotlin oraz natywna warstwa inferencji/JNI, jeżeli wymaga jej wybrana biblioteka.
 - Proponowany silnik wykonawczy: **Sherpa-ONNX**.
-- Proponowany pierwszy format/model: **Piper VITS zgodny z aktualną wersją Sherpa-ONNX**, początkowo polski głos Gosia.
+- Proponowany pierwszy kandydat do prototypu: model Piper VITS zgodny z aktualną wersją Sherpa-ONNX, początkowo polski głos Gosia. Jest to kandydat do testów, a nie docelowe ograniczenie architektury do jednego modelu lub rodziny.
 - Głosy do porównania: Darkman i Justyna WG Głos, po potwierdzeniu dostępności, formatu i warunków licencyjnych.
 - UI nie może zależeć bezpośrednio od klas Sherpa-ONNX. Całość ma korzystać z własnego kontraktu `TtsEngine`.
 - Porównać model bazowy w pakiecie z importem dodatkowych pakietów modeli offline.
+- Użytkownik musi móc wybierać, instalować, przełączać i usuwać zgodne modele/głosy TTS niezależnie od wersji aplikacji. Nie wiązać katalogu modeli z jednym silnikiem wykonawczym.
 
 ## Zakres prac
 
@@ -100,6 +101,12 @@ Ekstrakcja tekstu ma być oddzielona od TTS. OCR skanów PDF pozostaje odpowiedz
 - Walidacja kompletności, formatu, sum kontrolnych i zgodności wersji.
 - Instalacja atomowa, bezpieczne usuwanie i wybór aktywnego głosu.
 - Dokumentacja pakowania modelu bazowego oraz pakietów dodatkowych bez pobierania ich przez aplikację.
+- Obsługa wielu rodzin modeli i formatów przez adaptery; nie zakładać, że każdy model jest modelem Piper ani że każdy działa w Sherpa-ONNX.
+- Katalog musi przechowywać informację o wymaganym runtime, fonetyzatorze, pakietach językowych i zależnościach modelu.
+- Modele użytkownika przechowywać poza zasobami APK, tak aby aktualizacja aplikacji ich nie usuwała.
+- Pobieranie lub import musi być wznawialny, a model nie może stać się aktywny przed pozytywną kontrolą integralności i zgodności.
+- Udostępnić odsłuch próbki, wybór głosu domyślnego, tempa oraz — jeżeli model wspiera — pozostałych parametrów głosu.
+- Umożliwić przypisanie odrębnego głosu do czytnika dokumentów i komunikatów asystenta.
 
 ### 9. Testy, bezpieczeństwo i wydajność
 
@@ -110,13 +117,16 @@ Ekstrakcja tekstu ma być oddzielona od TTS. OCR skanów PDF pozostaje odpowiedz
 - Weryfikacja wycieków pamięci natywnej i braku blokowania głównego wątku.
 - Nie logować treści dokumentów, danych medycznych ani tekstów wejściowych.
 - Test sieciowy potwierdzający brak ruchu sieciowego inicjowanego przez moduł TTS.
+- Przygotować wspólny korpus polskich próbek porównawczych, w tym tekst ogólny, liczby, daty, nazwy własne, skróty i terminologię medyczną.
+- Porównywać modele na tym samym urządzeniu, tym samym tekście i tych samych warunkach; raportować jakość odsłuchową, opóźnienie, real-time factor, RAM i stabilność.
+- Nie deklarować przewagi ani równoważności z innym syntezatorem bez udokumentowanego porównania.
 
 ## Proponowany układ modułu
 
 ```text
 polish-tts/
 ├── core/          # TtsEngine, konfiguracja, stany, błędy
-├── engine/        # SherpaOnnxEngine, loader, adapter modelu
+├── engine/        # adaptery runtime, loader modelu
 ├── text/          # normalizacja, segmentacja, słowniki
 ├── models/        # katalog, import, walidacja, metadane
 ├── player/        # AudioTrack, kolejka, sterowanie
@@ -140,19 +150,22 @@ Ostateczny układ Gradle należy dostosować do faktycznej struktury repozytoriu
 - [ ] Pauza, wznowienie, zatrzymanie, przerwanie i praca w tle przechodzą testy.
 - [ ] Normalizator przechodzi przygotowany korpus polszczyzny ogólnej i medycznej.
 - [ ] Import modelu weryfikuje SHA-256 i odrzuca pakiety niekompletne lub niezgodne.
+- [ ] Katalog obsługuje co najmniej dwa zgodne modele/głosy TTS, które można przełączać bez przebudowy APK.
+- [ ] Zmiana modelu nie wymaga zmian w czytniku dokumentów, odtwarzaczu ani eksporterze audio.
 - [ ] CI, testy instrumentacyjne i regresyjne przechodzą; APK/AAR są zbudowane i sprawdzone.
 - [ ] Dokumentacja opisuje budowę, dodawanie modeli, ograniczenia, pomiary i licencje.
 
 ## Kolejność realizacji / bramki
 
 1. Inwentaryzacja projektu i audyt licencji.
-2. Minimalny prototyp offline na urządzeniu.
-3. Decyzja o modelu i sposobie dystrybucji.
-4. Biblioteka AAR i aplikacja demonstracyjna.
+2. Minimalny prototyp offline na urządzeniu dla pierwszego kandydata modelowego.
+3. Decyzja o runtime, modelach i sposobie dystrybucji.
+4. Biblioteka AAR i aplikacja demonstracyjna z kontraktem niezależnym od runtime.
 5. Polski normalizator i słowniki wymowy.
-6. Odtwarzacz, usługa w tle i trwałe wznawianie.
-7. Integracja źródeł dokumentów.
-8. Testy wydajności, bezpieczeństwa, regresji i dokumentacja.
+6. Katalog wielomodelowy, instalacja, walidacja i przełączanie głosów.
+7. Odtwarzacz, usługa w tle i trwałe wznawianie.
+8. Integracja źródeł dokumentów.
+9. Testy wydajności, bezpieczeństwa, regresji i dokumentacja.
 
 ## Źródła do weryfikacji
 
