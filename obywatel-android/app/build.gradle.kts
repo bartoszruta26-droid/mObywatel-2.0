@@ -88,6 +88,14 @@ kotlin {
     }
 }
 
+// DSS 6.x supplies the current jdk18on Bouncy Castle artifacts. PDFBox-Android
+// can also pull the legacy jdk15to18 line; packaging both creates duplicate classes
+// and resources (for example CertPathReviewerMessages_*.properties).
+configurations.configureEach {
+    exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
+    exclude(group = "org.bouncycastle", module = "bcpkix-jdk15to18")
+}
+
 dependencies {
     implementation(project(":pades-android"))
     implementation(project(":ppocr-sdk"))
