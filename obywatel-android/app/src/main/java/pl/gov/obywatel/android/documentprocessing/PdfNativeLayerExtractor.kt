@@ -24,9 +24,9 @@ import java.io.IOException
  *
  * PDFBox image XObjects are decoded at their embedded pixel dimensions and
  * re-encoded losslessly as PNG for the DOCX package. Text is not OCR'd again.
- * Placement of XObjects is deliberately marked as unknown in this first pass:
- * PDF resource dictionaries alone do not expose the transformation matrix
- * needed to reproduce exact on-page placement.
+ * Image placement is captured from the active graphics transformation matrix
+ * while processing page content. Form XObjects are traversed by PDFStreamEngine,
+ * so nested image invocations are included with their effective transformation.
  */
 internal class PdfNativeLayerExtractor(
     context: Context,
@@ -130,6 +130,47 @@ internal class PdfNativeLayerExtractor(
     }
 }
 
+
+/**
+ * Traverses page content streams (including nested Form XObjects) and captures
+ * each image invocation with the active current transformation matrix.
+ */
+private class PageImagePlacementScanner(
+    private val pageWidth: Float,
+    private val pageHeight: Float,
+    private val onImage: (PDImageXObject, String, DocumentBounds?) -> Unit
+) : PDFStreamEngine() {
+
+    override fun processOperator(operator: Operator, operands: MutableList<COSBase>) {
+        if (operator.name == "Do" && operands.isNotEmpty()) {
+            val resourceName = operands[0] as? COSName
+            val xObject = if (resourceName != null) getResources()?.getXObject(resourceName) else null
+            if (xObject is PDImageXObject) {
+                onImage(xObject, resourceName!!.name, currentImageBounds())
+            }
+        }
+        // The standard Do processor descends into Form XObjects. Keeping this
+        // call is essential: it also discovers images nested inside forms.
+        super.processOperator(operator, operands)
+    }
+
+    private fun currentImageBounds(): DocumentBounds? {
+        if (pageWidth <= 0f || pageHeight <= 0f) return null
+        val corners = listOf(
+            transformedPoint(0f, 0f),
+            transformedPoint(1f, 0f),
+            transformedPoint(0f, 1f),
+            transformedPoint(1f, 1f)
+        )
+        val left = (corners.minOf { it.x } / pageWidth).coerceIn(0f, 1f)
+        val right = (corners.maxOf { it.x } / pageWidth).coerceIn(left, 1f)
+        // PDF user space has its origin at the lower-left; the model uses top-left.
+        val top = (1f - corners.maxOf { it.y } / pageHeight).coerceIn(0f, 1f)
+        val bottom = (1f - corners.minOf { it.y } / pageHeight).coerceIn(top, 1f)
+        if (right <= left || bottom <= top) return null
+        return DocumentBounds(left, top, right, bottom)
+    }
+}
 
 /** Captures PDF text fragments with page-relative geometry for layout-aware export. */
 private class PositionedPageTextStripper(
