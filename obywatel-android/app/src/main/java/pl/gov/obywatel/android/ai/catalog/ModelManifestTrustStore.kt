@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.Signature
+import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
@@ -157,7 +158,10 @@ class ModelManifestTrustStore(
         val key = runCatching {
             KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(bytes))
         }.getOrElse { throw ModelManifestException("Nieprawidłowy klucz RSA w pakiecie.", it) }
-        if (key.algorithm != "RSA" || key.encoded.size !in 128..MAX_KEY_BYTES) {
+        val rsa = key as? RSAPublicKey
+            ?: throw ModelManifestException("Klucz publiczny nie jest kluczem RSA.")
+        if (rsa.modulus.bitLength() !in MIN_RSA_BITS..MAX_RSA_BITS ||
+            key.encoded.size !in 128..MAX_KEY_BYTES) {
             throw ModelManifestException("Klucz RSA ma niedozwolony rozmiar lub algorytm.")
         }
         return key
@@ -172,6 +176,8 @@ class ModelManifestTrustStore(
         const val MAX_BUNDLE_BYTES = 256 * 1024
         const val MAX_KEYS = 64
         const val MAX_KEY_BYTES = 16 * 1024
+        const val MIN_RSA_BITS = 2048
+        const val MAX_RSA_BITS = 8192
         private val KEY_ID_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     }
 }
