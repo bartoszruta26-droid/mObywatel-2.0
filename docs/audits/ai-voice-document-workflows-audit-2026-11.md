@@ -195,3 +195,69 @@ AI może prowadzić wywiad, wyjaśniać przebieg wypełniania, proponować przyp
 Największą dźwignią jest wspólny potok dokumentów i treści: ekstrakcja → normalizacja → analiza/rozpoznawanie → edycja → zatwierdzenie → eksport lub synteza mowy. Dzięki temu OCR, LLM, ASR, TTS, ICF i WHODAS nie będą tworzyć niezależnych, dublujących się mechanizmów.
 
 Ten dokument jest audytem statycznym i planem prac. Nie oznacza, że wymienione funkcje zostały już zaimplementowane ani że przeprowadzono testy na urządzeniu.
+
+
+## 9. Wymienny katalog modeli LLM i TTS — wymaganie nadrzędne
+
+Użytkownik musi mieć możliwość wyboru modeli AI niezależnie dla asystenta LLM, rozpoznawania mowy ASR i syntezy mowy TTS. Nie wolno projektować aplikacji jako rozwiązania przywiązanego do jednego modelu, jednego formatu wag ani jednego dostawcy.
+
+### 9.1. LLM — wiele modeli, priorytet Qwen
+
+- Wprowadzić katalog modeli z wyszukiwaniem, filtrowaniem, opisem, językami, rozmiarem, wymaganiami RAM/VRAM, formatem, licencją i obsługiwanymi funkcjami.
+- Qwen ma być priorytetową rodziną modeli do oceny i integracji, ale katalog powinien dopuszczać również inne otwarte rodziny modeli.
+- Rozdzielić adaptery wykonawcze od interfejsu asystenta: model można zmienić bez przebudowy UI, logiki dokumentów i rejestru narzędzi.
+- Obsłużyć modele lokalne/offline jako preferowany tryb prywatności oraz opcjonalne zewnętrzne punkty końcowe, jeżeli użytkownik sam je skonfiguruje.
+- Uwzględnić różne formaty i środowiska wykonawcze, np. GGUF/llama.cpp oraz ONNX Runtime, a wybór konkretnego backendu uzależnić od kompatybilności modelu, Android ABI, licencji i wydajności.
+- Nie zakładać, że każdy model Qwen ma identyczne wymagania, format, licencję, możliwości narzędziowe ani jakość języka polskiego. Każdy wariant musi przejść osobną weryfikację.
+- Umożliwić pobieranie, wstrzymywanie, wznawianie, weryfikację sum kontrolnych, aktualizowanie i usuwanie modeli. Model pobrany przez użytkownika nie może być usuwany podczas aktualizacji aplikacji.
+- Umożliwić ustawienie modelu domyślnego, modelu dla konkretnego zadania oraz szybką zmianę modelu w ustawieniach asystenta.
+- Pokazywać, czy model działa lokalnie, czy dane są wysyłane do zewnętrznej usługi.
+
+### 9.2. TTS — wymienne silniki i modele głosowe
+
+- Katalog TTS ma być niezależny od katalogu LLM i umożliwiać wybór silnika oraz głosu/modelu.
+- Uwzględnić kilka rodzin modeli i silników, w pierwszej kolejności sprawdzając rozwiązania otwarte i możliwe do uruchomienia offline na Androidzie.
+- Zachować istniejący plan weryfikacji Sherpa-ONNX oraz modeli Piper/VITS, ale nie zamykać architektury na te technologie. Inne modele można dodać przez adaptery.
+- Rozróżniać silnik wykonawczy, model akustyczny/głos, fonetyzator i pakiet językowy. Ich wersje i kompatybilność muszą być jawne.
+- Umożliwić odsłuch próbki przed pobraniem lub wyborem, wybór głosu, tempa i parametrów syntezy oraz ustawienie osobnych głosów dla czytnika i komunikatów asystenta.
+- Dodać zarządzanie pakietami głosowymi: pobieranie, wstrzymywanie, wznawianie, weryfikacja integralności, aktualizacja, usuwanie i wskazanie zajętej pamięci.
+- Wspierać wiele głosów polskich, a docelowo także inne języki. Nie deklarować jakości na podstawie samej nazwy modelu — wymagana jest porównywalna próbka testowa i odsłuch.
+- Model TTS powinien dać się wymienić bez modyfikowania parserów dokumentów, czytnika, odtwarzacza i eksportera WAV/MP3/AAC/FLAC.
+
+### 9.3. Wspólny katalog i menedżer modeli
+
+Zaprojektować wspólną warstwę zarządzania zasobami modeli z odrębnymi profilami LLM, ASR i TTS:
+
+- `AiModelCatalog` — metadane i źródła modeli;
+- `ModelRuntimeProvider` — adapter środowiska wykonawczego;
+- `ModelDownloadManager` — pobieranie z obsługą przerwania i wznowienia;
+- `ModelIntegrityVerifier` — kontrola sum i rozmiaru;
+- `ModelCompatibilityChecker` — kontrola ABI, RAM, pamięci masowej, wersji runtime i formatu;
+- `ModelLicenseRegistry` — licencja kodu, wag, głosu, danych i ograniczenia redystrybucji;
+- `ModelSelectionStore` — preferencje użytkownika i przypisanie modeli do zadań;
+- `ModelBenchmarkSuite` — lokalne testy szybkości, pamięci, jakości polskiego i stabilności.
+
+Metadane katalogu powinny być oddzielone od plików wag. Aplikacja nie może pobierać ani wykonywać modelu z niezweryfikowanego źródła bez ostrzeżenia i kontroli integralności. Wagi i pakiety modeli powinny być przechowywane poza katalogiem aktualizowanym wraz z APK, z możliwością zarządzania miejscem.
+
+### 9.4. Kryteria odbioru
+
+1. Użytkownik widzi katalog modeli LLM, TTS i ASR oraz może wybrać model niezależnie w każdej kategorii.
+2. Qwen jest widoczną, priorytetowo obsługiwaną rodziną modeli LLM.
+3. Można pobrać co najmniej dwa kompatybilne modele LLM i przełączać je bez utraty rozmów i konfiguracji narzędzi.
+4. Można zainstalować i przełączać co najmniej dwa modele/głosy TTS bez przebudowy APK.
+5. Pobieranie modeli można wznowić po utracie łączności; plik jest weryfikowany przed aktywacją.
+6. Niekompatybilny model nie jest uruchamiany; użytkownik otrzymuje czytelny powód.
+7. Widoczne są rozmiar, wymagania urządzenia, licencja, języki, źródło i tryb przetwarzania.
+8. Usunięcie modelu nie usuwa dokumentów, historii rozmów ani ustawień innych modeli.
+9. Testy obejmują działanie offline po pobraniu, ograniczoną pamięć i przerwanie procesu.
+10. Wersje i licencje modeli są rejestrowane tak, aby można było odtworzyć konfigurację używaną do wygenerowania treści lub audio.
+
+### 9.5. Rozszerzenie zadań
+
+- **AI-04:** katalog modeli LLM, priorytet Qwen, adaptery runtime i interfejs wyboru.
+- **AI-05:** menedżer pobierania, integralności, zgodności i licencji modeli.
+- **TTS-04:** katalog głosów i modeli TTS oraz przełączanie modeli bez przebudowy APK.
+- **ASR-02:** katalog wymiennych modeli rozpoznawania mowy, niezależny od LLM i TTS.
+- **QA-AI-01:** zestaw porównawczy jakości polskiego dla LLM, ASR i TTS na reprezentatywnych tekstach i poleceniach, z oceną jakości, szybkości, pamięci i stabilności.
+
+**Zasada końcowa:** model jest wymiennym zasobem użytkownika, a nie stałym elementem kodu aplikacji. Aplikacja dostarcza stabilne interfejsy, kontrolę bezpieczeństwa, menedżer modeli i narzędzia pracy; użytkownik wybiera model odpowiedni dla swojego urządzenia i zadania.
