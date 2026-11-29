@@ -143,7 +143,7 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Rejestr posiadanych rachunków bankowych (PLN i waluty obce)")
             .performScrollTo()
             .performClick()
-        waitForText("Podgląd wyłącznie do odczytu. Zmiana danych jest доступна w Więcej → Ustawienia → konkretny dokument.")
+        waitForText("Podgląd wyłącznie do odczytu. Zmiana danych jest dostępna w Więcej → Ustawienia → konkretny dokument.")
         composeRule.onNodeWithText(
             "Podgląd wyłącznie do odczytu. Zmiana danych jest dostępna w Więcej → Ustawienia → konkretny dokument."
         ).performScrollTo().assertIsDisplayed()
