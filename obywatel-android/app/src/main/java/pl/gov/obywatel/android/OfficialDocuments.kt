@@ -108,6 +108,16 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                         minLines = if (index >= 6) 2 else 1,
                         maxLines = 4
                     )
+                    val suggestions = OfficialDocumentContentRepository.suggestions(context, type.id, "f$index")
+                    if (suggestions.isNotEmpty()) {
+                        Text("Podpowiedzi — wybierz, aby wstawić:", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            suggestions.forEach { option ->
+                                TextButton(onClick = { local["f$index"] = option }) { Text(option) }
+                            }
+                        }
+                    }
                 }
                 DocumentOriginalAttachments(type.id)
             }
