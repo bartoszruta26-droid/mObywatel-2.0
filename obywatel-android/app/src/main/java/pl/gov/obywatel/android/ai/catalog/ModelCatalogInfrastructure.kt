@@ -182,8 +182,9 @@ class ResumableModelDownloader(
                     setRequestProperty("User-Agent", "mObywatel-ModelCatalog/1.0")
                     if (offset > 0 && validator.isNotBlank()) {
                         setRequestProperty("Range", "bytes=$offset-")
-                        if (saved?.optString("etag").orEmpty().isNotBlank()) setRequestProperty("If-Range", saved.getString("etag"))
-                        else setRequestProperty("If-Range", saved!!.getString("lastModified"))
+                        val ifRange = saved?.optString("etag").orEmpty()
+                            .ifBlank { saved?.optString("lastModified").orEmpty() }
+                        if (ifRange.isNotBlank()) setRequestProperty("If-Range", ifRange)
                     }
                 }
                 candidate.connect()
