@@ -2549,6 +2549,7 @@ private fun CredentialCastShadowLayer(
     }
 }
 
+@Composable
 private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val movie = remember(context, assetId) {
