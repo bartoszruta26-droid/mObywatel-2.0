@@ -96,8 +96,12 @@ class FileInstalledModelRegistry(private val registryFile: File) {
         val selectedTask = selected.task
             ?: throw IllegalStateException("Nie można aktywować rekordu bez przypisanego zadania AI.")
         // LLM, ASR and TTS each keep their own active model.
-        persist(records.map {
-            it.copy(active = it.task == selectedTask && it.id == id && it.version == version)
+        persist(records.map { record ->
+            if (record.task == selectedTask) {
+                record.copy(active = record.id == id && record.version == version)
+            } else {
+                record
+            }
         })
     }
 
