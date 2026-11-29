@@ -310,3 +310,17 @@ Nie potwierdzono w tym przeglądzie kompletnego kodera GIF/APNG ani wieloklatkow
 ### 12.5. Kryterium ochrony istniejących funkcji
 
 Każdy etap musi zachować dotychczasowy import zasobów, przypisania grafik do dokumentów, szyfrowanie, eksport/import archiwum oraz ustawienia wspólnego wyglądu legitymacji. Wymagane są testy regresji dla istniejących scenariuszy. Nie wprowadzać zmian do działającego edytora legitymacji bez uzasadnionych testów i osobnego przeglądu.
+
+
+### 12.6. Android — dekodowanie animacji a eksport
+
+Dokumentacja Androida wskazuje, że frameworkowy `ImageDecoder` (API 28+) może zwrócić `AnimatedImageDrawable` dla animowanego GIF lub WebP, a odtwarzanie wymaga wywołania `start()`. Nie jest to jednak koder GIF/APNG ani ogólny edytor osi czasu. W analizowanej ścieżce `DocumentBrandStore.decodeImage()` grafiki są dekodowane do statycznego `Bitmap`, więc nie wolno używać tej ścieżki jako implementacji animacji.
+
+Dla pracowni:
+- podgląd GIF można oprzeć na `ImageDecoder` i `AnimatedImageDrawable` dla API 28+, z wariantem zgodności dla niższych poziomów API, jeśli są wspierane przez `minSdk`;
+- obsługę APNG należy zapewnić i przetestować osobnym dekoderem/rendererem; nie zakładać natywnego wsparcia frameworka na podstawie obsługi PNG;
+- edytor osi czasu pracuje na jawnej sekwencji klatek i czasach, niezależnie od komponentu podglądu;
+- eksport GIF/APNG realizują osobne kodery, a testy muszą sprawdzać pełną sekwencję, czasy, pętlę, alfa i zachowanie klatek częściowych;
+- nie wolno utożsamiać obsługi odtwarzania GIF przez Androida z możliwością zapisu lub edycji GIF/APNG.
+
+Dokumentacja platformy: [ImageDecoder](https://developer.android.com/reference/android/graphics/ImageDecoder), [AnimatedImageDrawable](https://developer.android.com/reference/android/graphics/drawable/AnimatedImageDrawable), [Android — Display animated GIFs](https://developer.android.com/social-and-messaging/guides/media-animated-gif).
