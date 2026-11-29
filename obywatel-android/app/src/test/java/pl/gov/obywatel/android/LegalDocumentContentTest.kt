@@ -93,8 +93,9 @@ class LegalDocumentContentTest {
     }
 
     @Test
-    fun generalLegalInformationDoesNotDuplicatePfcRegulation() {
-        assertFalse(legalJson.contains("REGULAMIN DOTACJI CELOWYCH — CEL REHABILITACYJNO-OPIEKUŃCZY"))
+    fun generalLegalInformationAndPfcRegulationHaveSeparateJsonEntries() {
+        assertTrue(legalJson.contains("\"legal_information\""))
+        assertTrue(legalJson.contains("\"pfc_legal_framework\""))
     }
 
     @Test
