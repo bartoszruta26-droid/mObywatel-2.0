@@ -38,7 +38,6 @@ class ModelInstallationCoordinator(
             onState(state)
         }
 
-        var installedFile: File? = null
         var downloadedFile: File? = null
         move(ModelInstallState.QUEUED)
         try {
@@ -62,7 +61,7 @@ class ModelInstallationCoordinator(
                     "Urządzenie nie spełnia wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
                 )
             }
-            installedFile = FileInputStream(downloadedFile).use { input ->
+            val installedFile = FileInputStream(downloadedFile).use { input ->
                 artifactStore.install(model, input)
             }
             val record = InstalledModelRecord(
@@ -76,7 +75,6 @@ class ModelInstallationCoordinator(
                 registry.upsert(record)
             } catch (failure: Throwable) {
                 artifactStore.remove(model.id, model.version, isActive = false)
-                installedFile = null
                 throw failure
             }
             move(ModelInstallState.INSTALLED)
