@@ -199,16 +199,25 @@ class BankAccountsNavigationTest {
     }
 
     @Test
-    fun sharedCredentialAppearanceExposesSeparateCrestAndFlagTransforms() {
+    fun sharedCredentialAppearanceExposesIndependentlyEditableGraphicElements() {
         openSettingsMenu()
         composeRule.onNodeWithText("Wspólny wygląd legitymacji").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Weryfikuj każde pole po przewinięciu go do obszaru widocznego.
-        // Sam fetchSemanticsNodes() pomija elementy poza viewportem w przewijanym formularzu.
-        listOf("Skala godła", "Obrót godła", "Skala flagi", "Obrót flagi").forEach { label ->
+        // Wspólny edytor udostępnia te same kontrolki geometrii dla każdego elementu.
+        // Sprawdź, że domyślna flaga i godło są osobnymi pozycjami oraz że dostępne są
+        // kontrolki skali, przesunięcia i obrotu, zamiast wiązać test ze starymi suwakami.
+        composeRule.onNodeWithText("Elementy graficzne legitymacji")
+            .performScrollTo().assertIsDisplayed()
+        listOf("Flaga", "Godło / herb").forEach { label ->
             composeRule.onNodeWithText(label, substring = true).performScrollTo().assertIsDisplayed()
         }
+        composeRule.onNodeWithText("Rozmiar grafiki:", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Przesunięcie poziome:", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Obrót:", substring = true)
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test
