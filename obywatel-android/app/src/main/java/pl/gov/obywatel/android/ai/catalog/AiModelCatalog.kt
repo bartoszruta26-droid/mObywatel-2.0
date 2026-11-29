@@ -1,0 +1,333 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android.ai.catalog
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+import java.net.URI
+import java.security.MessageDigest
+import java.util.Locale
+
+/** A model task is independent from the runtime that happens to execute it. */
+enum class AiModelTask { LLM, ASR, TTS, IMAGE, ANIMATION, EMBEDDING }
+
+data class AiModelDescriptor(
+    val id: String,
+    val version: String,
+    val task: AiModelTask,
+    val displayName: String,
+    val languages: Set<String>,
+    val runtimeId: String,
+    val artifactFormat: String,
+    val artifactSizeBytes: Long,
+    val sha256: String,
+    val minimumRamBytes: Long?,
+    val requiredAbis: Set<String>,
+    val licenseId: String,
+    val sourceUri: String,
+    val capabilities: Set<String>
+)
+
+data class AiModelManifest(
+    val schemaVersion: Int,
+    val models: List<AiModelDescriptor>
+)
+
+class ModelManifestException(message: String, cause: Throwable? = null) :
+    IllegalArgumentException(message, cause)
+
+/**
+ * Strict parser for a small, data-only model manifest.
+ *
+ * The parser deliberately does not download artifacts, resolve URLs or execute
+ * code. A manifest is untrusted input until its source and signature are checked.
+ */
+object AiModelManifestParser {
+    const val CURRENT_SCHEMA_VERSION = 1
+    const val MAX_MANIFEST_BYTES = 2 * 1024 * 1024
+    const val MAX_MODELS = 1_000
+    const val MAX_ARTIFACT_BYTES = 20L * 1024 * 1024 * 1024
+
+    fun parse(json: String): AiModelManifest {
+        if (json.toByteArray(Charsets.UTF_8).size > MAX_MANIFEST_BYTES) {
+            throw ModelManifestException("Manifest przekracza limit 2 MiB.")
+        }
+        try {
+            val root = JSONObject(json)
+            val schemaVersion = root.getInt("schemaVersion")
+            if (schemaVersion != CURRENT_SCHEMA_VERSION) {
+                throw ModelManifestException("Nieobsługiwana wersja manifestu: $schemaVersion.")
+            }
+            val entries = root.getJSONArray("models")
+            if (entries.length() > MAX_MODELS) {
+                throw ModelManifestException("Manifest zawiera zbyt wiele modeli.")
+            }
+            val models = ArrayList<AiModelDescriptor>(entries.length())
+            val identities = HashSet<String>()
+            for (index in 0 until entries.length()) {
+                val descriptor = parseDescriptor(entries.getJSONObject(index))
+                val identity = "${descriptor.id}:${descriptor.version}"
+                if (!identities.add(identity)) {
+                    throw ModelManifestException("Powtórzony model: $identity.")
+                }
+                models += descriptor
+            }
+            return AiModelManifest(schemaVersion, models)
+        } catch (failure: ModelManifestException) {
+            throw failure
+        } catch (failure: JSONException) {
+            throw ModelManifestException("Nieprawidłowa struktura manifestu: ${failure.message}", failure)
+        } catch (failure: RuntimeException) {
+            throw ModelManifestException("Nieprawidłowy manifest modelu: ${failure.message}", failure)
+        }
+    }
+
+    private fun parseDescriptor(json: JSONObject): AiModelDescriptor {
+        val id = json.requiredString("id")
+        val version = json.requiredString("version")
+        val task = runCatching {
+            AiModelTask.valueOf(json.requiredString("task").uppercase(Locale.ROOT))
+        }.getOrElse { throw ModelManifestException("Nieznane zadanie modelu.") }
+        val size = json.getLong("artifactSizeBytes")
+        if (size <= 0L || size > MAX_ARTIFACT_BYTES) {
+            throw ModelManifestException("Nieprawidłowy rozmiar artefaktu.")
+        }
+        val ram = if (json.isNull("minimumRamBytes") || !json.has("minimumRamBytes")) null
+            else json.getLong("minimumRamBytes").also {
+                if (it <= 0L) throw ModelManifestException("minimumRamBytes musi być dodatnie.")
+            }
+        val sha = json.requiredString("sha256").lowercase(Locale.ROOT)
+        if (!SHA256_PATTERN.matches(sha)) {
+            throw ModelManifestException("SHA-256 musi zawierać dokładnie 64 znaki szesnastkowe.")
+        }
+        val source = json.requiredString("sourceUri")
+        val uri = runCatching { URI(source) }.getOrElse {
+            throw ModelManifestException("Nieprawidłowy adres źródła modelu.")
+        }
+        if (!uri.scheme.equals("https", ignoreCase = true) ||
+            uri.host.isNullOrBlank() || uri.userInfo != null || uri.fragment != null) {
+            throw ModelManifestException("Źródło modelu musi być adresem HTTPS bez danych logowania i fragmentu.")
+        }
+        val licenseId = json.requiredString("licenseId")
+        if (!LICENSE_PATTERN.matches(licenseId)) {
+            throw ModelManifestException("Nieprawidłowy identyfikator licencji.")
+        }
+        return AiModelDescriptor(
+            id = id.also { requireSafeSegment(it, "id") },
+            version = version.also { requireSafeSegment(it, "version") },
+            task = task,
+            displayName = json.requiredString("displayName"),
+            languages = json.stringSet("languages"),
+            runtimeId = json.requiredString("runtimeId"),
+            artifactFormat = json.requiredString("artifactFormat"),
+            artifactSizeBytes = size,
+            sha256 = sha,
+            minimumRamBytes = ram,
+            requiredAbis = json.stringSet("requiredAbis"),
+            licenseId = licenseId,
+            sourceUri = uri.toASCIIString(),
+            capabilities = json.stringSet("capabilities")
+        )
+    }
+
+    private fun JSONObject.requiredString(key: String): String {
+        val value = optString(key, "").trim()
+        if (value.isEmpty() || value.length > 512) {
+            throw ModelManifestException("Pole '$key' jest puste lub przekracza limit.")
+        }
+        return value
+    }
+
+    private fun JSONObject.stringSet(key: String): Set<String> {
+        val array = optJSONArray(key) ?: JSONArray()
+        if (array.length() > 128) throw ModelManifestException("Pole '$key' zawiera zbyt wiele elementów.")
+        return buildSet {
+            for (index in 0 until array.length()) {
+                val value = array.optString(index, "").trim()
+                if (value.isEmpty() || value.length > 128) {
+                    throw ModelManifestException("Nieprawidłowy element pola '$key'.")
+                }
+                add(value)
+            }
+        }
+    }
+
+    private fun requireSafeSegment(value: String, field: String) {
+        if (!SEGMENT_PATTERN.matches(value) || value == "." || value == "..") {
+            throw ModelManifestException("Pole '$field' zawiera niedozwolone znaki.")
+        }
+    }
+
+    private val SHA256_PATTERN = Regex("^[0-9a-fA-F]{64}$")
+    private val LICENSE_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9.+-]{0,127}$")
+    private val SEGMENT_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")
+}
+
+/** Streams an artifact once, enforcing both the declared and configured size. */
+data class ArtifactVerification(
+    val bytesRead: Long,
+    val sha256: String,
+    val matchesExpectedDigest: Boolean
+)
+
+object ModelIntegrityVerifier {
+    fun verify(
+        input: InputStream,
+        expectedSizeBytes: Long,
+        expectedSha256: String,
+        maximumBytes: Long = AiModelManifestParser.MAX_ARTIFACT_BYTES
+    ): ArtifactVerification {
+        require(expectedSizeBytes > 0L) { "Oczekiwany rozmiar musi być dodatni." }
+        require(maximumBytes > 0L && expectedSizeBytes <= maximumBytes) {
+            "Artefakt przekracza skonfigurowany limit."
+        }
+        require(Regex("^[0-9a-fA-F]{64}$").matches(expectedSha256)) {
+            "Nieprawidłowy oczekiwany SHA-256."
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        input.use { stream ->
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                total += count
+                if (total > maximumBytes || total > expectedSizeBytes) {
+                    throw ModelManifestException("Rzeczywisty rozmiar artefaktu przekracza limit.")
+                }
+                digest.update(buffer, 0, count)
+            }
+        }
+        if (total != expectedSizeBytes) {
+            throw ModelManifestException("Rozmiar artefaktu nie zgadza się z manifestem.")
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        return ArtifactVerification(total, actual, actual.equals(expectedSha256, ignoreCase = true))
+    }
+}
+
+enum class ModelInstallState {
+    AVAILABLE, QUEUED, DOWNLOADING, PAUSED, VERIFYING,
+    CHECKING_COMPATIBILITY, INSTALLED, ACTIVE, FAILED, REMOVAL_PENDING
+}
+
+/** Explicit transition graph prevents accidental activation of unverified files. */
+object ModelInstallStateMachine {
+    private val transitions = mapOf(
+        ModelInstallState.AVAILABLE to setOf(ModelInstallState.QUEUED),
+        ModelInstallState.QUEUED to setOf(ModelInstallState.DOWNLOADING, ModelInstallState.AVAILABLE, ModelInstallState.FAILED),
+        ModelInstallState.DOWNLOADING to setOf(ModelInstallState.PAUSED, ModelInstallState.VERIFYING, ModelInstallState.FAILED),
+        ModelInstallState.PAUSED to setOf(ModelInstallState.DOWNLOADING, ModelInstallState.AVAILABLE, ModelInstallState.FAILED),
+        ModelInstallState.VERIFYING to setOf(ModelInstallState.CHECKING_COMPATIBILITY, ModelInstallState.FAILED),
+        ModelInstallState.CHECKING_COMPATIBILITY to setOf(ModelInstallState.INSTALLED, ModelInstallState.FAILED),
+        ModelInstallState.INSTALLED to setOf(ModelInstallState.ACTIVE, ModelInstallState.REMOVAL_PENDING),
+        ModelInstallState.ACTIVE to setOf(ModelInstallState.INSTALLED, ModelInstallState.REMOVAL_PENDING),
+        ModelInstallState.FAILED to setOf(ModelInstallState.QUEUED, ModelInstallState.AVAILABLE),
+        ModelInstallState.REMOVAL_PENDING to setOf(ModelInstallState.INSTALLED, ModelInstallState.ACTIVE)
+    )
+
+    fun canTransition(from: ModelInstallState, to: ModelInstallState): Boolean =
+        to in transitions[from].orEmpty()
+
+    fun transition(from: ModelInstallState, to: ModelInstallState): ModelInstallState {
+        require(canTransition(from, to)) { "Niedozwolona zmiana stanu modelu: $from → $to." }
+        return to
+    }
+}
+
+/**
+ * Stores verified model artifacts outside the APK-managed resources.
+ * Installation is staged in the target directory and atomically renamed.
+ * Existing versions are never silently overwritten.
+ */
+class FileModelArtifactStore(private val rootDirectory: File) {
+    @Synchronized
+    fun install(
+        model: AiModelDescriptor,
+        input: InputStream,
+        maximumBytes: Long = AiModelManifestParser.MAX_ARTIFACT_BYTES
+    ): File {
+        requireSafeId(model.id)
+        requireSafeId(model.version)
+        require(model.artifactSizeBytes <= maximumBytes) { "Artefakt przekracza limit instalacji." }
+
+        if (!rootDirectory.exists() && !rootDirectory.mkdirs()) {
+            throw IllegalStateException("Nie można utworzyć katalogu modeli.")
+        }
+        val root = rootDirectory.canonicalFile
+        val modelDirectory = File(root, model.id).canonicalFile
+        val versionDirectory = File(modelDirectory, model.version).canonicalFile
+        require(modelDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
+        require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka wersji." }
+        if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
+            throw IllegalStateException("Nie można utworzyć katalogu modelu.")
+        }
+        if (!versionDirectory.exists() && !versionDirectory.mkdirs()) {
+            throw IllegalStateException("Nie można utworzyć katalogu wersji.")
+        }
+        val destination = File(versionDirectory, "model.bin")
+        if (destination.exists()) throw IllegalStateException("Ta wersja modelu jest już zainstalowana.")
+        val temporary = File(versionDirectory, ".model-${System.nanoTime()}.part")
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            input.use { source ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        total += count
+                        if (total > maximumBytes || total > model.artifactSizeBytes) {
+                            throw ModelManifestException("Pobrany artefakt przekracza zadeklarowany rozmiar.")
+                        }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            if (total != model.artifactSizeBytes) {
+                throw ModelManifestException("Rozmiar pobranego artefaktu jest niezgodny z manifestem.")
+            }
+            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actualSha.equals(model.sha256, ignoreCase = true)) {
+                throw ModelManifestException("Suma SHA-256 pobranego artefaktu jest niezgodna.")
+            }
+            try {
+                java.nio.file.Files.move(
+                    temporary.toPath(), destination.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(temporary.toPath(), destination.toPath())
+            }
+            return destination
+        } catch (failure: Throwable) {
+            temporary.delete()
+            throw failure
+        }
+    }
+
+    @Synchronized
+    fun remove(modelId: String, version: String, isActive: Boolean): Boolean {
+        requireSafeId(modelId)
+        requireSafeId(version)
+        require(!isActive) { "Nie można usunąć aktywnego modelu." }
+        val root = rootDirectory.canonicalFile
+        val versionDirectory = File(File(root, modelId), version).canonicalFile
+        require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
+        if (!versionDirectory.exists()) return false
+        require(versionDirectory.isDirectory) { "Ścieżka modelu nie jest katalogiem." }
+        return versionDirectory.deleteRecursively()
+    }
+
+    private fun requireSafeId(value: String) {
+        require(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$").matches(value) &&
+            value != "." && value != "..") { "Nieprawidłowy identyfikator modelu." }
+    }
+}
