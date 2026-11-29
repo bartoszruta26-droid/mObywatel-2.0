@@ -1192,6 +1192,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         selectedDocumentId = null
         activeService = null
         when {
+            documentId == "contact_business_card" -> settingsDocumentEditor = "contact_business_card"
             documentId == "profile" -> { selectedEditorCategory = "profile"; showDocumentsEditor = true }
             documentId == "identity" -> { selectedEditorCategory = "identity_card"; showDocumentsEditor = true }
             documentId == "passport" -> { selectedEditorCategory = "passport"; showDocumentsEditor = true }
