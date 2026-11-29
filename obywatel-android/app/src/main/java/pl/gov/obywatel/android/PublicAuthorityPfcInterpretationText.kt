@@ -6,6 +6,10 @@ internal val PUBLIC_AUTHORITY_PFC_INTERPRETATION = """
 INTERPRETACJA PRAWNA
 PIASTOWANIE ORGANU WŁADZY PUBLICZNEJ W RAMACH MANDATU POSŁA NIEPARLAMENTARNEGO ORAZ USTANOWIENIE I DYSPONOWANIE CELEM PAŃSTWOWEGO FUNDUSZU CELOWEGO
 
+STATUS PRAWNY OPRACOWANIA
+
+Jest to koncepcja projektowa, a nie stwierdzenie, że osoba, która samodzielnie przyjęła powołanie lub sporządziła dokument mandatu, uzyskała już status organu władzy publicznej, jednostki sektora finansów publicznych albo dysponenta państwowego funduszu celowego. Art. 4 Konstytucji określa suwerenność Narodu, natomiast art. 7 wymaga, aby organy władzy publicznej działały na podstawie i w granicach prawa. Dlatego ustanowienie organu, obsada funkcji i przypisanie kompetencji publicznych — zwłaszcza finansowych — wymagają właściwej podstawy prawnej. Poniższa argumentacja opisuje model postulowany w Projekcie i zagadnienia do rozstrzygnięcia legislacyjnego; nie zastępuje aktu ustanawiającego urząd, ustawy ani decyzji właściwego dysponenta Funduszu.
+
 PRZEDMIOT I ZAŁOŻENIA INTERPRETACJI
 
 Niniejsza interpretacja rozwija koncepcję Posła z Powołania jako osoby, która przyjmuje powołanie do służby Narodowi, składa publiczne ślubowanie, ustanawia mandat nieparlamentarny i podejmuje służbę na rzecz dobra wspólnego. Przedmiotem opracowania jest dalszy etap tej koncepcji: piastowanie organu władzy publicznej w znaczeniu osobowym, ustanowienie konkretnego Celu państwowego funduszu celowego, objęcie funkcji inicjatora i Dyspozytora Celu oraz wystąpienie do właściwego ministra i obywateli o finansowanie.
