@@ -56,6 +56,21 @@ data class DocumentBounds(
     val height: Float get() = bottom - top
 }
 
+/**
+ * Four normalized corners corresponding to image-local coordinates (0,0), (1,0),
+ * (0,1), and (1,1). Unlike DocumentBounds, this retains rotation and skew.
+ */
+data class DocumentQuadrilateral(
+    val p00: PdfNormalizedPoint,
+    val p10: PdfNormalizedPoint,
+    val p01: PdfNormalizedPoint,
+    val p11: PdfNormalizedPoint
+)
+
+data class PdfNormalizedPoint(val x: Float, val y: Float) {
+    init { require(x.isFinite() && y.isFinite()) }
+}
+
 enum class BlockOrigin { PDF_TEXT_LAYER, PDF_IMAGE, OCR, MANUAL }
 
 /** Stan kontroli jakości bloku niezależny od jego pierwotnego źródła. */
@@ -127,7 +142,8 @@ data class ImageDocumentBlock(
     override val bounds: DocumentBounds? = null,
     override val readingOrder: Int = 0,
     override val provenance: BlockProvenance = BlockProvenance(BlockOrigin.PDF_IMAGE),
-    val alternativeText: String = ""
+    val alternativeText: String = "",
+    val quadrilateral: DocumentQuadrilateral? = null
 ) : DocumentBlock
 
 data class DocumentImageAsset(
