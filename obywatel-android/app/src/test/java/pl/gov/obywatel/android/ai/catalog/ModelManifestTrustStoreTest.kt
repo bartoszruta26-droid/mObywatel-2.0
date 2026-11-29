@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android.ai.catalog
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.util.Base64
+
+class ModelManifestTrustStoreTest {
+    @get:Rule val temporaryFolder = TemporaryFolder()
+
+    private fun keyPair(): KeyPair =
+        KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+
+    private fun bundle(version: Long, keys: JSONArray): ByteArray =
+        JSONObject().put("schemaVersion", ModelManifestTrustStore.SCHEMA_VERSION)
+            .put("version", version).put("keys", keys).toString().toByteArray(Charsets.UTF_8)
+
+    private fun entry(id: String, pair: KeyPair, status: String = "ACTIVE") =
+        JSONObject().put("keyId", id)
+            .put("publicKeyX509", Base64.getEncoder().encodeToString(pair.public.encoded))
+            .put("status", status)
+
+    private fun sign(bytes: ByteArray, root: KeyPair): String {
+        val signer = Signature.getInstance("SHA256withRSA")
+        signer.initSign(root.private)
+        signer.update(bytes)
+        return Base64.getEncoder().encodeToString(signer.sign())
+    }
+
+    @Test
+    fun acceptsRootSignedBundleAndPersistsTrustedKey() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "trust/keys.json")
+        val store = ModelManifestTrustStore(file, root.public)
+        val bytes = bundle(1, JSONArray().put(entry("catalog-2026-a", modelKey)))
+        assertEquals(1L, store.installSignedBundle(bytes, sign(bytes, root)))
+        assertEquals(modelKey.public, ModelManifestTrustStore(file, root.public).trustedKey("catalog-2026-a"))
+    }
+
+    @Test
+    fun rejectsModifiedBundleAndSignatureFromUntrustedRoot() {
+        val root = keyPair()
+        val attacker = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "trust.json")
+        val store = ModelManifestTrustStore(file, root.public)
+        val bytes = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
+        val signature = sign(bytes, attacker)
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(bytes, signature)
+        }
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(bytes + byteArrayOf(0), sign(bytes, root))
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsRollbackAndRevokedKeyCannotBeRetrieved() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "trust.json")
+        val store = ModelManifestTrustStore(file, root.public)
+        val first = bundle(4, JSONArray().put(entry("catalog-a", modelKey)))
+        store.installSignedBundle(first, sign(first, root))
+        val revoked = bundle(5, JSONArray().put(entry("catalog-a", modelKey, "REVOKED")))
+        store.installSignedBundle(revoked, sign(revoked, root))
+        assertNull(store.trustedKey("catalog-a"))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(first, sign(first, root))
+        }
+        assertEquals(5L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsDuplicateKeyIdsAndBundlesWithoutActiveKeys() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = ModelManifestTrustStore(File(temporaryFolder.root, "trust.json"), root.public)
+        val duplicate = bundle(1, JSONArray()
+            .put(entry("same", modelKey)).put(entry("same", keyPair())))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(duplicate, sign(duplicate, root))
+        }
+        val allRevoked = bundle(1, JSONArray().put(entry("revoked", modelKey, "REVOKED")))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(allRevoked, sign(allRevoked, root))
+        }
+    }
+}
