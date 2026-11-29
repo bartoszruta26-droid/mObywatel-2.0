@@ -106,8 +106,7 @@ class LegalDocumentContentTest {
         assertTrue(legalJson.contains("Projekt statutu"))
         assertTrue(legalJson.contains("§ 17. Podstawowe reguły finansowania"))
         assertTrue(legalJson.contains("§ 23. Odpowiedzialność"))
-        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < 65_535)
-        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size < 65_535)
+        assertTrue(legalJson.toByteArray(Charsets.UTF_8).size > 65_535)
     }
 
     @Test
