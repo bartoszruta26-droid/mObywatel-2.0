@@ -141,7 +141,6 @@ internal fun EditableDocumentEditorPanel(
         if (editedTextBlocks.isNotEmpty() || editedTableBlocks.isNotEmpty()) {
             OutlinedButton(
                 onClick = {
-                    val count = editedTextBlocks.size + editedTableBlocks.size
                     ActivityHistoryStore.record(context, "Dokumenty", "Zatwierdzono korekty dokumentu", "Bloki tekstowe: ${editedTextBlocks.size}; tabele: ${editedTableBlocks.size}")
                     editedTextBlocks.clear()
                     editedTableBlocks.clear()
