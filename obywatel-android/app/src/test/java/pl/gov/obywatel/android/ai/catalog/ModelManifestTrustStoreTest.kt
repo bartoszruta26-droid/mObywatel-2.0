@@ -123,6 +123,18 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
+    fun rejectsRsaKeysBelow2048Bits() {
+        val root = keyPair()
+        val weakPair = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }.generateKeyPair()
+        val store = ModelManifestTrustStore(File(temporaryFolder.root, "weak-key.json"), root.public)
+        val weakBundle = bundle(1, JSONArray().put(entry("weak-key", weakPair)))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(weakBundle, sign(weakBundle, root))
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
     fun rejectsDuplicateKeyIdsAndBundlesWithoutActiveKeys() {
         val root = keyPair()
         val modelKey = keyPair()
