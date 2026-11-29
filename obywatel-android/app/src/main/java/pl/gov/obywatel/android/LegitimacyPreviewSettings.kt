@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.pow
 
 // Visual parity: checkmark scan frame and horizontal gradient identity-card shortcut.
 internal data class CredentialFieldOption(val key: String, val label: String)
@@ -2176,16 +2177,21 @@ internal fun UnifiedCredentialCard(
                         }
                     }
                     if (animationEnabled) {
-                        // Miękkie cienie wspólnej płaszczyzny zdjęcia, godła, logo i danych.
+                        // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.62f,
-                            centerX = 0.34f, centerY = 0.42f,
-                            widthFraction = 0.31f, heightFraction = 0.39f
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
+                            centerX = 0.25f, centerY = 0.43f,
+                            widthFraction = 0.24f, heightFraction = 0.34f
                         )
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.52f,
-                            centerX = 0.70f, centerY = 0.48f,
-                            widthFraction = 0.42f, heightFraction = 0.30f
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
+                            centerX = 0.50f, centerY = 0.37f,
+                            widthFraction = 0.26f, heightFraction = 0.30f
+                        )
+                        CredentialCastShadowLayer(
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
+                            centerX = 0.88f, centerY = 0.20f,
+                            widthFraction = 0.12f, heightFraction = 0.14f
                         )
                     }
                     Row(
@@ -2870,10 +2876,17 @@ private fun CredentialBumpMapLayer(
         }
         result
     }
-    var phase by remember(bitmap) { mutableFloatStateOf(0f) }
-    LaunchedEffect(bitmap) {
+    var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
+    LaunchedEffect(bitmap, columns, rows) {
+        var lastUpdateNanos = 0L
+        val minimumFrameInterval = if (columns <= 24) 33_000_000L else 16_000_000L
         while (true) {
-            withFrameNanos { phase = (it / 1_000_000_000f % 7f) / 7f }
+            withFrameNanos { frameTime ->
+                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= minimumFrameInterval) {
+                    phase = (frameTime / 1_000_000_000f % 7f) / 7f
+                    lastUpdateNanos = frameTime
+                }
+            }
         }
     }
     ComposeCanvas(
@@ -2906,7 +2919,7 @@ private fun CredentialBumpMapLayer(
                 // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
                 val viewDot = ((1f - kotlin.math.abs(pitch) / 42f * 0.34f - kotlin.math.abs(roll) / 42f * 0.34f)
                     .coerceIn(0.18f, 1f))
-                val fresnel = (1f - viewDot).coerceIn(0f, 1f).let { kotlin.math.pow(it.toDouble(), 5.0).toFloat() }
+                val fresnel = (1f - viewDot).coerceIn(0f, 1f).toDouble().pow(5.0).toFloat()
                 val diffractionPhase = (nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f)
                 val interference = (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
                 val profileGain = when (profile) {
