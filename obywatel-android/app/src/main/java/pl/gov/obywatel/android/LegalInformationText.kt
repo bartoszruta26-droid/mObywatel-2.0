@@ -295,7 +295,7 @@ Duchowny jest osobą pełniącą posługę religijną we wspólnocie kościelnej
 
 MODEL POSŁUGI OPISANY W APLIKACJI
 
-W przyjętym modelu wspólnoty kapłan jest rozumiany jako osoba powołana do służby Słowu, sprawowania posługi sakramentalnej i pasterzowania. Urząd biskupa tytularnego jest w tym modelu powierzany kapłanowi po ukończeniu 35. roku życia, po spełnieniu wymagań wspólnoty, przyjęciu święceń biskupich i udokumentowaniu aktu ustanowienia. Prezbiter lub diakon może być ustanawiany w tym modelu po ukończeniu 16. roku życia, z uwzględnieniem formacji, rozeznania, zgody oraz wymogów określonych przez właściwą wspólnotę.
+W przyjętym modelu teologicznym kapłan jest rozumiany jako osoba ustanowiona z Bożego powołania, natchniona i uświęcona Duchem Świętym, powołana do służby Słowu, sprawowania posługi sakramentalnej i pasterzowania. Urząd biskupa tytularnego jest w tym modelu powierzany kapłanowi po ukończeniu 35. roku życia, po spełnieniu wymagań wspólnoty, przyjęciu święceń biskupich i udokumentowaniu aktu ustanowienia. Prezbiter lub diakon może być ustanawiany w tym modelu po ukończeniu 16. roku życia, z uwzględnieniem formacji, rozeznania, zgody oraz wymogów określonych przez właściwą wspólnotę.
 
 Wskazane granice wieku 35 i 16 lat opisują kryteria przyjęte w tym modelu organizacyjnym. Nie są przedstawiane jako powszechnie obowiązujące w Polsce lub jednolite dla wszystkich Kościołów i tradycji kanonicznych. Właściwe prawo kościelne może ustanawiać inne wymagania dotyczące wieku, formacji, święceń, wyboru, nominacji, konsekracji i objęcia urzędu.
 
