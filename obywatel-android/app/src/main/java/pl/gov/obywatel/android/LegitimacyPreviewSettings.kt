@@ -458,24 +458,28 @@ internal data class CredentialGraphicElement(
     val rotation: Float = 0f,
     val captionScale: Float = 1f,
     val captionPosition: String = "Po prawej",
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val tintColor: String = "",
+    val captionAlignment: String = "Środek"
 )
 
 internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSettings): List<CredentialGraphicElement> =
-    settings.graphicElements.take(4).takeIf { it.isNotEmpty() } ?: listOf(
-        CredentialGraphicElement("graphic-1", settings.flagAssetId, x = settings.flagOffsetX, y = settings.flagOffsetY,
-            scale = settings.flagScale, rotation = settings.flagRotation, visible = settings.showFlag),
+    if (settings.graphicElementsConfigured || settings.graphicElements.isNotEmpty()) settings.graphicElements
+    else listOf(
+        CredentialGraphicElement("graphic-1", settings.flagAssetId, x = 0f, y = 0f,
+            scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag),
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
-            caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
-            x = 76f + settings.crestOffsetX, y = settings.crestOffsetY, scale = settings.crestScale,
-            rotation = settings.crestRotation, captionPosition = settings.captionPosition, visible = settings.showCrest)
+            caption = settings.crestCaption.ifBlank { "Rzeczpospolita\\nPolska" },
+            x = 0f, y = 96f, scale = 4f, rotation = settings.crestRotation,
+            captionScale = 2f, captionPosition = "Pod grafiką", visible = settings.showCrest)
     )
 
 private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElement>): String =
-    JSONArray().apply { elements.take(4).forEach { e ->
+    JSONArray().apply { elements.take(32).forEach { e ->
         put(JSONObject().put("id", e.id).put("assetId", e.assetId).put("caption", e.caption)
             .put("x", e.x).put("y", e.y).put("scale", e.scale).put("rotation", e.rotation)
-            .put("captionScale", e.captionScale).put("captionPosition", e.captionPosition).put("visible", e.visible))
+            .put("captionScale", e.captionScale).put("captionPosition", e.captionPosition).put("visible", e.visible)
+            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment))
     } }.toString()
 
 private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphicElement> = runCatching {
@@ -487,9 +491,10 @@ private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphi
             e.optDouble("y", 0.0).toFloat().coerceIn(-180f, 240f),
             e.optDouble("scale", 1.0).toFloat().coerceIn(0.25f, 3f),
             e.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
-            e.optDouble("captionScale", 1.0).toFloat().coerceIn(0.5f, 3f),
-            e.optString("captionPosition", "Po prawej"), e.optBoolean("visible", true))
-    }.take(4)
+            e.optDouble("captionScale", 1.0).toFloat().coerceIn(0.5f, 4f),
+            e.optString("captionPosition", "Po prawej"), e.optBoolean("visible", true),
+            e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"))
+    }.take(32)
 }.getOrDefault(emptyList())
 internal data class LegitimacyPreviewSettings(
     val showCard: Boolean = true,
@@ -511,6 +516,7 @@ internal data class LegitimacyPreviewSettings(
     val backgroundAssetId: String = "",
     val logoAssetId: String = "",
     val graphicElements: List<CredentialGraphicElement> = emptyList(),
+    val graphicElementsConfigured: Boolean = false,
     val crestCaption: String = "",
     val captionPosition: String = "Pod herbem",
     val orientation: String = "PIONOWA",
@@ -686,7 +692,8 @@ internal fun mergeSharedLegitimacyAppearance(
         fontFamily = shared.fontFamily,
         fontColor = document.fontColor.ifBlank { shared.fontColor },
         imageFilter = shared.imageFilter,
-        graphicElements = shared.graphicElements
+        graphicElements = shared.graphicElements,
+        graphicElementsConfigured = shared.graphicElementsConfigured
     )
 }
 
@@ -719,6 +726,7 @@ internal object LegitimacyPreviewSettingsStore {
             backgroundAssetId = p.getString("${key}_background", "").orEmpty(),
             logoAssetId = p.getString("${key}_logo", "").orEmpty(),
             graphicElements = decodeCredentialGraphicElements(p.getString("${key}_graphic_elements", null)),
+            graphicElementsConfigured = p.getBoolean("${key}_graphic_elements_configured", false),
             crestCaption = p.getString("${key}_caption", "").orEmpty(),
             captionPosition = p.getString("${key}_caption_position", "Pod herbem").orEmpty(),
             orientation = p.getString("${key}_orientation", "PIONOWA").orEmpty(),
@@ -801,6 +809,7 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_font_family", value.fontFamily)
                 .putString("${key}_font_color", value.fontColor)
                 .putString("${key}_graphic_elements", encodeCredentialGraphicElements(value.graphicElements))
+                .putBoolean("${key}_graphic_elements_configured", value.graphicElementsConfigured)
                 .putString("${key}_image_filter", value.imageFilter)
             listOf("crest", "flag", "background", "logo", "caption", "caption_position").forEach {
                 editor.remove("${key}_$it")
@@ -1004,9 +1013,11 @@ internal fun LegitimacyPreviewSettingsPanel(
     var message by remember { mutableStateOf("") }
 
     fun update(value: LegitimacyPreviewSettings) {
-        val persisted = if (assetSelectionOnly) value.copy(fontColor = individualFontColor)
-            else if (documentKey != GLOBAL_LEGITIMACY_APPEARANCE_KEY) value.copy(individualAppearanceConfigured = true)
-            else value
+        val withGraphicList = if (!assetSelectionOnly && documentKey == GLOBAL_LEGITIMACY_APPEARANCE_KEY &&
+            value.graphicElements != settings.graphicElements) value.copy(graphicElementsConfigured = true) else value
+        val persisted = if (assetSelectionOnly) withGraphicList.copy(fontColor = individualFontColor)
+            else if (documentKey != GLOBAL_LEGITIMACY_APPEARANCE_KEY) withGraphicList.copy(individualAppearanceConfigured = true)
+            else withGraphicList
         LegitimacyPreviewSettingsStore.save(context, documentKey, persisted)
         val effective = if (assetSelectionOnly && individualFontColor.isBlank()) {
             value.copy(fontColor = LegitimacyPreviewSettingsStore.load(context, GLOBAL_LEGITIMACY_APPEARANCE_KEY).fontColor)
@@ -1171,20 +1182,29 @@ internal fun LegitimacyPreviewSettingsPanel(
                     Text(label, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Text("Elementy graficzne legitymacji (od 1 do 4)", fontWeight = FontWeight.SemiBold)
-            Text("Każdy element może być dowolną grafiką z biblioteki — nie musi być flagą ani godłem. Podpis jest opcjonalny.", style = MaterialTheme.typography.bodySmall)
-            val editableGraphics = defaultCredentialGraphicElements(settings).take(4)
+            Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
+            Text("Lista może zawierać do 32 niezależnych elementów. Każdy element może być dowolną grafiką, mieć własny kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
+            val editableGraphics = defaultCredentialGraphicElements(settings)
             editableGraphics.forEachIndexed { index, element ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Element ${index + 1}", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = {
+                                if (index > 0) update(settings.copy(graphicElements = editableGraphics.toMutableList().apply {
+                                    add(index - 1, removeAt(index))
+                                }))
+                            }, enabled = index > 0) { Text("↑") }
+                            TextButton(onClick = {
+                                if (index < editableGraphics.lastIndex) update(settings.copy(graphicElements = editableGraphics.toMutableList().apply {
+                                    add(index + 1, removeAt(index))
+                                }))
+                            }, enabled = index < editableGraphics.lastIndex) { Text("↓") }
                             Checkbox(checked = element.visible, onCheckedChange = { checked ->
                                 update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(visible = checked) else it }))
                             })
                             Text("Widoczny")
-                            TextButton(onClick = { if (editableGraphics.size > 1) update(settings.copy(graphicElements = editableGraphics.filterNot { it.id == element.id })) },
-                                enabled = editableGraphics.size > 1) { Text("Usuń") }
+                            TextButton(onClick = { update(settings.copy(graphicElements = editableGraphics.filterNot { it.id == element.id })) }) { Text("Usuń") }
                         }
                         GraphicAssetPreviewGrid(
                             title = "Grafika — dowolny zasób", selectedId = element.assetId,
@@ -1204,7 +1224,16 @@ internal fun LegitimacyPreviewSettingsPanel(
                             onValueChange = { caption -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(caption = caption) else it })) },
                             label = { Text("Podpis — opcjonalny") }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
                         Text("Rozmiar grafiki: ${"%.2f".format(element.scale)}")
-                        Slider(element.scale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(scale = scale) else it })) }, valueRange = 0.25f..3f)
+                        Slider(element.scale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(scale = scale) else it })) }, valueRange = 0.25f..6f)
+                        Text("Kolor grafiki")
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("" to "Oryginalny", "#FF000000" to "Czarny", "#FF17365D" to "Granat",
+                                "#FFB5122B" to "Czerwony", "#FF167A50" to "Zielony", "#FFB8860B" to "Złoty").forEach { (color, label) ->
+                                FilterChip(selected = element.tintColor == color,
+                                    onClick = { update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(tintColor = color) else it })) },
+                                    label = { Text(label) })
+                            }
+                        }
                         Text("Przesunięcie poziome: ${element.x.toInt()} dp")
                         Slider(element.x, { x -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(x = x) else it })) }, valueRange = -180f..360f)
                         Text("Przesunięcie pionowe: ${element.y.toInt()} dp")
@@ -1213,20 +1242,28 @@ internal fun LegitimacyPreviewSettingsPanel(
                         Slider(element.rotation, { rotation -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(rotation = rotation) else it })) }, valueRange = -180f..180f)
                         if (element.caption.isNotBlank()) {
                             Text("Rozmiar podpisu: ${"%.2f".format(element.captionScale)}")
-                            Slider(element.captionScale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionScale = scale) else it })) }, valueRange = 0.5f..3f)
+                            Slider(element.captionScale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionScale = scale) else it })) }, valueRange = 0.5f..4f)
                             SimpleGraphicCaptionPosition(element.captionPosition) { position ->
                                 update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionPosition = position) else it }))
+                            }
+                            Text("Justowanie podpisu")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Lewo", "Środek", "Prawo").forEach { alignment ->
+                                    FilterChip(selected = element.captionAlignment == alignment,
+                                        onClick = { update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionAlignment = alignment) else it })) },
+                                        label = { Text(alignment) })
+                                }
                             }
                         }
                     }
                 }
             }
             OutlinedButton(onClick = {
-                if (editableGraphics.size < 4) {
+                if (editableGraphics.size < 32) {
                     val id = "graphic-${java.util.UUID.randomUUID()}"
                     update(settings.copy(graphicElements = editableGraphics + CredentialGraphicElement(id = id)))
                 }
-            }, enabled = editableGraphics.size < 4, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size}/4)") }
+            }, enabled = editableGraphics.size < 32, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size}/32)") }
             Text("Widoczność pól ustawiasz bezpośrednio przy odpowiednim polu danych.", style = MaterialTheme.typography.bodySmall)
             }
             if (assetSelectionOnly || documentKey != GLOBAL_LEGITIMACY_APPEARANCE_KEY) {
@@ -1422,25 +1459,6 @@ internal fun LegitimacyPreviewSettingsPanel(
             if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             if (!assetSelectionOnly) {
-            Text("Godło / herb — położenie i rozmiar", fontWeight = FontWeight.SemiBold)
-            Text("Skala godła: ${"%.2f".format(settings.crestScale)}")
-            Slider(settings.crestScale, { update(settings.copy(crestScale = it)) }, valueRange = 0.25f..3f)
-            Text("Obrót godła: ${settings.crestRotation.toInt()}°")
-            Slider(settings.crestRotation, { update(settings.copy(crestRotation = it)) }, valueRange = -180f..180f)
-            Text("Przesunięcie poziome godła: ${settings.crestOffsetX.toInt()} dp")
-            Slider(settings.crestOffsetX, { update(settings.copy(crestOffsetX = it)) }, valueRange = -60f..60f)
-            Text("Przesunięcie pionowe godła: ${settings.crestOffsetY.toInt()} dp")
-            Slider(settings.crestOffsetY, { update(settings.copy(crestOffsetY = it)) }, valueRange = -60f..60f)
-
-            Text("Flaga — położenie i rozmiar", fontWeight = FontWeight.SemiBold)
-            Text("Skala flagi: ${"%.2f".format(settings.flagScale)}")
-            Slider(settings.flagScale, { update(settings.copy(flagScale = it)) }, valueRange = 0.25f..3f)
-            Text("Obrót flagi: ${settings.flagRotation.toInt()}°")
-            Slider(settings.flagRotation, { update(settings.copy(flagRotation = it)) }, valueRange = -180f..180f)
-            Text("Przesunięcie poziome flagi: ${settings.flagOffsetX.toInt()} dp")
-            Slider(settings.flagOffsetX, { update(settings.copy(flagOffsetX = it)) }, valueRange = -60f..60f)
-            Text("Przesunięcie pionowe flagi: ${settings.flagOffsetY.toInt()} dp")
-            Slider(settings.flagOffsetY, { update(settings.copy(flagOffsetY = it)) }, valueRange = -60f..60f)
             Text("Typografia etykiet", fontWeight = FontWeight.SemiBold)
             Text("Skala etykiet: ${"%.2f".format(settings.labelScale)}")
             Slider(settings.labelScale, { update(settings.copy(labelScale = it)) }, valueRange = 0.6f..2f)
@@ -1534,7 +1552,10 @@ internal fun LegitimacyHeraldry(
         defaultCredentialGraphicElements(settings)
     }
     val imageFilter = remember(settings.imageFilter) { credentialImageColorFilter(settings.imageFilter) }
-    Box(Modifier.fillMaxWidth().height(if (vertical) 132.dp else 112.dp)) {
+    val heraldryHeight = elements.filter { it.visible }.maxOfOrNull { element ->
+        element.y + 46f * element.scale + if (element.caption.isBlank()) 0f else 22f * element.captionScale
+    }?.coerceIn(132f, 380f) ?: 132f
+    Box(Modifier.fillMaxWidth().height(if (vertical) heraldryHeight.dp else heraldryHeight.coerceAtMost(220f).dp)) {
         elements.forEachIndexed { index, element ->
             if (element.visible) {
                 val fallback = when (element.id) { "graphic-1" -> assignedFlag; "graphic-2" -> assignedCrest; else -> null }
@@ -1556,15 +1577,18 @@ internal fun LegitimacyHeraldry(
                             if (element.captionPosition == "Nad grafiką" && element.caption.isNotBlank()) {
                                 Text(element.caption, fontSize = (10f * element.captionScale).sp,
                                     lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
+                                    textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(settings.fontColor))
                             }
                             if (bitmap != null) Image(bitmap.asImageBitmap(),
                                 contentDescription = "Element graficzny legitymacji ${index + 1}",
                                 modifier = Modifier.size((46f * element.scale).dp), contentScale = ContentScale.Fit,
-                                colorFilter = if (element.id == "graphic-2") imageFilter else null)
+                                colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
+                                    ?: if (element.id == "graphic-2") imageFilter else null)
                             if (element.captionPosition == "Pod grafiką" && element.caption.isNotBlank()) {
                                 Text(element.caption, fontSize = (10f * element.captionScale).sp,
                                     lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
+                                    textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(settings.fontColor))
                             }
                         }
@@ -1572,10 +1596,12 @@ internal fun LegitimacyHeraldry(
                         if (bitmap != null) Image(bitmap.asImageBitmap(),
                             contentDescription = "Element graficzny legitymacji ${index + 1}",
                             modifier = Modifier.size((46f * element.scale).dp), contentScale = ContentScale.Fit,
-                            colorFilter = if (element.id == "graphic-2") imageFilter else null)
+                            colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
+                                ?: if (element.id == "graphic-2") imageFilter else null)
                         if (element.captionPosition != "Po lewej" && element.caption.isNotBlank()) {
                             Text(element.caption, fontSize = (10f * element.captionScale).sp,
                                 lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
+                                textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                 color = credentialFontColor(settings.fontColor))
                         }
                     }
@@ -1628,6 +1654,12 @@ private fun CredentialFieldValue(
             fontWeight = FontWeight.Medium, maxLines = 2, softWrap = true,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
+}
+
+private fun credentialCaptionTextAlign(value: String): androidx.compose.ui.text.style.TextAlign = when (value) {
+    "Lewo" -> androidx.compose.ui.text.style.TextAlign.Start
+    "Prawo" -> androidx.compose.ui.text.style.TextAlign.End
+    else -> androidx.compose.ui.text.style.TextAlign.Center
 }
 
 private fun credentialFontColor(value: String): Color = runCatching {
