@@ -1907,6 +1907,24 @@ internal fun UnifiedCredentialCard(
                             alpha = 0.88f
                         )
                     }
+                    if (animationEnabled) {
+                        // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
+                        CredentialWatermarkLayer(
+                            text = "WZÓR • ${title.uppercase()}",
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.18f,
+                            phaseOffset = 0.0f, opacity = 0.075f, textScale = 0.82f
+                        )
+                        CredentialWatermarkLayer(
+                            text = "OWD • ${documentKey.uppercase()}",
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.48f,
+                            phaseOffset = 0.37f, opacity = 0.095f, textScale = 1.0f
+                        )
+                        CredentialWatermarkLayer(
+                            text = "DOKUMENT • ${title.uppercase()}",
+                            pitch = sensorPitch, roll = sensorRoll, depth = 0.78f,
+                            phaseOffset = 0.71f, opacity = 0.055f, textScale = 1.18f
+                        )
+                    }
                     if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
                         AnimatedHologram(
                             assetId = settings.hologramAssetId,
@@ -2320,6 +2338,62 @@ internal fun CredentialValidityTile(valid: Boolean?) {
 }
 
 @Composable
+@Composable
+private fun CredentialWatermarkLayer(
+    text: String,
+    pitch: Float,
+    roll: Float,
+    depth: Float,
+    phaseOffset: Float,
+    opacity: Float,
+    textScale: Float
+) {
+    var phase by remember(text) { mutableFloatStateOf(0f) }
+    LaunchedEffect(text) {
+        while (true) {
+            withFrameNanos { frameTime ->
+                phase = ((frameTime / 1_000_000_000f + phaseOffset) % 8f) / 8f
+            }
+        }
+    }
+    ComposeCanvas(
+        Modifier.fillMaxSize().graphicsLayer {
+            // Każda płaszczyzna ma inną głębokość i własny kierunek paralaksy.
+            translationX = roll * (0.12f + depth * 0.42f) * density
+            translationY = -pitch * (0.10f + depth * 0.34f) * density
+            rotationZ = (roll * 0.025f - pitch * 0.012f) * depth
+            scaleX = 1.025f + depth * 0.012f
+            scaleY = 1.025f + depth * 0.012f
+        }
+    ) {
+        val canvas = drawContext.canvas.nativeCanvas
+        val save = canvas.save()
+        canvas.rotate(-24f + depth * 3f, size.width / 2f, size.height / 2f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            alpha = (opacity.coerceIn(0f, 0.18f) * 255f).toInt()
+            textSize = (size.width * 0.035f * textScale).coerceIn(8f, 19f)
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            letterSpacing = 0.08f
+        }
+        val stepX = (size.width * 0.62f).coerceAtLeast(120f)
+        val stepY = (size.height * 0.28f).coerceAtLeast(48f)
+        val drift = phase * stepX
+        var row = -2
+        var y = -size.height
+        while (y < size.height * 2f) {
+            var x = -stepX * 2f - drift + if (row % 2 == 0) 0f else stepX * 0.42f
+            while (x < size.width * 2f) {
+                canvas.drawText(text.take(72), x, y, paint)
+                x += stepX
+            }
+            y += stepY
+            row++
+        }
+        canvas.restoreToCount(save)
+    }
+}
+
 private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val movie = remember(context, assetId) {
