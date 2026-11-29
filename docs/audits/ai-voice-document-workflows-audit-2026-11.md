@@ -307,3 +307,24 @@ Separacja procesu lub pobieranie przez użytkownika nie może być traktowane ja
 Dla każdej wersji modelu zapisać: repozytorium, commit/tag, źródło wag, identyfikator checkpointu, SHA-256, licencję kodu, licencję wag i dodatków, formę dystrybucji, ograniczenia, obowiązki, status oceny i datę weryfikacji. Dodać skanowanie SPDX/SBOM, ale traktować je jako kontrolę techniczną, nie opinię prawną.
 
 **Wniosek:** celem jest możliwie szeroki, wymienny katalog otwartych modeli, a nie sztuczne ograniczenie go do jednej licencji. Decyzja dotyczy konkretnego modelu, jego konkretnej wersji i konkretnego sposobu użycia.
+
+
+## 11. Rozszerzona specyfikacja wdrożeniowa
+
+Aby przejść od audytu do jednoznacznego planu implementacji, dodano osobny dokument architektoniczny:
+
+- `docs/architecture/ai-platform-implementation-blueprint.md`
+
+Specyfikacja rozwija audyt o:
+- warstwową architekturę i proponowany podział pakietów;
+- kontrakty LLM, ASR, TTS, czytnika dokumentów, narzędzi asystenta i katalogu modeli;
+- stany cyklu życia modeli oraz bezpieczne pobieranie, weryfikację i atomową aktywację;
+- profil urządzenia, kontrolę ABI, pamięci i kompatybilności runtime;
+- ochronę przed prompt injection pochodzącym z dokumentów, OCR i danych zewnętrznych;
+- szczegółowe przepływy użytkownika dla instalacji modeli, pracy z dokumentem, dyktowania i czytania;
+- wersjonowanie ocen ICF i WHODAS 2.0 oraz wymogi odtwarzalności punktacji;
+- klasyfikację danych, prywatność, testy jednostkowe, integracyjne i urządzeniowe;
+- plan etapów, backlog z priorytetami P0–P3 oraz definicję ukończenia platformy.
+
+Dokument jest specyfikacją projektową. Nie stanowi potwierdzenia implementacji ani nie zastępuje walidacji prawnej licencji i źródeł formularzy WHO. Kolejne prace powinny być prowadzone małymi PR-ami, zaczynając od kontraktów, katalogu modeli, kontroli integralności i testów regresji.
+
