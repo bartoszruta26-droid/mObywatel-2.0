@@ -8,6 +8,10 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import java.io.ByteArrayOutputStream
+import java.io.File
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -188,6 +192,8 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
     var previewSvg by remember { mutableStateOf<String?>(null) }
     var previewTitle by remember { mutableStateOf("") }
     var previewFileName by remember { mutableStateOf("grafika.svg") }
+    var previewPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var previewPdfBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var issuer by remember { mutableStateOf("") }
     var recipient by remember { mutableStateOf("") }
     var course by remember { mutableStateOf("") }
@@ -277,27 +283,25 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
     }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
-        if (uri != null) runCatching {
-            val profile = certificateProfiles.first { it.id == standardId }
-            renderCertificatePdf(context, uri, profile, issuer, recipient, course, scope,
-                hours, issueDate, number, signatory, signatureId, stampId)
-            val pdfBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: error("Nie można odczytać wygenerowanego PDF.")
+        val pdfBytes = previewPdfBytes
+        if (uri != null && pdfBytes != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(pdfBytes) }
+                ?: error("Nie można zapisać wybranego pliku PDF.")
             DocumentBrandStore.importBytes(context, issuer.ifBlank { "Wystawca" }, "Certyfikat",
                 "Certyfikat — ${recipient.take(48)} — ${course.take(55)}", pdfBytes,
                 rights = "Wygenerowany lokalnie dokument PDF; zatwierdzenie i podpis należą do wystawcy.",
                 mimeType = "application/pdf")
             assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
-            ActivityHistoryStore.record(context, "Dokumenty", "Wygenerowano certyfikat PDF")
-            ActivityDiagnostics.record(context, "certificate.pdf", "Generowanie certyfikatu PDF", "Powodzenie",
+            ActivityHistoryStore.record(context, "Dokumenty", "Zapisano certyfikat PDF")
+            ActivityDiagnostics.record(context, "certificate.pdf", "Zapis certyfikatu PDF", "Powodzenie",
                 android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
-        }.onSuccess { status = "Wygenerowano PDF i zapisano kopię w bibliotece." }
-            .onFailure {
-                ActivityHistoryStore.record(context, "Dokumenty", "Generowanie certyfikatu PDF", outcome = "Błąd")
-                ActivityDiagnostics.record(context, "certificate.pdf", "Generowanie certyfikatu PDF", "Błąd",
-                    android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, it)
-                status = "Nie udało się wygenerować PDF: ${it.message ?: "błąd"}"
-            }
+            status = "Zapisano PDF i dodano kopię do biblioteki."
+        }.onFailure {
+            ActivityHistoryStore.record(context, "Dokumenty", "Zapis certyfikatu PDF", outcome = "Błąd")
+            ActivityDiagnostics.record(context, "certificate.pdf", "Zapis certyfikatu PDF", "Błąd",
+                android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, it)
+            status = "Nie udało się zapisać PDF: ${it.message ?: "błąd"}"
+        }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -362,13 +366,17 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                         }
                     }
                 }
-                Button(onClick = {
-                    val parsedDate = runCatching { LocalDate.parse(issueDate) }.getOrNull()
-                    if (parsedDate == null) status = "Data musi mieć format RRRR-MM-DD."
-                    else pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf")
-                }, enabled = issuer.isNotBlank() && recipient.isNotBlank() && course.isNotBlank() &&
-                    runCatching { LocalDate.parse(issueDate) }.isSuccess,
-                    modifier = Modifier.fillMaxWidth()) { Text("Generuj certyfikat PDF") }
+                Button(onClick = { runCatching {
+                    val profile = certificateProfiles.first { it.id == standardId }
+                    val bytes = renderCertificatePdf(context, profile, issuer, recipient, course, scope,
+                        hours, issueDate, number, signatory, signatureId, stampId)
+                    previewPdfBytes = bytes
+                    previewPdfBitmap = renderCertificatePdfPreview(context, bytes)
+                    status = "Wygenerowano podgląd certyfikatu PDF. Zapis jest dostępny osobno."
+                }.onFailure { status = "Nie udało się wygenerować podglądu PDF: ${it.message ?: "błąd"}" } },
+                    enabled = issuer.isNotBlank() && recipient.isNotBlank() && course.isNotBlank() &&
+                        runCatching { LocalDate.parse(issueDate) }.isSuccess,
+                    modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd certyfikatu PDF") }
                 OutlinedButton(onClick = onOpenDigitalCertificates, modifier = Modifier.fillMaxWidth()) {
                     Text("Certyfikaty cyfrowe i podpisy elektroniczne")
                 }
@@ -534,6 +542,19 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
             }
         }
+        if (previewPdfBitmap != null && section == "generator") {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Podgląd wygenerowanego certyfikatu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Image(previewPdfBitmap!!.asImageBitmap(), contentDescription = "Podgląd certyfikatu PDF",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp))
+                    Button(onClick = { pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf") },
+                        modifier = Modifier.fillMaxWidth()) { Text("Zapisz certyfikat PDF") }
+                    Text("Plik PDF zostanie zapisany dopiero po wybraniu przycisku. Zapisywana jest wersja widoczna w podglądzie.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         if (previewSvg != null && section in setOf("signature", "stamp")) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -599,11 +620,11 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
 }
 
 private fun renderCertificatePdf(
-    context: Context, uri: Uri, profile: CertificateStandardProfile,
+    context: Context, profile: CertificateStandardProfile,
     issuer: String, recipient: String, course: String, scope: String,
     hours: String, issueDate: String, number: String, signatory: String,
     signatureId: String, stampId: String
-) {
+): ByteArray {
     val pdf = PdfDocument()
     try {
         val width = 842
@@ -664,8 +685,29 @@ private fun renderCertificatePdf(
         stampId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
             ?.let { drawCertificateImage(canvas, it, Rect(width - 245, 435, width - 95, 555)) }
         pdf.finishPage(page)
-        context.contentResolver.openOutputStream(uri)?.use { pdf.writeTo(it) } ?: error("Nie można zapisać PDF.")
+        ByteArrayOutputStream().use { output ->
+            pdf.writeTo(output)
+            output.toByteArray()
+        }
     } finally { pdf.close() }
+}
+
+private fun renderCertificatePdfPreview(context: Context, pdfBytes: ByteArray): Bitmap {
+    val previewFile = File.createTempFile("certificate-preview-", ".pdf", context.cacheDir)
+    return try {
+        previewFile.writeBytes(pdfBytes)
+        ParcelFileDescriptor.open(previewFile, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                renderer.openPage(0).use { page ->
+                    Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    }
+                }
+            }
+        }
+    } finally {
+        previewFile.delete()
+    }
 }
 
 private fun drawCertificateImage(canvas: android.graphics.Canvas, bitmap: Bitmap, target: Rect) {
