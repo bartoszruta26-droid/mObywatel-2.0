@@ -120,7 +120,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                     ) {
                         Icon(Icons.Filled.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         Column(Modifier.weight(1f)) {
-                            Text("Mandat Posła z Powołania — mandat nieparlamentarny", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text("Mandat Posła z Powołania — koncepcja mandatu nieparlamentarnego", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             Text("Powołanie do służby Narodowi, ślubowanie i obywatelskie uczestnictwo w sprawach publicznych", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Icon(Icons.Filled.Description, contentDescription = "Otwórz interpretację")
@@ -156,7 +156,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                     ) {
                         Icon(Icons.Filled.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                         Column(Modifier.weight(1f)) {
-                            Text("Piastowanie organu władzy publicznej i ustanowienie Celu PFC", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text("Projekt organu służby publicznej i ustanowienie Celu PFC", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text("Poseł z Powołania jako inicjator Celu, Dyspozytor i wnioskodawca finansowania", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
                         Icon(Icons.Filled.Description, contentDescription = "Otwórz interpretację")
