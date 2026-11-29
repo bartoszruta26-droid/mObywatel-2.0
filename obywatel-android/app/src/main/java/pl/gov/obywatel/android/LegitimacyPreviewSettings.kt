@@ -1968,8 +1968,9 @@ internal fun UnifiedCredentialCard(
     val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, assetRevision, documentKey) {
         credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, null)
     }
-    val opticalGrid = remember(context, settings.opticalQuality) {
-        credentialOpticalGrid(context, settings.opticalQuality)
+    val opticalView = androidx.compose.ui.platform.LocalView.current
+    val opticalGrid = remember(context, settings.opticalQuality, opticalView.isHardwareAccelerated) {
+        credentialOpticalGrid(context, settings.opticalQuality, opticalView.isHardwareAccelerated)
     }
     val logo = remember(settings.logoAssetId, documentKey, assetRevision, title) {
         settings.logoAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
@@ -2138,6 +2139,7 @@ internal fun UnifiedCredentialCard(
                         if (watermarkOpticalBitmap != null && settings.watermarkBumpStrength > 0f) {
                             CredentialBumpMapLayer(
                                 bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
+                                                raylight = false,
                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                 modifier = Modifier.fillMaxSize()
@@ -2169,6 +2171,7 @@ internal fun UnifiedCredentialCard(
                             if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
                                 CredentialBumpMapLayer(
                                     bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
+                                                raylight = false,
                                     pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                     columns = opticalGrid.first, rows = opticalGrid.second,
                                     modifier = Modifier.fillMaxSize()
@@ -2255,6 +2258,7 @@ internal fun UnifiedCredentialCard(
                                         if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
                                                 bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
+                                                raylight = false,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
@@ -2283,6 +2287,7 @@ internal fun UnifiedCredentialCard(
                                 if (animationEnabled && crestOpticalBitmap != null && settings.crestBumpStrength > 0f) {
                                     CredentialBumpMapLayer(
                                         bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
+                                                raylight = false,
                                         pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                         columns = opticalGrid.first, rows = opticalGrid.second,
                                         modifier = Modifier.fillMaxSize()
@@ -2313,6 +2318,7 @@ internal fun UnifiedCredentialCard(
                                         if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
                                                 bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
+                                                raylight = false,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
@@ -2725,12 +2731,12 @@ private fun CredentialWatermarkLayer(
     }
 }
 
-private fun credentialOpticalGrid(context: Context, preference: String): Pair<Int, Int> {
-    if (preference == "performance") return 24 to 36
+private fun credentialOpticalGrid(context: Context, preference: String, hardwareAccelerated: Boolean): Pair<Int, Int> {
+    if (preference == "performance" || !hardwareAccelerated) return 24 to 36
     if (preference == "balanced") return 48 to 72
     if (preference == "quality") return 72 to 108
     val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-    val lowRam = activityManager?.isLowRamDevice == true
+    val lowRam = activityManager?.isLowRamDevice == true || (activityManager?.memoryClass ?: 128) < 192
     val refreshRate = if (Build.VERSION.SDK_INT >= 30) {
         context.display?.refreshRate ?: 60f
     } else {
@@ -2842,6 +2848,7 @@ private fun CredentialBumpMapLayer(
     profile: String = "balanced",
     columns: Int = 48,
     rows: Int = 72,
+    raylight: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     // Mapa normalnych o adaptacyjnej rozdzielczości; powstaje tylko po zmianie zasobu lub siły reliefu.
@@ -2947,6 +2954,7 @@ private fun CredentialBumpMapLayer(
                 }
             }
         }
+        if (raylight) {
         // Promień światła (raylight): szeroki pas i wąska, intensywniejsza krawędź.
         val rayPosition = (phase * 1.55f - 0.25f) * size.width + roll * size.width * 0.004f
         val rayStart = androidx.compose.ui.geometry.Offset(rayPosition, -size.height * 0.12f)
@@ -2971,6 +2979,7 @@ private fun CredentialBumpMapLayer(
                 end = androidx.compose.ui.geometry.Offset(rayPosition + size.width * 0.29f, size.height)
             )
         )
+        }
     }
 }
 
