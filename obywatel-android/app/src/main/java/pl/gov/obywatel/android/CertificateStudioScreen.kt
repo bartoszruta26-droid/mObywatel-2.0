@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -183,6 +185,9 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
     var assets by remember { mutableStateOf(DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }) }
     var section by remember { mutableStateOf("generator") }
     var status by remember { mutableStateOf("") }
+    var previewSvg by remember { mutableStateOf<String?>(null) }
+    var previewTitle by remember { mutableStateOf("") }
+    var previewFileName by remember { mutableStateOf("grafika.svg") }
     var issuer by remember { mutableStateOf("") }
     var recipient by remember { mutableStateOf("") }
     var course by remember { mutableStateOf("") }
@@ -255,6 +260,20 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             status = "Eksport nie powiódł się: ${it.message ?: "błąd"}"
         }
         exportAsset = null
+    }
+    val previewSavePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/svg+xml")) { uri ->
+        val svg = previewSvg
+        if (uri != null && !svg.isNullOrBlank()) runCatching {
+            val bytes = svg.toByteArray(Charsets.UTF_8)
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                ?: error("Nie można zapisać wybranego pliku.")
+            DocumentBrandStore.importBytes(context, "Grafiki własne",
+                if (previewTitle.contains("pieczęć", ignoreCase = true)) "Pieczęć graficzna (własna)" else "Podpis wektorowy (tekst)",
+                previewTitle, bytes, rights = "Grafika SVG wygenerowana lokalnie przez użytkownika.", mimeType = "image/svg+xml")
+            assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+            ActivityHistoryStore.record(context, "Dokumenty", "Zapisano grafikę SVG: $previewTitle")
+            status = "Zapisano grafikę SVG i dodano kopię do biblioteki zasobów."
+        }.onFailure { status = "Nie udało się zapisać grafiki: ${it.message ?: "błąd"}" }
     }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -447,13 +466,12 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { runCatching {
                     val svg = makeTextSignatureSvg(signatureText, signatureColor, signatureFont)
-                    DocumentBrandStore.importBytes(context, "Podpisy własne", "Podpis wektorowy (tekst)",
-                        "Podpis — ${signatureText.take(45)}", svg,
-                        rights = "Autorska grafika tekstowa; nie jest podpisem elektronicznym.")
-                    assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
-                    status = "Zapisano grafikę SVG podpisu."
+                    previewSvg = svg.toString(Charsets.UTF_8)
+                    previewTitle = "Podpis — ${signatureText.take(45)}"
+                    previewFileName = "podpis-${signatureText.trim().lowercase().replace(Regex("[^a-z0-9ąćęłńóśźż]+"), "-").trim('-').take(32).ifBlank { "wlasny" }}.svg"
+                    status = "Grafika wygenerowana. Sprawdź podgląd; zapis wymaga osobnego działania."
                 }.onFailure { status = it.message ?: "Nie udało się wygenerować podpisu." } },
-                    enabled = signatureText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj i zapisz SVG") }
+                    enabled = signatureText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
             }
             "stamp" -> {
                 Text("Generator własnej pieczęci graficznej", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -508,17 +526,15 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { runCatching {
                     val svg = makeStampSvg(stampOrganization, stampCenter, stampNumber, stampColor, stampShape, stampMotif, stampMotifPosition, stampDistressed, stampFont)
-                    DocumentBrandStore.importBytes(context, "Pieczęcie własne", "Pieczęć graficzna (własna)",
-                        "Pieczęć — ${stampOrganization.take(45)}", svg,
-                        rights = "Własny wzór graficzny użytkownika; nie jest pieczęcią urzędową ani poświadczeniem.")
-                    assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
-                    status = "Zapisano własną pieczęć SVG."
+                    previewSvg = svg.toString(Charsets.UTF_8)
+                    previewTitle = "Pieczęć — ${stampOrganization.take(45)}"
+                    previewFileName = "pieczec-${stampOrganization.trim().lowercase().replace(Regex("[^a-z0-9ąćęłńóśźż]+"), "-").trim('-').take(32).ifBlank { "wlasna" }}.svg"
+                    status = "Grafika wygenerowana. Sprawdź podgląd; zapis wymaga osobnego działania."
                 }.onFailure { status = it.message ?: "Nie udało się wygenerować pieczęci." } },
-                    enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj i zapisz SVG") }
+                    enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
             }
         }
-        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-    }
+undefined    }
 
     editAsset?.let { asset ->
         AlertDialog(onDismissRequest = { editAsset = null }, title = { Text("Edycja zasobu") },
