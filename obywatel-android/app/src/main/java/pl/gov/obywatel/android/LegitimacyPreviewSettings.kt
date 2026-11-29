@@ -1209,13 +1209,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                     listOf(Triple("", "Automatycznie — tło dokumentu", null)) +
                         assets.filter { asset ->
                             asset.file.endsWith(".svg", true) ||
-                                asset.mimeType.equals("image/svg+xml", true) ||
-                                asset.kind in setOf(
-                                    "Herb", "Godło", "Logo", "Znak wodny",
-                                    "Animowany hologram", "Grafika hologramu / zabezpieczenia",
-                                    "Pieczęć", "Pieczęć graficzna (własna)", "Symbol",
-                                    "Ikona wektorowa", "Tło wektorowe", "Grafika wektorowa tła kafelków"
-                                )
+                                asset.mimeType.equals("image/svg+xml", true)
                         }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
                 },
                 onSelect = { selected -> update(settings.copy(bumpMapAssetId = selected, bumpMapConfigured = true)) }
