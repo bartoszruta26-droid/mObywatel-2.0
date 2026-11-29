@@ -18,7 +18,9 @@ class NonParliamentaryMandateDocumentCatalogTest {
             "pfc_minister_request",
             "pfc_regulation_project",
             "pfc_funds_entrustment",
-            "pfc_grant_application"
+            "pfc_grant_application",
+            "pfc_grant_settlement",
+            "common_rights_nonparliamentary_mandate"
         )
         ids.forEach { id ->
             val type = officialDocTypes.singleOrNull { it.id == id }
