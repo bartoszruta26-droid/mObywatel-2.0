@@ -37,7 +37,8 @@ class BankAccountsNavigationTest {
 
     private fun openSettingsMenu() {
         enterDemoMode()
-        composeRule.onNodeWithContentDescription("Więcej")
+        // Kliknij etykietę elementu nawigacji, a nie samo dziecko Icon.
+        composeRule.onNodeWithText("Więcej")
             .assertHasClickAction()
             .performClick()
         // Przy ręcznym zegarze kliknięcie zmienia stan, ale przejście widoku
