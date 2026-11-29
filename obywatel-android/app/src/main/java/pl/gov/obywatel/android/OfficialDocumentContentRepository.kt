@@ -14,7 +14,7 @@ import java.io.File
 internal object OfficialDocumentContentRepository {
     private const val ASSET_PATH = "content/official_document_content.json"
     private const val FILE_NAME = "official_document_content.json"
-    private const val SCHEMA_VERSION = 2
+    private const val SCHEMA_VERSION = 4
     @Volatile private var cached: JSONObject? = null
     @Volatile private var legalTextsCached: JSONObject? = null
 
@@ -76,7 +76,7 @@ internal object OfficialDocumentContentRepository {
         legalTextsCached?.let { return it }
         val file = File(File(context.filesDir, "official-content").apply { mkdirs() }, "legal_reference_texts.json")
         val stale = !file.exists() || runCatching {
-            JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 3
+            JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 4
         }.getOrDefault(true)
         if (stale) {
             val temp = File(file.parentFile, "legal_reference_texts.json.tmp")
@@ -101,6 +101,15 @@ internal object OfficialDocumentContentRepository {
         if (!temp.renameTo(target)) {
             temp.copyTo(target, overwrite = true)
             temp.delete()
+        }
+        val legalFile = File(target.parentFile, "legal_reference_texts.json")
+        val legalTemp = File(target.parentFile, "legal_reference_texts.json.tmp")
+        context.assets.open("content/legal_reference_texts.json").use { input ->
+            legalTemp.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (!legalTemp.renameTo(legalFile)) {
+            legalTemp.copyTo(legalFile, overwrite = true)
+            legalTemp.delete()
         }
         cached = null
         legalTextsCached = null
