@@ -285,6 +285,27 @@ internal val officialDocTypes = listOf(
         "Załączniki, wzory formularzy i dokumenty źródłowe",
         "Podpisy osób uprawnionych i podstawa ich reprezentacji"
     ), "Edytowalny projekt regulaminu do indywidualnego uzupełnienia. Przed użyciem należy wskazać konkretny Fundusz, ustawę, właściwy organ i dopuszczalny tryb finansowania. Wzór nie ustanawia Funduszu, nie przyznaje dotacji i nie nadaje kompetencji ustawowego dysponenta rachunku."),
+    OfficialDocType("pfc_funds_entrustment","Dokument powierzenia środków i zadań Dyspozytorowi Celu", listOf(
+        "Nazwa Celu i właściwego państwowego funduszu celowego",
+        "Właściwy dysponent Funduszu / organ powierzający",
+        "Dane podmiotu powierzającego i podstawa jego reprezentacji",
+        "Dane Dyspozytora / Realizatora i forma prawna",
+        "Podstawa prawna i dokument ustanawiający powierzenie",
+        "Zakres powierzonych czynności i zadań",
+        "Zakres uprawnień decyzyjnych oraz wyraźne ograniczenia",
+        "Czy powierzenie obejmuje czynności dotyczące rachunku — wskazać konkretną podstawę i zakres",
+        "Rachunek płatniczy / rachunek Funduszu i jego posiadacz — zgodnie z dokumentem źródłowym",
+        "Zasady autoryzacji płatności i kontroli wydatków",
+        "Kwota środków powierzonych i okres dostępności",
+        "Plan finansowy, kategorie wydatków i limity",
+        "Zasady wyodrębnionej ewidencji i dokumentowania operacji",
+        "Obowiązki sprawozdawcze, terminy i forma rozliczenia",
+        "Zasady kontroli, dostępu do dokumentacji i współpracy z dysponentem",
+        "Odpowiedzialność stron, procedura nieprawidłowości i zwrotu środków",
+        "Okres obowiązywania, warunki zmiany i odwołania powierzenia",
+        "Załączniki: regulamin, budżet, harmonogram, wzory raportów",
+        "Data, miejsce, podpisy i potwierdzenie umocowania"
+    ), "Edytowalny wzór dokumentu do uzupełnienia przez właściwe strony. Nie tworzy samodzielnie umocowania do rachunku PFC. Skuteczność powierzenia, zakres kompetencji i podpisy wymagają weryfikacji według ustawy tworzącej Fundusz i dokumentów właściwego organu."),
     OfficialDocType("pfc_grant_application","Wniosek o przyznanie dotacji celowej na realizację Celu", listOf(
         "Właściwy państwowy fundusz celowy i organ / dysponent, do którego kierowany jest wniosek",
         "Dane Wnioskodawcy: nazwa, forma prawna, adres, NIP / REGON / KRS — jeśli dotyczy",
