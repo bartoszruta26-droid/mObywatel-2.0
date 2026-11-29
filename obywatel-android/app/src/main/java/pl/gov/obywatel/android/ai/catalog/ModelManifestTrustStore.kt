@@ -51,16 +51,10 @@ class ModelManifestTrustStore(
         require(bundleBytes.isNotEmpty() && bundleBytes.size <= MAX_BUNDLE_BYTES) {
             "Pakiet kluczy jest pusty albo przekracza limit."
         }
-        val signatureBytes = decodeBase64(signatureBase64, "podpis pakietu kluczy")
-        val verifier = Signature.getInstance("SHA256withRSA")
-        verifier.initVerify(pinnedRootKey)
-        verifier.update(bundleBytes)
-        if (!verifier.verify(signatureBytes)) {
-            throw ModelManifestException("Podpis pakietu kluczy nie jest prawidłowy.")
-        }
+        val parsed = verifyRootSignedBundle(bundleBytes, signatureBase64)
 
-        val parsed = try {
-            JSONObject(bundleBytes.toString(Charsets.UTF_8))
+        try {
+            Unit
         } catch (failure: Exception) {
             throw ModelManifestException("Nieprawidłowy pakiet kluczy.", failure)
         }
@@ -76,7 +70,6 @@ class ModelManifestTrustStore(
         if (entries.length() !in 1..MAX_KEYS) throw ModelManifestException("Nieprawidłowa liczba kluczy.")
         val identities = HashSet<String>()
         var activeCount = 0
-        val normalized = JSONArray()
         for (index in 0 until entries.length()) {
             val item = entries.getJSONObject(index)
             val id = item.optString("keyId", "")
@@ -89,30 +82,54 @@ class ModelManifestTrustStore(
                 ModelSigningKeyStatus.valueOf(item.optString("status", ""))
             }.getOrElse { throw ModelManifestException("Nieznany status klucza podpisującego.") }
             if (status == ModelSigningKeyStatus.ACTIVE) activeCount++
-            normalized.put(JSONObject()
-                .put("keyId", id)
-                .put("publicKeyX509", Base64.getEncoder().encodeToString(key.encoded))
-                .put("status", status.name))
         }
         if (activeCount == 0) throw ModelManifestException("Pakiet musi zawierać co najmniej jeden aktywny klucz.")
-        persist(JSONObject().put("schemaVersion", SCHEMA_VERSION)
-            .put("version", version).put("keys", normalized))
+        persist(bundleBytes, signatureBase64)
         version
+    }
+
+    /** Verify model manifests only with a currently active key in this root-authenticated keyring. */
+    fun verifyManifest(manifestBytes: ByteArray, signatureBase64: String, keyId: String): AiModelManifest {
+        val key = trustedKey(keyId)
+            ?: throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
+        return SignedModelManifestVerifier.verify(
+            manifestBytes,
+            signatureBase64,
+            Base64.getEncoder().encodeToString(key.encoded)
+        )
+    }
+
+    private fun verifyRootSignedBundle(bundleBytes: ByteArray, signatureBase64: String): JSONObject {
+        val signatureBytes = decodeBase64(signatureBase64, "podpis pakietu kluczy")
+        val verifier = Signature.getInstance("SHA256withRSA")
+        verifier.initVerify(pinnedRootKey)
+        verifier.update(bundleBytes)
+        if (!verifier.verify(signatureBytes)) {
+            throw ModelManifestException("Podpis pakietu kluczy nie jest prawidłowy.")
+        }
+        return try {
+            JSONObject(bundleBytes.toString(Charsets.UTF_8))
+        } catch (failure: Exception) {
+            throw ModelManifestException("Nieprawidłowy pakiet kluczy.", failure)
+        }
     }
 
     private fun readState(): JSONObject? {
         if (!stateFile.isFile) return null
         return try {
-            JSONObject(stateFile.readText(Charsets.UTF_8)).also {
+            val envelope = JSONObject(stateFile.readText(Charsets.UTF_8))
+            val bytes = decodeBase64(envelope.getString("bundleBase64"), "zapisany pakiet kluczy")
+            val signature = envelope.getString("signatureBase64")
+            verifyRootSignedBundle(bytes, signature).also {
                 require(it.optInt("schemaVersion", -1) == SCHEMA_VERSION)
                 require(it.optLong("version", 0L) > 0L)
             }
         } catch (failure: Exception) {
-            throw IllegalStateException("Stan zaufanych kluczy jest uszkodzony.", failure)
+            throw IllegalStateException("Stan zaufanych kluczy jest uszkodzony albo ma nieprawidłowy podpis.", failure)
         }
     }
 
-    private fun persist(state: JSONObject) {
+    private fun persist(bundleBytes: ByteArray, signatureBase64: String) {
         val parent = stateFile.absoluteFile.parentFile
             ?: throw IllegalStateException("Brak katalogu magazynu zaufania.")
         if (!parent.exists() && !parent.mkdirs()) {
@@ -121,7 +138,10 @@ class ModelManifestTrustStore(
         val temporary = File(parent, ".${stateFile.name}.${System.nanoTime()}.tmp")
         try {
             FileOutputStream(temporary).use { output ->
-                output.write(state.toString().toByteArray(Charsets.UTF_8))
+                val envelope = JSONObject()
+                    .put("bundleBase64", Base64.getEncoder().encodeToString(bundleBytes))
+                    .put("signatureBase64", signatureBase64)
+                output.write(envelope.toString().toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
             try {
