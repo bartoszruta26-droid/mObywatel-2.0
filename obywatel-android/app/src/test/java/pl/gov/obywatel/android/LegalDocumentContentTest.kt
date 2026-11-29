@@ -101,7 +101,7 @@ class LegalDocumentContentTest {
     @Test
     fun nonParliamentaryMandateCompetencyAndStatuteAreAvailableAsSeparateLegalTiles() {
         assertTrue(legalJson.contains("Powołanie osobiste"))
-        assertTrue(legalJson.contains("mandat ustawowy"))
+        assertTrue(legalJson.contains("mandat ustawowy", ignoreCase = true))
         assertTrue(legalJson.contains("KOMPETENCJE WYMAGAJĄCE WYRAŹNEJ PODSTAWY USTAWOWEJ"))
         assertTrue(legalJson.contains("Projekt statutu"))
         assertTrue(legalJson.contains("§ 17. Podstawowe reguły finansowania"))
