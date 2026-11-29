@@ -1717,8 +1717,11 @@ internal fun UnifiedCredentialCard(
     var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
     var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
     val rotationVectorSensor = remember(context) {
-        (context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager)
-            ?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+        // Preferowany jest pełny wektor orientacji (9 DOF); na urządzeniach bez
+        // magnetometru używamy wektora obrotu bez odniesienia magnetycznego.
+        manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
+            ?: manager?.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)
     }
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
@@ -1912,17 +1915,20 @@ internal fun UnifiedCredentialCard(
                         CredentialWatermarkLayer(
                             text = "WZÓR • ${title.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.18f,
-                            phaseOffset = 0.0f, opacity = 0.075f, textScale = 0.82f
+                            phaseOffset = 0.0f, speedFactor = 0.68f,
+                            opacity = 0.075f, textScale = 0.82f
                         )
                         CredentialWatermarkLayer(
                             text = "OWD • ${documentKey.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.48f,
-                            phaseOffset = 0.37f, opacity = 0.095f, textScale = 1.0f
+                            phaseOffset = 0.37f, speedFactor = 1.0f,
+                            opacity = 0.095f, textScale = 1.0f
                         )
                         CredentialWatermarkLayer(
                             text = "DOKUMENT • ${title.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.78f,
-                            phaseOffset = 0.71f, opacity = 0.055f, textScale = 1.18f
+                            phaseOffset = 0.71f, speedFactor = 1.32f,
+                            opacity = 0.055f, textScale = 1.18f
                         )
                     }
                     if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
@@ -2351,6 +2357,7 @@ private fun CredentialWatermarkLayer(
     roll: Float,
     depth: Float,
     phaseOffset: Float,
+    speedFactor: Float,
     opacity: Float,
     textScale: Float
 ) {
@@ -2367,7 +2374,10 @@ private fun CredentialWatermarkLayer(
             // Każda płaszczyzna ma inną głębokość i własny kierunek paralaksy.
             translationX = roll * (0.12f + depth * 0.42f) * density
             translationY = -pitch * (0.10f + depth * 0.34f) * density
+            rotationX = -pitch * depth * 0.055f
+            rotationY = roll * depth * 0.055f
             rotationZ = (roll * 0.025f - pitch * 0.012f) * depth
+            cameraDistance = 32f * density
             scaleX = 1.025f + depth * 0.012f
             scaleY = 1.025f + depth * 0.012f
         }
@@ -2383,7 +2393,7 @@ private fun CredentialWatermarkLayer(
         }
         val stepX = (size.width * 0.62f).coerceAtLeast(120f)
         val stepY = (size.height * 0.28f).coerceAtLeast(48f)
-        val drift = phase * stepX
+        val drift = phase * stepX * speedFactor
         var row = -2
         var y = -size.height
         while (y < size.height * 2f) {
