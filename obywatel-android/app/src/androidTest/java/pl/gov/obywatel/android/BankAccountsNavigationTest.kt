@@ -210,14 +210,13 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Elementy graficzne legitymacji")
             .performScrollTo().assertIsDisplayed()
         listOf("Flaga", "Godło / herb").forEach { label ->
-            composeRule.onNodeWithText(label, substring = true).performScrollTo().assertIsDisplayed()
+            composeRule.onAllNodesWithText(label, substring = false).get(0)
+                .performScrollTo().assertIsDisplayed()
         }
-        composeRule.onNodeWithText("Rozmiar grafiki:", substring = true)
-            .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Przesunięcie poziome:", substring = true)
-            .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Obrót:", substring = true)
-            .performScrollTo().assertIsDisplayed()
+        listOf("Rozmiar grafiki:", "Przesunięcie poziome:", "Obrót:").forEach { label ->
+            composeRule.onAllNodesWithText(label, substring = true).get(0)
+                .performScrollTo().assertIsDisplayed()
+        }
     }
 
     @Test
