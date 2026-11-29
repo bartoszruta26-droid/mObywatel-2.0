@@ -2731,6 +2731,12 @@ private fun CredentialWatermarkLayer(
     }
 }
 
+private data class CredentialOpticalMaps(
+    val heights: FloatArray,
+    val normals: FloatArray,
+    val gloss: FloatArray
+)
+
 private fun credentialOpticalGrid(context: Context, preference: String, hardwareAccelerated: Boolean): Pair<Int, Int> {
     if (preference == "performance" || !hardwareAccelerated) return 24 to 36
     if (preference == "balanced") return 48 to 72
@@ -2852,8 +2858,10 @@ private fun CredentialBumpMapLayer(
     modifier: Modifier = Modifier
 ) {
     // Mapa normalnych o adaptacyjnej rozdzielczości; powstaje tylko po zmianie zasobu lub siły reliefu.
-    val normalMap = remember(bitmap, strength) {
-        val result = FloatArray(columns * rows * 2)
+    val opticalMaps = remember(bitmap, strength, columns, rows) {
+        val heights = FloatArray(columns * rows)
+        val normals = FloatArray(columns * rows * 2)
+        val gloss = FloatArray(columns * rows)
         fun luminance(x: Int, y: Int): Float {
             val px = x.coerceIn(0, bitmap.width - 1)
             val py = y.coerceIn(0, bitmap.height - 1)
@@ -2870,18 +2878,29 @@ private fun CredentialBumpMapLayer(
             for (x in 0 until columns) {
                 val px = ((x + 0.5f) / columns * bitmap.width).toInt()
                 val py = ((y + 0.5f) / rows * bitmap.height).toInt()
+                val sample = y * columns + x
+                val centerHeight = luminance(px, py)
+                heights[sample] = centerHeight
+                // Mapa połysku jest osobnym kanałem: uwzględnia krycie i jasność źródła,
+                // niezależnie od pochodnych używanych do wyznaczania normalnych.
+                val sourcePixel = bitmap.getPixel(px.coerceIn(0, bitmap.width - 1), py.coerceIn(0, bitmap.height - 1))
+                val sourceAlpha = android.graphics.Color.alpha(sourcePixel) / 255f
+                val sourceLuma = (android.graphics.Color.red(sourcePixel) * 0.2126f +
+                    android.graphics.Color.green(sourcePixel) * 0.7152f +
+                    android.graphics.Color.blue(sourcePixel) * 0.0722f) / 255f
+                gloss[sample] = (sourceAlpha * (0.18f + sourceLuma * 0.82f)).coerceIn(0f, 1f)
                 val gx = -luminance(px - 1, py - 1) + luminance(px + 1, py - 1) -
                     2f * luminance(px - 1, py) + 2f * luminance(px + 1, py) -
                     luminance(px - 1, py + 1) + luminance(px + 1, py + 1)
                 val gy = -luminance(px - 1, py - 1) - 2f * luminance(px, py - 1) -
                     luminance(px + 1, py - 1) + luminance(px - 1, py + 1) +
                     2f * luminance(px, py + 1) + luminance(px + 1, py + 1)
-                val index = (y * columns + x) * 2
-                result[index] = (-gx * 1.8f * strength).coerceIn(-1.4f, 1.4f)
-                result[index + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
+                val normalIndex = sample * 2
+                normals[normalIndex] = (-gx * 1.8f * strength).coerceIn(-1.4f, 1.4f)
+                normals[normalIndex + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
             }
         }
-        result
+        CredentialOpticalMaps(heights = heights, normals = normals, gloss = gloss)
     }
     var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
     LaunchedEffect(bitmap, columns, rows) {
@@ -2915,14 +2934,16 @@ private fun CredentialBumpMapLayer(
         val lz = lightZ / lightLength
         for (y in 0 until rows) {
             for (x in 0 until columns) {
-                val index = (y * columns + x) * 2
-                val nx = normalMap[index]
-                val ny = normalMap[index + 1]
+                val sample = y * columns + x
+                val index = sample * 2
+                val nx = opticalMaps.normals[index]
+                val ny = opticalMaps.normals[index + 1]
                 val nz = 1f
                 val normalLength = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
                 val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f)
                 // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
-                val specular = (diffuse * diffuse * diffuse * diffuse * diffuse).coerceIn(0f, 1f)
+                val specular = (diffuse * diffuse * diffuse * diffuse * diffuse * opticalMaps.gloss[sample])
+                    .coerceIn(0f, 1f)
                 // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
                 val viewDot = ((1f - kotlin.math.abs(pitch) / 42f * 0.34f - kotlin.math.abs(roll) / 42f * 0.34f)
                     .coerceIn(0.18f, 1f))
