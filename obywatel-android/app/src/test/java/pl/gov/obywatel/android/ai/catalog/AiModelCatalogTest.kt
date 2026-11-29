@@ -164,6 +164,31 @@ class AiModelCatalogTest {
     }
 
     @Test
+    fun catalogFiltersByTaskAndLanguage() {
+        val parsed = AiModelManifestParser.parse(manifest(modelJson()))
+        val catalog: AiModelCatalog = ManifestBackedAiModelCatalog(parsed)
+        assertEquals(1, catalog.list(task = AiModelTask.LLM, language = "pl").size)
+        assertTrue(catalog.list(task = AiModelTask.TTS).isEmpty())
+        assertNotNull(catalog.find("qwen-small", "1.0.0"))
+        assertNull(catalog.find("missing", "1.0.0"))
+    }
+
+    @Test
+    fun compatibilityCheckerReportsAbiRamAndStorageGaps() {
+        val descriptor = AiModelManifestParser.parse(manifest(modelJson())).models.single()
+        val result = ModelCompatibilityChecker.check(
+            descriptor,
+            DeviceModelProfile(
+                supportedAbis = setOf("x86_64"),
+                availableRamBytes = 1L,
+                availableStorageBytes = 1L
+            )
+        )
+        assertFalse(result.compatible)
+        assertEquals(3, result.reasons.size)
+    }
+
+    @Test
     fun artifactStoreRemovesOnlyInactiveVersion() {
         val descriptor = AiModelManifestParser.parse(manifest(modelJson())).models.single()
         val store = FileModelArtifactStore(temporaryFolder.newFolder("models"))
