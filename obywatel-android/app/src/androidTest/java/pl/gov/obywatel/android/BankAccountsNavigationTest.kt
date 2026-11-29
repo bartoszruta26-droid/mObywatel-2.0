@@ -42,7 +42,6 @@ class BankAccountsNavigationTest {
         // Przy ręcznym zegarze kliknięcie zmienia stan, ale przejście widoku
         // nie kończy się bez jawnego przesunięcia czasu animacji.
         composeRule.mainClock.advanceTimeBy(2_000)
-        composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Ustawienia")
                 .fetchSemanticsNodes().isNotEmpty()
@@ -78,7 +77,6 @@ class BankAccountsNavigationTest {
         // Drugi ekran logowania uruchamia lokalny tryb demonstracyjny.
         composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(2_000)
-        composeRule.waitForIdle()
 
         // Nie czekamy na globalną bezczynność animowanego pulpitu.
         composeRule.waitUntil(timeoutMillis = 10_000) {
