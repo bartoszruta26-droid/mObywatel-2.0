@@ -518,6 +518,19 @@ internal data class LegitimacyPreviewSettings(
     val bumpMapAssetId: String = "",
     val bumpMapConfigured: Boolean = false,
     val bumpMapStrength: Float = 1.0f,
+    val opticalMapsConfigured: Boolean = false,
+    val photoBumpMapAssetId: String = "",
+    val crestBumpMapAssetId: String = "",
+    val logoBumpMapAssetId: String = "",
+    val watermarkBumpMapAssetId: String = "",
+    val hologramBumpMapAssetId: String = "",
+    val photoBumpStrength: Float = 0.85f,
+    val crestBumpStrength: Float = 1.1f,
+    val logoBumpStrength: Float = 0.9f,
+    val watermarkBumpStrength: Float = 0.55f,
+    val hologramBumpStrength: Float = 1.25f,
+    val opticalProfileId: String = "balanced",
+    val opticalQuality: String = "auto",
     val graphicElements: List<CredentialGraphicElement> = emptyList(),
     val graphicElementsConfigured: Boolean = false,
     val crestCaption: String = "",
@@ -697,6 +710,19 @@ internal fun mergeSharedLegitimacyAppearance(
         bumpMapAssetId = if (document.bumpMapConfigured) document.bumpMapAssetId else shared.bumpMapAssetId,
         bumpMapConfigured = document.bumpMapConfigured || shared.bumpMapConfigured,
         bumpMapStrength = if (document.bumpMapConfigured) document.bumpMapStrength else shared.bumpMapStrength,
+        photoBumpMapAssetId = if (document.opticalMapsConfigured) document.photoBumpMapAssetId else shared.photoBumpMapAssetId,
+        crestBumpMapAssetId = if (document.opticalMapsConfigured) document.crestBumpMapAssetId else shared.crestBumpMapAssetId,
+        logoBumpMapAssetId = if (document.opticalMapsConfigured) document.logoBumpMapAssetId else shared.logoBumpMapAssetId,
+        watermarkBumpMapAssetId = if (document.opticalMapsConfigured) document.watermarkBumpMapAssetId else shared.watermarkBumpMapAssetId,
+        hologramBumpMapAssetId = if (document.opticalMapsConfigured) document.hologramBumpMapAssetId else shared.hologramBumpMapAssetId,
+        photoBumpStrength = if (document.opticalMapsConfigured) document.photoBumpStrength else shared.photoBumpStrength,
+        crestBumpStrength = if (document.opticalMapsConfigured) document.crestBumpStrength else shared.crestBumpStrength,
+        logoBumpStrength = if (document.opticalMapsConfigured) document.logoBumpStrength else shared.logoBumpStrength,
+        watermarkBumpStrength = if (document.opticalMapsConfigured) document.watermarkBumpStrength else shared.watermarkBumpStrength,
+        hologramBumpStrength = if (document.opticalMapsConfigured) document.hologramBumpStrength else shared.hologramBumpStrength,
+        opticalProfileId = if (document.opticalMapsConfigured) document.opticalProfileId else shared.opticalProfileId,
+        opticalQuality = if (document.opticalMapsConfigured) document.opticalQuality else shared.opticalQuality,
+        opticalMapsConfigured = document.opticalMapsConfigured || shared.opticalMapsConfigured,
         imageFilter = shared.imageFilter,
         graphicElements = shared.graphicElements,
         graphicElementsConfigured = shared.graphicElementsConfigured
@@ -734,6 +760,19 @@ internal object LegitimacyPreviewSettingsStore {
             bumpMapAssetId = p.getString("${key}_bump_map_asset", "").orEmpty(),
             bumpMapConfigured = p.getBoolean("${key}_bump_map_configured", false),
             bumpMapStrength = p.getFloat("${key}_bump_map_strength", 1.0f).coerceIn(0f, 2.5f),
+            opticalMapsConfigured = p.getBoolean("${key}_optical_maps_configured", false),
+            photoBumpMapAssetId = p.getString("${key}_photo_bump_asset", "").orEmpty(),
+            crestBumpMapAssetId = p.getString("${key}_crest_bump_asset", "").orEmpty(),
+            logoBumpMapAssetId = p.getString("${key}_logo_bump_asset", "").orEmpty(),
+            watermarkBumpMapAssetId = p.getString("${key}_watermark_bump_asset", "").orEmpty(),
+            hologramBumpMapAssetId = p.getString("${key}_hologram_bump_asset", "").orEmpty(),
+            photoBumpStrength = p.getFloat("${key}_photo_bump_strength", 0.85f).coerceIn(0f, 2.5f),
+            crestBumpStrength = p.getFloat("${key}_crest_bump_strength", 1.1f).coerceIn(0f, 2.5f),
+            logoBumpStrength = p.getFloat("${key}_logo_bump_strength", 0.9f).coerceIn(0f, 2.5f),
+            watermarkBumpStrength = p.getFloat("${key}_watermark_bump_strength", 0.55f).coerceIn(0f, 2.5f),
+            hologramBumpStrength = p.getFloat("${key}_hologram_bump_strength", 1.25f).coerceIn(0f, 2.5f),
+            opticalProfileId = p.getString("${key}_optical_profile", "balanced").orEmpty(),
+            opticalQuality = p.getString("${key}_optical_quality", "auto").orEmpty(),
             graphicElements = decodeCredentialGraphicElements(p.getString("${key}_graphic_elements", null)),
             graphicElementsConfigured = p.getBoolean("${key}_graphic_elements_configured", false),
             crestCaption = p.getString("${key}_caption", "").orEmpty(),
@@ -821,6 +860,19 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_bump_map_asset", value.bumpMapAssetId)
                 .putBoolean("${key}_bump_map_configured", value.bumpMapConfigured)
                 .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
+                .putBoolean("${key}_optical_maps_configured", value.opticalMapsConfigured)
+                .putString("${key}_photo_bump_asset", value.photoBumpMapAssetId)
+                .putString("${key}_crest_bump_asset", value.crestBumpMapAssetId)
+                .putString("${key}_logo_bump_asset", value.logoBumpMapAssetId)
+                .putString("${key}_watermark_bump_asset", value.watermarkBumpMapAssetId)
+                .putString("${key}_hologram_bump_asset", value.hologramBumpMapAssetId)
+                .putFloat("${key}_photo_bump_strength", value.photoBumpStrength)
+                .putFloat("${key}_crest_bump_strength", value.crestBumpStrength)
+                .putFloat("${key}_logo_bump_strength", value.logoBumpStrength)
+                .putFloat("${key}_watermark_bump_strength", value.watermarkBumpStrength)
+                .putFloat("${key}_hologram_bump_strength", value.hologramBumpStrength)
+                .putString("${key}_optical_profile", value.opticalProfileId)
+                .putString("${key}_optical_quality", value.opticalQuality)
                 .putBoolean("${key}_graphic_elements_configured", value.graphicElementsConfigured)
                 .putString("${key}_image_filter", value.imageFilter)
             listOf("crest", "flag", "background", "logo", "caption", "caption_position").forEach {
@@ -846,6 +898,19 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_bump_map_asset", value.bumpMapAssetId)
                 .putBoolean("${key}_bump_map_configured", value.bumpMapConfigured)
                 .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
+                .putBoolean("${key}_optical_maps_configured", value.opticalMapsConfigured)
+                .putString("${key}_photo_bump_asset", value.photoBumpMapAssetId)
+                .putString("${key}_crest_bump_asset", value.crestBumpMapAssetId)
+                .putString("${key}_logo_bump_asset", value.logoBumpMapAssetId)
+                .putString("${key}_watermark_bump_asset", value.watermarkBumpMapAssetId)
+                .putString("${key}_hologram_bump_asset", value.hologramBumpMapAssetId)
+                .putFloat("${key}_photo_bump_strength", value.photoBumpStrength)
+                .putFloat("${key}_crest_bump_strength", value.crestBumpStrength)
+                .putFloat("${key}_logo_bump_strength", value.logoBumpStrength)
+                .putFloat("${key}_watermark_bump_strength", value.watermarkBumpStrength)
+                .putFloat("${key}_hologram_bump_strength", value.hologramBumpStrength)
+                .putString("${key}_optical_profile", value.opticalProfileId)
+                .putString("${key}_optical_quality", value.opticalQuality)
                 .putString("${key}_graphic_elements", encodeCredentialGraphicElements(value.graphicElements))
                 .putString("${key}_caption", value.crestCaption)
                 .putString("${key}_caption_position", value.captionPosition)
