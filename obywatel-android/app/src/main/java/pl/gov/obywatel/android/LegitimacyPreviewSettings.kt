@@ -1999,6 +1999,16 @@ internal fun UnifiedCredentialCard(
                                 Box(
                                     Modifier.width(photoWidth)
                                         .height(photoHeight.coerceAtMost(bodyHeight * 0.57f))
+                                        .graphicsLayer {
+                                            // Fotografia jest osobną, lekko wypukłą płaszczyzną.
+                                            translationX = if (animationEnabled) sensorRoll * 0.34f * density else 0f
+                                            translationY = if (animationEnabled) -sensorPitch * 0.30f * density else 0f
+                                            rotationY = if (animationEnabled) sensorRoll * 0.10f else 0f
+                                            rotationX = if (animationEnabled) -sensorPitch * 0.10f else 0f
+                                            cameraDistance = 36f * density
+                                            scaleX = if (animationEnabled) 1.012f else 1f
+                                            scaleY = if (animationEnabled) 1.012f else 1f
+                                        }
                                         .shadow(4.dp, photoFrameShape)
                                         .clip(photoFrameShape)
                                         .background(
@@ -2030,13 +2040,22 @@ internal fun UnifiedCredentialCard(
                                     }
                                 }
                             }
-                            LegitimacyHeraldry(
-                                settings = settings,
-                                documentKey = documentKey,
-                                vertical = !horizontal,
-                                assetRevision = assetRevision,
-                                title = title
-                            )
+                            Box(Modifier.graphicsLayer {
+                                // Godło i flaga tworzą płaszczyznę pośrednią.
+                                translationX = if (animationEnabled) sensorRoll * 0.27f * density else 0f
+                                translationY = if (animationEnabled) -sensorPitch * 0.24f * density else 0f
+                                rotationY = if (animationEnabled) sensorRoll * 0.075f else 0f
+                                rotationX = if (animationEnabled) -sensorPitch * 0.075f else 0f
+                                cameraDistance = 40f * density
+                            }) {
+                                LegitimacyHeraldry(
+                                    settings = settings,
+                                    documentKey = documentKey,
+                                    vertical = !horizontal,
+                                    assetRevision = assetRevision,
+                                    title = title
+                                )
+                            }
                         }
 
                         Column(
@@ -2048,7 +2067,15 @@ internal fun UnifiedCredentialCard(
                                     Image(
                                         logo.asImageBitmap(),
                                         contentDescription = "Logo wystawcy",
-                                        modifier = Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)),
+                                        modifier = Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp))
+                                            .graphicsLayer {
+                                                // Logo ma własną głębokość i subtelne wychylenie.
+                                                translationX = if (animationEnabled) sensorRoll * 0.48f * density else 0f
+                                                translationY = if (animationEnabled) -sensorPitch * 0.40f * density else 0f
+                                                rotationY = if (animationEnabled) sensorRoll * 0.12f else 0f
+                                                rotationX = if (animationEnabled) -sensorPitch * 0.12f else 0f
+                                                cameraDistance = 32f * density
+                                            },
                                         contentScale = androidx.compose.ui.layout.ContentScale.Fit
                                     )
                                 }
@@ -2059,7 +2086,11 @@ internal fun UnifiedCredentialCard(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Column(
-                                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                                        Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
+                                            translationX = if (animationEnabled) sensorRoll * 0.19f * density else 0f
+                                            translationY = if (animationEnabled) -sensorPitch * 0.17f * density else 0f
+                                            cameraDistance = 48f * density
+                                        },
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
                                         visible.filterIndexed { index, _ -> index % 2 == 0 }.forEach {
@@ -2067,7 +2098,11 @@ internal fun UnifiedCredentialCard(
                                         }
                                     }
                                     Column(
-                                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                                        Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
+                                            translationX = if (animationEnabled) sensorRoll * 0.22f * density else 0f
+                                            translationY = if (animationEnabled) -sensorPitch * 0.19f * density else 0f
+                                            cameraDistance = 48f * density
+                                        },
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
                                         visible.filterIndexed { index, _ -> index % 2 == 1 }.forEach {
@@ -2077,7 +2112,12 @@ internal fun UnifiedCredentialCard(
                                 }
                             } else {
                                 Column(
-                                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                                        .graphicsLayer {
+                                            translationX = if (animationEnabled) sensorRoll * 0.20f * density else 0f
+                                            translationY = if (animationEnabled) -sensorPitch * 0.18f * density else 0f
+                                            cameraDistance = 48f * density
+                                        },
                                     verticalArrangement = Arrangement.spacedBy((cardWidth * 0.018f).coerceIn(4.dp, 8.dp))
                                 ) {
                                     visible.forEach {
@@ -2133,6 +2173,11 @@ internal fun UnifiedCredentialCard(
                     Spacer(Modifier.weight(1f))
                 }
                 if (animationEnabled) {
+                    CredentialEdgeRimLayer(
+                        pitch = sensorPitch,
+                        roll = sensorRoll,
+                        modifier = Modifier.fillMaxSize()
+                    )
                     CredentialSpecularLayer(
                         pitch = sensorPitch,
                         roll = sensorRoll,
@@ -2436,6 +2481,59 @@ private fun CredentialWatermarkLayer(
             row++
         }
         canvas.restoreToCount(save)
+    }
+}
+
+@Composable
+private fun CredentialEdgeRimLayer(
+    pitch: Float,
+    roll: Float,
+    modifier: Modifier = Modifier
+) {
+    ComposeCanvas(modifier.graphicsLayer {
+        translationX = roll * 0.08f * density
+        translationY = -pitch * 0.08f * density
+    }) {
+        val verticalLight = (0.5f - pitch / 48f).coerceIn(0f, 1f)
+        val horizontalLight = (0.5f + roll / 48f).coerceIn(0f, 1f)
+        val edgeAlpha = (0.035f + (kotlin.math.abs(pitch) + kotlin.math.abs(roll)) * 0.0018f)
+            .coerceIn(0.035f, 0.105f)
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = edgeAlpha * (0.55f + verticalLight)),
+                    Color(0xFF9EDFFF).copy(alpha = edgeAlpha * 0.18f),
+                    Color.Transparent
+                ),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.22f)
+            )
+        )
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFB9E9FF).copy(alpha = edgeAlpha * (0.35f + horizontalLight)),
+                    Color.Transparent
+                ),
+                start = androidx.compose.ui.geometry.Offset(0f, size.height * 0.35f),
+                end = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.65f)
+            )
+        )
+        val stroke = (size.minDimension * 0.0032f).coerceIn(0.7f, 1.5f)
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = edgeAlpha),
+                    Color.Transparent,
+                    Color(0xFF8BDFFF).copy(alpha = edgeAlpha * 0.75f)
+                ),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(size.width, size.height)
+            ),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx())
+        )
     }
 }
 
