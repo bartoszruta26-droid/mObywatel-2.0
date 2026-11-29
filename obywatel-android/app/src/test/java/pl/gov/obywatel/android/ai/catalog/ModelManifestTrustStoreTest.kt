@@ -36,6 +36,20 @@ class ModelManifestTrustStoreTest {
         return Base64.getEncoder().encodeToString(signer.sign())
     }
 
+    private fun manifestBytes(): ByteArray {
+        val model = JSONObject()
+            .put("id", "demo").put("version", "1.0").put("task", "llm")
+            .put("displayName", "Demo").put("languages", JSONArray(listOf("pl")))
+            .put("runtimeId", "test").put("artifactFormat", "GGUF")
+            .put("artifactSizeBytes", 1).put("sha256", "a".repeat(64))
+            .put("minimumRamBytes", JSONObject.NULL).put("requiredAbis", JSONArray())
+            .put("licenseId", "Apache-2.0")
+            .put("sourceUri", "https://models.example.org/demo.gguf")
+            .put("capabilities", JSONArray())
+        return JSONObject().put("schemaVersion", 1).put("models", JSONArray().put(model))
+            .toString().toByteArray(Charsets.UTF_8)
+    }
+
     @Test
     fun acceptsRootSignedBundleAndPersistsTrustedKey() {
         val root = keyPair()
@@ -54,18 +68,16 @@ class ModelManifestTrustStoreTest {
         val store = ModelManifestTrustStore(File(temporaryFolder.root, "manifest-trust.json"), root.public)
         val keyBundle = bundle(1, JSONArray().put(entry("catalog-active", modelKey)))
         store.installSignedBundle(keyBundle, sign(keyBundle, root))
-        val manifest = JSONObject().put("schemaVersion", 1).put("models", JSONArray().put(
-            JSONObject().put("id", "demo").put("version", "1.0").put("task", "llm")
-                .put("displayName", "Demo").put("languages", JSONArray(listOf("pl")))
-                .put("runtimeId", "test").put("artifactFormat", "GGUF")
-                .put("artifactSizeBytes", 1).put("sha256", "a".repeat(64))
-                .put("minimumRamBytes", JSONObject.NULL).put("requiredAbis", JSONArray())
-                .put("licenseId", "Apache-2.0").put("sourceUri", "https://models.example.org/demo.gguf")
-                .put("capabilities", JSONArray())
-        )).toString().toByteArray(Charsets.UTF_8)
+        val manifest = manifestBytes()
         assertEquals("demo", store.verifyManifest(manifest, sign(manifest, modelKey), "catalog-active").models.single().id)
         assertThrows(ModelManifestException::class.java) {
             store.verifyManifest(manifest, sign(manifest, modelKey), "unknown-key")
+        }
+
+        val revokedBundle = bundle(2, JSONArray().put(entry("catalog-active", modelKey, "REVOKED")))
+        store.installSignedBundle(revokedBundle, sign(revokedBundle, root))
+        assertThrows(ModelManifestException::class.java) {
+            store.verifyManifest(manifest, sign(manifest, modelKey), "catalog-active")
         }
     }
 
@@ -132,6 +144,55 @@ class ModelManifestTrustStoreTest {
             store.installSignedBundle(weakBundle, sign(weakBundle, root))
         }
         assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsOversizedRootSignatureBeforeDecoding() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = ModelManifestTrustStore(File(temporaryFolder.root, "oversized-signature.json"), root.public)
+        val bytes = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(bytes, "A".repeat(4_096))
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsDuplicatePublicKeyMaterialUnderDifferentIds() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = ModelManifestTrustStore(File(temporaryFolder.root, "duplicate-material.json"), root.public)
+        val duplicateMaterial = bundle(1, JSONArray()
+            .put(entry("catalog-a", modelKey))
+            .put(entry("catalog-b", modelKey)))
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(duplicateMaterial, sign(duplicateMaterial, root))
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun revalidatesSignedBundlePolicyWhenReadingPersistedState() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "persisted-invalid/trust.json")
+        val invalidBundle = bundle(1, JSONArray()
+            .put(entry("duplicate", modelKey))
+            .put(entry("duplicate", keyPair())))
+        file.parentFile?.mkdirs()
+        file.writeText(
+            JSONObject()
+                .put("bundleBase64", Base64.getEncoder().encodeToString(invalidBundle))
+                .put("signatureBase64", sign(invalidBundle, root))
+                .toString()
+        )
+
+        val store = ModelManifestTrustStore(file, root.public)
+        assertThrows(IllegalStateException::class.java) { store.currentVersion() }
+        assertThrows(IllegalStateException::class.java) { store.trustedKey("duplicate") }
     }
 
     @Test
