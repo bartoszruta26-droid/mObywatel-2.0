@@ -467,11 +467,11 @@ internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSetting
     if (settings.graphicElementsConfigured || settings.graphicElements.isNotEmpty()) settings.graphicElements
     else listOf(
         CredentialGraphicElement("graphic-1", settings.flagAssetId, x = 0f, y = 0f,
-            scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag),
+            scale = 1.7f, rotation = settings.flagRotation, visible = settings.showFlag),
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
-            caption = settings.crestCaption.ifBlank { "Rzeczpospolita\\nPolska" },
-            x = 0f, y = 96f, scale = 4f, rotation = settings.crestRotation,
-            captionScale = 2f, captionPosition = "Pod grafiką", visible = settings.showCrest)
+            caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
+            x = 0f, y = 82f, scale = 4f, rotation = settings.crestRotation,
+            captionScale = 1.5f, captionPosition = "Pod grafiką", visible = settings.showCrest)
     )
 
 private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElement>): String =
@@ -1570,7 +1570,8 @@ internal fun LegitimacyHeraldry(
                     if (element.captionPosition == "Po lewej" && element.caption.isNotBlank()) {
                         Text(element.caption, fontSize = (10f * element.captionScale).sp,
                             lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
-                            color = credentialFontColor(settings.fontColor))
+                            textAlign = credentialCaptionTextAlign(element.captionAlignment),
+                            color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                     }
                     if (element.captionPosition == "Nad grafiką" || element.captionPosition == "Pod grafiką") {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1578,7 +1579,7 @@ internal fun LegitimacyHeraldry(
                                 Text(element.caption, fontSize = (10f * element.captionScale).sp,
                                     lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
-                                    color = credentialFontColor(settings.fontColor))
+                                    color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                             }
                             if (bitmap != null) Image(bitmap.asImageBitmap(),
                                 contentDescription = "Element graficzny legitymacji ${index + 1}",
@@ -1589,7 +1590,7 @@ internal fun LegitimacyHeraldry(
                                 Text(element.caption, fontSize = (10f * element.captionScale).sp,
                                     lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
-                                    color = credentialFontColor(settings.fontColor))
+                                    color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                             }
                         }
                     } else {
@@ -1602,7 +1603,7 @@ internal fun LegitimacyHeraldry(
                             Text(element.caption, fontSize = (10f * element.captionScale).sp,
                                 lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
                                 textAlign = credentialCaptionTextAlign(element.captionAlignment),
-                                color = credentialFontColor(settings.fontColor))
+                                color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                         }
                     }
                 }
@@ -1819,8 +1820,8 @@ internal fun UnifiedCredentialCard(
             val bodyHeight = cardHeight - footerHeight
             val horizontalPadding = (cardWidth * 0.055f).coerceIn(9.dp, 22.dp)
             val verticalPadding = (bodyHeight * 0.045f).coerceIn(8.dp, 18.dp)
-            val photoWidth = (cardWidth * if (horizontal) 0.27f else 0.37f).coerceAtLeast(54.dp)
-            val photoHeight = photoWidth * 1.36f
+            val photoWidth = (cardWidth * if (horizontal) 0.27f else 0.26f).coerceAtLeast(54.dp)
+            val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.57f else 0.27f)
             val fieldLabelSize = (cardWidth.value * 0.032f).coerceIn(9f, 13f).sp
             val fieldValueSize = (cardWidth.value * 0.044f).coerceIn(12f, 17f).sp
             val leftColumnWidth = photoWidth + (cardWidth * 0.045f)
