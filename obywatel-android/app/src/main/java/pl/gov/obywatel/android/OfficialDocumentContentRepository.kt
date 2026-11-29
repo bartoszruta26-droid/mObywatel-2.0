@@ -16,6 +16,7 @@ internal object OfficialDocumentContentRepository {
     private const val FILE_NAME = "official_document_content.json"
     private const val SCHEMA_VERSION = 2
     @Volatile private var cached: JSONObject? = null
+    @Volatile private var legalTextsCached: JSONObject? = null
 
     private fun contentFile(context: Context): File =
         File(File(context.filesDir, "official-content").apply { mkdirs() }, FILE_NAME)
@@ -29,7 +30,7 @@ internal object OfficialDocumentContentRepository {
         }.getOrDefault(true)
         if (needsInstall) {
             val temp = File(target.parentFile, "$FILE_NAME.tmp")
-            context.assets.open(ASSET_PATH).use { input -> temp.outputStream().use(input::copyTo) }
+            context.assets.open(ASSET_PATH).use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
             if (!temp.renameTo(target)) {
                 temp.copyTo(target, overwrite = true)
                 temp.delete()
@@ -70,14 +71,25 @@ internal object OfficialDocumentContentRepository {
         (0 until values.length()).map { values.getString(it) }
     }.getOrDefault(emptyList())
 
-    fun legalText(context: Context, key: String, fallback: String = ""): String = runCatching {
-        val file = File(File(context.filesDir, "official-content"), "legal_reference_texts.json")
-        if (!file.exists() || runCatching { JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 1 }.getOrDefault(true)) {
+    @Synchronized
+    private fun readLegalTexts(context: Context): JSONObject {
+        legalTextsCached?.let { return it }
+        val file = File(File(context.filesDir, "official-content").apply { mkdirs() }, "legal_reference_texts.json")
+        val stale = !file.exists() || runCatching {
+            JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 1
+        }.getOrDefault(true)
+        if (stale) {
             val temp = File(file.parentFile, "legal_reference_texts.json.tmp")
-            context.assets.open("content/legal_reference_texts.json").use { input -> temp.outputStream().use(input::copyTo) }
+            context.assets.open("content/legal_reference_texts.json").use { input ->
+                temp.outputStream().use { output -> input.copyTo(output) }
+            }
             if (!temp.renameTo(file)) { temp.copyTo(file, overwrite = true); temp.delete() }
         }
-        JSONObject(file.readText(Charsets.UTF_8)).getJSONObject("texts").optString(key).takeIf { it.isNotBlank() } ?: fallback
+        return JSONObject(file.readText(Charsets.UTF_8)).also { legalTextsCached = it }
+    }
+
+    fun legalText(context: Context, key: String, fallback: String = ""): String = runCatching {
+        readLegalTexts(context).getJSONObject("texts").optString(key).takeIf { it.isNotBlank() } ?: fallback
     }.getOrDefault(fallback)
 
     /** Explicit refresh for future content updates; does not touch user records. */
@@ -85,11 +97,12 @@ internal object OfficialDocumentContentRepository {
     fun refresh(context: Context) {
         val target = contentFile(context)
         val temp = File(target.parentFile, "$FILE_NAME.tmp")
-        context.assets.open(ASSET_PATH).use { input -> temp.outputStream().use(input::copyTo) }
+        context.assets.open(ASSET_PATH).use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
         if (!temp.renameTo(target)) {
             temp.copyTo(target, overwrite = true)
             temp.delete()
         }
         cached = null
+        legalTextsCached = null
     }
 }
