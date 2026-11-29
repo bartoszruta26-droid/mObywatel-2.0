@@ -57,7 +57,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
         showNonParliamentaryMandate = false
         showPublicAuthorityPfc = false
     }
-    BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc) { onBack() }
+    BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) { onBack() }
 
     val displayedText = when {
         showClergyOffice -> CLERGY_OFFICE_INTERPRETATION
