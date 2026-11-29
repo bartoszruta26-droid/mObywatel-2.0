@@ -48,37 +48,29 @@ fun LegalInformationScreen(onBack: () -> Unit) {
     var showClergyOffice by rememberSaveable { mutableStateOf(false) }
     var showFundRegulation by rememberSaveable { mutableStateOf(false) }
     var showDetailedPfcModel by rememberSaveable { mutableStateOf(false) }
-    var showEntrustmentDocument by rememberSaveable { mutableStateOf(false) }
-    var showCompanyFinancingAgreement by rememberSaveable { mutableStateOf(false) }
     var showNonParliamentaryMandate by rememberSaveable { mutableStateOf(false) }
     var showPublicAuthorityPfc by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showClergyOffice || showFundRegulation || showDetailedPfcModel || showEntrustmentDocument || showCompanyFinancingAgreement || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+    BackHandler(enabled = showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc) {
         showClergyOffice = false
         showFundRegulation = false
         showDetailedPfcModel = false
-        showEntrustmentDocument = false
-        showCompanyFinancingAgreement = false
         showNonParliamentaryMandate = false
         showPublicAuthorityPfc = false
     }
-    BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showEntrustmentDocument && !showCompanyFinancingAgreement && !showNonParliamentaryMandate && !showPublicAuthorityPfc) { onBack() }
+    BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc) { onBack() }
 
     val displayedText = when {
         showClergyOffice -> CLERGY_OFFICE_INTERPRETATION
-        showCompanyFinancingAgreement -> markdownToDisplayText(COMPANY_FINANCING_AGREEMENT_TEXT)
         showNonParliamentaryMandate -> NON_PARLIAMENTARY_MANDATE_INTERPRETATION
         showPublicAuthorityPfc -> PUBLIC_AUTHORITY_PFC_INTERPRETATION
-        showEntrustmentDocument -> markdownToDisplayText(ENTRUSTMENT_DOCUMENT_TEXT)
         showDetailedPfcModel -> DETAILED_PFC_MODEL_TEXT
         showFundRegulation -> PFC_LEGAL_FRAMEWORK_TEXT
         else -> LEGAL_INFORMATION_TEXT
     }
     val pageTitle = when {
         showClergyOffice -> "Duchowny, szafarz i posługa biskupia"
-        showCompanyFinancingAgreement -> "Umowa odpłatnego współfinansowania Celu"
         showNonParliamentaryMandate -> "Interpretacja prawna mandatu nieparlamentarnego"
         showPublicAuthorityPfc -> "Piastowanie organu władzy publicznej i Cel PFC"
-        showEntrustmentDocument -> "Powierzenie środków Dyspozytorowi Celu"
         showDetailedPfcModel -> "Szczegółowy model prawny Celu"
         showFundRegulation -> "Podstawy prawne dotacji i rozliczania Celu PFC"
         else -> "Informacje prawne"
@@ -99,13 +91,11 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 IconButton(onClick = {
-                    if (showClergyOffice || showFundRegulation || showDetailedPfcModel || showEntrustmentDocument || showCompanyFinancingAgreement || showNonParliamentaryMandate || showPublicAuthorityPfc) {
+                    if (showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc) {
                         showClergyOffice = false
                         showFundRegulation = false
                         showDetailedPfcModel = false
-                        showEntrustmentDocument = false
-                        showCompanyFinancingAgreement = false
-                        showNonParliamentaryMandate = false
+                                                        showNonParliamentaryMandate = false
                         showPublicAuthorityPfc = false
                     } else onBack()
                 }) {
@@ -118,7 +108,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
             }
-            if (!showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showEntrustmentDocument && !showCompanyFinancingAgreement && !showNonParliamentaryMandate && !showPublicAuthorityPfc) {
+            if (!showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc) {
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { showNonParliamentaryMandate = true },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
