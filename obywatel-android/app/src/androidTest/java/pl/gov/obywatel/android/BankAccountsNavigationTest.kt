@@ -35,8 +35,17 @@ class BankAccountsNavigationTest {
 
     private fun openSettingsMenu() {
         enterDemoMode()
-        composeRule.onNodeWithContentDescription("Więcej").performClick()
+        composeRule.onNodeWithContentDescription("Więcej")
+            .assertHasClickAction()
+            .performClick()
+        // Przy ręcznym zegarze kliknięcie zmienia stan, ale przejście widoku
+        // nie kończy się bez jawnego przesunięcia czasu animacji.
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Ustawienia")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Ustawienia").performScrollTo().performClick()
         composeRule.waitForIdle()
     }
