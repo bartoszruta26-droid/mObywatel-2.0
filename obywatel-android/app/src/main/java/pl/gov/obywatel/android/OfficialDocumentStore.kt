@@ -55,7 +55,7 @@ internal object OfficialDocumentStore {
         val merged = existing.toMutableMap()
         var changed = false
         officialDocTypes.forEach { type ->
-            val defaults = defaultOfficialDocumentFieldValues(type.id)
+            val defaults = OfficialDocumentContentRepository.defaults(context, type.id).ifEmpty { defaultOfficialDocumentFieldValues(type.id) }
             if (defaults.isNotEmpty()) {
                 val current = merged[type.id].orEmpty().toMutableMap()
                 defaults.forEach { (key, value) ->
