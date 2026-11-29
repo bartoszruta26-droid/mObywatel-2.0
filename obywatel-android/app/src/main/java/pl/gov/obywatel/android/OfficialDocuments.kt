@@ -36,7 +36,7 @@ import javax.crypto.spec.GCMParameterSpec
 @Composable
 internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, initialDocumentId:String?=null, onEditGraphic:(String)->Unit = {}) {
     val context= LocalContext.current
-    var records by remember { mutableStateOf(OfficialDocumentStore.load(context)) }
+    var records by remember { mutableStateOf(OfficialDocumentStore.loadWithDefaults(context)) }
     var selected by remember(initialDocumentId) { mutableStateOf(initialDocumentId) }
     var status by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
