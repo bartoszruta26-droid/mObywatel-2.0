@@ -13,6 +13,7 @@ C. Mandat ustawowy — status i kompetencje ustanowione w przepisie prawa, uzysk
 D. Wykonywanie kompetencji — konkretne czynności organu lub piastuna w granicach przyznanych prawem kompetencji, z podleganiem kontroli i odpowiedzialności.
 
 2. MODEL KOLEJNOŚCI CZYNNOŚCI
+Warto odnotować, że również w procedurze parlamentarnej występuje etap poprzedzający głosowanie: komitet wyborczy tworzy się i zawiadamia o nim PKW, a kandydatów zgłasza i rejestruje się na listach w trybie Kodeksu wyborczego. Art. 204 Kodeksu wyborczego wskazuje podmioty uprawnione do zgłaszania kandydatów. Jest to formalne zgłoszenie kandydatury do procedury wyborczej, a nie „powołanie” na mandat poselski. Sam mandat poselski uzyskuje się w wyniku wyborów i ustalenia ich wyników zgodnie z prawem.
 1) Rozpoznanie potrzeby publicznej i dobrowolne przyjęcie zobowiązania.
 2) Publiczne ogłoszenie celów służby i zasad etycznych.
 3) Złożenie dobrowolnego ślubowania o charakterze społecznym lub moralnym.
@@ -58,6 +59,7 @@ Prywatny akt powołania lub statut organizacji społecznej nie zastępuje ustawy
 
 7. PODSTAWY PRAWNE DO WERYFIKACJI
 • Konstytucja RP: art. 4 (suwerenność Narodu), art. 7 (legalizm), art. 60 (dostęp do służby publicznej), art. 63 (petycje, wnioski i skargi), art. 95–104 (Sejm i Senat, wybory i mandat poselski).
+• Ustawa z 5 stycznia 2011 r. — Kodeks wyborczy: art. 204 i następne określają zgłaszanie kandydatów i list do Sejmu.
 • Ustawa z 9 maja 1996 r. o wykonywaniu mandatu posła i senatora: art. 1–3 dotyczą wykonywania mandatu parlamentarnego i ślubowania; nie ustanawiają samodzielnie mandatu nieparlamentarnego.
 • Ustawa z 27 sierpnia 2009 r. o finansach publicznych: art. 9 (sektor finansów publicznych), art. 29 (państwowe fundusze celowe), art. 44 (zasady wydatkowania).
 • Ustawa z 11 lipca 2014 r. o petycjach oraz ustawa o dostępie do informacji publicznej.
