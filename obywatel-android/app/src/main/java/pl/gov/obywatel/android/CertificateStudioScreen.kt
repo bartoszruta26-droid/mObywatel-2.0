@@ -8,6 +8,10 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import java.io.ByteArrayOutputStream
+import java.io.File
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +28,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -183,6 +189,11 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
     var assets by remember { mutableStateOf(DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }) }
     var section by remember { mutableStateOf("generator") }
     var status by remember { mutableStateOf("") }
+    var previewSvg by remember { mutableStateOf<String?>(null) }
+    var previewTitle by remember { mutableStateOf("") }
+    var previewFileName by remember { mutableStateOf("grafika.svg") }
+    var previewPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var previewPdfBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var issuer by remember { mutableStateOf("") }
     var recipient by remember { mutableStateOf("") }
     var course by remember { mutableStateOf("") }
@@ -256,29 +267,41 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         }
         exportAsset = null
     }
+    val previewSavePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/svg+xml")) { uri ->
+        val svg = previewSvg
+        if (uri != null && !svg.isNullOrBlank()) runCatching {
+            val bytes = svg.toByteArray(Charsets.UTF_8)
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                ?: error("Nie można zapisać wybranego pliku.")
+            DocumentBrandStore.importBytes(context, "Grafiki własne",
+                if (previewTitle.contains("pieczęć", ignoreCase = true)) "Pieczęć graficzna (własna)" else "Podpis wektorowy (tekst)",
+                previewTitle, bytes, rights = "Grafika SVG wygenerowana lokalnie przez użytkownika.", mimeType = "image/svg+xml")
+            assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
+            ActivityHistoryStore.record(context, "Dokumenty", "Zapisano grafikę SVG: $previewTitle")
+            status = "Zapisano grafikę SVG i dodano kopię do biblioteki zasobów."
+        }.onFailure { status = "Nie udało się zapisać grafiki: ${it.message ?: "błąd"}" }
+    }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val diagnosticStartedAt = android.os.SystemClock.elapsedRealtime()
-        if (uri != null) runCatching {
-            val profile = certificateProfiles.first { it.id == standardId }
-            renderCertificatePdf(context, uri, profile, issuer, recipient, course, scope,
-                hours, issueDate, number, signatory, signatureId, stampId)
-            val pdfBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: error("Nie można odczytać wygenerowanego PDF.")
+        val pdfBytes = previewPdfBytes
+        if (uri != null && pdfBytes != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(pdfBytes) }
+                ?: error("Nie można zapisać wybranego pliku PDF.")
             DocumentBrandStore.importBytes(context, issuer.ifBlank { "Wystawca" }, "Certyfikat",
                 "Certyfikat — ${recipient.take(48)} — ${course.take(55)}", pdfBytes,
                 rights = "Wygenerowany lokalnie dokument PDF; zatwierdzenie i podpis należą do wystawcy.",
                 mimeType = "application/pdf")
             assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
-            ActivityHistoryStore.record(context, "Dokumenty", "Wygenerowano certyfikat PDF")
-            ActivityDiagnostics.record(context, "certificate.pdf", "Generowanie certyfikatu PDF", "Powodzenie",
+            ActivityHistoryStore.record(context, "Dokumenty", "Zapisano certyfikat PDF")
+            ActivityDiagnostics.record(context, "certificate.pdf", "Zapis certyfikatu PDF", "Powodzenie",
                 android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt)
-        }.onSuccess { status = "Wygenerowano PDF i zapisano kopię w bibliotece." }
-            .onFailure {
-                ActivityHistoryStore.record(context, "Dokumenty", "Generowanie certyfikatu PDF", outcome = "Błąd")
-                ActivityDiagnostics.record(context, "certificate.pdf", "Generowanie certyfikatu PDF", "Błąd",
-                    android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, it)
-                status = "Nie udało się wygenerować PDF: ${it.message ?: "błąd"}"
-            }
+            status = "Zapisano PDF i dodano kopię do biblioteki."
+        }.onFailure {
+            ActivityHistoryStore.record(context, "Dokumenty", "Zapis certyfikatu PDF", outcome = "Błąd")
+            ActivityDiagnostics.record(context, "certificate.pdf", "Zapis certyfikatu PDF", "Błąd",
+                android.os.SystemClock.elapsedRealtime() - diagnosticStartedAt, it)
+            status = "Nie udało się zapisać PDF: ${it.message ?: "błąd"}"
+        }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -291,7 +314,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
                 .forEachIndexed { index, item ->
-                    SegmentedButton(section == item.first, { section = item.first },
+                    SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
                         SegmentedButtonDefaults.itemShape(index, 4)) { Text(item.second) }
                 }
         }
@@ -306,29 +329,29 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     DropdownMenu(standardMenu, { standardMenu = false }) {
                         certificateProfiles.forEach { p ->
                             DropdownMenuItem(text = { Text("${p.title} — ${p.reference}") },
-                                onClick = { standardId = p.id; standardMenu = false })
+                                onClick = { standardId = p.id; standardMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         }
                     }
                 }
                 val profile = certificateProfiles.first { it.id == standardId }
                 Text(profile.purpose, style = MaterialTheme.typography.bodySmall)
                 Text(profile.limitation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                OutlinedTextField(issuer, { issuer = it }, label = { Text("Wystawca / organizacja") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(recipient, { recipient = it }, label = { Text("Imię i nazwisko odbiorcy") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(course, { course = it }, label = { Text("Nazwa szkolenia / potwierdzenia") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(scope, { scope = it }, label = { Text("Program / efekty uczenia się") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                OutlinedTextField(hours, { hours = it }, label = { Text("Liczba godzin (opcjonalnie)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Data wydania (RRRR-MM-DD)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(number, { number = it }, label = { Text("Numer / identyfikator certyfikatu") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(signatory, { signatory = it }, label = { Text("Osoba upoważniona do podpisu") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(issuer, { issuer = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Wystawca / organizacja") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(recipient, { recipient = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Imię i nazwisko odbiorcy") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(course, { course = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Nazwa szkolenia / potwierdzenia") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(scope, { scope = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Program / efekty uczenia się") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(hours, { hours = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Liczba godzin (opcjonalnie)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(issueDate, { issueDate = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Data wydania (RRRR-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(number, { number = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Numer / identyfikator certyfikatu") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(signatory, { signatory = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Osoba upoważniona do podpisu") }, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { signatureMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Podpis graficzny: " + (assets.firstOrNull { it.id == signatureId }?.label ?: "brak"))
                     }
                     DropdownMenu(signatureMenu, { signatureMenu = false }) {
-                        DropdownMenuItem(text = { Text("Bez podpisu graficznego") }, onClick = { signatureId = ""; signatureMenu = false })
+                        DropdownMenuItem(text = { Text("Bez podpisu graficznego") }, onClick = { signatureId = ""; signatureMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         assets.filter { it.kind in setOf("Wzór podpisu odręcznego", "Podpis wektorowy (tekst)") }.forEach { a ->
-                            DropdownMenuItem(text = { Text(a.label) }, onClick = { signatureId = a.id; signatureMenu = false })
+                            DropdownMenuItem(text = { Text(a.label) }, onClick = { signatureId = a.id; signatureMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         }
                     }
                 }
@@ -337,19 +360,23 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                         Text("Pieczęć graficzna: " + (assets.firstOrNull { it.id == stampId }?.label ?: "brak"))
                     }
                     DropdownMenu(stampMenu, { stampMenu = false }) {
-                        DropdownMenuItem(text = { Text("Bez pieczęci") }, onClick = { stampId = ""; stampMenu = false })
+                        DropdownMenuItem(text = { Text("Bez pieczęci") }, onClick = { stampId = ""; stampMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         assets.filter { it.kind in setOf("Pieczęć", "Pieczęć graficzna (własna)") }.forEach { a ->
-                            DropdownMenuItem(text = { Text(a.label) }, onClick = { stampId = a.id; stampMenu = false })
+                            DropdownMenuItem(text = { Text(a.label) }, onClick = { stampId = a.id; stampMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         }
                     }
                 }
-                Button(onClick = {
-                    val parsedDate = runCatching { LocalDate.parse(issueDate) }.getOrNull()
-                    if (parsedDate == null) status = "Data musi mieć format RRRR-MM-DD."
-                    else pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf")
-                }, enabled = issuer.isNotBlank() && recipient.isNotBlank() && course.isNotBlank() &&
-                    runCatching { LocalDate.parse(issueDate) }.isSuccess,
-                    modifier = Modifier.fillMaxWidth()) { Text("Generuj certyfikat PDF") }
+                Button(onClick = { runCatching {
+                    val profile = certificateProfiles.first { it.id == standardId }
+                    val bytes = renderCertificatePdf(context, profile, issuer, recipient, course, scope,
+                        hours, issueDate, number, signatory, signatureId, stampId)
+                    previewPdfBytes = bytes
+                    previewPdfBitmap = renderCertificatePdfPreview(context, bytes)
+                    status = "Wygenerowano podgląd certyfikatu PDF. Zapis jest dostępny osobno."
+                }.onFailure { status = "Nie udało się wygenerować podglądu PDF: ${it.message ?: "błąd"}" } },
+                    enabled = issuer.isNotBlank() && recipient.isNotBlank() && course.isNotBlank() &&
+                        runCatching { LocalDate.parse(issueDate) }.isSuccess,
+                    modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd certyfikatu PDF") }
                 OutlinedButton(onClick = onOpenDigitalCertificates, modifier = Modifier.fillMaxWidth()) {
                     Text("Certyfikaty cyfrowe i podpisy elektroniczne")
                 }
@@ -431,15 +458,15 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             }
             "signature" -> {
                 Text("Generator tekstu do wektorowego SVG", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(signatureText, { signatureText = it }, label = { Text("Imię, nazwisko lub tekst") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(signatureColor, { signatureColor = it }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(signatureText, { signatureText = it; previewSvg = null }, label = { Text("Imię, nazwisko lub tekst") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(signatureColor, { signatureColor = it; previewSvg = null }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { signatureFontMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Krój podpisu: " + mapOf("script" to "Odręczny", "calligraphy" to "Kaligraficzny", "serif" to "Szeryfowy", "sans" to "Bezszeryfowy", "mono" to "Maszynowy")[signatureFont])
                     }
                     DropdownMenu(signatureFontMenu, { signatureFontMenu = false }) {
                         listOf("script" to "Odręczny", "calligraphy" to "Kaligraficzny", "serif" to "Szeryfowy", "sans" to "Bezszeryfowy", "mono" to "Maszynowy").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { signatureFont = id; signatureFontMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { signatureFont = id; signatureFontMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -447,27 +474,26 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { runCatching {
                     val svg = makeTextSignatureSvg(signatureText, signatureColor, signatureFont)
-                    DocumentBrandStore.importBytes(context, "Podpisy własne", "Podpis wektorowy (tekst)",
-                        "Podpis — ${signatureText.take(45)}", svg,
-                        rights = "Autorska grafika tekstowa; nie jest podpisem elektronicznym.")
-                    assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
-                    status = "Zapisano grafikę SVG podpisu."
+                    previewSvg = svg.toString(Charsets.UTF_8)
+                    previewTitle = "Podpis — ${signatureText.take(45)}"
+                    previewFileName = "podpis-${signatureText.trim().lowercase().replace(Regex("[^a-z0-9ąćęłńóśźż]+"), "-").trim('-').take(32).ifBlank { "wlasny" }}.svg"
+                    status = "Grafika wygenerowana. Sprawdź podgląd; zapis wymaga osobnego działania."
                 }.onFailure { status = it.message ?: "Nie udało się wygenerować podpisu." } },
-                    enabled = signatureText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj i zapisz SVG") }
+                    enabled = signatureText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
             }
             "stamp" -> {
                 Text("Generator własnej pieczęci graficznej", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(stampOrganization, { stampOrganization = it }, label = { Text("Nazwa organizacji") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(stampCenter, { stampCenter = it }, label = { Text("Tekst środkowy") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(stampNumber, { stampNumber = it }, label = { Text("Numer / identyfikator") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(stampColor, { stampColor = it }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampOrganization, { stampOrganization = it; previewSvg = null }, label = { Text("Nazwa organizacji") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampCenter, { stampCenter = it; previewSvg = null }, label = { Text("Tekst środkowy") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampNumber, { stampNumber = it; previewSvg = null }, label = { Text("Numer / identyfikator") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(stampColor, { stampColor = it; previewSvg = null }, label = { Text("Kolor #RRGGBB") }, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { stampShapeMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Kształt: " + mapOf("circle" to "Okrągły", "oval" to "Owalny", "rectangle" to "Prostokątny")[stampShape])
                     }
                     DropdownMenu(stampShapeMenu, { stampShapeMenu = false }) {
                         listOf("circle" to "Okrągły", "oval" to "Owalny", "rectangle" to "Prostokątny").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampShape = id; stampShapeMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampShape = id; stampShapeMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -477,7 +503,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     }
                     DropdownMenu(stampMotifMenu, { stampMotifMenu = false }) {
                         listOf("none" to "Bez ornamentu", "rosette" to "Rozeta", "star" to "Gwiazda", "leaf" to "Liść", "cross" to "Krzyż").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotif = id; stampMotifMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotif = id; stampMotifMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -487,7 +513,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     }
                     DropdownMenu(stampPositionMenu, { stampPositionMenu = false }) {
                         listOf("center" to "Środek", "side" to "Bok").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotifPosition = id; stampPositionMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampMotifPosition = id; stampPositionMenu = false; previewSvg = null })
                         }
                     }
                 }
@@ -497,24 +523,65 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     }
                     DropdownMenu(stampFontMenu, { stampFontMenu = false }) {
                         listOf("script" to "Odręczny", "calligraphy" to "Kaligraficzny", "serif" to "Szeryfowy", "sans" to "Bezszeryfowy", "mono" to "Maszynowy").forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { stampFont = id; stampFontMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = { stampFont = id; stampFontMenu = false; previewSvg = null })
                         }
                     }
                 }
-                OutlinedButton(onClick = { stampDistressed = !stampDistressed }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { stampDistressed = !stampDistressed; previewSvg = null }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (stampDistressed) "Efekt tuszu: postarzana odbitka" else "Efekt tuszu: czysta odbitka")
                 }
                 Text("Generator tworzy własny wzór graficzny SVG, nie odtwarza pieczęci urzędowych, państwowych ani notarialnych.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { runCatching {
                     val svg = makeStampSvg(stampOrganization, stampCenter, stampNumber, stampColor, stampShape, stampMotif, stampMotifPosition, stampDistressed, stampFont)
-                    DocumentBrandStore.importBytes(context, "Pieczęcie własne", "Pieczęć graficzna (własna)",
-                        "Pieczęć — ${stampOrganization.take(45)}", svg,
-                        rights = "Własny wzór graficzny użytkownika; nie jest pieczęcią urzędową ani poświadczeniem.")
-                    assets = DocumentBrandStore.list(context).filter { it.kind in certificateAssetKinds }
-                    status = "Zapisano własną pieczęć SVG."
+                    previewSvg = svg.toString(Charsets.UTF_8)
+                    previewTitle = "Pieczęć — ${stampOrganization.take(45)}"
+                    previewFileName = "pieczec-${stampOrganization.trim().lowercase().replace(Regex("[^a-z0-9ąćęłńóśźż]+"), "-").trim('-').take(32).ifBlank { "wlasna" }}.svg"
+                    status = "Grafika wygenerowana. Sprawdź podgląd; zapis wymaga osobnego działania."
                 }.onFailure { status = it.message ?: "Nie udało się wygenerować pieczęci." } },
-                    enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj i zapisz SVG") }
+                    enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
+            }
+        }
+        if (previewPdfBitmap != null && section == "generator") {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Podgląd wygenerowanego certyfikatu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Image(previewPdfBitmap!!.asImageBitmap(), contentDescription = "Podgląd certyfikatu PDF",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp))
+                    Button(onClick = { pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf") },
+                        modifier = Modifier.fillMaxWidth()) { Text("Zapisz certyfikat PDF") }
+                    Text("Plik PDF zostanie zapisany dopiero po wybraniu przycisku. Zapisywana jest wersja widoczna w podglądzie.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (previewSvg != null && section in setOf("signature", "stamp")) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Podgląd wygenerowanej grafiki", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(previewTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val svgData = android.util.Base64.encodeToString(previewSvg!!.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(260.dp),
+                        factory = { viewContext -> WebView(viewContext).apply {
+                            settings.javaScriptEnabled = false
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.domStorageEnabled = false
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        } },
+                        update = { webView ->
+                            webView.loadDataWithBaseURL(null,
+                                "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body style='margin:0;background:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh'><img style='max-width:100%;max-height:100vh;object-fit:contain' src='data:image/svg+xml;base64,$svgData'></body></html>",
+                                "text/html", "UTF-8", null)
+                        }
+                    )
+                    Button(onClick = { previewSavePicker.launch(previewFileName) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Zapisz grafikę")
+                    }
+                    Text("Podgląd nie zapisuje pliku. Zapis następuje dopiero po wybraniu przycisku powyżej.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -553,13 +620,13 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
 }
 
 private fun renderCertificatePdf(
-    context: Context, uri: Uri, profile: CertificateStandardProfile,
+    context: Context, profile: CertificateStandardProfile,
     issuer: String, recipient: String, course: String, scope: String,
     hours: String, issueDate: String, number: String, signatory: String,
     signatureId: String, stampId: String
-) {
+): ByteArray {
     val pdf = PdfDocument()
-    try {
+    return try {
         val width = 842
         val height = 595
         val page = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, 1).create())
@@ -618,8 +685,29 @@ private fun renderCertificatePdf(
         stampId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
             ?.let { drawCertificateImage(canvas, it, Rect(width - 245, 435, width - 95, 555)) }
         pdf.finishPage(page)
-        context.contentResolver.openOutputStream(uri)?.use { pdf.writeTo(it) } ?: error("Nie można zapisać PDF.")
+        ByteArrayOutputStream().use { output ->
+            pdf.writeTo(output)
+            output.toByteArray()
+        }
     } finally { pdf.close() }
+}
+
+private fun renderCertificatePdfPreview(context: Context, pdfBytes: ByteArray): Bitmap {
+    val previewFile = File.createTempFile("certificate-preview-", ".pdf", context.cacheDir)
+    return try {
+        previewFile.writeBytes(pdfBytes)
+        ParcelFileDescriptor.open(previewFile, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                renderer.openPage(0).use { page ->
+                    Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    }
+                }
+            }
+        }
+    } finally {
+        previewFile.delete()
+    }
 }
 
 private fun drawCertificateImage(canvas: android.graphics.Canvas, bitmap: Bitmap, target: Rect) {
