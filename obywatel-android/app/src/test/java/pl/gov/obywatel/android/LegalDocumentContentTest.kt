@@ -151,7 +151,7 @@ class LegalDocumentContentTest {
         val competency = legalText("mandate_competency")
         val statute = legalText("mandate_statute")
         assertTrue(competency.contains("Powołanie osobiste"))
-        assertTrue(competency.contains("mandat ustawowy", ignoreCase = true))
+        assertTrue(competency.contains("mandat ustawowy"))
         assertTrue(competency.contains("KOMPETENCJE WYMAGAJĄCE WYRAŹNEJ PODSTAWY USTAWOWEJ"))
         assertTrue(statute.contains("Projekt statutu"))
         assertTrue(statute.contains("§ 17. Podstawowe reguły finansowania"))
