@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import org.junit.Rule
 import org.junit.Test
 
@@ -47,7 +48,7 @@ class BankAccountsNavigationTest {
             composeRule.onAllNodesWithText("Ustawienia")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Ustawienia").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ustawienia").performScrollToWithClock().performClick()
         advanceAfterInteraction(1_000)
         waitForText("Widoczność dokumentów")
     }
@@ -73,6 +74,17 @@ class BankAccountsNavigationTest {
         }
     }
 
+    /** Scroll actions may animate; let the Compose clock advance only for the finite scroll. */
+    private fun SemanticsNodeInteraction.performScrollToWithClock() {
+        val previousAutoAdvance = composeRule.mainClock.autoAdvance
+        composeRule.mainClock.autoAdvance = true
+        try {
+            performScrollTo()
+        } finally {
+            composeRule.mainClock.autoAdvance = previousAutoAdvance
+        }
+    }
+
     private fun advanceAfterInteraction(durationMillis: Long = 1_000) {
         // Przesuwamy wyłącznie zegar testowy; nie czekamy na globalną bezczynność
         // drzewa Compose, która może nigdy nie wystąpić przy animacjach ciągłych.
@@ -80,12 +92,12 @@ class BankAccountsNavigationTest {
     }
 
     private fun expandVisibilityGroup(title: String) {
-        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        composeRule.onNodeWithText(title).performScrollToWithClock().performClick()
         advanceAfterInteraction()
     }
 
     private fun expandEditorGroup(title: String) {
-        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        composeRule.onNodeWithText(title).performScrollToWithClock().performClick()
         advanceAfterInteraction()
     }
 
@@ -117,18 +129,18 @@ class BankAccountsNavigationTest {
     fun documentWalletOpensBankAccountsInReadOnlyMode() {
         // Włącz widoczność rachunków przez rzeczywisty ekran ustawień.
         openSettingsMenu()
-        composeRule.onNodeWithText("Widoczność dokumentów").performScrollTo().performClick()
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba finansowa")
         composeRule.onNodeWithTag("document-placement-bank_accounts-dashboard")
-            .performScrollTo().performClick()
+            .performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("‹  Powrót do ustawień").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do ustawień").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         // Wróć do pulpitu przez widoczny element nawigacji zamiast polegać
         // na globalnym BackHandler, który zależy od aktywnej podstrony.
         composeRule.onNodeWithText("‹  Powrót do ekranu głównego")
-            .performScrollTo()
+            .performScrollToWithClock()
             .performClick()
         waitForContentDescription("Dokumenty")
 
@@ -136,25 +148,25 @@ class BankAccountsNavigationTest {
         // Karta nawigacyjna „Dokumenty” otwiera pulpit; portfel dokumentów
         // znajduje się pod nagłówkiem „Zarządzaj” na tym pulpicie.
         waitForText("Zarządzaj")
-        composeRule.onNodeWithText("Zarządzaj").performScrollTo().performClick()
+        composeRule.onNodeWithText("Zarządzaj").performScrollToWithClock().performClick()
         waitForText("Konta bankowe")
         // Na pulpicie występuje kilka kart „Konta bankowe” (różne miejsca
         // prezentacji tego samego dokumentu). Wybierz pierwszą kartę w sekcji
         // „Zarządzaj”, zamiast wymagać globalnej unikalności tekstu.
         composeRule.onAllNodesWithText("Konta bankowe", substring = false)
             .get(0)
-            .performScrollTo()
+            .performScrollToWithClock()
             .assertHasClickAction()
             .performClick()
         waitForTag("bank-accounts-screen-title")
         composeRule.onNodeWithTag("bank-accounts-screen-title").assertIsDisplayed()
         composeRule.onNodeWithText("Rejestr posiadanych rachunków bankowych (PLN i waluty obce)")
-            .performScrollTo()
+            .performScrollToWithClock()
             .performClick()
         waitForText("Podgląd wyłącznie do odczytu. Zmiana danych jest dostępna w Więcej → Ustawienia → konkretny dokument.")
         composeRule.onNodeWithText(
             "Podgląd wyłącznie do odczytu. Zmiana danych jest dostępna w Więcej → Ustawienia → konkretny dokument."
-        ).performScrollTo().assertIsDisplayed()
+        ).performScrollToWithClock().assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Dodaj rachunek").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Zapisz dane").fetchSemanticsNodes().isEmpty())
     }
@@ -162,24 +174,24 @@ class BankAccountsNavigationTest {
     @Test
     fun settingsOpenDedicatedBankAccountEditorFromDocumentCatalog() {
         openSettingsMenu()
-        composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollTo().performClick()
+        composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba finansowa")
-        composeRule.onNodeWithText("Konta bankowe").performScrollTo().performClick()
+        composeRule.onNodeWithText("Konta bankowe").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         // Potwierdź, że otwarto bezpośrednio dedykowany formularz rejestru rachunków,
         // a nie katalog dokumentów ani sam podgląd.
-        composeRule.onNodeWithText("Rachunek bankowy 1").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Numer rachunku / IBAN").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Waluta (np. PLN, EUR, USD, CHF)").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Zapisz zmiany").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("Edytuj wygląd graficzny").get(0).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Rachunek bankowy 1").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Numer rachunku / IBAN").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Waluta (np. PLN, EUR, USD, CHF)").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Zapisz zmiany").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Edytuj wygląd graficzny").get(0).performScrollToWithClock().assertIsDisplayed()
     }
 
     @Test
     fun androidBackReturnsFromApplicationAppearanceToSettingsMenu() {
         openSettingsMenu()
-        composeRule.onNodeWithText("Ustawienia aplikacji").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ustawienia aplikacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         composeRule.onNodeWithText("Motyw i kolory").assertIsDisplayed()
 
@@ -187,14 +199,14 @@ class BankAccountsNavigationTest {
         advanceAfterInteraction()
 
         composeRule.onNodeWithText("Wspólny wygląd legitymacji")
-            .performScrollTo()
+            .performScrollToWithClock()
             .assertIsDisplayed()
     }
 
     @Test
     fun documentIconsCanBeSelectedGloballyAndPerDocument() {
         openSettingsMenu()
-        composeRule.onNodeWithText("Widoczność dokumentów").performScrollTo().performClick()
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
 
@@ -203,9 +215,9 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Karta").performClick()
         advanceAfterInteraction()
 
-        composeRule.onNodeWithText("Dowód tożsamości").performScrollTo()
+        composeRule.onNodeWithText("Dowód tożsamości").performScrollToWithClock()
         // Każdy wiersz dokumentu ma własny selektor; drugi odpowiada „Dowód tożsamości”.
-        composeRule.onNodeWithTag("document-icon-selector-identity").performScrollTo().performClick()
+        composeRule.onNodeWithTag("document-icon-selector-identity").performScrollToWithClock().performClick()
         composeRule.onNodeWithText("Paszport").performClick()
         advanceAfterInteraction()
         composeRule.onNodeWithText("Paszport").assertIsDisplayed()
@@ -214,35 +226,35 @@ class BankAccountsNavigationTest {
     @Test
     fun dashboardShowsDocumentsMarkedAsVisibleInBothPlacements() {
         openSettingsMenu()
-        composeRule.onNodeWithText("Widoczność dokumentów").performScrollTo().performClick()
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
-        composeRule.onNodeWithTag("document-placement-passport-dashboard").performScrollTo().performClick()
+        composeRule.onNodeWithTag("document-placement-passport-dashboard").performScrollToWithClock().performClick()
         expandVisibilityGroup("Służba zawodowa")
-        composeRule.onNodeWithTag("document-placement-training-other").performScrollTo().performClick()
+        composeRule.onNodeWithTag("document-placement-training-other").performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("‹  Powrót do ustawień").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do ustawień").performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollToWithClock().performClick()
         waitForContentDescription("Dokumenty")
         // Menu „Więcej” pozostaje wybraną zakładką po zamknięciu ustawień.
         composeRule.onNodeWithContentDescription("Dokumenty").performClick()
         waitForTag("dashboard-document-passport")
 
-        composeRule.onNodeWithTag("dashboard-document-passport").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("dashboard-document-training").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-document-passport").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-document-training").performScrollToWithClock().assertIsDisplayed()
     }
 
     @Test
     fun applicationTileSizeSettingAlsoResizesIdentityDashboardCard() {
         openSettingsMenu()
-        composeRule.onNodeWithText("Ustawienia aplikacji").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ustawienia aplikacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("Małe kafelki").performScrollTo().performClick()
+        composeRule.onNodeWithText("Małe kafelki").performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("Powrót do ustawień").performScrollTo().performClick()
+        composeRule.onNodeWithText("Powrót do ustawień").performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollToWithClock().performClick()
         waitForContentDescription("Dokumenty")
         composeRule.onNodeWithContentDescription("Dokumenty").performClick()
         waitForTag("identity-dashboard-card-small")
@@ -253,7 +265,7 @@ class BankAccountsNavigationTest {
     @Test
     fun sharedCredentialAppearanceExposesIndependentlyEditableGraphicElements() {
         openSettingsMenu()
-        composeRule.onNodeWithText("Wspólny wygląd legitymacji").performScrollTo().performClick()
+        composeRule.onNodeWithText("Wspólny wygląd legitymacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         waitForText("Elementy graficzne legitymacji")
 
@@ -261,34 +273,34 @@ class BankAccountsNavigationTest {
         // Sprawdź, że domyślna flaga i godło są osobnymi pozycjami oraz że dostępne są
         // kontrolki skali, przesunięcia i obrotu, zamiast wiązać test ze starymi suwakami.
         composeRule.onNodeWithText("Elementy graficzne legitymacji")
-            .performScrollTo().assertIsDisplayed()
+            .performScrollToWithClock().assertIsDisplayed()
         listOf("Flaga", "Godło / herb").forEach { label ->
             composeRule.onAllNodesWithText(label, substring = false).get(0)
-                .performScrollTo().assertIsDisplayed()
+                .performScrollToWithClock().assertIsDisplayed()
         }
         listOf("Rozmiar grafiki:", "Przesunięcie poziome:", "Obrót:").forEach { label ->
             composeRule.onAllNodesWithText(label, substring = true).get(0)
-                .performScrollTo().assertIsDisplayed()
+                .performScrollToWithClock().assertIsDisplayed()
         }
     }
 
     @Test
     fun individualCredentialEditorExposesBackgroundSelectors() {
         openSettingsMenu()
-        composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollTo().performClick()
+        composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba zawodowa")
-        composeRule.onNodeWithText("Legitymacja kursanta").performScrollTo().performClick()
+        composeRule.onNodeWithText("Legitymacja kursanta").performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("Przejdź do edycji graficznej").performScrollTo().performClick()
+        composeRule.onNodeWithText("Przejdź do edycji graficznej").performScrollToWithClock().performClick()
         advanceAfterInteraction()
 
-        composeRule.onNodeWithText("Tło legitymacji").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Wybierz tło z katalogu").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Wczytaj własne tło").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Wektorowe tło kafelka dokumentu — wybierz podgląd").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Miniikona kafelka").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Kolor gradientowego tła kafelka — paleta heraldyczna").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Lazur").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Tło legitymacji").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Wybierz tło z katalogu").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Wczytaj własne tło").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Wektorowe tło kafelka dokumentu — wybierz podgląd").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Miniikona kafelka").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Kolor gradientowego tła kafelka — paleta heraldyczna").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Lazur").performScrollToWithClock().assertIsDisplayed()
     }
 }
