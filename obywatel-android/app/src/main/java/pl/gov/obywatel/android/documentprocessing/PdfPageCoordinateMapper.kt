@@ -57,8 +57,8 @@ internal class PdfPageCoordinateMapper(
             else -> error("Nieobsługiwany obrót strony.")
         }
         return PdfPagePoint(
-            x = (displayX / displayWidthPoints).coerceIn(0f, 1f),
-            y = (1f - displayY / displayHeightPoints).coerceIn(0f, 1f)
+            x = displayX / displayWidthPoints,
+            y = 1f - displayY / displayHeightPoints
         )
     }
 
@@ -76,10 +76,10 @@ internal class PdfPageCoordinateMapper(
     fun bounds(corners: List<PdfPagePoint>): DocumentBounds? {
         val quad = quadrilateral(corners) ?: return null
         val points = listOf(quad.p00, quad.p10, quad.p01, quad.p11)
-        val left = points.minOf { it.x }
-        val top = points.minOf { it.y }
-        val right = points.maxOf { it.x }
-        val bottom = points.maxOf { it.y }
+        val left = points.minOf { it.x }.coerceIn(0f, 1f)
+        val top = points.minOf { it.y }.coerceIn(0f, 1f)
+        val right = points.maxOf { it.x }.coerceIn(0f, 1f)
+        val bottom = points.maxOf { it.y }.coerceIn(0f, 1f)
         if (right <= left || bottom <= top) return null
         return DocumentBounds(left, top, right, bottom)
     }
