@@ -2558,6 +2558,8 @@ private fun credentialBumpMapBitmap(
         return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: fallback
     }
     return runCatching {
+        require(SvgSafetyValidator.looksLikeSvg(bytes)) { "Wybrany zasób nie jest poprawnym SVG." }
+        SvgSafetyValidator.validate(bytes)
         val svg = com.caverock.androidsvg.SVG.getFromString(bytes.toString(Charsets.UTF_8))
         val side = 512
         android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
