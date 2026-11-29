@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,8 @@ internal data class ApplicationAppearance(
     val welcomeBackground: String = "file_00000000e0e4820a839fa3184993f41b",
     val loginBackground: String = "file_00000000e0e4820a839fa3184993f41b",
     val headerEmblem: String = "file_00000000532082108d561dcd2385f8f9",
-    val launcherIcon: String = "default"
+    val launcherIcon: String = "default",
+    val documentTileMotionEnabled: Boolean = true
 )
 
 internal val LocalApplicationAppearance = compositionLocalOf { ApplicationAppearance() }
@@ -212,7 +214,8 @@ internal object ApplicationAppearanceStore {
             welcomeBackground = p.getString("welcome_background", "file_00000000e0e4820a839fa3184993f41b").orEmpty(),
             loginBackground = p.getString("login_background", "file_00000000e0e4820a839fa3184993f41b").orEmpty(),
             headerEmblem = p.getString("header_emblem", "file_00000000532082108d561dcd2385f8f9").orEmpty(),
-            launcherIcon = p.getString("launcher_icon", "default").orEmpty()
+            launcherIcon = p.getString("launcher_icon", "default").orEmpty(),
+            documentTileMotionEnabled = p.getBoolean("document_tile_motion_enabled", true)
         )
     }
     fun save(context: Context, value: ApplicationAppearance) {
@@ -223,6 +226,7 @@ internal object ApplicationAppearanceStore {
             .putString("login_background", value.loginBackground)
             .putString("header_emblem", value.headerEmblem)
             .putString("launcher_icon", value.launcherIcon)
+            .putBoolean("document_tile_motion_enabled", value.documentTileMotionEnabled)
             .commit()) { "Nie udało się zapisać ustawień wyglądu aplikacji." }
         applyLauncherIcon(context, value.launcherIcon)
     }
@@ -335,6 +339,29 @@ internal fun ApplicationAppearanceSettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             listOf("large" to "Duże kafelki", "small" to "Małe kafelki", "list" to "Lista").forEach { (key, label) ->
                 AppearanceChoiceRow(label, documentCardStyle == key) { onDocumentCardStyleChange(key) }
+            }
+        }
+        AppearanceSection("Animacja kafelków dokumentów", Icons.Filled.Palette) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Subtelny efekt przestrzenny", fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        "Delikatny cień, reakcja na dotyk i niewielka perspektywa reagująca na obracanie urządzenia. Ustawienie działa na ekranie głównym i można je wyłączyć w dowolnym momencie.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(
+                    checked = appearance.documentTileMotionEnabled,
+                    onCheckedChange = { enabled ->
+                        onChange(appearance.copy(documentTileMotionEnabled = enabled))
+                    }
+                )
             }
         }
         AppearanceSection("Godło ekranu początkowego", Icons.Filled.ImageIcon) {
