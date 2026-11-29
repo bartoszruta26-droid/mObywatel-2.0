@@ -3451,7 +3451,8 @@ private fun DashboardDocumentGrid(
                                             persistStacks()
                                         } else if (dragStartIndex >= 0) {
                                             val from = visibleDocuments.indexOfFirst { it.first == id }
-                                            val to = (dragStartIndex + (dragOffsetY / (116.dp.toPx() + 8.dp.toPx())).roundToInt() * columns +
+                                            val tileHeightPx = (when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }).toPx()
+                                            val to = (dragStartIndex + (dragOffsetY / (tileHeightPx + 8.dp.toPx())).roundToInt() * columns +
                                                 (dragOffsetX / (size.width + 8.dp.toPx())).roundToInt()).coerceIn(0, visibleDocuments.lastIndex)
                                             if (from >= 0 && to != from) {
                                                 val movingIds = stacks[id].orEmpty().ifEmpty { listOf(id) }.toSet()
@@ -3582,16 +3583,9 @@ private fun DashboardDocumentGrid(
                     if (ids.size >= 2) {
                         stacks.remove(ids.first())
                         ids.drop(1).forEach { stacks.remove(it) }
-                        ids.forEachIndexed { index, memberId ->
-                            val item = orderedDocuments.firstOrNull { it.first == memberId }
-                            if (item != null) {
-                                val oldIndex = orderedDocuments.indexOfFirst { it.first == memberId }
-                                if (oldIndex >= 0) orderedDocuments.removeAt(oldIndex)
-                                orderedDocuments.add((dragStartIndex.takeIf { it >= 0 } ?: orderedDocuments.size).coerceIn(0, orderedDocuments.size), item)
-                            }
-                        }
+                        // Elementy pozostają na swoich pozycjach w uporządkowanej liście;
+                        // usunięcie relacji stosu ponownie pokazuje je jako osobne kafelki.
                         persistStacks()
-                        persistOrder()
                     }
                     openedStackId = null
                 }) { Text("Rozdziel stos") }
