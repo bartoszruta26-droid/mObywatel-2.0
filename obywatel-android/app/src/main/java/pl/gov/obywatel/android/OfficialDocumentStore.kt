@@ -67,7 +67,7 @@ internal object OfficialDocumentStore {
                 if (current.isNotEmpty()) merged[type.id] = current
             }
         }
-        if (changed) save(context, merged)
+        if (changed) runCatching { save(context, merged) }.getOrElse { return merged }
         return merged
     }
     fun addAttachment(context:Context, uri:Uri, docId:String):String {
