@@ -2,27 +2,13 @@
 // SPDX-License-Identifier: CC0-1.0
 package pl.gov.obywatel.android
 
-import java.io.File
-import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NonParliamentaryMandateInterpretationTest {
-    private val legalTexts: JSONObject by lazy {
-        val candidates = listOf(
-            File("src/main/assets/content/legal_reference_texts.json"),
-            File("obywatel-android/app/src/main/assets/content/legal_reference_texts.json")
-        )
-        val source = candidates.firstOrNull { it.isFile }?.readText(Charsets.UTF_8)
-            ?: error("Nie znaleziono legal_reference_texts.json")
-        JSONObject(source).getJSONObject("texts")
-    }
-
-    private fun legalText(key: String): String = legalTexts.getString(key)
-
     @Test
     fun interpretationExplainsTheFullOrderOfAppointmentAndService() {
-        val text = legalText("non_parliamentary_mandate")
+        val text = NON_PARLIAMENTARY_MANDATE_INTERPRETATION
         assertTrue(text.length > 12_000)
         assertTrue(text.contains("Powołanie do służby Narodowi"))
         assertTrue(text.contains("PUBLICZNE ŚLUBOWANIE"))
@@ -36,7 +22,7 @@ class NonParliamentaryMandateInterpretationTest {
 
     @Test
     fun publicAuthorityAndPfcInterpretationCoversAppointmentGoalAndFunding() {
-        val text = legalText("public_authority_pfc")
+        val text = PUBLIC_AUTHORITY_PFC_INTERPRETATION
         assertTrue(text.length > 12_000)
         assertTrue(text.contains("piastuna organu"))
         assertTrue(text.contains("art. 9 pkt 1"))
@@ -50,7 +36,7 @@ class NonParliamentaryMandateInterpretationTest {
 
     @Test
     fun interpretationHasOfficialLegalSourceReferences() {
-        val text = legalText("non_parliamentary_mandate")
+        val text = NON_PARLIAMENTARY_MANDATE_INTERPRETATION
         assertTrue(text.contains("https://www.sejm.gov.pl/prawo/konst/polski/1.htm"))
         assertTrue(text.contains("https://www.prezydent.pl/prawo/konstytucja-rp/rozdzial-iv-sejm-i-senat"))
         assertTrue(text.contains("D20261282.pdf"))
