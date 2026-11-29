@@ -286,7 +286,7 @@ Treść przepisów należy odczytywać w aktualnym brzmieniu, łącznie z właś
 """
 
 
-internal const val CLERGY_OFFICE_INTERPRETATION = """
+internal val CLERGY_OFFICE_INTERPRETATION = """
 DUCHOWNY, SZAFARZ I POSŁUGA KOŚCIELNA
 
 CHARAKTER POSŁUGI
@@ -314,7 +314,7 @@ Wolność sumienia i religii oraz autonomia i niezależność związków wyznani
 Dane o przekonaniach religijnych są szczególną kategorią danych osobowych. Ich podawanie powinno być dobrowolne, ograniczone do celu i odpowiednio chronione.
 """.trimIndent()
 
-internal const val PFC_LEGAL_FRAMEWORK_TEXT = """
+internal val PFC_LEGAL_FRAMEWORK_TEXT = """
 PODSTAWY PRAWNE DOTACJI I ROZLICZANIA CELU PFC
 
 CHARAKTER REGULAMINU PROJEKTOWEGO
