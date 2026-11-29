@@ -3,6 +3,8 @@
 package pl.gov.obywatel.android
 
 import android.content.Context
+import android.app.ActivityManager
+import android.os.Build
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -1950,6 +1952,24 @@ internal fun UnifiedCredentialCard(
     val bumpMapBitmap = remember(settings.bumpMapAssetId, background, assetRevision) {
         credentialBumpMapBitmap(context, settings.bumpMapAssetId, background)
     }
+    val photoOpticalBitmap = remember(settings.photoBumpMapAssetId, photo, assetRevision) {
+        credentialBumpMapBitmap(context, settings.photoBumpMapAssetId, photo)
+    }
+    val crestOpticalBitmap = remember(settings.crestBumpMapAssetId, assetRevision, documentKey) {
+        credentialBumpMapBitmap(context, settings.crestBumpMapAssetId, null)
+    }
+    val logoOpticalBitmap = remember(settings.logoBumpMapAssetId, assetRevision, documentKey) {
+        credentialBumpMapBitmap(context, settings.logoBumpMapAssetId, null)
+    }
+    val watermarkOpticalBitmap = remember(settings.watermarkBumpMapAssetId, assetRevision, documentKey) {
+        credentialBumpMapBitmap(context, settings.watermarkBumpMapAssetId, null)
+    }
+    val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, assetRevision, documentKey) {
+        credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, null)
+    }
+    val opticalGrid = remember(context, settings.opticalQuality) {
+        credentialOpticalGrid(context, settings.opticalQuality)
+    }
     val logo = remember(settings.logoAssetId, documentKey, assetRevision, title) {
         settings.logoAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
             ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Logo")
@@ -2088,6 +2108,9 @@ internal fun UnifiedCredentialCard(
                             strength = settings.bumpMapStrength,
                             pitch = sensorPitch,
                             roll = sensorRoll,
+                            profile = settings.opticalProfileId,
+                            columns = opticalGrid.first,
+                            rows = opticalGrid.second,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -2656,6 +2679,21 @@ private fun CredentialWatermarkLayer(
     }
 }
 
+private fun credentialOpticalGrid(context: Context, preference: String): Pair<Int, Int> {
+    if (preference == "performance") return 24 to 36
+    if (preference == "balanced") return 48 to 72
+    if (preference == "quality") return 72 to 108
+    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val lowRam = activityManager?.isLowRamDevice == true
+    val refreshRate = if (Build.VERSION.SDK_INT >= 30) {
+        context.display?.refreshRate ?: 60f
+    } else {
+        @Suppress("DEPRECATION")
+        (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay?.refreshRate ?: 60f
+    }
+    return if (lowRam || refreshRate < 55f) 24 to 36 else 48 to 72
+}
+
 private fun credentialBumpMapBitmap(
     context: Context,
     assetId: String,
@@ -2755,12 +2793,12 @@ private fun CredentialBumpMapLayer(
     strength: Float = 1f,
     pitch: Float,
     roll: Float,
+    profile: String = "balanced",
+    columns: Int = 48,
+    rows: Int = 72,
     modifier: Modifier = Modifier
 ) {
-    // Niskorozdzielcza mapa normalnych powstaje raz dla danego obrazu tła.
-    // Pochodne jasności (Sobel) opisują lokalne wypukłości i zagłębienia.
-    val columns = 24
-    val rows = 32
+    // Mapa normalnych o adaptacyjnej rozdzielczości; powstaje tylko po zmianie zasobu lub siły reliefu.
     val normalMap = remember(bitmap, strength) {
         val result = FloatArray(columns * rows * 2)
         fun luminance(x: Int, y: Int): Float {
@@ -2825,10 +2863,31 @@ private fun CredentialBumpMapLayer(
                 val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f)
                 // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
                 val specular = (diffuse * diffuse * diffuse * diffuse * diffuse).coerceIn(0f, 1f)
-                val alpha = (diffuse * 0.035f + specular * 0.20f).coerceIn(0f, 0.19f)
-                if (alpha > 0.012f) {
+                // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
+                val viewDot = ((1f - kotlin.math.abs(pitch) / 42f * 0.34f - kotlin.math.abs(roll) / 42f * 0.34f)
+                    .coerceIn(0.18f, 1f))
+                val fresnel = kotlin.math.pow((1f - viewDot).coerceIn(0f, 1f), 5f)
+                val diffractionPhase = (nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f)
+                val interference = (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
+                val profileGain = when (profile) {
+                    "matte" -> 0.45f
+                    "glossy" -> 1.30f
+                    "holographic" -> 1.55f
+                    else -> 1f
+                }
+                val alpha = ((diffuse * 0.025f + specular * 0.12f + fresnel * 0.17f) * profileGain)
+                    .coerceIn(0f, 0.28f)
+                if (alpha > 0.008f) {
+                    val spectral = if (profile == "holographic") {
+                        when ((x + y + (interference * 4f).toInt()) % 4) {
+                            0 -> Color(0xFF8DE8FF)
+                            1 -> Color(0xFFD7B8FF)
+                            2 -> Color(0xFFFFD7A8)
+                            else -> Color(0xFFB8FFD9)
+                        }
+                    } else Color(0xFFDAF4FF)
                     drawRect(
-                        color = Color(0xFFDAF4FF).copy(alpha = alpha),
+                        color = spectral.copy(alpha = (alpha * (0.72f + interference * 0.28f)).coerceIn(0f, 0.30f)),
                         topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
                         size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
                     )
