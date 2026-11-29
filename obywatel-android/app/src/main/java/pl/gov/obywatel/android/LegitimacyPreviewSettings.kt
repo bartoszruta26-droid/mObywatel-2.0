@@ -1552,8 +1552,9 @@ internal fun LegitimacyHeraldry(
         defaultCredentialGraphicElements(settings)
     }
     val imageFilter = remember(settings.imageFilter) { credentialImageColorFilter(settings.imageFilter) }
+    val geometryFactor = if (vertical) 1f else 0.55f
     val heraldryHeight = elements.filter { it.visible }.maxOfOrNull { element ->
-        element.y + 46f * element.scale + if (element.caption.isBlank()) 0f else 22f * element.captionScale
+        (element.y + 46f * element.scale + if (element.caption.isBlank()) 0f else 22f * element.captionScale) * geometryFactor
     }?.coerceIn(132f, 380f) ?: 132f
     Box(Modifier.fillMaxWidth().height(if (vertical) heraldryHeight.dp else heraldryHeight.coerceAtMost(220f).dp)) {
         elements.forEachIndexed { index, element ->
@@ -1563,32 +1564,32 @@ internal fun LegitimacyHeraldry(
                     element.assetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) } ?: fallback
                 }
                 Row(
-                    modifier = Modifier.offset(x = element.x.dp, y = element.y.dp).graphicsLayer { rotationZ = element.rotation },
+                    modifier = Modifier.offset(x = (element.x * geometryFactor).dp, y = (element.y * geometryFactor).dp).graphicsLayer { rotationZ = element.rotation },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     if (element.captionPosition == "Po lewej" && element.caption.isNotBlank()) {
-                        Text(element.caption, fontSize = (10f * element.captionScale).sp,
-                            lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
+                        Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
+                            lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
                             textAlign = credentialCaptionTextAlign(element.captionAlignment),
                             color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                     }
                     if (element.captionPosition == "Nad grafiką" || element.captionPosition == "Pod grafiką") {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (element.captionPosition == "Nad grafiką" && element.caption.isNotBlank()) {
-                                Text(element.caption, fontSize = (10f * element.captionScale).sp,
-                                    lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
+                                Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
+                                    lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                             }
                             if (bitmap != null) Image(bitmap.asImageBitmap(),
                                 contentDescription = "Element graficzny legitymacji ${index + 1}",
-                                modifier = Modifier.size((46f * element.scale).dp), contentScale = ContentScale.Fit,
+                                modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
                                 colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
                                     ?: if (element.id == "graphic-2") imageFilter else null)
                             if (element.captionPosition == "Pod grafiką" && element.caption.isNotBlank()) {
-                                Text(element.caption, fontSize = (10f * element.captionScale).sp,
-                                    lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
+                                Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
+                                    lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                             }
@@ -1596,12 +1597,12 @@ internal fun LegitimacyHeraldry(
                     } else {
                         if (bitmap != null) Image(bitmap.asImageBitmap(),
                             contentDescription = "Element graficzny legitymacji ${index + 1}",
-                            modifier = Modifier.size((46f * element.scale).dp), contentScale = ContentScale.Fit,
+                            modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
                             colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
                                 ?: if (element.id == "graphic-2") imageFilter else null)
                         if (element.captionPosition != "Po lewej" && element.caption.isNotBlank()) {
-                            Text(element.caption, fontSize = (10f * element.captionScale).sp,
-                                lineHeight = (12f * element.captionScale).sp, fontWeight = FontWeight.SemiBold,
+                            Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
+                                lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
                                 textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                 color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                         }
@@ -1824,7 +1825,8 @@ internal fun UnifiedCredentialCard(
             val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.57f else 0.27f)
             val fieldLabelSize = (cardWidth.value * 0.032f).coerceIn(9f, 13f).sp
             val fieldValueSize = (cardWidth.value * 0.044f).coerceIn(12f, 17f).sp
-            val leftColumnWidth = photoWidth + (cardWidth * 0.045f)
+            val leftColumnWidth = if (horizontal) photoWidth + (cardWidth * 0.045f)
+                else maxOf(photoWidth + (cardWidth * 0.045f), 190.dp)
             Box(Modifier.fillMaxSize()) {
                 // Awers: jasne, zabezpieczone tło i dwie wyraźne kolumny.
                 Box(
