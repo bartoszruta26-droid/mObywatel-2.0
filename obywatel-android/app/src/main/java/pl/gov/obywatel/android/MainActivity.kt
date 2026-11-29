@@ -1248,12 +1248,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showTorClientSettings -> { showTorClientSettings = false; showSettingsMenu = true }
             showStudiaOnlineBulkDownload -> { showStudiaOnlineBulkDownload = false; selectedTab = 4 }
             showApplicationAppearanceSettings -> { showApplicationAppearanceSettings = false; showSettingsMenu = true }
-            showIdentityDesigner -> { showIdentityDesigner = false }
+            showIdentityDesigner -> { showIdentityDesigner = false; showSettingsMenu = true }
             showPublicServicesBrowser -> { showPublicServicesBrowser = false }
-            showImportedDocuments -> showImportedDocuments = false
+            showImportedDocuments -> { showImportedDocuments = false; showSettingsMenu = true }
             showReceipts -> showReceipts = false
             activeDonationLedgerId != null -> { activeDonationLedgerId = null; showPaymentLedger = true }
-            showPaymentLedger -> showPaymentLedger = false
+            showPaymentLedger -> { showPaymentLedger = false; showSettingsMenu = true }
             showBankAccounts -> showBankAccounts = false
             showDocumentsEditor -> { showDocumentsEditor = false; showSettingsMenu = true }
             showRegistryEditor -> { showRegistryEditor = false; showSettingsMenu = true }
@@ -1266,7 +1266,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             selectedDocumentId != null -> selectedDocumentId = null
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
-            showCertificates -> showCertificates = false
+            showCertificates -> { showCertificates = false; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1382,9 +1382,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         },
                         onBack = { showApplicationAppearanceSettings = false; showSettingsMenu = true }
                     )
-                    showIdentityDesigner -> IdentityDocumentsScreen(onBack = { showIdentityDesigner = false })
+                    showIdentityDesigner -> IdentityDocumentsScreen(onBack = { showIdentityDesigner = false; showSettingsMenu = true })
                     showPublicServicesBrowser -> PublicServicesScreen(onBack = { showPublicServicesBrowser = false })
-                    showImportedDocuments -> DocumentsScreen(onBack = { showImportedDocuments = false }, readOnly = true)
+                    showImportedDocuments -> DocumentsScreen(onBack = { showImportedDocuments = false; showSettingsMenu = true }, readOnly = true)
                     showReceipts -> ReceiptDocumentsScreen(onBack = { showReceipts = false })
                     activeDonationLedgerId != null -> DonationLedgerScreen(
                         documentId = activeDonationLedgerId!!,
@@ -1392,7 +1392,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onBack = { activeDonationLedgerId = null; showPaymentLedger = true }
                     )
                     showPaymentLedger -> PaymentLedgerScreen(
-                        onBack = { showPaymentLedger = false },
+                        onBack = { showPaymentLedger = false; showSettingsMenu = true },
                         onOpenDonationLedger = { id ->
                             activeDonationLedgerId = id
                             showPaymentLedger = false
@@ -1532,6 +1532,10 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onManageTorClients = { showSettingsMenu = false; showTorClientSettings = true },
                         onManageCredentialAppearance = { showSettingsMenu = false; showCredentialAppearanceEditor = true },
                         onManageDocumentEditing = { showSettingsMenu = false; showDocumentEditorCatalog = true },
+                        onOpenCertificates = { showSettingsMenu = false; showCertificates = true },
+                        onOpenIdentityDesigner = { showSettingsMenu = false; showIdentityDesigner = true },
+                        onOpenImportedDocuments = { showSettingsMenu = false; showImportedDocuments = true },
+                        onOpenPaymentLedger = { showSettingsMenu = false; showPaymentLedger = true },
                         onManageDocumentVisibility = { openDocumentVisibilityCatalog() },
                         onManageDocumentBrandAssets = { showSettingsMenu = false; showDocumentBrandAssets = true },
                         onEditDocumentBranding = { target -> showSettingsMenu = false; documentBrandTarget = target },
@@ -1659,7 +1663,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             )
                         }
                     }
-                    showCertificates -> CertificateStudioScreen(onBack = { showCertificates = false }, onOpenDigitalCertificates = { settingsDocumentEditor = "signed_pdf" })
+                    showCertificates -> CertificateStudioScreen(onBack = { showCertificates = false; showSettingsMenu = true }, onOpenDigitalCertificates = { settingsDocumentEditor = "signed_pdf" })
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
@@ -1785,12 +1789,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     selectedTab == 4 -> MoreMenuScreen(
                         onOpenSettings = { showSettingsMenu = true },
                         onOpenStudiaOnlineArchive = { showStudiaOnlineBulkDownload = true },
-                        onOpenCertificates = { showCertificates = true },
                         onOpenHelp = { activeService = "Pomoc i informacje" },
                         onOpenHistory = { activeService = "Historia działań" },
-                        onOpenIdentityDesigner = { showIdentityDesigner = true },
-                        onOpenImportedDocuments = { showImportedDocuments = true },
-                        onOpenPaymentLedger = { showPaymentLedger = true },
                         onOpenLegalInformation = { activeService = "Informacje prawne" }
                     )
                     else -> {
@@ -2182,12 +2182,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
 @Composable
 private fun MoreMenuScreen(
     onOpenSettings: () -> Unit,
-    onOpenCertificates: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenIdentityDesigner: () -> Unit,
-    onOpenImportedDocuments: () -> Unit,
-    onOpenPaymentLedger: () -> Unit,
     onOpenLegalInformation: () -> Unit,
     onOpenStudiaOnlineArchive: () -> Unit
 ) {
@@ -2199,11 +2195,7 @@ private fun MoreMenuScreen(
         Text("Więcej", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Informacje, bezpieczeństwo i ustawienia", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Historia działań", "Lista czynności w aplikacji", Icons.Filled.CalendarMonth, onOpenHistory)
-        ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
         ProfileActionCard("Powiadomienia", "Ustawienia powiadomień", Icons.Filled.NotificationsNone, onOpenHelp)
-        ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.Description, onOpenIdentityDesigner)
-        ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.Description, onOpenImportedDocuments)
-        ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
         ProfileActionCard(
             "Archiwum materiałów – pobierz moje pliki",
             "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
@@ -2834,6 +2826,10 @@ private fun SettingsMenuScreen(
     onManageTorClients: () -> Unit,
     onManageCredentialAppearance: () -> Unit,
     onManageDocumentEditing: () -> Unit,
+    onOpenCertificates: () -> Unit,
+    onOpenIdentityDesigner: () -> Unit,
+    onOpenImportedDocuments: () -> Unit,
+    onOpenPaymentLedger: () -> Unit,
     onDocumentPlacementsChange: (Map<String, String>) -> Unit,
     onBack: () -> Unit,
     onManageDocumentVisibility: () -> Unit,
@@ -2894,6 +2890,11 @@ private fun SettingsMenuScreen(
             Icons.Filled.Badge,
             onManageCredentialAppearance
         )
+        Text("Narzędzia i dokumenty", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
+        ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.Description, onOpenIdentityDesigner)
+        ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.Description, onOpenImportedDocuments)
+        ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
         ProfileActionCard(
             "Widoczność dokumentów",
             "Wybierz: Dokumenty, Inne dokumenty albo Ukryj",
