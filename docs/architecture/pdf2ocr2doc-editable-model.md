@@ -22,10 +22,14 @@ Geometria tekstu jest normalizowana do zakresu 0..1 względem strony. Pozwala to
 
 `PdfNativeLayerExtractor` korzysta z PDFBox-Android 2.0.27.0:
 - wyodrębnia fragmenty tekstu z warstwy PDF wraz z przybliżonymi granicami i kolejnością;
-- odczytuje bezpośrednie obrazy XObject z zasobów strony i dekoduje je do PNG bez strat pikseli;
-- dla stron bez warstwy tekstowej wykorzystuje wyniki OCR, jeśli zostały wcześniej przygotowane w panelu.
+- przetwarza strumień zawartości strony przez `PDFStreamEngine` i przechwytuje wywołania operatora `Do`;
+- odczytuje obrazy `PDImageXObject` w miejscu ich użycia, a nie tylko z listy zasobów strony;
+- wyznacza prostokąt obrazu z aktywnej macierzy transformacji CTM, przekształcając cztery narożniki jednostkowego pola obrazu i normalizując je do geometrii strony;
+- przechodzi przez Form XObject standardowym procesorem PDFBox, dzięki czemu uwzględnia obrazy zagnieżdżone w formularzach;
+- uwzględnia obrót strony 90°/180°/270° przy określaniu wymiarów strony w modelu;
+- dekoduje zasoby do PNG bezstratnego na poziomie pikseli; dla stron bez warstwy tekstowej wykorzystuje wyniki OCR przygotowane w dalszym etapie.
 
-Ograniczenie obecnego etapu: pozycja obrazu nie jest jeszcze wyznaczana z macierzy transformacji operatora PDF. Obrazy są zachowane w pełnej rozdzielczości zasobu, lecz ich rozmieszczenie wymaga ręcznej kolejności lub dalszej analizy strumienia graficznego. Obecna ekstrakcja zasobów obejmuje bezpośrednie XObject strony; rekurencyjne zasoby Form XObject i obrazy inline wymagają rozszerzenia.
+Zakres nadal nie jest pełną rekonstrukcją PDF: obrazy inline (`BI`/`ID`/`EI`), osobne maski obrazu, clipping paths, blend modes i pełna semantyka przezroczystości nie są odtwarzane. Prostokąt wyznaczony z CTM jest obwiednią osiową, więc obrót lub pochylenie grafiki nie jest zachowywane jako transformacja obiektu w DOCX. Należy też zweryfikować położenie na korpusie plików z nietypowym CropBox, obrotem i zagnieżdżonymi formularzami.
 
 ### Rozpoznawanie tabel
 
@@ -77,8 +81,9 @@ CI otwiera wygenerowany dokument w LibreOffice Writer w trybie bezinterfejsowym 
 
 ## Dalsze wymagane prace
 
-1. Analiza `Do`, `cm`, `q`, `Q` i operatorów obrazów w strumieniach PDF, aby uzyskać pozycję, obrót, skalę i kolejność grafik.
-2. Rekurencyjne przejście po Form XObject oraz obsługa obrazów inline, masek i przezroczystości.
+1. Testy integracyjne ekstrakcji na plikach PDF z przesuniętymi, skalowanymi, obróconymi i zagnieżdżonymi obrazami oraz nietypowym CropBox i obrotem strony.
+2. Zachowanie pełnej transformacji obrazu w DOCX (obrót/pochylenie), a nie tylko osiowej obwiedni CTM.
+3. Obsługa obrazów inline, masek, clipping paths i przezroczystości.
 3. Pełne wykrywanie tabel z obramowań i siatek, komórek scalonych, nagłówków wielopoziomowych i tabel bez obramowań.
 4. Normalizacja stylów, list, nagłówków, stopek, przypisów i numeracji stron.
 5. Benchmark polskiego OCR CER/WER oraz korpus dokumentów testowych.
