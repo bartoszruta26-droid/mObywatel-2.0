@@ -489,7 +489,7 @@ private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphi
         CredentialGraphicElement(e.optString("id", "graphic-" + (i + 1)), e.optString("assetId"), e.optString("caption"),
             e.optDouble("x", 0.0).toFloat().coerceIn(-180f, 360f),
             e.optDouble("y", 0.0).toFloat().coerceIn(-180f, 240f),
-            e.optDouble("scale", 1.0).toFloat().coerceIn(0.25f, 3f),
+            e.optDouble("scale", 1.0).toFloat().coerceIn(0.25f, 6f),
             e.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
             e.optDouble("captionScale", 1.0).toFloat().coerceIn(0.5f, 4f),
             e.optString("captionPosition", "Po prawej"), e.optBoolean("visible", true),
@@ -1189,7 +1189,11 @@ internal fun LegitimacyPreviewSettingsPanel(
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Element ${index + 1}", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                            Text(when (element.id) {
+                                "graphic-1" -> "Flaga"
+                                "graphic-2" -> "Godło / herb"
+                                else -> "Element ${index + 1}"
+                            }, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = {
                                 if (index > 0) update(settings.copy(graphicElements = editableGraphics.toMutableList().apply {
                                     add(index - 1, removeAt(index))
@@ -1577,7 +1581,7 @@ internal fun LegitimacyHeraldry(
                     if (element.captionPosition == "Nad grafiką" || element.captionPosition == "Pod grafiką") {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (element.captionPosition == "Nad grafiką" && element.caption.isNotBlank()) {
-                                Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
+                                Text(element.caption, modifier = Modifier.fillMaxWidth(), fontSize = (10f * element.captionScale * geometryFactor).sp,
                                     lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
@@ -1588,7 +1592,7 @@ internal fun LegitimacyHeraldry(
                                 colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
                                     ?: if (element.id == "graphic-2") imageFilter else null)
                             if (element.captionPosition == "Pod grafiką" && element.caption.isNotBlank()) {
-                                Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
+                                Text(element.caption, modifier = Modifier.fillMaxWidth(), fontSize = (10f * element.captionScale * geometryFactor).sp,
                                     lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
