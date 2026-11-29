@@ -62,13 +62,24 @@ internal class PdfPageCoordinateMapper(
         )
     }
 
-    fun bounds(corners: List<PdfPagePoint>): DocumentBounds? {
-        if (corners.size < 4) return null
+    fun quadrilateral(corners: List<PdfPagePoint>): DocumentQuadrilateral? {
+        if (corners.size != 4) return null
         val mapped = corners.map(::map)
-        val left = mapped.minOf { it.x }
-        val top = mapped.minOf { it.y }
-        val right = mapped.maxOf { it.x }
-        val bottom = mapped.maxOf { it.y }
+        return DocumentQuadrilateral(
+            topLeft = PdfNormalizedPoint(mapped[0].x, mapped[0].y),
+            topRight = PdfNormalizedPoint(mapped[1].x, mapped[1].y),
+            bottomRight = PdfNormalizedPoint(mapped[3].x, mapped[3].y),
+            bottomLeft = PdfNormalizedPoint(mapped[2].x, mapped[2].y)
+        )
+    }
+
+    fun bounds(corners: List<PdfPagePoint>): DocumentBounds? {
+        val quad = quadrilateral(corners) ?: return null
+        val points = listOf(quad.topLeft, quad.topRight, quad.bottomRight, quad.bottomLeft)
+        val left = points.minOf { it.x }
+        val top = points.minOf { it.y }
+        val right = points.maxOf { it.x }
+        val bottom = points.maxOf { it.y }
         if (right <= left || bottom <= top) return null
         return DocumentBounds(left, top, right, bottom)
     }
