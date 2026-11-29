@@ -14,7 +14,7 @@ import java.io.File
 internal object OfficialDocumentContentRepository {
     private const val ASSET_PATH = "content/official_document_content.json"
     private const val FILE_NAME = "official_document_content.json"
-    private const val SCHEMA_VERSION = 1
+    private const val SCHEMA_VERSION = 2
     @Volatile private var cached: JSONObject? = null
 
     private fun contentFile(context: Context): File =
@@ -24,16 +24,32 @@ internal object OfficialDocumentContentRepository {
     private fun readRoot(context: Context): JSONObject {
         cached?.let { return it }
         val target = contentFile(context)
-        if (!target.exists()) {
+        val needsInstall = !target.exists() || runCatching {
+            JSONObject(target.readText(Charsets.UTF_8)).optInt("schemaVersion") != SCHEMA_VERSION
+        }.getOrDefault(true)
+        if (needsInstall) {
             val temp = File(target.parentFile, "$FILE_NAME.tmp")
             context.assets.open(ASSET_PATH).use { input -> temp.outputStream().use(input::copyTo) }
-            check(temp.renameTo(target)) { "Nie można zainstalować katalogu treści dokumentów." }
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
         }
         val root = JSONObject(target.readText(Charsets.UTF_8))
         require(root.optInt("schemaVersion") == SCHEMA_VERSION) { "Nieobsługiwana wersja katalogu treści dokumentów." }
         cached = root
         return root
     }
+
+    fun title(context: Context, documentId: String, fallback: String): String = runCatching {
+        readRoot(context).getJSONObject("documents").optJSONObject(documentId)?.optString("title")?.takeIf { it.isNotBlank() } ?: fallback
+    }.getOrDefault(fallback)
+
+    fun fields(context: Context, documentId: String, fallback: List<String>): List<String> = runCatching {
+        val array = readRoot(context).getJSONObject("documents").optJSONObject(documentId)?.optJSONArray("fields")
+            ?: return fallback
+        (0 until array.length()).map { array.getString(it) }.ifEmpty { fallback }
+    }.getOrDefault(fallback)
 
     fun defaults(context: Context, documentId: String): Map<String, String> = runCatching {
         val fields = readRoot(context).getJSONObject("documents")
