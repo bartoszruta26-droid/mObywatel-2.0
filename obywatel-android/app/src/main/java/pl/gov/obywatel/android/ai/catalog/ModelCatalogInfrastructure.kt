@@ -212,7 +212,15 @@ class ResumableModelDownloader(
             val append = status == HttpURLConnection.HTTP_PARTIAL && offset > 0
             if (append) {
                 val range = active.getHeaderField("Content-Range").orEmpty()
-                require(range.startsWith("bytes $offset-")) { "Serwer zwrócił niezgodny zakres wznowienia." }
+                val match = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(range)
+                    ?: throw ModelManifestException("Serwer zwrócił nieprawidłowy zakres wznowienia.")
+                val rangeStart = match.groupValues[1].toLong()
+                val rangeEnd = match.groupValues[2].toLong()
+                val rangeTotal = match.groupValues[3].toLong()
+                require(rangeStart == offset && rangeEnd >= rangeStart &&
+                    rangeTotal == model.artifactSizeBytes && rangeEnd < rangeTotal) {
+                    "Serwer zwrócił zakres niezgodny z manifestem."
+                }
             } else {
                 offset = 0L
                 partial.delete()
@@ -221,6 +229,18 @@ class ResumableModelDownloader(
             val lastModified = active.getHeaderField("Last-Modified").orEmpty()
             require(etag.isNotBlank() || lastModified.isNotBlank()) {
                 "Serwer nie udostępnia walidatora wymaganego do bezpiecznego wznowienia."
+            }
+            if (append) {
+                val previousEtag = saved?.optString("etag").orEmpty()
+                val previousLastModified = saved?.optString("lastModified").orEmpty()
+                val validatorUnchanged = if (previousEtag.isNotBlank()) {
+                    etag == previousEtag
+                } else {
+                    previousLastModified.isNotBlank() && lastModified == previousLastModified
+                }
+                require(validatorUnchanged) {
+                    "Wersja artefaktu na serwerze zmieniła się podczas pobierania; wznowienie odrzucono."
+                }
             }
             metadata.writeText(JSONObject().put("source", model.sourceUri)
                 .put("etag", etag).put("lastModified", lastModified).toString())
