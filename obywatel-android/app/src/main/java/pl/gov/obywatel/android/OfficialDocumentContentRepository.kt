@@ -76,7 +76,7 @@ internal object OfficialDocumentContentRepository {
         legalTextsCached?.let { return it }
         val file = File(File(context.filesDir, "official-content").apply { mkdirs() }, "legal_reference_texts.json")
         val stale = !file.exists() || runCatching {
-            JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 1
+            JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 2
         }.getOrDefault(true)
         if (stale) {
             val temp = File(file.parentFile, "legal_reference_texts.json.tmp")
