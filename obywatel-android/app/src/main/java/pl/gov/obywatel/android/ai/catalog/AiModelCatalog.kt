@@ -48,6 +48,10 @@ interface AiModelCatalog {
 class ManifestBackedAiModelCatalog(manifest: AiModelManifest) : AiModelCatalog {
     private val entries = manifest.models.associateBy { it.id to it.version }
 
+    init {
+        require(entries.size == manifest.models.size) { "Manifest zawiera powtórzone identyfikatory modeli." }
+    }
+
     override fun list(task: AiModelTask?, language: String?): List<AiModelDescriptor> =
         entries.values
             .asSequence()
@@ -311,8 +315,16 @@ class FileModelArtifactStore(private val rootDirectory: File) {
             throw IllegalStateException("Nie można utworzyć katalogu modeli.")
         }
         val root = rootDirectory.canonicalFile
-        val modelDirectory = File(root, model.id).canonicalFile
-        val versionDirectory = File(modelDirectory, model.version).canonicalFile
+        val unresolvedModelDirectory = File(root, model.id)
+        require(!java.nio.file.Files.isSymbolicLink(unresolvedModelDirectory.toPath())) {
+            "Katalog modelu nie może być dowiązaniem symbolicznym."
+        }
+        val modelDirectory = unresolvedModelDirectory.canonicalFile
+        val unresolvedVersionDirectory = File(modelDirectory, model.version)
+        require(!java.nio.file.Files.isSymbolicLink(unresolvedVersionDirectory.toPath())) {
+            "Katalog wersji nie może być dowiązaniem symbolicznym."
+        }
+        val versionDirectory = unresolvedVersionDirectory.canonicalFile
         require(modelDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
         require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka wersji." }
         if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
@@ -371,7 +383,13 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         requireSafeId(version)
         require(!isActive) { "Nie można usunąć aktywnego modelu." }
         val root = rootDirectory.canonicalFile
-        val versionDirectory = File(File(root, modelId), version).canonicalFile
+        val unresolvedModelDirectory = File(root, modelId)
+        val unresolvedVersionDirectory = File(unresolvedModelDirectory, version)
+        require(!java.nio.file.Files.isSymbolicLink(unresolvedModelDirectory.toPath()) &&
+            !java.nio.file.Files.isSymbolicLink(unresolvedVersionDirectory.toPath())) {
+            "Katalog modelu nie może być dowiązaniem symbolicznym."
+        }
+        val versionDirectory = unresolvedVersionDirectory.canonicalFile
         require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
         if (!versionDirectory.exists()) return false
         require(versionDirectory.isDirectory) { "Ścieżka modelu nie jest katalogiem." }
