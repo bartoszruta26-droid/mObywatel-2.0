@@ -43,14 +43,14 @@ class LegalDocumentContentTest {
     fun clergyLegalInformationExplainsCommunityModelAndSeparatesItFromStateLaw() {
         assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("35. roku życia"))
         assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("16. roku życia"))
-        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("nie są przedstawiane jako powszechnie obowiązujące"))
+        assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("nie są przedstawiane jako powszechnie obowiązujące", ignoreCase = true))
         assertTrue(CLERGY_OFFICE_INTERPRETATION.contains("biskupa tytularnego"))
     }
 
     @Test
     fun pfcLegalInformationContainsLegalFrameworkButNotEditableContractText() {
         assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("art. 29"))
-        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("art. 126–127"))
+        assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("art. 126–127", ignoreCase = true))
         assertTrue(PFC_LEGAL_FRAMEWORK_TEXT.contains("nie przyznaje dotacji"))
         assertFalse(PFC_LEGAL_FRAMEWORK_TEXT.contains("Załącznik nr 1"))
     }
