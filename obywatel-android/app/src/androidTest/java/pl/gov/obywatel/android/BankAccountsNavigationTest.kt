@@ -76,10 +76,10 @@ class BankAccountsNavigationTest {
     }
 
     /** Scroll actions may animate; let the Compose clock advance only for the finite scroll. */
-    private fun SemanticsNodeInteraction.performScrollToWithClock() {
+    private fun SemanticsNodeInteraction.performScrollToWithClock(): SemanticsNodeInteraction {
         val previousAutoAdvance = composeRule.mainClock.autoAdvance
         composeRule.mainClock.autoAdvance = true
-        try {
+        return try {
             performScrollTo()
         } finally {
             composeRule.mainClock.autoAdvance = previousAutoAdvance
