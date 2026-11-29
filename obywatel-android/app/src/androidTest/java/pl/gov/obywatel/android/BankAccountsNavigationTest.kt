@@ -26,6 +26,10 @@ class BankAccountsNavigationTest {
 
     @Before
     fun resetDocumentDisplayPreferences() {
+        // Zatrzymaj zegar animacji Compose, aby nieskończone animacje pulpitu
+        // nie blokowały synchronizacji testów. Zmiany stanu i semantyki nadal
+        // są opróżniane przez waitForIdle().
+        composeRule.mainClock.autoAdvance = false
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("document_display_preferences", Context.MODE_PRIVATE)
             .edit().clear().commit()
@@ -51,6 +55,8 @@ class BankAccountsNavigationTest {
 
     private fun enterDemoMode() {
         // Plansza z godłem jest wyświetlana przez 1,5 s przed ekranem powitalnym.
+        // Przy ręcznym zegarze przesuwamy go jawnie, bez uruchamiania animacji pulpitu.
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Zaloguj się", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
