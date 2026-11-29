@@ -1,0 +1,157 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+
+package pl.gov.obywatel.android.ui.documents
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import pl.gov.obywatel.android.documentprocessing.EditableDocument
+import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
+import pl.gov.obywatel.android.documentprocessing.DocxExportMode
+import pl.gov.obywatel.android.documentprocessing.ImageDocumentBlock
+import pl.gov.obywatel.android.documentprocessing.TableCell
+import pl.gov.obywatel.android.documentprocessing.TableDocumentBlock
+import pl.gov.obywatel.android.documentprocessing.TextDocumentBlock
+
+/**
+ * Editor for OCR/PDF-derived blocks. The host owns SAF image replacement and
+ * writing exported bytes to a user-selected destination.
+ */
+@Composable
+internal fun EditableDocumentEditorPanel(
+    document: EditableDocument,
+    onDocumentChanged: (EditableDocument) -> Unit,
+    onExport: (EditableDocument, DocxExportMode) -> Unit,
+    onReplaceImage: (blockId: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var current by remember(document.id) { mutableStateOf(document) }
+    LaunchedEffect(document) { current = document }
+
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(current.title, style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Popraw tekst i komórki tabel, ustaw kolejność elementów oraz zastąp grafikę. Zmiany dotyczą kopii roboczej; oryginalny PDF pozostaje bez zmian.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        current.pages.forEach { page ->
+            Text("Strona ${page.number}", style = MaterialTheme.typography.titleMedium)
+            page.blocks.sortedBy { it.readingOrder }.forEachIndexed { index, block ->
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            when (block) {
+                                is TextDocumentBlock -> "Tekst"
+                                is TableDocumentBlock -> "Tabela"
+                                is ImageDocumentBlock -> "Obraz: ${block.asset.fileName}"
+                            },
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        OutlinedButton(
+                            enabled = index > 0,
+                            onClick = { moveBlock(current, page.number, index, index - 1, onDocumentChanged) }
+                        ) { Text("↑") }
+                        OutlinedButton(
+                            enabled = index < page.blocks.size - 1,
+                            onClick = { moveBlock(current, page.number, index, index + 1, onDocumentChanged) }
+                        ) { Text("↓") }
+                    }
+                    when (block) {
+                        is TextDocumentBlock -> {
+                            OutlinedTextField(
+                                value = block.text,
+                                onValueChange = { value ->
+                                    current = EditableDocumentEditor.replaceText(current, block.id, value)
+                                    onDocumentChanged(current)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 2,
+                                label = { Text("Treść") }
+                            )
+                        }
+                        is TableDocumentBlock -> {
+                            block.rows.forEachIndexed { rowIndex, row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    row.forEachIndexed { cellIndex, cell ->
+                                        OutlinedTextField(
+                                            value = cell.text,
+                                            onValueChange = { value ->
+                                                val updatedRows = block.rows.mapIndexed { r, cells ->
+                                                    if (r != rowIndex) cells else cells.mapIndexed { c, old ->
+                                                        if (c == cellIndex) old.copy(text = value) else old
+                                                    }
+                                                }
+                                                current = EditableDocumentEditor.replaceTable(current, block.id, updatedRows)
+                                                onDocumentChanged(current)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            label = { Text(if (cell.isHeader) "Nagłówek" else "Komórka") },
+                                            singleLine = true
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        is ImageDocumentBlock -> {
+                            Text(
+                                "${block.asset.pixelWidth} × ${block.asset.pixelHeight} px · ${block.asset.contentType}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            OutlinedButton(onClick = { onReplaceImage(block.id) }) {
+                                Text("Zastąp obraz")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Eksport DOCX", style = MaterialTheme.typography.titleMedium)
+        Button(
+            onClick = { onExport(current, DocxExportMode.FAITHFUL_LAYOUT) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Eksportuj — wierny układ PDF") }
+        OutlinedButton(
+            onClick = { onExport(current, DocxExportMode.FREE_EDITING) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Eksportuj — swobodna edycja") }
+    }
+}
+
+private fun moveBlock(
+    document: EditableDocument,
+    pageNumber: Int,
+    from: Int,
+    to: Int,
+    onChanged: (EditableDocument) -> Unit
+) {
+    val page = document.pages.first { it.number == pageNumber }
+    val ids = page.blocks.sortedBy { it.readingOrder }.map { it.id }.toMutableList()
+    val moved = ids.removeAt(from)
+    ids.add(to, moved)
+    onChanged(EditableDocumentEditor.reorder(document, pageNumber, ids))
+}
