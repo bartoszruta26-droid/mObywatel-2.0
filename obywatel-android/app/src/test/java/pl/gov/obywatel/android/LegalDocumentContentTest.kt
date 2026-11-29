@@ -86,7 +86,7 @@ class LegalDocumentContentTest {
     fun nonParliamentaryMandateCompetencyAndStatuteAreAvailableAsSeparateLegalTiles() {
         assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("Powołanie osobiste"))
         assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("mandat ustawowy"))
-        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("wymagają wyraźnej podstawy ustawowej"))
+        assertTrue(NON_PARLIAMENTARY_MANDATE_COMPETENCY_TEXT.contains("KOMPETENCJE WYMAGAJĄCE WYRAŹNEJ PODSTAWY USTAWOWEJ"))
         assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("Projekt statutu"))
         assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("§ 17. Podstawowe reguły finansowania"))
         assertTrue(NON_PARLIAMENTARY_MANDATE_STATUTE_TEXT.contains("§ 23. Odpowiedzialność"))
