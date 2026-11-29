@@ -220,42 +220,6 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                         Icon(Icons.Filled.Description, contentDescription = "Otwórz szczegółowy model")
                     }
                 }
-                Spacer(Modifier.height(2.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { showEntrustmentDocument = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    androidx.compose.foundation.layout.Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Column(Modifier.weight(1f)) {
-                            Text("Dokument powierzenia środków Dyspozytorowi Celu", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Text("Wzór dla Celu Służby Narodowej — rachunek płatniczy i rozliczenie", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                        Icon(Icons.Filled.Description, contentDescription = "Otwórz dokument")
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { showCompanyFinancingAgreement = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-                ) {
-                    androidx.compose.foundation.layout.Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                        Column(Modifier.weight(1f)) {
-                            Text("Umowa odpłatnego współfinansowania Celu", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                            Text("Wzór współpracy z przedsiębiorcą wraz z trzema załącznikami", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        }
-                        Icon(Icons.Filled.Description, contentDescription = "Otwórz umowę")
-                    }
-                }
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
