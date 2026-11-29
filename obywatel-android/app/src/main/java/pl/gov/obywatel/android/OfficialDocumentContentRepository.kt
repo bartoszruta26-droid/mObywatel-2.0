@@ -14,7 +14,7 @@ import java.io.File
 internal object OfficialDocumentContentRepository {
     private const val ASSET_PATH = "content/official_document_content.json"
     private const val FILE_NAME = "official_document_content.json"
-    private const val SCHEMA_VERSION = 3
+    private const val SCHEMA_VERSION = 4
     @Volatile private var cached: JSONObject? = null
     @Volatile private var legalTextsCached: JSONObject? = null
 
