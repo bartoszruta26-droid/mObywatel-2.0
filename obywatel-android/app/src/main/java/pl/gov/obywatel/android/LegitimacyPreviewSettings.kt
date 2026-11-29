@@ -2876,26 +2876,31 @@ private fun CredentialBumpMapLayer(
         }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
-                val px = ((x + 0.5f) / columns * bitmap.width).toInt()
-                val py = ((y + 0.5f) / rows * bitmap.height).toInt()
+                val px = ((x + 0.5f) / columns * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
+                val py = ((y + 0.5f) / rows * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
                 val sample = y * columns + x
-                val centerHeight = luminance(px, py)
-                heights[sample] = centerHeight
-                // Mapa połysku jest osobnym kanałem: uwzględnia krycie i jasność źródła,
-                // niezależnie od pochodnych używanych do wyznaczania normalnych.
-                val sourcePixel = bitmap.getPixel(px.coerceIn(0, bitmap.width - 1), py.coerceIn(0, bitmap.height - 1))
+                heights[sample] = luminance(px, py)
+                // Mapa połysku jest osobnym kanałem i nie zależy od pochodnych wysokości.
+                val sourcePixel = bitmap.getPixel(px, py)
                 val sourceAlpha = android.graphics.Color.alpha(sourcePixel) / 255f
                 val sourceLuma = (android.graphics.Color.red(sourcePixel) * 0.2126f +
                     android.graphics.Color.green(sourcePixel) * 0.7152f +
                     android.graphics.Color.blue(sourcePixel) * 0.0722f) / 255f
                 gloss[sample] = (sourceAlpha * (0.18f + sourceLuma * 0.82f)).coerceIn(0f, 1f)
-                val gx = -luminance(px - 1, py - 1) + luminance(px + 1, py - 1) -
-                    2f * luminance(px - 1, py) + 2f * luminance(px + 1, py) -
-                    luminance(px - 1, py + 1) + luminance(px + 1, py + 1)
-                val gy = -luminance(px - 1, py - 1) - 2f * luminance(px, py - 1) -
-                    luminance(px + 1, py - 1) + luminance(px - 1, py + 1) +
-                    2f * luminance(px, py + 1) + luminance(px + 1, py + 1)
-                val normalIndex = sample * 2
+            }
+        }
+        fun heightAt(x: Int, y: Int): Float =
+            heights[y.coerceIn(0, rows - 1) * columns + x.coerceIn(0, columns - 1)]
+        // Drugi przebieg Sobela pracuje już na niezależnej, pełnej siatce mapy wysokości.
+        for (y in 0 until rows) {
+            for (x in 0 until columns) {
+                val gx = -heightAt(x - 1, y - 1) + heightAt(x + 1, y - 1) -
+                    2f * heightAt(x - 1, y) + 2f * heightAt(x + 1, y) -
+                    heightAt(x - 1, y + 1) + heightAt(x + 1, y + 1)
+                val gy = -heightAt(x - 1, y - 1) - 2f * heightAt(x, y - 1) -
+                    heightAt(x + 1, y - 1) + heightAt(x - 1, y + 1) +
+                    2f * heightAt(x, y + 1) + heightAt(x + 1, y + 1)
+                val normalIndex = (y * columns + x) * 2
                 normals[normalIndex] = (-gx * 1.8f * strength).coerceIn(-1.4f, 1.4f)
                 normals[normalIndex + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
             }
