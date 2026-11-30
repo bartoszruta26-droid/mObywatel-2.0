@@ -71,7 +71,7 @@ data class PdfNormalizedPoint(val x: Float, val y: Float) {
     init { require(x.isFinite() && y.isFinite()) }
 }
 
-enum class BlockOrigin { PDF_TEXT_LAYER, PDF_IMAGE, OCR, MANUAL }
+enum class BlockOrigin { PDF_TEXT_LAYER, PDF_IMAGE, OCR, MANUAL, SELECTED_DOCUMENT, AI_ASSISTANT }
 
 /** Stan kontroli jakości bloku niezależny od jego pierwotnego źródła. */
 enum class BlockReviewState { UNREVIEWED, NEEDS_REVIEW, CORRECTED, APPROVED }
