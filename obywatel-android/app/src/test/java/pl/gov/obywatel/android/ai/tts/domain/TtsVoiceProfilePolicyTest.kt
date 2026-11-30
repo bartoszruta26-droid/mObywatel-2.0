@@ -3,7 +3,6 @@
 package pl.gov.obywatel.android.ai.tts.domain
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TtsVoiceProfilePolicyTest {
@@ -97,12 +96,12 @@ class TtsVoiceProfilePolicyTest {
     }
 
     @Test
-    fun rejectsRemoteSampleUrls() {
-        val result = TtsVoiceProfilePolicy.validate(
-            profile(sampleUri = "https://example.invalid/audio.wav"),
-            TtsVoiceUsageScope.PERSONAL_SYNTHESIS,
-            now
-        )
-        assertTrue(result is TtsVoiceProfileValidation.Denied)
+    fun rejectsRemoteSampleUrlsAtProfileConstruction() {
+        try {
+            profile(sampleUri = "https://example.invalid/audio.wav")
+            throw AssertionError("Remote sample URLs must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Remote audio references are rejected before entering the domain model.
+        }
     }
 }
