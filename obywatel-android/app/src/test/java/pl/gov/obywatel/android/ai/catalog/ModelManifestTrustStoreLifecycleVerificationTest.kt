@@ -223,6 +223,14 @@ class ModelManifestTrustStoreLifecycleVerificationTest {
         assertEquals("old-release-key", result.record.revokedKeyId)
         assertEquals(1L, result.trustBundleVersion)
         assertEquals(sha256(bytes), result.trustBundleSha256)
+
+        val committedTarget = store.withAuthorizedRevocation(
+            payload,
+            sign(payload, issuer.private)
+        ) { authorized ->
+            authorized.record.revokedKeyId
+        }
+        assertEquals("old-release-key", committedTarget)
     }
 
     @Test
