@@ -187,6 +187,14 @@ object TtsPolishTextNormalizer {
         "diagnost", "farmaceut", "specjalist", "konsultant", "student",
         "wolontariusz", "asystent", "rehabilitant"
     )
+    // Only unambiguous feminine accusative singular forms are supported for the value 1.
+    // Forms that can also be instrumental (for example "położną") remain numeric.
+    private val feminineAccusativeSingularCountNouns = setOf(
+        "osobę", "kobietę", "pacjentkę", "lekarkę", "pielęgniarkę",
+        "diagnostkę", "terapeutkę", "fizjoterapeutkę", "godzinę", "minutę",
+        "sekundę", "tabletkę", "kapsułkę", "dawkę", "kroplę", "łyżkę",
+        "szklankę", "stronę", "grupę", "jednostkę"
+    )
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
@@ -222,10 +230,10 @@ object TtsPolishTextNormalizer {
         "urządzeniu", "urządzeniom", "urządzeniami", "urządzeniach",
         "dzieci"
     ) + setOf(
-        "osobę", "kobietę",
-        "pacjentkę", "lekarkę", "pielęgniarkę", "diagnostkę", "terapeutkę", "fizjoterapeutkę",
-        "godzinę", "godziną", "minutę", "minutą", "sekundę", "sekundą",
-        "tabletkę", "kapsułkę", "dawkę", "kroplę", "łyżkę", "szklankę", "stronę", "grupę", "jednostkę",
+        "osobą", "kobietą",
+        "pacjentką", "lekarką", "pielęgniarką", "diagnostką", "terapeutką", "fizjoterapeutką",
+        "godziną", "minutą", "sekundą",
+        "tabletką", "kapsułką", "dawką", "kroplą", "łyżką", "szklanką", "stroną", "grupą", "jednostką",
         "badaniem", "miejscem", "oknem", "zaleceniem", "ćwiczeniem", "zdarzeniem",
         "rozpoznaniem", "świadczeniem", "pytaniem", "zadaniem", "urządzeniem",
         "dziecka", "dziecku", "dzieckiem", "dzieciom", "dziećmi", "dzieciach"
@@ -234,7 +242,8 @@ object TtsPolishTextNormalizer {
         femininePluralCountNouns + feminineGenitivePluralCountNouns +
         neuterSingularCountNouns + neuterPluralCountNouns +
         neuterGenitivePluralCountNouns + masculinePersonalSingularCountNouns +
-        masculinePersonalGenitivePluralCountNouns + unsupportedCaseCountNouns
+        masculinePersonalGenitivePluralCountNouns + feminineAccusativeSingularCountNouns +
+        unsupportedCaseCountNouns
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -400,6 +409,7 @@ object TtsPolishTextNormalizer {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
         return when {
+            noun in feminineAccusativeSingularCountNouns -> value == 1
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
             noun in femininePluralCountNouns -> takesNominativePlural
@@ -483,6 +493,7 @@ object TtsPolishTextNormalizer {
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
             return spellMasculinePersonalGenitivePlural(value)
         }
+        if (followingNoun in feminineAccusativeSingularCountNouns && value == 1) return "jedną"
         if (followingNoun in neuterSingularCountNouns && value == 1) return "jedno"
         if (followingNoun in neuterPluralCountNouns && value == 2) return "dwa"
         if (followingNoun in feminineSingularCountNouns && value == 1) return "jedna"
