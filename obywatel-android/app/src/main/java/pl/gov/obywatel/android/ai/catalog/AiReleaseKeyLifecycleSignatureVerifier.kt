@@ -37,9 +37,12 @@ object AiReleaseKeyLifecycleSignatureVerifier {
         signatureBase64: String,
         issuerPublicKey: PublicKey
     ) {
-        val record = AiReleaseKeyLifecycleRecordParser.parseTransition(payloadBytes)
+        // Snapshot once so parsing and signature verification cannot observe
+        // different contents if the caller mutates its ByteArray concurrently.
+        val exactPayloadBytes = payloadBytes.copyOf()
+        val record = AiReleaseKeyLifecycleRecordParser.parseTransition(exactPayloadBytes)
         verifyRsaSha256(
-            payloadBytes = payloadBytes,
+            payloadBytes = exactPayloadBytes,
             signatureBase64 = signatureBase64,
             issuerPublicKey = issuerPublicKey,
             expectedIssuerSha256 = record.issuerPublicKeySha256
@@ -52,9 +55,11 @@ object AiReleaseKeyLifecycleSignatureVerifier {
         signatureBase64: String,
         issuerPublicKey: PublicKey
     ) {
-        val record = AiReleaseKeyLifecycleRecordParser.parseRevocation(payloadBytes)
+        // Use the same immutable snapshot for parsing and signature verification.
+        val exactPayloadBytes = payloadBytes.copyOf()
+        val record = AiReleaseKeyLifecycleRecordParser.parseRevocation(exactPayloadBytes)
         verifyRsaSha256(
-            payloadBytes = payloadBytes,
+            payloadBytes = exactPayloadBytes,
             signatureBase64 = signatureBase64,
             issuerPublicKey = issuerPublicKey,
             expectedIssuerSha256 = record.issuerPublicKeySha256
@@ -86,7 +91,7 @@ object AiReleaseKeyLifecycleSignatureVerifier {
             fail("Wykładnik publiczny RSA nie spełnia minimalnej polityki bezpieczeństwa.")
         }
 
-        val encodedKey = issuerPublicKey.encoded
+        val encodedKey = issuerPublicKey.encoded?.copyOf()
             ?: fail("Klucz wystawcy nie udostępnia kodowania X.509.")
         if (encodedKey.size !in 128..MAX_PUBLIC_KEY_X509_BYTES) {
             fail("Kodowanie klucza wystawcy przekracza dozwolony rozmiar.")
