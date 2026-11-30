@@ -68,6 +68,16 @@ object TtsPolishTextNormalizer {
     private val numericUnitPattern = Regex(
         "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}\\p{N}_])"
     )
+    private val standaloneIntegerPattern = Regex(
+        "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
+    )
+    private val numberFollowedByTokenPattern = Regex(
+        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
+    )
+    private val addressContextPattern = Regex(
+        """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
+    )
+    private val shortCountNouns = setOf("dni", "lat", "rok", "lata", "raz", "razy")
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -109,6 +119,17 @@ object TtsPolishTextNormalizer {
                 unchangedPrefixEnd = unitRange.first
             )
         }
+        val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toSet()
+        standaloneIntegerPattern.findAll(source).forEach { match ->
+            if (shouldKeepIntegerAsNumeric(source, match, unitNumberStarts)) return@forEach
+            val value = match.groupValues[1].toInt()
+            replacements += Replacement(
+                start = match.range.first,
+                end = match.range.last + 1,
+                tokenStart = match.range.first,
+                spoken = spellCardinal(value)
+            )
+        }
 
         val output = StringBuilder(source.length)
         val mappings = ArrayList<TtsTextSourceMapping>()
@@ -137,6 +158,83 @@ object TtsPolishTextNormalizer {
             appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
         }
         return TtsTextNormalizationResult(output.toString(), source.length, mappings)
+    }
+
+    /**
+     * Keep ambiguous numeric tokens intact when they are part of an address or
+     * are followed by an unsupported short unit/identifier. A small explicit
+     * count-noun allowlist preserves common natural-language cases such as
+     * "5 dni" and "5 lat"; broader grammatical inflection is a separate stage.
+     */
+    private fun shouldKeepIntegerAsNumeric(
+        source: String,
+        match: MatchResult,
+        unitNumberStarts: Set<Int>
+    ): Boolean {
+        val start = match.range.first
+        if (start in unitNumberStarts) return true
+        // The regex cannot start inside dotted decimals, but a comma is also a
+        // Polish decimal separator and must protect its fractional digits.
+        if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) return true
+        if (addressContextPattern.containsMatchIn(source.substring(0, start))) return true
+
+        val suffix = source.substring(match.range.last + 1)
+        val token = numberFollowedByTokenPattern.find(suffix)?.groupValues?.getOrNull(1)
+            ?: return false
+        val normalized = token.lowercase(Locale.ROOT)
+        val multiCharacterUnitPrefixes = unitForms.keys.filter { it.length > 1 }
+        if (multiCharacterUnitPrefixes.any(normalized::startsWith)) return true
+
+        return normalized.length <= 3 &&
+            normalized.all(Char::isLetter) &&
+            normalized !in shortCountNouns
+    }
+
+    private fun spellCardinal(value: Int): String {
+        require(value in 0..9_999)
+        if (value == 0) return "zero"
+
+        val ones = listOf("", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć")
+        val teens = listOf(
+            "dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście",
+            "piętnaście", "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"
+        )
+        val tens = listOf("", "", "dwadzieścia", "trzydzieści", "czterdzieści",
+            "pięćdziesiąt", "sześćdziesiąt", "siedemdziesiąt", "osiemdziesiąt", "dziewięćdziesiąt")
+        val hundreds = listOf("", "sto", "dwieście", "trzysta", "czterysta",
+            "pięćset", "sześćset", "siedemset", "osiemset", "dziewięćset")
+
+        fun belowThousand(number: Int): String {
+            val parts = ArrayList<String>()
+            val hundred = number / 100
+            val rest = number % 100
+            if (hundred > 0) parts += hundreds[hundred]
+            when {
+                rest in 10..19 -> parts += teens[rest - 10]
+                else -> {
+                    val ten = rest / 10
+                    val one = rest % 10
+                    if (ten > 0) parts += tens[ten]
+                    if (one > 0) parts += ones[one]
+                }
+            }
+            return parts.joinToString(" ")
+        }
+
+        val thousands = value / 1_000
+        val remainder = value % 1_000
+        val parts = ArrayList<String>()
+        if (thousands > 0) {
+            when (thousands) {
+                1 -> parts += "tysiąc"
+                2 -> parts += "dwa tysiące"
+                3 -> parts += "trzy tysiące"
+                4 -> parts += "cztery tysiące"
+                else -> parts += "${belowThousand(thousands)} tysięcy"
+            }
+        }
+        if (remainder > 0) parts += belowThousand(remainder)
+        return parts.joinToString(" ")
     }
 
     private fun inflectUnit(number: String, forms: UnitForms): String {
