@@ -148,6 +148,23 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun keepsExplicitDateAndTimeLabelContextsNumeric() {
+        val source = "dnia 22, dn. 5, data: 12, z dnia 2, w dniu 3, rok 2026, termin wizyty: 4, 5 dnia, 6 dzień, godz. 8, godzina 9, o godzinie 10, 8 rano, 7 wieczorem, 6 w nocy, 5 po południu, 4 nad ranem, 8 godz., 9 godz."
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun preservesUnsupportedFeminineAccusativeAndNeuterObliqueForms() {
+        val source = "1 osobę, 2 kobietę, 1 godzinę, 2 minutę, 1 tabletkę, 2 kapsułkę, 1 dawkę, 1 pacjentkę, 1 lekarkę, 1 godziną, 2 minutą, 3 badaniem, 4 miejscem, 5 dziecka, 6 dziecku, 7 dzieckiem, 8 dzieciom, 9 dziećmi, 10 dzieciach"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun supportsGenitivePluralKropliOnlyForCompatibleCardinals() {
+        assertEquals(
+            "pięć kropli, dwie krople, 2 kropli",
+            TtsPolishTextNormalizer.normalize("5 kropli, 2 krople, 2 kropli").text
+        )
+    }
+
     @Test fun mapsMasculinePersonalCompoundCardinalBackToItsExactSourceDigits() {
         val source = "Liczba pacjentów: 102 ratowników"
         val result = TtsPolishTextNormalizer.normalize(source)

@@ -102,6 +102,18 @@ object TtsPolishTextNormalizer {
     private val monthBeforeYearPattern = Regex(
         """(?iu)\b(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia|styczeń|luty|marzec|kwiecień|maj|czerwiec|lipiec|sierpień|wrzesień|październik|listopad|grudzień)[,\s]+$"""
     )
+    private val datePrefixContextPattern = Regex(
+        """(?iu)\b(?:data(?:\s+(?:urodzenia|wizyty))?|dnia|dn\.?|z\s+dnia|w\s+dniu|dzień|dzien|rok|roku|miesiąc|miesiac|termin(?:\s+wizyty)?)\s*[:.]?\s*$"""
+    )
+    private val dateSuffixContextPattern = Regex(
+        """(?iu)^\s*(?:dzień|dzien|dnia|dn\.?)(?=\s|[.,;:]|$)"""
+    )
+    private val timePrefixContextPattern = Regex(
+        """(?iu)\b(?:godz\.?|godzina|godzinie)\s*[:.]?\s*$"""
+    )
+    private val timeSuffixContextPattern = Regex(
+        """(?iu)^\s*(?:godz\.?(?=\s|[.,;:]|$)|rano\b|wieczorem\b|w\s+nocy\b|nad\s+ranem\b|przed\s+południem\b|po\s+południu\b|w\s+południe\b)"""
+    )
     private val numberFollowedByTokenPattern = Regex(
         """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
     )
@@ -125,7 +137,7 @@ object TtsPolishTextNormalizer {
         "położne", "diagnostki", "terapeutki", "fizjoterapeutki"
     )
     private val feminineGenitivePluralCountNouns = setOf(
-        "osób", "kobiet", "godzin", "minut", "sekund", "tabletek",
+        "osób", "kobiet", "godzin", "minut", "sekund", "kropli", "tabletek",
         "kapsułek", "dawek", "kropel", "łyżek", "szklanek", "stron",
         "grup", "jednostek", "pacjentek", "lekarek", "pielęgniarek",
         "położnych", "diagnostek", "terapeutek", "fizjoterapeutek"
@@ -202,6 +214,14 @@ object TtsPolishTextNormalizer {
         "zadaniu", "zadaniom", "zadaniami", "zadaniach",
         "urządzeniu", "urządzeniom", "urządzeniami", "urządzeniach",
         "dzieci"
+    ) + setOf(
+        "osobę", "kobietę",
+        "pacjentkę", "lekarkę", "pielęgniarkę", "diagnostkę", "terapeutkę", "fizjoterapeutkę",
+        "godzinę", "godziną", "minutę", "minutą", "sekundę", "sekundą",
+        "tabletkę", "kapsułkę", "dawkę", "kroplę", "łyżkę", "szklankę", "stronę", "grupę", "jednostkę",
+        "badaniem", "miejscem", "oknem", "zaleceniem", "ćwiczeniem", "zdarzeniem",
+        "rozpoznaniem", "świadczeniem", "pytaniem", "zadaniem", "urządzeniem",
+        "dziecka", "dziecku", "dzieckiem", "dzieciom", "dziećmi", "dzieciach"
     )
     private val countNounForms = feminineSingularCountNouns +
         femininePluralCountNouns + feminineGenitivePluralCountNouns +
@@ -335,10 +355,15 @@ object TtsPolishTextNormalizer {
         if (addressContextPattern.containsMatchIn(source.substring(0, start))) return true
 
         val prefix = source.substring(0, start)
-        if (monthBeforeYearPattern.containsMatchIn(prefix)) return true
+        if (monthBeforeYearPattern.containsMatchIn(prefix) ||
+            datePrefixContextPattern.containsMatchIn(prefix) ||
+            timePrefixContextPattern.containsMatchIn(prefix)
+        ) return true
         val suffix = source.substring(match.range.last + 1)
         if (rangeUnitContextPattern.containsMatchIn(prefix) ||
-            rangeAfterNumberPattern.containsMatchIn(suffix)
+            rangeAfterNumberPattern.containsMatchIn(suffix) ||
+            dateSuffixContextPattern.containsMatchIn(suffix) ||
+            timeSuffixContextPattern.containsMatchIn(suffix)
         ) return true
         val token = numberFollowedByTokenPattern.find(suffix)?.groupValues?.getOrNull(1)
             ?: return false
