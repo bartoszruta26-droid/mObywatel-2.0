@@ -344,7 +344,7 @@ class ModelManifestTrustStoreTest {
         )
 
         assertThrows(IllegalStateException::class.java) { store.currentVersion() }
-        assertNull(store.trustedKey("second"))
+        assertThrows(IllegalStateException::class.java) { store.trustedKey("second") }
     }
 
     @Test
