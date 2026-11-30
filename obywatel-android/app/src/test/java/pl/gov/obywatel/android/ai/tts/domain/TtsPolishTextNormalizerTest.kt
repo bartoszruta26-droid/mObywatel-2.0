@@ -52,7 +52,7 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun keepsRatiosRangesAndCompoundClinicalUnitsEntirelyNumeric() {
-        val source = "120/80 mmHg, 5 mg/dl, 5 mg/kg, 5–10 mg, 2-4 ml/h"
+        val source = "120/80 mmHg, 5 mg/dl, 5 mg/kg, 5–10 mg, 5 – 10 mg, 2-4 ml/h"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
