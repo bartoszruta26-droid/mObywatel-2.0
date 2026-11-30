@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
 # Deklaracja służby wszystkim narodom
 
 > **Status:** wzór osobistego oświadczenia. Dokument nie jest deklaracją, rezolucją ani aktem ONZ i nie oznacza formalnego powołania przez Narody Zjednoczone.
