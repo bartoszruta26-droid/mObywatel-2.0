@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
 # Rejestr umocowania przedstawiciela międzynarodowego
 
 > **Status:** karta ewidencyjna. Nie zastępuje aktu nominacji, pełnomocnictwa, listów uwierzytelniających ani procedury akredytacyjnej właściwej organizacji międzynarodowej.

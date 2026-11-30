@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
 # Memorandum do organu systemu Narodów Zjednoczonych
 
 > **Status:** wzór pisma autorskiego. Samo sporządzenie lub wysłanie memorandum nie nadaje mu statusu dokumentu oficjalnego ONZ. Ewentualne opublikowanie jako dokumentu sesyjnego zależy od właściwych reguł, mandatu i decyzji Sekretariatu / organu.

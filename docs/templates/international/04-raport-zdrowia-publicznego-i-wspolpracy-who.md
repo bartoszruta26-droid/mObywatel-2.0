@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
 # Raport zdrowia publicznego / memorandum eksperckie dotyczące WHO
 
 > **Status:** dokument autorski. Nie jest raportem WHO, wytyczną WHO ani stanowiskiem państwa. Nie zastępuje opinii właściwego organu ani indywidualnej porady medycznej.
