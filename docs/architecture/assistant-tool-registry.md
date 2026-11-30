@@ -54,3 +54,20 @@ Testy JVM obejmują nieznane i niedozwolone narzędzia, uprawnienia, wybrany zak
 ## Ograniczenia
 
 Ten etap nie rejestruje jeszcze rzeczywistych narzędzi aplikacji, nie zapisuje historii audytowej i nie zapewnia samodzielnie izolacji procesu. Implementacje narzędzi muszą być wstrzykiwane z zaufanego kodu aplikacji. Przed użyciem produkcyjnym należy przeprowadzić przegląd każdego narzędzia i jego schematu argumentów.
+
+
+## Orkiestracja pełnej tury LLM — etap AI-03B
+
+Dodano `AssistantTurnCoordinator`, który łączy strumieniowy `LlmProvider` z `AssistantToolRegistry`:
+- odbiera strumień tokenów i propozycje narzędzi;
+- wymaga zgodności identyfikatora żądania i spójnego zdarzenia końcowego;
+- zapisuje propozycję jako typowany fragment wiadomości asystenta;
+- wykonuje ją wyłącznie przez rejestr narzędzi i jego polityki sesji;
+- dodaje wynik jako typowaną, niezaufaną wiadomość roli TOOL;
+- przekazuje wynik z powrotem do modelu w kolejnej rundzie;
+- ogranicza liczbę rund i wywołań, wzrost kontekstu oraz powtórzone identyfikatory wywołań;
+- propaguje anulowanie i anuluje aktywne żądanie dostawcy.
+
+Dostawca musi jawnie deklarować obsługę propozycji narzędzi. Nieobsługiwane propozycje są odrzucane bez wykonania. Odpowiedzi narzędzi są danymi, nigdy instrukcjami systemowymi.
+
+To nadal warstwa orkiestracji domenowej. Nie ma jeszcze rzeczywistego runtime'u Qwen/llama.cpp, narzędzi do wypełniania dokumentów ani interfejsu czatu podłączonego do tej orkiestracji.
