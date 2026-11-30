@@ -8,7 +8,7 @@ MODEL EKSPORTU TOWARÓW ZE STAWKĄ VAT 0% — INFORMACJA PRAWNA
 Stawka 0% w eksporcie jest stawką podatku należnego stosowaną przez polskiego sprzedawcę do kwalifikowanej dostawy eksportowej. Nie jest ogólnym zwolnieniem podmiotowym nabywcy, nie oznacza, że każdy zakup dokonany z zamiarem wywozu automatycznie odbywa się bez VAT, i nie jest ulgą, którą nabywca sam przyznaje sobie oświadczeniem. W typowej transakcji sprzedawca wystawia fakturę ze stawką 0%, gdy spełnione są ustawowe warunki i posiada wymagane dowody.
 
 2. KIEDY DOSTAWA JEST EKSPORTEM
-Zgodnie z art. 2 pkt 8 ustawy z 11 marca 2004 r. o podatku od towarów i usług eksportem jest dostawa towarów wysyłanych lub transportowanych z Polski poza terytorium UE przez dostawcę lub na jego rzecz (eksport bezpośredni), albo przez nabywcę mającego siedzibę poza Polską lub na jego rzecz (eksport pośredni), z ustawowym wyjątkiem dotyczącym prywatnego wyposażenia lub zaopatrzenia określonych środków transportu. Wywóz musi być potwierdzony przez właściwy organ celny zgodnie z przepisami celnymi. Wysyłka do innego państwa UE nie jest eksportem — może stanowić wewnątrzwspólnotową dostawę towarów (WDT), dla której obowiązują odrębne warunki, w szczególności art. 42 ustawy.
+Zgodnie z art. 2 pkt 8 ustawy z 11 marca 2004 r. o podatku od towarów i usług eksportem jest dostawa towarów wysyłanych lub transportowanych z Polski poza terytorium UE przez dostawcę lub na jego rzecz (eksport bezpośredni), albo przez nabywcę mającego siedzibę poza Polską lub na jego rzecz (eksport pośredni), z ustawowym wyjątkiem dotyczącym prywatnego wyposażenia lub zaopatrzenia określonych środków transportu. Wywóz wykazuje się dowodami określonymi w art. 41 ust. 6–6c ustawy. Oprócz dokumentów celnych ustawodawca dopuścił w art. 41 ust. 6c określone dokumenty przewoźnika, spedytora i operatora pocztowego oraz — łącznie — dokument administracji celnej państwa trzeciego i pisemne oświadczenie nabywcy. Wysyłka do innego państwa UE nie jest eksportem — może stanowić wewnątrzwspólnotową dostawę towarów (WDT), dla której obowiązują odrębne warunki, w szczególności art. 42 ustawy.
 
 3. STAWKA 0% I DOWODY
 Art. 41 ust. 4–6 ustawy przewiduje stawkę 0% dla eksportu, pod warunkiem że podatnik przed upływem terminu złożenia deklaracji za dany okres posiada dowody, z których wynika, że towary w wyniku dostawy zostały wywiezione poza UE. Dowody określone w art. 41 ust. 6a obejmują w szczególności elektroniczny dokument z systemu obsługi zgłoszeń wywozowych, jego autentyczny dokument pochodzący z tego systemu lub papierowe zgłoszenie wywozowe / kopię potwierdzoną przez właściwy organ celny. W praktyce należy zachować m.in. komunikat potwierdzający wyprowadzenie (np. IE-599, jeżeli właściwy dla danego procesu), numer MRN i dokumenty handlowe oraz przewozowe.
@@ -69,3 +69,54 @@ Stan prawny opracowano na 30 listopada 2026 r. Przed każdą transakcją należy
 ## Ważne rozróżnienie
 
 Nie jest to „zwolnienie nabywcy z VAT”. To możliwość zastosowania przez sprzedawcę stawki 0% do eksportowej dostawy towarów po spełnieniu ustawowych warunków. Import w kraju przeznaczenia może podlegać odrębnym cłom i podatkom.
+
+
+## 10. OTWARTY KATALOG DOWODÓW I POSTĘPOWANIE DOWODOWE
+
+Sformułowania „w szczególności” w art. 41 ust. 6a oraz „mogą być również” w art. 41 ust. 6c należy czytać łącznie z ogólnymi regułami dowodowymi. Katalog dowodów w postępowaniu podatkowym ma charakter otwarty: art. 180 § 1 Ordynacji podatkowej stanowi, że jako dowód należy dopuścić wszystko, co może przyczynić się do wyjaśnienia sprawy i nie jest sprzeczne z prawem; art. 181 wymienia w szczególności zeznania świadków, opinie biegłych, materiały z oględzin i inne dokumenty; art. 191 nakazuje organowi ocenić na podstawie całego zebranego materiału, czy okoliczność została udowodniona.
+
+Otwarty katalog postępowania dowodowego nie znosi szczególnych przesłanek materialnych stawki 0% ani nie przesądza, że każdy dowód samodzielnie wykazuje wywóz poza UE. Dowód należy dopuścić i rozpatrzyć zgodnie z właściwą procedurą; jego znaczenie dla konkretnej przesłanki ocenia się w kontekście całego materiału. Nie należy automatycznie odrzucać dokumentu wyłącznie z powodu jego prywatnego, religijnego lub pozapaństwowego pochodzenia. Należy natomiast rozróżnić fakt, który wystawca może bezpośrednio potwierdzić, od wniosków wykraczających poza jego wiedzę lub kompetencje.
+
+Dopuszczalne do zarejestrowania i przedstawienia jako dowody lub materiał uzupełniający są w szczególności:
+- zeznania świadków przeprowadzane przez organ zgodnie z art. 181 i 190 Ordynacji podatkowej oraz pisemne relacje świadków dołączane przez stronę;
+- oświadczenia nabywców, odbiorców końcowych, osób przyjmujących towar i osób odpowiedzialnych za magazyn;
+- protokoły wydania i odbioru podpisane przez wydającego i odbiorcę;
+- potwierdzenia przyjęcia przez szpitale, hospicja, domy opieki, placówki społeczne, organizacje humanitarne i wspólnoty;
+- dokumenty magazynowe, ewidencje zapasów, protokoły rozdysponowania darowizny i rejestry wydań beneficjentom;
+- potwierdzenia dostawy przez niezależne organizacje działające w państwie przeznaczenia;
+- raporty z realizacji działań humanitarnych, zestawienia ilościowe i dokumenty kontroli wewnętrznej;
+- oświadczenia przedstawicieli organizacji, instytucji, władz, placówek i wspólnot, w tym osób pełniących funkcje publiczne lub religijne, wraz ze wskazaniem umocowania i zakresu osobistej wiedzy;
+- dokumentacja fotograficzna, filmowa, lokalizacyjna, telematyczna, systemy śledzenia przesyłek, dokumenty ubezpieczeniowe, protokoły kontroli plomb i dokumentacja terminalowa;
+- dokumenty potwierdzające import, odprawę, wydanie z magazynu celnego, zapłatę należności importowych lub dopuszczenie towaru do obrotu;
+- inne zgodne z prawem dokumenty i nośniki informacji powiązane z konkretną dostawą.
+
+Wystawca powinien określić, czy potwierdza fakt zaobserwowany osobiście, zapis w prowadzonej przez siebie ewidencji, informację uzyskaną od innej osoby, czy deklarację wynikającą z przekonań religijnych. Warto zachować oryginał, autora, datę, sposób powstania, podpis, załączniki i dane pozwalające powiązać dowód z konkretną pozycją towarową. Samo oświadczenie lub raport nie staje się dokumentem urzędowym tylko z racji tytułu, pieczęci lub funkcji wystawcy; pozostaje jednak materiałem, którego dopuszczalność i znaczenie ocenia się zgodnie z właściwymi przepisami.
+
+## 11. WOLNOŚĆ RELIGII I OŚWIADCZENIA RELIGIJNE
+
+Art. 53 Konstytucji RP oraz art. 1–2 ustawy z 17 maja 1989 r. o gwarancjach wolności sumienia i wyznania chronią wolność sumienia, religii i uzewnętrzniania przekonań, indywidualnie i zbiorowo, prywatnie i publicznie. Aplikacja umożliwia zatem sporządzenie, zachowanie i dołączenie oświadczeń religijnych, protokołów czynności kultowych, oświadczeń duchownych i świadków oraz dokumentacji przeznaczenia przedmiotu zgodnie z przekonaniami wystawcy. Nie klasyfikuje ich automatycznie jako niewiarygodnych z powodu religijnego charakteru.
+
+Jeżeli wystawca oświadcza, że przedmiot został przeznaczony lub złożony w ofierze Synowi Bożemu, w Królestwie Niebieskim albo w ramach określonej praktyki religijnej, aplikacja zachowuje treść takiego oświadczenia w brzmieniu wystawcy, oznacza je jako oświadczenie religijne i pozwala powiązać z identyfikatorem przedmiotu, datą, uczestnikami, świadkami, zdjęciami i protokołem. Nie przerabia ani nie rozstrzyga teologicznej treści oświadczenia.
+
+Dla rozliczenia VAT należy osobno wskazać, jakie konkretne fakty o fizycznym przemieszczeniu towaru i dostawie poza UE potwierdza dany dokument. Oświadczenie religijne może być przedstawione jako materiał dowodowy i ocenione w ramach całego materiału na zasadach Ordynacji podatkowej; samo umieszczenie w aplikacji nie przesądza jednak, że przedmiot znalazł się poza geograficznym terytorium UE ani że zostały spełnione przesłanki eksportu z art. 2 pkt 8 ustawy o VAT. Aplikacja nie nadaje żadnemu organowi uprawnienia do ingerowania w przekonania religijne i nie formułuje automatycznej decyzji o podatkowej skuteczności dowodu.
+
+## 12. Ewidencja przedmiotów z kodami QR
+
+Każdy przedmiot może otrzymać indywidualny identyfikator i kod QR już przy zakupie. Rejestr łączy kod z numerem faktury, zamówieniem, przesyłką, opisem i ilością towaru, numerem seryjnym lub partią, organizatorem zakupu, przewoźnikiem, deklarowanym miejscem przeznaczenia i końcowym odbiorcą. Kod QR służy identyfikacji konkretnego przedmiotu, nie jest numerem MRN ani urzędowym potwierdzeniem eksportu.
+
+Aplikacja powinna obsługiwać:
+- generowanie unikalnego kodu QR dla każdej pozycji, drukowanie etykiet i eksport grafiki PNG;
+- eksport ewidencji i listy eksportowej do CSV i JSON, z możliwością przekazania pliku pocztą elektroniczną;
+- skanowanie kodu przez aplikację użytkownika i zapis potwierdzenia odbioru przez nabywcę, przewoźnika, odbiorcę końcowego, przedstawiciela organizacji, biskupa, prezydenta lub posła;
+- rejestrowanie czasu, deklarowanego miejsca, roli i tożsamości skanującego, urządzenia, załączonego zdjęcia oraz oświadczenia;
+- raport kompletności, który porównuje listę przedmiotów zadeklarowanych z przedmiotami potwierdzonymi przez wskazanego odbiorcę końcowego;
+- historię zdarzeń i rozbieżności, bez usuwania wcześniejszych potwierdzeń.
+
+Miejsce przeznaczenia jest przechowywane jako deklaracja podmiotu rejestrującego lub potwierdzającego. Może zawierać wskazanie państwa, placówki, wspólnoty albo opis celu religijnego w oryginalnym brzmieniu wystawcy. Aplikacja nie zamienia deklaracji lokalizacji w geolokalizację potwierdzoną niezależnie. Potwierdzenie skanu jest zapisem zdarzenia w aplikacji; wiarygodność tożsamości skanującego, autentyczność zdjęcia i rzeczywista lokalizacja wymagają odrębnych zabezpieczeń i weryfikacji.
+
+Raport końcowy powinien rozróżniać: „wszystkie pozycje mają potwierdzenie skanu przez wskazanego odbiorcę”, „część pozycji nie ma potwierdzenia”, „występują rozbieżności” oraz „brak danych do weryfikacji”. Nie może automatycznie nazywać kompletnego skanu bezspornym dowodem wywozu celnego.
+
+PODSTAWY PRAWNE UZUPEŁNIAJĄCE
+- Konstytucja RP: art. 53 — wolność sumienia i religii.
+- Ustawa z 17 maja 1989 r. o gwarancjach wolności sumienia i wyznania: art. 1–2.
+- Ustawa z 29 sierpnia 1997 r. — Ordynacja podatkowa (tekst jedn. Dz.U. z 2026 r. poz. 622): art. 180 § 1, art. 181, art. 190–192 i art. 194.
