@@ -56,6 +56,22 @@ Dla wartości dokładnie 1 normalizator stosuje formę „jedną” wyłącznie 
 
 Reguła nie rozwija wartości 2 ani innych liczebników przed tymi formami. Nie rozpoznaje składni całego zdania. Formy niejednoznaczne, które mogą być także narzędnikiem (np. „położną”, „godziną”, „dawką”), oraz wszystkie pozostałe przypadki zależne zachowują zapis cyfrowy. Mapowanie wypowiedzianego „jedną” wskazuje dokładnie na źródłowy znak cyfry „1” w jednostkach UTF-16. Każda nowa forma wymaga jawnego wpisu, regresji i przeglądu językowego przed użyciem w odczycie klinicznym.
 
+## Ograniczony dopełniacz liczby pojedynczej — etap TTS-01P
+
+Dla wartości dokładnie 1 normalizator obsługuje jawny słownik form dopełniacza liczby pojedynczej, w których forma liczebnika jest jednoznaczna:
+
+- rodzaj żeński: „1 osoby” → „jednej osoby”, „1 tabletki” → „jednej tabletki”, „1 pacjentki” → „jednej pacjentki”;
+- rodzaj nijaki: „1 badania” → „jednego badania”, „1 miejsca” → „jednego miejsca”, „1 dziecka” → „jednego dziecka”;
+- rodzaj męski osobowy: „1 pacjenta” → „jednego pacjenta”, „1 lekarza” → „jednego lekarza”, „1 terapeuty” → „jednego terapeuty”.
+
+Część powierzchniowych form jest homonimiczna między dopełniaczem a innym przypadkiem, np. „pacjenta” w bierniku rodzaju męskoosobowego albo „położnej” w celowniku. Reguła dopuszcza je tylko dlatego, że w tych użyciach wymagana jest ta sama forma liczebnika („jednego” lub „jednej”); nie próbuje rozstrzygać przypadku na podstawie całego zdania.
+
+Niektóre formy dopełniacza liczby pojedynczej są jednocześnie formami liczby mnogiej innego typu składniowego, np. „osoby”, „godziny”, „badania” i „kropli”. Dla wartości dokładnie 1 pierwszeństwo ma jawna reguła dopełniacza liczby pojedynczej. Dla pozostałych wartości normalizator dopuszcza rozwinięcie tylko wtedy, gdy ta sama forma należy również do istniejącego słownika zgodnej liczby mnogiej; w przeciwnym razie pozostawia cyfry. Dzięki temu „1 osoby” może zostać odczytane jako „jednej osoby”, a „2 osoby” jako „dwie osoby”, podczas gdy „2 położnej”, „2 dziecka” i „2 pacjenta” pozostają bez zmian. Forma „kropli” nadal podlega odrębnej regule dopełniacza liczby mnogiej, więc „5 kropli” jest rozwijane, a niezgodne „2 kropli” pozostaje numeryczne.
+
+Słowniki są zamknięte i oparte na całej rozpoznanej formie rzeczownika, a nie na samym zakończeniu. Reguła działa wyłącznie dla wartości 1. Nie rozszerza automatycznie form dla wartości 2–9999 ani nie próbuje wywnioskować przypadku z całego zdania. Znane formy celownika, narzędnika i miejscownika, formy niejednoznaczne oraz rzeczowniki spoza listy pozostają zapisane cyframi. Istniejące reguły mianownika/biernika, dopełniacza liczby mnogiej, dat, godzin i jednostek pozostają odrębne.
+
+Wypowiedziane „jednej” lub „jednego” mapuje się wyłącznie do źródłowej cyfry „1” w indeksach UTF-16. Każda nowa forma wymaga osobnego testu regresyjnego i przeglądu językowego; reguła nie stanowi pełnego analizatora morfosyntaktycznego ani walidacji klinicznej.
+
 ## Ograniczony mianownik liczby mnogiej rodzaju męskiego osobowego — etap TTS-01K
 
 Dla dokładnych wartości 2, 3 i 4 przed jawnym słownikiem form mianownika liczby mnogiej rodzaju męskoosobowego stosowane są odpowiednio „dwaj”, „trzej” i „czterej”. Przykłady: „2 pacjenci” → „dwaj pacjenci”, „3 lekarze” → „trzej lekarze”, „4 terapeuci” → „czterej terapeuci”. Słownik obejmuje wybrane nazwy osób używane w dokumentacji klinicznej i opiekuńczej, w tym pacjenci, lekarze, terapeuci, fizjoterapeuci, ratownicy, uczestnicy, pracownicy, chirurdzy, diagności, farmaceuci, specjaliści, konsultanci, studenci, asystenci i rehabilitanci.

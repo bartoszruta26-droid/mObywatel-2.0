@@ -270,13 +270,31 @@ object TtsPolishTextNormalizer {
         "sekundę", "tabletkę", "kapsułkę", "dawkę", "kroplę", "łyżkę",
         "szklankę", "stronę", "grupę", "jednostkę"
     )
+    // Explicit genitive-singular surface forms. Only the numeral 1 is expanded;
+    // ambiguous or other oblique-case forms remain numeric.
+    private val feminineGenitiveSingularCountNouns = setOf(
+        "osoby", "kobiety", "godziny", "minuty", "sekundy", "tabletki",
+        "kapsułki", "dawki", "kropli", "łyżki", "szklanki", "strony",
+        "grupy", "jednostki", "pacjentki", "lekarki", "pielęgniarki",
+        "położnej", "diagnostki", "terapeutki", "fizjoterapeutki"
+    )
+    private val neuterGenitiveSingularCountNouns = setOf(
+        "badania", "miejsca", "okna", "zalecenia", "ćwiczenia", "zdarzenia",
+        "rozpoznania", "świadczenia", "pytania", "zadania", "urządzenia", "dziecka"
+    )
+    private val masculinePersonalGenitiveSingularCountNouns = setOf(
+        "pacjenta", "lekarza", "terapeuty", "fizjoterapeuty", "ratownika",
+        "pielęgniarza", "uczestnika", "pracownika", "opiekuna", "chirurga",
+        "diagnosty", "farmaceuty", "specjalisty", "konsultanta", "studenta",
+        "wolontariusza", "asystenta", "rehabilitanta"
+    )
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
         "pacjentce", "pacjentką", "pacjentkom", "pacjentkami", "pacjentkach",
         "lekarce", "lekarką", "lekarkom", "lekarkami", "lekarkach",
         "pielęgniarce", "pielęgniarką", "pielęgniarkom", "pielęgniarkami", "pielęgniarkach",
-        "położnej", "położną", "położnym", "położnymi",
+        "położną", "położnym", "położnymi",
         "diagnostce", "diagnostką", "diagnostkom", "diagnostkami", "diagnostkach",
         "terapeutce", "terapeutką", "terapeutkom", "terapeutkami", "terapeutkach",
         "fizjoterapeutce", "fizjoterapeutką", "fizjoterapeutkom", "fizjoterapeutkami", "fizjoterapeutkach",
@@ -311,14 +329,15 @@ object TtsPolishTextNormalizer {
         "tabletką", "kapsułką", "dawką", "kroplą", "łyżką", "szklanką", "stroną", "grupą", "jednostką",
         "badaniem", "miejscem", "oknem", "zaleceniem", "ćwiczeniem", "zdarzeniem",
         "rozpoznaniem", "świadczeniem", "pytaniem", "zadaniem", "urządzeniem",
-        "dziecka", "dziecku", "dzieckiem", "dzieciom", "dziećmi", "dzieciach"
+        "dziecku", "dzieckiem", "dzieciom", "dziećmi", "dzieciach"
     )
     private val countNounForms = feminineSingularCountNouns +
         femininePluralCountNouns + feminineGenitivePluralCountNouns +
         neuterSingularCountNouns + neuterPluralCountNouns +
         neuterGenitivePluralCountNouns + masculinePersonalSingularCountNouns +
         masculinePersonalGenitivePluralCountNouns + feminineAccusativeSingularCountNouns +
-        unsupportedCaseCountNouns
+        feminineGenitiveSingularCountNouns + neuterGenitiveSingularCountNouns +
+        masculinePersonalGenitiveSingularCountNouns + unsupportedCaseCountNouns
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -672,6 +691,29 @@ object TtsPolishTextNormalizer {
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
+        val isGenitiveSingular =
+            noun in feminineGenitiveSingularCountNouns ||
+                noun in neuterGenitiveSingularCountNouns ||
+                noun in masculinePersonalGenitiveSingularCountNouns
+
+        // Some surface forms are shared with an already-supported plural class
+        // (for example "osoby", "badania" and "kropli"). For value 1 the
+        // genitive-singular reading wins; for other values, fall through only
+        // when that exact token is also present in a compatible plural lexicon.
+        if (value == 1 && isGenitiveSingular) return true
+        if (isGenitiveSingular) {
+            val hasCompatiblePluralReading = when {
+                noun in feminineGenitiveSingularCountNouns ->
+                    noun in femininePluralCountNouns || noun in feminineGenitivePluralCountNouns
+                noun in neuterGenitiveSingularCountNouns ->
+                    noun in neuterPluralCountNouns || noun in neuterGenitivePluralCountNouns
+                else ->
+                    noun in masculinePersonalGenitivePluralCountNouns ||
+                        noun in masculinePersonalNominativePluralForms
+            }
+            if (!hasCompatiblePluralReading) return false
+        }
+
         return when {
             noun in feminineAccusativeSingularCountNouns -> value == 1
             noun in unsupportedCaseCountNouns -> false
@@ -763,6 +805,12 @@ object TtsPolishTextNormalizer {
     private fun spellCardinal(value: Int, followingNoun: String?): String {
         require(value in 0..9_999)
         if (value == 0) return "zero"
+        if (value == 1 && followingNoun in feminineGenitiveSingularCountNouns) return "jednej"
+        if (value == 1 && (
+                followingNoun in neuterGenitiveSingularCountNouns ||
+                    followingNoun in masculinePersonalGenitiveSingularCountNouns
+            )
+        ) return "jednego"
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
             return spellMasculinePersonalGenitivePlural(value)
         }
