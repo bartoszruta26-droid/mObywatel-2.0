@@ -15,10 +15,18 @@ Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek mia
 - Dla liczb całkowitych stosowane są jawne reguły polskiej odmiany: 1, końcówki 2–4 z wyłączeniem 12–14 oraz pozostałe liczebniki.
 - Wartości dziesiętne otrzymują formę dopełniacza liczby pojedynczej.
 - Nieznane jednostki, samodzielne symbole, nazwy leków i zapis chemiczny pozostają bez zmian. Daty i godziny w rozpoznawalnych zapisach liczbowych są chronione przed częściową zamianą.
-- Token jednostki nie jest rozwijany, jeżeli bezpośrednio po skrócie występuje litera, cyfra lub podkreślenie; zapobiega to częściowemu dopasowaniu identyfikatorów alfanumerycznych.\n- Samodzielne liczby całkowite od 0 do 9999 mogą być odczytywane słownie w podstawowej formie liczebnika głównego rodzaju męskiego. Liczba poprzedzająca rozpoznaną jednostkę miary pozostaje cyframi.
+- Token jednostki nie jest rozwijany, jeżeli bezpośrednio po skrócie występuje litera, cyfra lub podkreślenie; zapobiega to częściowemu dopasowaniu identyfikatorów alfanumerycznych.
+- Liczba przed rozpoznaną jednostką, adresem ulicznym lub nieobsługiwanym krótkim tokenem jednostkopodobnym pozostaje zapisana cyframi. Dla krótkich słów liczebnikowych używana jest jawna lista wyjątków (np. „dni”, „lat”); nie jest to pełna analiza składniowa.
+- Samodzielne liczby całkowite od 0 do 9999 mogą być odczytywane słownie w podstawowej formie liczebnika głównego rodzaju męskiego. Liczba poprzedzająca rozpoznaną jednostkę miary pozostaje cyframi.
 - Rozwinięcie nie oznacza walidacji klinicznej ani interpretacji dawki.
 
-## Odczyt liczb całkowitych\n\nPrzykłady: 0 → zero, 7 → siedem, 19 → dziewiętnaście, 42 → czterdzieści dwa, 101 → sto jeden, 2000 → dwa tysiące, 9999 → dziewięć tysięcy dziewięćset dziewięćdziesiąt dziewięć. Rozwinięcie liczby mapuje się do dokładnego zakresu cyfr źródłowych.\n\nReguła jest celowo ograniczona do podstawowej formy liczebnika głównego rodzaju męskiego. Nie uwzględnia jeszcze rodzaju gramatycznego rzeczownika, przypadków, liczebników porządkowych ani odmiany liczebnika w zdaniu.\n\n## Obsługiwane jednostki
+## Odczyt liczb całkowitych
+
+Przykłady: 0 → zero, 7 → siedem, 19 → dziewiętnaście, 42 → czterdzieści dwa, 101 → sto jeden, 2000 → dwa tysiące, 9999 → dziewięć tysięcy dziewięćset dziewięćdziesiąt dziewięć. Rozwinięcie liczby mapuje się do dokładnego zakresu cyfr źródłowych.
+
+Reguła jest celowo ograniczona do podstawowej formy liczebnika głównego rodzaju męskiego. Nie uwzględnia jeszcze rodzaju gramatycznego rzeczownika, przypadków, liczebników porządkowych ani odmiany liczebnika w zdaniu.
+
+## Obsługiwane jednostki
 
 | Zapis | Odczyt podstawowy |
 |---|---|
