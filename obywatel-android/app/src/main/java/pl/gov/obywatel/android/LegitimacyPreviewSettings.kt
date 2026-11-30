@@ -2749,9 +2749,11 @@ private data class CredentialOpticalMaps(
 )
 
 private fun credentialOpticalGrid(context: Context, preference: String, hardwareAccelerated: Boolean): Pair<Int, Int> {
-    if (preference == "performance" || !hardwareAccelerated) return 24 to 36
-    if (preference == "balanced") return 48 to 72
-    if (preference == "quality") return 72 to 108
+    // Gęstsza siatka zwiększa rozdzielczość pochodnych Sobela na urządzeniach
+    // korzystających ze ścieżki CPU. Shader GPU próbuje bezpośrednio źródłową bitmapę.
+    if (preference == "performance" || !hardwareAccelerated) return 48 to 72
+    if (preference == "balanced") return 96 to 144
+    if (preference == "quality") return 160 to 240
     val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
     val lowRam = activityManager?.isLowRamDevice == true || (activityManager?.memoryClass ?: 128) < 192
     val refreshRate = if (Build.VERSION.SDK_INT >= 30) {
@@ -2760,7 +2762,7 @@ private fun credentialOpticalGrid(context: Context, preference: String, hardware
         @Suppress("DEPRECATION")
         (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay?.refreshRate ?: 60f
     }
-    return if (lowRam || refreshRate < 55f) 24 to 36 else 48 to 72
+    return if (lowRam || refreshRate < 55f) 48 to 72 else 96 to 144
 }
 
 private fun credentialBumpMapBitmap(
