@@ -68,6 +68,7 @@ class AssistantTurnCoordinator(
         val transcript = request.messages.toMutableList()
         val completeText = StringBuilder()
         val toolResults = mutableListOf<AssistantTurnToolResult>()
+        val seenCallIds = mutableSetOf<String>()
         var toolRounds = 0
 
         try {
@@ -140,7 +141,8 @@ class AssistantTurnCoordinator(
                     return AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_ROUND_LIMIT_REACHED)
                 }
                 if (proposals.size > maxToolCallsPerTurn - toolResults.size ||
-                    proposals.map { it.callId }.toSet().size != proposals.size
+                    proposals.map { it.callId }.toSet().size != proposals.size ||
+                    proposals.any { it.callId in seenCallIds }
                 ) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_CALL_LIMIT_REACHED)
                 }
@@ -157,12 +159,13 @@ class AssistantTurnCoordinator(
                         )
                     }
                 }
-                if (transcript.size + proposals.size + 1 > LlmRequest.MAX_MESSAGES) {
+                if (transcript.size + 1 + proposals.size * 2 > LlmRequest.MAX_MESSAGES) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
                 }
                 transcript += LlmMessage(LlmMessageRole.ASSISTANT, assistantParts)
 
                 proposals.forEach { proposal ->
+                    seenCallIds += proposal.callId
                     val dispatch = toolRegistry.dispatch(proposal, policy)
                     toolResults += AssistantTurnToolResult(proposal, dispatch)
                     val output = dispatch.toUntrustedOutput()
