@@ -186,7 +186,7 @@ class ModelManifestTrustStore(
             ?: throw ModelManifestException(
                 "Wystawca rekordu przejścia nie istnieje, jest unieważniony albo nie ma uprawnienia transition."
             )
-        val delegatedUsages = record.usages.mapNotNull(ModelSigningKeyUsage::fromWireValue).toSet()
+        val delegatedUsages = record.usages.mapNotNull { ModelSigningKeyUsage.fromWireValue(it) }.toSet()
         if (delegatedUsages.size != record.usages.size || !issuer.usages.containsAll(delegatedUsages)) {
             throw ModelManifestException(
                 "Rekord przejścia nie może delegować zastosowań spoza uprawnień wystawcy."
