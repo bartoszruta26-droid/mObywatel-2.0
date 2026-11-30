@@ -382,7 +382,7 @@ object TtsPolishTextNormalizer {
     private fun isKnownMasculinePersonalForm(noun: String): Boolean =
         noun in masculinePersonalNominativePluralForms ||
             noun in masculinePersonalIrregularUnsupportedForms ||
-            masculinePersonalStemPrefixes.any(noun::startsWith)
+            masculinePersonalStemPrefixes.any { noun.startsWith(it) }
 
     private fun followingNoun(source: String, match: MatchResult): String? {
         val suffix = source.substring(match.range.last + 1)
