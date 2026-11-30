@@ -115,6 +115,10 @@ object TtsPolishTextNormalizer {
         val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toSet()
         standaloneIntegerPattern.findAll(source).forEach { match ->
             if (match.range.first in unitNumberStarts) return@forEach
+            val start = match.range.first
+            if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) {
+                return@forEach
+            }
             val value = match.groupValues[1].toInt()
             replacements += Replacement(
                 start = match.range.first,
