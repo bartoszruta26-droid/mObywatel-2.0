@@ -5,6 +5,7 @@ package pl.gov.obywatel.android.ai.assistant.domain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import pl.gov.obywatel.android.ai.assistant.data.DocumentDraftProposalParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,7 +50,7 @@ class DocumentDraftAssistantWorkflowTest {
         sourceLabel = "Wybrany dokument",
         text = "Pacjent: Jan Kowalski.",
         sourceStartUtf16 = 0,
-        sourceEndUtf16 = 23
+        sourceEndUtf16 = 22
     )
 
     private fun events(
