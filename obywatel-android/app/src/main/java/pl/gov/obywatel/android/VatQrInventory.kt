@@ -81,8 +81,6 @@ internal data class VatQrItem(
     val sourceDocumentSizeBytes: Long = 0L,
     val sourceDocumentMimeType: String = "",
     val sourceDocumentAddedAtEpochMillis: Long = 0L,
-    val evidenceIssuer: String = "",
-    val issuerAuthority: String = "",
     val sourceVerificationStatus: String = "niezweryfikowany",
     val evidenceClassification: String = "pomocniczy"
 )
@@ -329,7 +327,6 @@ internal object VatQrInventory {
             sourceDocumentReference=o.optString("sourceDocumentReference"),
             sourceDocumentSha256=o.optString("sourceDocumentSha256"), sourceDocumentSizeBytes=o.optLong("sourceDocumentSizeBytes"),
             sourceDocumentMimeType=o.optString("sourceDocumentMimeType"), sourceDocumentAddedAtEpochMillis=o.optLong("sourceDocumentAddedAtEpochMillis"),
-            evidenceIssuer=o.optString("evidenceIssuer"), issuerAuthority=o.optString("issuerAuthority"),
             sourceVerificationStatus=o.optString("sourceVerificationStatus","niezweryfikowany"),
             evidenceClassification=o.optString("evidenceClassification","pomocniczy"))
     }
