@@ -277,6 +277,41 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun inflectsOneInExplicitGenitiveSingularCountContexts() {
+        val source = "1 osoby, 1 kobiety, 1 godziny, 1 tabletki, 1 pacjentki, 1 położnej, " +
+            "1 pacjenta, 1 lekarza, 1 badania, 1 miejsca, 1 dziecka"
+        assertEquals(
+            "jednej osoby, jednej kobiety, jednej godziny, jednej tabletki, jednej pacjentki, " +
+                "jednej położnej, jednego pacjenta, jednego lekarza, jednego badania, " +
+                "jednego miejsca, jednego dziecka",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesOtherObliqueCasesAndMismatchedGenitivePluralForms() {
+        val source = "1 osobie, 1 osobą, 1 godzinom, 1 badaniu, 1 pacjentowi, 1 pacjentem, " +
+            "2 osób, 2 badań, 2 osoby, 2 badania, 2 pacjentów"
+        assertEquals(
+            "1 osobie, 1 osobą, 1 godzinom, 1 badaniu, 1 pacjentowi, 1 pacjentem, " +
+                "2 osób, 2 badań, dwie osoby, dwa badania, dwóch pacjentów",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun mapsGenitiveSingularNumeralsToExactUtf16DigitsAfterSupplementaryCharacters() {
+        val source = "😀 1 osoby; 1 pacjenta; 1 badania"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val feminineStart = result.text.indexOf("jednej")
+        val feminineRange = result.sourceRangeForOutput(feminineStart, feminineStart + "jednej".length)
+        assertEquals(source.indexOf("1 osoby"), feminineRange.first)
+        assertEquals(source.indexOf("1 osoby") + 1, feminineRange.last + 1)
+
+        val masculineStart = result.text.indexOf("jednego")
+        val masculineRange = result.sourceRangeForOutput(masculineStart, masculineStart + "jednego".length)
+        assertEquals(source.indexOf("1 pacjenta"), masculineRange.first)
+        assertEquals(source.indexOf("1 pacjenta") + 1, masculineRange.last + 1)
+    }
+
     @Test fun mapsFeminineAccusativeCardinalToExactUtf16SourceDigitRange() {
         val source = "😀 Podano 1 pacjentkę i 1 tabletkę."
         val result = TtsPolishTextNormalizer.normalize(source)
