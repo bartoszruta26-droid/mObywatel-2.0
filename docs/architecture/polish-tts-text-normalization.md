@@ -14,7 +14,7 @@ Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek mia
 - Rozwinięta nazwa jednostki mapuje się wyłącznie do źródłowego tokenu jednostki, a nie do liczby.
 - Dla liczb całkowitych stosowane są jawne reguły polskiej odmiany: 1, końcówki 2–4 z wyłączeniem 12–14 oraz pozostałe liczebniki.
 - Wartości dziesiętne otrzymują formę dopełniacza liczby pojedynczej.
-- Nieznane jednostki, samodzielne symbole, daty, adresy, nazwy leków i zapis chemiczny pozostają bez zmian.
+- Nieznane jednostki, samodzielne symbole, nazwy leków i zapis chemiczny pozostają bez zmian. Daty i godziny w rozpoznawalnych zapisach liczbowych są chronione przed częściową zamianą.
 - Token jednostki nie jest rozwijany, jeżeli bezpośrednio po skrócie występuje litera, cyfra lub podkreślenie; zapobiega to częściowemu dopasowaniu identyfikatorów alfanumerycznych.\n- Samodzielne liczby całkowite od 0 do 9999 mogą być odczytywane słownie w podstawowej formie liczebnika głównego rodzaju męskiego. Liczba poprzedzająca rozpoznaną jednostkę miary pozostaje cyframi.
 - Rozwinięcie nie oznacza walidacji klinicznej ani interpretacji dawki.
 
@@ -45,4 +45,4 @@ Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone 
 
 ## Ograniczenia
 
-Nie rozwijamy jeszcze dat, godzin, adresów, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odczyt liczby w rodzaju żeńskim lub nijakim, w przypadkach zależnych oraz w liczebnikach porządkowych wymaga odrębnej, kontekstowej reguły. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
+Nie rozwijamy jeszcze dat, godzin, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odczyt liczby w rodzaju żeńskim lub nijakim, w przypadkach zależnych oraz w liczebnikach porządkowych wymaga odrębnej, kontekstowej reguły. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
