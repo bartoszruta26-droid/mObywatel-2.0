@@ -224,7 +224,12 @@ class ModelCatalogInfrastructureTest {
         return Base64.getEncoder().encodeToString(signer.sign())
     }
 
-    private fun trustBundle(version: Long, modelKey: KeyPair, status: String = "ACTIVE"): ByteArray =
+    private fun trustBundle(
+        version: Long,
+        modelKey: KeyPair,
+        status: String = "ACTIVE",
+        keyId: String = "catalog-key"
+    ): ByteArray =
         JSONObject()
             .put("schemaVersion", ModelManifestTrustStore.SCHEMA_VERSION)
             .put("version", version)
@@ -232,7 +237,7 @@ class ModelCatalogInfrastructureTest {
                 "keys",
                 JSONArray().put(
                     JSONObject()
-                        .put("keyId", "catalog-key")
+                        .put("keyId", keyId)
                         .put("publicKeyX509", Base64.getEncoder().encodeToString(modelKey.public.encoded))
                         .put("status", status)
                 )
@@ -479,4 +484,71 @@ class ModelCatalogInfrastructureTest {
             SignedModelManifestVerifier.verify(bytes, Base64.getEncoder().encodeToString(byteArrayOf(1)), publicKey)
         }
     }
+    @Test
+    fun provenanceStoreRejectsReactivationOfRevokedSigningKey() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val anchor = TestTrustVersionAnchor()
+        val store = ModelManifestTrustStore(
+            File(temporaryFolder.root, "provenance-terminal-revocation/trust.json"),
+            root.public,
+            anchor
+        )
+        val active = trustBundle(1L, modelKey)
+        store.installSignedBundle(active, sign(active, root.private))
+        val revoked = trustBundle(2L, modelKey, status = "REVOKED")
+        store.installSignedBundle(revoked, sign(revoked, root.private))
+        val reactivated = trustBundle(3L, modelKey)
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(reactivated, sign(reactivated, root.private))
+        }
+        assertEquals(2L, store.currentVersion())
+        assertNull(store.trustedKey("catalog-key"))
+    }
+
+    @Test
+    fun provenanceStoreRequiresRevokedKeyTombstonesToRemainPresent() {
+        val root = keyPair()
+        val oldKey = keyPair()
+        val newKey = keyPair()
+        val store = ModelManifestTrustStore(
+            File(temporaryFolder.root, "provenance-revocation-tombstone/trust.json"),
+            root.public,
+            TestTrustVersionAnchor()
+        )
+        val active = trustBundle(1L, oldKey)
+        store.installSignedBundle(active, sign(active, root.private))
+        val revoked = trustBundle(2L, oldKey, status = "REVOKED")
+        store.installSignedBundle(revoked, sign(revoked, root.private))
+        val removed = trustBundle(3L, newKey, keyId = "catalog-new")
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(removed, sign(removed, root.private))
+        }
+        assertEquals(2L, store.currentVersion())
+        assertNull(store.trustedKey("catalog-key"))
+    }
+
+    @Test
+    fun provenanceStoreRejectsRebindingAnExistingKeyId() {
+        val root = keyPair()
+        val originalKey = keyPair()
+        val replacementKey = keyPair()
+        val store = ModelManifestTrustStore(
+            File(temporaryFolder.root, "provenance-key-id-rebinding/trust.json"),
+            root.public,
+            TestTrustVersionAnchor()
+        )
+        val initial = trustBundle(1L, originalKey)
+        store.installSignedBundle(initial, sign(initial, root.private))
+        val rebound = trustBundle(2L, replacementKey)
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(rebound, sign(rebound, root.private))
+        }
+        assertEquals(1L, store.currentVersion())
+        assertEquals(originalKey.public, store.trustedKey("catalog-key"))
+    }
+
 }
