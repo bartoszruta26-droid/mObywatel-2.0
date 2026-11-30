@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.Signature
+import java.security.SecureRandom
 import java.security.interfaces.RSAPublicKey
 import java.util.Base64
 
@@ -19,6 +20,15 @@ import java.util.Base64
  * signature contract, preventing duplicate-key and parser-normalization ambiguity.
  */
 object SignedModelManifestCheckpointVerifier {
+    private val secureRandom = SecureRandom()
+
+    /** Generate a fresh 256-bit request challenge encoded as URL-safe unpadded Base64. */
+    fun createRequestNonce(): String {
+        val randomBytes = ByteArray(32)
+        secureRandom.nextBytes(randomBytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes)
+    }
+
     const val MAX_PAYLOAD_BYTES = 1_024
     const val MIN_RSA_BITS = 2_048
     const val MAX_RSA_BITS = 8_192
