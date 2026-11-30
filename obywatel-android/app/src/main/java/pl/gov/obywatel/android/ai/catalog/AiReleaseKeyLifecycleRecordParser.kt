@@ -14,7 +14,7 @@ import java.security.MessageDigest
  * persist sequence state. Callers must verify the signature over the original
  * bytes before using any parsed field to change trust state.
  */
-data class ParsedAiReleaseKeyTransitionRecord(
+data class ParsedAiReleaseKeyTransitionRecord internal constructor(
     val rootEpoch: Long,
     val sequence: Long,
     val issuerKeyId: String,
@@ -39,7 +39,7 @@ data class ParsedAiReleaseKeyTransitionRecord(
  * Parsed revocation records are untrusted until their detached signature and
  * issuer authorization have been verified by a separate trust-chain component.
  */
-data class ParsedAiReleaseKeyRevocationRecord(
+data class ParsedAiReleaseKeyRevocationRecord internal constructor(
     val rootEpoch: Long,
     val sequence: Long,
     val issuerKeyId: String,
