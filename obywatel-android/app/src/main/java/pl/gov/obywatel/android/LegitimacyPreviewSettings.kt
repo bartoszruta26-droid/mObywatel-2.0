@@ -473,7 +473,7 @@ internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSetting
             scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag),
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
             caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
-            x = 0f, y = 96f, scale = 4f, rotation = settings.crestRotation,
+            x = 0f, y = 96f, scale = 2f, rotation = settings.crestRotation,
             captionScale = 1.5f, captionPosition = "Pod grafiką", visible = settings.showCrest)
     )
 
@@ -688,6 +688,7 @@ internal fun mergeSharedLegitimacyAppearance(
         showCrest = shared.showCrest,
         showLogo = shared.showLogo,
         showBackground = shared.showBackground,
+        backgroundAssetId = shared.backgroundAssetId,
         graphicScale = shared.graphicScale,
         graphicRotation = shared.graphicRotation,
         graphicOffsetX = shared.graphicOffsetX,
@@ -1112,6 +1113,7 @@ internal fun LegitimacyPreviewSettingsPanel(
     var positionMenu by remember { mutableStateOf(false) }
     var importKind by remember { mutableStateOf("Herb") }
     var selectedGraphicSlot by remember { mutableStateOf("graphic-1") }
+    var expandedGraphicId by remember(documentKey) { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
 
     fun update(value: LegitimacyPreviewSettings) {
@@ -1375,12 +1377,16 @@ internal fun LegitimacyPreviewSettingsPanel(
                                     add(index + 1, removeAt(index))
                                 }))
                             }, enabled = index < editableGraphics.lastIndex) { Text("↓") }
+                            TextButton(onClick = {
+                                expandedGraphicId = if (expandedGraphicId == element.id) null else element.id
+                            }) { Text(if (expandedGraphicId == element.id) "Zwiń" else "Edytuj") }
                             Checkbox(checked = element.visible, onCheckedChange = { checked ->
                                 update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(visible = checked) else it }))
                             })
-                            Text("Widoczny")
+                            Text("Wyświetl")
                             TextButton(onClick = { update(settings.copy(graphicElements = editableGraphics.filterNot { it.id == element.id })) }) { Text("Usuń") }
                         }
+                        if (expandedGraphicId == element.id) {
                         GraphicAssetPreviewGrid(
                             title = "Grafika — dowolny zasób", selectedId = element.assetId,
                             choices = remember(documentKey, assets) {
@@ -1441,6 +1447,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -1450,8 +1457,12 @@ internal fun LegitimacyPreviewSettingsPanel(
             }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size + 1})") }
             Text("Widoczność pól ustawiasz bezpośrednio przy odpowiednim polu danych.", style = MaterialTheme.typography.bodySmall)
             }
-            if (assetSelectionOnly || documentKey != GLOBAL_LEGITIMACY_APPEARANCE_KEY) {
-            Text("Wybierz herb, flagę, tło i logo niezależnie dla tego dokumentu.", style = MaterialTheme.typography.bodySmall)
+            if (true) {
+            Text(
+                if (documentKey == GLOBAL_LEGITIMACY_APPEARANCE_KEY) "Wybierz wspólne zasoby graficzne dla wszystkich legitymacji."
+                else "Wybierz zasoby graficzne przypisane do tego dokumentu.",
+                style = MaterialTheme.typography.bodySmall
+            )
             GraphicAssetPreviewGrid(
                 title = "Herb / godło — wybierz podgląd",
                 selectedId = settings.crestAssetId,
@@ -2444,7 +2455,7 @@ internal fun UnifiedCredentialCard(
                 when {
                     animationEnabled && rotationVectorSensor == null -> "Wyłącz animację"
                     animationEnabled -> "Wyłącz animację"
-                    else -> "Włącz animację 3D"
+                    else -> "Animuj"
                 },
                 color = Color.White, fontWeight = FontWeight.SemiBold
             )
