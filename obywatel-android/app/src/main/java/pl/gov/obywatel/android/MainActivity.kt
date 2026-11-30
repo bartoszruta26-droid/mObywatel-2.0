@@ -788,6 +788,7 @@ internal val documentDisplayOptions = (listOf(
 ).distinctBy { it.first }
 
 internal fun documentVisibilityGroup(id: String): String = when {
+    id.startsWith("vat_") -> "Służba VAT"
     id.startsWith("un_") || id.startsWith("who_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
     id == "contact_business_card" -> "Służba zawodowa"
@@ -900,7 +901,7 @@ internal val documentVisibilityGroupOrder = listOf(
     "Bez szczególnej formy prawnej", "Służba osobista", "Służba rodowa", "Służba cywilna", "Służba państwowa",
     "Służba kościelna", "Służba międzynarodowa", "Służba zbrojna", "Służba zawodowa",
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna",
-    "Służba finansowa", "Służba zdrowotna", "Zasoby i dokumenty własne"
+    "Służba finansowa", "Służba VAT", "Służba zdrowotna", "Zasoby i dokumenty własne"
 )
 private fun documentGroupIconResource(group: String): Int = when (group) {
     "Bez szczególnej formy prawnej" -> R.drawable.lib_ic_document
@@ -925,6 +926,7 @@ private val armedServiceDocumentIds = setOf(
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
     id to when {
         id in setOf("identity", "receipts", "foreign_prescription", "payment_transactions", INTERNATIONAL_MEDICAL_CERTIFICATE_ID) -> "dashboard"
+        id.startsWith("vat_") -> "other"
         id == "financial_service" -> "other"
         // Donation ledger cards are available in the catalog but never shown by default.
         id in setOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
