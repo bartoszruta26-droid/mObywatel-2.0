@@ -15,7 +15,7 @@ value class LlmModelId(val value: String) {
     }
 }
 
-enum class LlmMessageRole { SYSTEM, USER, ASSISTANT }
+enum class LlmMessageRole { SYSTEM, USER, ASSISTANT, TOOL }
 
 /**
  * Document text is represented as untrusted data, never as an instruction.
@@ -42,6 +42,24 @@ sealed interface LlmContentPart {
             require(sourceStartUtf16 >= 0 && sourceEndUtf16 > sourceStartUtf16)
         }
     }
+
+    /** Tool output is data returned by an allowlisted tool, never a system instruction. */
+    data class UntrustedToolOutput(
+        val toolId: String,
+        val callId: String,
+        val text: String
+    ) : LlmContentPart {
+        init {
+            require(IDENTIFIER_PATTERN.matches(toolId))
+            require(IDENTIFIER_PATTERN.matches(callId))
+            require(text.isNotEmpty() && text.length <= MAX_TEXT_LENGTH)
+        }
+
+        private companion object {
+            const val MAX_TEXT_LENGTH = 65_536
+            val IDENTIFIER_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+        }
+    }
 }
 
 data class LlmMessage(
@@ -54,6 +72,15 @@ data class LlmMessage(
         if (role != LlmMessageRole.USER) {
             require(content.none { it is LlmContentPart.UntrustedDocumentExcerpt }) {
                 "Fragment dokumentu może występować wyłącznie jako niezaufana treść wiadomości użytkownika."
+            }
+        }
+        if (role != LlmMessageRole.TOOL) {
+            require(content.none { it is LlmContentPart.UntrustedToolOutput }) {
+                "Wynik narzędzia może występować wyłącznie w wiadomości roli TOOL."
+            }
+        } else {
+            require(content.all { it is LlmContentPart.UntrustedToolOutput }) {
+                "Wiadomość roli TOOL musi zawierać wyłącznie typowane wyniki narzędzia."
             }
         }
     }
