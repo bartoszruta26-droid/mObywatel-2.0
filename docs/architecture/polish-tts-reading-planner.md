@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
 # Zintegrowany plan odczytu polskiego TTS
 
 `TtsReadingPlanner` koordynuje trzy istniejące etapy: klasyfikację gatunku tekstu, normalizację polską i planowanie prozodii. Dzięki temu wybór profilu nie pozostaje odłączoną sugestią klasyfikatora.
