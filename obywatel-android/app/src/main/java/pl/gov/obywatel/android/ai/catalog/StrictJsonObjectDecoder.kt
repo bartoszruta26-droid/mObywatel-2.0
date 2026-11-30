@@ -43,22 +43,24 @@ internal object StrictJsonObjectDecoder {
         fun validateObject() {
             skipWhitespace()
             if (peek() != '{') fail("Główną wartością JSON musi być obiekt.")
-            parseObject()
+            parseObject(0)
             skipWhitespace()
             if (offset != source.length) fail("Dodatkowe dane po obiekcie JSON.")
         }
 
-        private fun parseValue() {
+        private fun parseValue(depth: Int) {
+            if (depth > MAX_NESTING_DEPTH) fail("Przekroczono limit zagnieżdżenia JSON.")
             skipWhitespace()
             when (peek()) {
-                '{' -> parseObject()
-                '[' -> parseArray()
+                '{' -> parseObject(depth)
+                '[' -> parseArray(depth)
                 '"' -> parseString()
                 else -> parsePrimitive()
             }
         }
 
-        private fun parseObject() {
+        private fun parseObject(depth: Int) {
+            if (depth > MAX_NESTING_DEPTH) fail("Przekroczono limit zagnieżdżenia JSON.")
             expect('{')
             skipWhitespace()
             if (consume('}')) return
@@ -71,19 +73,20 @@ internal object StrictJsonObjectDecoder {
                 if (!names.add(name)) fail("Powtórzona nazwa pola obiektu JSON.")
                 skipWhitespace()
                 expect(':')
-                parseValue()
+                parseValue(depth + 1)
                 skipWhitespace()
                 if (consume('}')) return
                 expect(',')
             }
         }
 
-        private fun parseArray() {
+        private fun parseArray(depth: Int) {
+            if (depth > MAX_NESTING_DEPTH) fail("Przekroczono limit zagnieżdżenia JSON.")
             expect('[')
             skipWhitespace()
             if (consume(']')) return
             while (true) {
-                parseValue()
+                parseValue(depth + 1)
                 skipWhitespace()
                 if (consume(']')) return
                 expect(',')
@@ -167,6 +170,7 @@ internal object StrictJsonObjectDecoder {
             throw ModelManifestException(message)
 
         companion object {
+            private const val MAX_NESTING_DEPTH = 32
             private val HEX = Regex("^[0-9a-fA-F]{4}$")
             private val JSON_NUMBER =
                 Regex("^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$")
