@@ -60,7 +60,20 @@ internal data class VatQrItem(
     val declaredDestination: String,
     val finalRecipient: String,
     val qrToken: String = UUID.randomUUID().toString(),
-    val confirmations: List<VatQrConfirmation> = emptyList()
+    val confirmations: List<VatQrConfirmation> = emptyList(),
+    val mrn: String = "",
+    val massNetKg: String = "",
+    val massGrossKg: String = "",
+    val cnHsCode: String = "",
+    val dispatchPlace: String = "",
+    val dispatchDate: String = "",
+    val exitDate: String = "",
+    val deliveryDate: String = "",
+    val evidenceIssuer: String = "",
+    val issuerAuthority: String = "",
+    val sourceDocumentReference: String = "",
+    val sourceVerificationStatus: String = "niezweryfikowany",
+    val evidenceClassification: String = "pomocniczy"
 )
 
 internal data class VatQrScanResult(val item: VatQrItem, val confirmation: VatQrConfirmation)
@@ -233,6 +246,13 @@ internal object VatQrInventory {
                 .put("invoiceNumber",item.invoiceNumber).put("description",item.description).put("quantity",item.quantity)
                 .put("serialOrBatch",item.serialOrBatch).put("declaredDestination",item.declaredDestination)
                 .put("finalRecipient",item.finalRecipient).put("qrToken",item.qrToken)
+                .put("mrn",item.mrn).put("massNetKg",item.massNetKg).put("massGrossKg",item.massGrossKg)
+                .put("cnHsCode",item.cnHsCode).put("dispatchPlace",item.dispatchPlace)
+                .put("dispatchDate",item.dispatchDate).put("exitDate",item.exitDate).put("deliveryDate",item.deliveryDate)
+                .put("evidenceIssuer",item.evidenceIssuer).put("issuerAuthority",item.issuerAuthority)
+                .put("sourceDocumentReference",item.sourceDocumentReference)
+                .put("sourceVerificationStatus",item.sourceVerificationStatus)
+                .put("evidenceClassification",item.evidenceClassification)
                 .put("confirmations",JSONArray().also { events -> item.confirmations.forEach { events.put(confirmationJson(it)) } }))
         }
     }
@@ -247,7 +267,14 @@ internal object VatQrInventory {
                 val e=events.getJSONObject(j)
                 VatQrConfirmation(e.getString("actorId"),e.getString("actorName"),VatQrActorRole.valueOf(e.getString("actorRole")),
                     e.getString("destination"),e.getLong("confirmedAtEpochMillis"),e.optString("evidenceReference"),e.optString("statement"))
-            })
+            },
+            mrn=o.optString("mrn"), massNetKg=o.optString("massNetKg"), massGrossKg=o.optString("massGrossKg"),
+            cnHsCode=o.optString("cnHsCode"), dispatchPlace=o.optString("dispatchPlace"),
+            dispatchDate=o.optString("dispatchDate"), exitDate=o.optString("exitDate"), deliveryDate=o.optString("deliveryDate"),
+            evidenceIssuer=o.optString("evidenceIssuer"), issuerAuthority=o.optString("issuerAuthority"),
+            sourceDocumentReference=o.optString("sourceDocumentReference"),
+            sourceVerificationStatus=o.optString("sourceVerificationStatus","niezweryfikowany"),
+            evidenceClassification=o.optString("evidenceClassification","pomocniczy"))
     }
 
     private fun encrypt(plain: ByteArray): ByteArray {
