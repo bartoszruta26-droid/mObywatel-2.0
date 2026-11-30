@@ -35,22 +35,12 @@ class DocumentDraftTest {
     )
 
     @Test
-    fun aiSuggestionsStartUnreviewedAndCannotBeCreatedAsConfirmed() {
-        assertEquals(
-            DocumentDraftFieldReview.NEEDS_REVIEW,
-            suggestion("patient-name", "Jan Kowalski").review
-        )
-        assertThrows(IllegalArgumentException::class.java) {
-            DocumentDraftField(
-                fieldId = "patient-name",
-                label = "Imię i nazwisko",
-                value = "Jan Kowalski",
-                required = true,
-                origin = DocumentDraftValueOrigin.AI_SUGGESTION,
-                confidence = 0.9f,
-                review = DocumentDraftFieldReview.USER_CONFIRMED
-            )
-        }
+    fun aiSuggestionsStartUnreviewedAndRetainTheirOriginAfterUserConfirmation() {
+        val proposal = draft(listOf(suggestion("patient-name", "Jan Kowalski")))
+        assertEquals(DocumentDraftFieldReview.NEEDS_REVIEW, proposal.fields.single().review)
+        val confirmed = proposal.confirmField("patient-name")
+        assertEquals(DocumentDraftValueOrigin.AI_SUGGESTION, confirmed.fields.single().origin)
+        assertEquals(DocumentDraftFieldReview.USER_CONFIRMED, confirmed.fields.single().review)
     }
 
     @Test
