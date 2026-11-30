@@ -24,7 +24,7 @@ class VerifiedAiModelCatalog private constructor(
     private val delegate = ManifestBackedAiModelCatalog(immutableManifestCopy(manifest))
 
     override fun list(task: AiModelTask?, language: String?): List<AiModelDescriptor> =
-        delegate.list(task, language)
+        Collections.unmodifiableList(delegate.list(task, language))
 
     override fun find(id: String, version: String): AiModelDescriptor? =
         delegate.find(id, version)
