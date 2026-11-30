@@ -7,8 +7,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class TtsPolishTextNormalizerTest {
-    @Test
-    fun expandsOnlyExplicitlySupportedPolishAbbreviations() {
+    @Test fun expandsOnlyExplicitlySupportedPolishAbbreviations() {
         val result = TtsPolishTextNormalizer.normalize(
             "Wyniki, m.in. ciśnienie, np. 120/80, tzn. wartości pomiaru itd."
         )
@@ -18,22 +17,43 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
-    @Test
-    fun preservesUnknownAbbreviationsNamesNumbersAndPunctuation() {
+    @Test fun preservesUnknownAbbreviationsNamesNumbersAndPunctuation() {
         val source = "dr n. med. Anna Kowalska, ul. Łąkowa 7, 12.05.2026, 5 mg."
-        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(
+            "dr n. med. Anna Kowalska, ul. Łąkowa 7, 12.05.2026, 5 miligramów.",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
     }
 
-    @Test
-    fun preservesPolishDiacriticsAndAppliesSimpleSourceCasing() {
+    @Test fun expandsUnitsWithPolishNumeralInflection() {
+        val source = "1 mg, 2 mg, 5 mg, 12 mg, 21 mg, 1,5 mg"
+        assertEquals(
+            "1 miligram, 2 miligramy, 5 miligramów, 12 miligramów, 21 miligram, 1,5 miligramu",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun expandsCommonClinicalAndMeasurementUnits() {
+        val source = "120 mmHg; 37,5 °C; 500 ml; 2 kg; 3 cm; 4 µg"
+        assertEquals(
+            "120 milimetrów słupa rtęci; 37,5 stopnia Celsjusza; 500 mililitrów; 2 kilogramy; 3 centymetry; 4 mikrogramy",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun leavesUnknownUnitsAndUnattachedUnitsUnchanged() {
+        val source = "5 xyz, xyz, mg, 5 mg/dl"
+        assertEquals("5 xyz, xyz, mg, 5 miligramów/dl", TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun preservesPolishDiacriticsAndAppliesSimpleSourceCasing() {
         assertEquals(
             "Między innymi Łódź; NA PRZYKŁAD żółć.",
             TtsPolishTextNormalizer.normalize("M.in. Łódź; NP. żółć.").text
         )
     }
 
-    @Test
-    fun mapsExpandedPhraseToCompleteAbbreviationSourceRange() {
+    @Test fun mapsExpandedPhraseToCompleteAbbreviationSourceRange() {
         val source = "A np. B"
         val result = TtsPolishTextNormalizer.normalize(source)
         val phraseStart = result.text.indexOf("na przykład")
@@ -42,8 +62,16 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.indexOf("np.") + "np.".length, mapped.last + 1)
     }
 
-    @Test
-    fun unchangedRunsKeepExactUtf16SourceOffsets() {
+    @Test fun mapsExpandedUnitToUnitTokenWithoutStealingNumericPrefix() {
+        val source = "Dawka 5 mg dziennie"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val phraseStart = result.text.indexOf("miligramów")
+        val mapped = result.sourceRangeForOutput(phraseStart, phraseStart + "miligramów".length)
+        assertEquals(source.indexOf("mg"), mapped.first)
+        assertEquals(source.indexOf("mg") + 2, mapped.last + 1)
+    }
+
+    @Test fun unchangedRunsKeepExactUtf16SourceOffsets() {
         val source = "Łódź 😀 np. test"
         val result = TtsPolishTextNormalizer.normalize(source)
         val suffixStart = result.text.indexOf(" test")
@@ -52,21 +80,18 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.length, mapped.last + 1)
     }
 
-    @Test
-    fun doesNotExpandAbbreviationInsideAnotherWord() {
+    @Test fun doesNotExpandAbbreviationInsideAnotherWord() {
         val source = "xnp. oraz np. przykład"
         assertEquals("xnp. oraz na przykład przykład", TtsPolishTextNormalizer.normalize(source).text)
     }
 
-    @Test
-    fun rejectsMalformedUtf16() {
+    @Test fun rejectsMalformedUtf16() {
         assertThrows(IllegalArgumentException::class.java) {
             TtsPolishTextNormalizer.normalize("tekst\uD800")
         }
     }
 
-    @Test
-    fun emptyInputProducesNoMappings() {
+    @Test fun emptyInputProducesNoMappings() {
         val result = TtsPolishTextNormalizer.normalize("")
         assertEquals("", result.text)
         assertEquals(emptyList<TtsTextSourceMapping>(), result.mappings)
