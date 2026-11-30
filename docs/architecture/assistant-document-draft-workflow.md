@@ -75,3 +75,17 @@ Dodano `AssistantDocumentDraftReviewPanel` w istniejącym pakiecie UI dokumentó
 - przekazuje zatwierdzony projekt do hosta przez callback; sam nie zapisuje i nie eksportuje pliku.
 
 Wartość edytowana przez użytkownika przechodzi do stanu `NEEDS_REVIEW`; samo wpisywanie nie oznacza potwierdzenia. Dopiero osobna czynność użytkownika zmienia stan na `USER_CONFIRMED`.
+
+
+## Walidacja odpowiedzi LLM względem szablonu — etap AI-DOC-01D
+
+Dodano `DocumentDraftTemplate` i `DocumentDraftProposalParser`. Parser:
+- przyjmuje ograniczony rozmiar JSON i liczbę pól;
+- sprawdza identyfikator szablonu i identyfikatory pól względem schematu dostarczonego przez aplikację;
+- odrzuca nieznane, powtórzone i zbyt długie pola;
+- odrzuca referencje do dokumentów spoza zakresu wybranego przez użytkownika;
+- nie przyjmuje od modelu statusu przeglądu ani zatwierdzenia;
+- tworzy wpis dla każdego pola szablonu; brakujące wartości pozostają puste i wymagają uzupełnienia/przeglądu;
+- oznacza wszystkie wartości modelu jako niezatwierdzone sugestie.
+
+Parser nie wykonuje zapisu, nie podejmuje decyzji o prawdziwości danych i nie ufa deklarowanej przez model pewności.
