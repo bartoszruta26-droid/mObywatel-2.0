@@ -46,3 +46,21 @@ Pierwszy etap dostarcza wyłącznie model domenowy i testy polityki przeglądu. 
 - zapisu, eksportu ani interfejsu użytkownika.
 
 Te elementy są kolejnymi etapami AI-DOC-02 i AI-DOC-03. Nie należy opisywać samego kontraktu jako gotowej funkcji automatycznego wypełniania.
+
+
+## Integracja z edytorem dokumentów — etap AI-DOC-01B
+
+Dodano adapter `AssistantDocumentDraftApplier` w pakiecie `documentprocessing`. Przyjmuje wyłącznie zatwierdzony projekt i jawne mapowanie identyfikatorów pól na identyfikatory istniejących bloków tekstowych edytowalnego dokumentu.
+
+- nie pozwala zastosować projektu przed zatwierdzeniem;
+- wymaga mapowania wszystkich pól dokładnie raz;
+- odrzuca brakujące, niejednoznaczne i nietekstowe cele;
+- tworzy nową kopię `EditableDocument`, nie modyfikuje źródła;
+- zachowuje poprzednią treść w `BlockProvenance.originalText`;
+- rozróżnia pochodzenie AI, ręczne i z wybranego dokumentu;
+- oznacza zastosowane bloki jako zatwierdzone przez człowieka;
+- nie zapisuje ani nie eksportuje pliku.
+
+Dodano testy adaptera dla pochodzenia, ochrony oryginalnej treści, mapowania oraz odmowy zastosowania niezatwierdzonego projektu.
+
+Nadal wymagane są: parser odpowiedzi LLM, definicje schematów rzeczywistych szablonów, UI przeglądu pól i połączenie z istniejącym eksportem DOCX/PDF.
