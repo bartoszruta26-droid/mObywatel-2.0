@@ -73,6 +73,16 @@ class BankAccountsNavigationTest {
         }
     }
 
+    private fun waitForTagNotDisplayed(tag: String, timeoutMillis: Long = 5_000) {
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitUntil(timeoutMillis = timeoutMillis) {
+            runCatching {
+                composeRule.onNodeWithTag(tag).assertIsDisplayed()
+                false
+            }.getOrDefault(true)
+        }
+    }
+
     private fun waitForContentDescription(description: String, timeoutMillis: Long = 5_000) {
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitUntil(timeoutMillis = timeoutMillis) {
@@ -226,27 +236,30 @@ class BankAccountsNavigationTest {
             .assertIsDisplayed()
             .performClick()
         advanceAfterInteraction()
-        // Assert the observable selection state instead of waiting for the popup
-        // semantics node to disappear; popup exit semantics are implementation detail.
+        waitForTagNotDisplayed("document-default-icon-option-lib_ic_credit_card")
         composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals("Karta")
 
-        // Open the selector again and restore the automatic choice.
-        // If the popup transition is still represented in the semantics tree,
-        // the option remains targetable; if it has closed, this click opens it.
+        // Restore the automatic default and wait until the popup is no longer displayed.
         composeRule.onNodeWithTag("document-default-icon-selector").performClick()
         advanceAfterInteraction()
         composeRule.onNodeWithTag("document-default-icon-option-automatic")
             .assertIsDisplayed()
             .performClick()
         advanceAfterInteraction()
+        waitForTagNotDisplayed("document-default-icon-option-automatic")
         composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals(defaultIconOption)
 
-        composeRule.onNodeWithText("Dowód tożsamości").performScrollToWithClock()
-        // Każdy wiersz dokumentu ma własny selektor; drugi odpowiada „Dowód tożsamości”.
-        composeRule.onNodeWithTag("document-icon-selector-identity").performScrollToWithClock().performClick()
-        composeRule.onNodeWithText("Paszport").performClick()
+        // Use a document-specific option tag; the same visible label can occur elsewhere.
+        composeRule.onNodeWithTag("document-icon-selector-identity")
+            .performScrollToWithClock()
+            .assertIsDisplayed()
+            .performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("Paszport").assertIsDisplayed()
+        val passportOption = "document-icon-option-identity-documents_passport"
+        waitForTag(passportOption)
+        composeRule.onNodeWithTag(passportOption).assertIsDisplayed().performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithTag("document-icon-selector-identity").assertTextEquals("Paszport")
     }
 
     @Test
