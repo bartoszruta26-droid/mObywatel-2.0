@@ -26,7 +26,8 @@ Obie metody sprawdzają:
 6. zgodność SHA-256 kodowania klucza publicznego z odciskiem wystawcy w payloadzie;
 7. limit długości Base64 wynikający z modułu RSA;
 8. dokładną długość podpisu i kanoniczne kodowanie standard Base64;
-9. podpis SHA256withRSA nad dokładnymi oryginalnymi bajtami payloadu, łącznie z końcowym LF.
+9. jednorazową kopię wejściowego ByteArray, aby parser i weryfikator nie obserwowały różnych treści przy równoczesnej modyfikacji przez wywołującego;
+10. podpis SHA256withRSA nad dokładnymi bajtami tej kopii, łącznie z końcowym LF.
 
 Algorytm podpisu wynika z rzeczywistego typu przekazanego klucza, a nie z pola transportowego ani z subjectAlgorithm. To ostatnie pole opisuje algorytm klucza następcy, nie algorytm podpisu wystawcy.
 
