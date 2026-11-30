@@ -20,6 +20,17 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.align
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.dp
 
 /** QR inventory for humanitarian/export consignments. QR codes identify records; they do not prove customs exit. */
 internal enum class VatQrActorRole { BUYER, CARRIER, RECIPIENT, BISHOP, APOSTLE, CHURCH_REPRESENTATIVE, PRESIDENT, DEPUTY, WITNESS, ORGANIZATION }
