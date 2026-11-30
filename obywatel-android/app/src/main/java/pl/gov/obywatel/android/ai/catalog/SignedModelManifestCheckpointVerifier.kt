@@ -37,7 +37,8 @@ object SignedModelManifestCheckpointVerifier {
 
     /**
      * Expected payload (exact UTF-8/ASCII bytes, final LF required):
-     * schemaVersion=1
+     * schemaVersion=2
+     * domain=ai-model-manifest-checkpoint
      * revision=<positive decimal Long>
      * manifestSha256=<64 lowercase hexadecimal characters>
      * nonce=<32..128 URL-safe characters>
@@ -127,20 +128,21 @@ object SignedModelManifestCheckpointVerifier {
             throw ModelManifestException("Checkpoint musi kończyć się pojedynczym LF.")
         }
         val lines = text.dropLast(1).split('\n')
-        if (lines.size != 6 ||
-            lines[0] != "schemaVersion=1" ||
-            !lines[1].startsWith("revision=") ||
-            !lines[2].startsWith("manifestSha256=") ||
-            !lines[3].startsWith("nonce=") ||
-            !lines[4].startsWith("issuedAtEpochSeconds=") ||
-            !lines[5].startsWith("expiresAtEpochSeconds=")) {
-            throw ModelManifestException("Checkpoint ma niekanoniczny format lub kolejność pól.")
+        if (lines.size != 7 ||
+            lines[0] != "schemaVersion=2" ||
+            lines[1] != "domain=ai-model-manifest-checkpoint" ||
+            !lines[2].startsWith("revision=") ||
+            !lines[3].startsWith("manifestSha256=") ||
+            !lines[4].startsWith("nonce=") ||
+            !lines[5].startsWith("issuedAtEpochSeconds=") ||
+            !lines[6].startsWith("expiresAtEpochSeconds=")) {
+            throw ModelManifestException("Checkpoint ma niekanoniczny format, domenę lub kolejność pól.")
         }
-        val revisionText = lines[1].removePrefix("revision=")
-        val digest = lines[2].removePrefix("manifestSha256=")
-        val nonce = lines[3].removePrefix("nonce=")
-        val issuedText = lines[4].removePrefix("issuedAtEpochSeconds=")
-        val expiresText = lines[5].removePrefix("expiresAtEpochSeconds=")
+        val revisionText = lines[2].removePrefix("revision=")
+        val digest = lines[3].removePrefix("manifestSha256=")
+        val nonce = lines[4].removePrefix("nonce=")
+        val issuedText = lines[5].removePrefix("issuedAtEpochSeconds=")
+        val expiresText = lines[6].removePrefix("expiresAtEpochSeconds=")
         if (!revisionText.matches(Regex("^[1-9][0-9]{0,18}$")) ||
             !digest.matches(Regex("^[0-9a-f]{64}$")) ||
             !nonce.matches(Regex("^[A-Za-z0-9_-]{32,128}$")) ||

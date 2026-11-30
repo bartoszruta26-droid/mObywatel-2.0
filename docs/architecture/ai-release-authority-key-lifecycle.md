@@ -16,7 +16,7 @@ Protokół musi być wdrażany jako osobna, wersjonowana warstwa nad weryfikator
 3. **Klucz awaryjny** — odrębny klucz odzyskiwania, przechowywany offline i objęty udokumentowaną procedurą wieloosobowej kontroli.
 4. Każdy klucz ma niepowtarzalny `keyId`, algorytm, odcisk SHA-256 klucza publicznego, zakres zastosowania, numer epoki, okres obowiązywania i status.
 
-Preferowane jest oddzielenie kluczy do podpisywania manifestów, checkpointów i metadanych unieważnień. Podpis musi być związany z domeną protokołu i konkretnym zastosowaniem, aby wykluczyć użycie podpisu z jednego celu w innym.
+Preferowane jest oddzielenie kluczy do podpisywania manifestów, checkpointów i metadanych unieważnień. Podpis musi być związany z domeną protokołu i konkretnym zastosowaniem, aby wykluczyć użycie podpisu z jednego celu w innym. Dla checkpointu manifestu aplikacja wymaga podpisanego pola `domain=ai-model-manifest-checkpoint` w schemacie 2; pole jest częścią dokładnych bajtów podpisu. Każdy inny typ obiektu musi używać własnej, niezamiennej domeny i wersji schematu.
 
 ## Kanoniczny rekord delegacji i rotacji
 
