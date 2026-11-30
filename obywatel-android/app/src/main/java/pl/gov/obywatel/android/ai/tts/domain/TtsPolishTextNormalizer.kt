@@ -78,6 +78,14 @@ object TtsPolishTextNormalizer {
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
     )
     private val shortCountNouns = setOf("dni", "lat", "rok", "lata", "raz", "razy")
+    // Explicit feminine nouns only; unknown grammatical contexts keep the existing conservative rules.
+    private val feminineCountNouns = setOf(
+        "osoba", "osoby", "kobieta", "kobiety", "godzina", "godziny",
+        "minuta", "minuty", "sekunda", "sekundy", "tabletka", "tabletki",
+        "kapsułka", "kapsułki", "dawka", "dawki", "kropla", "krople",
+        "łyżka", "łyżki", "szklanka", "szklanki", "strona", "strony",
+        "grupa", "grupy", "jednostka", "jednostki"
+    )
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -127,7 +135,7 @@ object TtsPolishTextNormalizer {
                 start = match.range.first,
                 end = match.range.last + 1,
                 tokenStart = match.range.first,
-                spoken = spellCardinal(value)
+                spoken = spellCardinal(value, followingNoun(source, match))
             )
         }
 
@@ -190,9 +198,19 @@ object TtsPolishTextNormalizer {
             normalized !in shortCountNouns
     }
 
-    private fun spellCardinal(value: Int): String {
+    private fun followingNoun(source: String, match: MatchResult): String? {
+        val suffix = source.substring(match.range.last + 1)
+        return numberFollowedByTokenPattern.find(suffix)?.groupValues?.getOrNull(1)
+            ?.lowercase(Locale.ROOT)
+    }
+
+    private fun spellCardinal(value: Int, followingNoun: String?): String {
         require(value in 0..9_999)
         if (value == 0) return "zero"
+        if (followingNoun in feminineCountNouns) {
+            if (value == 1) return "jedna"
+            if (value == 2) return "dwie"
+        }
 
         val ones = listOf("", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć")
         val teens = listOf(
