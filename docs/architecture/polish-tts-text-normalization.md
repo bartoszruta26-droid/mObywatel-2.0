@@ -119,7 +119,7 @@ Nie rozwijamy jeszcze dat bez jawnej etykiety, godzin bez jawnej etykiety, godzi
 Normalizacja zwraca teraz również `prosodyPlan`, czyli plan fraz do syntezy. Plan zachowuje mapowanie zakresów UTF-16 do źródła i nie dopisuje do tekstu znaczników pauzy ani emocji.
 
 - Frazy są rozdzielane na granicach przecinków, średników, dwukropków, zdań i akapitów.
-- Chronione są przecinki dziesiętne, godziny i typowe skróty.
+- Chronione są przecinki dziesiętne, godziny nieoznaczone i typowe skróty. Jawnie oznaczone godziny cyfrowe są normalizowane przed planowaniem prozodii, a nieoznaczone zapisy HH:MM zachowują dwukropek bez dzielenia frazy.
 - Pauzy mają jawne, testowane wartości początkowe.
 - Zwolnienie i wyraźniejsza artykulacja są stosowane do ostrzeżeń, instrukcji i wartości medycznych w profilu MEDICAL.
 - Długie neutralne frazy mogą być nieznacznie przyspieszone.
