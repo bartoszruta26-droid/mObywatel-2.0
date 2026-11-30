@@ -419,9 +419,9 @@ internal object VCardCodec {
 }
 
 /**
- * Rozszerzony profil wizytówki na bazie vCard 4.0.
- * Dane kontaktowe używają standardowych właściwości RFC 6350; pozostałe
- * elementy są zachowywane w jawnych rozszerzeniach X-BCARD-*.
+ * Rozszerzony profil wizytówki w formacie vCard 4.0: RFC 6350 z aktualizacjami
+ * RFC 9554 i RFC 9555. Pola standardowe pozostają interoperacyjne, a dane
+ * specyficzne dla aplikacji są jawnie przenoszone w rozszerzeniach X-BCARD-*.
  */
 internal object ContactBusinessCardCodec {
     private val fieldProperties = linkedMapOf(
@@ -489,6 +489,23 @@ internal object ContactBusinessCardCodec {
         return result
     }
 
+    private fun telephoneLine(value: String, type: String): String {
+        val trimmed = value.trim()
+        val suppliedUri = trimmed.takeIf { it.startsWith("tel:", ignoreCase = true) }
+        val compactNumber = trimmed.replace(Regex("[\\s().-]"), "")
+        val e164Uri = compactNumber.takeIf {
+            Regex("""^\+[1-9][0-9]{1,14}(?:;ext=[0-9]+)?$""").matches(it)
+        }?.let { "tel:$it" }
+        val uri = suppliedUri ?: e164Uri
+        return if (uri != null) {
+            "TEL;VALUE=uri;TYPE=$type:$uri"
+        } else {
+            // RFC 6350 dopuszcza jawne VALUE=text; zachowujemy numery lokalne
+            // bez dopisywania nieznanego kodu kraju lub phone-context.
+            "TEL;VALUE=text;TYPE=$type:\${escapeValue(trimmed)}"
+        }
+    }
+
     private fun foldVCardLines(lines: List<String>): String {
         val folded = mutableListOf<String>()
         lines.forEach { line ->
@@ -518,11 +535,15 @@ internal object ContactBusinessCardCodec {
             listOf(given, family).filter { it.isNotBlank() }.joinToString(" "))
             .filter { it.isNotBlank() }.joinToString(" ").ifBlank { organization }
         require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
-        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}",
-            "N:${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}")
-        if (organization.isNotBlank()) lines += "ORG:${escapeValue(organization)}"
-        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${escapeValue(it)}" }
-        fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TEL;TYPE=main,voice:${escapeValue(it)}" }
+        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:\${escapeValue(displayName)}",
+            "N:\${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}")
+        lines += if (organization.isNotBlank()) "KIND:org" else "KIND:individual"
+        if (organization.isNotBlank()) lines += "ORG:\${escapeValue(organization)}"
+        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:\${escapeValue(it)}" }
+        fields["roleDescription"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "ROLE:\${escapeValue(it)}" }
+        fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += telephoneLine(it, "voice") }
+        fields["phoneMobile"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += telephoneLine(it, "cell,voice") }
+        fields["phoneWork"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += telephoneLine(it, "work,voice") }
         fields["contactEmail"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "EMAIL;TYPE=work:${escapeValue(it)}" }
         fields["contactUrl"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "URL:${escapeValue(it)}" }
         fields["contactAddress"].orEmpty().takeIf { it.isNotBlank() }?.let {
@@ -581,10 +602,10 @@ internal object ContactBusinessCardCodec {
         name.firstOrNull()?.takeIf { it.isNotBlank() }?.let { result["lastName"] = it }
         values["ORG"]?.firstOrNull()?.let { result["contactOrganization"] = it }
         values["TITLE"]?.firstOrNull()?.let { result["contactTitle"] = it }
+        values["ROLE"]?.firstOrNull()?.let { result["roleDescription"] = it }
         values["URL"]?.firstOrNull()?.let { result["contactUrl"] = it }
         values["EMAIL"]?.firstOrNull()?.let { result["contactEmail"] = it }
         rawValues["ADR"]?.firstOrNull()?.let(::splitStructuredValue)?.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
-        values["TEL"]?.firstOrNull()?.let { result["contactPhone"] = it }
         fun imageData(property: String): String? = rawValues[property]?.firstOrNull()?.let { rawImage ->
             Regex("""^data:image/[A-Za-z0-9.+-]+;base64,(.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .find(rawImage)?.groupValues?.getOrNull(1)?.filterNot(Char::isWhitespace)
@@ -594,9 +615,20 @@ internal object ContactBusinessCardCodec {
         propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
         unfolded.filter { it.substringBefore(':').substringBefore(';').equals("TEL", true) }.forEach { line ->
             val left = line.substringBefore(':')
-            val value = line.substringAfter(':').replace("\\,", ",")
-            if (left.contains("CELL", true) || left.contains("MOBILE", true)) result.putIfAbsent("phoneMobile", value)
-            if (left.contains("WORK", true)) result.putIfAbsent("phoneWork", value)
+            val rawPhone = line.substringAfter(':')
+            val phone = if (rawPhone.startsWith("tel:", ignoreCase = true)) {
+                rawPhone.substringAfter(':')
+            } else {
+                unescapeValue(rawPhone)
+            }
+            val typeParameter = Regex("""(?:^|;)TYPE="?([^";:]*)""", RegexOption.IGNORE_CASE)
+                .find(left)?.groupValues?.getOrNull(1).orEmpty()
+            val types = typeParameter.split(',').map { it.trim().lowercase() }.toSet()
+            when {
+                "cell" in types || "mobile" in types -> result.putIfAbsent("phoneMobile", phone)
+                "work" in types -> result.putIfAbsent("phoneWork", phone)
+                else -> result.putIfAbsent("contactPhone", phone)
+            }
         }
         require(result.isNotEmpty()) { "Plik nie zawiera danych wizytówki." }
         return result

@@ -363,6 +363,7 @@ END:VCARD
             "contactOrganization" to "Fundacja Aria", "contactTitle" to "Dyrektor",
             "contactPhone" to "+48111111111", "phoneMobile" to "+48222222222",
             "phoneWork" to "+48333333333", "contactEmail" to "jan@example.org",
+            "roleDescription" to "Dyrektor zarządzający",
             "contactUrl" to "https://example.org", "socialLinkedin" to "https://linkedin.com/in/jan",
             "competencies" to "Rehabilitacja; edukacja", "qualifications" to "Fizjoterapeuta",
             "services" to "Konsultacje i szkolenia", "logoUrl" to "https://example.org/logo.png",
@@ -372,6 +373,11 @@ END:VCARD
         val restored = ContactBusinessCardCodec.decode(encoded)
         source.forEach { (key, value) -> assertEquals(key, value, restored[key]) }
         assertTrue(encoded.contains("VERSION:4.0"))
+        assertTrue(encoded.contains("KIND:org"))
+        assertTrue(encoded.contains("ROLE:Dyrektor zarządzający"))
+        assertTrue(encoded.contains("TEL;VALUE=uri;TYPE=voice:tel:+48111111111"))
+        assertTrue(encoded.contains("TEL;VALUE=uri;TYPE=cell,voice:tel:+48222222222"))
+        assertTrue(encoded.contains("TEL;VALUE=uri;TYPE=work,voice:tel:+48333333333"))
         assertTrue(encoded.contains("X-BCARD-COMPETENCIES:"))
     }
 
@@ -407,6 +413,33 @@ END:VCARD
         val physicalLines = encoded.split("\r\n")
         assertTrue(physicalLines.all { it.toByteArray(Charsets.UTF_8).size <= 75 })
         assertEquals(longText, ContactBusinessCardCodec.decode(encoded)["contactNotes"])
+    }
+
+    @Test
+    fun contactBusinessCardKeepsLocalTelephoneNumbersAsExplicitTextValues() {
+        val source = mapOf("firstNames" to "Jan", "lastName" to "Kowalski", "contactPhone" to "123 456 789")
+        val encoded = ContactBusinessCardCodec.encode(source)
+        assertTrue(encoded.contains("TEL;VALUE=text;TYPE=voice:123 456 789"))
+        assertEquals("123 456 789", ContactBusinessCardCodec.decode(encoded)["contactPhone"])
+    }
+
+    @Test
+    fun contactBusinessCardImportsStandardVCardTelephoneTypesAndRole() {
+        val external = listOf(
+            "BEGIN:VCARD",
+            "VERSION:4.0",
+            "KIND:org",
+            "FN:Fundacja Przykład",
+            "ORG:Fundacja Przykład",
+            "ROLE:Dyrektor",
+            "TEL;VALUE=uri;TYPE=cell,voice:tel:+48123456789",
+            "TEL;VALUE=uri;TYPE=work,voice:tel:+48222333444",
+            "END:VCARD"
+        ).joinToString("\r\n", postfix = "\r\n")
+        val imported = ContactBusinessCardCodec.decode(external)
+        assertEquals("Dyrektor", imported["roleDescription"])
+        assertEquals("+48123456789", imported["phoneMobile"])
+        assertEquals("+48222333444", imported["phoneWork"])
     }
 
 }
