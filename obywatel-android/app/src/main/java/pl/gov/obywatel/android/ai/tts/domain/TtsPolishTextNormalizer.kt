@@ -16,10 +16,15 @@ data class TtsTextSourceMapping(
 }
 
 data class TtsTextNormalizationResult(
-    val text: String, val sourceLengthUtf16: Int, val mappings: List<TtsTextSourceMapping>
+    val text: String,
+    val sourceLengthUtf16: Int,
+    val mappings: List<TtsTextSourceMapping>,
+    val prosodyPlan: TtsProsodyPlan = TtsProsodyPlan.EMPTY
 ) {
     init {
         require(sourceLengthUtf16 >= 0)
+        require(prosodyPlan.normalizedTextLengthUtf16 == text.length)
+        require(prosodyPlan.sourceLengthUtf16 == sourceLengthUtf16)
         require(text.isEmpty() == mappings.isEmpty())
         require(text.isEmpty() == (sourceLengthUtf16 == 0))
         var previousOutputEnd = 0
@@ -157,7 +162,7 @@ object TtsPolishTextNormalizer {
 
     fun normalize(source: String): TtsTextNormalizationResult {
         validateUtf16(source)
-        if (source.isEmpty()) return TtsTextNormalizationResult("", 0, emptyList())
+        if (source.isEmpty()) return TtsTextNormalizationResult("", 0, emptyList(), TtsProsodyPlan.EMPTY)
 
         val replacements = ArrayList<Replacement>()
         abbreviationPattern.findAll(source).forEach { match ->
@@ -217,7 +222,10 @@ object TtsPolishTextNormalizer {
         if (sourceCursor < source.length) {
             appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
         }
-        return TtsTextNormalizationResult(output.toString(), source.length, mappings)
+        val normalized = TtsTextNormalizationResult(
+            output.toString(), source.length, mappings, TtsProsodyPlan.EMPTY
+        )
+        return normalized.copy(prosodyPlan = TtsProsodyAnalyzer.analyze(normalized))
     }
 
     /**
