@@ -1,42 +1,47 @@
 // SPDX-FileCopyrightText: 2026 bartoszruta26-droid
 // SPDX-License-Identifier: EUPL-1.2
 
-# Polski normalizator tekstu TTS — etap TTS-01B
+# Polski normalizator tekstu TTS — etap TTS-01C
 
 ## Cel
 
-Etap dodaje deterministyczne rozwijanie niewielkiej listy polskich skrótów o stabilnym, kontekstowo niezależnym odczycie. Wynik zawiera mapowanie zakresów UTF-16 tekstu wynikowego do dokładnych zakresów tekstu źródłowego.
+Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek miar, rozwijanych wyłącznie wtedy, gdy bezpośrednio poprzedza je wartość liczbowa. Zachowane jest mapowanie UTF-16 tekstu wynikowego do dokładnego zakresu tekstu źródłowego.
 
 ## Zasady
 
-- Zachowujemy nieznane skróty, nazwy własne, liczby, daty, jednostki i interpunkcję.
-- Nie próbujemy odgadywać odmiany nazwisk, tytułów naukowych, jednostek ani terminologii medycznej.
-- Reguły mają jawny wykaz i stałą kolejność; nie korzystają z sieci ani modelu językowego.
-- Rozwinięcie skrótu mapuje całą frazę wynikową na cały zakres skrótu w źródle.
-- Niezmienione fragmenty zachowują dokładne mapowanie UTF-16, także przy znakach spoza BMP.
-- Niepoprawne pary surogatów są odrzucane.
+- Reguły mają jawny wykaz; nie korzystają z sieci ani modelu językowego.
+- Wartość liczbowa i występujące po niej odstępy pozostają niezmienione.
+- Rozwinięta nazwa jednostki mapuje się wyłącznie do źródłowego tokenu jednostki, a nie do liczby.
+- Dla liczb całkowitych stosowane są jawne reguły polskiej odmiany: 1, końcówki 2–4 z wyłączeniem 12–14 oraz pozostałe liczebniki.
+- Wartości dziesiętne otrzymują formę dopełniacza liczby pojedynczej.
+- Nieznane jednostki, samodzielne symbole, daty, adresy, nazwy leków i zapis chemiczny pozostają bez zmian.
+- Rozwinięcie nie oznacza walidacji klinicznej ani interpretacji dawki.
 
-## Aktualna lista reguł
+## Obsługiwane jednostki
 
-| Skrót | Odczyt |
+| Zapis | Odczyt podstawowy |
 |---|---|
-| m.in. | między innymi |
-| np. | na przykład |
-| tj. | to jest |
-| tzn. | to znaczy |
-| itd. | i tak dalej |
-| itp. | i tym podobne |
+| mg | miligram |
+| mcg, µg, μg | mikrogram |
+| g | gram |
+| kg | kilogram |
+| ml | mililitr |
+| l | litr |
+| cm | centymetr |
+| mm | milimetr |
+| mmHg | milimetr słupa rtęci |
+| °C | stopień Celsjusza |
 
-Proste zachowanie wielkości liter obejmuje zapis małymi literami, zapis rozpoczynający się wielką literą oraz zapis wersalikami. Nie jest to pełna analiza fleksyjna ani gramatyczna.
+Odmiana zależy od wartości liczbowej. Przykłady: 1 mg → 1 miligram, 2 mg → 2 miligramy, 5 mg → 5 miligramów, 1,5 mg → 1,5 miligramu.
 
-## Integracja
+## Integracja i mapowanie
 
-Normalizator jest osobną warstwą domenową. Można przekazać jego wynik do `TtsTextSegmenter`, ale przy synchronizacji podświetlania należy zachować mapowania źródłowe z `TtsTextNormalizationResult`. Segmentacja tekstu wynikowego nie może być traktowana jako zakresy oryginalnego dokumentu bez złożenia mapowań.
+Rozwinięcie jednostki mapuje się do zakresu tokenu jednostki; liczba i odstępy zachowują mapowania jeden do jednego. Synchronizacja podświetlania może wskazać jednostkę źródłową bez obejmowania liczby.
 
 ## Testy
 
-Testy JVM obejmują listę reguł, zachowanie nieznanych skrótów i danych liczbowych, polskie znaki, proste warianty wielkości liter, mapowanie fraz, UTF-16, granice tokenów i niepoprawne surogaty.
+Testy JVM obejmują odmianę liczebników 1, 2–4, 5, 12 i 21, wartości dziesiętne, jednostki kliniczne i długości, nieznane jednostki, brak kontekstu liczbowego, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
 
 ## Ograniczenia
 
-To nie jest pełny normalizator języka polskiego. Odczyt liczb, dat, adresów, jednostek, symboli chemicznych, skrótów medycznych, nazw leków i odmiany zależnej od kontekstu wymaga osobnych modułów z regułami dziedzinowymi i niezależnymi testami. Nie dodano runtime syntezy, wag głosu ani funkcji odtwarzania audio.
+Nie rozwijamy jeszcze liczb na słowa, dat, godzin, adresów, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
