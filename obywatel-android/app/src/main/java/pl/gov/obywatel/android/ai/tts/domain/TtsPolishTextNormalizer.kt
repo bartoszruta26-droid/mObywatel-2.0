@@ -173,6 +173,9 @@ object TtsPolishTextNormalizer {
     ): Boolean {
         val start = match.range.first
         if (start in unitNumberStarts) return true
+        // The regex cannot start inside dotted decimals, but a comma is also a
+        // Polish decimal separator and must protect its fractional digits.
+        if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) return true
         if (addressContextPattern.containsMatchIn(source.substring(0, start))) return true
 
         val suffix = source.substring(match.range.last + 1)
