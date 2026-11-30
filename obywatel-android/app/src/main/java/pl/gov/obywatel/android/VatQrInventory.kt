@@ -3,9 +3,9 @@
 package pl.gov.obywatel.android
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.util.Base64
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -22,7 +22,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 
 /** QR inventory for humanitarian/export consignments. QR codes identify records; they do not prove customs exit. */
-internal enum class VatQrActorRole { BUYER, CARRIER, RECIPIENT, BISHOP, PRESIDENT, DEPUTY, WITNESS, ORGANIZATION }
+internal enum class VatQrActorRole { BUYER, CARRIER, RECIPIENT, BISHOP, APOSTLE, CHURCH_REPRESENTATIVE, PRESIDENT, DEPUTY, WITNESS, ORGANIZATION }
 
 internal data class VatQrConfirmation(
     val actorId: String,
@@ -99,10 +99,9 @@ internal object VatQrInventory {
         statement: String = ""
     ): VatQrScanResult {
         require(actorId.isNotBlank() && actorName.isNotBlank() && destination.isNotBlank())
-        val parts = rawQr.trim().split(':')
-        require(parts.size == 4 && parts[0] == "OBYWATEL-VATQR" && parts[1] == "1") { "Nieobsługiwany kod QR." }
+        val (itemId, token) = parseQrPayload(rawQr)
         val all = load(context).toMutableList()
-        val index = all.indexOfFirst { it.itemId == parts[2] && it.qrToken == parts[3] }
+        val index = all.indexOfFirst { it.itemId == itemId && it.qrToken == token }
         require(index >= 0) { "Kod QR nie występuje w lokalnej ewidencji." }
         val item = all[index]
         val event = VatQrConfirmation(actorId, actorName, role, destination, System.currentTimeMillis(), evidenceReference, statement)
@@ -112,6 +111,37 @@ internal object VatQrInventory {
         return VatQrScanResult(updated, event)
     }
 
+    fun exportQrPng(context: Context, item: VatQrItem): File {
+        val file = File(context.cacheDir, "vat-qr-${item.itemId}.png")
+        file.outputStream().use { output ->
+            check(createQrBitmap(item).compress(Bitmap.CompressFormat.PNG, 100, output)) { "Nie udało się zapisać kodu QR." }
+        }
+        return file
+    }
+
+    fun exportRegisterCsv(context: Context, items: List<VatQrItem>): File =
+        File(context.cacheDir, "vat-qr-export.csv").apply { writeText(exportCsv(items), Charsets.UTF_8) }
+
+    fun exportRegisterJson(context: Context, items: List<VatQrItem>): File =
+        File(context.cacheDir, "vat-qr-export.json").apply { writeText(exportJson(items), Charsets.UTF_8) }
+
+    /** Opens the Android share sheet; the user chooses the mail application and recipients. */
+    fun shareExport(context: Context, file: File, mimeType: String) {
+        require(file.exists() && file.isFile)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Udostępnij ewidencję kodów QR").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun parseQrPayload(rawQr: String): Pair<String, String> {
+        val parts = rawQr.trim().split(':')
+        require(parts.size == 4 && parts[0] == "OBYWATEL-VATQR" && parts[1] == "1") { "Nieobsługiwany kod QR." }
+        return parts[2] to parts[3]
+    }
     fun exportJson(items: List<VatQrItem>): String = encode(items).toString(2)
 
     fun exportCsv(items: List<VatQrItem>): String = buildString {
