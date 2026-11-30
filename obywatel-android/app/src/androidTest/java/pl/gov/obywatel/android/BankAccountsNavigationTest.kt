@@ -28,11 +28,16 @@ class BankAccountsNavigationTest {
 
     @Before
     fun resetDocumentDisplayPreferences() {
-        // Ręczny zegar zapobiega blokowaniu testów przez nieskończone animacje pulpitu.
-        composeRule.mainClock.autoAdvance = false
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // Dashboard tilt listens to the emulator rotation sensor. Sensor callbacks
+        // continuously update Compose state and are unrelated to these navigation
+        // tests, so disable that optional effect before recreating the activity.
+        check(context.getSharedPreferences("application_appearance", Context.MODE_PRIVATE)
+            .edit().putBoolean("document_tile_motion_enabled", false).commit())
         context.getSharedPreferences("document_display_preferences", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.mainClock.autoAdvance = false
     }
 
     private fun openSettingsMenu() {
@@ -76,14 +81,13 @@ class BankAccountsNavigationTest {
 
     /** Scroll actions may animate; let the Compose clock advance only for the finite scroll. */
     private fun SemanticsNodeInteraction.performScrollToWithClock(): SemanticsNodeInteraction {
-        // Keep autoAdvance disabled: enabling it makes Compose-Espresso wait for
-        // infinite dashboard transitions that can never become globally idle.
-        // Scroll is requested on the frozen clock; advance only its finite work
-        // explicitly after the semantics action has been dispatched.
-        composeRule.mainClock.advanceTimeBy(250)
-        performScrollTo()
-        composeRule.mainClock.advanceTimeBy(500)
-        return this
+        val previousAutoAdvance = composeRule.mainClock.autoAdvance
+        composeRule.mainClock.autoAdvance = true
+        return try {
+            performScrollTo()
+        } finally {
+            composeRule.mainClock.autoAdvance = previousAutoAdvance
+        }
     }
 
     private fun advanceAfterInteraction(durationMillis: Long = 1_000) {
