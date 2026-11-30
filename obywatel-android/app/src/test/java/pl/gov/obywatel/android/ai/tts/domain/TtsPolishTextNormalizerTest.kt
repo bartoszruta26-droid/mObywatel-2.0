@@ -149,7 +149,7 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun keepsExplicitDateAndTimeLabelContextsNumeric() {
-        val source = "dnia 22, dn. 5, data: 12, z dnia 2, w dniu 3, rok 2026, termin wizyty: 4, 5 dnia, 6 dzień, godz. 8, godzina 9, o godzinie 10, 8 rano, 7 wieczorem, 6 w nocy, 5 po południu, 4 nad ranem, 8 godz."
+        val source = "dnia 22, dn. 5, data: 12, z dnia 2, w dniu 3, rok 2026, termin wizyty: 4, 5 dnia, 6 dzień, godz. 8, godzina 9, o godzinie 10, 8 rano, 7 wieczorem, 6 w nocy, 5 po południu, 4 nad ranem, 8 godz., 9 godz."
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 

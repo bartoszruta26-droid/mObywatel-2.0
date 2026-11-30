@@ -112,7 +112,7 @@ object TtsPolishTextNormalizer {
         """(?iu)\b(?:godz\.?|godzina|godzinie)\s*[:.]?\s*$"""
     )
     private val timeSuffixContextPattern = Regex(
-        """(?iu)^\s*(?:godz\.?(?=\s|$)|rano\b|wieczorem\b|w\s+nocy\b|nad\s+ranem\b|przed\s+południem\b|po\s+południu\b|w\s+południe\b)"""
+        """(?iu)^\s*(?:godz\.?(?=\s|[.,;:]|$)|rano\b|wieczorem\b|w\s+nocy\b|nad\s+ranem\b|przed\s+południem\b|po\s+południu\b|w\s+południe\b)"""
     )
     private val numberFollowedByTokenPattern = Regex(
         """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
