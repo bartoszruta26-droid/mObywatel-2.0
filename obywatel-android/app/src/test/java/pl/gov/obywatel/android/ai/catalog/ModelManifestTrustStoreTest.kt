@@ -705,4 +705,64 @@ class ModelManifestTrustStoreTest {
         assertEquals(2L, store.currentVersion())
     }
 
+    @Test
+    fun rejectsDuplicateRootSignedBundleMembers() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "duplicate-bundle-member.json"), root.public)
+        val entry = entry(
+            "duplicate-key",
+            modelKey,
+            usages = listOf("manifest")
+        ).toString()
+        val payload = """{"schemaVersion":2,"version":1,"keys":[$entry],"schemaVersion":2}"""
+            .toByteArray(Charsets.UTF_8)
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(payload, sign(payload, root))
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsFractionalSchemaAndVersionNumbers() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "fractional-version.json"), root.public)
+        val entry = entry("integer-only", modelKey, usages = listOf("manifest")).toString()
+        val payloads = listOf(
+            """{"schemaVersion":2.0,"version":1,"keys":[$entry]}""",
+            """{"schemaVersion":2,"version":1.5,"keys":[$entry]}"""
+        )
+
+        payloads.forEach { payloadText ->
+            val payload = payloadText.toByteArray(Charsets.UTF_8)
+            assertThrows(ModelManifestException::class.java) {
+                store.installSignedBundle(payload, sign(payload, root))
+            }
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsDuplicateMembersInPersistedTrustEnvelope() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "duplicate-envelope/trust.json")
+        val anchor = InMemoryTrustVersionAnchor()
+        val store = trustStore(file, root.public, anchor)
+        val payload = bundle(1, JSONArray().put(entry("envelope-key", modelKey)))
+        val signature = sign(payload, root)
+        store.installSignedBundle(payload, signature)
+
+        val encoded = Base64.getEncoder().encodeToString(payload)
+        file.writeText(
+            """{"bundleBase64":"$encoded","bundleBase64":"$encoded","signatureBase64":"$signature"}"""
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            store.currentVersion()
+        }
+    }
+
 }
