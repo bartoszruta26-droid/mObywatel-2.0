@@ -78,7 +78,7 @@ object TtsTextGenreClassifier {
     private data class Rule(val genre: TtsTextGenre, val weight: Int, val pattern: Regex)
 
     private val rules = listOf(
-        Rule(TtsTextGenre.THEOLOGICAL, 3, Regex("(?iu)\\b(teologia|dogmat|sakrament|objawienie|zbawienie|wiara|ojciec|syn boży|duch święty|pismo święte|ewangelia)\\b")),
+        Rule(TtsTextGenre.THEOLOGICAL, 3, Regex("(?iu)\\b(?:teolog\\p{L}*|dogmat\\p{L}*|sakrament\\p{L}*|objawien\\p{L}*|zbawien\\p{L}*|wiar\\p{L}*|wierze|ojciec|ojca|ojcu|ojcem|syn boży|syna bożego|synem bożym|duch święty|ducha świętego|duchem świętym|pismo święte|pisma świętego|pismem świętym|ewangel\\p{L}*)\\b")),
         Rule(TtsTextGenre.LITURGICAL, 4, Regex("(?iu)\\b(liturgia|msza święta|nabożeństwo|modlitwa|psalm|czytanie|kolekta|antyfona|błogosławieństwo|amen)\\b")),
         Rule(TtsTextGenre.THEATRICAL, 4, Regex("(?iu)(\\b(akt pierwszy|akt drugi|scena pierwsza|scena druga|kurtyna|didaskalia|reżyseria|dramaturg)\\b|^[ \\t]*[A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ ]{1,24}:)")),
         Rule(TtsTextGenre.STAGE_ANNOUNCEMENT, 4, Regex("(?iu)\\b(szanowni państwo|prosimy o zajęcie miejsc|witamy na scenie|przed państwem|za chwilę wystąpi|zapraszamy na scenę|prowadzący|konferansjer)\\b")),
