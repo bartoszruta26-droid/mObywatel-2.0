@@ -112,6 +112,9 @@ object TtsPolishTextNormalizer {
     private val datePrefixContextPattern = Regex(
         """(?iu)\b(?:data(?:\s+(?:urodzenia|wizyty))?|dnia|dn\.?|z\s+dnia|w\s+dniu|dzień|dzien|rok|roku|miesiąc|miesiac|termin(?:\s+wizyty)?)\s*[:.]?\s*$"""
     )
+    private val labelledDateOrdinalPrefixContextPattern = Regex(
+        """(?iu)\b(?:data(?:\s+(?:urodzenia|wizyty))?|dnia|dn\.?|z\s+dnia|w\s+dniu|dzień|dzien|termin(?:\s+wizyty)?)\s*[:.]?\s*$"""
+    )
     // Only labelled dates with an explicit Polish genitive month are expanded.
     // The year remains numeric; invalid calendar dates remain untouched.
     private val dateMonthAfterDayPattern = Regex(
@@ -297,10 +300,12 @@ object TtsPolishTextNormalizer {
         }
         standaloneIntegerPattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)
-            if (!datePrefixContextPattern.containsMatchIn(prefix)) return@forEach
+            if (!labelledDateOrdinalPrefixContextPattern.containsMatchIn(prefix)) return@forEach
+            val dayToken = match.groupValues[1]
+            if (!dayToken.matches(Regex("""(?:0?[1-9]|[12][0-9]|3[01])"""))) return@forEach
             val dateMatch = dateMonthAfterDayPattern.find(source.substring(match.range.last + 1))
                 ?: return@forEach
-            val day = match.groupValues[1].toIntOrNull() ?: return@forEach
+            val day = dayToken.toIntOrNull() ?: return@forEach
             val month = dateMatch.groupValues[1].lowercase(Locale.ROOT)
             val yearText = dateMatch.groupValues[2].takeIf { it.isNotEmpty() }
             if (!isValidLabeledDate(day, month, yearText)) return@forEach
