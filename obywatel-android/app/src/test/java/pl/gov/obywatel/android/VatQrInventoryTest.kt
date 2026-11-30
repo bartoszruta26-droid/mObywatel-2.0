@@ -4,6 +4,7 @@ package pl.gov.obywatel.android
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VatQrInventoryTest {
@@ -34,6 +35,6 @@ class VatQrInventoryTest {
             finalRecipient = "Odbiorca"
         )
         val csv = VatQrInventory.exportCsv(listOf(item))
-        assert(csv.contains("\"Materiał, \"\"sterylny\"\"\""))
+        assertTrue(csv.contains("\"Materiał, \"\"sterylny\"\"\""))
     }
 }
