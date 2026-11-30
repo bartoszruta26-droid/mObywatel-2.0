@@ -42,8 +42,7 @@ data class DocumentDraftField(
         require(sourceDocumentId == null || sourceDocumentId.isNotBlank() && sourceDocumentId.length <= 256)
         require(confidence == null || confidence.isFinite() && confidence in 0f..1f)
         require(
-            origin != DocumentDraftValueOrigin.USER_INPUT ||
-                (confidence == null && review == DocumentDraftFieldReview.USER_CONFIRMED)
+            origin != DocumentDraftValueOrigin.USER_INPUT || confidence == null
         ) {
             "Wartość wpisana przez użytkownika musi być jawnie potwierdzona i nie może mieć oceny modelu."
         }
@@ -98,6 +97,22 @@ data class DocumentDraft(
             require(fields.all { it.review == DocumentDraftFieldReview.USER_CONFIRMED })
             require(fields.filter { it.required }.all { it.value.isNotBlank() })
         }
+    }
+
+    fun updateFieldValue(fieldId: String, value: String): DocumentDraft {
+        check(status == DocumentDraftStatus.DRAFT) { "Zatwierdzony projekt jest niezmienny." }
+        require(value.length <= DocumentDraftField.MAX_VALUE_LENGTH)
+        val index = fields.indexOfFirst { it.fieldId == fieldId }
+        require(index >= 0) { "Nie znaleziono pola projektu." }
+        val updated = fields.toMutableList()
+        updated[index] = updated[index].copy(
+            value = value,
+            origin = DocumentDraftValueOrigin.USER_INPUT,
+            sourceDocumentId = null,
+            confidence = null,
+            review = DocumentDraftFieldReview.NEEDS_REVIEW
+        )
+        return copy(fields = updated)
     }
 
     fun confirmField(fieldId: String, correctedValue: String? = null): DocumentDraft {
