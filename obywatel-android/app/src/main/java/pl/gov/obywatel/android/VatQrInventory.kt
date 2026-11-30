@@ -220,3 +220,161 @@ internal object VatQrInventory {
         return generator.generateKey()
     }
 }
+
+
+@androidx.compose.runtime.Composable
+internal fun VatQrInventoryScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var items by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(VatQrInventory.load(context)) }
+    var selected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<VatQrItem?>(null) }
+    var consignment by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var invoice by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var description by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var quantity by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("1") }
+    var destination by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var recipient by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var actorId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var actorName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var actorRole by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(VatQrActorRole.RECIPIENT) }
+    var scanDestination by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var photoReference by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var status by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var pendingPhoto by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<File?>(null) }
+
+    val scanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        com.journeyapps.barcodescanner.ScanContract()
+    ) { result ->
+        val raw = result.contents
+        if (!raw.isNullOrBlank()) {
+            runCatching {
+                val event = VatQrInventory.confirmScan(
+                    context, raw, actorId, actorName, actorRole, scanDestination,
+                    photoReference, "Potwierdzenie odbioru zarejestrowane przez aplikację."
+                )
+                items = VatQrInventory.load(context)
+                selected = event.item
+                status = "Zapisano potwierdzenie przedmiotu: ${event.item.description}"
+            }.onFailure { status = "Nie zapisano potwierdzenia: ${it.message}" }
+        } else status = "Skanowanie anulowane."
+    }
+    val photoLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.TakePicture()
+    ) { saved ->
+        val file = pendingPhoto
+        photoReference = if (saved && file?.exists() == true) file.absolutePath else ""
+        status = if (photoReference.isNotBlank()) "Dołączono zdjęcie do następnego potwierdzenia." else "Zdjęcie nie zostało zapisane."
+    }
+
+    androidx.compose.foundation.layout.Column(
+        modifier = androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+    ) {
+        androidx.compose.material3.TextButton(onClick = onBack) { androidx.compose.material3.Text("‹ Powrót") }
+        androidx.compose.material3.Text("Ewidencja QR przesyłek VAT", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        androidx.compose.material3.Text(
+            "Rejestruj każdą pozycję już przy zakupie, generuj etykiety QR, zapisuj skany odbioru i przygotowuj listy eksportowe. Skan identyfikuje pozycję i zapisuje zdarzenie — nie zastępuje urzędowego potwierdzenia wywozu.",
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+        )
+        androidx.compose.material3.OutlinedTextField(consignment, { consignment = it }, label = { androidx.compose.material3.Text("Identyfikator przesyłki") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(invoice, { invoice = it }, label = { androidx.compose.material3.Text("Numer faktury / zamówienia") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(description, { description = it }, label = { androidx.compose.material3.Text("Opis przedmiotu") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(quantity, { quantity = it }, label = { androidx.compose.material3.Text("Ilość") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(destination, { destination = it }, label = { androidx.compose.material3.Text("Deklarowane miejsce przeznaczenia") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(recipient, { recipient = it }, label = { androidx.compose.material3.Text("Odbiorca końcowy") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.Button(
+            onClick = {
+                runCatching {
+                    val item = VatQrItem(
+                        consignmentId = consignment.trim(), invoiceNumber = invoice.trim(),
+                        description = description.trim(), quantity = quantity.trim(),
+                        declaredDestination = destination.trim(), finalRecipient = recipient.trim()
+                    )
+                    VatQrInventory.add(context, item)
+                    items = VatQrInventory.load(context)
+                    selected = item
+                    status = "Dodano pozycję i nadano jej unikalny kod QR."
+                    description = ""
+                }.onFailure { status = "Nie dodano pozycji: ${it.message}" }
+            },
+            enabled = consignment.isNotBlank() && description.isNotBlank() && destination.isNotBlank() && recipient.isNotBlank(),
+            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+        ) { androidx.compose.material3.Text("Zarejestruj przedmiot i wygeneruj QR") }
+
+        androidx.compose.material3.HorizontalDivider()
+        androidx.compose.material3.Text("Potwierdzenie odbioru przez skan", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+        androidx.compose.material3.OutlinedTextField(actorId, { actorId = it }, label = { androidx.compose.material3.Text("Identyfikator osoby / konta") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(actorName, { actorName = it }, label = { androidx.compose.material3.Text("Imię i nazwisko / nazwa wystawcy") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.Text("Rola: ${actorRole.name}")
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.TextButton(onClick = {
+                val roles = VatQrActorRole.entries
+                actorRole = roles[(roles.indexOf(actorRole) + 1) % roles.size]
+            }) { androidx.compose.material3.Text("Zmień rolę") }
+            androidx.compose.material3.TextButton(onClick = {
+                val file = File(context.cacheDir, "vat-qr-evidence-${System.currentTimeMillis()}.jpg")
+                pendingPhoto = file
+                val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.ocrfiles", file)
+                photoLauncher.launch(uri)
+            }) { androidx.compose.material3.Text("Dodaj zdjęcie") }
+        }
+        androidx.compose.material3.OutlinedTextField(scanDestination, { scanDestination = it }, label = { androidx.compose.material3.Text("Miejsce skanowania / odbioru — deklarowane") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.Button(
+            onClick = {
+                scanLauncher.launch(com.journeyapps.barcodescanner.ScanOptions()
+                    .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+                    .setPrompt("Zeskanuj kod przedmiotu")
+                    .setBeepEnabled(false)
+                    .setOrientationLocked(false))
+            },
+            enabled = actorId.isNotBlank() && actorName.isNotBlank() && scanDestination.isNotBlank(),
+            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+        ) { androidx.compose.material3.Text("Skanuj i potwierdź odbiór") }
+
+        androidx.compose.material3.HorizontalDivider()
+        androidx.compose.material3.Text("Eksport i raporty", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.OutlinedButton(onClick = {
+                runCatching { VatQrInventory.shareExport(context, VatQrInventory.exportRegisterCsv(context, items), "text/csv") }
+                    .onFailure { status = "Eksport CSV: ${it.message}" }
+            }) { androidx.compose.material3.Text("CSV") }
+            androidx.compose.material3.OutlinedButton(onClick = {
+                runCatching { VatQrInventory.shareExport(context, VatQrInventory.exportRegisterJson(context, items), "application/json") }
+                    .onFailure { status = "Eksport JSON: ${it.message}" }
+            }) { androidx.compose.material3.Text("JSON") }
+        }
+        androidx.compose.material3.OutlinedButton(
+            onClick = {
+                runCatching {
+                    val file = File(context.cacheDir, "vat-qr-recipient-report.json")
+                    file.writeText(VatQrInventory.receiptReport(items, recipient), Charsets.UTF_8)
+                    VatQrInventory.shareExport(context, file, "application/json")
+                }.onFailure { status = "Raport: ${it.message}" }
+            },
+            enabled = items.isNotEmpty() && recipient.isNotBlank(),
+            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+        ) { androidx.compose.material3.Text("Raport kompletności odbioru") }
+
+        selected?.let { item ->
+            androidx.compose.material3.Text("Kod QR: ${item.description}", style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+            val bitmap = androidx.compose.runtime.remember(item.itemId) { VatQrInventory.createQrBitmap(item, 512).asImageBitmap() }
+            androidx.compose.foundation.Image(bitmap, contentDescription = "Kod QR przedmiotu ${item.description}",
+                modifier = androidx.compose.ui.Modifier.size(220.dp).align(androidx.compose.ui.Alignment.CenterHorizontally))
+            androidx.compose.material3.OutlinedButton(onClick = {
+                runCatching { VatQrInventory.shareExport(context, VatQrInventory.exportQrPng(context, item), "image/png") }
+                    .onFailure { status = "Eksport PNG: ${it.message}" }
+            }, modifier = androidx.compose.ui.Modifier.fillMaxWidth()) { androidx.compose.material3.Text("Eksportuj kod QR PNG") }
+        }
+        androidx.compose.material3.Text("Zarejestrowane przedmioty: ${items.size}")
+        items.forEach { item ->
+            androidx.compose.material3.Card(modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { selected = item }) {
+                androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.padding(12.dp)) {
+                    androidx.compose.material3.Text(item.description, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                    androidx.compose.material3.Text("Przesyłka: ${item.consignmentId} · Ilość: ${item.quantity}")
+                    androidx.compose.material3.Text("Miejsce deklarowane: ${item.declaredDestination}")
+                    androidx.compose.material3.Text("Potwierdzenia skanem: ${item.confirmations.size}")
+                }
+            }
+        }
+        if (status.isNotBlank()) androidx.compose.material3.Text(status, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+    }
+}
