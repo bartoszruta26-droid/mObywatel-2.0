@@ -401,7 +401,9 @@ class ModelManifestTrustStoreTest {
         store.installSignedBundle(oldBundle, sign(oldBundle, root))
         val oldEnvelope = file.readBytes()
 
-        val currentBundle = bundle(2, JSONArray().put(entry("new", newKey)))
+        val currentBundle = bundle(2, JSONArray()
+            .put(entry("old", oldKey, "REVOKED"))
+            .put(entry("new", newKey)))
         store.installSignedBundle(currentBundle, sign(currentBundle, root))
         file.writeBytes(oldEnvelope)
 
