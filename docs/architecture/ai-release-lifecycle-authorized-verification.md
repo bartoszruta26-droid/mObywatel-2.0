@@ -37,6 +37,7 @@ Pakiet v1 pozostaje zgodny wstecznie, ale jego aktywne klucze mają wyłącznie 
 `verifyAuthorizedRevocation(...)` analogicznie wymaga `REVOCATION` i zwraca `AuthorizedAiReleaseKeyRevocationSignature`.
 
 Odczyt pakietu, kontrola statusu i zastosowań oraz weryfikacja podpisu odbywają się pod tą samą blokadą co aktualizacja magazynu. Unieważnienie nie może wejść pomiędzy wybór klucza a zakończenie sprawdzenia podpisu.
+Jeżeli wywołujący ma następnie zatwierdzić krótki lokalny zapis stanu, powinien użyć `withAuthorizedTransition(...)` albo `withAuthorizedRevocation(...)`. Callback działa nadal pod blokadą magazynu, więc instalacja nowego pakietu lub unieważnienie nie może wejść między autoryzację a lokalny commit. Callback nie może wykonywać sieciowych ani długotrwałych operacji; wrapper zwrócony przez zwykłe `verifyAuthorized...` nie powinien być przechowywany i zatwierdzany później bez ponownej kontroli aktualności.
 
 ## Delegowanie uprawnień
 
