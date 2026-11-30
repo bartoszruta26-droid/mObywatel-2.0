@@ -74,6 +74,9 @@ class AsrAudioStreamValidatorTest {
         assertThrows(IllegalArgumentException::class.java) {
             validator.accept(chunk(startMs = 1_001, durationMs = 1))
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            validator.accept(chunk(startMs = Long.MAX_VALUE, durationMs = 1))
+        }
         assertEquals(0, validator.snapshot().acceptedChunkCount)
     }
 
