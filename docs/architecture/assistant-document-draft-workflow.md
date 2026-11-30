@@ -89,3 +89,9 @@ Dodano `DocumentDraftTemplate` i `DocumentDraftProposalParser`. Parser:
 - oznacza wszystkie wartości modelu jako niezatwierdzone sugestie.
 
 Parser nie wykonuje zapisu, nie podejmuje decyzji o prawdziwości danych i nie ufa deklarowanej przez model pewności.
+
+## Osadzenie w istniejącym edytorze — etap AI-DOC-01E
+
+`EditableDocumentEditorPanel` przyjmuje teraz opcjonalny projekt AI i callbacki zmian/zatwierdzenia. Gdy host przekaże komplet wymaganych zależności, panel przeglądu pojawia się wewnątrz istniejącego edytora dokumentu. Dotychczasowe wywołania edytora pozostają zgodne dzięki parametrom opcjonalnym.
+
+Identyfikator dokumentu wskazany przez model jest kontrolowany względem zakresu wybranego przez użytkownika, ale sam w sobie nie dowodzi, że wartość rzeczywiście pochodzi z tego źródła. Interfejs oznacza go jako deklarację modelu wymagającą weryfikacji. W kolejnym etapie należy dodać identyfikatory konkretnych fragmentów źródłowych i sprawdzać ich zakresy względem ekstrakcji/OCR.
