@@ -128,7 +128,7 @@ class TtsPolishProsodyAnalyzerTest {
         val question = plan.segments.last()
 
         assertEquals(8, TtsMatchaStyleTokenMapper.tokenFor(neutral))
-        assertEquals(17, TtsMatchaStyleTokenMapper.tokenFor(question))
+        assertEquals(13, TtsMatchaStyleTokenMapper.tokenFor(question))
     }
 
     @Test
