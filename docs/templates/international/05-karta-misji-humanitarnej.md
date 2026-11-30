@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
 # Karta misji humanitarnej i służby społecznej
 
 > **Status:** wzór dokumentu własnego projektu. Nie jest mandatem misji ONZ ani dokumentem uprawniającym do korzystania z przywilejów, immunitetów lub oznaczeń ONZ.
