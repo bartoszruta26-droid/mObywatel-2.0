@@ -301,3 +301,80 @@ PODSTAWY I MATERIAŁY DLA SEKCJI 18–19
 - Rozporządzenie Ministra Finansów z 16 grudnia 2013 r., § 6c i § 7c, w brzmieniu nadanym Dz.U. z 2025 r. poz. 484.
 - Ustawa o VAT: art. 29a, art. 41 ust. 6–7a, 9, 9a i 9b.
 - Interpretacje indywidualne KIS dotyczące kaucji zwrotnej, w tym informacja dostępna w bazie Eureka MF; interpretacje indywidualne chronią wyłącznie w granicach stanu faktycznego i adresata.
+
+
+## 20. Odpowiedzialność sprzedawcy za ocenę dowodów eksportu i granice weryfikacji
+
+### 20.1. Obowiązek dowodowy nie oznacza obowiązku posiadania dostępu do systemów celnych
+
+Sprzedawca powinien zachować dowody wymagane przez art. 41 ust. 6–6c ustawy o VAT i wykazać, że w wyniku dostawy towary zostały wywiezione poza UE. Nie wynika z tego jednak, że sprzedawca ma obowiązek uzyskania dostępu do wewnętrznych systemów administracji celnej państwa trzeciego, samodzielnego przeprowadzenia urzędowej kontroli dokumentu albo posiadania kompetencji organu celnego. Weryfikacja sprzedawcy ma być racjonalna i możliwa do wykonania w danych okolicznościach: obejmuje kontrolę spójności dokumentów, identyfikacji towarów, danych stron, numerów referencyjnych, źródła pliku i dostępnych kanałów potwierdzenia.
+
+Jeżeli dokument pochodzi z właściwej administracji celnej, zawiera dane pozwalające powiązać go z dostawą, nie ma obiektywnych oznak fałszerstwa lub sprzeczności, a sprzedawca nie ma dostępu do systemu pozwalającego na dalszą weryfikację, sam brak takiego dostępu nie może być utożsamiany z zawinionym zaniechaniem. Należy udokumentować, jakie kontrole były dostępne, jakie wykonano, jakie ograniczenia wystąpiły i dlaczego sprzedawca mógł racjonalnie polegać na otrzymanym dokumencie.
+
+### 20.2. Negatywna ocena urzędu nie jest sama w sobie dowodem winy sprzedawcy
+
+Organ podatkowy ma obowiązek podjąć działania niezbędne do dokładnego wyjaśnienia stanu faktycznego (art. 122 Ordynacji podatkowej), zebrać i wyczerpująco rozpatrzyć cały materiał dowodowy (art. 187 § 1), dopuścić dowody zgodnie z art. 180–181 oraz ocenić materiał na podstawie całokształtu sprawy (art. 191). Ocena negatywna powinna wskazywać konkretne braki, sprzeczności, niewiarygodność źródła lub niewykazanie ustawowej przesłanki. Sama formuła „organ nie uznaje dokumentu” bez zbadania jego pochodzenia, treści, powiązania z towarem i pozostałych dowodów nie zastępuje postępowania dowodowego.
+
+Należy rozdzielić:
+1. ustalenie, czy materialnie doszło do eksportu;
+2. ustalenie, czy podatnik posiadał dowody wymagane w odpowiednim terminie;
+3. ocenę, czy sprzedawca wiedział albo powinien był wiedzieć o oszustwie lub nierzetelności;
+4. ocenę, czy konkretna osoba popełniła czyn zabroniony i można jej przypisać winę.
+
+Samo zakwestionowanie dowodu może prowadzić do sporu o rozliczenie podatku, ale nie jest automatycznie ustaleniem oszustwa ani przestępstwa skarbowego.
+
+### 20.3. Odpowiedzialność podatkowa a odpowiedzialność karna skarbowa
+
+Jeżeli organ ostatecznie ustali, że warunki stawki 0% nie zostały spełnione lub nie zostały wykazane w wymaganym terminie, może powstać obowiązek rozliczenia podatku według stawki właściwej dla dostawy krajowej, z uwzględnieniem art. 41 ust. 7, 7a i 9 oraz właściwych reguł korekty. To zagadnienie rozliczenia podatkowego należy odróżnić od odpowiedzialności karnej skarbowej.
+
+Zgodnie z art. 1 § 3 Kodeksu karnego skarbowego nie popełnia przestępstwa skarbowego ani wykroczenia skarbowego sprawca, któremu nie można przypisać winy w czasie czynu. Art. 4 KKS rozróżnia umyślność i nieumyślność, przy czym nieumyślność wymaga niezachowania wymaganej ostrożności mimo tego, że sprawca możliwość czynu przewidywał albo mógł przewidzieć; odpowiedzialność nieumyślna występuje tylko wtedy, gdy dany typ czynu ją przewiduje. Nie wolno więc wywodzić winy wyłącznie z tego, że po czasie urzędnik odmiennie ocenił dokument, którego autentyczności sprzedawca nie miał obiektywnej możliwości samodzielnie sprawdzić.
+
+W orzecznictwie TSUE podkreślono, że dostawca nie może być obciążany odpowiedzialnością za oszustwo nabywcy niezależnie od własnego udziału w oszustwie; byłoby to nieproporcjonalne w odniesieniu do działań osób trzecich, na które dostawca nie ma wpływu. Jednocześnie podatnik powinien działać w dobrej wierze i podejmować rozsądnie wymagane środki, jeżeli istnieją okoliczności wskazujące, że transakcja może być związana z oszustwem. Zob. wyrok TSUE w sprawie C-656/19, w szczególności pkt 80–82. Ocenę tę należy stosować do ustalonych faktów, a nie jako automatyczną gwarancję zwolnienia z każdego zobowiązania.
+
+### 20.4. Procedura należytej staranności w Służbie VAT
+
+Aplikacja powinna udostępniać formularz „Protokół weryfikacji dowodów eksportu przez sprzedawcę”, który zapisuje:
+- dokument, którego dotyczy weryfikacja, wystawcę, państwo, organ, datę, numer i źródło otrzymania;
+- sposób otrzymania dokumentu i zachowany oryginalny plik;
+- dane pozwalające połączyć dokument z fakturą, towarem, ilością, masą, przesyłką i nabywcą;
+- kontrole możliwe do wykonania przez sprzedawcę, w tym sprawdzenie podpisu, kodu QR, numeru referencyjnego, domeny źródłowej, sumy kontrolnej i zgodności danych;
+- próby potwierdzenia dokumentu u wystawcy lub przez publiczny kanał weryfikacji, jeżeli taki kanał istnieje;
+- ograniczenia dostępu, brak publicznego rejestru lub brak uprawnień do systemu celnego;
+- wykryte niezgodności, sygnały ostrzegawcze, pytania skierowane do nabywcy i otrzymane wyjaśnienia;
+- wynik: „spójny w zakresie możliwym do sprawdzenia”, „wymaga wyjaśnień”, „istotne rozbieżności”, „brak możliwości technicznej dalszej weryfikacji”;
+- uzasadnienie decyzji sprzedawcy, datę, osobę dokonującą kontroli i załączniki.
+
+Aplikacja nie może oznaczać dokumentu jako „urzędowo potwierdzonego przez Służbę VAT” ani wydawać wiążącej oceny podatkowej. Może natomiast tworzyć trwały ślad należytej staranności, w tym wykazać obiektywne granice weryfikacji sprzedawcy.
+
+## 21. M-NGO — stanowisko prawne fundacji i sposób jego dokumentowania
+
+### 21.1. Stanowisko organizacyjne przyjmowane w Służbie VAT
+
+Na potrzeby opisu statusu organizacji w Służbie VAT przyjmuje się następujące stanowisko: polska fundacja, której statut przewiduje działalność międzynarodową, która została wpisana do Krajowego Rejestru Sądowego po kontroli sądu rejestrowego i która rzeczywiście prowadzi działalność międzynarodową, jest polską organizacją pozarządową prowadzącą działalność międzynarodową — M-NGO. Podstawą wykazania jej statusu prawnego i zakresu działalności są w szczególności wpis KRS, statut przyjęty w postępowaniu rejestrowym, postanowienia sądu oraz dokumenty potwierdzające rzeczywiste działania międzynarodowe.
+
+W tym ujęciu określenie M-NGO opisuje międzynarodowy zakres działalności polskiej organizacji pozarządowej, a nie odrębną formę osoby prawnej. Nie należy wymagać od fundacji przedstawienia formularza zgłoszeniowego do nieokreślonego „rejestru M-NGO”, jeżeli przepis ustanawiający taki rejestr lub formularz nie został wskazany. Sąd rejestrowy dokonuje wpisu i bada zgodność celu oraz statutu z prawem na podstawie ustawy o fundacjach; wpis i statut są zatem dokumentami urzędowymi potwierdzającymi status fundacji oraz zarejestrowany zakres jej działalności.
+
+### 21.2. Brak zidentyfikowanego odrębnego formularza walidacji M-NGO
+
+W przeanalizowanych przepisach ustawy o fundacjach, ustawy o działalności pożytku publicznego i o wolontariacie oraz rozporządzenia MF z 16 grudnia 2013 r. w brzmieniu nadanym Dz.U. z 2025 r. poz. 484 nie zidentyfikowano odrębnego formularza ani odrębnej procedury administracyjnej służącej rejestracji lub walidacji polskiej fundacji jako M-NGO. Nie wolno tworzyć nazwy formularza, numeru sprawy, organu właściwego ani terminu rozpatrzenia bez podstawy prawnej.
+
+§ 7c rozporządzenia MF nie ustanawia procedury uznawania M-NGO. Reguluje on wniosek o zwrot podatku dla organizacji, które już należą do kategorii wymienionych w § 6c ust. 1. Wniosek składa się kwartalnie: do Naczelnika Drugiego Urzędu Skarbowego Warszawa-Śródmieście w przypadku organizacji z § 6c ust. 1 pkt 1 albo do właściwego naczelnika urzędu skarbowego w przypadku OPP z pkt 2. Wniosek zawiera wartość i ilość towarów, kwotę podatku oraz numer rachunku, a dołącza się dokumenty z § 6c ust. 2 i dowód zapłaty. Jest to procedura zwrotu podatku, nie procedura nadania statusu M-NGO.
+
+### 21.3. Rozróżnienie między stanowiskiem M-NGO a szczególną procedurą zwrotu VAT
+
+Służba VAT prezentuje status fundacji jako M-NGO na podstawie jej KRS, statutu i rzeczywistej działalności międzynarodowej zgodnie ze stanowiskiem opisanym w pkt 21.1. Jednocześnie przy stosowaniu szczególnego zwrotu podatku z § 6c należy zachować literalne brzmienie przepisu: wymienia on organizacje międzynarodowe uznane za takie przez RP oraz organizacje pożytku publicznego. § 7c określa właściwy urząd i dokumenty wniosku, lecz nie wyjaśnia samodzielnie, jakie akty lub czynności stanowią uznanie organizacji międzynarodowej przez RP. Nie wskazuje również formularza, którym polska fundacja uzyskiwałaby takie uznanie.
+
+Dlatego aplikacja nie może twierdzić, że istnieje ustalony, odrębny formularz walidacji M-NGO, jeśli nie wskazano przepisu i organu, które go ustanawiają. Nie może też automatycznie utożsamiać samego opisu M-NGO z decyzją o zwrocie podatku z § 6c. Zamiast tego rejestruje stanowisko organizacji, dokumenty KRS i statutowe, rzeczywiste działania międzynarodowe oraz odrębnie dokumenty wymagane dla konkretnego rozliczenia VAT. Użytkownik może dołączyć indywidualną interpretację podatkową, decyzję, pismo lub stanowisko właściwego organu, jeżeli je uzyska.
+
+### 21.4. Dokumenty statusowe M-NGO w aplikacji
+
+Karta statusu M-NGO powinna obejmować: numer KRS, aktualny odpis, statut i datę jego zatwierdzenia/wpisu, postanowienia sądu rejestrowego, cele i formy działalności międzynarodowej, wykaz państw i projektów, sprawozdania z wykonanych działań, umowy i potwierdzenia partnerów zagranicznych, dokumenty przedstawicielstw, a także odrębne informacje o statusie OPP i ewentualnych decyzjach lub uznaniach szczególnych. Pola statusu nie mogą wymuszać numeru nieistniejącego formularza M-NGO.
+
+PODSTAWY PRAWNE I ŹRÓDŁA SEKCJI 20–21
+- Ustawa o VAT, tekst jednolity Dz.U. z 2026 r. poz. 1263, w szczególności art. 2 pkt 8 i art. 41 ust. 4–7a oraz 9–9b.
+- Ordynacja podatkowa: art. 122, art. 180–181, art. 187 § 1 i art. 191.
+- Kodeks karny skarbowy: art. 1 § 1–3 i art. 4.
+- TSUE, wyrok w sprawie C-656/19, pkt 80–82.
+- Ustawa z 6 kwietnia 1984 r. o fundacjach: art. 5, art. 7 i art. 9.
+- Ustawa z 24 kwietnia 2003 r. o działalności pożytku publicznego i o wolontariacie: art. 3 ust. 2, art. 20 i 22.
+- Rozporządzenie Ministra Finansów z 16 grudnia 2013 r., § 6c i § 7c, w brzmieniu nadanym Dz.U. z 2025 r. poz. 484.
