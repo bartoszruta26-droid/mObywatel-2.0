@@ -11,11 +11,38 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.PublicKey
 import java.security.Signature
 import java.util.Base64
 
 class ModelManifestTrustStoreTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
+
+    private class InMemoryTrustVersionAnchor(
+        private var checkpoint: ModelTrustCheckpoint = ModelTrustCheckpoint(0L, null)
+    ) : ModelTrustVersionAnchor {
+        @Synchronized
+        override fun readCheckpoint(): ModelTrustCheckpoint = checkpoint
+
+        @Synchronized
+        override fun advanceTo(checkpoint: ModelTrustCheckpoint) {
+            check(checkpoint.version >= this.checkpoint.version) { "Kotwica nie może się cofać." }
+            check(checkpoint.version != this.checkpoint.version || checkpoint == this.checkpoint) {
+                "Ta sama wersja kotwicy nie może wskazywać innego pakietu."
+            }
+            this.checkpoint = checkpoint
+        }
+    }
+
+    private fun trustStore(
+        file: File,
+        rootKey: PublicKey,
+        anchor: InMemoryTrustVersionAnchor = InMemoryTrustVersionAnchor()
+    ) = ModelManifestTrustStore(file, rootKey, anchor)
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun keyPair(): KeyPair =
         KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
@@ -55,17 +82,18 @@ class ModelManifestTrustStoreTest {
         val root = keyPair()
         val modelKey = keyPair()
         val file = File(temporaryFolder.root, "trust/keys.json")
-        val store = ModelManifestTrustStore(file, root.public)
+        val anchor = InMemoryTrustVersionAnchor()
+        val store = trustStore(file, root.public, anchor)
         val bytes = bundle(1, JSONArray().put(entry("catalog-2026-a", modelKey)))
         assertEquals(1L, store.installSignedBundle(bytes, sign(bytes, root)))
-        assertEquals(modelKey.public, ModelManifestTrustStore(file, root.public).trustedKey("catalog-2026-a"))
+        assertEquals(modelKey.public, trustStore(file, root.public, anchor).trustedKey("catalog-2026-a"))
     }
 
     @Test
     fun verifiesModelManifestOnlyThroughActiveKeyId() {
         val root = keyPair()
         val modelKey = keyPair()
-        val store = ModelManifestTrustStore(File(temporaryFolder.root, "manifest-trust.json"), root.public)
+        val store = trustStore(File(temporaryFolder.root, "manifest-trust.json"), root.public)
         val keyBundle = bundle(1, JSONArray().put(entry("catalog-active", modelKey)))
         store.installSignedBundle(keyBundle, sign(keyBundle, root))
         val manifest = manifestBytes()
@@ -87,7 +115,7 @@ class ModelManifestTrustStoreTest {
         val attacker = keyPair()
         val modelKey = keyPair()
         val file = File(temporaryFolder.root, "trust.json")
-        val store = ModelManifestTrustStore(file, root.public)
+        val store = trustStore(file, root.public)
         val bytes = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
         val signature = sign(bytes, attacker)
         assertThrows(ModelManifestException::class.java) {
@@ -104,7 +132,7 @@ class ModelManifestTrustStoreTest {
         val root = keyPair()
         val modelKey = keyPair()
         val file = File(temporaryFolder.root, "trust.json")
-        val store = ModelManifestTrustStore(file, root.public)
+        val store = trustStore(file, root.public)
         val first = bundle(4, JSONArray().put(entry("catalog-a", modelKey)))
         store.installSignedBundle(first, sign(first, root))
         val revoked = bundle(5, JSONArray().put(entry("catalog-a", modelKey, "REVOKED")))
@@ -121,7 +149,7 @@ class ModelManifestTrustStoreTest {
         val root = keyPair()
         val modelKey = keyPair()
         val file = File(temporaryFolder.root, "tamper/trust.json")
-        val store = ModelManifestTrustStore(file, root.public)
+        val store = trustStore(file, root.public)
         val bytes = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
         store.installSignedBundle(bytes, sign(bytes, root))
 
@@ -138,7 +166,7 @@ class ModelManifestTrustStoreTest {
     fun rejectsRsaKeysBelow2048Bits() {
         val root = keyPair()
         val weakPair = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }.generateKeyPair()
-        val store = ModelManifestTrustStore(File(temporaryFolder.root, "weak-key.json"), root.public)
+        val store = trustStore(File(temporaryFolder.root, "weak-key.json"), root.public)
         val weakBundle = bundle(1, JSONArray().put(entry("weak-key", weakPair)))
         assertThrows(ModelManifestException::class.java) {
             store.installSignedBundle(weakBundle, sign(weakBundle, root))
@@ -150,7 +178,7 @@ class ModelManifestTrustStoreTest {
     fun rejectsOversizedRootSignatureBeforeDecoding() {
         val root = keyPair()
         val modelKey = keyPair()
-        val store = ModelManifestTrustStore(File(temporaryFolder.root, "oversized-signature.json"), root.public)
+        val store = trustStore(File(temporaryFolder.root, "oversized-signature.json"), root.public)
         val bytes = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
 
         assertThrows(ModelManifestException::class.java) {
@@ -166,7 +194,7 @@ class ModelManifestTrustStoreTest {
         assertTrue(file.parentFile!!.mkdirs())
         file.writeBytes(ByteArray(ModelManifestTrustStore.MAX_PERSISTED_ENVELOPE_BYTES + 1) { 0x20 })
 
-        val store = ModelManifestTrustStore(file, root.public)
+        val store = trustStore(file, root.public)
         val failure = assertThrows(IllegalStateException::class.java) {
             store.currentVersion()
         }
@@ -177,7 +205,7 @@ class ModelManifestTrustStoreTest {
     fun rejectsDuplicatePublicKeyMaterialUnderDifferentIds() {
         val root = keyPair()
         val modelKey = keyPair()
-        val store = ModelManifestTrustStore(File(temporaryFolder.root, "duplicate-material.json"), root.public)
+        val store = trustStore(File(temporaryFolder.root, "duplicate-material.json"), root.public)
         val duplicateMaterial = bundle(1, JSONArray()
             .put(entry("catalog-a", modelKey))
             .put(entry("catalog-b", modelKey)))
@@ -204,7 +232,7 @@ class ModelManifestTrustStoreTest {
                 .toString()
         )
 
-        val store = ModelManifestTrustStore(file, root.public)
+        val store = trustStore(file, root.public)
         assertThrows(IllegalStateException::class.java) { store.currentVersion() }
         assertThrows(IllegalStateException::class.java) { store.trustedKey("duplicate") }
     }
@@ -213,7 +241,7 @@ class ModelManifestTrustStoreTest {
     fun rejectsDuplicateKeyIdsAndAllowsBundleThatRevokesEverySigningKey() {
         val root = keyPair()
         val modelKey = keyPair()
-        val store = ModelManifestTrustStore(File(temporaryFolder.root, "trust.json"), root.public)
+        val store = trustStore(File(temporaryFolder.root, "trust.json"), root.public)
         val duplicate = bundle(1, JSONArray()
             .put(entry("same", modelKey)).put(entry("same", keyPair())))
         assertThrows(ModelManifestException::class.java) {
@@ -230,7 +258,8 @@ class ModelManifestTrustStoreTest {
         val oldModelKey = keyPair()
         val newModelKey = keyPair()
         val file = File(temporaryFolder.root, "rotation/trust.json")
-        val store = ModelManifestTrustStore(file, root.public)
+        val anchor = InMemoryTrustVersionAnchor()
+        val store = trustStore(file, root.public, anchor)
 
         val initialBundle = bundle(10, JSONArray().put(entry("catalog-old", oldModelKey)))
         store.installSignedBundle(initialBundle, sign(initialBundle, root))
@@ -248,7 +277,7 @@ class ModelManifestTrustStoreTest {
         )
         store.installSignedBundle(rotatedBundle, sign(rotatedBundle, root))
 
-        val reloadedStore = ModelManifestTrustStore(file, root.public)
+        val reloadedStore = trustStore(file, root.public, anchor)
         assertEquals(11L, reloadedStore.currentVersion())
         assertNull(reloadedStore.trustedKey("catalog-old"))
         assertEquals(newModelKey.public, reloadedStore.trustedKey("catalog-new"))
@@ -265,7 +294,7 @@ class ModelManifestTrustStoreTest {
     fun rejectsReplayOfTheExactSameSignedBundleVersion() {
         val root = keyPair()
         val modelKey = keyPair()
-        val store = ModelManifestTrustStore(File(temporaryFolder.root, "same-version-replay/trust.json"), root.public)
+        val store = trustStore(File(temporaryFolder.root, "same-version-replay/trust.json"), root.public)
         val bytes = bundle(7, JSONArray().put(entry("catalog-a", modelKey)))
         val signature = sign(bytes, root)
 
@@ -274,6 +303,66 @@ class ModelManifestTrustStoreTest {
             store.installSignedBundle(bytes, signature)
         }
         assertEquals(7L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsRestoredOlderSignedBundleAfterMonotonicCheckpointAdvances() {
+        val root = keyPair()
+        val oldKey = keyPair()
+        val newKey = keyPair()
+        val file = File(temporaryFolder.root, "rollback/trust.json")
+        val store = trustStore(file, root.public)
+
+        val oldBundle = bundle(1, JSONArray().put(entry("old", oldKey)))
+        store.installSignedBundle(oldBundle, sign(oldBundle, root))
+        val oldEnvelope = file.readBytes()
+
+        val currentBundle = bundle(2, JSONArray().put(entry("new", newKey)))
+        store.installSignedBundle(currentBundle, sign(currentBundle, root))
+        file.writeBytes(oldEnvelope)
+
+        assertThrows(IllegalStateException::class.java) { store.currentVersion() }
+        assertThrows(IllegalStateException::class.java) { store.trustedKey("old") }
+    }
+
+    @Test
+    fun rejectsSameVersionBundleWithDifferentSignedBytes() {
+        val root = keyPair()
+        val firstKey = keyPair()
+        val secondKey = keyPair()
+        val file = File(temporaryFolder.root, "same-version-equivocation/trust.json")
+        val store = trustStore(file, root.public)
+        val first = bundle(9, JSONArray().put(entry("first", firstKey)))
+        store.installSignedBundle(first, sign(first, root))
+
+        val alternate = bundle(9, JSONArray().put(entry("second", secondKey)))
+        file.writeText(
+            JSONObject()
+                .put("bundleBase64", Base64.getEncoder().encodeToString(alternate))
+                .put("signatureBase64", sign(alternate, root))
+                .toString()
+        )
+
+        assertThrows(IllegalStateException::class.java) { store.currentVersion() }
+        assertNull(store.trustedKey("second"))
+    }
+
+    @Test
+    fun recoversOnlyTheExactBundleAlreadyCommittedToTheMonotonicAnchor() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "anchor-recovery/trust.json")
+        val bytes = bundle(12, JSONArray().put(entry("recovered", modelKey)))
+        val signature = sign(bytes, root)
+        val anchor = InMemoryTrustVersionAnchor(
+            ModelTrustCheckpoint(12L, sha256(bytes))
+        )
+        val store = trustStore(file, root.public, anchor)
+
+        assertThrows(IllegalStateException::class.java) { store.currentVersion() }
+        assertEquals(12L, store.installSignedBundle(bytes, signature))
+        assertEquals(12L, store.currentVersion())
+        assertEquals(modelKey.public, store.trustedKey("recovered"))
     }
 
 }
