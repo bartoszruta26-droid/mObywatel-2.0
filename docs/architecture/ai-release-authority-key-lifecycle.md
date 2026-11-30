@@ -90,7 +90,7 @@ Znaczenie i walidacja pól:
 - usages: niepusta, bezduplikatowa lista z dozwolonych wartości checkpoint, manifest, revocation, transition, uporządkowana rosnąco według ASCII i rozdzielona przecinkami bez spacji.
 - repositoryId i productId: zakres delegacji; klient odrzuca rekord przeznaczony dla innego repozytorium lub produktu.
 - issuedAtEpochSeconds, notBeforeEpochSeconds i notAfterEpochSeconds: dodatnie sekundy Unix. Wymagane: issuedAt <= notBefore < notAfter.
-- overlapUntilEpochSeconds: 0 oznacza brak nakładania. W przeciwnym razie wartość musi mieścić się w przedziale [notBefore, notAfter]. Stary klucz może być akceptowany w okresie nakładania wyłącznie zgodnie z podpisaną polityką przejścia.
+- overlapUntilEpochSeconds: 0 oznacza brak nakładania. W przeciwnym razie wartość musi mieścić się w przedziale [notBefore, notAfter]. Stary klucz może być akceptowany w okresie nakładania wyłącznie zgodnie z podpisaną polityką przejścia. Koniec nakładania nie może przekraczać notAfter poprzedniego klucza; klient sprawdza tę relację z już zweryfikowanego rekordu poprzednika.
 - previousTransitionSha256: SHA-256 dokładnych bajtów poprzedniego payloadu przejścia. Wartość '-' jest dozwolona wyłącznie dla pierwszego przejścia w nowej epoce root.
 - reason: zamknięty słownik: scheduled-rotation, incident-response albo policy-change.
 
@@ -98,7 +98,7 @@ Czas systemowy urządzenia nie jest samodzielnym źródłem zaufania do ważnoś
 
 ### Payload unieważnienia
 
-Unieważnienie ma osobną domenę i osobny łańcuch sekwencyjny. Wersja 1 ma dokładnie 13 pól:
+Unieważnienie ma osobną domenę i osobny łańcuch sekwencyjny. Wersja 1 ma dokładnie 14 pól:
 
 ~~~text
 schemaVersion=1
