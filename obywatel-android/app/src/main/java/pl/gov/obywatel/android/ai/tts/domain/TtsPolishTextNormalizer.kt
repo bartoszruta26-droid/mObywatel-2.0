@@ -256,7 +256,8 @@ object TtsPolishTextNormalizer {
     }
 
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
-        val takesNominativePlural = value % 100 in 2..4
+        val lastTwoDigits = value % 100
+        val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
         return when {
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
