@@ -72,7 +72,7 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun leavesDatesDecimalsRatiosTimesAndOutOfRangeIntegersUnchanged() {
-        val source = "12.05.2026, 1,5, 120/80, 08:30, 10000"
+        val source = "12.05.2026, 1,5, 0,25, 120/80, 08:30, 10000"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
