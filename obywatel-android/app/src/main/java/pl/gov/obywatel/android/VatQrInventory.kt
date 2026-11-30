@@ -237,6 +237,27 @@ internal object VatQrInventory {
         }
     }
 
+    /** Prepares a receipt report and shares it with both parties through the Android mail chooser. */
+    fun shareReceiptReport(context: Context, items: List<VatQrItem>, expectedRecipient: String, buyerEmail: String, sellerEmail: String) {
+        require(items.isNotEmpty() && expectedRecipient.isNotBlank()) { "Brak pozycji lub odbiorcy raportu." }
+        val recipients = listOf(buyerEmail.trim(), sellerEmail.trim())
+            .filter { it.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(it).matches() }.distinct()
+        require(recipients.isNotEmpty()) { "Wpisz poprawny adres kupującego lub sprzedawcy." }
+        val report = JSONObject(receiptReport(items, expectedRecipient))
+            .put("buyerEmail", buyerEmail.trim()).put("sellerEmail", sellerEmail.trim())
+        val file = File(context.cacheDir, "raport-odbioru-${System.currentTimeMillis()}.json")
+        file.writeText(report.toString(2), Charsets.UTF_8)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.ocrfiles", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_EMAIL, recipients.toTypedArray())
+            putExtra(Intent.EXTRA_SUBJECT, "Raport odbioru dostawy eksportowej")
+            putExtra(Intent.EXTRA_TEXT, "W załączeniu raport odbioru towarów. Proszę o zachowanie go w dokumentacji transakcji.")
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Przekaż raport kupującemu i sprzedawcy").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
     fun receiptReport(items: List<VatQrItem>, expectedRecipient: String): String {
         require(expectedRecipient.isNotBlank())
         val rows = items.map { item ->
@@ -386,6 +407,8 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
     var photoReference by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var status by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var pendingPhoto by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<File?>(null) }
+    var buyerEmail by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var sellerEmail by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
 
     val scanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         com.journeyapps.barcodescanner.ScanContract()
@@ -551,6 +574,16 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
             modifier = androidx.compose.ui.Modifier.fillMaxWidth()
         ) { androidx.compose.material3.Text("Raport kompletności odbioru") }
 
+        androidx.compose.material3.OutlinedTextField(buyerEmail, { buyerEmail = it }, label = { androidx.compose.material3.Text("Adres poczty kupującego") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(sellerEmail, { sellerEmail = it }, label = { androidx.compose.material3.Text("Adres poczty sprzedawcy") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.Button(
+            onClick = {
+                runCatching { VatQrInventory.shareReceiptReport(context, items, recipient, buyerEmail, sellerEmail) }
+                    .onFailure { status = "Nie przygotowano raportu do wysłania: ${it.message}" }
+            },
+            enabled = items.isNotEmpty() && recipient.isNotBlank() && (buyerEmail.isNotBlank() || sellerEmail.isNotBlank()),
+            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+        ) { androidx.compose.material3.Text("Przygotuj raport dla kupującego i sprzedawcy") }
         selected?.let { item ->
             androidx.compose.material3.Text("Kod QR: ${item.description}", style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
             val bitmap = androidx.compose.runtime.remember(item.itemId) { VatQrInventory.createQrBitmap(item, 512).asImageBitmap() }
