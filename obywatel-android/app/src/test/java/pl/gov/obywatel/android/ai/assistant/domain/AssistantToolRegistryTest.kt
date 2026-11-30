@@ -400,6 +400,7 @@ class AssistantToolRegistryTest {
         var permissionStillGranted = true
         val authorization = AssistantToolExecutionAuthorization { policy, descriptor, referenced, action ->
             val stillAuthorized = permissionStillGranted &&
+                descriptor.requiredPermission != null &&
                 descriptor.requiredPermission in policy.grantedPermissions &&
                 descriptor.id in policy.allowedToolIds &&
                 policy.selectedDocumentIds.containsAll(referenced)
