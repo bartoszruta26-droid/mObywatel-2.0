@@ -1346,8 +1346,13 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             val opticalChoices = remember(documentKey, assets) {
                 listOf(Triple("", "Automatycznie — grafika elementu", null)) + assets.filter { asset ->
-                    asset.file.endsWith(".svg", true) || asset.file.endsWith(".svg.enc", true) || asset.mimeType.equals("image/svg+xml", true) ||
-                        (asset.file.startsWith("resource:") && asset.kind in setOf("Ikona wektorowa", "Ikona wektorowa kafelka", "Tło wektorowe", "Grafika wektorowa tła kafelków"))
+                    asset.mimeType.startsWith("image/", true) ||
+                        asset.file.endsWith(".svg", true) || asset.file.endsWith(".svg.enc", true) ||
+                        (asset.file.startsWith("resource:") && asset.kind in setOf(
+                            "Ikona wektorowa", "Ikona wektorowa kafelka", "Tło wektorowe",
+                            "Grafika wektorowa tła kafelków", "Herb", "Godło", "Logo", "Flaga",
+                            "Fotografia", "Znak wodny", "Tło dokumentu", "Pieczęć"
+                        ))
                 }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
             }
             OpticalMapEditor("Fotografia", settings.photoBumpMapAssetId, settings.photoBumpStrength, opticalChoices) { id, value -> update(settings.copy(photoBumpMapAssetId = id, photoBumpStrength = value, opticalMapsConfigured = true)) }
@@ -1918,7 +1923,11 @@ internal fun UnifiedCredentialCard(
                     android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
                     // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
                     val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
-                    val nextRoll = Math.toDegrees(orientation[2].toDouble()).toFloat().coerceIn(-24f, 24f)
+                    // Azymut (obrót tabletu w jego płaszczyźnie) współsteruje kierunkiem
+                    // światła; przechylenie pozostaje osobnym składnikiem ruchu karty.
+                    val inPlaneRotation = orientation[0] * 0.42f
+                    val nextRoll = Math.toDegrees((orientation[2] + inPlaneRotation).toDouble())
+                        .toFloat().coerceIn(-24f, 24f)
                     sensorPitch = sensorPitch * 0.78f + nextPitch * 0.22f
                     sensorRoll = sensorRoll * 0.78f + nextRoll * 0.22f
                 }
