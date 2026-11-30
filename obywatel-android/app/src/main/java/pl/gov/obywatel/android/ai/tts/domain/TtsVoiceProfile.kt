@@ -73,7 +73,7 @@ data class TtsVoiceSample(
 ) {
     init {
         require(id.isNotBlank())
-        require(localUri.startsWith("content://") || localUri.startsWith("file://"))
+        require(localUri.startsWith("content://"))
         require(durationMs > 0)
         require(sampleRateHz >= 8_000)
         require(channelCount in 1..2)
@@ -174,7 +174,7 @@ object TtsVoiceProfilePolicy {
             )
         }
         if (profile.samples.any {
-                !(it.localUri.startsWith("content://") || it.localUri.startsWith("file://"))
+                !it.localUri.startsWith("content://")
             }
         ) {
             return TtsVoiceProfileValidation.Denied(
@@ -193,7 +193,7 @@ object TtsVoiceProfilePolicy {
                     TtsVoiceProfileValidation.Reason.ADAPTATION_ARTIFACT_MISSING
                 )
             }
-            if (!(artifact.startsWith("content://") || artifact.startsWith("file://"))) {
+            if (!artifact.startsWith("content://")) {
                 return TtsVoiceProfileValidation.Denied(
                     TtsVoiceProfileValidation.Reason.REMOTE_ADAPTATION_ARTIFACT
                 )
