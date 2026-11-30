@@ -369,6 +369,14 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
     var dispatchPlace by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var dispatchDate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var sourceDocumentReference by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var sourceDocumentSha256 by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var sourceDocumentSize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var sourceDocumentMime by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var sourceDocumentAddedAt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var evidenceIssuer by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var issuerAuthority by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var verificationStatus by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("niezweryfikowany") }
+    var evidenceClassification by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("pomocniczy") }
     var description by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var quantity by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("1") }
     var destination by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -397,6 +405,25 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
             }.onFailure { status = "Nie zapisano potwierdzenia: ${it.message}" }
         } else status = "Skanowanie anulowane."
     }
+    val sourceDocumentLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val directory = File(context.noBackupFilesDir, "vat-qr-source-documents").apply { mkdirs() }
+                val file = File(directory, "source-${System.currentTimeMillis()}")
+                context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                    ?: error("Nie można odczytać wybranego dokumentu.")
+                sourceDocumentReference = file.absolutePath
+                sourceDocumentSha256 = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+                sourceDocumentSize = file.length()
+                sourceDocumentMime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                sourceDocumentAddedAt = System.currentTimeMillis()
+                status = "Zachowano oryginalny plik źródłowy i obliczono SHA-256."
+            }.onFailure { status = "Nie dodano dokumentu źródłowego: ${it.message}" }
+        }
+    }
+
     val photoLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.TakePicture()
     ) { saved ->
@@ -430,6 +457,12 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
         androidx.compose.material3.OutlinedTextField(dispatchPlace, { dispatchPlace = it }, label = { androidx.compose.material3.Text("Miejsce nadania") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(dispatchDate, { dispatchDate = it }, label = { androidx.compose.material3.Text("Data nadania (RRRR-MM-DD)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(sourceDocumentReference, { sourceDocumentReference = it }, label = { androidx.compose.material3.Text("Odnośnik do źródłowego dokumentu (opcjonalnie)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedButton(onClick = { sourceDocumentLauncher.launch(arrayOf("*/*")) }, modifier = androidx.compose.ui.Modifier.fillMaxWidth()) { androidx.compose.material3.Text("Wybierz oryginalny dokument źródłowy") }
+        if (sourceDocumentSha256.isNotBlank()) androidx.compose.material3.Text("SHA-256: ${sourceDocumentSha256} · ${sourceDocumentSize} B · ${sourceDocumentMime}", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        androidx.compose.material3.OutlinedTextField(evidenceIssuer, { evidenceIssuer = it }, label = { androidx.compose.material3.Text("Wystawca dowodu (opcjonalnie)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(issuerAuthority, { issuerAuthority = it }, label = { androidx.compose.material3.Text("Umocowanie wystawcy (opcjonalnie)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(verificationStatus, { verificationStatus = it }, label = { androidx.compose.material3.Text("Status weryfikacji: niezweryfikowany / zweryfikowany / zakwestionowany") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(evidenceClassification, { evidenceClassification = it }, label = { androidx.compose.material3.Text("Znaczenie: wywóz / doręczenie / pomocniczy / religijny") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(description, { description = it }, label = { androidx.compose.material3.Text("Opis przedmiotu") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(quantity, { quantity = it }, label = { androidx.compose.material3.Text("Ilość") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(destination, { destination = it }, label = { androidx.compose.material3.Text("Deklarowane miejsce przeznaczenia") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
@@ -444,7 +477,11 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
                         declaredDestination = destination.trim(), finalRecipient = recipient.trim(),
                         mrn = mrn.trim(), massNetKg = massNet.trim(), massGrossKg = massGross.trim(),
                         cnHsCode = cnHsCode.trim(), dispatchPlace = dispatchPlace.trim(), dispatchDate = dispatchDate.trim(),
-                        sourceDocumentReference = sourceDocumentReference.trim()
+                        sourceDocumentReference = sourceDocumentReference.trim(),
+                        sourceDocumentSha256 = sourceDocumentSha256, sourceDocumentSizeBytes = sourceDocumentSize,
+                        sourceDocumentMimeType = sourceDocumentMime, sourceDocumentAddedAtEpochMillis = sourceDocumentAddedAt,
+                        evidenceIssuer = evidenceIssuer.trim(), issuerAuthority = issuerAuthority.trim(),
+                        sourceVerificationStatus = verificationStatus.trim(), evidenceClassification = evidenceClassification.trim()
                     )
                     VatQrInventory.add(context, item)
                     items = VatQrInventory.load(context)
