@@ -123,8 +123,11 @@ object TtsProsodyAnalyzer {
             "zagrożenie|alarm|pilne|koniecznie|zakaz)(?![\\p{L}\\p{N}])"
     )
     private val medicalValuePattern = Regex(
-        "(?iu)(?<![\\p{L}\\p{N}])\\d+(?:[,.]\\d+)?\\s*" +
-            "(?:µg|μg|mcg|mg|kg|ml|mmhg|mm|cm|°c|g|l)(?![\\p{L}\\p{N}])"
+        "(?iu)(?<![\p{L}\p{N}])\d+(?:[,.]\d+)?\s*" +
+            "(?:µg|μg|mcg|mg|kg|ml|mmhg|mm|cm|°c|g|l|" +
+            "mikrogram(?:u|y|ów)?|miligram(?:u|y|ów)?|kilogram(?:u|y|ów)?|" +
+            "mililitr(?:a|y|ów)?|litr(?:a|y|ów)?|centymetr(?:a|y|ów)?|" +
+            "milimetr(?:a|y|ów)?)(?![\p{L}\p{N}])"
     )
     private val yesNoQuestionPattern = Regex(
         "(?iu)^\\s*(?:czy\\b|a\\s+czy\\b)"
