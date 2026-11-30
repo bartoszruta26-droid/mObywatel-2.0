@@ -3315,6 +3315,7 @@ private fun DashboardDocumentGrid(
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var dropTargetId by remember { mutableStateOf<String?>(null) }
+    var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var openedStackId by remember { mutableStateOf<String?>(null) }
     val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
     val stacks = remember(preferences, availableDocumentIds) {
@@ -3389,10 +3390,18 @@ private fun DashboardDocumentGrid(
                     val stackMembers = stacks[id].orEmpty().mapNotNull { memberId -> orderedDocuments.firstOrNull { it.first == memberId } }
                     val isStack = stackMembers.size >= 2
                     val isDragged = draggedId == id
+                    val previewTargetIndex = previewOrder.indexOf(id).takeIf { it >= 0 } ?: currentIndex
+                    val previewProgress by animateFloatAsState(
+                        targetValue = if (previewOrder.isNotEmpty() && !isDragged && previewTargetIndex != currentIndex) 1f else 0f,
+                        animationSpec = tween(durationMillis = 520),
+                        label = "document-tile-live-reorder"
+                    )
+                    val previewColumnDelta = (previewTargetIndex % columns - currentIndex % columns).toFloat()
+                    val previewRowDelta = (previewTargetIndex / columns - currentIndex / columns).toFloat()
                     val interactionSource = remember(id) { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
-                        targetValue = if (motionEnabled && pressed) 0.975f else if (isDragged) 1.035f else 1f,
+                        targetValue = if (dropTargetId == id) 1.075f else if (motionEnabled && pressed) 0.975f else if (isDragged) 1.035f else 1f,
                         animationSpec = tween(durationMillis = 115),
                         label = "document-tile-press-scale"
                     )
@@ -3411,8 +3420,10 @@ private fun DashboardDocumentGrid(
                                 rotationY = if (motionEnabled) animatedRotationY else 0f
                                 cameraDistance = 28f * density
                                 shadowElevation = if (motionEnabled || isDragged) elevation.toPx() else 0f
-                                translationX = if (isDragged) dragOffsetX else 0f
-                                translationY = if (isDragged) dragOffsetY else 0f
+                                val cellWidth = size.width + 8.dp.toPx()
+                                val cellHeight = size.height + 8.dp.toPx()
+                                translationX = if (isDragged) dragOffsetX else previewColumnDelta * cellWidth * previewProgress
+                                translationY = if (isDragged) dragOffsetY else previewRowDelta * cellHeight * previewProgress
                                 alpha = if (isDragged) 0.92f else 1f
                             }
                             .pointerInput(id, columns, orderedDocuments.size) {
@@ -3421,6 +3432,7 @@ private fun DashboardDocumentGrid(
                                         draggedId = id
                                         dragStartIndex = visibleDocuments.indexOfFirst { it.first == id }
                                         dropTargetId = null
+                                        previewOrder = emptyList()
                                         dragOffsetX = 0f
                                         dragOffsetY = 0f
                                     },
@@ -3443,6 +3455,11 @@ private fun DashboardDocumentGrid(
                                             val localY = (dragOffsetY - rowDelta * cellHeight) / cellHeight
                                             val inStackDropZone = abs(localX) < 0.28f && abs(localY) < 0.28f
                                             dropTargetId = target?.first?.takeIf { it != id && inStackDropZone }
+                                            previewOrder = if (target != null && target.first != id && !inStackDropZone) {
+                                                DocumentTileStackState.previewMove(
+                                                    visibleDocuments.map { it.first }, id, targetIndex ?: dragStartIndex
+                                                )
+                                            } else emptyList()
                                         }
                                     },
                                     onDragEnd = {
@@ -3475,6 +3492,7 @@ private fun DashboardDocumentGrid(
                                         draggedId = null
                                         dragStartIndex = -1
                                         dropTargetId = null
+                                        previewOrder = emptyList()
                                         dragOffsetX = 0f
                                         dragOffsetY = 0f
                                     },
@@ -3499,7 +3517,10 @@ private fun DashboardDocumentGrid(
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = elevation),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = androidx.compose.foundation.BorderStroke(
+                            if (dropTargetId == id) 2.dp else 1.dp,
+                            if (dropTargetId == id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        )
                     ) {
                         if (tileStyle == "list") {
                             Box(Modifier.fillMaxSize()) {
