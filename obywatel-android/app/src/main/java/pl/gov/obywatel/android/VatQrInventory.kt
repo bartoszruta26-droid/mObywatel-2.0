@@ -77,6 +77,12 @@ internal data class VatQrItem(
     val evidenceIssuer: String = "",
     val issuerAuthority: String = "",
     val sourceDocumentReference: String = "",
+    val sourceDocumentSha256: String = "",
+    val sourceDocumentSizeBytes: Long = 0L,
+    val sourceDocumentMimeType: String = "",
+    val sourceDocumentAddedAtEpochMillis: Long = 0L,
+    val evidenceIssuer: String = "",
+    val issuerAuthority: String = "",
     val sourceVerificationStatus: String = "niezweryfikowany",
     val evidenceClassification: String = "pomocniczy"
 )
@@ -221,12 +227,12 @@ internal object VatQrInventory {
     fun exportJson(items: List<VatQrItem>): String = encode(items).toString(2)
 
     fun exportCsv(items: List<VatQrItem>): String = buildString {
-        appendLine(listOf("item_id","consignment_id","invoice_number_or_order","description","quantity","serial_or_batch","declared_destination","final_recipient","mrn","mass_net_kg","mass_gross_kg","cn_hs_code","dispatch_place","dispatch_date","exit_date","delivery_date","evidence_issuer","issuer_authority","source_document_reference","source_verification_status","evidence_classification","qr_token","confirmation_count").joinToString(","))
+        appendLine(listOf("item_id","consignment_id","invoice_number_or_order","description","quantity","serial_or_batch","declared_destination","final_recipient","mrn","mass_net_kg","mass_gross_kg","cn_hs_code","dispatch_place","dispatch_date","exit_date","delivery_date","evidence_issuer","issuer_authority","source_document_reference","source_document_sha256","source_document_size_bytes","source_document_mime_type","source_document_added_at","evidence_issuer","issuer_authority","source_verification_status","evidence_classification","qr_token","confirmation_count").joinToString(","))
         items.forEach { item ->
             val cells = listOf(item.itemId,item.consignmentId,item.invoiceNumber,item.description,item.quantity,item.serialOrBatch,
                 item.declaredDestination,item.finalRecipient,item.mrn,item.massNetKg,item.massGrossKg,item.cnHsCode,item.dispatchPlace,
                 item.dispatchDate,item.exitDate,item.deliveryDate,item.evidenceIssuer,item.issuerAuthority,item.sourceDocumentReference,
-                item.sourceVerificationStatus,item.evidenceClassification,item.qrToken,item.confirmations.size.toString())
+                item.sourceDocumentSha256,item.sourceDocumentSizeBytes.toString(),item.sourceDocumentMimeType,item.sourceDocumentAddedAtEpochMillis.toString(),item.evidenceIssuer,item.issuerAuthority,item.sourceVerificationStatus,item.evidenceClassification,item.qrToken,item.confirmations.size.toString())
             appendLine(cells.joinToString(",") { csv(it) })
         }
     }
@@ -244,6 +250,9 @@ internal object VatQrInventory {
                 .put("dispatchDate", item.dispatchDate).put("exitDate", item.exitDate).put("deliveryDate", item.deliveryDate)
                 .put("evidenceIssuer", item.evidenceIssuer).put("issuerAuthority", item.issuerAuthority)
                 .put("sourceDocumentReference", item.sourceDocumentReference)
+                .put("sourceDocumentSha256", item.sourceDocumentSha256).put("sourceDocumentSizeBytes", item.sourceDocumentSizeBytes)
+                .put("sourceDocumentMimeType", item.sourceDocumentMimeType).put("sourceDocumentAddedAtEpochMillis", item.sourceDocumentAddedAtEpochMillis)
+                .put("evidenceIssuer", item.evidenceIssuer).put("issuerAuthority", item.issuerAuthority)
                 .put("sourceVerificationStatus", item.sourceVerificationStatus)
                 .put("evidenceClassification", item.evidenceClassification)
                 .put("receivedByExpectedRecipient", received)
@@ -290,6 +299,9 @@ internal object VatQrInventory {
                 .put("dispatchDate",item.dispatchDate).put("exitDate",item.exitDate).put("deliveryDate",item.deliveryDate)
                 .put("evidenceIssuer",item.evidenceIssuer).put("issuerAuthority",item.issuerAuthority)
                 .put("sourceDocumentReference",item.sourceDocumentReference)
+                .put("sourceDocumentSha256",item.sourceDocumentSha256).put("sourceDocumentSizeBytes",item.sourceDocumentSizeBytes)
+                .put("sourceDocumentMimeType",item.sourceDocumentMimeType).put("sourceDocumentAddedAtEpochMillis",item.sourceDocumentAddedAtEpochMillis)
+                .put("evidenceIssuer",item.evidenceIssuer).put("issuerAuthority",item.issuerAuthority)
                 .put("sourceVerificationStatus",item.sourceVerificationStatus)
                 .put("evidenceClassification",item.evidenceClassification)
                 .put("confirmations",JSONArray().also { events -> item.confirmations.forEach { events.put(confirmationJson(it)) } }))
@@ -313,6 +325,9 @@ internal object VatQrInventory {
             dispatchDate=o.optString("dispatchDate"), exitDate=o.optString("exitDate"), deliveryDate=o.optString("deliveryDate"),
             evidenceIssuer=o.optString("evidenceIssuer"), issuerAuthority=o.optString("issuerAuthority"),
             sourceDocumentReference=o.optString("sourceDocumentReference"),
+            sourceDocumentSha256=o.optString("sourceDocumentSha256"), sourceDocumentSizeBytes=o.optLong("sourceDocumentSizeBytes"),
+            sourceDocumentMimeType=o.optString("sourceDocumentMimeType"), sourceDocumentAddedAtEpochMillis=o.optLong("sourceDocumentAddedAtEpochMillis"),
+            evidenceIssuer=o.optString("evidenceIssuer"), issuerAuthority=o.optString("issuerAuthority"),
             sourceVerificationStatus=o.optString("sourceVerificationStatus","niezweryfikowany"),
             evidenceClassification=o.optString("evidenceClassification","pomocniczy"))
     }
