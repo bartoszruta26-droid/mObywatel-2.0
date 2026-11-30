@@ -32,7 +32,7 @@ Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek mia
 | mmHg | milimetr słupa rtęci |
 | °C | stopień Celsjusza |
 
-Odmiana zależy od wartości liczbowej. Przykłady: 1 mg → 1 miligram, 2 mg → 2 miligramy, 5 mg → 5 miligramów, 1,5 mg → 1,5 miligramu.
+Odmiana zależy od wartości liczbowej. Przykłady: 1 mg → 1 miligram, 2 mg → 2 miligramy, 5 mg → 5 miligramów, 21 mg → 21 miligramów, 22 mg → 22 miligramy, 1,5 mg → 1,5 miligramu.
 
 ## Integracja i mapowanie
 
@@ -40,7 +40,7 @@ Rozwinięcie jednostki mapuje się do zakresu tokenu jednostki; liczba i odstęp
 
 ## Testy
 
-Testy JVM obejmują odmianę liczebników 1, 2–4, 5, 12 i 21, wartości dziesiętne, jednostki kliniczne i długości, nieznane jednostki, brak kontekstu liczbowego, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
+Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4 (np. 21, 22, 24, 101, 102 i 121), wartości dziesiętne, jednostki kliniczne i długości, nieznane jednostki, brak kontekstu liczbowego, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
 
 ## Ograniczenia
 
