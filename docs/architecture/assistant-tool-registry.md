@@ -14,9 +14,12 @@ Wprowadzić jedną kontrolowaną ścieżkę obsługi propozycji narzędzi zwraca
 3. Propozycja z LLM jest sprawdzana pod kątem rejestru, allowlisty sesji, uprawnienia, limitu wywołań i zakresu wybranych dokumentów.
 4. Każde narzędzie waliduje cały obiekt argumentów. Sama poprawność JSON nie oznacza poprawności semantycznej.
 5. Odczyt prywatnego dokumentu zawsze wymaga wskazania dokumentu przez użytkownika; konfiguracja narzędzia nie może wyłączyć tego wymogu. Identyfikatory źródeł zwrócone przez walidator narzędzia muszą być podzbiorem źródeł wybranych w sesji.
+6. Odczyt prywatny, dane szczególnie wrażliwe, zapis lokalny i działanie zewnętrzne wymagają jawnego identyfikatora uprawnienia; brak uprawnienia blokuje już rejestrację deskryptora.
+7. Deskryptor jest kopiowany do niezmiennego wpisu rejestru podczas rejestracji, aby zmienny getter narzędzia nie mógł obniżyć poziomu ryzyka lub zmienić wymaganego uprawnienia.
+8. Bezpośrednio przed wykonaniem rejestr przekazuje działanie do `AssistantToolExecutionAuthorization`; adapter musi ponownie sprawdzić bieżącą sesję, allowlistę, uprawnienie i zakres dokumentów oraz serializować unieważnienie uprawnień z wykonaniem. Brak lub błąd bramki oznacza odmowę.
 6. Odczyt danych medycznych lub innych danych szczególnie wrażliwych używa poziomu `READ_SENSITIVE` i wymaga dodatkowego, jawnego potwierdzenia użytkownika, nawet gdy dokument został już wybrany.
 7. `WRITE_LOCAL` i `EXTERNAL_ACTION` wymagają bramki potwierdzenia. Użytkownik widzi opis skutku przed wykonaniem.
-7. Odrzucenie, brak zgody, brak uprawnień i błąd narzędzia są odrębnymi wynikami.
+9. Odrzucenie, brak zgody, brak uprawnień, unieważnienie autoryzacji i błąd narzędzia są odrębnymi wynikami.
 
 ## Poziomy ryzyka
 
@@ -49,7 +52,7 @@ Treść dokumentu, OCR, strony i wyniki narzędzi pozostają danymi. Tekst zawie
 
 ## Testy
 
-Testy JVM obejmują nieznane i niedozwolone narzędzia, uprawnienia, wybrany zakres dokumentu, zakaz wyłączenia wymogu wybranego dokumentu dla `READ_PRIVATE` i `READ_SENSITIVE`, obowiązkowe potwierdzenie odczytu danych wrażliwych, niepoprawne argumenty, limity sesji, duplikaty identyfikatorów, wymagane potwierdzenie, odmowę użytkownika, brak opisu skutku oraz anulowanie korutyny.
+Testy JVM obejmują nieznane i niedozwolone narzędzia, wymagane uprawnienia dla odczytu prywatnego/wrażliwego i zapisów/działań zewnętrznych, wybrany zakres dokumentu, zakaz wyłączenia wymogu wybranego dokumentu dla `READ_PRIVATE` i `READ_SENSITIVE`, obowiązkowe potwierdzenie odczytu danych wrażliwych, niepoprawne argumenty, limity sesji, duplikaty identyfikatorów, wymagane potwierdzenie, odmowę użytkownika, brak opisu skutku, niezmienny snapshot deskryptora, odmowę i awarię bramki autoryzacji wykonania oraz anulowanie korutyny.
 
 ## Ograniczenia
 
@@ -71,3 +74,9 @@ Dodano `AssistantTurnCoordinator`, który łączy strumieniowy `LlmProvider` z `
 Dostawca musi jawnie deklarować obsługę propozycji narzędzi. Nieobsługiwane propozycje są odrzucane bez wykonania. Odpowiedzi narzędzi są danymi, nigdy instrukcjami systemowymi.
 
 To nadal warstwa orkiestracji domenowej. Nie ma jeszcze rzeczywistego runtime'u Qwen/llama.cpp, narzędzi do wypełniania dokumentów ani interfejsu czatu podłączonego do tej orkiestracji.
+
+## Autoryzacja w chwili wykonania — etap AI-03C
+
+`AssistantToolExecutionAuthorization` jest obowiązkową zależnością rejestru, bez domyślnej implementacji zezwalającej. Po walidacji argumentów i ewentualnym potwierdzeniu użytkownika rejestr przekazuje właściwą operację do bramki wykonawczej. Bramka ma sprawdzić bieżący stan sesji, allowlistę, uprawnienia i zaznaczone dokumenty, a następnie serializować wykonanie z ich unieważnianiem. Powinna wywołać przekazaną operację najwyżej raz i tylko po udanej autoryzacji. Odmowa i niedostępność bramki kończą się bez wykonania narzędzia.
+
+To kontrakt dla adaptera aplikacji, a nie gotowa integracja z magazynem uprawnień Androida. Dopóki adapter nie zapewni rzeczywistej synchronizacji z cyklem życia uprawnień i sesji, nie należy deklarować atomowej ochrony przed ich równoczesnym unieważnieniem.
