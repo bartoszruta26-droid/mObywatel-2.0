@@ -1051,7 +1051,7 @@ internal fun defaultDocumentBackgroundResourceId(title: String): Int {
         normalized.contains("dowód") || normalized.contains("dowod") ||
             normalized.contains("tożsamo") || normalized.contains("tozsamos") ||
             normalized.contains("profil") || normalized.contains("obywatel") ->
-            R.drawable.doc_01_dowod_tozsamosci_obywatelski
+            R.drawable.identity_document_background_full
 
         // Domyślne poziome tło legitymacji pozostaje w pełnej rozdzielczości w APK.
         normalized.contains("legitymacj") -> R.drawable.tlo_poziome_oryginal
@@ -1106,7 +1106,7 @@ internal fun defaultDocumentBackgroundResourceId(title: String): Int {
             normalized.contains("malzen") || normalized.contains("zgon") || normalized.contains("meldun") ||
             normalized.contains("urzęd") || normalized.contains("urzed") || normalized.startsWith("akt ") ||
             normalized.startsWith("odpis ") || normalized.contains("rejestr") ->
-            R.drawable.bg_document_civic_identity
+            R.drawable.civil_document_background_full
         normalized.contains("certyfikat") || normalized.contains("ukończenia") || normalized.contains("ukonczenia") ->
             R.drawable.doc_03_certyfikat_ukonczenia_kursu
         normalized.contains("zaświadczen") || normalized.contains("zaswiadczen") ->
