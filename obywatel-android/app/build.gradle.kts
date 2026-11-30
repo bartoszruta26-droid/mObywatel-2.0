@@ -65,7 +65,7 @@ android {
 
     // Do APK trafiają wyłącznie dwa pełne tła dokumentu tożsamości/cywilnego.
     // Nie dołączamy całego katalogu full-webp, bo zawiera duplikaty zasobów aplikacji.
-    sourceSets.getByName("main").res.srcDir(fullIdentityArtworkDir)
+    sourceSets.getByName("main").res.srcDir(fullIdentityArtworkDir.get().asFile)
 
     // DSS/PDFBox dependencies contain duplicate informational Maven metadata.
     // DEPENDENCIES is not runtime code; exclude it from the APK merge.
