@@ -191,10 +191,10 @@ class DocumentDraftAssistantWorkflowTest {
     fun rejectsOversizedTemplateSchemaBeforeCallingProvider() = runBlocking {
         val largeTemplate = DocumentDraftTemplate(
             templateId = "large-template",
-            fields = (0 until 20).map { index ->
+            fields = (0 until 40).map { index ->
                 DocumentDraftTemplateField(
                     fieldId = "field-$index",
-                    label = "L".repeat(256)
+                    label = "L".repeat(DocumentDraftField.MAX_LABEL_LENGTH)
                 )
             }
         )
