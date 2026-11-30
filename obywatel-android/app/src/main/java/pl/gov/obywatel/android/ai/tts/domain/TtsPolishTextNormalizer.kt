@@ -26,20 +26,32 @@ data class TtsTextSourceMapping(
  */
 data class TtsTextNormalizationResult(
     val text: String,
+    val sourceLengthUtf16: Int,
     val mappings: List<TtsTextSourceMapping>
 ) {
     init {
+        require(sourceLengthUtf16 >= 0)
         require(text.isEmpty() == mappings.isEmpty())
+        require(text.isEmpty() == (sourceLengthUtf16 == 0))
         var previousOutputEnd = 0
+        var previousSourceEnd = 0
         for (mapping in mappings) {
             require(mapping.outputStartUtf16 == previousOutputEnd) {
                 "Mapowania muszą pokrywać wynik bez luk i nakładania."
             }
             require(mapping.outputEndUtf16 <= text.length)
+            require(mapping.sourceStartUtf16 == previousSourceEnd) {
+                "Mapowania źródłowe muszą zachowywać kolejność i pełne pokrycie tekstu."
+            }
+            require(mapping.sourceEndUtf16 <= sourceLengthUtf16)
             previousOutputEnd = mapping.outputEndUtf16
+            previousSourceEnd = mapping.sourceEndUtf16
         }
         require(previousOutputEnd == text.length) {
             "Mapowania muszą obejmować cały tekst wynikowy."
+        }
+        require(previousSourceEnd == sourceLengthUtf16) {
+            "Mapowania muszą obejmować cały tekst źródłowy."
         }
     }
 
@@ -80,7 +92,7 @@ object TtsPolishTextNormalizer {
 
     fun normalize(source: String): TtsTextNormalizationResult {
         validateUtf16(source)
-        if (source.isEmpty()) return TtsTextNormalizationResult("", emptyList())
+        if (source.isEmpty()) return TtsTextNormalizationResult("", 0, emptyList())
 
         val output = StringBuilder(source.length)
         val mappings = ArrayList<TtsTextSourceMapping>()
@@ -112,7 +124,7 @@ object TtsPolishTextNormalizer {
         if (sourceCursor < source.length) {
             appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
         }
-        return TtsTextNormalizationResult(output.toString(), mappings)
+        return TtsTextNormalizationResult(output.toString(), source.length, mappings)
     }
 
     private fun applySourceCasing(original: String, replacement: String): String {
