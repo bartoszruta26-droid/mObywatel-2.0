@@ -65,6 +65,43 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun expandsWhitelistedLaboratoryCompoundUnitsWithPolishInflection() {
+        val source = "1 µmol/l, 2 μmol/l, 5 umol/l, 1,5 ng/ml, 12 ng/ml, 22 ng/ml, " +
+            "2 mEq/l, 5 IU/ml, 1 U/l, 2 U/l, 5 U/l, 2,5 U/l"
+        assertEquals(
+            "1 mikromol na litr, 2 mikromole na litr, 5 mikromoli na litr, " +
+                "1,5 nanogramu na mililitr, 12 nanogramów na mililitr, 22 nanogramy na mililitr, " +
+                "2 miliekwiwalenty na litr, 5 jednostek międzynarodowych na mililitr, " +
+                "1 jednostka na litr, 2 jednostki na litr, 5 jednostek na litr, 2,5 jednostki na litr",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun expandsLaboratoryCompoundUnitsWithOptionalSlashSpacing() {
+        val source = "2 µmol / l; 2 ng / ml; 3 mEq / l; 4 IU / ml; 5 U / l"
+        assertEquals(
+            "2 mikromole na litr; 2 nanogramy na mililitr; 3 miliekwiwalenty na litr; " +
+                "4 jednostki międzynarodowe na mililitr; 5 jednostek na litr",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesUnknownLaboratoryUnitsAndRangesWithoutPartialExpansion() {
+        val source = "5 µmol/mol, 5 ng/mg, 5 mEq/kg, 5 IU/l/min, 5 U/ml, " +
+            "5–10 µmol/l, od 5 ng/ml do 10 ng/ml, między 2 a 4 mEq/l"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsExpandedLaboratoryCompoundUnitToExactUtf16TokenAfterSupplementaryCharacter() {
+        val source = "😀 Wynik 5 µmol/l"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 Wynik 5 mikromoli na litr", result.text)
+        val spokenStart = result.text.indexOf("mikromoli")
+        val mapped = result.sourceRangeForOutput(spokenStart, result.text.length)
+        assertEquals(source.indexOf("µmol/l"), mapped.first)
+        assertEquals(source.length, mapped.last + 1)
+    }
+
     @Test fun expandsWhitelistedCompoundUnitsWithOptionalSlashSpacing() {
         val source = "1 MG / DL; 2 mg / kg; 1,5 ML / H"
         assertEquals(
