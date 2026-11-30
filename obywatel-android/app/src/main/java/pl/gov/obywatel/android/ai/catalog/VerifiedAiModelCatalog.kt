@@ -5,6 +5,20 @@ package pl.gov.obywatel.android.ai.catalog
 import java.util.Collections
 import java.util.LinkedHashSet
 
+private fun requireCurrentFreshness(
+    current: VerifiedModelManifest,
+    checkpoint: ModelManifestCheckpoint
+) {
+    val revision = current.manifest.revision
+        ?: throw ModelManifestException("Manifest podpisany nie zawiera monotonicznej rewizji.")
+    if (checkpoint.revision != revision ||
+        checkpoint.manifestSha256 != current.provenance.manifestSha256) {
+        throw ModelManifestException(
+            "Manifest jest starszy, nieaktualny albo nie odpowiada checkpointowi zaufanej rewizji."
+        )
+    }
+}
+
 /**
  * A catalog that can be consumed by installation code only after its exact manifest
  * bytes have been verified by the current root-authenticated trust store.
@@ -73,20 +87,6 @@ class VerifiedAiModelCatalog private constructor(
             models = Collections.unmodifiableList(descriptors),
             revision = source.revision
         )
-    }
-
-    private fun requireCurrentFreshness(
-        current: VerifiedModelManifest,
-        checkpoint: ModelManifestCheckpoint
-    ) {
-        val revision = current.manifest.revision
-            ?: throw ModelManifestException("Manifest podpisany nie zawiera monotonicznej rewizji.")
-        if (checkpoint.revision != revision ||
-            checkpoint.manifestSha256 != current.provenance.manifestSha256) {
-            throw ModelManifestException(
-                "Manifest jest starszy, nieaktualny albo nie odpowiada checkpointowi zaufanej rewizji."
-            )
-        }
     }
 
     private fun requireSameProvenance(current: VerifiedModelManifest) {
