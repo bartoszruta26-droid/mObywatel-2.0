@@ -164,6 +164,17 @@ class ModelManifestTrustStore(
             // Unieważnienie nie może nastąpić pomiędzy pobraniem klucza a sprawdzeniem manifestu.
             val key = trustedKey(keyId)
                 ?: throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
+            val rsaKey = key as? RSAPublicKey
+                ?: throw ModelManifestException("Klucz podpisujący nie jest kluczem RSA.")
+            val expectedSignatureBytes = (rsaKey.modulus.bitLength() + 7) / 8
+            val maximumSignatureBase64Chars = ((expectedSignatureBytes + 2) / 3) * 4
+            if (signatureBase64.length > maximumSignatureBase64Chars) {
+                throw ModelManifestException("Podpis manifestu przekracza rozmiar wynikający z klucza RSA.")
+            }
+            val decodedSignature = decodeBase64(signatureBase64, "podpis manifestu")
+            if (decodedSignature.size != expectedSignatureBytes) {
+                throw ModelManifestException("Podpis manifestu ma nieprawidłową długość dla klucza RSA.")
+            }
             SignedModelManifestVerifier.verify(
                 manifestBytes,
                 signatureBase64,
