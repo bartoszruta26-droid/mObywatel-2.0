@@ -105,7 +105,7 @@ internal val vatServiceDocumentTypes = listOf(
             "Wyraźne potwierdzenie, że kaucja nie jest częścią ceny ani zaliczką i nie podlega automatycznemu zaliczeniu na cenę / Express confirmation that deposit is not part of price or advance and is not automatically credited to price",
             "Warunki, lista dowodów i termin zwrotu kaucji / Deposit release conditions, evidence list and refund deadline",
             "Przypadki zatrzymania lub potrącenia, tryb rozliczenia części bezspornej / Grounds for retention or set-off and settlement of undisputed amount",
-            "Dowód wpłaty i odrębna ewidencja kaucji / Deposit payment evidence and separate ledger"
+            "Dowód wpłaty i odrębna ewidencja kaucji / Deposit payment evidence and separate ledger",
             "Prawo właściwe, język umowy i rozstrzyganie sporów / Governing law, contract language and dispute resolution",
             "Data, podpisy i załączniki / Date, signatures and annexes"
         ),
