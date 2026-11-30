@@ -82,12 +82,15 @@ class TtsPolishProsodyAnalyzerTest {
 
     @Test
     fun medicalMeasurementPhrasesAreSlowerInMedicalProfile() {
-        val result = TtsPolishTextNormalizer.normalize("Wynik wynosi 12,5 mg na kilogram.")
-        val general = TtsProsodyAnalyzer.analyze(result, TtsProsodyProfile.GENERAL)
-        val medical = TtsProsodyAnalyzer.analyze(result, TtsProsodyProfile.MEDICAL)
+        val general = TtsPolishTextNormalizer.normalize(
+            "Wynik wynosi 12,5 mg na kilogram.", TtsProsodyProfile.GENERAL
+        )
+        val medical = TtsPolishTextNormalizer.normalize(
+            "Wynik wynosi 12,5 mg na kilogram.", TtsProsodyProfile.MEDICAL
+        )
 
-        assertEquals(TtsSpeechRate.NORMAL, general.segments.single().rate)
-        assertEquals(TtsSpeechRate.SLOW, medical.segments.single().rate)
+        assertEquals(TtsSpeechRate.NORMAL, general.prosodyPlan.segments.single().rate)
+        assertEquals(TtsSpeechRate.SLOW, medical.prosodyPlan.segments.single().rate)
     }
 
     @Test
