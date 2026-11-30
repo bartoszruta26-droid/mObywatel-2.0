@@ -74,7 +74,7 @@ class LlmProviderContractTest {
 
         assertTrue(message.content.single() is LlmContentPart.UntrustedDocumentExcerpt)
         assertEquals(120, excerpt.sourceStartUtf16)
-        assertEquals(174, excerpt.sourceEndUtf16)
+        assertEquals(120 + excerpt.text.length, excerpt.sourceEndUtf16)
     }
 
     @Test
