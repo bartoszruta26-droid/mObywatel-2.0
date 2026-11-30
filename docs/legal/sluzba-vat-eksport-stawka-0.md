@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
 # Służba VAT — model eksportu towarów ze stawką 0%
 
 **Stan prawny: 30 listopada 2026 r.**
