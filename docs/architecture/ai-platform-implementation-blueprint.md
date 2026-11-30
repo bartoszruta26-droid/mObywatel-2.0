@@ -239,6 +239,9 @@ SHA-256 wykrywa zmianę pliku, ale sam nie potwierdza autentyczności źródła.
 - Produkcyjna ochrona wymaga niezależnego kotwiczenia wersji: zweryfikowanego, odpornego na rollback mechanizmu sprzętowego dostępnego na danym urządzeniu albo zewnętrznego, podpisanego punktu kontrolnego z polityką wiążącą go z urządzeniem. Samo użycie Android Keystore lub StrongBox nie dowodzi istnienia ogólnego licznika monotonicznego; trzeba sprawdzić konkretną gwarancję API i sprzętu.
 - Gdy urządzenie nie zapewnia wymaganej gwarancji, system musi jawnie oznaczyć ograniczony poziom ochrony albo odmówić trybu wymagającego odporności na rollback. Nie wolno zastępować brakującej gwarancji samą datą, zegarem systemowym lub plikiem w katalogu aplikacji.
 - Manifest należy ponownie zweryfikować przed instalacją i aktywacją modelu. Po rotacji lub unieważnieniu klucza wcześniej pobrany katalog nie może pozostać bezterminowo zaufany.
+- Granicę tę wymusza typ `VerifiedAiModelCatalog`, którego jedyną drogą utworzenia jest weryfikacja dokładnych bajtów manifestu przez aktualny magazyn zaufania. Zwykły `AiModelCatalog` może służyć do prezentacji, ale nie może być argumentem koordynatora instalacji.
+- `ModelManifestProvenance` wiąże skrót SHA-256 manifestu, identyfikator klucza podpisującego oraz checkpoint magazynu zaufania (wersja i skrót pakietu). Dowód jest ponownie sprawdzany tuż przed instalacją i aktywacją; unieważniony klucz unieważnia możliwość dalszego użycia katalogu.
+- Konstruktor zweryfikowanego katalogu pozostaje zamknięty. Testy integracyjne mają wykazać, że katalog utworzony z niepodpisanych lub zmodyfikowanych bajtów nie może dotrzeć do `ModelInstallationCoordinator`.
 - Procedura odzyskiwania po utracie lub resecie kotwicy musi być jawna, podpisana i audytowalna; nie może automatycznie obniżać wersji zaufania.
 
 
