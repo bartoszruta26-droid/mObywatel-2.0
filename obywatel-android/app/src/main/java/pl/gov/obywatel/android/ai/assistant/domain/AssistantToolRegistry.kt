@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 enum class AssistantToolRisk(val requiresConfirmation: Boolean) {
     READ_PUBLIC(false),
     READ_PRIVATE(false),
+    READ_SENSITIVE(true),
     PREPARE_LOCAL_CHANGE(false),
     WRITE_LOCAL(true),
     EXTERNAL_ACTION(true)
@@ -25,8 +26,11 @@ data class AssistantToolDescriptor(
         require(IDENTIFIER_PATTERN.matches(id))
         require(description.isNotBlank() && description.length <= 256)
         require(requiredPermission == null || IDENTIFIER_PATTERN.matches(requiredPermission))
-        require(risk != AssistantToolRisk.READ_PRIVATE || requiresSelectedDocument) {
-            "Odczyt prywatny zawsze wymaga jawnie wybranego dokumentu."
+        require(
+            (risk != AssistantToolRisk.READ_PRIVATE && risk != AssistantToolRisk.READ_SENSITIVE) ||
+                requiresSelectedDocument
+        ) {
+            "Odczyt prywatny lub wrażliwy zawsze wymaga jawnie wybranego dokumentu."
         }
     }
 
