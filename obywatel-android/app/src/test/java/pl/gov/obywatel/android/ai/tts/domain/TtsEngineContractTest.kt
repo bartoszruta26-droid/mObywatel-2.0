@@ -45,6 +45,19 @@ class TtsEngineContractTest {
     }
 
     @Test
+    fun acceptsProsodyControlsAndMapsPlannedClauseToRuntimeOptions() {
+        val source = "Uwaga: należy sprawdzić dawkę."
+        val segment = TtsPolishTextNormalizer.normalize(source).prosodyPlan.segments.last()
+        val options = segment.toTtsOptions(volume = 0.8f, speakerId = 2)
+
+        assertEquals(TtsSpeechRate.SLOW.multiplier, options.speed)
+        assertEquals(TtsProsodyStyle.ENUNCIATED, options.prosodyStyle)
+        assertEquals(TtsPitchRange.WIDE, options.pitchRange)
+        assertEquals(0.8f, options.volume)
+        assertEquals(2, options.speakerId)
+    }
+
+    @Test
     fun calculatesPcmFramesAndRejectsIncompleteInterleavedFrames() {
         val mono = TtsPcmChunk(
             sequence = 0,
