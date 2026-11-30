@@ -2481,7 +2481,8 @@ private fun DocumentVisibilitySettingsScreen(
                                             onClick = {
                                                 onDocumentIconOverridesChange(documentIconOverrides - id)
                                                 expandedDocumentIcon = null
-                                            }
+                                            },
+                                            modifier = Modifier.testTag("document-icon-option-$id-automatic")
                                         )
                                         documentIconChoices.forEach { (resource, label) ->
                                             DropdownMenuItem(
@@ -2489,7 +2490,8 @@ private fun DocumentVisibilitySettingsScreen(
                                                 onClick = {
                                                     onDocumentIconOverridesChange(documentIconOverrides + (id to resource))
                                                     expandedDocumentIcon = null
-                                                }
+                                                },
+                                                modifier = Modifier.testTag("document-icon-option-$id-$resource")
                                             )
                                         }
                                     }
