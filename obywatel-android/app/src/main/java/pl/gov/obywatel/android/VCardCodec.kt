@@ -535,9 +535,12 @@ internal object ContactBusinessCardCodec {
             listOf(given, family).filter { it.isNotBlank() }.joinToString(" "))
             .filter { it.isNotBlank() }.joinToString(" ").ifBlank { organization }
         require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
-        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}",
-            "N:${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}")
-        lines += if (organization.isNotBlank()) "KIND:org" else "KIND:individual"
+        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}")
+        val organizationCard = given.isBlank() && family.isBlank() && organization.isNotBlank()
+        if (given.isNotBlank() || family.isNotBlank()) {
+            lines += "N:${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}"
+        }
+        lines += if (organizationCard) "KIND:org" else "KIND:individual"
         if (organization.isNotBlank()) lines += "ORG:${escapeValue(organization)}"
         fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${escapeValue(it)}" }
         fields["roleDescription"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "ROLE:${escapeValue(it)}" }

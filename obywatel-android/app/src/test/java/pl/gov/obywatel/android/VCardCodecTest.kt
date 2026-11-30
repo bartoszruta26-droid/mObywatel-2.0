@@ -373,7 +373,7 @@ END:VCARD
         val restored = ContactBusinessCardCodec.decode(encoded)
         source.forEach { (key, value) -> assertEquals(key, value, restored[key]) }
         assertTrue(encoded.contains("VERSION:4.0"))
-        assertTrue(encoded.contains("KIND:org"))
+        assertTrue(encoded.contains("KIND:individual"))
         assertTrue(encoded.contains("ROLE:Dyrektor zarządzający"))
         assertTrue(encoded.contains("TEL;VALUE=uri;TYPE=voice:tel:+48111111111"))
         assertTrue(encoded.contains("TEL;VALUE=uri;TYPE=cell,voice:tel:+48222222222"))
@@ -440,6 +440,14 @@ END:VCARD
         assertEquals("Dyrektor", imported["roleDescription"])
         assertEquals("+48123456789", imported["phoneMobile"])
         assertEquals("+48222333444", imported["phoneWork"])
+    }
+
+    @Test
+    fun organizationOnlyContactUsesOrgKindWithoutEmptyStructuredPersonName() {
+        val encoded = ContactBusinessCardCodec.encode(mapOf("contactOrganization" to "Fundacja Przykład"))
+        assertTrue(encoded.contains("KIND:org"))
+        assertTrue(!encoded.contains("\nN:"))
+        assertEquals("Fundacja Przykład", ContactBusinessCardCodec.decode(encoded)["contactOrganization"])
     }
 
 }
