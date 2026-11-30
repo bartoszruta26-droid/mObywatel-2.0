@@ -53,6 +53,27 @@ data class ModelSigningKey(
     val status: ModelSigningKeyStatus
 )
 
+/** Cryptographic provenance captured from one verified manifest and trust checkpoint. */
+data class ModelManifestProvenance internal constructor(
+    val manifestSha256: String,
+    val signingKeyId: String,
+    val trustBundleVersion: Long,
+    val trustBundleSha256: String
+) {
+    init {
+        require(Regex("^[0-9a-f]{64}$").matches(manifestSha256))
+        require(signingKeyId.isNotBlank() && signingKeyId.length <= 64)
+        require(trustBundleVersion > 0L)
+        require(Regex("^[0-9a-f]{64}$").matches(trustBundleSha256))
+    }
+}
+
+/** Result type is created only by ModelManifestTrustStore after signature verification. */
+data class VerifiedModelManifest internal constructor(
+    val manifest: AiModelManifest,
+    val provenance: ModelManifestProvenance
+)
+
 /**
  * A trust bundle is accepted only when its exact UTF-8 bytes are signed by the
  * application-pinned root key. The root key is deliberately injected: this
@@ -157,30 +178,65 @@ class ModelManifestTrustStore(
         )
     }
 
-    /** Verify model manifests only with a currently active key in this root-authenticated keyring. */
-    fun verifyManifest(manifestBytes: ByteArray, signatureBase64: String, keyId: String): AiModelManifest =
-        synchronized(lock) {
-            // Weryfikacja podpisu i odczyt statusu klucza tworzą jedną sekcję krytyczną.
-            // Unieważnienie nie może nastąpić pomiędzy pobraniem klucza a sprawdzeniem manifestu.
-            val key = trustedKey(keyId)
-                ?: throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
-            val rsaKey = key as? RSAPublicKey
-                ?: throw ModelManifestException("Klucz podpisujący nie jest kluczem RSA.")
-            val expectedSignatureBytes = (rsaKey.modulus.bitLength() + 7) / 8
-            val maximumSignatureBase64Chars = ((expectedSignatureBytes + 2) / 3) * 4
-            if (signatureBase64.length > maximumSignatureBase64Chars) {
-                throw ModelManifestException("Podpis manifestu przekracza rozmiar wynikający z klucza RSA.")
+    /** Verify a manifest and capture the exact trust state used for verification. */
+    fun verifyManifest(
+        manifestBytes: ByteArray,
+        signatureBase64: String,
+        keyId: String
+    ): AiModelManifest = verifyManifestWithProvenance(manifestBytes, signatureBase64, keyId).manifest
+
+    /**
+     * Revalidates the persisted root-signed key bundle and the manifest while holding
+     * the same lock used by keyring updates. The returned proof is bound to both the
+     * exact manifest bytes and the exact monotonic trust checkpoint.
+     */
+    internal fun verifyManifestWithProvenance(
+        manifestBytes: ByteArray,
+        signatureBase64: String,
+        keyId: String
+    ): VerifiedModelManifest = synchronized(lock) {
+        val state = readTrustedState()
+            ?: throw ModelManifestException("Magazyn nie zawiera jeszcze zaufanego pakietu kluczy.")
+        val keys = state.bundle.getJSONArray("keys")
+        var keyEntry: JSONObject? = null
+        for (index in 0 until keys.length()) {
+            val candidate = keys.getJSONObject(index)
+            if (candidate.getString("keyId") == keyId) {
+                keyEntry = candidate
+                break
             }
-            val decodedSignature = decodeBase64(signatureBase64, "podpis manifestu")
-            if (decodedSignature.size != expectedSignatureBytes) {
-                throw ModelManifestException("Podpis manifestu ma nieprawidłową długość dla klucza RSA.")
-            }
-            SignedModelManifestVerifier.verify(
-                manifestBytes,
-                signatureBase64,
-                Base64.getEncoder().encodeToString(key.encoded)
-            )
         }
+        val entry = keyEntry
+            ?: throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
+        if (entry.getString("status") != ModelSigningKeyStatus.ACTIVE.name) {
+            throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
+        }
+        val key = decodeRsaKey(entry.getString("publicKeyX509"))
+        val manifest = SignedModelManifestVerifier.verify(
+            manifestBytes,
+            signatureBase64,
+            Base64.getEncoder().encodeToString(key.encoded)
+        )
+        VerifiedModelManifest(
+            manifest = manifest,
+            provenance = ModelManifestProvenance(
+                manifestSha256 = sha256(manifestBytes),
+                signingKeyId = keyId,
+                trustBundleVersion = state.version,
+                trustBundleSha256 = state.bundleSha256
+            )
+        )
+    }
+
+    /** Runs a short local commit while keyring updates are excluded. */
+    internal fun <T> withVerifiedManifest(
+        manifestBytes: ByteArray,
+        signatureBase64: String,
+        keyId: String,
+        action: (VerifiedModelManifest) -> T
+    ): T = synchronized(lock) {
+        action(verifyManifestWithProvenance(manifestBytes, signatureBase64, keyId))
+    }
 
     private fun verifyRootSignedBundle(bundleBytes: ByteArray, signatureBase64: String): JSONObject {
         if (signatureBase64.length > maxRootSignatureBase64Chars) {
