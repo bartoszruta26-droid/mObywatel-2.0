@@ -22,6 +22,12 @@ Dokument
   -> AudioTrack
 ```
 
+## Dokładność mapowania źródłowego UTF-16
+
+Mapowanie rozróżnia fragmenty kopiowane bez zmian od fragmentów rozwiniętych przez regułę normalizacji. Dla fragmentu tożsamościowego (`preservesOffsets`) częściowe zazębienie zakresu wyjściowego jest przeliczane dokładnie, jednostka po jednostce UTF-16. Dla rozwinięcia skrótu, liczby lub jednostki każde zazębienie wskazuje cały oryginalny token źródłowy; nie wolno proporcjonalnie dzielić krótszego tokenu na dłuższe słowo mówione.
+
+Zakresy segmentów planu są półotwarte: `[startUtf16, endUtf16)`. Metoda `sourceRangeForOutput` zwraca `IntRange` z końcem włącznie, dlatego granicę końcową odczytuje się jako `last + 1`. Wszystkie indeksy odnoszą się do jednostek kodowych UTF-16, a nie do liczby punktów kodowych Unicode. Test regresyjny obejmuje polskie znaki diakrytyczne, znak spoza BMP, fragment kopiowany i rozwinięty skrót.
+
 ## Sterowanie prozodią
 
 Każdy `TtsProsodySegment` zawiera:
