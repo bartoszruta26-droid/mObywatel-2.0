@@ -67,7 +67,7 @@ internal fun AssistantDocumentDraftReviewPanel(
                     when (field.origin) {
                         DocumentDraftValueOrigin.USER_INPUT -> "Pochodzenie: wpisane przez użytkownika"
                         DocumentDraftValueOrigin.SELECTED_DOCUMENT ->
-                            "Pochodzenie: wybrany dokument (${field.sourceDocumentId})"
+                            "Model wskazuje wybrany dokument: ${field.sourceDocumentId} (źródło wymaga weryfikacji)"
                         DocumentDraftValueOrigin.AI_SUGGESTION ->
                             "Pochodzenie: propozycja AI" +
                                 (field.confidence?.let { " · pewność modelu: ${(it * 100).toInt()}%" } ?: "")
