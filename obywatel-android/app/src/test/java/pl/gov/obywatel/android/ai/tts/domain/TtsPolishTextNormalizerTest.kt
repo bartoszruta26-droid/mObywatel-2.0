@@ -51,6 +51,36 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.replace("5 mg/dl", "5 miligramów/dl"), TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun spellsStandaloneIntegersInPolishCardinalForm() {
+        val source = "Mam 0, 1, 2, 9, 10, 11, 19, 20, 21, 34, 100, 101, 999, 1000, 2000, 5000, 9999 osób"
+        assertEquals(
+            "Mam zero, jeden, dwa, dziewięć, dziesięć, jedenaście, dziewiętnaście, dwadzieścia, dwadzieścia jeden, trzydzieści cztery, sto, sto jeden, dziewięćset dziewięćdziesiąt dziewięć, tysiąc, dwa tysiące, pięć tysięcy, dziewięć tysięcy dziewięćset dziewięćdziesiąt dziewięć osób",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun leavesDatesDecimalsRatiosTimesAndOutOfRangeIntegersUnchanged() {
+        val source = "12.05.2026, 1,5, 120/80, 08:30, 10000"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun preservesNumbersBeforeSupportedMeasurementUnits() {
+        val source = "5 mg, 37,5 °C, 120 mmHg"
+        assertEquals(
+            "5 miligramów, 37,5 stopnia Celsjusza, 120 milimetrów słupa rtęci",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun mapsSpokenIntegerBackToItsExactSourceDigits() {
+        val source = "Wynik: 42 punktów"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val spokenStart = result.text.indexOf("czterdzieści dwa")
+        val mapped = result.sourceRangeForOutput(spokenStart, spokenStart + "czterdzieści dwa".length)
+        assertEquals(source.indexOf("42"), mapped.first)
+        assertEquals(source.indexOf("42") + 2, mapped.last + 1)
+    }
+
     @Test fun preservesPolishDiacriticsAndAppliesSimpleSourceCasing() {
         assertEquals(
             "Między innymi Łódź; NA PRZYKŁAD żółć.",
