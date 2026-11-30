@@ -788,6 +788,7 @@ internal val documentDisplayOptions = (listOf(
 ).distinctBy { it.first }
 
 internal fun documentVisibilityGroup(id: String): String = when {
+    id.startsWith("un_") || id.startsWith("who_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
     id == "contact_business_card" -> "Służba zawodowa"
     id == "fund_purpose_disposition" -> "Służba państwowa"
@@ -897,7 +898,7 @@ internal fun documentVisibilityGroup(id: String): String = when {
 }
 internal val documentVisibilityGroupOrder = listOf(
     "Bez szczególnej formy prawnej", "Służba osobista", "Służba rodowa", "Służba cywilna", "Służba państwowa",
-    "Służba kościelna", "Służba zbrojna", "Służba zawodowa",
+    "Służba kościelna", "Służba międzynarodowa", "Służba zbrojna", "Służba zawodowa",
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna",
     "Służba finansowa", "Służba zdrowotna", "Zasoby i dokumenty własne"
 )
@@ -912,6 +913,7 @@ private fun documentGroupIconResource(group: String): Int = when (group) {
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna" -> R.drawable.tile_ic_business_outline
     "Służba finansowa" -> R.drawable.lib_ic_wallet
     "Służba zdrowotna" -> R.drawable.tile_ic_disability_outline
+    "Służba międzynarodowa" -> R.drawable.lib_ic_document
     "Zasoby i dokumenty własne" -> R.drawable.lib_ic_folder
     else -> R.drawable.lib_ic_document
 }
