@@ -121,8 +121,11 @@ object TtsPolishTextNormalizer {
     private val timeSuffixContextPattern = Regex(
         """(?iu)^\s*(?:godz\.?(?=\s|[.,;:]|$)|rano\b|wieczorem\b|w\s+nocy\b|nad\s+ranem\b|przed\s+południem\b|po\s+południu\b|w\s+południe\b)"""
     )
+    // Stop at sentence punctuation so a final noun like "tabletkę." still
+    // matches the explicit count-noun dictionary; compound units remain guarded
+    // by the recognized unit-prefix checks.
     private val numberFollowedByTokenPattern = Regex(
-        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
+        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_-]{0,15})"""
     )
     private val addressContextPattern = Regex(
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""

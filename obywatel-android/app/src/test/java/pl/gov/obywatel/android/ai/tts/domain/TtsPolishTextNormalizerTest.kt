@@ -167,7 +167,7 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun preservesOtherFeminineCasesAndUnsupportedAccusativeValues() {
-        val source = "2 osobę, 2 kobietę, 2 godzinę, 2 minutę, 1 osobą, 1 kobietą, 1 godziną, 1 położną, 2 minutą, 3 badaniem, 4 miejscem, 5 dziecka, 6 dziecku, 7 dzieckiem, 8 dzieciom, 9 dziećmi, 10 dzieciach"
+        val source = "2 osobę, 2 kobietę, 2 godzinę, 2 minutę, 1 osobą, 1 kobietą, 1 godziną, 1 dawką, 1 położną, 2 minutą, 3 badaniem, 4 miejscem, 5 dziecka, 6 dziecku, 7 dzieckiem, 8 dzieciom, 9 dziećmi, 10 dzieciach"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
