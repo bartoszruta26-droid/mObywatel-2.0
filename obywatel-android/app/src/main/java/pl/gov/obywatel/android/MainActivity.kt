@@ -623,6 +623,7 @@ internal data class ServiceItem(
 )
 
 private val services = listOf(
+    ServiceItem("Ewidencja QR przesyłek VAT", "Kody QR, skanowanie odbioru, raporty i eksport list", fallbackIcon = Icons.Filled.QrCode2, category = "Dokumenty"),
     ServiceItem("Portfel", "Wszystkie dokumenty i ewidencje", icon = R.drawable.service_folder, fallbackIcon = Icons.Filled.CreditCard, category = "Dokumenty"),
     ServiceItem("Odpis z rejestru podmiotów", "Dane spółki, fundacji, kościoła i instytucji szkoleniowej", fallbackIcon = Icons.Filled.AccountBalance, category = "Rejestry"),
     ServiceItem("Polak za granicą", "Informacje konsularne", icon = R.drawable.mob_abroad, fallbackIcon = Icons.Filled.Public, category = "Transport"),
@@ -1194,6 +1195,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var activeDonationLedgerId by remember { mutableStateOf<String?>(null) }
     var showBankAccounts by remember { mutableStateOf(false) }
     var showPublicServicesBrowser by remember { mutableStateOf(false) }
+    var showVatQrRegistry by remember { mutableStateOf(false) }
     var serviceSearch by remember { mutableStateOf("") }
     var serviceCategory by remember { mutableStateOf("Wszystkie") }
     val favoriteServices = remember { mutableStateMapOf("Zastrzeż PESEL" to true, "Zdrowie" to true, "Transport" to true) }
@@ -1271,6 +1273,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showApplicationAppearanceSettings -> { showApplicationAppearanceSettings = false; showSettingsMenu = true }
             showIdentityDesigner -> { showIdentityDesigner = false; showSettingsMenu = true }
             showPublicServicesBrowser -> { showPublicServicesBrowser = false }
+            showVatQrRegistry -> { showVatQrRegistry = false }
             showImportedDocuments -> { showImportedDocuments = false; showSettingsMenu = true }
             showReceipts -> showReceipts = false
             activeDonationLedgerId != null -> { activeDonationLedgerId = null; showPaymentLedger = true }
@@ -1295,7 +1298,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     BackHandler(
-        enabled = credentialAppearanceTarget != null || showCredentialAppearanceEditor || showApplicationAppearanceSettings || showTranslationLanguageSettings || showTorClientSettings || showStudiaOnlineBulkDownload || showIdentityDesigner || showPublicServicesBrowser || showImportedDocuments || showReceipts || activeDonationLedgerId != null || showPaymentLedger || showBankAccounts || showDocumentsEditor || showSettingsMenu || showDocumentEditorCatalog || showDocumentVisibilitySettings || showDocumentBrandAssets || documentBrandTarget != null || showRegistryEditor || settingsDocumentEditor != null || selectedDocumentId != null ||
+        enabled = credentialAppearanceTarget != null || showCredentialAppearanceEditor || showApplicationAppearanceSettings || showTranslationLanguageSettings || showTorClientSettings || showStudiaOnlineBulkDownload || showIdentityDesigner || showPublicServicesBrowser || showVatQrRegistry || showImportedDocuments || showReceipts || activeDonationLedgerId != null || showPaymentLedger || showBankAccounts || showDocumentsEditor || showSettingsMenu || showDocumentEditorCatalog || showDocumentVisibilitySettings || showDocumentBrandAssets || documentBrandTarget != null || showRegistryEditor || settingsDocumentEditor != null || selectedDocumentId != null ||
             showDemoDocuments || showDisabilitySettings || showCertificates ||
             activeService != null || selectedTab != 0,
         onBack = ::handleSystemBack
@@ -1309,6 +1312,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             details = title
         )
         when (title) {
+            "Ewidencja QR przesyłek VAT" -> showVatQrRegistry = true
             "Służba finansowa" -> showPaymentLedger = true
             "Portfel" -> showDemoDocuments = true
             "Ustawienia" -> {
@@ -1405,6 +1409,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     )
                     showIdentityDesigner -> IdentityDocumentsScreen(onBack = { showIdentityDesigner = false; showSettingsMenu = true })
                     showPublicServicesBrowser -> PublicServicesScreen(onBack = { showPublicServicesBrowser = false })
+                    showVatQrRegistry -> VatQrInventoryScreen(onBack = { showVatQrRegistry = false })
                     showImportedDocuments -> DocumentsScreen(onBack = { showImportedDocuments = false; showSettingsMenu = true }, readOnly = true)
                     showReceipts -> ReceiptDocumentsScreen(onBack = { showReceipts = false })
                     activeDonationLedgerId != null -> DonationLedgerScreen(
