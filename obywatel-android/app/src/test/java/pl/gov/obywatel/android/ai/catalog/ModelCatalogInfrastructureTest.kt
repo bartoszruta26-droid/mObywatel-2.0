@@ -482,6 +482,21 @@ class ModelCatalogInfrastructureTest {
 
 
     @Test
+    fun freshnessAnchorRejectsRollbackAndSameRevisionEquivocation() {
+        val anchor = TestManifestFreshnessAnchor(
+            ModelManifestCheckpoint(4L, "4".repeat(64))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            anchor.publish(ModelManifestCheckpoint(3L, "3".repeat(64)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            anchor.publish(ModelManifestCheckpoint(4L, "5".repeat(64)))
+        }
+        anchor.publish(ModelManifestCheckpoint(5L, "5".repeat(64)))
+        assertEquals(5L, anchor.readCheckpoint().revision)
+    }
+
+    @Test
     fun verifiedCatalogRejectsReplayAfterFreshnessCheckpointAdvances() {
         val model = descriptorFor("freshness replay".toByteArray())
         val fixture = createVerifiedCatalog(model, "freshness-replay")
