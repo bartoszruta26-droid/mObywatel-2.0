@@ -33,7 +33,8 @@ data class AiModelDescriptor(
 
 data class AiModelManifest(
     val schemaVersion: Int,
-    val models: List<AiModelDescriptor>
+    val models: List<AiModelDescriptor>,
+    val revision: Long? = null
 )
 
 class ModelManifestException(message: String, cause: Throwable? = null) :
@@ -117,6 +118,11 @@ object AiModelManifestParser {
             if (schemaVersion != CURRENT_SCHEMA_VERSION) {
                 throw ModelManifestException("Nieobsługiwana wersja manifestu: $schemaVersion.")
             }
+            val revision = if (root.has("revision")) {
+                root.optLong("revision", 0L).also {
+                    if (it <= 0L) throw ModelManifestException("Rewizja manifestu musi być dodatnia.")
+                }
+            } else null
             val entries = root.getJSONArray("models")
             if (entries.length() > MAX_MODELS) {
                 throw ModelManifestException("Manifest zawiera zbyt wiele modeli.")
@@ -131,7 +137,7 @@ object AiModelManifestParser {
                 }
                 models += descriptor
             }
-            return AiModelManifest(schemaVersion, models)
+            return AiModelManifest(schemaVersion, models, revision)
         } catch (failure: ModelManifestException) {
             throw failure
         } catch (failure: JSONException) {
