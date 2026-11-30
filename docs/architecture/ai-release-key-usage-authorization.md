@@ -111,3 +111,17 @@ Testy JVM obejmują:
 - wymóg uprawnienia `manifest` podczas weryfikacji manifestu.
 
 Testy nie zastępują przeglądu protokołu, testów integracyjnych ani walidacji na urządzeniu fizycznym.
+
+## Dodatkowa walidacja jednoznaczności JSON
+
+Magazyn dekoduje podpisany pakiet oraz lokalną kopertę przez `StrictJsonObjectDecoder`:
+
+- wejście jest ograniczone rozmiarem przed dekodowaniem;
+- UTF-8 jest dekodowany w trybie ścisłym; błędne sekwencje nie są zastępowane znakiem U+FFFD;
+- nazwy pól są sprawdzane rekurencyjnie w każdym obiekcie;
+- porównanie nazw następuje po dekodowaniu sekwencji JSON, więc równoważne zapisy z użyciem `\\uXXXX` nie omijają wykrywania duplikatów;
+- dodatkowe dane po głównym obiekcie są odrzucane;
+- maksymalna głębokość zagnieżdżenia wynosi 32, aby ograniczyć rekurencyjne zużycie stosu;
+- pola `schemaVersion` i `version` muszą być kanonicznymi tokenami całkowitymi JSON; wartości ułamkowe i wykładnicze są odrzucane.
+
+Weryfikacja podpisu nadal obejmuje dokładne oryginalne bajty. Dekoder nie normalizuje ani nie serializuje ponownie danych przed sprawdzeniem podpisu. Ścisłe dekodowanie ogranicza różnice interpretacji między parserami, ale nie zastępuje podpisu root ani przeglądu protokołu.
