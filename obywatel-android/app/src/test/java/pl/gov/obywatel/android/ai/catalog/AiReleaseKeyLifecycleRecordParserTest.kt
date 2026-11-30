@@ -108,6 +108,18 @@ class AiReleaseKeyLifecycleRecordParserTest {
     }
 
     @Test
+    fun acceptsSchemaAllowedEd25519IdentifierAndBoundedOverlap() {
+        val record = AiReleaseKeyLifecycleRecordParser.parseTransition(
+            transitionPayload(mapOf(
+                "subjectAlgorithm" to "Ed25519",
+                "overlapUntilEpochSeconds" to "1800000900"
+            ))
+        )
+        assertEquals("Ed25519", record.subjectAlgorithm)
+        assertEquals(1800000900L, record.overlapUntilEpochSeconds)
+    }
+
+    @Test
     fun parsesCanonicalRevocationAndHashesExactPayloadBytes() {
         val bytes = revocationPayload()
         val record = AiReleaseKeyLifecycleRecordParser.parseRevocation(bytes)
