@@ -379,6 +379,23 @@ class ModelCatalogInfrastructureTest {
     }
 
     @Test
+    fun verifiedCatalogDoesNotExposeMutableDescriptorCollections() {
+        val model = descriptorFor("immutable metadata".toByteArray())
+        val fixture = createVerifiedCatalog(model, "immutable-metadata")
+        val descriptor = requireNotNull(fixture.catalog.find(model.id, model.version))
+
+        @Suppress("UNCHECKED_CAST")
+        val languages = descriptor.languages as MutableSet<String>
+        assertThrows(UnsupportedOperationException::class.java) {
+            languages.add("en")
+        }
+
+        val listed = fixture.catalog.list() as MutableList<AiModelDescriptor>
+        listed.clear()
+        assertNotNull(fixture.catalog.find(model.id, model.version))
+    }
+
+    @Test
     fun coordinatorRejectsInstallIfTrustChangesDuringDownload() {
         val bytes = "verified local model bytes".toByteArray()
         val model = descriptorFor(bytes)
