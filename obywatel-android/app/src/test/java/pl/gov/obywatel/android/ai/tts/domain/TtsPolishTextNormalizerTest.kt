@@ -52,10 +52,11 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun expandsOnlyWhitelistedCompoundClinicalUnits() {
-        val source = "1 mg/dl, 2 mg/dl, 5 mg/kg, 1,5 mg/kg/dobę, 2 ml/h, 5 mmol/l"
+        val source = "1 mg/dl, 2 mg/dl, 22 mg/dl, 5 mg/kg, 1,5 mg/kg/dobę, 2 ml/h, 5 mmol/l"
         assertEquals(
-            "1 miligram na decylitr, 2 miligramy na decylitr, 5 miligramów na kilogram, " +
-                "1,5 miligramu na kilogram masy ciała na dobę, 2 mililitry na godzinę, 5 milimoli na litr",
+            "1 miligram na decylitr, 2 miligramy na decylitr, 22 miligramy na decylitr, " +
+                "5 miligramów na kilogram, 1,5 miligramu na kilogram masy ciała na dobę, " +
+                "2 mililitry na godzinę, 5 milimoli na litr",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -69,7 +70,8 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun preservesUnlistedCompoundUnitsRatiosAndRanges() {
-        val source = "120/80 mmHg, 5 mg/24h, 5 mg/kg/min, 5 mmol/mol, 120/80 mg/dl, " +
+        val source = "120/80 mmHg, 5 mg/24h, 5 mg/kg/min, 5 mg / kg / min, " +
+            "5 mg/kg/dobę-extra, 5 mmol/mol, 120/80 mg/dl, " +
             "5–10 mg/kg, od 5 mg/kg do 10 mg/kg, między 2 a 4 ml/h"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
