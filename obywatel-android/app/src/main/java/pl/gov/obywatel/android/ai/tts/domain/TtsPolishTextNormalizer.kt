@@ -100,7 +100,7 @@ object TtsPolishTextNormalizer {
         "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"
     )
     private val monthBeforeYearPattern = Regex(
-        """(?iu)\b(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)[,\s]+$"""
+        """(?iu)\b(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia|styczeń|luty|marzec|kwiecień|maj|czerwiec|lipiec|sierpień|wrzesień|październik|listopad|grudzień)[,\s]+$"""
     )
     private val numberFollowedByTokenPattern = Regex(
         """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
@@ -335,6 +335,7 @@ object TtsPolishTextNormalizer {
         if (addressContextPattern.containsMatchIn(source.substring(0, start))) return true
 
         val prefix = source.substring(0, start)
+        if (monthBeforeYearPattern.containsMatchIn(prefix)) return true
         val suffix = source.substring(match.range.last + 1)
         if (rangeUnitContextPattern.containsMatchIn(prefix) ||
             rangeAfterNumberPattern.containsMatchIn(suffix)
@@ -343,9 +344,7 @@ object TtsPolishTextNormalizer {
             ?: return false
         val normalized = token.lowercase(Locale.ROOT)
         val numericValue = match.groupValues[1].toIntOrNull() ?: return true
-        if (normalized in monthNameForms || normalized in yearSuffixForms ||
-            monthBeforeYearPattern.containsMatchIn(source.substring(0, start))
-        ) return true
+        if (normalized in monthNameForms || normalized in yearSuffixForms) return true
         if ((normalized in countNounForms || isKnownMasculinePersonalForm(normalized)) &&
             !hasSupportedCountNounAgreement(numericValue, normalized)
         ) return true
