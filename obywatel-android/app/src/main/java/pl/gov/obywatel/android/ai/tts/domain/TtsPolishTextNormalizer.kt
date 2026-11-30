@@ -223,7 +223,8 @@ object TtsPolishTextNormalizer {
             appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
         }
         val normalized = TtsTextNormalizationResult(
-            output.toString(), source.length, mappings, TtsProsodyPlan.EMPTY
+            output.toString(), source.length, mappings,
+            TtsProsodyPlan.empty(output.length, source.length)
         )
         return normalized.copy(prosodyPlan = TtsProsodyAnalyzer.analyze(normalized))
     }
