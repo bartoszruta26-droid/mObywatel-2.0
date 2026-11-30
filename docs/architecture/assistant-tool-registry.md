@@ -14,7 +14,8 @@ Wprowadzić jedną kontrolowaną ścieżkę obsługi propozycji narzędzi zwraca
 3. Propozycja z LLM jest sprawdzana pod kątem rejestru, allowlisty sesji, uprawnienia, limitu wywołań i zakresu wybranych dokumentów.
 4. Każde narzędzie waliduje cały obiekt argumentów. Sama poprawność JSON nie oznacza poprawności semantycznej.
 5. Odczyt prywatnego dokumentu zawsze wymaga wskazania dokumentu przez użytkownika; konfiguracja narzędzia nie może wyłączyć tego wymogu. Identyfikatory źródeł zwrócone przez walidator narzędzia muszą być podzbiorem źródeł wybranych w sesji.
-6. `WRITE_LOCAL` i `EXTERNAL_ACTION` wymagają bramki potwierdzenia. Użytkownik widzi opis skutku przed wykonaniem.
+6. Odczyt danych medycznych lub innych danych szczególnie wrażliwych używa poziomu `READ_SENSITIVE` i wymaga dodatkowego, jawnego potwierdzenia użytkownika, nawet gdy dokument został już wybrany.
+7. `WRITE_LOCAL` i `EXTERNAL_ACTION` wymagają bramki potwierdzenia. Użytkownik widzi opis skutku przed wykonaniem.
 7. Odrzucenie, brak zgody, brak uprawnień i błąd narzędzia są odrębnymi wynikami.
 
 ## Poziomy ryzyka
@@ -22,7 +23,8 @@ Wprowadzić jedną kontrolowaną ścieżkę obsługi propozycji narzędzi zwraca
 | Poziom | Przykład | Potwierdzenie |
 |---|---|---|
 | `READ_PUBLIC` | Odczyt publicznego katalogu | Nie |
-| `READ_PRIVATE` | Odczyt wskazanego dokumentu użytkownika | Zawsze wymaga jawnie wybranego źródła i uprawnienia |
+| `READ_PRIVATE` | Odczyt wskazanego dokumentu użytkownika | Wymaga jawnie wybranego źródła i uprawnienia |
+| `READ_SENSITIVE` | Odczyt dokumentacji medycznej lub innych danych szczególnie wrażliwych | Tak; dodatkowo wymaga wybranego źródła i uprawnienia |
 | `PREPARE_LOCAL_CHANGE` | Przygotowanie szkicu bez zapisu | Nie; wynik pozostaje niezatwierdzony |
 | `WRITE_LOCAL` | Zapis nowego pliku lub zmiana ustawienia | Tak |
 | `EXTERNAL_ACTION` | Wysłanie wiadomości lub udostępnienie | Tak |
@@ -47,7 +49,7 @@ Treść dokumentu, OCR, strony i wyniki narzędzi pozostają danymi. Tekst zawie
 
 ## Testy
 
-Testy JVM obejmują nieznane i niedozwolone narzędzia, uprawnienia, wybrany zakres dokumentu, zakaz wyłączenia wymogu wybranego dokumentu dla `READ_PRIVATE`, niepoprawne argumenty, limity sesji, duplikaty identyfikatorów, wymagane potwierdzenie, odmowę użytkownika, brak opisu skutku oraz anulowanie korutyny.
+Testy JVM obejmują nieznane i niedozwolone narzędzia, uprawnienia, wybrany zakres dokumentu, zakaz wyłączenia wymogu wybranego dokumentu dla `READ_PRIVATE` i `READ_SENSITIVE`, obowiązkowe potwierdzenie odczytu danych wrażliwych, niepoprawne argumenty, limity sesji, duplikaty identyfikatorów, wymagane potwierdzenie, odmowę użytkownika, brak opisu skutku oraz anulowanie korutyny.
 
 ## Ograniczenia
 
