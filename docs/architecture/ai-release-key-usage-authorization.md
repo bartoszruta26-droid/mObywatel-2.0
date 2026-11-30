@@ -121,6 +121,7 @@ Magazyn dekoduje podpisany pakiet oraz lokalną kopertę przez `StrictJsonObject
 - nazwy pól są sprawdzane rekurencyjnie w każdym obiekcie;
 - porównanie nazw następuje po dekodowaniu sekwencji JSON, więc równoważne zapisy z użyciem `\\uXXXX` nie omijają wykrywania duplikatów;
 - dodatkowe dane po głównym obiekcie są odrzucane;
+- maksymalna głębokość zagnieżdżenia wynosi 32, aby ograniczyć rekurencyjne zużycie stosu;
 - pola `schemaVersion` i `version` muszą być kanonicznymi tokenami całkowitymi JSON; wartości ułamkowe i wykładnicze są odrzucane.
 
 Weryfikacja podpisu nadal obejmuje dokładne oryginalne bajty. Dekoder nie normalizuje ani nie serializuje ponownie danych przed sprawdzeniem podpisu. Ścisłe dekodowanie ogranicza różnice interpretacji między parserami, ale nie zastępuje podpisu root ani przeglądu protokołu.
