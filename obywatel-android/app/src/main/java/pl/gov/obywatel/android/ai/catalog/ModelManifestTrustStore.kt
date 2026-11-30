@@ -147,7 +147,7 @@ class ModelManifestTrustStore(
         val parsed = verifyRootSignedBundle(bundleBytes, signatureBase64)
         validateBundle(parsed)
 
-        val version = parsed.getLong("version")
+        val version = requiredInteger(parsed, "version")
         val candidate = ModelTrustCheckpoint(version, sha256(bundleBytes))
         val anchor = checkpointAnchor.readCheckpoint()
         val exactAnchoredCandidate = version == anchor.version &&
@@ -339,11 +339,11 @@ class ModelManifestTrustStore(
         if (!verifier.verify(signatureBytes)) {
             throw ModelManifestException("Podpis pakietu kluczy nie jest prawidłowy.")
         }
-        return try {
-            JSONObject(bundleBytes.toString(Charsets.UTF_8))
-        } catch (failure: Exception) {
-            throw ModelManifestException("Nieprawidłowy pakiet kluczy.", failure)
-        }
+        return StrictJsonObjectDecoder.decodeObject(
+            bundleBytes,
+            MAX_BUNDLE_BYTES,
+            "pakiet kluczy"
+        )
     }
 
     private fun readTrustedState(): StoredTrustBundle? {
@@ -379,7 +379,11 @@ class ModelManifestTrustStore(
                 }
                 output.toByteArray()
             }
-            val envelope = JSONObject(String(envelopeBytes, Charsets.UTF_8))
+            val envelope = StrictJsonObjectDecoder.decodeObject(
+                envelopeBytes,
+                MAX_PERSISTED_ENVELOPE_BYTES,
+                "koperta magazynu zaufania"
+            )
             val bytes = decodeBase64(envelope.getString("bundleBase64"), "zapisany pakiet kluczy")
             val signature = envelope.getString("signatureBase64")
             val parsed = verifyRootSignedBundle(bytes, signature).also(::validateBundle)
@@ -392,18 +396,35 @@ class ModelManifestTrustStore(
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { byte -> "%02x".format(byte) }
 
+    private fun requiredInteger(value: JSONObject, field: String): Long {
+        val raw = try {
+            value.get(field)
+        } catch (failure: Exception) {
+            throw ModelManifestException("Brak wymaganego pola liczbowego: $field.", failure)
+        }
+        val number = raw as? Number
+            ?: throw ModelManifestException("Pole $field musi być liczbą całkowitą JSON.")
+        val encoded = number.toString()
+        if (!CANONICAL_INTEGER.matches(encoded)) {
+            throw ModelManifestException("Pole $field musi mieć kanoniczny zapis całkowity.")
+        }
+        return encoded.toLongOrNull()
+            ?: throw ModelManifestException("Pole $field przekracza zakres Long.")
+    }
+
     private fun validateBundle(parsed: JSONObject) {
-        val schemaVersion = parsed.optInt("schemaVersion", -1)
-        if (schemaVersion !in setOf(SCHEMA_VERSION, SCHEMA_VERSION_WITH_USAGE)) {
+        val schemaVersionValue = requiredInteger(parsed, "schemaVersion")
+        if (schemaVersionValue !in SCHEMA_VERSION.toLong()..SCHEMA_VERSION_WITH_USAGE.toLong()) {
             throw ModelManifestException("Nieobsługiwana wersja pakietu kluczy.")
         }
+        val schemaVersion = schemaVersionValue.toInt()
         if (schemaVersion == SCHEMA_VERSION_WITH_USAGE &&
             !hasExactKeys(parsed, setOf("schemaVersion", "version", "keys"))
         ) {
             throw ModelManifestException("Pakiet v2 zawiera brakujące albo nieznane pola główne.")
         }
-        if (parsed.optLong("version", -1L) <= 0L) {
-            throw ModelManifestException("Wersja pakietu kluczy musi być dodatnia.")
+        if (requiredInteger(parsed, "version") <= 0L) {
+            throw ModelManifestException("Wersja pakietu kluczy musi być dodatnią liczbą całkowitą.")
         }
         val entries = parsed.optJSONArray("keys")
             ?: throw ModelManifestException("Brak listy kluczy w pakiecie.")
@@ -504,5 +525,6 @@ class ModelManifestTrustStore(
         const val MIN_RSA_BITS = 2048
         const val MAX_RSA_BITS = 8192
         private val KEY_ID_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+        private val CANONICAL_INTEGER = Regex("^(0|[1-9][0-9]*)$")
     }
 }
