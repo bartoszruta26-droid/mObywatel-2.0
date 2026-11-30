@@ -71,6 +71,28 @@ data class ModelSigningKey(
 )
 
 /**
+ * A transition signature accepted by the current trust bundle for the TRANSITION
+ * capability. This does not establish chain continuity, scope, epoch/sequence
+ * freshness, or acceptance of the transition into persistent state.
+ */
+data class AuthorizedAiReleaseKeyTransitionSignature internal constructor(
+    val record: ParsedAiReleaseKeyTransitionRecord,
+    val trustBundleVersion: Long,
+    val trustBundleSha256: String
+)
+
+/**
+ * A revocation signature accepted by the current trust bundle for the REVOCATION
+ * capability. This does not establish chain continuity, target-state mutation,
+ * scope, or freshness.
+ */
+data class AuthorizedAiReleaseKeyRevocationSignature internal constructor(
+    val record: ParsedAiReleaseKeyRevocationRecord,
+    val trustBundleVersion: Long,
+    val trustBundleSha256: String
+)
+
+/**
  * A trust bundle is accepted only when its exact UTF-8 bytes are signed by the
  * application-pinned root key. The root key is deliberately injected: this
  * module does not invent or ship a production trust anchor.
@@ -111,28 +133,98 @@ class ModelManifestTrustStore(
     fun trustedKeyForUsage(keyId: String, usage: ModelSigningKeyUsage): ModelSigningKey? =
         synchronized(lock) {
             val stored = readTrustedState() ?: return@synchronized null
-            val keys = stored.bundle.getJSONArray("keys")
-            for (index in 0 until keys.length()) {
-                val item = keys.getJSONObject(index)
-                if (item.getString("keyId") == keyId) {
-                    val status = runCatching {
-                        ModelSigningKeyStatus.valueOf(item.getString("status"))
-                    }.getOrElse {
-                        throw ModelManifestException("Nieznany status klucza podpisującego.", it)
-                    }
-                    if (status != ModelSigningKeyStatus.ACTIVE) return@synchronized null
-                    val usages = keyUsagesForEntry(stored.bundle, item)
-                    if (usage !in usages) return@synchronized null
-                    return@synchronized ModelSigningKey(
-                        keyId = keyId,
-                        publicKey = decodeRsaKey(item.getString("publicKeyX509")),
-                        status = status,
-                        usages = usages
-                    )
-                }
-            }
-            null
+            trustedKeyForUsage(stored, keyId, usage)
         }
+
+    private fun trustedKeyForUsage(
+        stored: StoredTrustBundle,
+        keyId: String,
+        usage: ModelSigningKeyUsage
+    ): ModelSigningKey? {
+        val keys = stored.bundle.getJSONArray("keys")
+        for (index in 0 until keys.length()) {
+            val item = keys.getJSONObject(index)
+            if (item.getString("keyId") == keyId) {
+                val status = runCatching {
+                    ModelSigningKeyStatus.valueOf(item.getString("status"))
+                }.getOrElse {
+                    throw ModelManifestException("Nieznany status klucza podpisującego.", it)
+                }
+                if (status != ModelSigningKeyStatus.ACTIVE) return null
+                val usages = keyUsagesForEntry(stored.bundle, item)
+                if (usage !in usages) return null
+                return ModelSigningKey(
+                    keyId = keyId,
+                    publicKey = decodeRsaKey(item.getString("publicKeyX509")),
+                    status = status,
+                    usages = usages
+                )
+            }
+        }
+        return null
+    }
+
+    /**
+     * Parse and verify one canonical transition payload using an ACTIVE issuer
+     * authorized for TRANSITION by the same root-signed bundle snapshot. Parsing,
+     * key lookup, authorization and signature verification run under the keyring
+     * lock, so revocation cannot race the verification operation.
+     *
+     * The returned wrapper proves signature and usage authorization only. A
+     * separate lifecycle state machine must validate epoch, sequence, predecessor
+     * digest, repository/product scope, time policy and target-key continuity.
+     */
+    fun verifyAuthorizedTransition(
+        payloadBytes: ByteArray,
+        signatureBase64: String
+    ): AuthorizedAiReleaseKeyTransitionSignature = synchronized(lock) {
+        val exactPayload = payloadBytes.copyOf()
+        val record = AiReleaseKeyLifecycleRecordParser.parseTransition(exactPayload)
+        val state = readTrustedState()
+            ?: throw ModelManifestException("Brak zaufanego pakietu kluczy dla rekordu przejścia.")
+        val issuer = trustedKeyForUsage(state, record.issuerKeyId, ModelSigningKeyUsage.TRANSITION)
+            ?: throw ModelManifestException(
+                "Wystawca rekordu przejścia nie istnieje, jest unieważniony albo nie ma uprawnienia transition."
+            )
+        val delegatedUsages = record.usages.mapNotNull(ModelSigningKeyUsage::fromWireValue).toSet()
+        if (delegatedUsages.size != record.usages.size || !issuer.usages.containsAll(delegatedUsages)) {
+            throw ModelManifestException(
+                "Rekord przejścia nie może delegować zastosowań spoza uprawnień wystawcy."
+            )
+        }
+        AiReleaseKeyLifecycleSignatureVerifier.verifyTransitionSignature(
+            exactPayload,
+            signatureBase64,
+            issuer.publicKey
+        )
+        AuthorizedAiReleaseKeyTransitionSignature(record, state.version, state.bundleSha256)
+    }
+
+    /**
+     * Parse and verify one canonical revocation payload using an ACTIVE issuer
+     * authorized for REVOCATION by the same root-signed bundle snapshot.
+     * This verifies authorization and signature only; it does not apply the
+     * revocation or validate the revocation sequence/checkpoint.
+     */
+    fun verifyAuthorizedRevocation(
+        payloadBytes: ByteArray,
+        signatureBase64: String
+    ): AuthorizedAiReleaseKeyRevocationSignature = synchronized(lock) {
+        val exactPayload = payloadBytes.copyOf()
+        val record = AiReleaseKeyLifecycleRecordParser.parseRevocation(exactPayload)
+        val state = readTrustedState()
+            ?: throw ModelManifestException("Brak zaufanego pakietu kluczy dla rekordu unieważnienia.")
+        val issuer = trustedKeyForUsage(state, record.issuerKeyId, ModelSigningKeyUsage.REVOCATION)
+            ?: throw ModelManifestException(
+                "Wystawca rekordu unieważnienia nie istnieje, jest unieważniony albo nie ma uprawnienia revocation."
+            )
+        AiReleaseKeyLifecycleSignatureVerifier.verifyRevocationSignature(
+            exactPayload,
+            signatureBase64,
+            issuer.publicKey
+        )
+        AuthorizedAiReleaseKeyRevocationSignature(record, state.version, state.bundleSha256)
+    }
 
     /**
      * Rejects replay/rollback and binds the signed bundle to an independent
