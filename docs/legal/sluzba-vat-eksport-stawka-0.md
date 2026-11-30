@@ -378,3 +378,50 @@ PODSTAWY PRAWNE I ŹRÓDŁA SEKCJI 20–21
 - Ustawa z 6 kwietnia 1984 r. o fundacjach: art. 5, art. 7 i art. 9.
 - Ustawa z 24 kwietnia 2003 r. o działalności pożytku publicznego i o wolontariacie: art. 3 ust. 2, art. 20 i 22.
 - Rozporządzenie Ministra Finansów z 16 grudnia 2013 r., § 6c i § 7c, w brzmieniu nadanym Dz.U. z 2025 r. poz. 484.
+
+
+## 22. Brak prawa lub realnej możliwości uzyskania danych od osób trzecich
+
+### 22.1. Brak obowiązku prowadzenia prywatnego dochodzenia wobec osób trzecich
+
+Sprzedawca nie jest organem celnym, organem ścigania ani organem nadzoru nad fundacją, misjonarzem, biskupem lub odbiorcą pomocy. Nie ma ogólnego uprawnienia do żądania od tych osób ani od zagranicznej administracji celnej ujawnienia danych osobowych, danych o cudzych przesyłkach, trasach, odprawach lub relacjach między osobami trzecimi. Sam fakt, że sprzedawca jest stroną dostawy, nie tworzy po jego stronie kompetencji do uzyskania informacji objętych tajemnicą, ograniczeniami dostępu, ochroną danych lub regułami postępowania celnego. Nie istnieje również ogólny obowiązek osoby potrzebującej, misjonarza, biskupa lub zagranicznego urzędu celnego odpowiadania na prywatne zapytania sprzedawcy dotyczące osób trzecich.
+
+Jeżeli sprzedawca nie ma prawnej podstawy ani praktycznego kanału, aby uzyskać takie informacje, nie można uznać samego nieuzyskania odpowiedzi za zawinione zaniechanie. Nie można wymagać wykonania czynności niemożliwej ani traktować braku dostępu do danych osób trzecich jako automatycznego dowodu braku należytej staranności. Sprzedawca powinien zachować dowody własnych, dostępnych czynności: dokumenty otrzymane w toku transakcji, ich źródło, daty, kontrole spójności, korespondencję z własnym kontrahentem, ewentualne próby weryfikacji w publicznie dostępnych kanałach i zapis ograniczeń.
+
+### 22.2. Granica między brakiem winy a warunkami zastosowania 0%
+
+Powyższe nie oznacza, że sam brak możliwości uzyskania informacji zastępuje ustawowe dowody eksportu. W postępowaniu podatkowym trzeba oddzielić:
+- brak możliwości uzyskania dodatkowych danych od osoby trzeciej;
+- posiadanie lub nieposiadanie dowodu wymaganego przez art. 41 ustawy o VAT;
+- ustalenie, czy rzeczywiście doszło do wywozu poza UE;
+- przypisanie konkretnej osobie winy za czyn zabroniony.
+
+Jeżeli ustawowe przesłanki stawki 0% nie zostały wykazane wymaganymi dowodami, organ może zakwestionować rozliczenie podatku, nawet jeżeli sprzedawca nie miał możliwości uzyskania dodatkowych danych od osób trzecich. Jest to jednak odrębne od stwierdzenia, że sprzedawca popełnił przestępstwo lub wykroczenie skarbowe. W szczególności nie wolno wyprowadzać winy z samego faktu, że osoba trzecia nie odpowiedziała na zapytanie, do którego odpowiedzi nie była zobowiązana.
+
+W praktyce sprzedawca powinien przed zawarciem transakcji ustalić, kto będzie stroną zobowiązaną do przekazania dokumentów eksportowych i kto ponosi ryzyko ich niedostarczenia. Jeżeli sprzedawca nie może uzyskać wymaganych dokumentów od własnego kontrahenta ani od osoby przewożącej, powinien rozważyć model rozliczenia, który nie wymaga przyjęcia stawki 0% bez dowodów, albo uzależnić zwolnienie zabezpieczenia od przekazania dokumentów przez stronę umowy, która ma realny dostęp do nich. Umowa nie może jednak tworzyć obowiązku po stronie nieuczestniczącej w niej osoby trzeciej.
+
+### 22.3. Dodatkowe zobowiązanie podatkowe VAT — odrębne od kary KKS
+
+Należy uwzględnić, że oprócz zaległości podatkowej i odsetek ustawa o VAT przewiduje dodatkowe zobowiązanie podatkowe z art. 112b. W przypadku stwierdzenia zaniżenia zobowiązania lub zawyżenia zwrotu naczelnik może — po spełnieniu ustawowych przesłanek — ustalić dodatkowe zobowiązanie do 30% kwoty nieprawidłowości. Ustawa przewiduje także niższe poziomy w określonych sytuacjach oraz wyłączenia, m.in. dla skutecznej korekty i zapłaty przed wszczęciem kontroli. Przy ustalaniu wysokości organ uwzględnia okoliczności powstania nieprawidłowości, rodzaj i stopień naruszenia obowiązku, dotychczasowe nieprawidłowości, kwotę oraz działania naprawcze podatnika (art. 112b ust. 2b–3).
+
+Dodatkowe zobowiązanie podatkowe jest sankcją administracyjnopodatkową, a nie grzywną za przestępstwo skarbowe. Nie należy utożsamiać go z odpowiedzialnością KKS, dla której konieczne jest przypisanie winy na zasadach Kodeksu karnego skarbowego. W konsekwencji argument braku winy może mieć zasadnicze znaczenie dla KKS, ale nie wolno bez analizy przesłanek art. 112b zakładać, że sam brak winy automatycznie wyłącza dodatkowe zobowiązanie podatkowe. W sprawie konkretnego sprzedawcy trzeba zbadać również proporcjonalność sankcji, przesłanki ustawowych wyłączeń i okoliczności wskazane w art. 112b ust. 2b.
+
+### 22.4. Wymagany zapis w Służbie VAT
+
+Protokół weryfikacji powinien mieć osobne pola:
+- „czy sprzedawca miał prawną podstawę żądania danych od osoby trzeciej?”;
+- „czy osoba trzecia była stroną umowy ze sprzedawcą?”;
+- „czy osoba trzecia miała ustawowy lub umowny obowiązek odpowiedzi?”;
+- „czy sprzedawca miał dostęp do systemu celnego lub publicznego rejestru?”;
+- „czy brak odpowiedzi wynika z odmowy, braku obowiązku, ochrony danych, tajemnicy lub braku kanału kontaktu?”;
+- „czy sprzedawca posiada dokumenty wymagane przez art. 41 ust. 6–6c?”;
+- „czy brak dodatkowej informacji uniemożliwia jedynie dalsze potwierdzenie, czy też podważa autentyczność lub powiązanie dowodu z konkretną dostawą?”;
+- „czy ryzyko braku dokumentów zostało uregulowane w umowie z kontrahentem?”.
+
+Wynik nie może automatycznie oznaczać „brak staranności” wyłącznie dlatego, że osoba trzecia nie odpowiedziała. System powinien osobno sygnalizować ryzyko podatkowe wynikające z braku ustawowego dowodu oraz brak podstaw do automatycznego przypisania winy sprzedawcy.
+
+PODSTAWY SEKCJI 22
+- Ustawa o VAT, art. 41 ust. 6–7a oraz art. 112b ust. 1–3 i art. 112c.
+- Ordynacja podatkowa, art. 122, art. 180–181, art. 187 § 1 i art. 191.
+- Kodeks karny skarbowy, art. 1 § 3 i art. 4.
+- TSUE, C-656/19, pkt 80–82.
