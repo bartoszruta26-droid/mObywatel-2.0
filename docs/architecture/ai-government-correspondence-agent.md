@@ -814,3 +814,342 @@ Testy obowiązkowe:
 - błędna automatyczna kwalifikacja podatkowa wynikająca wyłącznie ze zwolnienia grantodawcy.
 
 Kryterium odbioru: system potrafi prześledzić odrębnie świadczenie przekazane wolontariuszowi, wkład wniesiony przez wolontariusza, zwrot kosztów, darowiznę, dotację i wydatek projektu; każda pozycja ma dokument, podstawę, źródło finansowania, status i historię zatwierdzeń.
+
+
+## 15. Informacje prawne: dokumenty finansowe, zwolnienia podatkowe, zwroty kosztów i świadczenia niebędące wynagrodzeniem
+
+### 15.1. Cel i nadrzędna reguła kwalifikacji
+
+Moduł „Informacje prawne” ma przedstawiać wyłącznie rozwiązania, dla których można wskazać konkretną podstawę prawną oraz warunki zastosowania zwolnienia, wyłączenia z podstawy opodatkowania albo braku tytułu do ubezpieczeń społecznych. Ma wspierać przygotowanie dokumentów, ewidencji i rozliczeń, ale nie może tworzyć fikcyjnej podstawy do wypłaty ani kwalifikować świadczenia według samej nazwy nadanej przez stronę.
+
+Każde zdarzenie finansowe należy oceniać odrębnie w co najmniej pięciu płaszczyznach:
+1. **PIT** — czy osoba fizyczna uzyskuje przychód, czy istnieje zwolnienie przedmiotowe, limit, obowiązek płatnika lub obowiązek wykazania przychodu;
+2. **CIT** — czy organizacja uzyskuje przychód/dochod, czy może zastosować zwolnienie podmiotowe lub przedmiotowe i czy spełnia warunki przeznaczenia oraz wydatkowania dochodu;
+3. **VAT** — czy występuje odpłatna dostawa towarów lub odpłatne świadczenie usług, czynność zrównana z odpłatną, dotacja bezpośrednio wpływająca na cenę, zwolnienie przedmiotowe lub wyłączenie z podstawy opodatkowania;
+4. **ubezpieczenia społeczne i zdrowotne** — czy istnieje tytuł ubezpieczeniowy, kto jest płatnikiem, czy świadczenie jest przychodem ze stosunku pracy/zlecenia/innego tytułu oraz czy stosuje się szczególne wyłączenie z podstawy składek;
+5. **rachunkowość, prawo cywilne i prawo organizacji** — czy istnieje ważna podstawa świadczenia, kto jest wierzycielem i dłużnikiem, czy wydatek jest definitywny, czy środki są powierzone, zwrotne lub celowe i jak należy je udokumentować.
+
+Zwolnienie w jednym podatku nie oznacza zwolnienia w pozostałych. Brak PIT nie przesądza o braku CIT, VAT ani składek. Brak składek społecznych nie przesądza o braku składki zdrowotnej. Brak marży lub zysku nie jest samodzielnym zwolnieniem podatkowym.
+
+### 15.2. Kategorie dokumentów i zdarzeń finansowych
+
+System ma rozróżniać co najmniej:
+- fakturę, fakturę korygującą, rachunek, paragon i dokument wewnętrzny;
+- notę księgową/obciążeniową/uznaniową, notę korygującą w zakresie dopuszczonym prawem i dokument rozliczeniowy;
+- umowę darowizny, potwierdzenie darowizny, protokół przekazania rzeczy i dokument wyceny;
+- umowę dotacji/grantu, regulamin konkursu, wniosek, decyzję, uchwałę, harmonogram transz i sprawozdanie;
+- porozumienie wolontariackie, ewidencję godzin, potwierdzenie zadań, wniosek o zwrot kosztów i rozliczenie zaliczki;
+- polecenie wyjazdu, ewidencję przebiegu pojazdu, bilety, rachunki hotelowe, rozliczenie diety i podróży;
+- umowę użyczenia, protokół przekazania, protokół zwrotu i ewidencję korzystania z rzeczy;
+- uchwałę o przyznaniu diety lub innego świadczenia, dokument powołania, akt wyboru i dokument potwierdzający pełnienie funkcji;
+- oświadczenie o rezygnacji z refundacji, ugodę, decyzję o odszkodowaniu albo dokument potwierdzający ustawową rekompensatę;
+- wyciąg bankowy, potwierdzenie przelewu, dowód kasowy i potwierdzenie zwrotu środków;
+- kalkulację kosztów, klucz alokacji, ewidencję kosztów wspólnych i zestawienie rozliczenia projektu.
+
+Dokument ma opisywać rzeczywiste zdarzenie. Nota księgowa nie zastępuje faktury, jeżeli czynność podlega fakturowaniu. Sama uchwała lub oświadczenie nie zastępuje dowodu poniesienia kosztu. Przelew dowodzi przepływu pieniędzy, ale sam w sobie nie dowodzi podstawy prawnej ani charakteru świadczenia.
+
+### 15.3. Zwrot rzeczywiście poniesionych kosztów
+
+Zwrot kosztów może być odrębny od wynagrodzenia, jeżeli służy wyłącznie wyrównaniu rzeczywistego, uzasadnionego i związanego z zadaniem uszczerbku majątkowego, a nie stanowi ukrytej zapłaty za pracę lub usługę. Wymaga to ustalenia:
+- kto poniósł wydatek i na czyją rzecz;
+- jaki był cel i związek wydatku z zadaniem;
+- czy wydatek był konieczny, racjonalny i dopuszczony przepisami, umową, porozumieniem lub regulaminem;
+- czy istnieje dowód poniesienia wydatku albo inny dowód dopuszczony prawem;
+- czy kwota zwrotu odpowiada wydatkowi lub ustawowemu limitowi;
+- czy wydatek nie został już pokryty przez inną osobę, projekt lub źródło;
+- czy beneficjent nie otrzymuje nadwyżki o charakterze przysporzenia.
+
+Przykładowe dokumenty: wniosek o zwrot, dowód zakupu, bilet, faktura wystawiona na właściwy podmiot, potwierdzenie płatności, opis celu, akceptacja merytoryczna, rozliczenie zaliczki i dowód wypłaty.
+
+System musi rozróżniać:
+- zwrot wydatku poniesionego przez osobę we własnym imieniu;
+- wydatek poniesiony przez przedstawiciela w imieniu i na rzecz organizacji;
+- wydatek poniesiony w imieniu i na rzecz klienta/nabywcy, który może podlegać szczególnemu wyłączeniu z podstawy VAT;
+- ryczałt lub świadczenie obliczane według normy, które nie zawsze jest równoważne zwrotowi rzeczywistego wydatku;
+- wynagrodzenie lub premię jedynie opisaną jako „zwrot kosztów”.
+
+Nie wolno uznawać wydatku za neutralny tylko dlatego, że wypłata ma nazwę „refundacja”, „rekompensata”, „koszty własne” albo „rozliczenie po kosztach”.
+
+### 15.4. Wolontariat — podstawa, zwroty i brak wynagrodzenia
+
+Podstawową regulacją jest ustawa z 24 kwietnia 2003 r. o działalności pożytku publicznego i o wolontariacie, w szczególności art. 42–46. Wolontariusz wykonuje świadczenia na zasadach określonych w porozumieniu; nie jest to automatycznie umowa o pracę ani odpłatna umowa zlecenia. Korzystający ma obowiązki informacyjne i BHP, a także obowiązek pokrywania kosztów podróży służbowych i diet na zasadach określonych w art. 45 ust. 1 pkt 3. Może pokrywać inne niezbędne koszty związane ze świadczeniami oraz koszty szkoleń na zasadach ustawowych. Wolontariusz może pisemnie, pod rygorem nieważności, zwolnić korzystającego w całości lub części z obowiązku pokrywania kosztów podróży i diet, o którym mowa w art. 45 ust. 1 pkt 3.
+
+System ma generować i kontrolować:
+- porozumienie wolontariackie i jego okres;
+- opis świadczeń i zadań;
+- ewidencję godzin i wykonanych czynności;
+- informację o ryzyku, szkoleniach i warunkach bezpieczeństwa;
+- dokumentację ubezpieczeniową;
+- wniosek i rozliczenie podróży, diet i innych niezbędnych kosztów;
+- pisemne oświadczenie o rezygnacji z pokrywania kosztów podróży i diet, jeśli wolontariusz świadomie z niego korzysta;
+- potwierdzenie wypłaty albo bezpośredniego opłacenia kosztu przez organizację.
+
+Nie wolno wytwarzać odpłatnego stosunku pracy lub zlecenia pod nazwą wolontariatu. Jeżeli występują podporządkowanie, odpłatność, stałe świadczenie pracy, obowiązek dyspozycyjności i inne cechy właściwe dla stosunku pracy lub umowy cywilnoprawnej, system ma skierować sprawę do odrębnej kwalifikacji. Samo nazwanie płatności zwrotem kosztów nie przesądza o jej charakterze.
+
+### 15.5. PIT — zwolnienia istotne dla zwrotów, podróży i funkcji społecznych
+
+Katalog zwolnień ma być przedstawiany jako katalog warunkowy, a nie jako automatyczne uprawnienie. W szczególności należy analizować:
+
+1. **Art. 21 ust. 1 pkt 16 ustawy o PIT** — diety i inne należności za czas podróży służbowej pracownika oraz podróży osoby niebędącej pracownikiem, do wysokości i na warunkach określonych w odrębnych przepisach, z uwzględnieniem ograniczeń z dalszych ustępów art. 21. Dla osoby niebędącej pracownikiem trzeba zweryfikować związek podróży z osiągnięciem przychodu, realizacją zadań lub działalnością podmiotu oraz warunki zastosowania zwolnienia. Nie wolno automatycznie stosować tego przepisu do każdego przejazdu prywatnego ani do każdej wypłaty nazwanej dietą.
+
+2. **Art. 21 ust. 1 pkt 17 ustawy o PIT** — diety oraz kwoty stanowiące zwrot kosztów otrzymywane przez osoby wykonujące czynności związane z pełnieniem obowiązków społecznych i obywatelskich, do ustawowego miesięcznego limitu 3 000 zł według brzmienia przyjętego w aktualnym tekście ustawy. System musi sprawdzić, czy dana osoba i konkretna czynność rzeczywiście mieszczą się w pojęciu obowiązków społecznych lub obywatelskich; nie wystarcza nazwa stanowiska, tytuł ani samo oświadczenie zainteresowanego. Nadwyżka ponad limit nie korzysta z tego zwolnienia na tej podstawie.
+
+3. **Art. 21 ust. 1 pkt 23b ustawy o PIT** — w określonych ustawowo przypadkach zwrot kosztów używania prywatnego pojazdu do celów zakładu pracy w jazdach lokalnych, jeżeli obowiązek lub możliwość zwrotu wynika z przepisów ustawowych i zachowano właściwy ryczałt albo ewidencję przebiegu oraz limity. Nie stosować automatycznie do dowolnego prywatnego przejazdu ani do każdego wolontariusza.
+
+4. **Art. 21 ust. 1 pkt 3 i przepisy szczególne dotyczące odszkodowań/zadośćuczynień** — zwolnienie może dotyczyć określonych odszkodowań, jeżeli wysokość lub zasady ustalania wynikają wprost z przepisów ustawowych, wykonawczych albo właściwych aktów, z uwzględnieniem wyjątków ustawowych. Sama nazwa „rekompensata” nie tworzy zwolnienia.
+
+5. **Inne zwolnienia szczególne** — należy je uwzględniać wyłącznie po ustaleniu rodzaju świadczenia, źródła, odbiorcy, limitu, daty i spełnienia warunków konkretnego punktu art. 21. System nie może rozszerzać zwolnienia przez analogię.
+
+Dla każdego zwolnienia system zapisuje: przepis i jednostkę redakcyjną, wersję przepisu na dzień zdarzenia, beneficjenta, płatnika, rodzaj przychodu, limit, warunki, dokumenty dowodowe, kwotę zwolnioną, ewentualną nadwyżkę i sposób wykazania w informacji podatkowej.
+
+### 15.6. Utracony zarobek lub dochód — odrębna kwalifikacja
+
+Określenie „zwrot utraconego dochodu” lub „dochód porzucony” nie jest samoistną, uniwersalną kategorią zwolnienia PIT ani wyłączenia z ZUS. System ma wymagać wskazania konkretnego przepisu, decyzji, wezwania, uchwały, umowy lub innego źródła prawa do rekompensaty.
+
+Należy rozdzielać:
+- zwrot kosztu rzeczywiście poniesionego;
+- rekompensatę ustawową za utracony zarobek w konkretnym postępowaniu lub przy wykonywaniu określonego obowiązku;
+- odszkodowanie za szkodę lub utracone korzyści;
+- dietę lub zwrot kosztów z tytułu pełnienia obowiązków społecznych i obywatelskich;
+- wynagrodzenie za czas pracy lub gotowość;
+- dobrowolną wypłatę organizacji bez szczególnej podstawy ustawowej.
+
+W przypadku rekompensaty ustawowej należy sprawdzić przepis ustanawiający świadczenie, podmiot zobowiązany, sposób obliczenia, limit, dokumenty potwierdzające utracony zarobek, status odbiorcy i właściwe zwolnienie PIT. Jeżeli brak przepisu szczególnego, nie wolno oznaczać wypłaty jako zwolnionej tylko dlatego, że ma wyrównać utracony dochód.
+
+System ma wymagać, zależnie od reżimu:
+- wezwania lub dokumentu potwierdzającego obowiązek stawiennictwa/wykonania czynności;
+- zaświadczenia pracodawcy o utraconym wynagrodzeniu albo dokumentu potwierdzającego podstawę kalkulacji;
+- decyzji lub zatwierdzenia właściwego organu;
+- kalkulacji kwoty i limitu;
+- dowodu wypłaty;
+- kwalifikacji PIT i składkowej odrębnej od dokumentu źródłowego.
+
+Nie należy utożsamiać utraconego przychodu z kosztem. Nie należy też przyjmować, że dobrowolna wypłata od fundacji lub stowarzyszenia jest odszkodowaniem ustawowym. W razie braku jednoznacznej podstawy system oznacza sprawę jako wymagającą indywidualnej opinii podatkowej i ubezpieczeniowej.
+
+### 15.7. CIT — fundacje, stowarzyszenia, dochody statutowe i dotacje
+
+Fundacja i stowarzyszenie nie są automatycznie zwolnione z CIT. Co do zasady są podatnikami CIT i muszą ustalić przychody, koszty, dochód, podstawę opodatkowania oraz obowiązki deklaracyjne.
+
+Moduł ma uwzględniać w szczególności:
+- **art. 17 ust. 1 pkt 4 ustawy o CIT** — zwolnienie dochodów podatników, których celem statutowym jest działalność w wymienionych w przepisie obszarach, m.in. naukowa, naukowo-techniczna, oświatowa, kulturalna, sportowa, ochrony środowiska, dobroczynności, ochrony zdrowia, pomocy społecznej, rehabilitacji społecznej i zawodowej oraz kultu religijnego, w części przeznaczonej na te cele i — zgodnie z warunkami ustawy — na nie wydatkowane;
+- **art. 17 ust. 1 pkt 6c ustawy o CIT** — szczególne zwolnienie dochodów organizacji pożytku publicznego w części przeznaczonej na działalność statutową, z wyłączeniami wskazanymi w ustawie;
+- **art. 17 ust. 1 pkt 47 ustawy o CIT** — zwolnienie określonych dotacji otrzymanych z budżetu państwa lub budżetu jednostki samorządu terytorialnego;
+- inne punkty art. 17 — tylko po stwierdzeniu, że rodzaj wpływu i podmiot spełniają dokładne przesłanki danego zwolnienia.
+
+System ma rozdzielać:
+- przychód podatkowy;
+- dochód podatkowy;
+- dochód przeznaczony na cele statutowe;
+- dochód wydatkowany na cele statutowe;
+- dochód zwolniony;
+- dochód opodatkowany;
+- przychód lub wpływ, który nie jest przychodem podatkowym na właściwej podstawie;
+- środki otrzymane pod warunkiem zwrotu albo rozliczenia.
+
+Zwolnienie dochodu na cele statutowe nie jest równoznaczne z nieistnieniem przychodu. Należy zachować dokumentację przeznaczenia i wydatkowania oraz rozliczyć wpływ w odpowiedniej deklaracji i załączniku. Wydatkowanie na cel nieobjęty zwolnieniem, działalność gospodarczą lub inne cele może skutkować utratą zwolnienia w odpowiednim zakresie.
+
+### 15.8. Darowizny, dotacje, granty i środki celowe
+
+System musi odróżniać:
+- darowiznę w rozumieniu Kodeksu cywilnego — nieodpłatne świadczenie kosztem majątku darczyńcy;
+- dotację udzieloną na podstawie właściwego przepisu i w przewidzianym nim trybie;
+- grant na podstawie umowy cywilnoprawnej lub regulaminu;
+- środki powierzone do rozliczenia;
+- zaliczkę podlegającą rozliczeniu;
+- pożyczkę lub inne finansowanie zwrotne;
+- zapłatę za towar lub usługę;
+- sponsoring lub świadczenie wzajemne.
+
+Dla każdej wpłaty rejestrować: strony, podstawę, cel, warunki, obowiązek świadczenia wzajemnego, obowiązek rozliczenia, zwrotność, źródło środków, datę otrzymania, rachunek, dokument, skutki CIT/PIT/VAT i sposób ujęcia księgowego.
+
+Zwolnienie CIT grantodawcy nie przenosi się automatycznie na odbiorcę. Odbiorca będący osobą prawną, osobą fizyczną lub inną jednostką wymaga odrębnej analizy. Darowizna może być przychodem CIT fundacji, a dopiero następnie dochód może korzystać ze zwolnienia na warunkach art. 17. W przypadku osoby fizycznej trzeba dodatkowo rozważyć, czy transfer podlega PIT, czy podatkowi od spadków i darowizn, czy też szczególnemu zwolnieniu. Nie wolno rozstrzygać tej kwalifikacji wyłącznie na podstawie nazwy przelewu.
+
+### 15.9. VAT — działalność po kosztach, dotacje, darowizny i zwroty
+
+System ma stosować zasadę, że VAT ocenia się według charakteru czynności, a nie według osiągnięcia zysku. Działalność bez marży, odpłatność „po kosztach” lub przeznaczenie wpływu na cele statutowe nie wyłączają automatycznie VAT.
+
+W szczególności należy analizować:
+
+1. **Darowizna pieniężna bez świadczenia wzajemnego** — co do zasady samo przekazanie pieniędzy, bez dostawy towaru lub usługi w zamian, nie jest zapłatą za czynność opodatkowaną VAT. Jeżeli jednak wpłata jest w rzeczywistości ceną, wynagrodzeniem, opłatą za udział lub warunkiem otrzymania świadczenia, należy ocenić ją jako możliwą odpłatność.
+
+2. **Dotacja/subwencja/dopłata** — zgodnie z art. 29a ust. 1 ustawy o VAT do podstawy opodatkowania wlicza się dotacje, subwencje i dopłaty o podobnym charakterze mające bezpośredni wpływ na cenę dostarczanych towarów lub świadczonych usług. Dotacja ogólna na działalność, bez bezpośredniego wpływu na cenę konkretnego świadczenia, nie jest automatycznie włączana do podstawy VAT; wymaga jednak analizy umowy i ekonomicznego związku z usługą lub dostawą.
+
+3. **Zwrot wydatków poniesionych w imieniu i na rzecz nabywcy** — art. 29a ust. 7 pkt 3 ustawy o VAT przewiduje, że podstawa opodatkowania nie obejmuje kwot otrzymanych jako zwrot udokumentowanych wydatków poniesionych w imieniu i na rzecz nabywcy/usługobiorcy i ujmowanych przejściowo w ewidencji podatnika. Warunki są łączne. Nie jest to ogólne wyłączenie dla wszystkich kosztów poniesionych przez wykonawcę we własnym imieniu.
+
+4. **Nieodpłatne świadczenia** — należy ocenić art. 7 ust. 2 i art. 8 ust. 2 ustawy o VAT, w tym wcześniejsze odliczenie podatku naliczonego, cel świadczenia i wyjątki ustawowe. Nieodpłatne przekazanie towaru lub usługi może w określonych sytuacjach być zrównane z czynnością odpłatną.
+
+5. **Zwolnienia przedmiotowe** — należy badać właściwy punkt art. 43 ustawy o VAT i warunki dotyczące rodzaju usługi, podmiotu, beneficjenta, celu, sposobu finansowania i dokumentacji. Sam status fundacji, stowarzyszenia lub OPP nie daje ogólnego zwolnienia wszystkich dostaw i usług.
+
+6. **Działalność statutowa i gospodarcza** — trzeba ustalić, czy organizacja działa jako podatnik VAT w odniesieniu do danej czynności. Nieodpłatna działalność statutowa, odpłatna działalność pożytku publicznego i działalność gospodarcza wymagają odrębnej kwalifikacji. Odpłatna działalność pożytku publicznego nie jest automatycznie poza VAT.
+
+System ma obliczać i prezentować oddzielnie: cenę netto, VAT należny, dotację wpływającą na cenę, zwrot wydatków wyłączony z podstawy, czynność zwolnioną, czynność niepodlegającą VAT i czynność wymagającą dalszej analizy.
+
+### 15.10. ZUS i ubezpieczenie zdrowotne — brak wynagrodzenia nie wystarcza
+
+System ma nie dopuszczać do stwierdzenia „bez ZUS” bez ustalenia tytułu ubezpieczeniowego i podstawy prawnej. Należy odrębnie badać:
+- stosunek pracy;
+- umowę zlecenia lub umowę o świadczenie usług;
+- prowadzenie działalności gospodarczej;
+- powołanie do pełnienia funkcji;
+- członkostwo w organie;
+- wolontariat na podstawie ustawy;
+- zwrot kosztów;
+- dietę lub ryczałt;
+- rekompensatę ustawową;
+- świadczenie rzeczowe;
+- inne tytuły ubezpieczeniowe.
+
+Wolontariat oparty prawidłowo na ustawie o działalności pożytku publicznego i o wolontariacie nie jest sam przez się umową o pracę ani umową zlecenia i nie tworzy z samego tego tytułu obowiązkowego ubezpieczenia społecznego właściwego dla pracownika lub zleceniobiorcy. Należy jednak odrębnie sprawdzić ubezpieczenie zdrowotne, ubezpieczenie wypadkowe i obowiązki korzystającego wynikające z art. 46 ustawy, w tym zasady dotyczące okresu wykonywania świadczeń i ubezpieczenia NNW.
+
+W przypadku pracownika rozporządzenie składkowe przewiduje określone wyłączenia należności z tytułu podróży służbowej, w tym diety i inne należności do wysokości określonej w przepisach. Nie wolno rozszerzać tego wyłączenia na wszystkie osoby i wszystkie przejazdy. Dla osób niebędących pracownikami trzeba wskazać właściwy tytuł ubezpieczeniowy i właściwe przepisy.
+
+Wynagrodzenie członka zarządu z tytułu powołania, wynagrodzenie z umowy o pracę, wynagrodzenie z kontraktu menedżerskiego i wynagrodzenie ze zlecenia mogą mieć odmienne skutki w ubezpieczeniach społecznych i zdrowotnych. Nie wolno stosować jednej reguły „członek zarządu nie płaci ZUS”. System ma badać tytuł, datę, podstawę powołania, równoległe tytuły, status podatkowy i aktualne przepisy.
+
+### 15.11. Zwrot kosztów podróży i diet — dokumentowanie oraz limity
+
+Dla każdej podróży rejestrować:
+- osobę i jej status;
+- cel, zadanie i podstawę podróży;
+- polecenie wyjazdu lub odpowiedni dokument organizacyjny;
+- miejsce, datę i czas rozpoczęcia oraz zakończenia;
+- środek transportu i trasę;
+- bilety, opłaty, noclegi i inne wydatki;
+- dietę oraz jej kalkulację;
+- ewidencję przebiegu pojazdu, jeśli wymagana;
+- kwotę należną, kwotę zwróconą, limit i ewentualną nadwyżkę;
+- kwalifikację PIT, ZUS i VAT;
+- zatwierdzenie i potwierdzenie wypłaty.
+
+Należy stosować aktualne przepisy o należnościach z tytułu podróży służbowej oraz przepisy szczególne właściwe dla danej funkcji. System nie może kopiować limitów pracowniczych na wolontariuszy, członków organów, radnych lub inne osoby bez sprawdzenia odesłania ustawowego i zakresu zastosowania.
+
+### 15.12. Użyczenie, udostępnienie sprzętu, lokalu i pojazdu
+
+Nieodpłatne użyczenie rzeczy należy odróżnić od darowizny, najmu, dzierżawy i odpłatnej usługi. Dokumentacja powinna obejmować:
+- umowę użyczenia lub inny właściwy dokument;
+- opis przedmiotu, stan, wartość ewidencyjną i właściciela;
+- cel i okres używania;
+- zasady kosztów eksploatacji, napraw, ubezpieczenia i odpowiedzialności;
+- protokół wydania i zwrotu;
+- ewidencję wykorzystania w projekcie;
+- rozdział użytku prywatnego i organizacyjnego;
+- analizę skutków VAT i podatków dochodowych, jeśli występuje przysporzenie lub świadczenie nieodpłatne.
+
+Wycena użyczenia do celów konkursowych może być wyłącznie wkładem rzeczowym według regulaminu konkursu. Nie może automatycznie stawać się przychodem pieniężnym, kosztem poniesionym ani podstawą refundacji.
+
+### 15.13. Działalność po kosztach i alokacja kosztów wspólnych
+
+Działalność po kosztach oznacza sposób kalkulacji ceny lub rozliczenia, a nie odrębny rodzaj zwolnienia podatkowego. System powinien:
+- określić rzeczywiste koszty bezpośrednie;
+- określić koszty pośrednie i metodę ich alokacji;
+- rozdzielić koszty działalności statutowej, odpłatnej działalności pożytku publicznego i działalności gospodarczej;
+- wyodrębnić koszty finansowane z dotacji, darowizn, składek i środków własnych;
+- kontrolować zakaz podwójnego finansowania;
+- określić, czy pobierana kwota jest odpłatnością za konkretną usługę lub towar;
+- przeanalizować VAT niezależnie od tego, czy występuje marża;
+- ustalić, czy powstaje dochód podatkowy i czy może korzystać ze zwolnienia CIT;
+- przechowywać kalkulację, klucz alokacji, dowody i zatwierdzenie.
+
+Jeżeli organizacja otrzymuje zapłatę od odbiorcy usługi, brak zysku nie wyłącza sam w sobie VAT. Jeżeli wydatek został zwrócony przez grantodawcę lub inny podmiot, nie może być ponownie wykazany jako koszt finansowany z własnych środków, chyba że regulamin i sposób alokacji wyraźnie dopuszczają prawidłowy podział.
+
+### 15.14. Minimalny pakiet dowodowy i ślad audytowy
+
+Każdy wpis finansowy musi zawierać:
+- unikalny identyfikator;
+- rodzaj zdarzenia i jego opis;
+- datę zdarzenia, datę dokumentu i datę płatności;
+- strony i ich status prawny;
+- podstawę prawną, umowną lub statutową;
+- kwotę, walutę i metodę kalkulacji;
+- cel i projekt;
+- źródło finansowania i rachunek;
+- dokument źródłowy oraz dowód płatności;
+- kwalifikację PIT, CIT, VAT i ZUS/zdrowotną;
+- przepis, wersję przepisu i warunki zastosowania;
+- limit i kwotę ewentualnej nadwyżki;
+- osobę sporządzającą, weryfikującą i zatwierdzającą;
+- historię korekt i powiązania z innymi dokumentami.
+
+OCR i LLM mogą rozpoznawać dokumenty i proponować kwalifikację. Nie mogą samodzielnie zatwierdzać zwolnienia, księgowania, kosztu kwalifikowalnego, wypłaty ani deklaracji podatkowej. Każda niejednoznaczność ma otrzymać status „wymaga weryfikacji”.
+
+### 15.15. Reguły blokujące automatyczną kwalifikację
+
+System ma blokować automatyczne oznaczenie jako zwolnione lub nieoskładkowane, gdy:
+- brak jest konkretnej podstawy prawnej;
+- nie potwierdzono statusu odbiorcy lub płatnika;
+- nazwa świadczenia nie odpowiada jego rzeczywistej treści;
+- zwrot przekracza rzeczywisty koszt lub limit;
+- brak jest wymaganych dokumentów;
+- świadczenie może być wynagrodzeniem za pracę lub usługę;
+- dotacja może mieć bezpośredni wpływ na cenę;
+- nie ustalono, czy wydatek poniesiono w imieniu i na rzecz nabywcy;
+- istnieje możliwość podwójnego finansowania;
+- zastosowano przepis w wersji nieobowiązującej w dacie zdarzenia;
+- istnieją równoległe tytuły ubezpieczeniowe;
+- wypłata za utracony zarobek nie ma zidentyfikowanej podstawy szczególnej.
+
+### 15.16. Widoki w obszarze „Informacje prawne”
+
+Dodać następujące poddziały:
+- „PIT — zwolnienia, limity i obowiązki płatnika”;
+- „CIT — zwolnienia fundacji, stowarzyszeń i NGO”;
+- „VAT — darowizny, dotacje, odpłatność i zwroty kosztów”;
+- „ZUS i ubezpieczenie zdrowotne — tytuły i wyłączenia”;
+- „Wolontariat — świadczenia i zwroty kosztów”;
+- „Diety i podróże — limity oraz dokumenty”;
+- „Rekompensaty i utracony zarobek — podstawy szczególne”;
+- „Działalność po kosztach i alokacja kosztów”;
+- „Darowizny, granty i dotacje celowe”;
+- „Użyczenie i wkład rzeczowy”;
+- „Wzory dokumentów finansowych”;
+- „Kontrola kwalifikacji podatkowej i składkowej”.
+
+### 15.17. Testy prawne i akceptacyjne
+
+Testy muszą obejmować:
+- zwrot rzeczywistego kosztu wolontariusza na podstawie porozumienia;
+- pisemną rezygnację wolontariusza z pokrywania podróży i diet;
+- wypłatę przekraczającą udokumentowany koszt;
+- dietę osoby pełniącej obowiązki społeczne i obywatelskie w granicach i ponad limitem;
+- podróż osoby niebędącej pracownikiem;
+- zwrot wydatku poniesionego w imieniu i na rzecz nabywcy z prawidłową ewidencją przejściową;
+- zwrot wydatku poniesionego przez usługodawcę we własnym imieniu;
+- dotację mającą bezpośredni wpływ na cenę i dotację ogólną;
+- darowiznę pieniężną bez świadczenia wzajemnego i wpłatę będącą w istocie ceną;
+- dochód fundacji przeznaczony na cele statutowe i dochód wydatkowany na cel nieobjęty zwolnieniem;
+- dotację z budżetu państwa/JST oraz grant od prywatnej NGO;
+- OPP i organizację bez statusu OPP;
+- odpłatną działalność pożytku publicznego a działalność gospodarczą;
+- świadczenie nieodpłatne i wcześniejsze odliczenie VAT naliczonego;
+- użyczenie lokalu, sprzętu i samochodu;
+- rekompensatę utraconego zarobku na podstawie przepisu szczególnego i dobrowolną wypłatę bez takiej podstawy;
+- wolontariat pozorny, w którym faktycznie występuje odpłatna praca;
+- członka zarządu wynagradzanego na podstawie powołania oraz członka zarządu zatrudnionego na umowie;
+- równoległe tytuły ubezpieczeniowe;
+- wydatek finansowany z dwóch grantów;
+- nieaktualną wersję przepisu i przekroczenie limitu;
+- brak dowodu, błędny OCR, duplikat i korektę dokumentu.
+
+### 15.18. Źródła prawa i aktualizacja
+
+Rejestr podstaw prawnych powinien odwoływać się do oficjalnych tekstów aktów prawnych i źródeł administracji, w szczególności:
+- ustawy z 26 lipca 1991 r. o podatku dochodowym od osób fizycznych — w tym art. 21;
+- ustawy z 15 lutego 1992 r. o podatku dochodowym od osób prawnych — w tym art. 17;
+- ustawy z 11 marca 2004 r. o podatku od towarów i usług — w tym art. 5, 7, 8, 29a i 43;
+- ustawy z 24 kwietnia 2003 r. o działalności pożytku publicznego i o wolontariacie — w tym art. 42–46;
+- ustawy z 13 października 1998 r. o systemie ubezpieczeń społecznych;
+- ustawy z 27 sierpnia 2004 r. o świadczeniach opieki zdrowotnej finansowanych ze środków publicznych;
+- rozporządzenia w sprawie szczegółowych zasad ustalania podstawy wymiaru składek na ubezpieczenia emerytalne i rentowe;
+- rozporządzenia w sprawie należności przysługujących pracownikowi zatrudnionemu w państwowej lub samorządowej jednostce sfery budżetowej z tytułu podróży służbowej;
+- Kodeksu cywilnego, ustawy o rachunkowości i właściwych przepisów szczególnych dla konkretnego świadczenia.
+
+Źródła startowe do rejestru:
+- https://eli.gov.pl/api/acts/DU/2026/592/text.pdf — tekst jednolity ustawy o PIT;
+- https://eli.gov.pl/api/acts/DU/2026/554/text.pdf — tekst jednolity ustawy o CIT;
+- https://api.sejm.gov.pl/eli/acts/DU/2026/1263/text.pdf — tekst jednolity ustawy o VAT;
+- https://eli.gov.pl/api/acts/DU/2025/1338/text.pdf — tekst jednolity ustawy o działalności pożytku publicznego i o wolontariacie;
+- https://podatki.gov.pl/poradniki-i-informatory/fundacja — informacja Ministerstwa Finansów o CIT fundacji;
+- https://podatki.gov.pl/poradniki-i-informatory/stowarzyszenie — informacja Ministerstwa Finansów o CIT stowarzyszeń.
+
+Każdy rekord źródła musi przechowywać datę pobrania, datę obowiązywania, status aktu, jednostkę redakcyjną, poprzednie i następne brzmienie oraz informację, czy zmiana została już uwzględniona w regułach. Przed wygenerowaniem dokumentu lub kwalifikacją świadczenia system ma ustalić stan prawny na datę zdarzenia, a nie tylko na dzień sporządzenia dokumentu.
+
+**Zasada końcowa:** moduł ma pomagać legalnie dokumentować rzeczywiste zwroty kosztów, świadczenia wolontariackie, darowizny, dotacje, rekompensaty ustawowe i dochody korzystające ze zwolnień. Nie może projektować pozornych umów, fikcyjnych kosztów, sztucznych darowizn ani zmieniać wynagrodzenia w „zwrot kosztów” w celu uniknięcia podatku lub składek.
