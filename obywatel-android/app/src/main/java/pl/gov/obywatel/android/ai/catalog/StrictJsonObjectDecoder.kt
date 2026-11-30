@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets
  * Decodes bounded UTF-8 JSON objects without accepting duplicate member names.
  *
  * Duplicate names are compared after JSON escape decoding, so "key" and
- * "\\u006bey" are treated as the same member. The exact original bytes remain
+ * "\u006bey" are treated as the same member. The exact original bytes remain
  * the signed material; this helper only establishes one unambiguous parse.
  */
 internal object StrictJsonObjectDecoder {
