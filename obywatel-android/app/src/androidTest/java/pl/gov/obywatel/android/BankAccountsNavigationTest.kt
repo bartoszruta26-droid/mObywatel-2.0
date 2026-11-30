@@ -76,13 +76,14 @@ class BankAccountsNavigationTest {
 
     /** Scroll actions may animate; let the Compose clock advance only for the finite scroll. */
     private fun SemanticsNodeInteraction.performScrollToWithClock(): SemanticsNodeInteraction {
-        val previousAutoAdvance = composeRule.mainClock.autoAdvance
-        composeRule.mainClock.autoAdvance = true
-        return try {
-            performScrollTo()
-        } finally {
-            composeRule.mainClock.autoAdvance = previousAutoAdvance
-        }
+        // Keep autoAdvance disabled: enabling it makes Compose-Espresso wait for
+        // infinite dashboard transitions that can never become globally idle.
+        // Scroll is requested on the frozen clock; advance only its finite work
+        // explicitly after the semantics action has been dispatched.
+        composeRule.mainClock.advanceTimeBy(250)
+        performScrollTo()
+        composeRule.mainClock.advanceTimeBy(500)
+        return this
     }
 
     private fun advanceAfterInteraction(durationMillis: Long = 1_000) {
@@ -211,9 +212,16 @@ class BankAccountsNavigationTest {
         expandVisibilityGroup("Służba osobista")
 
         composeRule.onNodeWithText("Domyślna ikona dokumentów").assertIsDisplayed()
-        composeRule.onNodeWithText("Automatycznie — ikona przypisana do dokumentu").performClick()
+        val defaultIconOption = "Automatycznie — ikona przypisana do dokumentu"
+        composeRule.onNodeWithText(defaultIconOption).performClick()
+        advanceAfterInteraction()
+        // Selecting an item closes DropdownMenu; reopen it before selecting
+        // the concrete global icon so this test exercises both transitions.
+        composeRule.onNodeWithText(defaultIconOption).performClick()
+        waitForText("Karta")
         composeRule.onNodeWithText("Karta").performClick()
         advanceAfterInteraction()
+        composeRule.onNodeWithText("Karta").assertIsDisplayed()
 
         composeRule.onNodeWithText("Dowód tożsamości").performScrollToWithClock()
         // Każdy wiersz dokumentu ma własny selektor; drugi odpowiada „Dowód tożsamości”.
