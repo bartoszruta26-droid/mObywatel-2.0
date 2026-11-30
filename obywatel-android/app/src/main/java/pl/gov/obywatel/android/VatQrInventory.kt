@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -130,6 +133,34 @@ internal object VatQrInventory {
         return file
     }
 
+    fun exportQrPdf(context: Context, items: List<VatQrItem>): File {
+        require(items.isNotEmpty()) { "Brak pozycji do wydrukowania." }
+        val file = File(context.cacheDir, "vat-qr-labels.pdf")
+        val document = PdfDocument()
+        try {
+            items.forEachIndexed { index, item ->
+                val pageInfo = PdfDocument.PageInfo.Builder(595, 842, index + 1).create()
+                val page = document.startPage(pageInfo)
+                val canvas = page.canvas
+                val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 22f; color = Color.BLACK; isFakeBoldText = true }
+                val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 14f; color = Color.BLACK }
+                canvas.drawText("Etykieta identyfikacyjna przedmiotu", 40f, 60f, title)
+                canvas.drawBitmap(createQrBitmap(item, 512), null, RectF(100f, 100f, 495f, 495f), null)
+                canvas.drawText("Przedmiot: ${item.description.take(65)}", 40f, 540f, body)
+                canvas.drawText("Przesyłka: ${item.consignmentId}", 40f, 570f, body)
+                canvas.drawText("Faktura: ${item.invoiceNumber}", 40f, 600f, body)
+                canvas.drawText("Ilość: ${item.quantity}", 40f, 630f, body)
+                canvas.drawText("Odbiorca: ${item.finalRecipient.take(65)}", 40f, 660f, body)
+                canvas.drawText("Token QR jest identyfikatorem ewidencyjnym, nie dokumentem celnym.", 40f, 720f, body)
+                document.finishPage(page)
+            }
+            file.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+        return file
+    }
+
     fun exportRegisterCsv(context: Context, items: List<VatQrItem>): File =
         File(context.cacheDir, "vat-qr-export.csv").apply { writeText(exportCsv(items), Charsets.UTF_8) }
 
@@ -167,7 +198,7 @@ internal object VatQrInventory {
     fun receiptReport(items: List<VatQrItem>, expectedRecipient: String): String {
         require(expectedRecipient.isNotBlank())
         val rows = items.map { item ->
-            val received = item.confirmations.any { it.actorRole == VatQrActorRole.RECIPIENT && it.actorName == expectedRecipient }
+            val received = item.confirmations.any { it.actorName == expectedRecipient }
             JSONObject().put("itemId", item.itemId).put("description", item.description)
                 .put("quantity", item.quantity).put("receivedByExpectedRecipient", received)
                 .put("confirmations", JSONArray().also { a -> item.confirmations.forEach { a.put(confirmationJson(it)) } })
@@ -315,7 +346,7 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
         androidx.compose.material3.Text("Potwierdzenie odbioru przez skan", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
         androidx.compose.material3.OutlinedTextField(actorId, { actorId = it }, label = { androidx.compose.material3.Text("Identyfikator osoby / konta") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(actorName, { actorName = it }, label = { androidx.compose.material3.Text("Imię i nazwisko / nazwa wystawcy") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
-        androidx.compose.material3.Text("Rola: ${actorRole.name}")
+        androidx.compose.material3.Text("Deklarowana rola (niezweryfikowana): ${actorRole.name}")
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
             androidx.compose.material3.TextButton(onClick = {
                 val roles = VatQrActorRole.entries
@@ -374,6 +405,10 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
                 runCatching { VatQrInventory.shareExport(context, VatQrInventory.exportQrPng(context, item), "image/png") }
                     .onFailure { status = "Eksport PNG: ${it.message}" }
             }, modifier = androidx.compose.ui.Modifier.fillMaxWidth()) { androidx.compose.material3.Text("Eksportuj kod QR PNG") }
+            androidx.compose.material3.OutlinedButton(onClick = {
+                runCatching { VatQrInventory.shareExport(context, VatQrInventory.exportQrPdf(context, listOf(item)), "application/pdf") }
+                    .onFailure { status = "Eksport PDF: ${it.message}" }
+            }, modifier = androidx.compose.ui.Modifier.fillMaxWidth()) { androidx.compose.material3.Text("Eksportuj etykietę PDF") }
         }
         androidx.compose.material3.Text("Zarejestrowane przedmioty: ${items.size}")
         items.forEach { item ->
