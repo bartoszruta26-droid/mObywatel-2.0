@@ -35,11 +35,11 @@ class TtsVoiceProfilePolicyTest {
                 channelCount = 1,
                 languageTag = "pl-PL",
                 quality = sampleQuality,
-                sha256 = null
+                sha256 = "a".repeat(64)
             )
         ),
         adaptationMode = TtsVoiceAdaptationMode.ZERO_SHOT_REFERENCE,
-        encryptedEmbeddingReference = null,
+        encryptedAdaptationArtifactReference = null,
         modelId = "model-not-yet-selected",
         createdAtEpochMs = now - 1_000,
         updatedAtEpochMs = now
