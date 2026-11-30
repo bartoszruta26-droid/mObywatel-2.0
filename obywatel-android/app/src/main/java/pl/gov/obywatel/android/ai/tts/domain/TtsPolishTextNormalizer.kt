@@ -109,7 +109,7 @@ object TtsPolishTextNormalizer {
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
     )
     private val shortCountNouns = setOf("dni", "lat", "rok", "lata", "raz", "razy")
-    private val yearSuffixForms = setOf("roku", "rokiem", "r")
+    private val yearSuffixForms = setOf("roku", "rokiem", "r", "r.")
     // Explicit count-noun forms. Only nominative/accusative count phrases and
     // matching genitive-plural constructions are expanded; oblique cases stay numeric.
     private val feminineSingularCountNouns = setOf(
