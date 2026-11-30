@@ -62,7 +62,10 @@ class AiModelCatalogTest {
     fun rejectsNonIntegerOrOutOfRangeManifestRevision() {
         val fractional = JSONObject(manifest(modelJson())).put("revision", 1.5).toString()
         val stringValue = JSONObject(manifest(modelJson())).put("revision", "7").toString()
-        val overflow = JSONObject(manifest(modelJson())).put("revision", "9223372036854775808").toString()
+        val overflow = manifest(modelJson()).replace(
+            "\"models\"",
+            "\"revision\":9223372036854775808,\"models\""
+        )
         val zero = JSONObject(manifest(modelJson())).put("revision", 0).toString()
 
         assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(fractional) }
