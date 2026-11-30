@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: EUPL-1.2
+
 # Pochodzenie manifestu modelu — implementacja etapu
 
 ## Zakres
