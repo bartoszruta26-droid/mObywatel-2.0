@@ -344,7 +344,7 @@ object TtsPolishTextNormalizer {
             ) ?: return@forEach
             val labelText = labelMatch.value.trim()
             if (abbreviatedTimeLabelPattern.matches(labelText)) {
-                val spokenLabel = if (locative) "o godzinie" else "godzina"
+                val spokenLabel = applySourceCasing(labelText, if (locative) "o godzinie" else "godzina")
                 replacements += Replacement(
                     start = labelMatch.range.first,
                     end = match.range.last + 1,
