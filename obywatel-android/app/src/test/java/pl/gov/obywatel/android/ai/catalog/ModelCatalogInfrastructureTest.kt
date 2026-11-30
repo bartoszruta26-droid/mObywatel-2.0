@@ -205,8 +205,23 @@ class ModelCatalogInfrastructureTest {
         }
     }
 
+    private class TestManifestFreshnessAnchor(
+        initial: ModelManifestCheckpoint
+    ) : ModelManifestFreshnessAnchor {
+        private var checkpoint = initial
+        @Synchronized override fun readCheckpoint(): ModelManifestCheckpoint = checkpoint
+        @Synchronized fun publish(next: ModelManifestCheckpoint) {
+            require(next.revision >= checkpoint.revision) { "Checkpoint manifestu nie może się cofać." }
+            require(next.revision != checkpoint.revision || next.manifestSha256 == checkpoint.manifestSha256) {
+                "Ta sama rewizja nie może wskazywać różnych manifestów."
+            }
+            checkpoint = next
+        }
+    }
+
     private data class VerifiedCatalogFixture(
         val catalog: VerifiedAiModelCatalog,
+        val freshnessAnchor: TestManifestFreshnessAnchor,
         val trustStore: ModelManifestTrustStore,
         val rootKey: KeyPair,
         val modelKey: KeyPair,
@@ -240,7 +255,7 @@ class ModelCatalogInfrastructureTest {
             .toString()
             .toByteArray(Charsets.UTF_8)
 
-    private fun manifestBytes(model: AiModelDescriptor): ByteArray {
+    private fun manifestBytes(model: AiModelDescriptor, revision: Long = 1L): ByteArray {
         val descriptor = JSONObject()
             .put("id", model.id)
             .put("version", model.version)
@@ -258,6 +273,7 @@ class ModelCatalogInfrastructureTest {
             .put("capabilities", JSONArray(model.capabilities.sorted()))
         return JSONObject()
             .put("schemaVersion", AiModelManifestParser.CURRENT_SCHEMA_VERSION)
+            .put("revision", revision)
             .put("models", JSONArray().put(descriptor))
             .toString()
             .toByteArray(Charsets.UTF_8)
@@ -278,14 +294,18 @@ class ModelCatalogInfrastructureTest {
         trustStore.installSignedBundle(trustBundleBytes, sign(trustBundleBytes, rootKey.private))
         val manifestBytes = manifestBytes(model)
         val manifestSignature = sign(manifestBytes, modelKey.private)
+        val freshnessAnchor = TestManifestFreshnessAnchor(
+            ModelManifestCheckpoint(1L, sha256(manifestBytes))
+        )
         val catalog = VerifiedAiModelCatalog.verify(
             manifestBytes,
             manifestSignature,
             "catalog-key",
-            trustStore
+            trustStore,
+            freshnessAnchor
         )
         return VerifiedCatalogFixture(
-            catalog, trustStore, rootKey, modelKey, manifestBytes, trustBundleBytes
+            catalog, freshnessAnchor, trustStore, rootKey, modelKey, manifestBytes, trustBundleBytes
         )
     }
 
@@ -458,6 +478,66 @@ class ModelCatalogInfrastructureTest {
         ).list().single()
         assertEquals(installed.artifactPath, persisted.artifactPath)
         assertFalse("Revoked catalog must not activate an installed artifact", persisted.active)
+    }
+
+
+    @Test
+    fun verifiedCatalogRejectsReplayAfterFreshnessCheckpointAdvances() {
+        val model = descriptorFor("freshness replay".toByteArray())
+        val fixture = createVerifiedCatalog(model, "freshness-replay")
+        fixture.catalog.assertCurrent()
+        fixture.freshnessAnchor.publish(ModelManifestCheckpoint(2L, "a".repeat(64)))
+        assertThrows(ModelManifestException::class.java) { fixture.catalog.assertCurrent() }
+        assertThrows(ModelManifestException::class.java) { fixture.catalog.withCurrentProof { "must not commit" } }
+    }
+
+    @Test
+    fun verifiedCatalogRejectsSameRevisionWithDifferentManifestDigest() {
+        val model = descriptorFor("same revision equivocation".toByteArray())
+        val rootKey = keyPair()
+        val modelKey = keyPair()
+        val trustStore = ModelManifestTrustStore(
+            File(temporaryFolder.root, "trust-same-revision/trust.json"),
+            rootKey.public,
+            TestTrustVersionAnchor()
+        )
+        val bundle = trustBundle(1L, modelKey)
+        trustStore.installSignedBundle(bundle, sign(bundle, rootKey.private))
+        val bytes = manifestBytes(model, revision = 7L)
+        val signature = sign(bytes, modelKey.private)
+        val anchor = TestManifestFreshnessAnchor(ModelManifestCheckpoint(7L, "0".repeat(64)))
+        assertThrows(ModelManifestException::class.java) {
+            VerifiedAiModelCatalog.verify(bytes, signature, "catalog-key", trustStore, anchor)
+        }
+    }
+
+    @Test
+    fun verifiedCatalogRejectsManifestWithoutMonotonicRevision() {
+        val model = descriptorFor("missing revision".toByteArray())
+        val rootKey = keyPair()
+        val modelKey = keyPair()
+        val trustStore = ModelManifestTrustStore(
+            File(temporaryFolder.root, "trust-missing-revision/trust.json"),
+            rootKey.public,
+            TestTrustVersionAnchor()
+        )
+        val bundle = trustBundle(1L, modelKey)
+        trustStore.installSignedBundle(bundle, sign(bundle, rootKey.private))
+        val bytes = JSONObject()
+            .put("schemaVersion", AiModelManifestParser.CURRENT_SCHEMA_VERSION)
+            .put("models", JSONArray().put(JSONObject()
+                .put("id", model.id).put("version", model.version).put("task", model.task.name)
+                .put("displayName", model.displayName).put("languages", JSONArray(model.languages.toList()))
+                .put("runtimeId", model.runtimeId).put("artifactFormat", model.artifactFormat)
+                .put("artifactSizeBytes", model.artifactSizeBytes).put("sha256", model.sha256)
+                .put("minimumRamBytes", JSONObject.NULL).put("requiredAbis", JSONArray())
+                .put("licenseId", model.licenseId).put("sourceUri", model.sourceUri)
+                .put("capabilities", JSONArray())))
+            .toString().toByteArray(Charsets.UTF_8)
+        val anchor = TestManifestFreshnessAnchor(ModelManifestCheckpoint(1L, sha256(bytes)))
+        assertThrows(ModelManifestException::class.java) {
+            VerifiedAiModelCatalog.verify(bytes, sign(bytes, modelKey.private), "catalog-key", trustStore, anchor)
+        }
     }
 
     @Test
