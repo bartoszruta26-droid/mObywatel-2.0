@@ -30,7 +30,7 @@ class StrictJsonObjectDecoderTest {
 
     @Test
     fun rejectsMemberNamesThatBecomeEqualAfterUnicodeEscapeDecoding() {
-        val bytes = """{"keyId":"first","\\u006beyId":"second"}"""
+        val bytes = """{"keyId":"first","\u006beyId":"second"}"""
             .toByteArray(StandardCharsets.UTF_8)
 
         assertThrows(ModelManifestException::class.java) {
