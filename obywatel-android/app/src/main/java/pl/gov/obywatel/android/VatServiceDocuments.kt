@@ -100,9 +100,37 @@ internal val vatServiceDocumentTypes = listOf(
             "Obowiązek przekazania dokumentu importowego i potwierdzenia dostawy / Obligation to provide import and delivery evidence",
             "Termin przekazania dokumentów / Deadline for providing evidence",
             "Postępowanie w razie braku wywozu, zwrotu lub braku dowodów / Procedure if export fails, goods are returned or evidence is missing",
+            "Czy strony ustanawiają odrębną zwrotną kaucję zabezpieczającą dokumenty eksportowe — tak/nie / Separate refundable security deposit for export evidence — yes/no",
+            "Kwota kaucji, waluta i sposób obliczenia (np. równowartość kwoty VAT) / Deposit amount, currency and calculation method (e.g. equivalent to VAT amount)",
+            "Wyraźne potwierdzenie, że kaucja nie jest częścią ceny ani zaliczką i nie podlega automatycznemu zaliczeniu na cenę / Express confirmation that deposit is not part of price or advance and is not automatically credited to price",
+            "Warunki, lista dowodów i termin zwrotu kaucji / Deposit release conditions, evidence list and refund deadline",
+            "Przypadki zatrzymania lub potrącenia, tryb rozliczenia części bezspornej / Grounds for retention or set-off and settlement of undisputed amount",
+            "Dowód wpłaty i odrębna ewidencja kaucji / Deposit payment evidence and separate ledger"
             "Prawo właściwe, język umowy i rozstrzyganie sporów / Governing law, contract language and dispute resolution",
             "Data, podpisy i załączniki / Date, signatures and annexes"
         ),
         "Projekt uzgodnienia handlowego. Nie tworzy prawa do stawki 0% i nie wiąże organu podatkowego. Strony powinny uzgodnić odpowiedzialność za transport, zgłoszenie celne i termin przekazania autentycznych dowodów."
+
+    ),
+    OfficialDocType(
+        "vat_export_security_deposit",
+        "Umowa kaucji zabezpieczającej dowody eksportu / Export evidence security deposit agreement",
+        listOf(
+            "Sprzedawca, nabywca i dane rejestrowe / Seller, buyer and registration details",
+            "Numer umowy, zamówienia i faktury / Agreement, order and invoice references",
+            "Towary, cena netto, waluta i kraj przeznaczenia poza UE / Goods, net price, currency and destination outside the EU",
+            "Kwota kaucji i metoda kalkulacji, w tym równowartość VAT — jeśli tak uzgodniono / Deposit amount and calculation, including VAT-equivalent amount if agreed",
+            "Oświadczenie, że kaucja jest zwrotna, odrębna od ceny i nie jest zaliczką / Statement that deposit is refundable, separate from price and not an advance",
+            "Dowód wpłaty, data i rachunek/pozycja ewidencyjna / Payment evidence, date and separate ledger reference",
+            "Lista dowodów wymaganych do zwolnienia kaucji / Evidence required to release the deposit",
+            "Termin dostarczenia dowodów i termin zwrotu po ich akceptacji / Evidence submission deadline and refund deadline after acceptance",
+            "Osoba weryfikująca, kryteria akceptacji i obowiązek wskazania braków / Reviewer, acceptance criteria and duty to identify deficiencies",
+            "Częściowy wywóz lub odbiór, uszkodzenie, utrata, zwrot i rozbieżności / Partial export or receipt, damage, loss, return and discrepancies",
+            "Podstawa, limit i procedura zatrzymania lub potrącenia kaucji / Grounds, limit and procedure for retaining or setting off the deposit",
+            "Data i dowód zwrotu, kwota zwrócona i ewentualnie zatrzymana / Refund date and evidence, refunded amount and any retained amount",
+            "Potwierdzenie, że kaucja nie zastępuje wymogów celnych ani warunków stawki 0% / Confirmation that deposit does not replace customs requirements or zero-rate conditions",
+            "Prawo właściwe, język, podpisy i załączniki / Governing law, language, signatures and annexes"
+        ),
+        "Wzór umowy cywilnej. Kaucja musi być rzeczywiście zwrotna, gwarancyjna i niezaliczana na cenę. Jeżeli w istocie jest częścią ceny lub zaliczką, jej nazwa nie wyłącza skutków VAT. Warunki zwrotu, zatrzymania i potrącenia wymagają indywidualnego uzgodnienia."
     )
 )
