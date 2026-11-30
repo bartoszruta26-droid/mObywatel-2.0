@@ -42,13 +42,17 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun leavesUnknownUnitsAndUnattachedUnitsUnchanged() {
-        val source = "5 xyz, xyz, mg, 5 mg/dl"
+        val source = "5 xyz, xyz, mg, 5 mg/dl-extra, 5 mmol/mol"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
     @Test fun doesNotExpandUnitsInsideAlphanumericTokens() {
-        val source = "5 mg2, 5 mg_foo, 5 mgfoo, 5 mg/dl"
+        val source = "5 mg2, 5 mg_foo, 5 mgfoo"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(
+            "5 miligram na decylitr",
+            TtsPolishTextNormalizer.normalize("5 mg/dl").text
+        )
     }
 
     @Test fun expandsOnlyWhitelistedCompoundClinicalUnits() {
