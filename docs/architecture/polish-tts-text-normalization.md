@@ -107,7 +107,7 @@ Nowy etap rozszerza odczyt tylko dla pięciu jawnych zapisów klinicznych: mg/dl
 
 Przykłady: 1 mg/dl → 1 miligram na decylitr, 2 mg/dl → 2 miligramy na decylitr, 5 mg/kg → 5 miligramów na kilogram, 1,5 mg/kg/dobę → 1,5 miligramu na kilogram masy ciała na dobę, 2 ml/h → 2 mililitry na godzinę, 5 mmol/l → 5 milimoli na litr.
 
-Reguła odrzuca częściowe dopasowanie dłuższych zapisów (np. mg/kg/min), nie rozwija jednostek w proporcjach i zakresach dawek oraz zachowuje nieznane jednostki złożone. To normalizacja wymowy skrótu, a nie interpretacja dawki, przeliczenie jednostek ani walidacja kliniczna. Każde rozszerzenie allowlisty wymaga osobnego testu i przeglądu terminologicznego.
+Reguła odrzuca częściowe dopasowanie dłuższych zapisów (np. mg/kg/min), nie rozwija jednostek w proporcjach i zakresach dawek (w tym zakresów tekstowych „od 5 mg/kg do 10 mg/kg”) oraz zachowuje nieznane jednostki złożone. To normalizacja wymowy skrótu, a nie interpretacja dawki, przeliczenie jednostek ani walidacja kliniczna. Każde rozszerzenie allowlisty wymaga osobnego testu i przeglądu terminologicznego.
 
 ## Integracja i mapowanie
 
