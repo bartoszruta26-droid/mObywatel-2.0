@@ -390,8 +390,11 @@ class ModelCatalogInfrastructureTest {
             languages.add("en")
         }
 
+        @Suppress("UNCHECKED_CAST")
         val listed = fixture.catalog.list() as MutableList<AiModelDescriptor>
-        listed.clear()
+        assertThrows(UnsupportedOperationException::class.java) {
+            listed.clear()
+        }
         assertNotNull(fixture.catalog.find(model.id, model.version))
     }
 
