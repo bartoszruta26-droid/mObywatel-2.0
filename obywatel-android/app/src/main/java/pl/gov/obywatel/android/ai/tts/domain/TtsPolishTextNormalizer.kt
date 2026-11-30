@@ -170,6 +170,9 @@ object TtsPolishTextNormalizer {
     private val labelledTimeLocativePrefixContextPattern = Regex(
         """(?iu)(?:\bo\s+(?:godzinie|godz\.?)|\bgodzinie)\s*[:.]?\s*$"""
     )
+    private val abbreviatedTimeLabelPattern = Regex(
+        """(?iu)^(?:o\s+)?godz\.?$"""
+    )
     private val timeSuffixContextPattern = Regex(
         """(?iu)^\s*(?:godz\.?(?=\s|[.,;:]|$)|rano\b|wieczorem\b|w\s+nocy\b|nad\s+ranem\b|przed\s+południem\b|po\s+południu\b|w\s+południe\b)"""
     )
@@ -332,18 +335,30 @@ object TtsPolishTextNormalizer {
         }
         numericLabeledTimePattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)
-            val locative = labelledTimeLocativePrefixContextPattern.containsMatchIn(prefix)
-            val nominative = labelledTimeNominativePrefixContextPattern.containsMatchIn(prefix)
-            if (!locative && !nominative) return@forEach
-            val spoken = spellLabeledTime(
+            val locativeMatch = labelledTimeLocativePrefixContextPattern.find(prefix)
+            val nominativeMatch = labelledTimeNominativePrefixContextPattern.find(prefix)
+            val labelMatch = locativeMatch ?: nominativeMatch ?: return@forEach
+            val locative = locativeMatch != null
+            val spokenTime = spellLabeledTime(
                 match.groupValues[1], match.groupValues[2], locative
             ) ?: return@forEach
-            replacements += Replacement(
-                start = match.range.first,
-                end = match.range.last + 1,
-                tokenStart = match.range.first,
-                spoken = spoken
-            )
+            val labelText = labelMatch.value.trim()
+            if (abbreviatedTimeLabelPattern.matches(labelText)) {
+                val spokenLabel = if (locative) "o godzinie" else "godzina"
+                replacements += Replacement(
+                    start = labelMatch.range.first,
+                    end = match.range.last + 1,
+                    tokenStart = labelMatch.range.first,
+                    spoken = spokenLabel + " " + spokenTime
+                )
+            } else {
+                replacements += Replacement(
+                    start = match.range.first,
+                    end = match.range.last + 1,
+                    tokenStart = match.range.first,
+                    spoken = spokenTime
+                )
+            }
         }
         numericLabeledDatePattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)
