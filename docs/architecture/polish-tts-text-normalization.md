@@ -109,17 +109,33 @@ Przykłady: 1 mg/dl → 1 miligram na decylitr, 2 mg/dl → 2 miligramy na decyl
 
 Reguła odrzuca częściowe dopasowanie dłuższych zapisów (np. mg/kg/min), nie rozwija jednostek w proporcjach i zakresach dawek (w tym zakresów tekstowych „od 5 mg/kg do 10 mg/kg”) oraz zachowuje nieznane jednostki złożone. To normalizacja wymowy skrótu, a nie interpretacja dawki, przeliczenie jednostek ani walidacja kliniczna. Każde rozszerzenie allowlisty wymaga osobnego testu i przeglądu terminologicznego.
 
+### Ograniczony odczyt wybranych jednostek laboratoryjnych — etap TTS-01O
+
+Etap TTS-01O dodaje kolejną zamkniętą listę jednostek spotykanych w wynikach laboratoryjnych. Obsługiwane zapisy:
+
+| Zapis | Odczyt |
+|---|---|
+| µmol/l, μmol/l, umol/l | mikromol na litr |
+| ng/ml | nanogram na mililitr |
+| mEq/l | miliekwiwalent na litr |
+| IU/ml | jednostka międzynarodowa na mililitr |
+| U/l | jednostka na litr |
+
+Wielkość liter i opcjonalne odstępy wokół ukośnika są tolerowane, ale cały token musi odpowiadać jednej z jawnych reguł. Odmiana licznika korzysta z osobnych form: 1 µmol/l → 1 mikromol na litr, 2 µmol/l → 2 mikromole na litr, 5 µmol/l → 5 mikromoli na litr, 1,5 ng/ml → 1,5 nanogramu na mililitr, 2 mEq/l → 2 miliekwiwalenty na litr, 5 IU/ml → 5 jednostek międzynarodowych na mililitr i 1 U/l → 1 jednostka na litr.
+
+U/l i IU/ml są odrębnymi symbolami i nie są wzajemnie zamieniane. Reguła nie przelicza jednostek, nie interpretuje wyniku, nie ocenia norm laboratoryjnych ani nie weryfikuje dawkowania. Nieznane warianty, np. µmol/mol, ng/mg, mEq/kg, IU/l/min i U/ml, pozostają w całości bez zmian. Zakresy i proporcje pozostają chronione; nie wolno rozwijać samego prefiksu jednostki. Mapowanie rozwiniętej nazwy wskazuje cały źródłowy token UTF-16, a liczba i odstępy zachowują mapowanie jeden do jednego. Każdy kolejny symbol wymaga osobnego testu i przeglądu terminologicznego.
+
 ## Integracja i mapowanie
 
 Rozwinięcie jednostki mapuje się do zakresu tokenu jednostki; liczba i odstępy zachowują mapowania jeden do jednego. Synchronizacja podświetlania może wskazać jednostkę źródłową bez obejmowania liczby.
 
 ## Testy
 
-Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4, odmianę żeńską i nijaką, ograniczoną odmianę rodzaju męskiego osobowego, mianownik męskoosobowy dla dokładnych wartości 2–4 i jawnego słownika, biernik rodzaju żeńskiego dla wartości 1 wyłącznie w jawnych formach, kliniczne nazwy ról żeńskich, niezgodne formy i przypadki zależne pozostawiane cyframi, jawne etykiety daty i czasu, daty z nazwami miesięcy i lata, godziny nieoznaczone, jawnie oznaczone godziny cyfrowe i godziny z sekundami, wartości dziesiętne, proporcje, zakresy dawek zapisane łącznikiem i słownie (od–do, między–a), pięć jawnie wspieranych jednostek złożonych, jednostki kliniczne, mapowanie źródłowe oraz regresję UTF-16.
+Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4, odmianę żeńską i nijaką, ograniczoną odmianę rodzaju męskiego osobowego, mianownik męskoosobowy dla dokładnych wartości 2–4 i jawnego słownika, biernik rodzaju żeńskiego dla wartości 1 wyłącznie w jawnych formach, kliniczne nazwy ról żeńskich, niezgodne formy i przypadki zależne pozostawiane cyframi, jawne etykiety daty i czasu, daty z nazwami miesięcy i lata, godziny nieoznaczone, jawnie oznaczone godziny cyfrowe i godziny z sekundami, wartości dziesiętne, proporcje, zakresy dawek zapisane łącznikiem i słownie (od–do, między–a), pięć jednostek złożonych TTS-01N oraz pięć rodzin jednostek laboratoryjnych TTS-01O, jednostki kliniczne, mapowanie źródłowe oraz regresję UTF-16.
 
 ## Ograniczenia
 
-Nie rozwijamy jeszcze dat bez jawnej etykiety, godzin bez jawnej etykiety, godzin z sekundami, ułamków ani zakresów dawek. Jednostki złożone są obsługiwane wyłącznie w jawnej allowliście TTS-01N; nieznane warianty pozostają bez zmian. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Nieoznaczone daty i godziny, zapisy dziesiętne i proporcje pozostają bez zmian; wyjątki obejmują wyłącznie jawnie oznaczone daty i godziny opisane powyżej. Odmiana żeńska i nijaka działa tylko dla jawnie wpisanych form i zgodnych klas liczebnika; mianownik męskoosobowy jest ograniczony do dokładnych wartości 2–4 i jawnego słownika; przypadki zależne poza jawnie obsługiwanym biernikiem rodzaju żeńskiego dla wartości 1, niejednoznaczne formy biernika oraz liczebniki porządkowe poza listą pozostają cyframi lub wymagają osobnej reguły. Jednostki złożone są rozwijane wyłącznie dla jawnej allowlisty TTS-01N (mg/dl, mg/kg, mg/kg/dobę, ml/h, mmol/l); nieznane i dłuższe warianty (np. mg/kg/min) pozostają w całości niezmienione. Proporcje i zakresy dawek nadal są zachowywane bez rozwijania, aby uniknąć częściowego, mylącego odczytu. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
+Nie rozwijamy jeszcze dat bez jawnej etykiety, godzin bez jawnej etykiety, godzin z sekundami, ułamków ani zakresów dawek. Jednostki złożone są obsługiwane wyłącznie w jawnej allowliście TTS-01N; nieznane warianty pozostają bez zmian. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Nieoznaczone daty i godziny, zapisy dziesiętne i proporcje pozostają bez zmian; wyjątki obejmują wyłącznie jawnie oznaczone daty i godziny opisane powyżej. Odmiana żeńska i nijaka działa tylko dla jawnie wpisanych form i zgodnych klas liczebnika; mianownik męskoosobowy jest ograniczony do dokładnych wartości 2–4 i jawnego słownika; przypadki zależne poza jawnie obsługiwanym biernikiem rodzaju żeńskiego dla wartości 1, niejednoznaczne formy biernika oraz liczebniki porządkowe poza listą pozostają cyframi lub wymagają osobnej reguły. Jednostki złożone są rozwijane wyłącznie dla jawnych allowlist TTS-01N (mg/dl, mg/kg, mg/kg/dobę, ml/h, mmol/l) i TTS-01O (µmol/l, μmol/l, umol/l, ng/ml, mEq/l, IU/ml, U/l); nieznane i dłuższe warianty pozostają w całości niezmienione. Proporcje i zakresy dawek nadal są zachowywane bez rozwijania, aby uniknąć częściowego, mylącego odczytu. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
 
 
 ## Planowanie prozodii — etap TTS-01H
