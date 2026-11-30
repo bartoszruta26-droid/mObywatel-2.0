@@ -92,7 +92,7 @@ object TtsPolishTextNormalizer {
     )
     // Exact whitelist only: unknown or longer slash-based units are left intact.
     private val numericCompoundUnitPattern = Regex(
-        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mg\\s*/\\s*kg\\s*/\\s*dobę|mg\\s*/\\s*kg|mg\\s*/\\s*dl|ml\\s*/\\s*h|mmol\\s*/\\s*l)(?![\\p{L}\\p{N}_/\\-])"
+        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mg\\s*/\\s*kg\\s*/\\s*dobę|mg\\s*/\\s*kg|mg\\s*/\\s*dl|ml\\s*/\\s*h|mmol\\s*/\\s*l|(?:µmol|μmol|umol)\\s*/\\s*l|ng\\s*/\\s*ml|meq\\s*/\\s*l|iu\\s*/\\s*ml|u\\s*/\\s*l)(?![\\p{L}\\p{N}_/\\-])"
     )
     private val standaloneIntegerPattern = Regex(
         "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
@@ -105,7 +105,7 @@ object TtsPolishTextNormalizer {
         """(?iu)^\s+(?:do|a)\s+\d{1,5}(?:[,.]\d+)?(?![\p{L}\p{N}])"""
     )
     private val textualRangeContinuationContextPattern = Regex(
-        """(?iu)\b(?:od\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+do|między\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+a)\s*$"""
+        """(?iu)\b(?:od\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+do|między\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+a)\s*$"""
     )
     private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[\p{L}\p{N}µμ]+""")
     private val monthNameForms = setOf(
@@ -346,6 +346,39 @@ object TtsPolishTextNormalizer {
         "mmol/l" to CompoundUnitForms(
             UnitForms("milimol", "milimole", "milimoli", "milimola"),
             "na litr"
+        ),
+        "µmol/l" to CompoundUnitForms(
+            UnitForms("mikromol", "mikromole", "mikromoli", "mikromola"),
+            "na litr"
+        ),
+        "μmol/l" to CompoundUnitForms(
+            UnitForms("mikromol", "mikromole", "mikromoli", "mikromola"),
+            "na litr"
+        ),
+        "umol/l" to CompoundUnitForms(
+            UnitForms("mikromol", "mikromole", "mikromoli", "mikromola"),
+            "na litr"
+        ),
+        "ng/ml" to CompoundUnitForms(
+            UnitForms("nanogram", "nanogramy", "nanogramów", "nanogramu"),
+            "na mililitr"
+        ),
+        "meq/l" to CompoundUnitForms(
+            UnitForms("miliekwiwalent", "miliekwiwalenty", "miliekwiwalentów", "miliekwiwalentu"),
+            "na litr"
+        ),
+        "iu/ml" to CompoundUnitForms(
+            UnitForms(
+                "jednostka międzynarodowa",
+                "jednostki międzynarodowe",
+                "jednostek międzynarodowych",
+                "jednostki międzynarodowej"
+            ),
+            "na mililitr"
+        ),
+        "u/l" to CompoundUnitForms(
+            UnitForms("jednostka", "jednostki", "jednostek", "jednostki"),
+            "na litr"
         )
     )
 
@@ -565,6 +598,9 @@ object TtsPolishTextNormalizer {
 
         val multiCharacterUnitPrefixes = unitForms.keys.filter { it.length > 1 }
         if (multiCharacterUnitPrefixes.any(normalized::startsWith)) return true
+        // Protect numbers before unknown slash units that share a whitelisted numerator.
+        val compoundUnitPrefixes = compoundUnitForms.keys.map { it.substringBefore('/') }
+        if (compoundUnitPrefixes.any(normalized::startsWith)) return true
 
         return normalized.length <= 3 &&
             normalized.all(Char::isLetter) &&
