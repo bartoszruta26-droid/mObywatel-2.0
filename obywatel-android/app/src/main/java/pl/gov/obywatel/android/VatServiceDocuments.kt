@@ -208,5 +208,23 @@ internal val vatServiceDocumentTypes = listOf(
             "Suma wartości towarów, ilości i VAT objętego wnioskiem / Totals of goods value, quantity and VAT claimed"
         ),
         "Załącznik roboczy do wniosku z § 7c. Każda pozycja musi być powiązana z fakturą, pełną zapłatą, dowodem wywozu i dokumentacją przeznaczenia towarów. Nie wpisywać danych szacunkowych jako rzeczywistych."
+    ),
+    OfficialDocType(
+        "vat_export_third_party_access_limits",
+        "Protokół braku dostępu do danych osób trzecich / Third-party information access limitations",
+        listOf(
+            "Osoba lub podmiot posiadający informację / Person or entity holding the information",
+            "Rodzaj informacji, której sprzedawca nie może uzyskać / Type of information unavailable to the seller",
+            "Czy osoba trzecia jest stroną umowy ze sprzedawcą? / Is the third party a contracting party of the seller?",
+            "Czy istnieje przepis lub umowa nakładająca obowiązek odpowiedzi? / Is there a statutory or contractual duty to respond?",
+            "Czy sprzedawca ma prawną podstawę żądania danych i ich przetwarzania? / Does the seller have a legal basis to request and process the data?",
+            "Czy istnieje publiczny rejestr lub kanał weryfikacji dostępny sprzedawcy? / Is a public register or verification channel available?",
+            "Próby kontaktu, daty, kanały i odpowiedzi — jeśli podejmowane / Contact attempts, dates, channels and replies, if made",
+            "Powód braku informacji: brak obowiązku odpowiedzi / ochrona danych / tajemnica / brak kanału / odmowa / Reason: no duty to respond / data protection / secrecy / no channel / refusal",
+            "Czy sprzedawca posiada dokumenty wymagane przez art. 41 ust. 6–6c? / Does the seller hold evidence required by VAT Act Article 41(6)–(6c)?",
+            "Czy brak danych tylko uniemożliwia dalsze potwierdzenie, czy podważa autentyczność lub powiązanie dowodu z dostawą? / Does missing information only prevent further verification or undermine authenticity/link to the supply?",
+            "Ryzyko podatkowe, umowne zabezpieczenia i dalsze działania / Tax risk, contractual safeguards and next steps"
+        ),
+        "Brak odpowiedzi osoby trzeciej, która nie ma obowiązku odpowiadać, nie jest sam przez się dowodem winy sprzedawcy. Nie zastępuje to jednak ustawowych dowodów eksportu. Protokół rozdziela brak możliwości pozyskania dodatkowych danych od braku dokumentów wymaganych do stawki 0%."
     )
 )
