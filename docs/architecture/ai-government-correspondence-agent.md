@@ -437,3 +437,181 @@ Moduł ten otrzymuje wysoki priorytet w kolejce po bazowych zabezpieczeniach i m
 
 
 **Poza zakresem:** automatyczne podpisywanie za użytkownika, obchodzenie uwierzytelnienia, automatyczne składanie niezweryfikowanych oświadczeń, masowa wysyłka, podszywanie się pod organ lub inną osobę oraz deklarowanie prawnego skutku doręczenia bez potwierdzenia właściwego kanału.
+
+
+## 13. Moduł dokumentów i świadczeń osób pełniących funkcje publiczne, samorządowe i organizacyjne
+
+Moduł ma obsługiwać dokumentację, wnioski, rozliczenia i należności związane z pełnieniem funkcji w różnych porządkach prawnych. Nie wolno stosować jednego wzorca „uposażenia” do wszystkich stanowisk. Dla każdej funkcji agent ustala właściwy reżim, organ, podstawę, źródło finansowania, sposób ustalenia kwoty i wymagane dokumenty.
+
+### 13.1. Katalog funkcji i odrębne ścieżki
+
+Katalog ma obejmować co najmniej:
+
+1. **Sołtys, rada sołecka i funkcje w sołectwie** — odróżniać sołtysa, członka rady sołeckiej i radnego gminy. Rejestrować właściwą uchwałę, statut sołectwa, zasady diet i zwrotów, zakres czynności, okres pełnienia funkcji oraz organ i budżet, z którego pochodzi wypłata. Nie zakładać, że każda funkcja w sołectwie jest wynagradzana.
+2. **Radny gminy** — w tym radny reprezentujący wieś, miasto lub inną jednostkę pomocniczą. Obsługiwać dokumenty dotyczące mandatu, ślubowania, oświadczeń, diet, zwrotu kosztów podróży, udziału w komisjach i sesjach, potrąceń, rezygnacji/wygaśnięcia mandatu oraz rocznych i okresowych rozliczeń. Weryfikować właściwe przepisy, uchwały rady i limity obowiązujące w danym okresie.
+3. **Radny miasta** — osobna konfiguracja jednostki i organu, przy zachowaniu wspólnego modelu danych z radnym gminy. Uwzględniać uchwały rady miasta, komisje, sesje, zasady diet i dokumentowanie podróży.
+4. **Radny powiatu** — dokumentacja mandatu, oświadczeń, diet, komisji, sesji, podróży, potrąceń i rozliczeń według właściwych przepisów oraz uchwał rady powiatu.
+5. **Radny sejmiku województwa** — analogiczna obsługa dokumentów i rozliczeń, ale z odrębnym rejestrem uchwał sejmiku, organu wypłacającego, podstaw i limitów.
+6. **Poseł** — odrębny zestaw dokumentów i rozliczeń parlamentarnych, obejmujący mandat, ślubowanie, oświadczenia majątkowe i inne wymagane oświadczenia, uposażenie, dietę parlamentarną, świadczenia i zwroty kosztów, prowadzenie biura poselskiego, wynagrodzenia pracowników biura, umowy, faktury, limity, sprawozdawczość i dokumenty wymagane przez właściwe organy Kancelarii Sejmu lub Senatu, zależnie od rodzaju mandatu. Agent ma rozróżniać uposażenie, dietę, środki na biuro, wynagrodzenie pracownika i zwrot wydatku; środki przeznaczone na biuro nie są automatycznie prywatnym dochodem posła.
+7. **Prezydent, głowa państwa lub inny organ wykonawczy mikronacji** — dokumentacja wewnętrzna obejmująca akt powołania/wyboru, konstytucję lub statut, zakres kompetencji, budżet, uchwały, zasady wynagradzania, delegacje, wydatki reprezentacyjne i sprawozdania. Jeżeli podmiot deklaruje występowanie na forum ONZ, agent ma osobno weryfikować konkretną formę relacji z ONZ: członkostwo państwa, status obserwatora, udział w wydarzeniu, akredytację delegacji, zaproszenie, status organizacji pozarządowej lub inny udokumentowany tytuł. Samo używanie nazwy „mikronacja”, posiadanie własnego aktu wewnętrznego lub obecność na wydarzeniu nie może być automatycznie utożsamione z uznaniem państwowości, członkostwem w ONZ ani prawem do oficjalnego reprezentowania ONZ.
+8. **Przedstawiciel, dyrektor, członek zarządu lub inna osoba działająca w organizacji pozarządowej występującej na forum ONZ** — dokumentacja rejestracyjna i statutowa organizacji, skład organów, zasady reprezentacji, uchwały, pełnomocnictwa, akredytacje, status konsultacyjny ECOSOC, status przy Departamencie Komunikacji Globalnej ONZ (DGC), rejestracje wydarzeń, przepustki i zaproszenia, sprawozdania oraz zasady finansowania delegacji. Rozróżniać status organizacji przy ONZ, akredytację konkretnej osoby i udział w pojedynczym wydarzeniu. Żaden z tych statusów nie jest domniemany na podstawie samej deklaracji organizacji.
+
+Dla wszystkich funkcji system musi dopuszczać konfigurację innych państw, samorządów i organizacji międzynarodowych. Nazwa stanowiska jest etykietą; o prawach i obowiązkach decydują właściwe dokumenty oraz zweryfikowane przepisy.
+
+### 13.2. Katalog dokumentów i spraw
+
+Dla każdej funkcji moduł ma prowadzić osobny, wersjonowany katalog dokumentów, w tym — zależnie od właściwego reżimu:
+
+- akt wyboru, powołania, mianowania, nominacji lub odwołania;
+- zaświadczenie o wyborze, dokument mandatu, protokół i ślubowanie;
+- statut, konstytucję, regulamin organu i zakres obowiązków;
+- uchwały o dietach, wynagrodzeniach, uposażeniu, zwrotach i budżetach;
+- wnioski o ustalenie lub wypłatę świadczeń oraz o zmianę ich wysokości;
+- listy obecności, potwierdzenia udziału w sesjach, komisjach i spotkaniach;
+- polecenia wyjazdu, rozliczenia podróży, bilety, faktury, rachunki i dowody zapłaty;
+- oświadczenia majątkowe, oświadczenia o konfliktach interesów i inne wymagane oświadczenia;
+- umowy z pracownikami i wykonawcami, zakresy czynności, listy płac i rozliczenia podatkowo-składkowe;
+- dokumenty biura: najem, media, łączność, sprzęt, licencje, materiały, księgowość i obsługa prawna;
+- dokumenty dotacji, grantów, darowizn, subkont i rachunków celowych;
+- sprawozdania okresowe, roczne, grantowe i końcowe;
+- potwierdzenia złożenia, nadania, odbioru, wypłaty i rozliczenia.
+
+Każdy typ dokumentu ma metadane: funkcję, osobę/podmiot, organ wystawiający, podstawę, okres obowiązywania, datę, wersję formularza, termin, wymagane załączniki, źródło oficjalne, status weryfikacji i retencję. Agent nie może tworzyć fikcyjnych uchwał, mandatów, akredytacji, zaświadczeń, podpisów ani potwierdzeń.
+
+### 13.3. Rejestr uposażeń, diet i świadczeń
+
+Wspólny model danych ma rozróżniać co najmniej:
+
+- uposażenie lub wynagrodzenie za pełnienie funkcji;
+- dietę z tytułu wykonywania mandatu lub udziału w czynnościach;
+- zwrot kosztów podróży i innych wydatków;
+- środki na prowadzenie biura lub obsługę funkcji;
+- wynagrodzenia pracowników biura i wykonawców;
+- świadczenia rzeczowe, ryczałty i inne należności, jeśli dopuszcza je właściwy reżim;
+- potrącenia, zmniejszenia, zawieszenia, korekty i zwroty nienależnych kwot.
+
+Każde świadczenie musi mieć osobne pola: typ, podstawa prawna/uchwała/umowa, właściwy organ, beneficjent, płatnik, okres, kwota brutto/netto (jeżeli dotyczy), sposób wyliczenia, limit, źródło środków, warunki utraty lub zmniejszenia, wymagane oświadczenia, status zatwierdzenia, data wypłaty i dokument potwierdzający.
+
+Diety nie wolno utożsamiać automatycznie z wynagrodzeniem ani z refundacją konkretnego rachunku. Jeżeli dany reżim przewiduje dietę jako ryczałt, zwrot kosztów według dokumentów lub świadczenie o innej konstrukcji, system ma zachować tę kwalifikację i jej podstawę. W razie niejasności agent ma wstrzymać kwalifikację i wskazać brakujące źródło.
+
+### 13.4. Powiązanie z ewidencją darowizn, rachunków celowych i dokumentów finansowych
+
+Moduł świadczeń należy zintegrować z rejestrem finansowym aplikacji jako wspólną warstwę ewidencji i kontroli. Integracja ma zapewnić możliwość śledzenia przepływu od źródła środków do wydatku i dokumentu rozliczeniowego, ale nie może zastępować ksiąg rachunkowych ani zmieniać kwalifikacji księgowej bez zatwierdzenia przez uprawnioną osobę.
+
+Rejestr ma obejmować:
+
+1. **Darowizny i wpłaty** — identyfikator transakcji, data, kwota, waluta, kanał, darczyńca jeśli dane są legalnie i zasadnie gromadzone, dokument potwierdzający, cel wskazany przez darczyńcę, warunki darowizny, ograniczenia wykorzystania, zgoda na ujawnienie danych i status rozliczenia.
+2. **Diety i uposażenia** — naliczenia, podstawy, okresy, zatwierdzenia, potrącenia, wypłaty, korekty i potwierdzenia przelewów.
+3. **Zwroty kosztów** — wniosek, osoba ponosząca wydatek, dowód źródłowy, cel, związek z funkcją/projektem, metoda przypisania, akceptacja i potwierdzenie zwrotu.
+4. **Rachunki celowe i subkonta** — identyfikator rachunku lub wyodrębnionej ewidencji, dysponent, cel, źródło, saldo, wpływy, wydatki, ograniczenia, okres rozliczenia i dokumenty potwierdzające. Nie sugerować, że wewnętrzna nazwa „rachunek celowy” tworzy prawnie wyodrębniony fundusz lub rachunek bankowy, jeżeli nie potwierdza tego dokumentacja.
+5. **Dokumenty finansowe** — faktury, rachunki, paragony, noty, umowy, potwierdzenia przelewów, wyciągi bankowe, raporty kasowe, listy płac, rozliczenia delegacji, decyzje, uchwały i sprawozdania.
+6. **Źródła finansowania** — środki własne, darowizny celowe, dotacje, granty, środki publiczne, środki UE, finansowanie międzynarodowe i inne źródła z odrębnymi regułami kwalifikowalności.
+
+Każdy dokument finansowy ma być powiązany z jedną lub wieloma pozycjami ewidencji przez stabilny identyfikator. System ma obsługiwać relacje jeden-do-wielu i wiele-do-jednego, korekty i częściowe rozliczenia, bez kopiowania tej samej kwoty jako kilku niezależnych kosztów.
+
+### 13.5. Import i uzgadnianie dokumentów
+
+Docelowe źródła danych:
+- pliki PDF, skany i zdjęcia dokumentów po OCR;
+- DOCX, XLSX i CSV;
+- wyciągi bankowe i eksporty transakcji w formatach udostępnianych przez bank;
+- potwierdzenia przelewów i płatności;
+- dokumenty księgowe i kadrowo-płacowe;
+- dane wprowadzane ręcznie i zatwierdzane przez użytkownika.
+
+Przepływ importu:
+1. zachować oryginalny plik, sumę kontrolną, czas importu i źródło;
+2. wydobyć proponowane dane i oznaczyć je jako niezweryfikowane;
+3. rozpoznać kwoty, waluty, daty, kontrahentów, numery dokumentów i pozycje;
+4. wykryć duplikaty na podstawie kilku cech (numer, wystawca, data, kwota, waluta, suma kontrolna), nie tylko nazwy pliku;
+5. dopasować transakcje bankowe do dokumentów i pozycji ewidencji, pokazując stopień zgodności i rozbieżności;
+6. pozwolić na częściowe przypisanie dokumentu do kilku celów z jawną metodą alokacji;
+7. skierować niejednoznaczne lub niekompletne pozycje do ręcznego przeglądu;
+8. dopiero po zatwierdzeniu zapisać pozycję w rejestrze operacyjnym.
+
+OCR i LLM mogą proponować klasyfikację, lecz nie mogą samodzielnie zatwierdzać kosztu, przychodu, darowizny, wypłaty, zobowiązania ani dekretacji księgowej.
+
+### 13.6. Kontrole finansowe i raporty
+
+Wspólna warstwa ma zapewniać:
+- kontrolę zgodności wydatku z celem darowizny, dotacji, grantu lub rachunku celowego;
+- kontrolę limitów i budżetów dla biura, zarządu, delegacji, diet i wynagrodzeń;
+- wykrywanie podwójnego finansowania, duplikatów dokumentów i ponownego rozliczenia tego samego wydatku;
+- porównanie kwot wnioskowanych, zatwierdzonych, naliczonych, wypłaconych i rozliczonych;
+- uzgadnianie wpływów i wypływów z wyciągiem bankowym;
+- rozliczanie zaliczek i sald nierozliczonych;
+- zestawienia według osoby, funkcji, organu, projektu, źródła finansowania, rachunku celowego i okresu;
+- raporty dla organów organizacji, grantodawców, dysponentów środków i instytucji publicznych, z zakresem danych dostosowanym do uprawnionego odbiorcy;
+- eksport danych do księgowości w uzgodnionym formacie, z zachowaniem identyfikatorów i śladu audytowego.
+
+Nie wolno prezentować ewidencji pomocniczej jako zatwierdzonych ksiąg rachunkowych ani raportu ustawowego. Klasyfikację podatkową, rachunkową i budżetową należy zatwierdzać zgodnie z właściwymi kompetencjami.
+
+### 13.7. Uprawnienia, konflikty interesów i kontrola wypłat
+
+System ma rozdzielać role: wnioskodawca, beneficjent, osoba opisująca dokument, osoba weryfikująca, organ zatwierdzający, płatnik i osoba rozliczająca. Jedna osoba nie może automatycznie zatwierdzać własnego wynagrodzenia lub własnego zwrotu kosztów, jeżeli właściwe przepisy, statut, umowa lub polityka kontroli wymagają niezależnej decyzji.
+
+Dla każdego świadczenia i wydatku wymagane są osobne stany:
+- przygotowany;
+- niekompletny;
+- zweryfikowany dokumentacyjnie;
+- oczekujący na decyzję właściwego organu;
+- zatwierdzony;
+- zlecony do wypłaty;
+- wypłacony;
+- rozliczony;
+- skorygowany;
+- odrzucony lub zwrócony.
+
+Złożenie wniosku nie oznacza przyznania świadczenia. Zatwierdzenie budżetu nie oznacza zatwierdzenia konkretnej wypłaty. Zatwierdzenie wypłaty nie oznacza, że przelew został wykonany. Agent nie może wykonywać przelewów ani dyspozycji bankowych w ramach tego modułu bez odrębnej, jawnej integracji i osobnej zgody na konkretną transakcję.
+
+### 13.8. Widoki aplikacji
+
+Dodać wspólny obszar „Funkcje, uposażenia i rozliczenia” z widokami:
+- „Moje funkcje i mandaty”;
+- „Dokumenty funkcji i organów”;
+- „Uposażenia i wynagrodzenia”;
+- „Diety i ryczałty”;
+- „Zwroty kosztów i delegacje”;
+- „Biuro i pracownicy”;
+- „Darowizny i wpłaty”;
+- „Rachunki celowe i źródła finansowania”;
+- „Dokumenty finansowe”;
+- „Uzgadnianie transakcji”;
+- „Budżety i limity”;
+- „Wnioski, uchwały i akceptacje”;
+- „Sprawozdania i audyt”.
+
+Każdy widok ma respektować uprawnienia i nie ujawniać danych osobowych, majątkowych ani bankowych osobom nieuprawnionym.
+
+### 13.9. Priorytet wdrożenia i testy
+
+Kolejność:
+1. wspólne typy domenowe funkcji, świadczeń, diet, kosztów i źródeł finansowania;
+2. rejestr dokumentów i pochodzenia każdej wartości;
+3. ewidencja darowizn, rachunków celowych i dokumentów finansowych;
+4. import OCR/CSV/PDF oraz wykrywanie duplikatów;
+5. dopasowywanie wpływów i wypływów do dokumentów;
+6. katalog odrębnych ścieżek funkcji samorządowych, parlamentarnych i organizacyjnych;
+7. generator wniosków o diety, uposażenia i zwroty kosztów;
+8. niezależna akceptacja i raportowanie;
+9. dopiero po walidacji reżimu prawnego — adaptery urzędowe i integracje z instytucjami.
+
+Obowiązkowe testy:
+- odróżnienie sołtysa, członka rady sołeckiej i radnego gminy;
+- radny gminy, miasta, powiatu i sejmiku — różne organy, uchwały i limity;
+- dieta radnego a zwrot kosztów podróży;
+- uposażenie posła a dieta parlamentarna i środki na biuro;
+- faktura biura poselskiego a prywatny wydatek posła;
+- wynagrodzenie pracownika biura a zwrot wydatku;
+- funkcja w mikronacji bez dowodu uznania/akredytacji;
+- status NGO przy ONZ a akredytacja osoby i udział w wydarzeniu;
+- darowizna celowa wydana niezgodnie z celem;
+- jedna faktura przypisana do dwóch źródeł bez prawidłowego podziału;
+- duplikat dokumentu z inną nazwą pliku;
+- wyciąg bankowy bez dokumentu źródłowego;
+- koszt mieszany prywatno-organizacyjny bez metody alokacji;
+- wniosek o własne wynagrodzenie zatwierdzany przez beneficjenta;
+- kwota wnioskowana mylona z zatwierdzoną lub wypłaconą;
+- OCR błędnie odczytujący kwotę, datę, numer rachunku lub walutę.
+
+Kryterium odbioru: każda funkcja, świadczenie, darowizna, transakcja i dokument ma jawne źródło, status weryfikacji, podstawę i historię zmian; żaden wynik OCR/LLM nie staje się zatwierdzonym zapisem finansowym bez przeglądu i właściwej akceptacji.
