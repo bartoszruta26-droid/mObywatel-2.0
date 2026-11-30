@@ -327,6 +327,7 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
         androidx.compose.material3.OutlinedTextField(description, { description = it }, label = { androidx.compose.material3.Text("Opis przedmiotu") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(quantity, { quantity = it }, label = { androidx.compose.material3.Text("Ilość") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(destination, { destination = it }, label = { androidx.compose.material3.Text("Deklarowane miejsce przeznaczenia") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.Text("Możesz wpisać państwo, placówkę, Państwo Kościelne, Stolicę Apostolską, Państwo Aria albo religijnie deklarowane miejsce przeznaczenia. Aplikacja zachowuje treść deklaracji wystawcy.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
         androidx.compose.material3.OutlinedTextField(recipient, { recipient = it }, label = { androidx.compose.material3.Text("Odbiorca końcowy") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.Button(
             onClick = {
