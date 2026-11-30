@@ -125,6 +125,49 @@ class AssistantToolRegistryTest {
     }
 
     @Test
+    fun sensitiveMedicalReadRequiresExplicitConfirmation() = runBlocking {
+        val declinedTool = FakeTool(
+            descriptor(
+                id = "medical.read",
+                risk = AssistantToolRisk.READ_SENSITIVE,
+                permission = "medical.read",
+                requiresSelectedDocument = true
+            ),
+            referencedDocuments = setOf("patient-record-1")
+        )
+        val declinedGateway = RecordingConfirmationGateway(approved = false)
+        val declinedRegistry = AssistantToolRegistry(listOf(declinedTool), declinedGateway)
+        val medicalPolicy = policy(
+            allowed = setOf("medical.read"),
+            permissions = setOf("medical.read"),
+            selected = setOf("patient-record-1")
+        )
+
+        assertEquals(
+            AssistantToolDispatchResult.ConfirmationDeclined,
+            declinedRegistry.dispatch(proposal("medical.read"), medicalPolicy)
+        )
+        assertEquals(1, declinedGateway.calls)
+        assertEquals(0, declinedTool.executionCount)
+        assertEquals(AssistantToolRisk.READ_SENSITIVE, declinedGateway.lastPrompt?.risk)
+
+        val approvedTool = FakeTool(
+            descriptor(
+                id = "medical.read",
+                risk = AssistantToolRisk.READ_SENSITIVE,
+                permission = "medical.read",
+                requiresSelectedDocument = true
+            ),
+            referencedDocuments = setOf("patient-record-1")
+        )
+        val approvedGateway = RecordingConfirmationGateway(approved = true)
+        val approvedRegistry = AssistantToolRegistry(listOf(approvedTool), approvedGateway)
+        assertTrue(approvedRegistry.dispatch(proposal("medical.read"), medicalPolicy) is AssistantToolDispatchResult.Executed)
+        assertEquals(1, approvedGateway.calls)
+        assertEquals(1, approvedTool.executionCount)
+    }
+
+    @Test
     fun selectedDocumentIsRequiredForPrivateReadTools() = runBlocking {
         val tool = FakeTool(descriptor(), referencedDocuments = emptySet())
         val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
