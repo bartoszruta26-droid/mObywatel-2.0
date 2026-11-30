@@ -163,6 +163,35 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
+    fun rejectsManifestSignatureLargerThanTheActiveRsaKeyAllows() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "oversized-manifest-signature.json"), root.public)
+        val keyBundle = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
+        store.installSignedBundle(keyBundle, sign(keyBundle, root))
+
+        assertThrows(ModelManifestException::class.java) {
+            store.verifyManifest(manifestBytes(), "A".repeat(4_096), "catalog-a")
+        }
+        assertEquals(1L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsManifestSignatureWithWrongRsaByteLength() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "short-manifest-signature.json"), root.public)
+        val keyBundle = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
+        store.installSignedBundle(keyBundle, sign(keyBundle, root))
+        val shortSignature = Base64.getEncoder().encodeToString(ByteArray(128))
+
+        assertThrows(ModelManifestException::class.java) {
+            store.verifyManifest(manifestBytes(), shortSignature, "catalog-a")
+        }
+        assertEquals(1L, store.currentVersion())
+    }
+
+    @Test
     fun rejectsRsaKeysBelow2048Bits() {
         val root = keyPair()
         val weakPair = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }.generateKeyPair()
