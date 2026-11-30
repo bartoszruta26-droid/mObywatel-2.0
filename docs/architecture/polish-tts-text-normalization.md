@@ -40,9 +40,11 @@ Reguła działa wyłącznie dla wartości 1 i 2 oraz rzeczowników z listy. Nie 
 
 ## Ograniczona odmiana rodzaju męskiego osobowego
 
-Etap TTS-01H dodaje osobny słownik rodzaju męskiego osobowego dla wybranych nazw osób używanych w dokumentacji klinicznej i opiekuńczej. Wspierane są formy mianownika liczby pojedynczej oraz dopełniacza liczby mnogiej. Przykłady: „1 pacjent” → „jeden pacjent”, „2 pacjentów” → „dwóch pacjentów”, „5 lekarzy” → „pięciu lekarzy”, „22 terapeutów” → „dwudziestu dwóch terapeutów”, „102 ratowników” → „stu dwóch ratowników”, „2002 fizjoterapeutów” → „dwa tysiące dwóch fizjoterapeutów”.
+Etap TTS-01I dodaje osobny słownik rodzaju męskiego osobowego dla wybranych nazw osób używanych w dokumentacji klinicznej i opiekuńczej. Wspierane są formy mianownika liczby pojedynczej oraz dopełniacza liczby mnogiej. Przykłady: „1 pacjent” → „jeden pacjent”, „2 pacjentów” → „dwóch pacjentów”, „5 lekarzy” → „pięciu lekarzy”, „22 terapeutów” → „dwudziestu dwóch terapeutów”, „102 ratowników” → „stu dwóch ratowników”, „2002 fizjoterapeutów” → „dwa tysiące dwóch fizjoterapeutów”.
 
 Formy mianownika liczby mnogiej (np. „pacjenci”, „terapeuci”), przypadki zależne i formy niejednoznaczne pozostają cyframi. Reguła nie próbuje zastępować „2 pacjenci” formą „dwaj pacjenci” ani zgadywać odmiany na podstawie samego zakończenia słowa. Słownik jest zamknięty i wymaga testu dla każdej nowej formy.
+
+## Ograniczona odmiana liczebników złożonych
 
 Etap TTS-01G rozszerza odmianę żeńską na jawnie rozpoznane formy mianownika/biernika liczby mnogiej. Jeżeli liczebnik kończy się cyfrą 2, a jego dwie ostatnie cyfry nie tworzą 12, końcowy składnik „dwa” jest zastępowany formą „dwie”. Przykłady: „22 godziny” → „dwadzieścia dwie godziny”, „102 tabletki” → „sto dwie tabletki”, „122 kapsułki” → „sto dwadzieścia dwie kapsułki”. Dla rodzaju nijakiego zachowywana jest forma „dwa”, np. „22 badania” → „dwadzieścia dwa badania”.
 
