@@ -132,5 +132,40 @@ internal val vatServiceDocumentTypes = listOf(
             "Prawo właściwe, język, podpisy i załączniki / Governing law, language, signatures and annexes"
         ),
         "Wzór umowy cywilnej. Kaucja musi być rzeczywiście zwrotna, gwarancyjna i niezaliczana na cenę. Jeżeli w istocie jest częścią ceny lub zaliczką, jej nazwa nie wyłącza skutków VAT. Warunki zwrotu, zatrzymania i potrącenia wymagają indywidualnego uzgodnienia."
+    ),
+    OfficialDocType(
+        "vat_export_seller_due_diligence",
+        "Protokół weryfikacji dowodów eksportu przez sprzedawcę / Seller's export evidence due diligence record",
+        listOf(
+            "Dokument, wystawca, państwo, organ, numer i data / Document, issuer, country, authority, reference and date",
+            "Sposób otrzymania dokumentu i lokalizacja oryginalnego pliku / How the document was received and original file location",
+            "Powiązanie z fakturą, towarem, ilością, masą i przesyłką / Link to invoice, goods, quantity, weight and shipment",
+            "Sprawdzenie danych stron, numerów referencyjnych i zgodności pozycji / Check of parties, references and line-item consistency",
+            "Dostępny kanał weryfikacji źródła i wynik sprawdzenia / Available source-verification channel and result",
+            "Sprawdzenie podpisu, kodu QR, domeny, sumy kontrolnej lub metadanych — jeśli dostępne / Signature, QR, domain, checksum or metadata checks, if available",
+            "Kontakt z wystawcą lub nabywcą: data, kanał, pytanie i odpowiedź / Contact with issuer or buyer: date, channel, question and response",
+            "Ograniczenia techniczne, brak dostępu do systemu lub brak publicznego rejestru / Technical limitations, unavailable system access or absence of a public register",
+            "Sygnały ostrzegawcze, rozbieżności i sposób ich wyjaśnienia / Red flags, discrepancies and how they were addressed",
+            "Wynik: spójny w zakresie możliwym do sprawdzenia / wymaga wyjaśnień / istotne rozbieżności / brak możliwości dalszej weryfikacji / Result: consistent within available checks / clarification required / material discrepancies / no further verification possible",
+            "Uzasadnienie, osoba weryfikująca, data i załączniki / Rationale, reviewer, date and attachments"
+        ),
+        "Protokół dokumentuje racjonalne czynności i obiektywne granice weryfikacji sprzedawcy. Nie jest urzędowym potwierdzeniem autentyczności ani wiążącą oceną podatkową. Brak dostępu sprzedawcy do wewnętrznego systemu celnego nie oznacza sam przez się winy; sprzedawca powinien opisać dostępne kontrole i konkretne sygnały ostrzegawcze."
+    ),
+    OfficialDocType(
+        "vat_export_mngo_status_record",
+        "Karta statusu fundacji prowadzącej działalność międzynarodową (M-NGO) / International NGO status record",
+        listOf(
+            "Nazwa fundacji, numer KRS, NIP i REGON / Foundation name, KRS, tax and statistical identifiers",
+            "Aktualny odpis KRS i data pobrania / Current KRS extract and retrieval date",
+            "Statut, wersja, data uchwalenia i wpisu do KRS / Articles of association, version, adoption and registration dates",
+            "Postanowienie sądu rejestrowego dotyczące wpisu lub zmiany statutu / Registry court order on registration or statute amendment",
+            "Postanowienia statutu dotyczące działalności międzynarodowej / Articles governing international activities",
+            "Państwa, partnerzy, placówki i projekty międzynarodowe / Countries, partners, facilities and international projects",
+            "Dowody rzeczywiście prowadzonej działalności poza Polską / Evidence of actual activities outside Poland",
+            "Status OPP: tak/nie, podstawa i dokument KRS / Public-benefit status: yes/no, legal basis and KRS record",
+            "Odrębne decyzje, akty uznania lub interpretacje organów — jeśli istnieją / Separate recognition acts, decisions or tax rulings, if any",
+            "Stanowisko organizacji w sprawie określenia M-NGO i data jego przyjęcia / Organization's position on the M-NGO designation and adoption date"
+        ),
+        "Karta dokumentuje stanowisko, że polska fundacja wpisana do KRS, której statut i rzeczywista działalność obejmują wymiar międzynarodowy, jest polską NGO prowadzącą działalność międzynarodową (M-NGO). Nie wymaga podawania numeru nieustalonego formularza rejestracji M-NGO. Karta nie zastępuje odrębnych przesłanek szczególnego zwrotu podatku z § 6c rozporządzenia MF ani indywidualnej oceny VAT."
     )
 )
