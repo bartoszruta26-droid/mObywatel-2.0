@@ -89,6 +89,19 @@ object TtsPolishTextNormalizer {
     private val standaloneIntegerPattern = Regex(
         "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
     )
+    private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
+    private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")
+    private val rangeAfterNumberPattern = Regex("""(?iu)^\s*[-–—]\s*\d""")
+    private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[\p{L}\p{N}µμ]+""")
+    private val monthNameForms = setOf(
+        "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
+        "lipca", "sierpnia", "września", "października", "listopada", "grudnia",
+        "styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec",
+        "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"
+    )
+    private val monthBeforeYearPattern = Regex(
+        """(?iu)\b(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia|styczeń|luty|marzec|kwiecień|maj|czerwiec|lipiec|sierpień|wrzesień|październik|listopad|grudzień)[,\s]+$"""
+    )
     private val numberFollowedByTokenPattern = Regex(
         """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
     )
@@ -96,26 +109,30 @@ object TtsPolishTextNormalizer {
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
     )
     private val shortCountNouns = setOf("dni", "lat", "rok", "lata", "raz", "razy")
+    private val yearSuffixForms = setOf("roku", "rokiem", "r", "r.")
     // Explicit count-noun forms. Only nominative/accusative count phrases and
     // matching genitive-plural constructions are expanded; oblique cases stay numeric.
     private val feminineSingularCountNouns = setOf(
         "osoba", "kobieta", "godzina", "minuta", "sekunda", "tabletka",
         "kapsułka", "dawka", "kropla", "łyżka", "szklanka", "strona",
-        "grupa", "jednostka"
+        "grupa", "jednostka", "pacjentka", "lekarka", "pielęgniarka",
+        "położna", "diagnostka", "terapeutka", "fizjoterapeutka"
     )
     private val femininePluralCountNouns = setOf(
         "osoby", "kobiety", "godziny", "minuty", "sekundy", "tabletki",
         "kapsułki", "dawki", "krople", "łyżki", "szklanki", "strony",
-        "grupy", "jednostki"
+        "grupy", "jednostki", "pacjentki", "lekarki", "pielęgniarki",
+        "położne", "diagnostki", "terapeutki", "fizjoterapeutki"
     )
     private val feminineGenitivePluralCountNouns = setOf(
         "osób", "kobiet", "godzin", "minut", "sekund", "tabletek",
         "kapsułek", "dawek", "kropel", "łyżek", "szklanek", "stron",
-        "grup", "jednostek"
+        "grup", "jednostek", "pacjentek", "lekarek", "pielęgniarek",
+        "położnych", "diagnostek", "terapeutek", "fizjoterapeutek"
     )
     private val neuterSingularCountNouns = setOf(
         "badanie", "miejsce", "okno", "zalecenie", "ćwiczenie", "zdarzenie",
-        "rozpoznanie", "świadczenie", "pytanie", "zadanie", "urządzenie"
+        "rozpoznanie", "świadczenie", "pytanie", "zadanie", "urządzenie", "dziecko"
     )
     private val neuterPluralCountNouns = setOf(
         "badania", "miejsca", "okna", "zalecenia", "ćwiczenia", "zdarzenia",
@@ -125,9 +142,42 @@ object TtsPolishTextNormalizer {
         "badań", "miejsc", "okien", "zaleceń", "ćwiczeń", "zdarzeń",
         "rozpoznań", "świadczeń", "pytań", "zadań", "urządzeń"
     )
+    private val masculinePersonalSingularCountNouns = setOf(
+        "pacjent", "lekarz", "terapeuta", "fizjoterapeuta", "ratownik",
+        "pielęgniarz", "uczestnik", "pracownik", "opiekun", "chirurg",
+        "diagnosta", "farmaceuta", "specjalista", "konsultant", "student",
+        "wolontariusz", "asystent", "rehabilitant"
+    )
+    private val masculinePersonalGenitivePluralCountNouns = setOf(
+        "pacjentów", "lekarzy", "terapeutów", "fizjoterapeutów", "ratowników",
+        "pielęgniarzy", "uczestników", "pracowników", "opiekunów", "chirurgów",
+        "diagnostów", "farmaceutów", "specjalistów", "konsultantów", "studentów",
+        "wolontariuszy", "asystentów", "rehabilitantów"
+    )
+    private val masculinePersonalNominativePluralForms = setOf(
+        "pacjenci", "terapeuci", "fizjoterapeuci", "ratownicy", "uczestnicy",
+        "pracownicy", "chirurdzy", "diagności", "farmaceuci", "specjaliści",
+        "konsultanci", "studenci", "asystenci", "rehabilitanci"
+    )
+    private val masculinePersonalIrregularUnsupportedForms = setOf(
+        "terapeucie", "fizjoterapeucie", "farmaceucie", "diagnoście", "specjaliście"
+    )
+    private val masculinePersonalStemPrefixes = setOf(
+        "pacjent", "lekarz", "terapeut", "fizjoterapeut", "ratownik",
+        "pielęgniarz", "uczestnik", "pracownik", "opiekun", "chirurg",
+        "diagnost", "farmaceut", "specjalist", "konsultant", "student",
+        "wolontariusz", "asystent", "rehabilitant"
+    )
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
+        "pacjentce", "pacjentką", "pacjentkom", "pacjentkami", "pacjentkach",
+        "lekarce", "lekarką", "lekarkom", "lekarkami", "lekarkach",
+        "pielęgniarce", "pielęgniarką", "pielęgniarkom", "pielęgniarkami", "pielęgniarkach",
+        "położnej", "położną", "położnym", "położnymi",
+        "diagnostce", "diagnostką", "diagnostkom", "diagnostkami", "diagnostkach",
+        "terapeutce", "terapeutką", "terapeutkom", "terapeutkami", "terapeutkach",
+        "fizjoterapeutce", "fizjoterapeutką", "fizjoterapeutkom", "fizjoterapeutkami", "fizjoterapeutkach",
         "godzinie", "godzinom", "godzinami", "godzinach",
         "minucie", "minutom", "minutami", "minutach",
         "sekundzie", "sekundom", "sekundami", "sekundach",
@@ -150,12 +200,14 @@ object TtsPolishTextNormalizer {
         "świadczeniu", "świadczeniom", "świadczeniami", "świadczeniach",
         "pytaniu", "pytaniom", "pytaniami", "pytaniach",
         "zadaniu", "zadaniom", "zadaniami", "zadaniach",
-        "urządzeniu", "urządzeniom", "urządzeniami", "urządzeniach"
+        "urządzeniu", "urządzeniom", "urządzeniami", "urządzeniach",
+        "dzieci"
     )
     private val countNounForms = feminineSingularCountNouns +
         femininePluralCountNouns + feminineGenitivePluralCountNouns +
         neuterSingularCountNouns + neuterPluralCountNouns +
-        neuterGenitivePluralCountNouns + unsupportedCaseCountNouns
+        neuterGenitivePluralCountNouns + masculinePersonalSingularCountNouns +
+        masculinePersonalGenitivePluralCountNouns + unsupportedCaseCountNouns
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -188,6 +240,13 @@ object TtsPolishTextNormalizer {
                 match.range.first, applySourceCasing(original, rule.spoken))
         }
         numericUnitPattern.findAll(source).forEach { match ->
+            val prefix = source.substring(0, match.range.first)
+            val suffix = source.substring(match.range.last + 1)
+            if (ratioUnitContextPattern.containsMatchIn(prefix) ||
+                rangeUnitContextPattern.containsMatchIn(prefix) ||
+                compoundUnitSuffixPattern.containsMatchIn(suffix)
+            ) return@forEach
+
             val number = match.groupValues[1]
             val unit = match.groupValues[3]
             val unitRange = match.groups[3]!!.range
@@ -275,12 +334,18 @@ object TtsPolishTextNormalizer {
         if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) return true
         if (addressContextPattern.containsMatchIn(source.substring(0, start))) return true
 
+        val prefix = source.substring(0, start)
+        if (monthBeforeYearPattern.containsMatchIn(prefix)) return true
         val suffix = source.substring(match.range.last + 1)
+        if (rangeUnitContextPattern.containsMatchIn(prefix) ||
+            rangeAfterNumberPattern.containsMatchIn(suffix)
+        ) return true
         val token = numberFollowedByTokenPattern.find(suffix)?.groupValues?.getOrNull(1)
             ?: return false
         val normalized = token.lowercase(Locale.ROOT)
         val numericValue = match.groupValues[1].toIntOrNull() ?: return true
-        if (normalized in countNounForms &&
+        if (normalized in monthNameForms || normalized in yearSuffixForms) return true
+        if ((normalized in countNounForms || isKnownMasculinePersonalForm(normalized)) &&
             !hasSupportedCountNounAgreement(numericValue, normalized)
         ) return true
 
@@ -305,9 +370,19 @@ object TtsPolishTextNormalizer {
             noun in neuterPluralCountNouns -> takesNominativePlural
             noun in neuterGenitivePluralCountNouns ->
                 value != 1 && !takesNominativePlural
+            noun in masculinePersonalSingularCountNouns -> value == 1
+            noun in masculinePersonalGenitivePluralCountNouns -> value != 1
+            noun in masculinePersonalNominativePluralForms ||
+                noun in masculinePersonalIrregularUnsupportedForms -> false
+            isKnownMasculinePersonalForm(noun) -> false
             else -> true
         }
     }
+
+    private fun isKnownMasculinePersonalForm(noun: String): Boolean =
+        noun in masculinePersonalNominativePluralForms ||
+            noun in masculinePersonalIrregularUnsupportedForms ||
+            masculinePersonalStemPrefixes.any { noun.startsWith(it) }
 
     private fun followingNoun(source: String, match: MatchResult): String? {
         val suffix = source.substring(match.range.last + 1)
@@ -315,9 +390,60 @@ object TtsPolishTextNormalizer {
             ?.lowercase(Locale.ROOT)
     }
 
+    private fun spellMasculinePersonalGenitivePlural(value: Int): String {
+        require(value in 2..9_999)
+        val units = listOf("", "jeden", "dwóch", "trzech", "czterech",
+            "pięciu", "sześciu", "siedmiu", "ośmiu", "dziewięciu")
+        val teens = listOf(
+            "dziesięciu", "jedenastu", "dwunastu", "trzynastu", "czternastu",
+            "piętnastu", "szesnastu", "siedemnastu", "osiemnastu", "dziewiętnastu"
+        )
+        val tens = listOf("", "", "dwudziestu", "trzydziestu", "czterdziestu",
+            "pięćdziesięciu", "sześćdziesięciu", "siedemdziesięciu",
+            "osiemdziesięciu", "dziewięćdziesięciu")
+        val hundreds = listOf("", "stu", "dwustu", "trzystu", "czterystu",
+            "pięciuset", "sześciuset", "siedmiuset", "ośmiuset", "dziewięciuset")
+
+        fun belowThousand(number: Int): String {
+            val parts = ArrayList<String>()
+            val hundred = number / 100
+            val rest = number % 100
+            if (hundred > 0) parts += hundreds[hundred]
+            when {
+                rest in 10..19 -> parts += teens[rest - 10]
+                else -> {
+                    val ten = rest / 10
+                    val one = rest % 10
+                    if (ten > 0) parts += tens[ten]
+                    if (one > 0) parts += units[one]
+                }
+            }
+            return parts.joinToString(" ")
+        }
+
+        val thousands = value / 1_000
+        val remainder = value % 1_000
+        val parts = ArrayList<String>()
+        if (thousands > 0) {
+            val lastTwo = thousands % 100
+            val thousandPhrase = when {
+                thousands == 1 -> "tysiąc"
+                thousands % 10 in 2..4 && lastTwo !in 12..14 ->
+                    "${spellCardinal(thousands, null)} tysiące"
+                else -> "${spellCardinal(thousands, null)} tysięcy"
+            }
+            parts += thousandPhrase
+        }
+        if (remainder > 0) parts += belowThousand(remainder)
+        return parts.joinToString(" ")
+    }
+
     private fun spellCardinal(value: Int, followingNoun: String?): String {
         require(value in 0..9_999)
         if (value == 0) return "zero"
+        if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
+            return spellMasculinePersonalGenitivePlural(value)
+        }
         if (followingNoun in neuterSingularCountNouns && value == 1) return "jedno"
         if (followingNoun in neuterPluralCountNouns && value == 2) return "dwa"
         if (followingNoun in feminineSingularCountNouns && value == 1) return "jedna"

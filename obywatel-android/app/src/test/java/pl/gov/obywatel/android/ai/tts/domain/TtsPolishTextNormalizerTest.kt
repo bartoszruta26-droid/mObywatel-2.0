@@ -43,12 +43,22 @@ class TtsPolishTextNormalizerTest {
 
     @Test fun leavesUnknownUnitsAndUnattachedUnitsUnchanged() {
         val source = "5 xyz, xyz, mg, 5 mg/dl"
-        assertEquals("5 xyz, xyz, mg, 5 miligramów/dl", TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
     @Test fun doesNotExpandUnitsInsideAlphanumericTokens() {
         val source = "5 mg2, 5 mg_foo, 5 mgfoo, 5 mg/dl"
-        assertEquals(source.replace("5 mg/dl", "5 miligramów/dl"), TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun keepsRatiosRangesAndCompoundClinicalUnitsEntirelyNumeric() {
+        val source = "120/80 mmHg, 5 mg/dl, 5 mg/kg, 5 mg/24h, 5–10 mg, 5 – 10 mg, 2-4 ml/h"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun keepsDatesWithNamedMonthsAndYearSuffixesNumeric() {
+        val source = "1 maja 2026, 22 grudnia 2026 roku, 5 stycznia, 2026 roku, 2026 r."
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
     @Test fun preservesAddressNumbersAndUnsupportedUnitLikeTokens() {
@@ -95,6 +105,22 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun inflectsMasculinePersonalClinicalCountsOnlyInSupportedForms() {
+        val source = "1 pacjent, 2 pacjentów, 5 lekarzy, 22 terapeutów, 102 ratowników, 2002 fizjoterapeutów"
+        assertEquals(
+            "jeden pacjent, dwóch pacjentów, pięciu lekarzy, dwudziestu dwóch terapeutów, stu dwóch ratowników, dwa tysiące dwóch fizjoterapeutów",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsFeminineClinicalRolesAndPreservesUnsupportedCases() {
+        val source = "1 pacjentka, 2 pacjentki, 5 pielęgniarek, 22 terapeutki, 2 pacjentami, 2 lekarze, 2 dzieci"
+        assertEquals(
+            "jedna pacjentka, dwie pacjentki, pięć pielęgniarek, dwadzieścia dwie terapeutki, 2 pacjentami, 2 lekarze, 2 dzieci",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
     @Test fun keepsNeuterCompoundCardinalsInTheirExistingDwaForm() {
         val source = "22 badania, 102 miejsca, 122 urządzenia"
         assertEquals(
@@ -120,6 +146,15 @@ class TtsPolishTextNormalizerTest {
     @Test fun keepsCompoundDatesAndTimesAsNumericTokens() {
         val source = "22.12.2026, 2026-12-22, 22:30, 08:22, 22/24"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsMasculinePersonalCompoundCardinalBackToItsExactSourceDigits() {
+        val source = "Liczba pacjentów: 102 ratowników"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val spokenStart = result.text.indexOf("stu dwóch")
+        val mapped = result.sourceRangeForOutput(spokenStart, spokenStart + "stu dwóch".length)
+        assertEquals(source.indexOf("102"), mapped.first)
+        assertEquals(source.indexOf("102") + 3, mapped.last + 1)
     }
 
     @Test fun mapsCompoundFeminineCardinalBackToItsExactSourceDigits() {

@@ -24,19 +24,25 @@ Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek mia
 
 Przykłady: 0 → zero, 7 → siedem, 19 → dziewiętnaście, 42 → czterdzieści dwa, 101 → sto jeden, 2000 → dwa tysiące, 9999 → dziewięć tysięcy dziewięćset dziewięćdziesiąt dziewięć. Rozwinięcie liczby mapuje się do dokładnego zakresu cyfr źródłowych.
 
-Reguła jest celowo ograniczona do podstawowej formy liczebnika głównego rodzaju męskiego. Nie uwzględnia jeszcze rodzaju gramatycznego rzeczownika, przypadków, liczebników porządkowych ani odmiany liczebnika w zdaniu.
+Samodzielne liczby korzystają z podstawowej formy liczebnika głównego. Zgodność rodzaju i przypadku jest stosowana wyłącznie dla jawnych klas rzeczowników opisanych niżej; nie jest wykonywana pełna analiza składniowa zdania ani odmiana liczebników porządkowych.
 
 ## Ograniczona odmiana rodzaju żeńskiego
 
-Etap TTS-01E dodaje jawne formy „jedna” i „dwie” wyłącznie przed niewielką, kontrolowaną listą rzeczowników rodzaju żeńskiego (m.in. osoba, kobieta, godzina, minuta, sekunda, tabletka, kapsułka, dawka, kropla, łyżka, szklanka, strona, grupa i jednostka). Formy „trzy” i „cztery” pozostają niezmienione, ponieważ mają tę samą postać w rodzaju męskim i żeńskim.
+Etap TTS-01E dodaje jawne formy „jedna” i „dwie” wyłącznie przed niewielką, kontrolowaną listą rzeczowników rodzaju żeńskiego (m.in. osoba, kobieta, godzina, minuta, sekunda, tabletka, kapsułka, dawka, kropla, łyżka, szklanka, strona, grupa, jednostka oraz wybrane nazwy ról klinicznych: pacjentka, lekarka, pielęgniarka, położna, diagnostka, terapeutka i fizjoterapeutka). Formy „trzy” i „cztery” pozostają niezmienione, ponieważ mają tę samą postać w rodzaju męskim i żeńskim.
 
 Reguła jest leksykalna, a nie pełnoskładniowa: nie odmienia liczebników złożonych, nie rozpoznaje przypadków zależnych, rodzaju nijakiego ani rzeczowników spoza listy. Nieznane konteksty nie są automatycznie zgadywane. Przykłady: „1 osoba” → „jedna osoba”, „2 osoby” → „dwie osoby”, „3 godziny” → „trzy godziny”. Przed użyciem w odczycie klinicznym wymagane jest rozszerzenie słownika i przegląd językowy.
 
 ## Ograniczona odmiana rodzaju nijakiego
 
-Etap TTS-01F dodaje jawne formy „jedno” i „dwa” przed kontrolowaną listą rzeczowników rodzaju nijakiego, których formy mianownika liczby pojedynczej i mnogiej pozwalają na jednoznaczne użycie tych liczebników (m.in. badanie/badania, miejsce/miejsca, okno/okna, zalecenie/zalecenia, ćwiczenie/ćwiczenia, pytanie/pytania, zadanie/zadania i urządzenie/urządzenia).
+Etap TTS-01F dodaje jawne formy „jedno” i „dwa” przed kontrolowaną listą rzeczowników rodzaju nijakiego, których formy mianownika liczby pojedynczej i mnogiej pozwalają na jednoznaczne użycie tych liczebników (m.in. badanie/badania, miejsce/miejsca, okno/okna, zalecenie/zalecenia, ćwiczenie/ćwiczenia, pytanie/pytania, zadanie/zadania, urządzenie/urządzenia i dziecko).
 
-Reguła działa wyłącznie dla wartości 1 i 2 oraz rzeczowników z listy. Nie obejmuje konstrukcji zbiorowych (np. „dwoje dzieci”), przypadków zależnych, liczebników złożonych ani nieznanych rzeczowników. Nie jest pełną analizą morfosyntaktyczną. Przykłady: „1 badanie” → „jedno badanie”, „2 badania” → „dwa badania”. Wymagany jest przegląd językowy przed zastosowaniem w odczycie klinicznym.
+Reguła działa wyłącznie dla wartości 1 i 2 oraz rzeczowników z listy. Nie obejmuje konstrukcji zbiorowych (np. „dwoje dzieci” — dlatego „2 dzieci” pozostaje cyframi), przypadków zależnych, liczebników złożonych ani nieznanych rzeczowników. Nie jest pełną analizą morfosyntaktyczną. Przykłady: „1 badanie” → „jedno badanie”, „2 badania” → „dwa badania”. Wymagany jest przegląd językowy przed zastosowaniem w odczycie klinicznym.
+
+## Ograniczona odmiana rodzaju męskiego osobowego
+
+Etap TTS-01I dodaje osobny słownik rodzaju męskiego osobowego dla wybranych nazw osób używanych w dokumentacji klinicznej i opiekuńczej. Wspierane są formy mianownika liczby pojedynczej oraz dopełniacza liczby mnogiej. Przykłady: „1 pacjent” → „jeden pacjent”, „2 pacjentów” → „dwóch pacjentów”, „5 lekarzy” → „pięciu lekarzy”, „22 terapeutów” → „dwudziestu dwóch terapeutów”, „102 ratowników” → „stu dwóch ratowników”, „2002 fizjoterapeutów” → „dwa tysiące dwóch fizjoterapeutów”.
+
+Formy mianownika liczby mnogiej (np. „pacjenci”, „terapeuci”), przypadki zależne i formy niejednoznaczne pozostają cyframi. Reguła nie próbuje zastępować „2 pacjenci” formą „dwaj pacjenci” ani zgadywać odmiany na podstawie samego zakończenia słowa. Słownik jest zamknięty i wymaga testu dla każdej nowej formy.
 
 ## Ograniczona odmiana liczebników złożonych
 
@@ -44,7 +50,7 @@ Etap TTS-01G rozszerza odmianę żeńską na jawnie rozpoznane formy mianownika/
 
 Słownik rozdziela formy liczby pojedynczej, mianownika/biernika liczby mnogiej i dopełniacza liczby mnogiej. Liczba jest rozwijana tylko wtedy, gdy forma rzeczownika odpowiada jawnej klasie liczebnika. Niezgodne kombinacje (np. „25 tabletki”, „22 osób”) pozostają cyframi. Znane formy przypadków zależnych, np. celownik, narzędnik i miejscownik („22 godzinom”, „22 godzinami”, „22 godzinach”, „22 badaniu”), również pozostają bez zmian. Nie jest to pełny analizator morfosyntaktyczny; nowe rzeczowniki i formy przypadków wymagają jawnego wpisu i testu.
 
-Daty, godziny, proporcje i zapisy z separatorami pozostają numeryczne. Reguła zachowuje mapowanie całego wypowiedzianego liczebnika złożonego do dokładnego zakresu cyfr UTF-16 w źródle. Przed zastosowaniem w odczycie klinicznym nadal wymagany jest przegląd językowy.
+Daty liczbowe, daty z nazwami miesięcy, lata po nazwie miesiąca, zapisy z „roku”, godziny i proporcje pozostają numeryczne. Zakresy dawek z łącznikiem oraz jednostki złożone (np. mg/dl, mg/kg, ml/h) są zachowywane w całości, bez częściowego rozwijania tokenu. Reguła zachowuje mapowanie całego wypowiedzianego liczebnika złożonego do dokładnego zakresu cyfr UTF-16 w źródle. Przed zastosowaniem w odczycie klinicznym nadal wymagany jest przegląd językowy.
 
 
 ## Obsługiwane jednostki
@@ -62,7 +68,7 @@ Daty, godziny, proporcje i zapisy z separatorami pozostają numeryczne. Reguła 
 | mmHg | milimetr słupa rtęci |
 | °C | stopień Celsjusza |
 
-Odmiana zależy od wartości liczbowej. Przykłady: 1 mg → 1 miligram, 2 mg → 2 miligramy, 5 mg → 5 miligramów, 21 mg → 21 miligramów, 22 mg → 22 miligramy, 1,5 mg → 1,5 miligramu.
+Odmiana nazwy jednostki zależy od wartości liczbowej, ale sama wartość pozostaje cyframi. Przykłady: 1 mg → 1 miligram, 2 mg → 2 miligramy, 5 mg → 5 miligramów, 21 mg → 21 miligramów, 22 mg → 22 miligramy, 1,5 mg → 1,5 miligramu. Złożone jednostki (np. mg/dl, mg/kg, ml/h) nie są częściowo rozwijane.
 
 ## Integracja i mapowanie
 
@@ -70,11 +76,11 @@ Rozwinięcie jednostki mapuje się do zakresu tokenu jednostki; liczba i odstęp
 
 ## Testy
 
-Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4 (np. 21, 22, 24, 101, 102, 121, 122 i 1002), ograniczoną odmianę rodzaju żeńskiego i nijakiego, niezgodne formy rzeczowników, wybrane przypadki zależne pozostawiane cyframi, odczyt liczb całkowitych 0–9999, zachowanie dat, godzin, wartości dziesiętnych i proporcji, ochronę liczb przy jednostkach, jednostki kliniczne i długości, nieznane jednostki, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
+Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4, odmianę żeńską i nijaką, ograniczoną odmianę rodzaju męskiego osobowego, kliniczne nazwy ról żeńskich, niezgodne formy i przypadki zależne pozostawiane cyframi, daty z nazwami miesięcy i lata, godziny, wartości dziesiętne, proporcje, zakresy dawek, jednostki złożone, jednostki kliniczne, mapowanie źródłowe oraz regresję UTF-16.
 
 ## Ograniczenia
 
-Nie rozwijamy jeszcze dat, godzin, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odmiana żeńska i nijaka działa tylko dla jawnie wpisanych form i zgodnych klas liczebnika; przypadki zależne oraz liczebniki porządkowe poza listą pozostają cyframi lub wymagają osobnej reguły. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
+Nie rozwijamy jeszcze dat, godzin, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odmiana żeńska i nijaka działa tylko dla jawnie wpisanych form i zgodnych klas liczebnika; przypadki zależne oraz liczebniki porządkowe poza listą pozostają cyframi lub wymagają osobnej reguły. Zapisy złożonych jednostek, np. mg/dl, mg/kg i ml/h, pozostają w całości niezmienione; podobnie zachowywane są proporcje i zakresy dawek, aby uniknąć częściowego, mylącego rozwinięcia. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
 
 
 ## Planowanie prozodii — etap TTS-01H
