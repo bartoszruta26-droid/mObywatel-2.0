@@ -46,6 +46,11 @@ class TtsPolishTextNormalizerTest {
         assertEquals("5 xyz, xyz, mg, 5 miligramów/dl", TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun doesNotExpandUnitsInsideAlphanumericTokens() {
+        val source = "5 mg2, 5 mg_foo, 5 mgfoo, 5 mg/dl"
+        assertEquals(source.replace("5 mg/dl", "5 miligramów/dl"), TtsPolishTextNormalizer.normalize(source).text)
+    }
+
     @Test fun preservesPolishDiacriticsAndAppliesSimpleSourceCasing() {
         assertEquals(
             "Między innymi Łódź; NA PRZYKŁAD żółć.",
