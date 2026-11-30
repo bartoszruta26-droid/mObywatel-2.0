@@ -113,8 +113,11 @@ object SignedModelManifestCheckpointVerifier {
             throw ModelManifestException("Checkpoint musi być zapisany jako ASCII.")
         }
         val text = bytes.toString(StandardCharsets.US_ASCII)
-        val lines = text.split('\n')
-        if (lines.size != 7 || lines.last().isNotEmpty() ||
+        if (!text.endsWith('\n')) {
+            throw ModelManifestException("Checkpoint musi kończyć się pojedynczym LF.")
+        }
+        val lines = text.dropLast(1).split('\n')
+        if (lines.size != 6 ||
             lines[0] != "schemaVersion=1" ||
             !lines[1].startsWith("revision=") ||
             !lines[2].startsWith("manifestSha256=") ||
