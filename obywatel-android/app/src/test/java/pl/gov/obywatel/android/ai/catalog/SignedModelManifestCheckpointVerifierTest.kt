@@ -100,7 +100,8 @@ class SignedModelManifestCheckpointVerifierTest {
         val original = payload()
         val signature = sign(original, pair)
         val revisionValueOffset = "schemaVersion=1\nrevision=".toByteArray(Charsets.US_ASCII).size
-        val tampered = original.copyOf().also { it[revisionValueOffset] = '3'.code.toByte() }
+        val tampered = original.copyOf()
+        tampered[revisionValueOffset] = 51.toByte()
         assertThrows(ModelManifestException::class.java) {
             SignedModelManifestCheckpointVerifier.verify(tampered, signature, pair.public, nonce, now)
         }
