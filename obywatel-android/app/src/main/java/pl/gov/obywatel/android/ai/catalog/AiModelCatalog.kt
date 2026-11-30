@@ -119,7 +119,10 @@ object AiModelManifestParser {
                 throw ModelManifestException("Nieobsługiwana wersja manifestu: $schemaVersion.")
             }
             val revision = if (root.has("revision")) {
-                root.optLong("revision", 0L).also {
+                val rawRevision = root.get("revision")
+                val parsedRevision = (rawRevision as? Number)?.toString()?.toLongOrNull()
+                    ?: throw ModelManifestException("Rewizja manifestu musi być całkowitą liczbą JSON.")
+                parsedRevision.also {
                     if (it <= 0L) throw ModelManifestException("Rewizja manifestu musi być dodatnia.")
                 }
             } else null
