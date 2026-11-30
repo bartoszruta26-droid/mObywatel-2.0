@@ -66,7 +66,7 @@ object TtsPolishTextNormalizer {
         "(?iu)(?<![\\p{L}\\p{N}])(?:m\\.in\\.|tzn\\.|itd\\.|itp\\.|np\\.|tj\\.)(?![\\p{L}\\p{N}])"
     )
     private val numericUnitPattern = Regex(
-        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}])"
+        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}\\p{N}_])"
     )
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),

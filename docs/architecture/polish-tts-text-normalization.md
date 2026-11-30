@@ -15,6 +15,7 @@ Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek mia
 - Dla liczb całkowitych stosowane są jawne reguły polskiej odmiany: 1, końcówki 2–4 z wyłączeniem 12–14 oraz pozostałe liczebniki.
 - Wartości dziesiętne otrzymują formę dopełniacza liczby pojedynczej.
 - Nieznane jednostki, samodzielne symbole, daty, adresy, nazwy leków i zapis chemiczny pozostają bez zmian.
+- Token jednostki nie jest rozwijany, jeżeli bezpośrednio po skrócie występuje litera, cyfra lub podkreślenie; zapobiega to częściowemu dopasowaniu identyfikatorów alfanumerycznych.
 - Rozwinięcie nie oznacza walidacji klinicznej ani interpretacji dawki.
 
 ## Obsługiwane jednostki
