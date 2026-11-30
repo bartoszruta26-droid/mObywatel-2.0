@@ -221,14 +221,14 @@ object TtsProsodyAnalyzer {
                 '.' -> {
                     if (isSentencePeriod(text, index)) {
                         val pause = when {
-                            text.getOrNull(index + 1) == '\\n' && text.getOrNull(index + 2) == '\\n' -> 620
-                            text.getOrNull(index + 1) == '\\n' || text.getOrNull(index + 1) == '\\r' -> 360
+                            text.getOrNull(index + 1) == '\n' && text.getOrNull(index + 2) == '\n' -> 620
+                            text.getOrNull(index + 1) == '\n' || text.getOrNull(index + 1) == '\r' -> 360
                             else -> 320
                         }
                         return Boundary(index + 1, pause)
                     }
                 }
-                '\\n', '\\r' -> {
+                '\n', '\r' -> {
                     val next = skipLineBreaks(text, index)
                     val blankLine = next - index >= 2
                     return Boundary(index, if (blankLine) 620 else 360)
@@ -261,7 +261,7 @@ object TtsProsodyAnalyzer {
 
     private fun skipLineBreaks(text: String, index: Int): Int {
         var cursor = index
-        while (cursor < text.length && (text[cursor] == '\\n' || text[cursor] == '\\r')) cursor++
+        while (cursor < text.length && (text[cursor] == '\n' || text[cursor] == '\r')) cursor++
         return cursor
     }
 
