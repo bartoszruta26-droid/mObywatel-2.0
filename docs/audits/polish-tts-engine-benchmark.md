@@ -211,3 +211,23 @@ Ten PR nie:
 - publikuje APK/AAR ani nie zmienia kluczy podpisujących.
 
 To jest audyt i plan pomiarów. Sukces CI potwierdzi wyłącznie poprawność dokumentacji i repozytorium, a nie jakość syntezy ani zgodność licencji modeli.
+
+
+## 11. Nowy priorytet: ekspresyjny polski Matcha-TTS w ONNX
+
+Po rozszerzeniu wymagań o płynność, intonację, tempo i style głosu kandydatem wiodącym do prototypu nie jest już wyłącznie Piper VITS. Należy w pierwszej kolejności sprawdzić polski model Matcha-TTS-PL:
+
+- Model: https://huggingface.co/hvsr-robotics/tts-pl-matcha-v2
+- Alternatywna publikacja/aktualizacja: https://huggingface.co/machinekind/Matcha-TTS-PL
+- Model jest polskojęzyczny, ma grafy ONNX obejmujące model akustyczny i HiFi-GAN oraz 18 tokenów stylu.
+- Sterowanie obejmuje trzy zakresy wysokości, trzy tempa i intonację pytania zamkniętego.
+- Fonetyzacja wykorzystuje polskie zasoby eSpeak NG i `polish_cleaners`.
+- W karcie modelu opisano eksport ONNX z wejściami fonemów, długości, skali i identyfikatora mówcy.
+
+Wniosek: Matcha jest lepiej dopasowany do wymagań sterowania prozodią niż klasyczny Piper. Nie oznacza to jeszcze potwierdzonej zgodności z Android API 26, konkretnego runtime'u ONNX, ABI ani jakości na telefonie. W pierwszej kolejności uruchomić dokładny graf przez ONNX Runtime, a następnie sprawdzić możliwość użycia Sherpa-ONNX. Nie zakładać zgodności tylko na podstawie nazwy architektury.
+
+Piper VITS pozostaje wariantem porównawczym pod kątem rozmiaru i szybkości. RHVoice pozostaje awaryjnym backendem Android TTS. Dla każdego porównać ten sam korpus i wykonać odsłuch A/B.
+
+### Założenie organizacyjne dotyczące licencji
+
+Na etapie technicznego prototypu przyjmujemy, że właściciel projektu pozyska ręcznie potrzebne licencje i zgody. Nie wstrzymujemy prac implementacyjnych z powodu oczekiwania na dokumenty. Zachowujemy identyfikatory modelu, wersję, źródło, pliki atrybucji i metadane licencji. Nie oznacza to, że repozytorium potwierdza prawa do redystrybucji ani że wolno opublikować wagi w APK/AAR przed dostarczeniem odpowiednich dokumentów.
