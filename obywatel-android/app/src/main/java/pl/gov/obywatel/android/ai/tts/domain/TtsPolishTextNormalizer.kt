@@ -372,8 +372,8 @@ object TtsPolishTextNormalizer {
                 value != 1 && !takesNominativePlural
             noun in masculinePersonalSingularCountNouns -> value == 1
             noun in masculinePersonalGenitivePluralCountNouns -> value != 1
-            noun in masculinePersonalNominativePluralForms,
-            noun in masculinePersonalIrregularUnsupportedForms -> false
+            noun in masculinePersonalNominativePluralForms ||
+                noun in masculinePersonalIrregularUnsupportedForms -> false
             isKnownMasculinePersonalForm(noun) -> false
             else -> true
         }
