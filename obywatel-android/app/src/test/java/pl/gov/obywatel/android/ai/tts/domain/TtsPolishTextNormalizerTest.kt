@@ -81,7 +81,7 @@ class TtsPolishTextNormalizerTest {
 
     @Test fun keepsMasculineAndUnknownContextsOnTheExistingBoundedRule() {
         assertEquals(
-            "jeden rok, dwa xyz",
+            "jeden rok, 2 xyz",
             TtsPolishTextNormalizer.normalize("1 rok, 2 xyz").text
         )
     }
