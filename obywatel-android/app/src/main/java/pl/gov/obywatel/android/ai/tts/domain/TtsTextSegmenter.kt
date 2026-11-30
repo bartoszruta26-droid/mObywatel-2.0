@@ -11,7 +11,7 @@ data class TtsTextSegment(
 ) {
     init {
         require(index >= 0)
-        require(text.isNotEmpty() && !text.all(::isUnicodeWhitespace))
+        require(text.isNotBlank())
         require(sourceStartUtf16 >= 0)
         require(sourceEndUtf16 > sourceStartUtf16)
         require(sourceEndUtf16 - sourceStartUtf16 == text.length) {
@@ -19,10 +19,6 @@ data class TtsTextSegment(
         }
     }
 
-    private companion object {
-        fun isUnicodeWhitespace(character: Char): Boolean =
-            Character.isWhitespace(character) || Character.isSpaceChar(character)
-    }
 }
 
 /**
