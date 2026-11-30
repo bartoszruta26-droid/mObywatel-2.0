@@ -32,6 +32,12 @@ Etap TTS-01E dodaje jawne formy „jedna” i „dwie” wyłącznie przed niewi
 
 Reguła jest leksykalna, a nie pełnoskładniowa: nie odmienia liczebników złożonych, nie rozpoznaje przypadków zależnych, rodzaju nijakiego ani rzeczowników spoza listy. Nieznane konteksty nie są automatycznie zgadywane. Przykłady: „1 osoba” → „jedna osoba”, „2 osoby” → „dwie osoby”, „3 godziny” → „trzy godziny”. Przed użyciem w odczycie klinicznym wymagane jest rozszerzenie słownika i przegląd językowy.
 
+## Ograniczona odmiana rodzaju nijakiego
+
+Etap TTS-01F dodaje jawne formy „jedno” i „dwa” przed kontrolowaną listą rzeczowników rodzaju nijakiego, których formy mianownika liczby pojedynczej i mnogiej pozwalają na jednoznaczne użycie tych liczebników (m.in. badanie/badania, miejsce/miejsca, okno/okna, zalecenie/zalecenia, ćwiczenie/ćwiczenia, pytanie/pytania, zadanie/zadania i urządzenie/urządzenia).
+
+Reguła działa wyłącznie dla wartości 1 i 2 oraz rzeczowników z listy. Nie obejmuje konstrukcji zbiorowych (np. „dwoje dzieci”), przypadków zależnych, liczebników złożonych ani nieznanych rzeczowników. Nie jest pełną analizą morfosyntaktyczną. Przykłady: „1 badanie” → „jedno badanie”, „2 badania” → „dwa badania”. Wymagany jest przegląd językowy przed zastosowaniem w odczycie klinicznym.
+
 ## Obsługiwane jednostki
 
 | Zapis | Odczyt podstawowy |
