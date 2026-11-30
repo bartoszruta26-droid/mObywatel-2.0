@@ -35,11 +35,15 @@ class AsrAudioStreamValidator(
      */
     @Synchronized
     fun accept(chunk: AsrAudioChunk): AsrAudioStreamSnapshot {
+        require(chunk.timestampMs <= maxDurationMs) {
+            "Znacznik czasu porcji audio przekracza limit sesji ASR."
+        }
+
         val sampleCount = chunk.byteCount.toLong() / AsrAudioChunk.BYTES_PER_SAMPLE
         val durationMs = (sampleCount + SAMPLES_PER_MILLISECOND - 1L) / SAMPLES_PER_MILLISECOND
         val endTimestampMs = Math.addExact(chunk.timestampMs, durationMs)
 
-        require(chunk.timestampMs <= maxDurationMs && endTimestampMs <= maxDurationMs) {
+        require(endTimestampMs <= maxDurationMs) {
             "Porcja audio przekracza limit czasu sesji ASR."
         }
 
