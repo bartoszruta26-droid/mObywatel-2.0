@@ -118,7 +118,7 @@ object TtsPolishTextNormalizer {
     // Only labelled dates with an explicit Polish genitive month are expanded.
     // The year remains numeric; invalid calendar dates remain untouched.
     private val dateMonthAfterDayPattern = Regex(
-        """(?iu)^\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)(?![\p{L}])(?:[,\s]+([0-9]{4})(?![\p{L}\p{N}]))?"""
+        """(?iu)^\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)(?![\p{L}])(?:[,\s]+([0-9]+)(?![\p{L}\p{N}]))?"""
     )
     private val dateMonthMaximumDays = mapOf(
         "stycznia" to 31, "lutego" to 29, "marca" to 31, "kwietnia" to 30,
@@ -455,8 +455,13 @@ object TtsPolishTextNormalizer {
     private fun isValidLabeledDate(day: Int, month: String, yearText: String?): Boolean {
         val maximumDay = dateMonthMaximumDays[month] ?: return false
         if (day !in 1..maximumDay) return false
-        if (month == "lutego" && day == 29 && yearText != null) {
-            val year = yearText.toIntOrNull()?.takeIf { it in 1..9_999 } ?: return false
+        val year = if (yearText == null) {
+            null
+        } else {
+            if (yearText.length != 4) return false
+            yearText.toIntOrNull()?.takeIf { it in 1..9_999 } ?: return false
+        }
+        if (month == "lutego" && day == 29 && year != null) {
             return year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
         }
         return true
