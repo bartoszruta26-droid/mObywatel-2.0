@@ -68,6 +68,9 @@ object TtsPolishTextNormalizer {
     private val numericUnitPattern = Regex(
         "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}\\p{N}_])"
     )
+    private val standaloneIntegerPattern = Regex(
+        "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
+    )
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -109,6 +112,17 @@ object TtsPolishTextNormalizer {
                 unchangedPrefixEnd = unitRange.first
             )
         }
+        val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toSet()
+        standaloneIntegerPattern.findAll(source).forEach { match ->
+            if (match.range.first in unitNumberStarts) return@forEach
+            val value = match.groupValues[1].toInt()
+            replacements += Replacement(
+                start = match.range.first,
+                end = match.range.last + 1,
+                tokenStart = match.range.first,
+                spoken = spellCardinal(value)
+            )
+        }
 
         val output = StringBuilder(source.length)
         val mappings = ArrayList<TtsTextSourceMapping>()
@@ -137,6 +151,53 @@ object TtsPolishTextNormalizer {
             appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
         }
         return TtsTextNormalizationResult(output.toString(), source.length, mappings)
+    }
+
+    private fun spellCardinal(value: Int): String {
+        require(value in 0..9_999)
+        if (value == 0) return "zero"
+
+        val ones = listOf("", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć")
+        val teens = listOf(
+            "dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście",
+            "piętnaście", "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"
+        )
+        val tens = listOf("", "", "dwadzieścia", "trzydzieści", "czterdzieści",
+            "pięćdziesiąt", "sześćdziesiąt", "siedemdziesiąt", "osiemdziesiąt", "dziewięćdziesiąt")
+        val hundreds = listOf("", "sto", "dwieście", "trzysta", "czterysta",
+            "pięćset", "sześćset", "siedemset", "osiemset", "dziewięćset")
+
+        fun belowThousand(number: Int): String {
+            val parts = ArrayList<String>()
+            val hundred = number / 100
+            val rest = number % 100
+            if (hundred > 0) parts += hundreds[hundred]
+            when {
+                rest in 10..19 -> parts += teens[rest - 10]
+                else -> {
+                    val ten = rest / 10
+                    val one = rest % 10
+                    if (ten > 0) parts += tens[ten]
+                    if (one > 0) parts += ones[one]
+                }
+            }
+            return parts.joinToString(" ")
+        }
+
+        val thousands = value / 1_000
+        val remainder = value % 1_000
+        val parts = ArrayList<String>()
+        if (thousands > 0) {
+            when (thousands) {
+                1 -> parts += "tysiąc"
+                2 -> parts += "dwa tysiące"
+                3 -> parts += "trzy tysiące"
+                4 -> parts += "cztery tysiące"
+                else -> parts += "${belowThousand(thousands)} tysięcy"
+            }
+        }
+        if (remainder > 0) parts += belowThousand(remainder)
+        return parts.joinToString(" ")
     }
 
     private fun inflectUnit(number: String, forms: UnitForms): String {
