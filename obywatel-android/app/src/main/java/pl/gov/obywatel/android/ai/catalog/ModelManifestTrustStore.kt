@@ -19,6 +19,22 @@ import java.util.Base64
 enum class ModelSigningKeyStatus { ACTIVE, REVOKED }
 
 /**
+ * Explicit capabilities carried by root-signed trust-bundle schema version 2.
+ * These are authorization labels, not proof that a lifecycle protocol is wired.
+ */
+enum class ModelSigningKeyUsage(val wireValue: String) {
+    CHECKPOINT("checkpoint"),
+    MANIFEST("manifest"),
+    REVOCATION("revocation"),
+    TRANSITION("transition");
+
+    companion object {
+        fun fromWireValue(value: String): ModelSigningKeyUsage? =
+            values().firstOrNull { it.wireValue == value }
+    }
+}
+
+/**
  * A monotonic checkpoint binds the key-bundle version to the digest of its exact
  * signed bytes. Version-only anchors permit same-version equivocation.
  */
@@ -50,7 +66,8 @@ interface ModelTrustVersionAnchor {
 data class ModelSigningKey(
     val keyId: String,
     val publicKey: PublicKey,
-    val status: ModelSigningKeyStatus
+    val status: ModelSigningKeyStatus,
+    val usages: Set<ModelSigningKeyUsage>
 )
 
 /**
@@ -80,18 +97,42 @@ class ModelManifestTrustStore(
 
     fun currentVersion(): Long = synchronized(lock) { readTrustedState()?.version ?: 0L }
 
-    fun trustedKey(keyId: String): PublicKey? = synchronized(lock) {
-        val state = readTrustedState()?.bundle ?: return@synchronized null
-        val keys = state.getJSONArray("keys")
-        for (index in 0 until keys.length()) {
-            val item = keys.getJSONObject(index)
-            if (item.getString("keyId") == keyId) {
-                if (item.getString("status") != ModelSigningKeyStatus.ACTIVE.name) return@synchronized null
-                return@synchronized decodeRsaKey(item.getString("publicKeyX509"))
+    /**
+     * Compatibility accessor intentionally grants manifest verification only.
+     * Call trustedKeyForUsage when a caller needs another explicit capability.
+     */
+    fun trustedKey(keyId: String): PublicKey? =
+        trustedKeyForUsage(keyId, ModelSigningKeyUsage.MANIFEST)?.publicKey
+
+    /**
+     * Returns an active root-authenticated key only when the signed bundle grants
+     * the requested usage. Legacy schema-v1 entries are manifest-only.
+     */
+    fun trustedKeyForUsage(keyId: String, usage: ModelSigningKeyUsage): ModelSigningKey? =
+        synchronized(lock) {
+            val stored = readTrustedState() ?: return@synchronized null
+            val keys = stored.bundle.getJSONArray("keys")
+            for (index in 0 until keys.length()) {
+                val item = keys.getJSONObject(index)
+                if (item.getString("keyId") == keyId) {
+                    val status = runCatching {
+                        ModelSigningKeyStatus.valueOf(item.getString("status"))
+                    }.getOrElse {
+                        throw ModelManifestException("Nieznany status klucza podpisującego.", it)
+                    }
+                    if (status != ModelSigningKeyStatus.ACTIVE) return@synchronized null
+                    val usages = keyUsagesForEntry(stored.bundle, item)
+                    if (usage !in usages) return@synchronized null
+                    return@synchronized ModelSigningKey(
+                        keyId = keyId,
+                        publicKey = decodeRsaKey(item.getString("publicKeyX509")),
+                        status = status,
+                        usages = usages
+                    )
+                }
             }
+            null
         }
-        null
-    }
 
     /**
      * Rejects replay/rollback and binds the signed bundle to an independent
@@ -163,8 +204,10 @@ class ModelManifestTrustStore(
         synchronized(lock) {
             // Weryfikacja podpisu i odczyt statusu klucza tworzą jedną sekcję krytyczną.
             // Unieważnienie nie może nastąpić pomiędzy pobraniem klucza a sprawdzeniem manifestu.
-            val key = trustedKey(keyId)
-                ?: throw ModelManifestException("Klucz podpisujący nie istnieje albo został unieważniony.")
+            val key = trustedKeyForUsage(keyId, ModelSigningKeyUsage.MANIFEST)?.publicKey
+                ?: throw ModelManifestException(
+                    "Klucz podpisujący nie istnieje, został unieważniony albo nie ma uprawnienia manifest."
+                )
             val rsaKey = key as? RSAPublicKey
                 ?: throw ModelManifestException("Klucz podpisujący nie jest kluczem RSA.")
             val expectedSignatureBytes = (rsaKey.modulus.bitLength() + 7) / 8
@@ -219,7 +262,67 @@ class ModelManifestTrustStore(
                     "Unieważniony klucz $keyId nie może zostać ponownie aktywowany."
                 )
             }
+            val previousUsages = keyUsagesForEntry(previous, oldEntry)
+            val candidateUsages = keyUsagesForEntry(candidate, newEntry)
+            if (!previousUsages.containsAll(candidateUsages)) {
+                throw ModelManifestException(
+                    "Zastosowania istniejącego klucza $keyId nie mogą być rozszerzane; użyj nowego keyId."
+                )
+            }
         }
+    }
+
+    /**
+     * Schema v1 predates usage metadata and is deliberately interpreted as
+     * manifest-only. Schema v2 requires an explicit, non-empty, unique,
+     * ASCII-sorted usage array for every key.
+     */
+    private fun keyUsagesForEntry(
+        bundle: JSONObject,
+        item: JSONObject
+    ): Set<ModelSigningKeyUsage> {
+        return when (bundle.optInt("schemaVersion", -1)) {
+            SCHEMA_VERSION -> {
+                if (item.has("usages")) {
+                    throw ModelManifestException(
+                        "Pakiet v1 nie może zawierać niewersjonowanego pola usages."
+                    )
+                }
+                setOf(ModelSigningKeyUsage.MANIFEST)
+            }
+            SCHEMA_VERSION_WITH_USAGE -> {
+                val values = item.optJSONArray("usages")
+                    ?: throw ModelManifestException("Brak jawnej listy zastosowań klucza.")
+                if (values.length() !in 1..ModelSigningKeyUsage.values().size) {
+                    throw ModelManifestException("Nieprawidłowa liczba zastosowań klucza.")
+                }
+                val result = linkedSetOf<ModelSigningKeyUsage>()
+                var previousWireValue: String? = null
+                for (index in 0 until values.length()) {
+                    val wireValue = values.opt(index) as? String
+                        ?: throw ModelManifestException("Zastosowanie klucza musi być tekstem.")
+                    if (previousWireValue != null && previousWireValue >= wireValue) {
+                        throw ModelManifestException(
+                            "Zastosowania klucza muszą być unikalne i uporządkowane rosnąco."
+                        )
+                    }
+                    val usage = ModelSigningKeyUsage.fromWireValue(wireValue)
+                        ?: throw ModelManifestException("Nieznane zastosowanie klucza.")
+                    result.add(usage)
+                    previousWireValue = wireValue
+                }
+                result
+            }
+            else -> throw ModelManifestException("Nieobsługiwana wersja zastosowań klucza.")
+        }
+    }
+
+    private fun hasExactKeys(value: JSONObject, expected: Set<String>): Boolean {
+        if (value.length() != expected.size) return false
+        val actual = HashSet<String>()
+        val iterator = value.keys()
+        while (iterator.hasNext()) actual.add(iterator.next())
+        return actual == expected
     }
 
     private fun verifyRootSignedBundle(bundleBytes: ByteArray, signatureBase64: String): JSONObject {
@@ -290,8 +393,14 @@ class ModelManifestTrustStore(
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { byte -> "%02x".format(byte) }
 
     private fun validateBundle(parsed: JSONObject) {
-        if (parsed.optInt("schemaVersion", -1) != SCHEMA_VERSION) {
+        val schemaVersion = parsed.optInt("schemaVersion", -1)
+        if (schemaVersion !in setOf(SCHEMA_VERSION, SCHEMA_VERSION_WITH_USAGE)) {
             throw ModelManifestException("Nieobsługiwana wersja pakietu kluczy.")
+        }
+        if (schemaVersion == SCHEMA_VERSION_WITH_USAGE &&
+            !hasExactKeys(parsed, setOf("schemaVersion", "version", "keys"))
+        ) {
+            throw ModelManifestException("Pakiet v2 zawiera brakujące albo nieznane pola główne.")
         }
         if (parsed.optLong("version", -1L) <= 0L) {
             throw ModelManifestException("Wersja pakietu kluczy musi być dodatnia.")
@@ -307,6 +416,11 @@ class ModelManifestTrustStore(
         for (index in 0 until entries.length()) {
             val item = entries.optJSONObject(index)
                 ?: throw ModelManifestException("Nieprawidłowy wpis klucza podpisującego.")
+            if (schemaVersion == SCHEMA_VERSION_WITH_USAGE &&
+                !hasExactKeys(item, setOf("keyId", "publicKeyX509", "status", "usages"))
+            ) {
+                throw ModelManifestException("Wpis klucza v2 zawiera brakujące albo nieznane pola.")
+            }
             val id = item.optString("keyId", "")
             if (!KEY_ID_PATTERN.matches(id) || !identities.add(id)) {
                 throw ModelManifestException("Nieprawidłowy lub powtórzony identyfikator klucza.")
@@ -323,6 +437,7 @@ class ModelManifestTrustStore(
             }.getOrElse {
                 throw ModelManifestException("Nieznany status klucza podpisującego.")
             }
+            keyUsagesForEntry(parsed, item)
         }
     }
 
@@ -378,7 +493,10 @@ class ModelManifestTrustStore(
             .getOrElse { throw ModelManifestException("Nieprawidłowy zapis Base64: $field.", it) }
 
     companion object {
+        /** Legacy signed bundles: active keys are implicitly manifest-only. */
         const val SCHEMA_VERSION = 1
+        /** Signed bundles with explicit per-key capabilities. */
+        const val SCHEMA_VERSION_WITH_USAGE = 2
         const val MAX_BUNDLE_BYTES = 256 * 1024
         const val MAX_PERSISTED_ENVELOPE_BYTES = 384 * 1024
         const val MAX_KEYS = 64
