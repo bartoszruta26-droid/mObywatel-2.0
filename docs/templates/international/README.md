@@ -42,3 +42,18 @@ Wartości domyślne są starterami redakcyjnymi i metadanymi źródłowymi. Nie 
 - Wersja schematu treści: 5
 - Grupa aplikacji: **Służba międzynarodowa**
 - Trasy dokumentów są generowane z `officialGraphicDocumentTargets()`.
+
+## Rozszerzona podstawa prawna i funkcje obywatelskie
+
+Rozwinięte opracowanie prawne znajduje się w:
+- `docs/audits/rozszerzona-podstawa-prawna-mikropanstwo-sluzba-narodow-who.md` — mikropaństwo/enklawa, kryteria Montevideo, tytuł terytorialny, funkcja „Posła Narodów”, zdrowie, rozwój, gospodarność, reprezentacja w ONZ i WHO;
+- `obywatel-android/app/src/main/assets/content/legal_reference_texts.json` — cztery nowe teksty w sekcji `texts`: `micronation_statehood`, `nations_un_service`, `international_representation`, `who_health_representation`. Wersja schematu tekstów prawnych: 5.
+
+### Zasady prezentacji prawnej
+
+- Argumenty wspierające społeczną i rzeczniczą działalność należy eksponować wprost: Karta NZ art. 1, 55–56; Konstytucja WHO; ICESCR art. 12; Deklaracja o prawie do rozwoju; Karta NZ art. 71.
+- Nazwa „Poseł Narodów” jest w projekcie opisana jako funkcja obywatelsko-rzecznicza, o ile nie istnieje odrębne, formalne uwierzytelnienie przez właściwy organ ONZ.
+- Reprezentacja własnego podmiotu, pełnomocnictwo cywilne, udział NGO w konsultacjach ECOSOC i reprezentacja państwa członkowskiego w ONZ są odrębnymi trybami.
+- Konwencja Montevideo stanowi podstawę argumentacji o kryteriach państwowości i niezależności istnienia politycznego od uznania; dokumentacja musi oddzielnie wykazać kryteria art. 1 i tytuł do terytorium.
+- Nie wolno utożsamiać najmu, dzierżawy, użyczenia lub własności nieruchomości z przeniesieniem suwerenności terytorialnej.
+- Informacje o warunkach proceduralnych i zakresie kompetencji są zachowywane, aby opis prawny nie sugerował skutków, których dany przepis nie ustanawia.
