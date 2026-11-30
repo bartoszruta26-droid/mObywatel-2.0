@@ -347,6 +347,13 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
     var selected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<VatQrItem?>(null) }
     var consignment by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var invoice by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var mrn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var cnHsCode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var massNet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var massGross by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var dispatchPlace by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var dispatchDate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var sourceDocumentReference by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var description by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var quantity by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("1") }
     var destination by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -400,6 +407,14 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
         )
         androidx.compose.material3.OutlinedTextField(consignment, { consignment = it }, label = { androidx.compose.material3.Text("Identyfikator przesyłki") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(invoice, { invoice = it }, label = { androidx.compose.material3.Text("Numer faktury / zamówienia") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.Text("Pola celne i transportowe są opcjonalne — wypełnij je, gdy występują lub są wymagane dla danej procedury.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        androidx.compose.material3.OutlinedTextField(mrn, { mrn = it }, label = { androidx.compose.material3.Text("MRN (jeżeli nadano)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(cnHsCode, { cnHsCode = it }, label = { androidx.compose.material3.Text("Kod CN/HS (jeżeli wymagany)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(massNet, { massNet = it }, label = { androidx.compose.material3.Text("Masa netto kg (jeżeli znana)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(massGross, { massGross = it }, label = { androidx.compose.material3.Text("Masa brutto kg / bagażu (jeżeli znana)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(dispatchPlace, { dispatchPlace = it }, label = { androidx.compose.material3.Text("Miejsce nadania") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(dispatchDate, { dispatchDate = it }, label = { androidx.compose.material3.Text("Data nadania (RRRR-MM-DD)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(sourceDocumentReference, { sourceDocumentReference = it }, label = { androidx.compose.material3.Text("Odnośnik do źródłowego dokumentu (opcjonalnie)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(description, { description = it }, label = { androidx.compose.material3.Text("Opis przedmiotu") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(quantity, { quantity = it }, label = { androidx.compose.material3.Text("Ilość") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(destination, { destination = it }, label = { androidx.compose.material3.Text("Deklarowane miejsce przeznaczenia") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
@@ -411,7 +426,10 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
                     val item = VatQrItem(
                         consignmentId = consignment.trim(), invoiceNumber = invoice.trim(),
                         description = description.trim(), quantity = quantity.trim(),
-                        declaredDestination = destination.trim(), finalRecipient = recipient.trim()
+                        declaredDestination = destination.trim(), finalRecipient = recipient.trim(),
+                        mrn = mrn.trim(), massNetKg = massNet.trim(), massGrossKg = massGross.trim(),
+                        cnHsCode = cnHsCode.trim(), dispatchPlace = dispatchPlace.trim(), dispatchDate = dispatchDate.trim(),
+                        sourceDocumentReference = sourceDocumentReference.trim()
                     )
                     VatQrInventory.add(context, item)
                     items = VatQrInventory.load(context)
