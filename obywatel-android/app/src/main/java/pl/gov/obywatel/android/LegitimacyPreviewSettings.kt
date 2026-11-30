@@ -680,7 +680,8 @@ internal fun mergeSharedLegitimacyAppearance(
     shared: LegitimacyPreviewSettings
 ): LegitimacyPreviewSettings {
     // Wspólny układ i geometria są nadrzędne dla każdej legitymacji.
-    // Wspólne zasoby graficzne i geometria zastępują odpowiednie wartości dokumentu.
+    // Zasoby przypisane do konkretnego dokumentu pozostają jego własnością;
+    // wspólne zasoby są używane wyłącznie jako wartości domyślne.
     return document.copy(
         showReverse = shared.showReverse,
         orientation = shared.orientation,
@@ -689,10 +690,10 @@ internal fun mergeSharedLegitimacyAppearance(
         showCrest = shared.showCrest,
         showLogo = shared.showLogo,
         showBackground = shared.showBackground,
-        crestAssetId = shared.crestAssetId,
-        flagAssetId = shared.flagAssetId,
-        backgroundAssetId = shared.backgroundAssetId,
-        logoAssetId = shared.logoAssetId,
+        crestAssetId = document.crestAssetId.ifBlank { shared.crestAssetId },
+        flagAssetId = document.flagAssetId.ifBlank { shared.flagAssetId },
+        backgroundAssetId = document.backgroundAssetId.ifBlank { shared.backgroundAssetId },
+        logoAssetId = document.logoAssetId.ifBlank { shared.logoAssetId },
         graphicScale = shared.graphicScale,
         graphicRotation = shared.graphicRotation,
         graphicOffsetX = shared.graphicOffsetX,
