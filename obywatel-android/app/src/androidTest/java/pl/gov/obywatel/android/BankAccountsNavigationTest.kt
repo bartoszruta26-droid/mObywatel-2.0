@@ -26,8 +26,14 @@ class BankAccountsNavigationTest {
     @Before
     fun resetDocumentDisplayPreferences() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // Continuous dashboard tilt sensor updates can prevent Compose/Espresso from becoming idle.
+        // Disable this optional visual effect for deterministic navigation tests, then recreate
+        // the activity so the preference is applied before the test interacts with the UI.
+        check(context.getSharedPreferences("application_appearance", Context.MODE_PRIVATE)
+            .edit().putBoolean("document_tile_motion_enabled", false).commit())
         context.getSharedPreferences("document_display_preferences", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        composeRule.activityRule.scenario.recreate()
     }
 
     private fun openSettingsMenu() {
