@@ -19,10 +19,11 @@ Nonce zapobiega ponownemu użyciu przechwyconej odpowiedzi w innym żądaniu. Ni
 
 ## Kanoniczny format podpisywanych bajtów
 
-Kodowanie to ASCII, zakończenia linii LF, dokładnie sześć pól w podanej kolejności oraz końcowy LF. Podpis RSA/SHA-256 obejmuje wszystkie bajty, łącznie z końcowym LF.
+Kodowanie to ASCII, zakończenia linii LF, dokładnie siedem pól w podanej kolejności oraz końcowy LF. Wersja schematu 2 wymaga jawnego pola domeny `domain=ai-model-manifest-checkpoint`; domena jest częścią podpisywanych bajtów, a inna lub brakująca wartość powoduje odmowę. Podpis RSA/SHA-256 obejmuje wszystkie bajty, łącznie z końcowym LF.
 
 ```text
-schemaVersion=1
+schemaVersion=2
+domain=ai-model-manifest-checkpoint
 revision=42
 manifestSha256=<64 małe znaki hex>
 nonce=<32..128 znaków A-Z a-z 0-9 _ ->
@@ -30,7 +31,7 @@ issuedAtEpochSeconds=1800000000
 expiresAtEpochSeconds=1800000300
 ```
 
-Nie wolno normalizować, przepisywać ani ponownie serializować treści przed weryfikacją podpisu. Weryfikator odrzuca inną kolejność, dodatkowe pola, CRLF, brak końcowego LF, wartości spoza zakresu, niekanoniczny skrót oraz podpis o nieprawidłowej długości.
+Nie wolno normalizować, przepisywać ani ponownie serializować treści przed weryfikacją podpisu. Weryfikator odrzuca inną kolejność, dodatkowe pola, brak lub podmianę domeny, starszą wersję schematu, CRLF, brak końcowego LF, wartości spoza zakresu, niekanoniczny skrót oraz podpis o nieprawidłowej długości.
 
 ## Polityka czasu
 
@@ -50,7 +51,7 @@ Nie wolno normalizować, przepisywać ani ponownie serializować treści przed w
 
 ## Testy
 
-Testy jednostkowe obejmują poprawny podpis i nonce, odpowiedź przechwyconą z innego żądania, wygaśnięcie, odpowiedź z przyszłości, nadmierny okres ważności, modyfikację bajtów, niekanoniczną kolejność, brak końcowego LF, błędne pola, słaby klucz RSA i podpis od nieuprawnionego klucza.
+Testy jednostkowe obejmują poprawny podpis i nonce, odpowiedź przechwyconą z innego żądania, podmianę lub brak domeny mimo poprawnego podpisu, odrzucenie starszej wersji schematu, wygaśnięcie, odpowiedź z przyszłości, nadmierny okres ważności, modyfikację bajtów, niekanoniczną kolejność, brak końcowego LF, błędne pola, słaby klucz RSA i podpis od nieuprawnionego klucza.
 
 ## Stan wdrożenia
 

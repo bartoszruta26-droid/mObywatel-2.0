@@ -24,7 +24,8 @@ class SignedModelManifestCheckpointVerifierTest {
         issuedAt: String = (now - 10).toString(),
         expiresAt: String = (now + 120).toString()
     ): ByteArray = (
-        "schemaVersion=1\n" +
+        "schemaVersion=2\n" +
+            "domain=ai-model-manifest-checkpoint\n" +
             "revision=$revision\n" +
             "manifestSha256=$digest\n" +
             "nonce=$requestNonce\n" +
@@ -99,7 +100,7 @@ class SignedModelManifestCheckpointVerifierTest {
         val pair = keyPair()
         val original = payload()
         val signature = sign(original, pair)
-        val revisionValueOffset = "schemaVersion=1\nrevision=".toByteArray(Charsets.US_ASCII).size
+        val revisionValueOffset = "schemaVersion=2\ndomain=ai-model-manifest-checkpoint\nrevision=".toByteArray(Charsets.US_ASCII).size
         val tampered = original.copyOf()
         tampered[revisionValueOffset] = 51.toByte()
         assertThrows(ModelManifestException::class.java) {
@@ -107,7 +108,8 @@ class SignedModelManifestCheckpointVerifierTest {
         }
 
         val reordered = (
-            "schemaVersion=1\n" +
+            "schemaVersion=2\n" +
+                "domain=ai-model-manifest-checkpoint\n" +
                 "manifestSha256=" + "a".repeat(64) + "\n" +
                 "revision=12\n" +
                 "nonce=$nonce\n" +
@@ -116,6 +118,24 @@ class SignedModelManifestCheckpointVerifierTest {
             ).toByteArray(Charsets.US_ASCII)
         assertThrows(ModelManifestException::class.java) {
             verify(reordered, pair)
+        }
+    }
+
+    @Test
+    fun rejectsCrossProtocolDomainSubstitutionEvenWithValidPinnedRootSignature() {
+        val pair = keyPair()
+        val canonical = payload().toString(Charsets.US_ASCII)
+        val wrongDomain = canonical.replace(
+            "domain=ai-model-manifest-checkpoint\n",
+            "domain=ai-model-package\n"
+        )
+        val missingDomain = canonical.replace("domain=ai-model-manifest-checkpoint\n", "")
+        val legacySchema = canonical.replace("schemaVersion=2\n", "schemaVersion=1\n")
+
+        listOf(wrongDomain, missingDomain, legacySchema).forEach { text ->
+            assertThrows(ModelManifestException::class.java) {
+                verify(text.toByteArray(Charsets.US_ASCII), pair)
+            }
         }
     }
 
