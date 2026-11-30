@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.catalog
 
+import java.util.Collections
+import java.util.LinkedHashSet
+
 /**
  * A catalog that can be consumed by installation code only after its exact manifest
  * bytes have been verified by the current root-authenticated trust store.
@@ -18,7 +21,7 @@ class VerifiedAiModelCatalog private constructor(
     val provenance: ModelManifestProvenance
 ) : AiModelCatalog {
     private val signedManifestBytes = manifestBytes.copyOf()
-    private val delegate = ManifestBackedAiModelCatalog(manifest)
+    private val delegate = ManifestBackedAiModelCatalog(immutableManifestCopy(manifest))
 
     override fun list(task: AiModelTask?, language: String?): List<AiModelDescriptor> =
         delegate.list(task, language)
@@ -49,6 +52,20 @@ class VerifiedAiModelCatalog private constructor(
             requireSameProvenance(current)
             action()
         }
+
+    private fun immutableManifestCopy(source: AiModelManifest): AiModelManifest {
+        val descriptors = source.models.map { descriptor ->
+            descriptor.copy(
+                languages = Collections.unmodifiableSet(LinkedHashSet(descriptor.languages)),
+                requiredAbis = Collections.unmodifiableSet(LinkedHashSet(descriptor.requiredAbis)),
+                capabilities = Collections.unmodifiableSet(LinkedHashSet(descriptor.capabilities))
+            )
+        }
+        return AiModelManifest(
+            schemaVersion = source.schemaVersion,
+            models = Collections.unmodifiableList(descriptors)
+        )
+    }
 
     private fun requireSameProvenance(current: VerifiedModelManifest) {
         if (current.provenance != provenance) {
