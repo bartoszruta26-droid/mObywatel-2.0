@@ -112,6 +112,23 @@ object TtsPolishTextNormalizer {
     private val datePrefixContextPattern = Regex(
         """(?iu)\b(?:data(?:\s+(?:urodzenia|wizyty))?|dnia|dn\.?|z\s+dnia|w\s+dniu|dzień|dzien|rok|roku|miesiąc|miesiac|termin(?:\s+wizyty)?)\s*[:.]?\s*$"""
     )
+    // Only labelled dates with an explicit Polish genitive month are expanded.
+    // The year remains numeric; invalid calendar dates remain untouched.
+    private val dateMonthAfterDayPattern = Regex(
+        """(?iu)^\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)(?![\p{L}])(?:[,\s]+([0-9]{4})(?![\p{L}\p{N}]))?"""
+    )
+    private val dateMonthMaximumDays = mapOf(
+        "stycznia" to 31, "lutego" to 29, "marca" to 31, "kwietnia" to 30,
+        "maja" to 31, "czerwca" to 30, "lipca" to 31, "sierpnia" to 31,
+        "września" to 30, "października" to 31, "listopada" to 30, "grudnia" to 31
+    )
+    private val dateOrdinalUnderTwenty = listOf(
+        "", "pierwszego", "drugiego", "trzeciego", "czwartego", "piątego",
+        "szóstego", "siódmego", "ósmego", "dziewiątego", "dziesiątego",
+        "jedenastego", "dwunastego", "trzynastego", "czternastego",
+        "piętnastego", "szesnastego", "siedemnastego", "osiemnastego",
+        "dziewiętnastego"
+    )
     private val dateSuffixContextPattern = Regex(
         """(?iu)^\s*(?:dzień|dzien|dnia|dn\.?)(?=\s|[.,;:]|$)"""
     )
@@ -278,6 +295,22 @@ object TtsPolishTextNormalizer {
             replacements += Replacement(match.range.first, match.range.last + 1,
                 match.range.first, applySourceCasing(original, rule.spoken))
         }
+        standaloneIntegerPattern.findAll(source).forEach { match ->
+            val prefix = source.substring(0, match.range.first)
+            if (!datePrefixContextPattern.containsMatchIn(prefix)) return@forEach
+            val dateMatch = dateMonthAfterDayPattern.find(source.substring(match.range.last + 1))
+                ?: return@forEach
+            val day = match.groupValues[1].toIntOrNull() ?: return@forEach
+            val month = dateMatch.groupValues[1].lowercase(Locale.ROOT)
+            val yearText = dateMatch.groupValues[2].takeIf { it.isNotEmpty() }
+            if (!isValidLabeledDate(day, month, yearText)) return@forEach
+            replacements += Replacement(
+                start = match.range.first,
+                end = match.range.last + 1,
+                tokenStart = match.range.first,
+                spoken = spellDateDayOrdinalGenitive(day)
+            )
+        }
         numericUnitPattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)
             val suffix = source.substring(match.range.last + 1)
@@ -401,6 +434,27 @@ object TtsPolishTextNormalizer {
         return normalized.length <= 3 &&
             normalized.all(Char::isLetter) &&
             normalized !in shortCountNouns
+    }
+
+    private fun spellDateDayOrdinalGenitive(day: Int): String {
+        require(day in 1..31)
+        return when {
+            day < 20 -> dateOrdinalUnderTwenty[day]
+            day == 20 -> "dwudziestego"
+            day < 30 -> "dwudziestego ${dateOrdinalUnderTwenty[day - 20]}"
+            day == 30 -> "trzydziestego"
+            else -> "trzydziestego pierwszego"
+        }
+    }
+
+    private fun isValidLabeledDate(day: Int, month: String, yearText: String?): Boolean {
+        val maximumDay = dateMonthMaximumDays[month] ?: return false
+        if (day !in 1..maximumDay) return false
+        if (month == "lutego" && day == 29 && yearText != null) {
+            val year = yearText.toIntOrNull()?.takeIf { it in 1..9_999 } ?: return false
+            return year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
+        }
+        return true
     }
 
     private fun isTextualRangeContext(prefix: String, suffix: String): Boolean =
