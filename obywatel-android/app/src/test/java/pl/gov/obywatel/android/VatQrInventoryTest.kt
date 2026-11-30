@@ -24,6 +24,37 @@ class VatQrInventoryTest {
     }
 
     @Test
+    fun csvAndReceiptReportIncludeOptionalCustomsAndEvidenceFields() {
+        val item = VatQrItem(
+            consignmentId = "bag-2026-01",
+            invoiceNumber = "FV/42",
+            description = "Apteczka",
+            quantity = "2",
+            declaredDestination = "Placówka odbiorcy",
+            finalRecipient = "Szpital",
+            mrn = "26PL12345678901234",
+            cnHsCode = "30065000",
+            massGrossKg = "12.5",
+            dispatchPlace = "Warszawa",
+            dispatchDate = "2026-11-30",
+            evidenceIssuer = "Przewoźnik",
+            issuerAuthority = "Oświadczenie przewożącego",
+            sourceDocumentReference = "source.pdf",
+            sourceDocumentSha256 = "abc123",
+            sourceVerificationStatus = "zweryfikowany",
+            evidenceClassification = "doręczenie"
+        )
+        val csv = VatQrInventory.exportCsv(listOf(item))
+        assertTrue(csv.contains("mrn"))
+        assertTrue(csv.contains("26PL12345678901234"))
+        assertTrue(csv.contains("abc123"))
+        val report = VatQrInventory.receiptReport(listOf(item), "Szpital")
+        assertTrue(report.contains("sourceDocumentSha256"))
+        assertTrue(report.contains("evidenceClassification"))
+        assertTrue(report.contains("30065000"))
+    }
+
+    @Test
     fun exportCsvEscapesCommasAndQuotes() {
         val item = VatQrItem(
             itemId = "item-1",
