@@ -252,7 +252,6 @@ internal object VatQrInventory {
                 .put("sourceDocumentReference", item.sourceDocumentReference)
                 .put("sourceDocumentSha256", item.sourceDocumentSha256).put("sourceDocumentSizeBytes", item.sourceDocumentSizeBytes)
                 .put("sourceDocumentMimeType", item.sourceDocumentMimeType).put("sourceDocumentAddedAtEpochMillis", item.sourceDocumentAddedAtEpochMillis)
-                .put("evidenceIssuer", item.evidenceIssuer).put("issuerAuthority", item.issuerAuthority)
                 .put("sourceVerificationStatus", item.sourceVerificationStatus)
                 .put("evidenceClassification", item.evidenceClassification)
                 .put("receivedByExpectedRecipient", received)
@@ -301,7 +300,6 @@ internal object VatQrInventory {
                 .put("sourceDocumentReference",item.sourceDocumentReference)
                 .put("sourceDocumentSha256",item.sourceDocumentSha256).put("sourceDocumentSizeBytes",item.sourceDocumentSizeBytes)
                 .put("sourceDocumentMimeType",item.sourceDocumentMimeType).put("sourceDocumentAddedAtEpochMillis",item.sourceDocumentAddedAtEpochMillis)
-                .put("evidenceIssuer",item.evidenceIssuer).put("issuerAuthority",item.issuerAuthority)
                 .put("sourceVerificationStatus",item.sourceVerificationStatus)
                 .put("evidenceClassification",item.evidenceClassification)
                 .put("confirmations",JSONArray().also { events -> item.confirmations.forEach { events.put(confirmationJson(it)) } }))
@@ -410,7 +408,7 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             runCatching {
-                val directory = File(context.noBackupFilesDir, "vat-qr-source-documents").apply { mkdirs() }
+                val directory = File(context.filesDir, "donation-attachments/vat-qr-source-documents").apply { mkdirs() }
                 val file = File(directory, "source-${System.currentTimeMillis()}")
                 context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
                     ?: error("Nie można odczytać wybranego dokumentu.")
