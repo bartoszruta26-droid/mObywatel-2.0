@@ -37,6 +37,124 @@ Rekord delegacji/rotacji powinien zawierać co najmniej:
 
 Weryfikator musi sprawdzić podpis w kontekście właściwej domeny, relację następstwa, dozwolone zastosowanie, epokę, zakres i okres ważności. Nie wolno akceptować samodzielnie przedstawionego nowego klucza bez łańcucha zaufania prowadzącego do przypiętego root.
 
+## Kanoniczny format przejścia klucza — wersja referencyjna 1
+
+Poniższy format jest normatywnym kontraktem serializacji dla implementacji protokołu. Nie jest jeszcze parserem ani wdrożeniem rotacji w aplikacji.
+
+### Bajty i podpis
+
+- Kodowanie: wyłącznie ASCII; niedozwolony BOM, znaki spoza ASCII, tabulatory i spacje końcowe.
+- Zakończenia linii: LF (0x0A); dokładnie jeden końcowy LF.
+- Kolejność pól: dokładnie taka jak w schemacie; brak pól opcjonalnych, duplikatów i rozszerzeń.
+- Liczby całkowite: zapis dziesiętny bez znaku plus, separatorów i zer wiodących; zero jest dozwolone wyłącznie w polu, dla którego opisano je jako wartość specjalną.
+- Skróty: 64 małe znaki szesnastkowe SHA-256.
+- Identyfikatory: ASCII, wzorzec [A-Za-z0-9][A-Za-z0-9._-]{0,63}; identyfikatory produktu dodatkowo zapisane małymi literami.
+- Podpis jest odłączony od payloadu i obejmuje dokładne bajty payloadu, łącznie z końcowym LF. Podpisu nie wolno obliczać po parsowaniu i ponownej serializacji.
+- Algorytm podpisu wybiera się z uwierzytelnionego rekordu klucza wystawcy, a nie z niezaufanego nagłówka transportowego. Implementacja musi mieć zamkniętą allowlistę algorytmów.
+- Odcisk klucza publicznego jest SHA-256 bajtów DER SubjectPublicKeyInfo. Klient pobiera klucz jako osobny obiekt i sam oblicza odcisk; nie ufa odciskowi podanemu bez weryfikacji klucza.
+
+### Payload przejścia
+
+Wersja 1 ma dokładnie 18 pól w następującej kolejności:
+
+~~~text
+schemaVersion=1
+domain=ai-release-key-transition
+rootEpoch=1
+sequence=1
+issuerKeyId=root-release
+issuerPublicKeySha256=<64 lowercase hex>
+subjectKeyId=release-2026-q4
+subjectAlgorithm=SHA256withRSA
+subjectPublicKeySha256=<64 lowercase hex>
+usages=checkpoint,manifest,transition
+repositoryId=1432331942
+productId=obywatel-android
+issuedAtEpochSeconds=1800000000
+notBeforeEpochSeconds=1800000300
+notAfterEpochSeconds=1831536000
+overlapUntilEpochSeconds=0
+previousTransitionSha256=-
+reason=scheduled-rotation
+~~~
+
+Wartości w przykładzie skrótów są symbolami zastępczymi; przykład pokazuje kolejność i składnię, a nie kompletny artefakt kryptograficzny.
+
+Znaczenie i walidacja pól:
+
+- rootEpoch: dodatnia epoka przypiętego root; zmienia się wyłącznie w procedurze odzyskiwania root.
+- sequence: dodatnia, kolejna sekwencja przejścia w danej epoce root.
+- issuerKeyId i issuerPublicKeySha256: wystawca musi istnieć w aktualnym magazynie zaufania, mieć status aktywny i uprawnienie transition.
+- subjectKeyId i subjectPublicKeySha256: nowy klucz; identyfikator i odcisk nie mogą kolidować z innym kluczem, także unieważnionym.
+- subjectAlgorithm: wyłącznie wartość z wersjonowanej allowlisty implementacji, początkowo SHA256withRSA albo Ed25519. Wpis w schemacie nie oznacza, że oba algorytmy są już obsługiwane przez aplikację.
+- usages: niepusta, bezduplikatowa lista z dozwolonych wartości checkpoint, manifest, revocation, transition, uporządkowana rosnąco według ASCII i rozdzielona przecinkami bez spacji.
+- repositoryId i productId: zakres delegacji; klient odrzuca rekord przeznaczony dla innego repozytorium lub produktu.
+- issuedAtEpochSeconds, notBeforeEpochSeconds i notAfterEpochSeconds: dodatnie sekundy Unix. Wymagane: issuedAt <= notBefore < notAfter.
+- overlapUntilEpochSeconds: 0 oznacza brak nakładania. W przeciwnym razie wartość musi mieścić się w przedziale [notBefore, notAfter]. Stary klucz może być akceptowany w okresie nakładania wyłącznie zgodnie z podpisaną polityką przejścia. Koniec nakładania nie może przekraczać notAfter poprzedniego klucza; klient sprawdza tę relację z już zweryfikowanego rekordu poprzednika.
+- previousTransitionSha256: SHA-256 dokładnych bajtów poprzedniego payloadu przejścia. Wartość '-' jest dozwolona wyłącznie dla pierwszego przejścia w nowej epoce root.
+- reason: zamknięty słownik: scheduled-rotation, incident-response albo policy-change.
+
+Czas systemowy urządzenia nie jest samodzielnym źródłem zaufania do ważności delegacji. Jeżeli polityka wymaga decyzji na podstawie czasu, implementacja musi wskazać zaufane źródło czasu i zachowanie przy braku synchronizacji; w przeciwnym razie operacja wymagająca tej decyzji kończy się odmową.
+
+### Payload unieważnienia
+
+Unieważnienie ma osobną domenę i osobny łańcuch sekwencyjny. Wersja 1 ma dokładnie 14 pól:
+
+~~~text
+schemaVersion=1
+domain=ai-release-key-revocation
+rootEpoch=1
+sequence=1
+issuerKeyId=release-2026-q4
+issuerPublicKeySha256=<64 lowercase hex>
+revokedKeyId=release-2026-q3
+revokedKeyPublicKeySha256=<64 lowercase hex>
+scope=all
+reason=compromised
+issuedAtEpochSeconds=1800000600
+previousRevocationSha256=-
+repositoryId=1432331942
+productId=obywatel-android
+~~~
+
+Wartości skrótów są symbolami zastępczymi. Wersja 1 dopuszcza wyłącznie scope=all, aby uniknąć niejednoznacznego częściowego unieważnienia. Rozszerzenie zakresu wymaga nowej wersji schematu.
+
+Dozwolone reason: compromised, retired, superseded albo policy-violation. Wystawca musi mieć aktywne uprawnienie revocation. Rekord wskazuje zarówno keyId, jak i odcisk klucza, a klient wymaga zgodności obu wartości z magazynem zaufania.
+
+Unieważnienie staje się skuteczne po zweryfikowaniu podpisu, łańcucha i atomowym zapisaniu nowej sekwencji oraz skrótu w zaufanej kotwicy. Pole issuedAtEpochSeconds służy do audytu; nie opóźnia skutku unieważnienia i nie jest dowodem świeżości. Wersja 1 nie obsługuje wyjątków dla historycznych artefaktów. Jeżeli potrzebne będzie zachowanie wybranych artefaktów, muszą one otrzymać osobne, jawne i podpisane wyjątki wiążące się z ich dokładnymi skrótami.
+
+### Reguły łańcucha i aktualizacji kotwicy
+
+Dla przejść i unieważnień klient prowadzi oddzielne sekwencje i skróty w obrębie epoki root:
+
+1. Niższa epoka lub sekwencja oznacza próbę rollbacku i jest odrzucana.
+2. Ta sama sekwencja i ten sam skrót oznaczają idempotentne ponowienie; nie zmieniają stanu.
+3. Ta sama sekwencja i inny skrót oznaczają equivocation; klient odmawia i rejestruje błąd bezpieczeństwa.
+4. Wyższa sekwencja jest akceptowana wyłącznie po zweryfikowaniu kompletnego łańcucha i zgodności previous*Sha256 z aktualnym skrótem. Brakującego ogniwa nie wolno zastępować samą wyższą liczbą.
+5. Zmiana rootEpoch wymaga odrębnego, provisionowanego mechanizmu odzyskiwania root z progiem podpisów. Zwykła rotacja klucza wydawniczego nie może zmienić epoki root.
+6. Zapis stanu powinien być operacją compare-and-swap obejmującą co najmniej rootEpoch, transitionSequence/hash i revocationSequence/hash. Jeżeli kotwica nie obsługuje atomowej aktualizacji krotki, implementacja musi użyć jawnego protokołu odzyskiwania po awarii, który nigdy nie obniża żadnej zaakceptowanej wartości.
+7. Dopiero po trwałym zatwierdzeniu nowego stanu klient publikuje nowy magazyn zaufania do użycia przez instalator. Awaria przed zatwierdzeniem pozostawia stary stan; awaria po zatwierdzeniu musi odtworzyć dokładnie obiekt wskazany przez kotwicę.
+
+Aktualny checkpoint manifestu z domeną ai-model-manifest-checkpoint wiąże skrót manifestu i nonce żądania, ale sam w sobie nie dowodzi świeżości listy unieważnień ani pakietu delegacji. Przed produkcyjnym użyciem katalogu checkpoint musi zostać rozszerzony lub uzupełniony o podpisane skróty aktualnego pakietu zaufania i listy unieważnień. Do tego czasu nie wolno deklarować, że klient offline zna najnowszy stan unieważnień.
+
+### Minimalny zestaw wektorów parsera
+
+Testy parsera powinny używać osobnych fixture'ów dla obu domen i sprawdzać:
+
+- dokładną liczbę i kolejność pól, ASCII, LF i pojedynczy końcowy LF;
+- odmowę dla BOM, CRLF, dodatkowego pola, duplikatu, pustej wartości i białych znaków;
+- odmowę dla domeny obcej, nieznanej wersji schematu i niekanonicznych liczb;
+- odmowę dla nieuporządkowanych, powtórzonych lub nieznanych usages;
+- ponowne obliczenie odcisku DER SubjectPublicKeyInfo i porównanie go z payloadem;
+- wystawcę bez właściwego uprawnienia, niezgodny produkt/repozytorium i kolizję keyId;
+- granice notBefore/notAfter/overlap oraz brak wiarygodnego czasu;
+- poprawny łańcuch, brakujące ogniwo, błędny previous*Sha256, rollback i equivocation;
+- unieważnienie z prawidłowym wystawcą, niezgodnym odciskiem, starszą sekwencją i konfliktem tej samej sekwencji;
+- awarię przed i po zatwierdzeniu kotwicy oraz odtworzenie bez obniżenia stanu.
+
+Wektory serializacji z symbolami zastępczymi skrótów nie są wektorami poprawnego podpisu. Testy kryptograficzne muszą dodatkowo używać kontrolowanych kluczy testowych i sprawdzać podpis dokładnych bajtów, a testy urządzeniowe muszą potwierdzić rzeczywiste właściwości kotwicy.
+
+
 ## Procedura zwykłej rotacji
 
 1. Wygenerować nowy klucz wydawniczy w zatwierdzonym środowisku i opublikować jego klucz publiczny oraz odcisk.
