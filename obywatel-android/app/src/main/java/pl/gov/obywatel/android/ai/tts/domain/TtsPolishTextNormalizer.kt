@@ -7,11 +7,14 @@ import java.util.Locale
 
 data class TtsTextSourceMapping(
     val outputStartUtf16: Int, val outputEndUtf16: Int,
-    val sourceStartUtf16: Int, val sourceEndUtf16: Int
+    val sourceStartUtf16: Int, val sourceEndUtf16: Int,
+    /** True only when output and source offsets correspond one-to-one. */
+    val preservesOffsets: Boolean = false
 ) {
     init {
         require(outputStartUtf16 >= 0 && outputEndUtf16 > outputStartUtf16)
         require(sourceStartUtf16 >= 0 && sourceEndUtf16 > sourceStartUtf16)
+        require(!preservesOffsets || outputEndUtf16 - outputStartUtf16 == sourceEndUtf16 - sourceStartUtf16)
     }
 }
 
@@ -47,7 +50,17 @@ data class TtsTextNormalizationResult(
             it.outputStartUtf16 < endUtf16 && it.outputEndUtf16 > startUtf16
         }
         require(touched.isNotEmpty())
-        return touched.minOf { it.sourceStartUtf16 } until touched.maxOf { it.sourceEndUtf16 }
+        val sourceRanges = touched.map { mapping ->
+            val overlapStart = maxOf(startUtf16, mapping.outputStartUtf16)
+            val overlapEnd = minOf(endUtf16, mapping.outputEndUtf16)
+            if (mapping.preservesOffsets) {
+                (mapping.sourceStartUtf16 + overlapStart - mapping.outputStartUtf16) to
+                    (mapping.sourceStartUtf16 + overlapEnd - mapping.outputStartUtf16)
+            } else {
+                mapping.sourceStartUtf16 to mapping.sourceEndUtf16
+            }
+        }
+        return sourceRanges.minOf { it.first } until sourceRanges.maxOf { it.second }
     }
 }
 
@@ -201,29 +214,41 @@ object TtsPolishTextNormalizer {
 
         val output = StringBuilder(source.length)
         val mappings = ArrayList<TtsTextSourceMapping>()
-        fun appendMapped(value: String, sourceStart: Int, sourceEnd: Int) {
+        fun appendMapped(
+            value: String,
+            sourceStart: Int,
+            sourceEnd: Int,
+            preservesOffsets: Boolean = false
+        ) {
             if (value.isEmpty()) return
+            require(!preservesOffsets || value.length == sourceEnd - sourceStart)
             val outputStart = output.length
             output.append(value)
-            mappings += TtsTextSourceMapping(outputStart, output.length, sourceStart, sourceEnd)
+            mappings += TtsTextSourceMapping(
+                outputStart, output.length, sourceStart, sourceEnd, preservesOffsets
+            )
         }
 
         var sourceCursor = 0
         replacements.sortedBy { it.start }.forEach { replacement ->
             if (replacement.start < sourceCursor) return@forEach
             if (replacement.start > sourceCursor) {
-                appendMapped(source.substring(sourceCursor, replacement.start),
-                    sourceCursor, replacement.start)
+                appendMapped(
+                    source.substring(sourceCursor, replacement.start),
+                    sourceCursor, replacement.start, preservesOffsets = true
+                )
             }
             if (replacement.unchangedPrefixEnd > replacement.start) {
-                appendMapped(source.substring(replacement.start, replacement.unchangedPrefixEnd),
-                    replacement.start, replacement.unchangedPrefixEnd)
+                appendMapped(
+                    source.substring(replacement.start, replacement.unchangedPrefixEnd),
+                    replacement.start, replacement.unchangedPrefixEnd, preservesOffsets = true
+                )
             }
             appendMapped(replacement.spoken, replacement.tokenStart, replacement.end)
             sourceCursor = replacement.end
         }
         if (sourceCursor < source.length) {
-            appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
+            appendMapped(source.substring(sourceCursor), sourceCursor, source.length, preservesOffsets = true)
         }
         val normalized = TtsTextNormalizationResult(
             output.toString(), source.length, mappings,
