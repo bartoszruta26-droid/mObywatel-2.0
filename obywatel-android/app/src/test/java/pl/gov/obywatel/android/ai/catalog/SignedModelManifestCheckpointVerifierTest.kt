@@ -126,11 +126,11 @@ class SignedModelManifestCheckpointVerifierTest {
         val pair = keyPair()
         val canonical = payload().toString(Charsets.US_ASCII)
         val wrongDomain = canonical.replace(
-            "domain=ai-model-manifest-checkpoint\\n",
-            "domain=ai-model-package\\n"
+            "domain=ai-model-manifest-checkpoint\n",
+            "domain=ai-model-package\n"
         )
-        val missingDomain = canonical.replace("domain=ai-model-manifest-checkpoint\\n", "")
-        val legacySchema = canonical.replace("schemaVersion=2\\n", "schemaVersion=1\\n")
+        val missingDomain = canonical.replace("domain=ai-model-manifest-checkpoint\n", "")
+        val legacySchema = canonical.replace("schemaVersion=2\n", "schemaVersion=1\n")
 
         listOf(wrongDomain, missingDomain, legacySchema).forEach { text ->
             assertThrows(ModelManifestException::class.java) {
