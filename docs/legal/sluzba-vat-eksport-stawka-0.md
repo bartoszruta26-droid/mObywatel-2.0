@@ -198,3 +198,16 @@ Dla przewozu w bagażu przez misjonarza podstawowy pakiet może więc składać 
 - „religijny / deklaracja światopoglądowa” — dokument zachowany w oryginalnym brzmieniu, z odrębnym opisem faktów, które wystawca deklaruje jako zaobserwowane.
 
 Raport nie powinien sprowadzać wszystkich tych kategorii do jednego statusu „dowód eksportu”. Ma pokazywać, co konkretnie dany dokument potwierdza i czego nie potwierdza.
+
+
+## 15. Oświadczenia dotyczące Królestwa Niebieskiego, Syna Bożego i granic religijnych
+
+Aplikacja umożliwia wystawcy zapisanie deklaracji, że miejscem przeznaczenia przedmiotu jest Królestwo Niebieskie, że przekazanie następuje Synowi Bożemu, że przedmiot został złożony w ofierze albo że granicę miejsca przeznaczenia wyznacza w rozumieniu wystawcy brama św. Piotra. Treść takiego oświadczenia ma być zachowana w oryginalnym brzmieniu, wraz z autorstwem, datą, podpisem, świadkami, opisem przedmiotu i dokumentacją zdarzenia. Aplikacja nie ocenia prawdziwości przekonań religijnych i nie zastępuje ich własną interpretacją.
+
+Konwencja o prawach i obowiązkach państw, podpisana w Montevideo 26 grudnia 1933 r., w art. 1 wskazuje kryteria państwowości: stałą ludność, określone terytorium, rząd oraz zdolność do utrzymywania stosunków z innymi państwami; art. 3 stanowi, że polityczne istnienie państwa jest niezależne od uznania przez inne państwa. Aplikacja może zarejestrować stanowisko wystawcy, że wskazane przez niego miejsce spełnia te kryteria, oraz jego opis terytorium i granic. Samo powołanie Konwencji z Montevideo nie rozstrzyga jednak automatycznie, jak należy określić terytorium celne Unii Europejskiej w rozumieniu unijnego kodeksu celnego i ustawy o VAT. To odrębna kwalifikacja prawna, której nie należy utożsamiać z oceną religijnego przekonania.
+
+Dla kompletności raportu system powinien zatem przechowywać dwa odrębne pola:
+- „miejsce przeznaczenia według wystawcy” — w oryginalnym brzmieniu, w tym Królestwo Niebieskie, Państwo Kościelne, Stolica Apostolska lub Państwo Aria;
+- „faktyczny przebieg transportu poza terytorium celnym UE” — daty, miejsca, trasa i źródła potwierdzające zdarzenia fizyczne.
+
+Nie należy automatycznie zastępować jednego pola drugim ani usuwać deklaracji religijnej z raportu. W ten sposób dokumentacja zachowuje pełną treść oświadczenia, a jednocześnie pozwala przedstawić odrębnie okoliczności transportowe istotne dla rozliczenia VAT.
