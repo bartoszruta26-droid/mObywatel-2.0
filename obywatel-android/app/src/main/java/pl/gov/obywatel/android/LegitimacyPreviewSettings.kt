@@ -2894,16 +2894,27 @@ uniform float strength;
 uniform float profile;
 uniform float bitDepth;
 
-float heightAt(float2 p) {
+float rawHeightAt(float2 p) {
     half4 c = source.eval(p);
     float alpha = float(c.a);
     // BitmapShader zwraca kanały RGB z premultiplikowanym alfa.
-    // Najpierw odzyskujemy luminancję koloru, aby mapa SVG odpowiadała ścieżce CPU.
     float3 straightRgb = float3(c.r, c.g, c.b) / max(alpha, 0.001);
     float luminance = dot(straightRgb, float3(0.2126, 0.7152, 0.0722));
     float levels = exp2(clamp(bitDepth, 4.0, 8.0)) - 1.0;
     luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
     return alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78);
+}
+
+// Ten sam filtr Gaussa 3x3 co w ścieżce CPU: wygładza krawędzie
+// i zapobiega ostrym skokom wysokości pomiędzy sąsiednimi pikselami.
+float heightAt(float2 p) {
+    float2 dx = float2(mapStep.x, 0.0);
+    float2 dy = float2(0.0, mapStep.y);
+    return (
+        rawHeightAt(p - dx - dy) + 2.0 * rawHeightAt(p - dy) + rawHeightAt(p + dx - dy) +
+        2.0 * rawHeightAt(p - dx) + 4.0 * rawHeightAt(p) + 2.0 * rawHeightAt(p + dx) +
+        rawHeightAt(p - dx + dy) + 2.0 * rawHeightAt(p + dy) + rawHeightAt(p + dx + dy)
+    ) / 16.0;
 }
 
 half4 main(float2 p) {
@@ -2993,8 +3004,7 @@ private fun CredentialBumpMapLayer(
             val luminance = red * 0.2126f + green * 0.7152f + blue * 0.0722f
             val alpha = android.graphics.Color.alpha(pixel) / 255f
             // W SVG przezroczystość wyznacza obrys, a jasność wnętrza — wysokość reliefu.
-            val levels = (1 shl bitDepth.coerceIn(4, 8)) - 1
-            val quantized = kotlin.math.floor(luminance.coerceIn(0f, 1f) * levels + 0.5f) / levels
+            val quantized = CredentialReliefMap.quantizeLuminance(luminance, bitDepth)
             return alpha * (0.22f + quantized * 0.78f)
         }
         for (y in 0 until rows) {
@@ -3012,8 +3022,10 @@ private fun CredentialBumpMapLayer(
                 gloss[sample] = (sourceAlpha * (0.18f + sourceLuma * 0.82f)).coerceIn(0f, 1f)
             }
         }
+        // Wygładzenie Gaussa usuwa schodki pikseli i stabilizuje cienie na krawędziach.
+        val smoothedHeights = CredentialReliefMap.gaussianSmooth(heights, columns, rows)
         fun heightAt(x: Int, y: Int): Float =
-            heights[y.coerceIn(0, rows - 1) * columns + x.coerceIn(0, columns - 1)]
+            smoothedHeights[y.coerceIn(0, rows - 1) * columns + x.coerceIn(0, columns - 1)]
         // Drugi przebieg Sobela pracuje już na niezależnej, pełnej siatce mapy wysokości.
         for (y in 0 until rows) {
             for (x in 0 until columns) {
@@ -3028,7 +3040,7 @@ private fun CredentialBumpMapLayer(
                 normals[normalIndex + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
             }
         }
-        CredentialOpticalMaps(heights = heights, normals = normals, gloss = gloss)
+        CredentialOpticalMaps(heights = smoothedHeights, normals = normals, gloss = gloss)
     }
     var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
