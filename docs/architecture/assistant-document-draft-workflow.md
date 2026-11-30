@@ -95,3 +95,17 @@ Parser nie wykonuje zapisu, nie podejmuje decyzji o prawdziwości danych i nie u
 `EditableDocumentEditorPanel` przyjmuje teraz opcjonalny projekt AI i callbacki zmian/zatwierdzenia. Gdy host przekaże komplet wymaganych zależności, panel przeglądu pojawia się wewnątrz istniejącego edytora dokumentu. Dotychczasowe wywołania edytora pozostają zgodne dzięki parametrom opcjonalnym.
 
 Identyfikator dokumentu wskazany przez model jest kontrolowany względem zakresu wybranego przez użytkownika, ale sam w sobie nie dowodzi, że wartość rzeczywiście pochodzi z tego źródła. Interfejs oznacza go jako deklarację modelu wymagającą weryfikacji. W kolejnym etapie należy dodać identyfikatory konkretnych fragmentów źródłowych i sprawdzać ich zakresy względem ekstrakcji/OCR.
+
+
+## Bezpośrednie połączenie z LLM — etap AI-DOC-01F
+
+Dodano `DocumentDraftAssistantWorkflow`, który:
+- buduje żądanie LLM z szablonu i wyłącznie jawnie wybranych fragmentów dokumentów;
+- przekazuje fragmenty jako `UntrustedDocumentExcerpt`, a nie instrukcje systemowe;
+- domyślnie wymaga dostawcy lokalnego; dostawca zdalny jest blokowany w trybie `LOCAL_ONLY`;
+- wymaga zwykłego zakończenia generacji, odrzuca propozycje narzędzi i niepełne wyjście;
+- ogranicza liczbę fragmentów, wielkość odpowiedzi i liczbę tokenów;
+- przekazuje pełny JSON do parsera schematu, dopiero potem tworzy projekt dokumentu;
+- anuluje generację przy przekroczeniu limitu i propaguje anulowanie żądania.
+
+Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu trafia wyłącznie zwalidowany projekt ze statusem `DRAFT`, wymagający ręcznej weryfikacji.
