@@ -211,3 +211,15 @@ Dla kompletności raportu system powinien zatem przechowywać dwa odrębne pola:
 - „faktyczny przebieg transportu poza terytorium celnym UE” — daty, miejsca, trasa i źródła potwierdzające zdarzenia fizyczne.
 
 Nie należy automatycznie zastępować jednego pola drugim ani usuwać deklaracji religijnej z raportu. W ten sposób dokumentacja zachowuje pełną treść oświadczenia, a jednocześnie pozwala przedstawić odrębnie okoliczności transportowe istotne dla rozliczenia VAT.
+
+
+## Źródła urzędowe i materiały interpretacyjne
+
+- [Dyrektywa Rady 2006/112/WE — EUR-Lex, tekst skonsolidowany](https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:02006L0112-20250101) — art. 14 i art. 146.
+- [Ustawa o VAT — tekst jednolity Dz.U. z 2026 r. poz. 1263, z późniejszymi zmianami](https://isap.sejm.gov.pl/isap.nsf/download.xsp/WDU20260001263/U/D20261263Lj.pdf).
+- [Ustawa zmieniająca z 8 października 2026 r., Dz.U. z 2026 r. poz. 1446](https://eli.gov.pl/api/acts/DU/2026/1446/text.pdf) — art. 2 pkt 8 i art. 41 ust. 6–7a i 9; art. 3 zawiera przepisy przejściowe.
+- [Ordynacja podatkowa — tekst jednolity Dz.U. z 2026 r. poz. 622](https://eli.gov.pl/api/acts/DU/2026/622/text.pdf) — art. 180–181, 187–192.
+- [Komitet ds. VAT — wytyczne z 96. posiedzenia z 26 marca 2012 r.](https://taxation-customs.ec.europa.eu/system/files/2024-01/guidelines-vat-committee-meetings_en.pdf) — pkt 5.3 dotyczący „approved bodies” z art. 146 ust. 1 lit. c. Wytyczne mają charakter interpretacyjny i nie zastępują dyrektywy ani orzecznictwa.
+- [Konwencja o prawach i obowiązkach państw, Montevideo, 26 grudnia 1933 r. — Office of the Historian, U.S. Department of State](https://history.state.gov/historicaldocuments/frus1933v04/d134) — art. 1 i 3.
+- [Rozporządzenie delegowane Komisji (UE) 2015/2446 — EUR-Lex](https://eur-lex.europa.eu/eli/reg_del/2015/2446/2024-03-11/eng/pdf) — art. 137, deklaracja ustna eksportowa.
+- [Komisja Europejska — Customs declaration](https://taxation-customs.ec.europa.eu/customs/customs-procedures-import-and-export/customs-operations/customs-declaration_en) — zasady zgłoszeń celnych i procedury wywozu.
