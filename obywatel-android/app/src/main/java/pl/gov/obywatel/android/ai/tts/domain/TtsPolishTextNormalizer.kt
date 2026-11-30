@@ -86,6 +86,13 @@ object TtsPolishTextNormalizer {
         "łyżka", "łyżki", "szklanka", "szklanki", "strona", "strony",
         "grupa", "grupy", "jednostka", "jednostki"
     )
+    // Explicit neuter count nouns whose singular/dual forms are unambiguous in nominative.
+    private val neuterCountNouns = setOf(
+        "badanie", "badania", "miejsce", "miejsca", "okno", "okna",
+        "zalecenie", "zalecenia", "ćwiczenie", "ćwiczenia", "zdarzenie", "zdarzenia",
+        "rozpoznanie", "rozpoznania", "świadczenie", "świadczenia",
+        "pytanie", "pytania", "zadanie", "zadania", "urządzenie", "urządzenia"
+    )
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -207,6 +214,10 @@ object TtsPolishTextNormalizer {
     private fun spellCardinal(value: Int, followingNoun: String?): String {
         require(value in 0..9_999)
         if (value == 0) return "zero"
+        if (followingNoun in neuterCountNouns) {
+            if (value == 1) return "jedno"
+            if (value == 2) return "dwa"
+        }
         if (followingNoun in feminineCountNouns) {
             if (value == 1) return "jedna"
             if (value == 2) return "dwie"
