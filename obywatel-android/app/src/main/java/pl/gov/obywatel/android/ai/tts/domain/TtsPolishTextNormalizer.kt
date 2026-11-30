@@ -381,6 +381,8 @@ object TtsPolishTextNormalizer {
             "na litr"
         )
     )
+    // Cache numerator prefixes once; the normalizer may inspect many numbers per document.
+    private val compoundUnitPrefixes = compoundUnitForms.keys.map { it.substringBefore('/') }
 
     fun normalize(
         source: String,
@@ -599,7 +601,6 @@ object TtsPolishTextNormalizer {
         val multiCharacterUnitPrefixes = unitForms.keys.filter { it.length > 1 }
         if (multiCharacterUnitPrefixes.any(normalized::startsWith)) return true
         // Protect numbers before unknown slash units that share a whitelisted numerator.
-        val compoundUnitPrefixes = compoundUnitForms.keys.map { it.substringBefore('/') }
         if (compoundUnitPrefixes.any(normalized::startsWith)) return true
 
         return normalized.length <= 3 &&
