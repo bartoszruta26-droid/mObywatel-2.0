@@ -3469,25 +3469,23 @@ private fun DashboardDocumentGrid(
                                             stacks.clear()
                                             stacks.putAll(merged)
                                             persistStacks()
-                                        } else if (dragStartIndex >= 0) {
-                                            val from = visibleDocuments.indexOfFirst { it.first == id }
-                                            val tileHeightPx = (when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }).toPx()
-                                            val to = DocumentTileStackState.targetIndex(
-                                                dragStartIndex,
-                                                (dragOffsetY / (tileHeightPx + 8.dp.toPx())).roundToInt(),
-                                                (dragOffsetX / (size.width + 8.dp.toPx())).roundToInt(),
-                                                columns,
-                                                visibleDocuments.size
-                                            )
-                                            if (from >= 0 && to != null && to != from) {
-                                                val movingIds = stacks[id].orEmpty().ifEmpty { listOf(id) }.toSet()
-                                                val moving = orderedDocuments.filter { it.first in movingIds }
-                                                orderedDocuments.removeAll { it.first in movingIds }
-                                                val targetIdAt = visibleDocuments.getOrNull(to)?.first
-                                                val insertion = if (targetIdAt != null) orderedDocuments.indexOfFirst { it.first == targetIdAt }.coerceAtLeast(0) else orderedDocuments.size
-                                                orderedDocuments.addAll(insertion, moving)
-                                                persistOrder()
+                                        } else if (previewOrder.isNotEmpty()) {
+                                            // Zapisz dokładnie tę kolejność, którą użytkownik widział
+                                            // podczas animowanego podglądu przeciągania.
+                                            val placedIds = mutableSetOf<String>()
+                                            val reordered = buildList {
+                                                previewOrder.forEach { visibleId ->
+                                                    val groupIds = stacks[visibleId].orEmpty().ifEmpty { listOf(visibleId) }.toSet()
+                                                    orderedDocuments.filter { it.first in groupIds }.forEach { item ->
+                                                        add(item)
+                                                        placedIds += item.first
+                                                    }
+                                                }
+                                                orderedDocuments.filterNot { it.first in placedIds }.forEach(::add)
                                             }
+                                            orderedDocuments.clear()
+                                            orderedDocuments.addAll(reordered)
+                                            persistOrder()
                                         }
                                         draggedId = null
                                         dragStartIndex = -1
