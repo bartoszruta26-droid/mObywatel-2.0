@@ -132,4 +132,21 @@ class DocumentDraftTest {
             draft(listOf(suggestion("name", "A"), suggestion("name", "B")))
         }
     }
+    @Test
+    fun editingAFieldRequiresASeparateConfirmationAction() {
+        val proposal = draft(listOf(suggestion("patient-name", "Jan Kowalski")))
+            .updateFieldValue("patient-name", "Jan Nowak")
+
+        assertEquals("Jan Nowak", proposal.fields.single().value)
+        assertEquals(DocumentDraftValueOrigin.USER_INPUT, proposal.fields.single().origin)
+        assertEquals(DocumentDraftFieldReview.NEEDS_REVIEW, proposal.fields.single().review)
+
+        val confirmed = proposal.confirmField("patient-name")
+        assertEquals(DocumentDraftFieldReview.USER_CONFIRMED, confirmed.fields.single().review)
+        assertEquals(
+            DocumentDraftStatus.APPROVED,
+            confirmed.approve(1_800_000_000_000L).status
+        )
+    }
+
 }
