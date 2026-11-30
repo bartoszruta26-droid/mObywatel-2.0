@@ -89,7 +89,13 @@ class AssistantTurnCoordinatorTest {
     )
 
     private fun registry(tool: FakeTool) =
-        AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
+        AssistantToolRegistry(
+            listOf(tool),
+            ToolConfirmationGateway { true },
+            AssistantToolExecutionAuthorization { _, _, _, action ->
+                AssistantToolExecutionAuthorizationResult.Executed(action())
+            }
+        )
 
     @Test
     fun executesOnlyThroughRegistryAndFeedsTypedToolOutputIntoNextRound() = runBlocking {
