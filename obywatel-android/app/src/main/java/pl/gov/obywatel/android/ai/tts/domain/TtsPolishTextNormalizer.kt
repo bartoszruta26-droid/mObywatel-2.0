@@ -160,7 +160,10 @@ object TtsPolishTextNormalizer {
             "stopni Celsjusza", "stopnia Celsjusza")
     )
 
-    fun normalize(source: String): TtsTextNormalizationResult {
+    fun normalize(
+        source: String,
+        prosodyProfile: TtsProsodyProfile = TtsProsodyProfile.GENERAL
+    ): TtsTextNormalizationResult {
         validateUtf16(source)
         if (source.isEmpty()) return TtsTextNormalizationResult("", 0, emptyList(), TtsProsodyPlan.EMPTY)
 
@@ -226,7 +229,7 @@ object TtsPolishTextNormalizer {
             output.toString(), source.length, mappings,
             TtsProsodyPlan.empty(output.length, source.length)
         )
-        return normalized.copy(prosodyPlan = TtsProsodyAnalyzer.analyze(normalized))
+        return normalized.copy(prosodyPlan = TtsProsodyAnalyzer.analyze(normalized, prosodyProfile))
     }
 
     /**
