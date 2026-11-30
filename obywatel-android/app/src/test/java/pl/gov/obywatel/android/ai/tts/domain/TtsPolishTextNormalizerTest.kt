@@ -290,10 +290,11 @@ class TtsPolishTextNormalizerTest {
 
     @Test fun preservesOtherObliqueCasesAndMismatchedGenitivePluralForms() {
         val source = "1 osobie, 1 osobą, 1 godzinom, 1 badaniu, 1 pacjentowi, 1 pacjentem, " +
-            "2 osób, 2 badań, 2 osoby, 2 badania, 2 pacjentów"
+            "2 osób, 2 badań, 2 osoby, 2 badania, 2 pacjentów, 2 położnej, 2 dziecka, 2 pacjenta"
         assertEquals(
             "1 osobie, 1 osobą, 1 godzinom, 1 badaniu, 1 pacjentowi, 1 pacjentem, " +
-                "2 osób, 2 badań, dwie osoby, dwa badania, dwóch pacjentów",
+                "2 osób, 2 badań, dwie osoby, dwa badania, dwóch pacjentów, " +
+                "2 położnej, 2 dziecka, 2 pacjenta",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
