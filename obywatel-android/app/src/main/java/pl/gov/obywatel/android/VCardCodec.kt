@@ -502,7 +502,7 @@ internal object ContactBusinessCardCodec {
         } else {
             // RFC 6350 dopuszcza jawne VALUE=text; zachowujemy numery lokalne
             // bez dopisywania nieznanego kodu kraju lub phone-context.
-            "TEL;VALUE=text;TYPE=$type:\${escapeValue(trimmed)}"
+            "TEL;VALUE=text;TYPE=$type:${escapeValue(trimmed)}"
         }
     }
 
@@ -535,12 +535,12 @@ internal object ContactBusinessCardCodec {
             listOf(given, family).filter { it.isNotBlank() }.joinToString(" "))
             .filter { it.isNotBlank() }.joinToString(" ").ifBlank { organization }
         require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
-        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:\${escapeValue(displayName)}",
-            "N:\${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}")
+        val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}",
+            "N:${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}")
         lines += if (organization.isNotBlank()) "KIND:org" else "KIND:individual"
-        if (organization.isNotBlank()) lines += "ORG:\${escapeValue(organization)}"
-        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:\${escapeValue(it)}" }
-        fields["roleDescription"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "ROLE:\${escapeValue(it)}" }
+        if (organization.isNotBlank()) lines += "ORG:${escapeValue(organization)}"
+        fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${escapeValue(it)}" }
+        fields["roleDescription"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "ROLE:${escapeValue(it)}" }
         fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += telephoneLine(it, "voice") }
         fields["phoneMobile"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += telephoneLine(it, "cell,voice") }
         fields["phoneWork"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += telephoneLine(it, "work,voice") }
