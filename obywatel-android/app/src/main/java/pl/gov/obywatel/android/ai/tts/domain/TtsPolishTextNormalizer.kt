@@ -46,6 +46,9 @@ data class TtsTextNormalizationResult(
 
     fun sourceRangeForOutput(startUtf16: Int, endUtf16: Int): IntRange {
         require(startUtf16 >= 0 && endUtf16 > startUtf16 && endUtf16 <= text.length)
+        require(isUtf16CodePointBoundary(startUtf16) && isUtf16CodePointBoundary(endUtf16)) {
+            "Zakres wyjściowy nie może dzielić pary surogatów UTF-16."
+        }
         val touched = mappings.filter {
             it.outputStartUtf16 < endUtf16 && it.outputEndUtf16 > startUtf16
         }
@@ -61,6 +64,12 @@ data class TtsTextNormalizationResult(
             }
         }
         return sourceRanges.minOf { it.first } until sourceRanges.maxOf { it.second }
+    }
+
+    private fun isUtf16CodePointBoundary(offset: Int): Boolean {
+        if (offset == 0 || offset == text.length) return true
+        return !(Character.isHighSurrogate(text[offset - 1]) &&
+            Character.isLowSurrogate(text[offset]))
     }
 }
 

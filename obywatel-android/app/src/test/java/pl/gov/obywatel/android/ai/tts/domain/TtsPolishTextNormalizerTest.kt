@@ -460,6 +460,32 @@ class TtsPolishTextNormalizerTest {
         assertEquals("xnp. oraz na przykład przykład", TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun sourceRangeLookupRejectsOffsetsInsideSupplementaryCharacter() {
+        val result = TtsPolishTextNormalizer.normalize("😀 np. test")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            result.sourceRangeForOutput(0, 1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            result.sourceRangeForOutput(1, 2)
+        }
+
+        val completeEmoji = result.sourceRangeForOutput(0, 2)
+        assertEquals(0, completeEmoji.first)
+        assertEquals(1, completeEmoji.last)
+    }
+
+    @Test fun unchangedSupplementaryCharactersAfterReplacementKeepExactUtf16Ranges() {
+        val source = "😀 np. 🧪"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 na przykład 🧪", result.text)
+
+        val emojiStart = result.text.indexOf("🧪")
+        val mapped = result.sourceRangeForOutput(emojiStart, emojiStart + 2)
+        assertEquals(source.indexOf("🧪"), mapped.first)
+        assertEquals(source.indexOf("🧪") + 2, mapped.last + 1)
+    }
+
     @Test fun rejectsMalformedUtf16() {
         assertThrows(IllegalArgumentException::class.java) {
             TtsPolishTextNormalizer.normalize("tekst\uD800")

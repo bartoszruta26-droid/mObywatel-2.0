@@ -153,3 +153,10 @@ Normalizacja zwraca teraz również `prosodyPlan`, czyli plan fraz do syntezy. P
 To jest heurystyczny plan wykonania, a nie pełny analizator składniowy ani model emocji. Wartości tempa i pauz wymagają strojenia odsłuchowego na urządzeniach.
 
 Preferowany kandydat ONNX do prototypu ekspresji: polski Matcha-TTS-PL z tokenami zakresu wysokości, tempa i intonacji pytania. Mapowanie tokenów jest przypisane do konkretnego checkpointu. Piper VITS pozostaje wariantem lżejszym; RHVoice — zapasowym dostawcą Android TTS. Pełna ekspresja emocjonalna i akcentowanie słów wymagają modelu z odpowiednimi etykietami i możliwościami; sam klasyczny Piper/Matcha nie zapewnia dowolnych emocji.
+
+
+## Granice zakresów UTF-16 i pary surogatów
+
+Metoda `sourceRangeForOutput(startUtf16, endUtf16)` przyjmuje indeksy UTF-16 zgodne z `String.length`, `indexOf` i zakresami dopasowań Kotlin/JVM. Odrzuca jednak początek lub koniec zakresu umieszczony pomiędzy wysokim i niskim surogatem. Dzięki temu zaznaczenie nie może zwrócić połowy znaku spoza podstawowej płaszczyzny wielojęzycznej (np. emoji). Cały znak zajmuje dwie jednostki UTF-16 i jest mapowany jako niepodzielny zakres.
+
+Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego mapowania znaku uzupełniającego po wcześniejszej zamianie skrótu. Mapowanie źródłowe nadal używa indeksów UTF-16, a nie indeksów punktów kodowych ani bajtów UTF-8.
