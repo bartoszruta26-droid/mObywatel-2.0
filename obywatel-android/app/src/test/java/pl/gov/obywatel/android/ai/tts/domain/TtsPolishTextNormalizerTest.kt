@@ -158,9 +158,27 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
-    @Test fun preservesUnsupportedFeminineAccusativeAndNeuterObliqueForms() {
-        val source = "1 osobę, 2 kobietę, 1 godzinę, 2 minutę, 1 tabletkę, 2 kapsułkę, 1 dawkę, 1 pacjentkę, 1 lekarkę, 1 godziną, 2 minutą, 3 badaniem, 4 miejscem, 5 dziecka, 6 dziecku, 7 dzieckiem, 8 dzieciom, 9 dziećmi, 10 dzieciach"
+    @Test fun expandsOnlyExplicitFeminineAccusativeSingularForOne() {
+        val source = "1 osobę, 1 kobietę, 1 godzinę, 1 minutę, 1 sekundę, 1 tabletkę, 1 kapsułkę, 1 dawkę, 1 kroplę, 1 łyżkę, 1 szklankę, 1 stronę, 1 grupę, 1 jednostkę, 1 pacjentkę, 1 lekarkę, 1 pielęgniarkę, 1 diagnostkę, 1 terapeutkę, 1 fizjoterapeutkę"
+        assertEquals(
+            "jedną osobę, jedną kobietę, jedną godzinę, jedną minutę, jedną sekundę, jedną tabletkę, jedną kapsułkę, jedną dawkę, jedną kroplę, jedną łyżkę, jedną szklankę, jedną stronę, jedną grupę, jedną jednostkę, jedną pacjentkę, jedną lekarkę, jedną pielęgniarkę, jedną diagnostkę, jedną terapeutkę, jedną fizjoterapeutkę",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesOtherFeminineCasesAndUnsupportedAccusativeValues() {
+        val source = "2 osobę, 2 kobietę, 2 godzinę, 2 minutę, 1 osobą, 1 kobietą, 1 godziną, 1 dawką, 1 położną, 2 minutą, 3 badaniem, 4 miejscem, 5 dziecka, 6 dziecku, 7 dzieckiem, 8 dzieciom, 9 dziećmi, 10 dzieciach"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsFeminineAccusativeCardinalToExactUtf16SourceDigitRange() {
+        val source = "😀 Podano 1 pacjentkę i 1 tabletkę."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 Podano jedną pacjentkę i jedną tabletkę.", result.text)
+        val spokenStart = result.text.indexOf("jedną")
+        val mapped = result.sourceRangeForOutput(spokenStart, spokenStart + "jedną".length)
+        assertEquals(source.indexOf("1 pacjentkę"), mapped.first)
+        assertEquals(source.indexOf("1 pacjentkę") + 1, mapped.last + 1)
     }
 
     @Test fun supportsGenitivePluralKropliOnlyForCompatibleCardinals() {
