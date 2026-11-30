@@ -190,7 +190,7 @@ class ModelManifestTrustStore(
     private fun validateKeyLifecycle(previous: JSONObject, candidate: JSONObject) {
         val previousKeys = previous.getJSONArray("keys")
         val candidateKeys = candidate.getJSONArray("keys")
-        val candidateById = HashMap<String, JSONObject>()
+        val candidateById = mutableMapOf<String, JSONObject>()
         for (index in 0 until candidateKeys.length()) {
             val entry = candidateKeys.getJSONObject(index)
             candidateById[entry.getString("keyId")] = entry
