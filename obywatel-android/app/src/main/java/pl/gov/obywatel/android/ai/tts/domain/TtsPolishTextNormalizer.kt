@@ -74,6 +74,10 @@ object TtsPolishTextNormalizer {
         val singular: String, val plural: String,
         val genitivePlural: String, val genitiveSingular: String = singular
     )
+    private data class CompoundUnitForms(
+        val numerator: UnitForms,
+        val denominator: String
+    )
 
     private val rules = listOf(
         Rule("m.in.", "między innymi"), Rule("tzn.", "to znaczy"),
@@ -85,6 +89,10 @@ object TtsPolishTextNormalizer {
     )
     private val numericUnitPattern = Regex(
         "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}\\p{N}_])"
+    )
+    // Exact whitelist only: unknown or longer slash-based units are left intact.
+    private val numericCompoundUnitPattern = Regex(
+        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mg\\s*/\\s*kg\\s*/\\s*dobę|mg\\s*/\\s*kg|mg\\s*/\\s*dl|ml\\s*/\\s*h|mmol\\s*/\\s*l)(?![\\p{L}\\p{N}_/])"
     )
     private val standaloneIntegerPattern = Regex(
         "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
@@ -318,6 +326,28 @@ object TtsPolishTextNormalizer {
         "°c" to UnitForms("stopień Celsjusza", "stopnie Celsjusza",
             "stopni Celsjusza", "stopnia Celsjusza")
     )
+    private val compoundUnitForms = mapOf(
+        "mg/dl" to CompoundUnitForms(
+            UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
+            "na decylitr"
+        ),
+        "mg/kg" to CompoundUnitForms(
+            UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
+            "na kilogram"
+        ),
+        "mg/kg/dobę" to CompoundUnitForms(
+            UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
+            "na kilogram masy ciała na dobę"
+        ),
+        "ml/h" to CompoundUnitForms(
+            UnitForms("mililitr", "mililitry", "mililitrów", "mililitra"),
+            "na godzinę"
+        ),
+        "mmol/l" to CompoundUnitForms(
+            UnitForms("milimol", "milimole", "milimoli", "milimola"),
+            "na litr"
+        )
+    )
 
     fun normalize(
         source: String,
@@ -393,6 +423,28 @@ object TtsPolishTextNormalizer {
                 spoken = spellDateDayOrdinalGenitive(day)
             )
         }
+        numericCompoundUnitPattern.findAll(source).forEach { match ->
+            val prefix = source.substring(0, match.range.first)
+            val suffix = source.substring(match.range.last + 1)
+            if (ratioUnitContextPattern.containsMatchIn(prefix) ||
+                rangeUnitContextPattern.containsMatchIn(prefix) ||
+                isTextualRangeContext(prefix, suffix) ||
+                compoundUnitSuffixPattern.containsMatchIn(suffix)
+            ) return@forEach
+
+            val number = match.groupValues[1]
+            val unit = match.groupValues[3]
+            val unitRange = match.groups[3]!!.range
+            val normalizedUnit = unit.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
+            val forms = compoundUnitForms[normalizedUnit] ?: return@forEach
+            replacements += Replacement(
+                start = match.range.first,
+                end = match.range.last + 1,
+                tokenStart = unitRange.first,
+                spoken = inflectUnit(number, forms.numerator) + " " + forms.denominator,
+                unchangedPrefixEnd = unitRange.first
+            )
+        }
         numericUnitPattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)
             val suffix = source.substring(match.range.last + 1)
@@ -414,7 +466,8 @@ object TtsPolishTextNormalizer {
                 unchangedPrefixEnd = unitRange.first
             )
         }
-        val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toSet()
+        val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toMutableSet()
+        numericCompoundUnitPattern.findAll(source).forEach { unitNumberStarts += it.range.first }
         standaloneIntegerPattern.findAll(source).forEach { match ->
             if (shouldKeepIntegerAsNumeric(source, match, unitNumberStarts)) return@forEach
             val value = match.groupValues[1].toInt()
