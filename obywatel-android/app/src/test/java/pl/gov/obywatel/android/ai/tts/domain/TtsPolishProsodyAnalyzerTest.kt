@@ -23,6 +23,23 @@ class TtsPolishProsodyAnalyzerTest {
     }
 
     @Test
+    fun sourceRangesMapUnchangedSubstringsPreciselyAndKeepExpandedTokensWhole() {
+        val source = "prefix dawka 5 mg. np."
+        val normalized = TtsPolishTextNormalizer.normalize(source)
+        val wordStart = normalized.text.indexOf("dawka")
+        assertEquals(
+            source.indexOf("dawka") until source.indexOf("dawka") + "dawka".length,
+            normalized.sourceRangeForOutput(wordStart, wordStart + "dawka".length)
+        )
+
+        val expandedStart = normalized.text.indexOf("na przykład")
+        assertEquals(
+            source.indexOf("np.") until source.indexOf("np.") + "np.".length,
+            normalized.sourceRangeForOutput(expandedStart + 1, expandedStart + 3)
+        )
+    }
+
+    @Test
     fun insertsNaturalPauseDurationsAtPunctuationBoundaries() {
         val plan = TtsPolishTextNormalizer.normalize(
             "Pierwsza część, druga część; trzecia część. Ostatnia?"
@@ -95,11 +112,11 @@ class TtsPolishProsodyAnalyzerTest {
 
     @Test
     fun longLowPriorityClausesAreReadSlightlyFaster() {
-        val text = "To jest zwykły opis przebiegu czynności, który zawiera wiele neutralnych informacji i nie zawiera żadnego ostrzeżenia ani szczególnego terminu wymagającego zwolnienia tempa czy wyraźniejszej artykulacji."
+        val text = "To jest zwykły opis przebiegu czynności który zawiera wiele neutralnych informacji i nie zawiera żadnego ostrzeżenia ani szczególnego terminu wymagającego zwolnienia tempa czy wyraźniejszej artykulacji oraz przedstawia spokojny przebieg bez dodatkowych ostrzeżeń."
         val segment = TtsPolishTextNormalizer.normalize(text).prosodyPlan.segments.single()
 
         assertEquals(TtsSpeechRate.FAST, segment.rate)
-        assertEquals(1.08f, segment.rate.multiplier)
+        assertEquals(1.08f, segment.rate.multiplier, 0.0001f)
     }
 
     @Test
