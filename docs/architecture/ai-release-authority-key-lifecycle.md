@@ -219,3 +219,23 @@ Zwykłe preferencje aplikacji, plik JSON w katalogu danych ani kopia zapasowa pr
 Implementację można uznać za gotową dopiero wtedy, gdy format jest wersjonowany i kanoniczny, klucze są provisionowane poza kanałem katalogu, łańcuchy i unieważnienia są weryfikowane, stan jest atomowy i odporny na rollback w określonym modelu zagrożeń, a testy obejmują awarie i konflikty. Dokumentacja musi wskazywać ograniczenia urządzeń zrootowanych, zegara i łączności.
 
 Do tego czasu PR implementujący sam weryfikator checkpointu nie może być opisywany jako kompletna infrastruktura zaufania AI.
+
+
+## Implementacja parsera payloadów — etap TKL-01
+
+Etap TKL-01 dodaje wyłącznie parser strukturalny kanonicznych payloadów wersji 1 dla domen `ai-release-key-transition` i `ai-release-key-revocation`. Parser wymaga dokładnej liczby i kolejności pól, drukowalnego ASCII, LF i pojedynczego końcowego LF, kanonicznych liczb dziesiętnych, małych skrótów SHA-256, identyfikatorów z zamkniętymi wzorcami oraz dozwolonych wartości słowników.
+
+Parser dodatkowo sprawdza:
+- zgodność `sequence=1` ze znacznikiem poprzednika `-`, a dla kolejnych sekwencji wymagany jest skrót poprzedniego payloadu;
+- odrębność identyfikatora i odcisku klucza następcy od wystawcy;
+- niepustą, bezduplikatową i rosnąco uporządkowaną listę zastosowań;
+- relację `issuedAt <= notBefore < notAfter` oraz granice okresu nakładania;
+- pełny zakres `scope=all` dla unieważnienia w wersji 1.
+
+Wynik zawiera SHA-256 dokładnych bajtów payloadu, łącznie z końcowym LF. Nie jest to dowód autentyczności. Parser nie przyjmuje podpisu, nie weryfikuje podpisu ani odcisku DER klucza, nie sprawdza uprawnień wystawcy, kompletności łańcucha, świeżości, zgodności zakresu repozytorium z konfiguracją aplikacji ani stanu kotwicy. Zwrócone rekordy pozostają danymi niezaufanymi aż do osobnej weryfikacji podpisu nad tymi samymi, oryginalnymi bajtami i sprawdzenia autoryzacji wystawcy.
+
+Schemat dopuszcza identyfikatory algorytmów `SHA256withRSA` i `Ed25519`, ale parser nie implementuje żadnego z tych algorytmów. Istniejący weryfikator checkpointu nadal używa RSA/SHA-256; nie deklarujemy obsługi Ed25519 w aplikacji.
+
+Testy JVM obejmują kanoniczne rekordy obu domen, dokładny skrót bajtów, BOM, znaki spoza ASCII, CRLF, brak/podwójny LF, pola brakujące, dodatkowe, powtórzone i przestawione, domenę i wersję, identyfikatory, skróty, algorytmy, zastosowania, liczby, granice czasu, sekwencje i zakres unieważnienia.
+
+Ten etap nie implementuje weryfikacji kryptograficznej rekordów przejścia/unieważnienia, magazynu zaufania opartego na tych rekordach, aktualizacji atomowej krotki sekwencji ani odpornej na rollback kotwicy. Nie zmienia kluczy, nie pobiera modeli i nie aktywuje modeli.
