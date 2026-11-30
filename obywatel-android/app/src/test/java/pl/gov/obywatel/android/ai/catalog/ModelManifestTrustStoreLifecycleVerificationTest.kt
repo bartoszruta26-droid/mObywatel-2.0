@@ -292,6 +292,56 @@ class ModelManifestTrustStoreLifecycleVerificationTest {
     }
 
     @Test
+    fun authorizedTransitionCallbackReceivesVerifiedRecordUnderStoreTransaction() {
+        val root = rsaKeyPair()
+        val issuer = rsaKeyPair()
+        val successor = rsaKeyPair()
+        val store = store("transition-callback.json", root)
+        val bytes = bundle(
+            1L,
+            JSONArray().put(entry("release-authority", issuer.public, listOf("transition")))
+        )
+        store.installSignedBundle(bytes, sign(bytes, root.private))
+        val payload = transitionPayload(issuer.public, successor.public)
+
+        val committedSubject = store.withAuthorizedTransition(
+            payload,
+            sign(payload, issuer.private)
+        ) { authorized ->
+            assertEquals(1L, authorized.trustBundleVersion)
+            authorized.record.subjectKeyId
+        }
+
+        assertEquals("successor-key", committedSubject)
+    }
+
+    @Test
+    fun unauthorizedTransitionDoesNotInvokeStateCommitCallback() {
+        val root = rsaKeyPair()
+        val issuer = rsaKeyPair()
+        val successor = rsaKeyPair()
+        val store = store("transition-callback-denied.json", root)
+        val bytes = bundle(
+            1L,
+            JSONArray().put(entry("release-authority", issuer.public, listOf("manifest")))
+        )
+        store.installSignedBundle(bytes, sign(bytes, root.private))
+        val payload = transitionPayload(
+            issuer.public,
+            successor.public,
+            delegatedUsages = "manifest"
+        )
+        var callbackInvoked = false
+
+        assertThrows(ModelManifestException::class.java) {
+            store.withAuthorizedTransition(payload, sign(payload, issuer.private)) {
+                callbackInvoked = true
+            }
+        }
+        assertEquals(false, callbackInvoked)
+    }
+
+    @Test
     fun rejectsPayloadChangedAfterIssuerSignedIt() {
         val root = rsaKeyPair()
         val issuer = rsaKeyPair()
