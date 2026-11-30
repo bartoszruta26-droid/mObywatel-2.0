@@ -304,6 +304,32 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun expandsOnlyExplicitlyLabelled24HourTimesWithCaseAgreement() {
+        val source = "Godzina 08:30; godz. 9:05; o godzinie 14:00; o godz. 21:45; godzina 01:00; godzina 8:05"
+        assertEquals(
+            "Godzina ósma trzydzieści; godz. dziewiąta zero pięć; o godzinie czternastej; o godz. dwudziestej pierwszej czterdzieści pięć; godzina pierwsza; godzina ósma zero pięć",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesUnlabelledInvalidAndSecondsBasedTimes() {
+        val source = "08:30; godzina 00:30; godzina 24:00; godzina 08:60; godzina 08:30:45; 2026-11-30T08:30; godzina 8:5"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsExpandedLabelledTimeToExactUtf16SourceRangeAfterSupplementaryCharacter() {
+        val source = "😀 O godzinie 08:05"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 O godzinie ósmej zero pięć", result.text)
+        val spokenStart = result.text.indexOf("ósmej zero pięć")
+        val mapped = result.sourceRangeForOutput(
+            spokenStart, spokenStart + "ósmej zero pięć".length
+        )
+        assertEquals(source.indexOf("08:05"), mapped.first)
+        assertEquals(source.indexOf("08:05") + "08:05".length, mapped.last + 1)
+    }
+
+
     @Test fun preservesNumbersBeforeSupportedMeasurementUnits() {
         val source = "5 mg, 37,5 °C, 120 mmHg"
         assertEquals(
