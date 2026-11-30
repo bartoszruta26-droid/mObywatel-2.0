@@ -42,18 +42,55 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun leavesUnknownUnitsAndUnattachedUnitsUnchanged() {
-        val source = "5 xyz, xyz, mg, 5 mg/dl"
+        val source = "5 xyz, xyz, mg, 5 mg/dl-extra, 5 mmol/mol"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
     @Test fun doesNotExpandUnitsInsideAlphanumericTokens() {
-        val source = "5 mg2, 5 mg_foo, 5 mgfoo, 5 mg/dl"
+        val source = "5 mg2, 5 mg_foo, 5 mgfoo"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(
+            "5 miligramów na decylitr",
+            TtsPolishTextNormalizer.normalize("5 mg/dl").text
+        )
+    }
+
+    @Test fun expandsOnlyWhitelistedCompoundClinicalUnits() {
+        val source = "1 mg/dl, 2 mg/dl, 22 mg/dl, 5 mg/kg, 1,5 mg/kg/dobę, 2 ml/h, 5 mmol/l"
+        assertEquals(
+            "1 miligram na decylitr, 2 miligramy na decylitr, 22 miligramy na decylitr, " +
+                "5 miligramów na kilogram, 1,5 miligramu na kilogram masy ciała na dobę, " +
+                "2 mililitry na godzinę, 5 milimoli na litr",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun expandsWhitelistedCompoundUnitsWithOptionalSlashSpacing() {
+        val source = "1 MG / DL; 2 mg / kg; 1,5 ML / H"
+        assertEquals(
+            "1 miligram na decylitr; 2 miligramy na kilogram; 1,5 mililitra na godzinę",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesUnlistedCompoundUnitsRatiosAndRanges() {
+        val source = "120/80 mmHg, 5 mg/24h, 5 mg/kg/min, 5 mg / kg / min, " +
+            "5 mg/kg/dobę-extra, 5 mmol/mol, 120/80 mg/dl, " +
+            "5–10 mg/kg, od 5 mg/kg do 10 mg/kg, między 2 a 4 ml/h"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
-    @Test fun keepsRatiosRangesAndCompoundClinicalUnitsEntirelyNumeric() {
-        val source = "120/80 mmHg, 5 mg/dl, 5 mg/kg, 5 mg/24h, 5–10 mg, 5 – 10 mg, 2-4 ml/h"
-        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    @Test fun mapsExpandedCompoundClinicalUnitToExactUtf16TokenAfterSupplementaryCharacter() {
+        val source = "😀 Dawka 1,5 mg/kg/dobę"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(
+            "😀 Dawka 1,5 miligramu na kilogram masy ciała na dobę",
+            result.text
+        )
+        val spokenStart = result.text.indexOf("miligramu")
+        val mapped = result.sourceRangeForOutput(spokenStart, result.text.length)
+        assertEquals(source.indexOf("mg/kg/dobę"), mapped.first)
+        assertEquals(source.length, mapped.last + 1)
     }
 
     @Test fun keepsTextualNumericRangesAndClinicalDoseUnitsUnchanged() {
