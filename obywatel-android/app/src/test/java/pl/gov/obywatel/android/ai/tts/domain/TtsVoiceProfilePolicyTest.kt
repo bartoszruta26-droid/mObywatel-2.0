@@ -3,6 +3,7 @@
 package pl.gov.obywatel.android.ai.tts.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TtsVoiceProfilePolicyTest {
