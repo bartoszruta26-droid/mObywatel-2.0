@@ -134,3 +134,18 @@ Przed strojeniem produkcyjnym potrzebne są odsłuchy A/B na fizycznych urządze
 ## Zakres wdrożenia
 
 Ten etap dodaje analizę prozodii, plan segmentów i kontrakt sterowania. Nie pobiera wag, nie dodaje natywnego runtime'u, nie generuje audio i nie potwierdza jakości na urządzeniu. Kolejny etap powinien dodać demonstrator ONNX i harmonogram odtwarzania z rzeczywistym PCM.
+
+
+## Uzupełnienie przez polski model językowy
+
+Dodano typowany kontrakt `TtsProsodyLanguageModel`. Lokalny model językowy otrzymuje już znormalizowane frazy i może zwrócić wyłącznie sugestie tempa, zakresu wysokości, stylu, pauzy oraz akcentów. Nie zwraca nowej treści dokumentu, nie może scalać ani dzielić fraz i nie zmienia mapowania źródłowego.
+
+Każda sugestia jest walidowana:
+- identyfikator segmentu musi istnieć i nie może się powtarzać;
+- `expectedText` musi być identyczny z tekstem aktualnego segmentu;
+- pauza mieści się w zakresie 0–1500 ms;
+- akcenty muszą leżeć wewnątrz segmentu i nie mogą się nakładać;
+- model nie może przyspieszyć ostrzeżenia lub frazy oznaczonej jako wyraźnie artykułowana;
+- model nie może skrócić pauzy bazowej.
+
+Jeżeli model lokalny nie jest dostępny albo zwróci niepoprawną odpowiedź, aplikacja powinna użyć deterministycznego planu bazowego. Kontrakt jest gotowy do podłączenia do polskiego LLM, ale sam adapter konkretnego Qwen/LLM i jego uruchomienie nie są częścią tego PR. Implementacja modelu musi pozostać lokalna i bez wysyłania tekstu dokumentów do sieci.
