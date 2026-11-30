@@ -615,3 +615,202 @@ Obowiązkowe testy:
 - OCR błędnie odczytujący kwotę, datę, numer rachunku lub walutę.
 
 Kryterium odbioru: każda funkcja, świadczenie, darowizna, transakcja i dokument ma jawne źródło, status weryfikacji, podstawę i historię zmian; żaden wynik OCR/LLM nie staje się zatwierdzonym zapisem finansowym bez przeglądu i właściwej akceptacji.
+
+
+## 14. Wolontariat, świadczenia wzajemne i dotacje celowe od organizacji pozarządowych
+
+Moduł ma obejmować pełny obieg dokumentów i rozliczeń związanych z wolontariatem oraz dotacjami celowymi przekazywanymi przez organizacje pozarządowe, w tym organizacje korzystające ze zwolnień podatkowych. Należy odróżniać świadczenia otrzymywane przez wolontariusza, świadczenia i wkład przekazywane przez wolontariusza, zwrot kosztów, darowiznę, dotację, wynagrodzenie i inne formy współpracy. Samo określenie „wolontariat” ani zwolnienie podatkowe organizacji przekazującej środki nie przesądza o skutkach podatkowych lub prawie do finansowania po stronie odbiorcy.
+
+### 14.1. Rejestr wolontariuszy i dokumentacja współpracy
+
+Dla każdej osoby i okresu współpracy system ma prowadzić:
+- dane identyfikacyjne w minimalnym zakresie niezbędnym do zawarcia i wykonania porozumienia;
+- organizację korzystającą ze świadczenia i osobę uprawnioną do jej reprezentacji;
+- opis świadczeń, zadań, miejsca, harmonogramu i okresu współpracy;
+- porozumienie wolontariackie, jego zmiany, aneksy i zakończenie;
+- zakres odpowiedzialności, zasady nadzoru, osobę koordynującą i sposób potwierdzania wykonania;
+- wymagane instruktaże, szkolenia, badania lub kwalifikacje — wyłącznie jeśli wynikają z charakteru czynności i właściwych przepisów;
+- ewidencję godzin, zadań, rezultatów i potwierdzeń wykonania;
+- dokumenty dotyczące bezpieczeństwa, ryzyka, wypadków, ubezpieczenia i zgłoszeń;
+- wydane zaświadczenia, referencje, potwierdzenia doświadczenia i dokumenty zakończenia współpracy.
+
+System musi rozpoznawać różnice między wolontariuszem, pracownikiem, zleceniobiorcą, wykonawcą, członkiem organu i osobą świadczącą pomoc nieformalną. Nie może automatycznie klasyfikować odpłatnej pracy jako wolontariatu ani sugerować, że nazwanie relacji wolontariatem uchyla obowiązki pracownicze, podatkowe lub ubezpieczeniowe.
+
+### 14.2. Świadczenia na rzecz wolontariusza
+
+Rejestrować świadczenia i wsparcie udzielane wolontariuszowi, w szczególności:
+- zwrot niezbędnych i udokumentowanych kosztów podróży oraz diet, jeżeli przewiduje je porozumienie i właściwe przepisy;
+- zwrot innych kosztów poniesionych w związku z wykonywanymi świadczeniami, w granicach uzgodnionych zasad;
+- pokrycie kosztów szkoleń, materiałów, odzieży ochronnej, środków higienicznych i wyposażenia niezbędnego do zadań;
+- zapewnienie posiłków, zakwaterowania, transportu lub innych świadczeń rzeczowych, jeśli są uzasadnione i dopuszczalne;
+- ubezpieczenie NNW, OC lub inne wymagane albo uzgodnione zabezpieczenie;
+- badania, środki ochrony i działania z zakresu bezpieczeństwa, jeśli wymagane;
+- wsparcie organizacyjne, dostęp do narzędzi, pomieszczeń i systemów;
+- świadczenia szkoleniowe, rozwojowe, integracyjne i dokumentujące doświadczenie;
+- świadczenia w razie wypadku lub zdarzenia związanego z wykonywaniem zadań, zgodnie z właściwym reżimem.
+
+Każda pozycja musi wskazywać, czy jest zwrotem kosztów, świadczeniem rzeczowym, pokryciem kosztu bezpośrednio przez organizację, ubezpieczeniem, pomocą socjalną, świadczeniem przewidzianym porozumieniem czy inną kategorią. Należy zapisać podstawę, cel, wartość, sposób kalkulacji, dowód, okres, źródło finansowania, limit, zatwierdzenie oraz ewentualny skutek podatkowy. Nie należy automatycznie traktować zwrotu rzeczywiście poniesionego kosztu jako wynagrodzenia ani automatycznie uznawać każdego świadczenia rzeczowego za zwolnione z podatku.
+
+### 14.3. Świadczenia i wkład przekazywane przez wolontariusza
+
+Rejestrować wkład wolontariusza na rzecz organizacji lub projektu:
+- pracę i czas poświęcony na zadania;
+- wiedzę, umiejętności, konsultacje i usługi nieodpłatne;
+- użyczenie lub nieodpłatne udostępnienie rzeczy, sprzętu, lokalu, pojazdu lub infrastruktury;
+- przekazanie materiałów, wyposażenia lub innych rzeczy;
+- darowizny pieniężne, rzeczowe i inne świadczenia, jeśli rzeczywiście mają charakter darowizny;
+- pokrycie przez wolontariusza kosztów we własnym zakresie bez żądania zwrotu;
+- inne uzgodnione świadczenia nieodpłatne.
+
+Dla każdej pozycji odnotować: opis, datę, okres, jednostkę miary, ilość godzin lub sztuk, sposób potwierdzenia, wartość ewidencyjną (jeśli jest zasadna), metodę wyceny, odbiorcę, cel, warunki, dokument przekazania i informację, czy wolontariusz oczekuje zwrotu. Wycena wkładu niefinansowego ma być wyraźnie oznaczona jako szacunkowa lub sprawozdawcza; nie może być automatycznie księgowana jako przychód, darowizna, koszt ani zobowiązanie.
+
+Jeżeli wolontariusz ponosi wydatek i rezygnuje z jego zwrotu, system ma rozróżniać: rzeczywiste poniesienie kosztu, prawo lub możliwość ubiegania się o zwrot, oświadczenie o rezygnacji ze zwrotu oraz ewentualną odrębną darowiznę. Nie wolno tworzyć fikcyjnej faktury, fikcyjnego przychodu ani pozornego przepływu pieniężnego.
+
+### 14.4. Porozumienia, oświadczenia i formularze wolontariackie
+
+Generator dokumentów ma obsługiwać, stosownie do sytuacji:
+- porozumienie o wykonywaniu świadczeń wolontariackich;
+- aneks, zmianę zakresu lub harmonogramu i rozwiązanie porozumienia;
+- opis stanowiska/zadań i instrukcję organizacyjną;
+- ewidencję godzin, zadań i rezultatów;
+- potwierdzenie wykonania świadczeń;
+- wniosek o zwrot kosztów, rozliczenie podróży i zaliczki;
+- oświadczenie dotyczące rezygnacji ze zwrotu kosztów — jeśli dopuszczalne i właściwie sformułowane;
+- protokół przekazania rzeczy lub udostępnienia sprzętu;
+- dokumentację szkoleń, instruktażu i bezpieczeństwa;
+- potwierdzenie objęcia ubezpieczeniem lub informację o podstawie ubezpieczenia;
+- protokół wypadku lub zdarzenia;
+- zaświadczenie o wolontariacie, referencje i potwierdzenie doświadczenia;
+- klauzule informacyjne i upoważnienia do przetwarzania danych w zakresie wymaganym;
+- dokumenty dotyczące małoletnich i zgód przedstawicieli ustawowych, jeżeli wolontariusz jest osobą małoletnią i dana czynność tego wymaga.
+
+Wzory muszą być dobierane do statusu organizacji, czasu i rodzaju świadczeń oraz aktualnych przepisów. Agent ma wskazywać brakujące dane i nie może wypełniać oświadczeń woli za stronę bez jej wyraźnego potwierdzenia.
+
+### 14.5. Dotacje celowe od organizacji pozarządowych
+
+Dodać odrębny proces dla dotacji, grantów i innych środków przekazywanych przez fundacje, stowarzyszenia i inne NGO, w tym organizacje, które korzystają ze zwolnień podatkowych. Proces ma rozróżniać:
+- dotację celową w rozumieniu właściwych przepisów;
+- grant lub dofinansowanie na podstawie umowy;
+- darowiznę pieniężną z określonym celem;
+- darowiznę rzeczową;
+- zakup usługi lub świadczenie wzajemne;
+- patronat, sponsoring i inne odpłatne albo nieodpłatne formy wsparcia.
+
+Nie kwalifikować wpłaty jako dotacji tylko dlatego, że strony użyły takiej nazwy. O kwalifikacji decydują treść umowy, charakter prawny stron, cel, obowiązki, zasady rozliczenia i właściwe przepisy.
+
+Dla każdego grantodawcy prowadzić kartę:
+- pełna nazwa, forma prawna, dane rejestrowe i reprezentacja;
+- statut i cele, w zakresie potrzebnym do weryfikacji;
+- dokumenty potwierdzające status organizacji i ewentualne zwolnienie podatkowe, z zakresem i okresem obowiązywania;
+- źródło środków i informacja, czy środki są własne, publiczne, unijne, darowane lub powierzone;
+- regulamin konkursu, ogłoszenie, kryteria, terminy, katalog kosztów kwalifikowalnych;
+- wymagania dotyczące wkładu własnego, wolontariatu i wkładu niefinansowego;
+- wzory wniosków, umów, sprawozdań i dokumentów rozliczeniowych;
+- ograniczenia podwykonawstwa, zakupów, zmian budżetowych, promocji i trwałości rezultatów;
+- sposób kontaktu, składania wniosków, odwołań i raportowania.
+
+### 14.6. Wnioski o dotacje i obsługa całego cyklu grantu
+
+Agent ma wspierać:
+1. wyszukanie i weryfikację naboru oraz grantodawcy;
+2. analizę kwalifikowalności wnioskodawcy, partnerów i działań;
+3. dopasowanie projektu do celów konkursu bez zmieniania faktów lub deklarowania nieistniejących rezultatów;
+4. przygotowanie opisu, harmonogramu, wskaźników, budżetu i uzasadnienia;
+5. rozdzielenie kosztów bezpośrednich, pośrednich, administracyjnych, osobowych i rzeczowych;
+6. wyodrębnienie wkładu finansowego, rzeczowego i osobowego/wolontariackiego;
+7. przygotowanie oświadczeń, załączników, uchwał i dokumentów reprezentacji;
+8. kontrolę spójności wniosku, budżetu, harmonogramu i wskaźników;
+9. złożenie po odrębnym zatwierdzeniu konkretnego pakietu;
+10. rejestrację umowy, transz, warunków, terminów i obowiązków;
+11. monitorowanie wydatków, zmian, wskaźników i ryzyk;
+12. przygotowanie wniosków o zmianę budżetu lub harmonogramu;
+13. przygotowanie sprawozdań częściowych i końcowych oraz rozliczenie niewykorzystanych środków;
+14. archiwizację korespondencji, decyzji, potwierdzeń i dowodów rozliczenia.
+
+System musi odróżniać kwotę wnioskowaną, rekomendowaną, przyznaną, zakontraktowaną, otrzymaną na rachunek, wydatkowaną, zaakceptowaną w rozliczeniu i zwróconą.
+
+### 14.7. Zwolnienie podatkowe grantodawcy a skutki po stronie odbiorcy
+
+To krytyczna reguła walidacyjna: **zwolnienie podatkowe organizacji przekazującej środki nie oznacza automatycznie, że dotacja, darowizna lub świadczenie jest zwolnione z podatku u odbiorcy**. System ma analizować odrębnie:
+- status podatkowy grantodawcy i zakres jego zwolnienia;
+- podstawę prawną przekazania środków;
+- status podatkowy odbiorcy (osoba fizyczna, fundacja, stowarzyszenie, inna osoba prawna, jednostka organizacyjna);
+- rodzaj wpływu i jego rzeczywistą treść prawną;
+- cel statutowy i sposób wykorzystania środków;
+- warunki umowy, obowiązek zwrotu, rozliczenia i sprawozdawczości;
+- ewentualne skutki w CIT, PIT, VAT, podatku od spadków i darowizn oraz obowiązki płatnika — tylko w zakresie, w jakim mogą mieć zastosowanie do konkretnego stanu faktycznego;
+- obowiązek prowadzenia wyodrębnionej ewidencji i dokumentacji;
+- źródło publiczne/prywatne i ewentualne zasady pomocy publicznej lub finansowania unijnego.
+
+Nie wolno stosować automatycznej reguły „NGO zwolniona z podatku → dotacja nieopodatkowana”. Każda kwalifikacja ma wskazywać odbiorcę, podstawę, okres obowiązywania przepisów, warunki i poziom pewności. W razie braku danych system oznacza sprawę jako wymagającą weryfikacji podatkowej, zamiast generować kategoryczne oświadczenie.
+
+### 14.8. Połączenie wolontariatu z budżetem i ewidencją finansową
+
+Integracja z sekcją 13 ma umożliwiać:
+- powiązanie wolontariusza z projektem, zadaniem, funkcją, okresem i pozycją budżetową;
+- odrębną ewidencję godzin wolontariatu oraz rzeczywistych wydatków pieniężnych;
+- ewidencję zwrotów kosztów, diet, zaliczek, ubezpieczeń i świadczeń rzeczowych;
+- rejestrowanie darowizn wolontariuszy bez mieszania ich z godzinami pracy;
+- wycenę wkładu osobowego i rzeczowego według reguł konkretnego konkursu, bez automatycznego uznawania jej za wydatek pieniężny;
+- rozliczanie wkładu własnego i wkładu niefinansowego;
+- powiązanie faktur, rachunków, przelewów, umów, list obecności, ewidencji czasu i protokołów;
+- kontrolę, czy ta sama godzina, faktura lub rzecz nie została wykazana w dwóch projektach albo dwóch źródłach finansowania;
+- raporty wartości świadczeń otrzymanych przez wolontariuszy i wkładu przekazanego przez nich na rzecz organizacji;
+- raportowanie grantodawcy w układzie wymaganym przez jego umowę i regulamin.
+
+Wartość pracy wolontariusza może być wkładem osobowym wykazywanym w projekcie tylko wtedy, gdy regulamin i umowa grantowa na to pozwalają oraz gdy zastosowano wymaganą metodę wyceny i dokumentowania. Nie może być automatycznie wykazywana jako wydatek gotówkowy, wynagrodzenie wypłacone ani koszt poniesiony.
+
+### 14.9. Kontrole, role i audyt
+
+Role: wolontariusz, koordynator wolontariatu, opiekun projektu, osoba ewidencjonująca, księgowość, osoba weryfikująca, organ zatwierdzający, grantodawca i osoba rozliczająca. Zakres dostępu do danych wolontariusza ma być ograniczony do niezbędnego minimum.
+
+Wymagane kontrole:
+- kompletność i okres obowiązywania porozumienia;
+- zgodność zadań z zakresem uzgodnionym;
+- prawidłowe rozliczenie kosztów i zaliczek;
+- odrębność zwrotu kosztów od wynagrodzenia;
+- odrębność darowizny od wkładu pracy i użyczenia;
+- weryfikacja warunków ubezpieczenia i bezpieczeństwa;
+- zgodność kosztu z budżetem i umową dotacji;
+- zgodność wydatku z celem dotacji i okresem kwalifikowalności;
+- kontrola podwójnego finansowania;
+- terminowość sprawozdań i zwrotów;
+- kontrola uprawnień reprezentacji i akceptacji;
+- ślad zmian, korekt i zatwierdzeń.
+
+### 14.10. Widoki aplikacji i testy odbiorcze
+
+Dodać widoki:
+- „Wolontariusze i porozumienia”;
+- „Godziny i zadania wolontariackie”;
+- „Świadczenia dla wolontariuszy”;
+- „Wkład i darowizny wolontariuszy”;
+- „Zwroty kosztów i ubezpieczenia”;
+- „Dotacje i grantodawcy NGO”;
+- „Wnioski o dotacje”;
+- „Umowy, transze i warunki”;
+- „Budżet i wkład własny”;
+- „Rozliczenia i sprawozdania grantowe”;
+- „Kontrola podatkowa i kwalifikowalność”.
+
+Testy obowiązkowe:
+- zwrot kosztów podróży wolontariusza z dowodami i bez dowodów;
+- świadczenie rzeczowe dla wolontariusza a wynagrodzenie;
+- darowizna pieniężna wolontariusza a rejestr godzin;
+- użyczenie sprzętu a darowizna rzeczy;
+- rezygnacja ze zwrotu kosztów a odrębna darowizna;
+- wolontariat nazwany umową, która w rzeczywistości ma cechy odpłatnego zatrudnienia;
+- brak porozumienia lub nieprawidłowa reprezentacja organizacji;
+- świadczenie dla wolontariusza bez podstawy w porozumieniu lub przepisach;
+- grant od NGO zwolnionej z CIT, lecz odbiorca o innym statusie podatkowym;
+- środki grantowe pochodzące z dotacji publicznej przekazane przez NGO jako operatora;
+- darowizna nazwana dotacją, lecz bez obowiązku realizacji i rozliczenia właściwego dla dotacji;
+- wkład osobowy ujęty jako wydatek gotówkowy;
+- te same godziny wolontariatu wykazane w dwóch grantach;
+- faktura lub koszt rozliczony podwójnie;
+- zmiana budżetu bez wymaganej zgody grantodawcy;
+- niewykorzystana transza i obowiązek zwrotu;
+- przekroczenie terminu sprawozdania;
+- błędna automatyczna kwalifikacja podatkowa wynikająca wyłącznie ze zwolnienia grantodawcy.
+
+Kryterium odbioru: system potrafi prześledzić odrębnie świadczenie przekazane wolontariuszowi, wkład wniesiony przez wolontariusza, zwrot kosztów, darowiznę, dotację i wydatek projektu; każda pozycja ma dokument, podstawę, źródło finansowania, status i historię zatwierdzeń.
