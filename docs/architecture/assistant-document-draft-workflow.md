@@ -64,3 +64,14 @@ Dodano adapter `AssistantDocumentDraftApplier` w pakiecie `documentprocessing`. 
 Dodano testy adaptera dla pochodzenia, ochrony oryginalnej treści, mapowania oraz odmowy zastosowania niezatwierdzonego projektu.
 
 Nadal wymagane są: parser odpowiedzi LLM, definicje schematów rzeczywistych szablonów, UI przeglądu pól i połączenie z istniejącym eksportem DOCX/PDF.
+
+## Interfejs przeglądu pól — etap AI-DOC-01C
+
+Dodano `AssistantDocumentDraftReviewPanel` w istniejącym pakiecie UI dokumentów. Panel:
+- prezentuje każdą wartość, jej pochodzenie i opcjonalną ocenę pewności modelu;
+- pozwala poprawiać wartości;
+- po każdej edycji wymaga osobnej czynności „Potwierdź pole”;
+- udostępnia zatwierdzenie całego projektu dopiero po przeglądzie wszystkich pól i uzupełnieniu wymaganych wartości;
+- przekazuje zatwierdzony projekt do hosta przez callback; sam nie zapisuje i nie eksportuje pliku.
+
+Wartość edytowana przez użytkownika przechodzi do stanu `NEEDS_REVIEW`; samo wpisywanie nie oznacza potwierdzenia. Dopiero osobna czynność użytkownika zmienia stan na `USER_CONFIRMED`.
