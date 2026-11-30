@@ -61,8 +61,10 @@ android {
 
     buildFeatures { compose = true }
 
-    // Pełne oryginały są źródłem zasobów APK; miniatury pozostają w assets/graphic-thumbnails.
-    sourceSets.getByName("main").res.srcDir("../../graphic-originals/full-webp")
+    // Do APK trafiają wyłącznie dwa pełne tła dokumentu tożsamości/cywilnego.
+    // Nie dołączamy całego katalogu full-webp, bo zawiera duplikaty zasobów aplikacji.
+    val fullIdentityArtworkDir = layout.buildDirectory.dir("generated/res/fullIdentity")
+    sourceSets.getByName("main").res.srcDir(fullIdentityArtworkDir)
 
     // DSS/PDFBox dependencies contain duplicate informational Maven metadata.
     // DEPENDENCIES is not runtime code; exclude it from the APK merge.
@@ -90,6 +92,21 @@ kotlin {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
+
+val prepareFullIdentityArtwork by tasks.registering(Copy::class) {
+    from(rootProject.file("../graphic-originals/full-webp/drawable-nodpi")) {
+        include("doc_01_dowod_tozsamosci_obywatelski.webp", "bg_document_civic_identity.webp")
+        rename { name ->
+            when (name) {
+                "doc_01_dowod_tozsamosci_obywatelski.webp" -> "identity_document_background_full.webp"
+                else -> "civil_document_background_full.webp"
+            }
+        }
+    }
+    into(fullIdentityArtworkDir.map { it.dir("drawable-nodpi") })
+}
+
+tasks.named("preBuild").configure { dependsOn(prepareFullIdentityArtwork) }
 
 // DSS 6.x supplies the current jdk18on Bouncy Castle artifacts. PDFBox-Android
 // can also pull the legacy jdk15to18 line; packaging both creates duplicate classes
