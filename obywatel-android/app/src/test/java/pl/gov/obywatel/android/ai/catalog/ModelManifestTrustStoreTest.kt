@@ -357,6 +357,8 @@ class ModelManifestTrustStoreTest {
         val anchor = InMemoryTrustVersionAnchor(
             ModelTrustCheckpoint(12L, sha256(bytes))
         )
+        file.parentFile?.mkdirs()
+        file.writeText("interrupted local envelope")
         val store = trustStore(file, root.public, anchor)
 
         assertThrows(IllegalStateException::class.java) { store.currentVersion() }
