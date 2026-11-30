@@ -198,3 +198,23 @@ class DocumentGroupCatalogTest {
 
 
 }
+
+
+    @Test
+    fun vatExportDocumentsAreGroupedUnderOneDefaultVisibleVatService() {
+        val vatIds = setOf(
+            "vat_export_transaction_checklist",
+            "vat_export_buyer_delivery_declaration",
+            "vat_export_customs_evidence_register",
+            "vat_export_transport_evidence",
+            "vat_export_sale_terms"
+        )
+        assertTrue(vatIds.all { id -> documentDisplayOptions.any { it.first == id } })
+        vatIds.forEach { id ->
+            assertEquals("Służba VAT", documentVisibilityGroup(id))
+            assertTrue("other" == defaultDocumentPlacements[id])
+            assertTrue(officialGraphicDocumentFields(id).isNotEmpty())
+        }
+        assertTrue("Służba VAT" in documentVisibilityGroupOrder)
+        assertEquals(1, vatIds.map(::documentVisibilityGroup).distinct().size)
+    }
