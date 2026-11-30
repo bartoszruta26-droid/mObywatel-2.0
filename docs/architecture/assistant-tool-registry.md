@@ -14,12 +14,12 @@ Wprowadzić jedną kontrolowaną ścieżkę obsługi propozycji narzędzi zwraca
 3. Propozycja z LLM jest sprawdzana pod kątem rejestru, allowlisty sesji, uprawnienia, limitu wywołań i zakresu wybranych dokumentów.
 4. Każde narzędzie waliduje cały obiekt argumentów. Sama poprawność JSON nie oznacza poprawności semantycznej.
 5. Odczyt prywatnego dokumentu zawsze wymaga wskazania dokumentu przez użytkownika; konfiguracja narzędzia nie może wyłączyć tego wymogu. Identyfikatory źródeł zwrócone przez walidator narzędzia muszą być podzbiorem źródeł wybranych w sesji.
-6. Odczyt prywatny, dane szczególnie wrażliwe, zapis lokalny i działanie zewnętrzne wymagają jawnego identyfikatora uprawnienia; brak uprawnienia blokuje już rejestrację deskryptora.
-7. Deskryptor jest kopiowany do niezmiennego wpisu rejestru podczas rejestracji, aby zmienny getter narzędzia nie mógł obniżyć poziomu ryzyka lub zmienić wymaganego uprawnienia.
-8. Bezpośrednio przed wykonaniem rejestr przekazuje działanie do `AssistantToolExecutionAuthorization`; adapter musi ponownie sprawdzić bieżącą sesję, allowlistę, uprawnienie i zakres dokumentów oraz serializować unieważnienie uprawnień z wykonaniem. Brak lub błąd bramki oznacza odmowę.
-6. Odczyt danych medycznych lub innych danych szczególnie wrażliwych używa poziomu `READ_SENSITIVE` i wymaga dodatkowego, jawnego potwierdzenia użytkownika, nawet gdy dokument został już wybrany.
-7. `WRITE_LOCAL` i `EXTERNAL_ACTION` wymagają bramki potwierdzenia. Użytkownik widzi opis skutku przed wykonaniem.
-9. Odrzucenie, brak zgody, brak uprawnień, unieważnienie autoryzacji i błąd narzędzia są odrębnymi wynikami.
+6. Odczyt danych szczególnie wrażliwych używa poziomu `READ_SENSITIVE` i wymaga dodatkowego, jawnego potwierdzenia użytkownika, nawet gdy dokument został już wybrany.
+7. Odczyt prywatny, dane szczególnie wrażliwe, zapis lokalny i działanie zewnętrzne wymagają jawnego identyfikatora uprawnienia; brak uprawnienia blokuje rejestrację deskryptora.
+8. Deskryptor jest kopiowany do niezmiennego wpisu rejestru podczas rejestracji, aby zmienny getter narzędzia nie mógł obniżyć poziomu ryzyka ani zmienić wymaganego uprawnienia.
+9. Po walidacji argumentów i ewentualnym potwierdzeniu użytkownika rejestr przekazuje działanie do `AssistantToolExecutionAuthorization`. Adapter ponownie sprawdza bieżącą sesję, allowlistę, uprawnienie i zakres dokumentów oraz serializuje unieważnienie autoryzacji z wykonaniem.
+10. `WRITE_LOCAL` i `EXTERNAL_ACTION` wymagają bramki potwierdzenia. Użytkownik widzi opis skutku przed wykonaniem.
+11. Odrzucenie, brak zgody, brak uprawnień, unieważnienie autoryzacji i błąd narzędzia są odrębnymi wynikami.
 
 ## Poziomy ryzyka
 
