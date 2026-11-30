@@ -109,7 +109,17 @@ class ModelManifestTrustStore(
         val version = parsed.getLong("version")
         val candidate = ModelTrustCheckpoint(version, sha256(bundleBytes))
         val anchor = checkpointAnchor.readCheckpoint()
-        val stored = readState()
+        val exactAnchoredCandidate = version == anchor.version &&
+            candidate.bundleSha256 == anchor.bundleSha256
+        val stored = try {
+            readState()
+        } catch (failure: IllegalStateException) {
+            // A crash during a non-atomic filesystem fallback may leave an unreadable
+            // app-private envelope. Recovery is safe only when the candidate exactly
+            // matches the already committed external checkpoint.
+            if (!exactAnchoredCandidate) throw failure
+            null
+        }
 
         if (stored != null && stored.version > anchor.version) {
             throw ModelManifestException("Zapisany pakiet wyprzedza kotwicę monotoniczną; stan odrzucono.")
