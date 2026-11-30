@@ -691,11 +691,31 @@ object TtsPolishTextNormalizer {
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
+        val isGenitiveSingular =
+            noun in feminineGenitiveSingularCountNouns ||
+                noun in neuterGenitiveSingularCountNouns ||
+                noun in masculinePersonalGenitiveSingularCountNouns
+
+        // Some surface forms are shared with an already-supported plural class
+        // (for example "osoby", "badania" and "kropli"). For value 1 the
+        // genitive-singular reading wins; for other values, fall through only
+        // when that exact token is also present in a compatible plural lexicon.
+        if (value == 1 && isGenitiveSingular) return true
+        if (isGenitiveSingular) {
+            val hasCompatiblePluralReading = when {
+                noun in feminineGenitiveSingularCountNouns ->
+                    noun in femininePluralCountNouns || noun in feminineGenitivePluralCountNouns
+                noun in neuterGenitiveSingularCountNouns ->
+                    noun in neuterPluralCountNouns || noun in neuterGenitivePluralCountNouns
+                else ->
+                    noun in masculinePersonalGenitivePluralCountNouns ||
+                        noun in masculinePersonalNominativePluralForms
+            }
+            if (!hasCompatiblePluralReading) return false
+        }
+
         return when {
             noun in feminineAccusativeSingularCountNouns -> value == 1
-            noun in feminineGenitiveSingularCountNouns -> value == 1
-            noun in neuterGenitiveSingularCountNouns -> value == 1
-            noun in masculinePersonalGenitiveSingularCountNouns -> value == 1
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
             noun in femininePluralCountNouns -> takesNominativePlural
