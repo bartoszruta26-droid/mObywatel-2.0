@@ -2,14 +2,12 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.tts.domain
 
+import java.math.BigInteger
 import java.util.Locale
 
-/** Maps a half-open range in normalized output back to its exact source range. */
 data class TtsTextSourceMapping(
-    val outputStartUtf16: Int,
-    val outputEndUtf16: Int,
-    val sourceStartUtf16: Int,
-    val sourceEndUtf16: Int
+    val outputStartUtf16: Int, val outputEndUtf16: Int,
+    val sourceStartUtf16: Int, val sourceEndUtf16: Int
 ) {
     init {
         require(outputStartUtf16 >= 0 && outputEndUtf16 > outputStartUtf16)
@@ -17,17 +15,8 @@ data class TtsTextSourceMapping(
     }
 }
 
-/**
- * Text prepared for speech together with provenance mappings.
- *
- * A replacement maps its complete output phrase to the abbreviation's complete
- * source range. Unchanged runs retain one-to-one UTF-16 offsets. This is a
- * pronunciation aid, not a grammar engine or a legal/medical terminology engine.
- */
 data class TtsTextNormalizationResult(
-    val text: String,
-    val sourceLengthUtf16: Int,
-    val mappings: List<TtsTextSourceMapping>
+    val text: String, val sourceLengthUtf16: Int, val mappings: List<TtsTextSourceMapping>
 ) {
     init {
         require(sourceLengthUtf16 >= 0)
@@ -36,26 +25,17 @@ data class TtsTextNormalizationResult(
         var previousOutputEnd = 0
         var previousSourceEnd = 0
         for (mapping in mappings) {
-            require(mapping.outputStartUtf16 == previousOutputEnd) {
-                "Mapowania muszą pokrywać wynik bez luk i nakładania."
-            }
+            require(mapping.outputStartUtf16 == previousOutputEnd)
             require(mapping.outputEndUtf16 <= text.length)
-            require(mapping.sourceStartUtf16 == previousSourceEnd) {
-                "Mapowania źródłowe muszą zachowywać kolejność i pełne pokrycie tekstu."
-            }
+            require(mapping.sourceStartUtf16 == previousSourceEnd)
             require(mapping.sourceEndUtf16 <= sourceLengthUtf16)
             previousOutputEnd = mapping.outputEndUtf16
             previousSourceEnd = mapping.sourceEndUtf16
         }
-        require(previousOutputEnd == text.length) {
-            "Mapowania muszą obejmować cały tekst wynikowy."
-        }
-        require(previousSourceEnd == sourceLengthUtf16) {
-            "Mapowania muszą obejmować cały tekst źródłowy."
-        }
+        require(previousOutputEnd == text.length)
+        require(previousSourceEnd == sourceLengthUtf16)
     }
 
-    /** Returns the source range covering an output range, including expanded phrases. */
     fun sourceRangeForOutput(startUtf16: Int, endUtf16: Int): IntRange {
         require(startUtf16 >= 0 && endUtf16 > startUtf16 && endUtf16 <= text.length)
         val touched = mappings.filter {
@@ -66,65 +46,110 @@ data class TtsTextNormalizationResult(
     }
 }
 
-/**
- * Conservative, deterministic Polish abbreviation expansion.
- *
- * Only a small allow-list of context-independent abbreviations is expanded.
- * Unknown abbreviations, names, numbers, dates, units and domain-specific
- * notation are preserved verbatim. No network, locale-dependent model or
- * grammatical guessing is used.
- */
 object TtsPolishTextNormalizer {
     private data class Rule(val token: String, val spoken: String)
-
-    private val rules = listOf(
-        Rule("m.in.", "między innymi"),
-        Rule("tzn.", "to znaczy"),
-        Rule("itd.", "i tak dalej"),
-        Rule("itp.", "i tym podobne"),
-        Rule("np.", "na przykład"),
-        Rule("tj.", "to jest")
+    private data class Replacement(
+        val start: Int, val end: Int, val tokenStart: Int,
+        val spoken: String, val unchangedPrefixEnd: Int = start
+    )
+    private data class UnitForms(
+        val singular: String, val plural: String,
+        val genitivePlural: String, val genitiveSingular: String = singular
     )
 
+    private val rules = listOf(
+        Rule("m.in.", "między innymi"), Rule("tzn.", "to znaczy"),
+        Rule("itd.", "i tak dalej"), Rule("itp.", "i tym podobne"),
+        Rule("np.", "na przykład"), Rule("tj.", "to jest")
+    )
     private val abbreviationPattern = Regex(
         "(?iu)(?<![\\p{L}\\p{N}])(?:m\\.in\\.|tzn\\.|itd\\.|itp\\.|np\\.|tj\\.)(?![\\p{L}\\p{N}])"
+    )
+    private val numericUnitPattern = Regex(
+        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}])"
+    )
+    private val unitForms = mapOf(
+        "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
+        "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
+        "µg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
+        "μg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
+        "g" to UnitForms("gram", "gramy", "gramów", "grama"),
+        "kg" to UnitForms("kilogram", "kilogramy", "kilogramów", "kilograma"),
+        "ml" to UnitForms("mililitr", "mililitry", "mililitrów", "mililitra"),
+        "l" to UnitForms("litr", "litry", "litrów", "litra"),
+        "cm" to UnitForms("centymetr", "centymetry", "centymetrów", "centymetra"),
+        "mm" to UnitForms("milimetr", "milimetry", "milimetrów", "milimetra"),
+        "mmhg" to UnitForms("milimetr słupa rtęci", "milimetry słupa rtęci",
+            "milimetrów słupa rtęci", "milimetra słupa rtęci"),
+        "°c" to UnitForms("stopień Celsjusza", "stopnie Celsjusza",
+            "stopni Celsjusza", "stopnia Celsjusza")
     )
 
     fun normalize(source: String): TtsTextNormalizationResult {
         validateUtf16(source)
         if (source.isEmpty()) return TtsTextNormalizationResult("", 0, emptyList())
 
+        val replacements = ArrayList<Replacement>()
+        abbreviationPattern.findAll(source).forEach { match ->
+            val original = match.value
+            val rule = rules.first { it.token.equals(original, ignoreCase = true) }
+            replacements += Replacement(match.range.first, match.range.last + 1,
+                match.range.first, applySourceCasing(original, rule.spoken))
+        }
+        numericUnitPattern.findAll(source).forEach { match ->
+            val number = match.groupValues[1]
+            val unit = match.groupValues[3]
+            val unitRange = match.groups[3]!!.range
+            val forms = unitForms.getValue(unit.lowercase(Locale.ROOT))
+            replacements += Replacement(
+                start = match.range.first,
+                end = match.range.last + 1,
+                tokenStart = unitRange.first,
+                spoken = inflectUnit(number, forms),
+                unchangedPrefixEnd = unitRange.first
+            )
+        }
+
         val output = StringBuilder(source.length)
         val mappings = ArrayList<TtsTextSourceMapping>()
-        var sourceCursor = 0
-
         fun appendMapped(value: String, sourceStart: Int, sourceEnd: Int) {
             if (value.isEmpty()) return
             val outputStart = output.length
             output.append(value)
-            mappings += TtsTextSourceMapping(
-                outputStartUtf16 = outputStart,
-                outputEndUtf16 = output.length,
-                sourceStartUtf16 = sourceStart,
-                sourceEndUtf16 = sourceEnd
-            )
+            mappings += TtsTextSourceMapping(outputStart, output.length, sourceStart, sourceEnd)
         }
 
-        abbreviationPattern.findAll(source).forEach { match ->
-            if (match.range.first < sourceCursor) return@forEach
-            if (match.range.first > sourceCursor) {
-                appendMapped(source.substring(sourceCursor, match.range.first), sourceCursor, match.range.first)
+        var sourceCursor = 0
+        replacements.sortedBy { it.start }.forEach { replacement ->
+            if (replacement.start < sourceCursor) return@forEach
+            if (replacement.start > sourceCursor) {
+                appendMapped(source.substring(sourceCursor, replacement.start),
+                    sourceCursor, replacement.start)
             }
-            val original = match.value
-            val rule = rules.first { it.token.equals(original, ignoreCase = true) }
-            appendMapped(applySourceCasing(original, rule.spoken), match.range.first, match.range.last + 1)
-            sourceCursor = match.range.last + 1
+            if (replacement.unchangedPrefixEnd > replacement.start) {
+                appendMapped(source.substring(replacement.start, replacement.unchangedPrefixEnd),
+                    replacement.start, replacement.unchangedPrefixEnd)
+            }
+            appendMapped(replacement.spoken, replacement.tokenStart, replacement.end)
+            sourceCursor = replacement.end
         }
-
         if (sourceCursor < source.length) {
             appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
         }
         return TtsTextNormalizationResult(output.toString(), source.length, mappings)
+    }
+
+    private fun inflectUnit(number: String, forms: UnitForms): String {
+        if (number.contains(',') || number.contains('.')) return forms.genitiveSingular
+        val value = number.toBigIntegerOrNull() ?: return forms.genitivePlural
+        val lastTwo = value.mod(BigInteger.valueOf(100)).toInt()
+        val last = value.mod(BigInteger.TEN).toInt()
+        return when {
+            value == BigInteger.ONE -> forms.singular
+            lastTwo in 12..14 -> forms.genitivePlural
+            last in 2..4 -> forms.plural
+            else -> forms.genitivePlural
+        }
     }
 
     private fun applySourceCasing(original: String, replacement: String): String {
@@ -133,8 +158,7 @@ object TtsPolishTextNormalizer {
             return replacement.uppercase(Locale.ROOT)
         }
         if (original.firstOrNull()?.isUpperCase() == true) {
-            val first = replacement.substring(0, 1).uppercase(Locale.ROOT)
-            return first + replacement.substring(1)
+            return replacement.substring(0, 1).uppercase(Locale.ROOT) + replacement.substring(1)
         }
         return replacement
     }
