@@ -439,5 +439,172 @@ internal val internationalRepresentationDocumentTypes = listOf(
             "Data, podpis i załączniki"
         ),
         "Sprawozdanie własne. Nie należy przedstawiać go jako raportu ONZ ani WHO bez formalnego przyjęcia lub wydania przez właściwy organ."
+    ),
+
+    OfficialDocType(
+        "un_ecosoc_consultative_status_application",
+        "Wniosek organizacji o status konsultacyjny ECOSOC",
+        listOf(
+            "Nazwa organizacji — zgodna z dokumentem rejestracyjnym",
+            "Forma prawna, kraj rejestracji i numer rejestrowy",
+            "Data utworzenia i okres co najmniej dwóch lat działalności",
+            "Adres fizycznej siedziby i dane kontaktowe",
+            "Statut / konstytucja / regulamin wraz ze zmianami",
+            "Cele statutowe i ich związek z kompetencjami ECOSOC",
+            "Struktura członkowska, organy i demokratyczny tryb podejmowania decyzji",
+            "Zakres reprezentacji i sposób upoważniania przedstawicieli",
+            "Opis bieżących i zakończonych działań z datami, miejscami i rezultatami",
+            "Sprawozdanie merytoryczne z ostatnich dwóch lat",
+            "Sprawozdania finansowe, źródła przychodów i wydatki",
+            "Dowód statusu non-profit / NGO wydany przez właściwy organ",
+            "Wykaz afiliacji, partnerów i powiązań",
+            "Oświadczenie o niezależności i przejrzystości",
+            "Osoba kontaktowa i dane osoby odpowiedzialnej za wniosek",
+            "Data złożenia, potwierdzenie systemu i korespondencja z NGO Branch",
+            "Status procedury: przygotowanie / złożono / uzupełnienie / rekomendacja / decyzja"
+        ),
+        "Teczka przygotowawcza do wniosku online ECOSOC. Wymagane jest wykazanie oficjalnego istnienia NGO przez co najmniej dwa lata, rzeczywistej działalności, demokratycznego zarządzania i rozliczalności. Wpis w aplikacji nie jest przyznaniem statusu."
+    ),
+    OfficialDocType(
+        "un_dgc_association_application",
+        "Wniosek organizacji o stowarzyszenie z Departamentem Komunikacji Globalnej ONZ",
+        listOf(
+            "Nazwa organizacji zgodna z rejestrem",
+            "Kraj, forma prawna, numer i data rejestracji",
+            "Adres siedziby, strona internetowa i dane kontaktowe",
+            "Statut / konstytucja / regulamin",
+            "Urzędowy dowód statusu prawnego i non-profit",
+            "Ostatnie sprawozdanie finansowe lub zestawienie przychodów i wydatków oraz bilans",
+            "Cele i obszary działalności organizacji",
+            "Działania informacyjne dotyczące ONZ i Karty NZ",
+            "Doświadczenie w komunikacji publicznej i edukacji",
+            "Osoba kontaktowa / focal point",
+            "Wypełniony formularz DGC i data wysłania",
+            "Potwierdzenie odbioru i korespondencja",
+            "Decyzja DGC i data weryfikacji statusu"
+        ),
+        "Wniosek do Civil Society Unit DGC. Stowarzyszenie z DGC jest odrębne od statusu konsultacyjnego ECOSOC i nie daje automatycznie prawa do wystąpień na posiedzeniach międzyrządowych."
+    ),
+    OfficialDocType(
+        "un_event_adhoc_accreditation_request",
+        "Wniosek o akredytację organizacji na konkretne wydarzenie ONZ",
+        listOf(
+            "Nazwa wydarzenia, organ, miejsce i daty",
+            "Oficjalna strona wydarzenia i zasady akredytacji",
+            "Nazwa organizacji zgodna z dokumentem rejestracyjnym",
+            "Urzędowy dokument potwierdzający status prawny",
+            "Statut / konstytucja organizacji",
+            "List intencyjny na papierze firmowym podpisany przez kierownika organizacji",
+            "Uzasadnienie związku organizacji z tematyką wydarzenia",
+            "Wykaz ostatnich działań organizacji związanych z tematem",
+            "Imię, nazwisko i funkcja zgłaszanego przedstawiciela",
+            "Dane kontaktowe osoby odpowiedzialnej",
+            "Dodatkowe dokumenty wymagane przez sekretariat wydarzenia",
+            "Data złożenia i potwierdzenie w portalu",
+            "Decyzja / odmowa / prośba o uzupełnienie",
+            "Zakres przyznanej akredytacji i okres ważności"
+        ),
+        "Akredytacja ad hoc jest ograniczona do konkretnego wydarzenia i jego regulaminu. Nie jest stałym statusem przy ONZ ani akredytacją państwową."
+    ),
+    OfficialDocType(
+        "un_ecosoc_written_statement",
+        "Oświadczenie pisemne NGO do ECOSOC lub komisji funkcjonalnej",
+        listOf(
+            "Nazwa i status NGO przy ECOSOC oraz numer identyfikacyjny",
+            "Kategoria statusu konsultacyjnego",
+            "Organ / komisja / sesja i punkt porządku obrad",
+            "Termin i limit słów określony przez organizatora",
+            "Tytuł oświadczenia i streszczenie",
+            "Treść stanowiska i konkretne rekomendacje",
+            "Związek tematu z mandatem ECOSOC",
+            "Źródła, dane i metodologia",
+            "Konsultacje z członkami / społecznościami, których dotyczy stanowisko",
+            "Imię i funkcja osoby zatwierdzającej oświadczenie",
+            "Potwierdzenie umocowania autora",
+            "Data i kanał złożenia",
+            "Potwierdzenie przyjęcia / numer dokumentu / adres publikacji"
+        ),
+        "Właściwe dla organizacji posiadającej odpowiedni status konsultacyjny i składającej tekst w ramach procedury oraz terminów danego organu. Numer dokumentu ONZ wpisuje się dopiero po jego nadaniu."
+    ),
+    OfficialDocType(
+        "un_ecosoc_oral_statement_request",
+        "Wniosek i teczka wystąpienia ustnego NGO na forum ECOSOC",
+        listOf(
+            "Nazwa NGO i potwierdzony status konsultacyjny",
+            "Organ, komisja, sesja i punkt agendy",
+            "Reguła proceduralna / zaproszenie dopuszczające wystąpienie",
+            "Termin rejestracji mówcy i limit czasu",
+            "Imię, nazwisko i funkcja mówcy",
+            "Dokument umocowania mówcy przez NGO",
+            "Tytuł i tekst wystąpienia",
+            "Źródła i dane przywoływane w wystąpieniu",
+            "Oświadczenie o interesach i reprezentowanej perspektywie",
+            "Język wystąpienia i potrzeby dostępności",
+            "Data zgłoszenia i potwierdzenie rejestracji",
+            "Decyzja organizatora / lista mówców",
+            "Data wystąpienia i zapis / protokół, jeśli dostępny"
+        ),
+        "Sam wniosek nie daje prawa do zabrania głosu. Możliwość wystąpienia zależy od statusu NGO, regulaminu organu, punktu agendy, limitu czasu i decyzji organizatora."
+    ),
+    OfficialDocType(
+        "ohchr_special_procedures_submission",
+        "Zgłoszenie osoby lub NGO do procedur specjalnych OHCHR",
+        listOf(
+            "Zgłaszający: osoba fizyczna / grupa / organizacja",
+            "Dane kontaktowe i prośba o poufność danych zgłaszającego",
+            "Mandat tematyczny właściwego eksperta ONZ",
+            "Osoba / grupa, której dotyczy sprawa",
+            "Państwo i podmiot, któremu przypisuje się działanie lub zaniechanie",
+            "Data, miejsce i szczegółowa chronologia zdarzeń",
+            "Opis faktów bez niepotwierdzonych wniosków",
+            "Prawa człowieka i normy międzynarodowe, których dotyczy sprawa",
+            "Działania podjęte na poziomie krajowym i odpowiedzi organów",
+            "Dowody: dokumenty, zdjęcia, oświadczenia i źródła",
+            "Zgoda osoby poszkodowanej na ujawnienie danych, jeśli jest wymagana lub możliwa",
+            "Ryzyko odwetu, zagrożenia i środki ochrony",
+            "Oczekiwane działanie eksperta / pilność sprawy",
+            "Data wysłania przez oficjalny portal i numer referencyjny"
+        ),
+        "Zgłoszenia mogą składać osoby fizyczne, grupy i organizacje społeczeństwa obywatelskiego. Ekspert samodzielnie ocenia, czy podejmie działanie; zgłoszenie nie oznacza wszczęcia postępowania ani potwierdzenia zarzutów."
+    ),
+    OfficialDocType(
+        "who_civil_society_engagement_request",
+        "Wniosek o udział organizacji społeczeństwa obywatelskiego we współpracy z WHO",
+        listOf(
+            "Nazwa organizacji i kraj rejestracji",
+            "Forma prawna, numer rejestrowy i dokument statusu",
+            "Statut i cele dotyczące zdrowia publicznego",
+            "Obszary specjalizacji i kompetencje zespołu",
+            "Działalność krajowa i międzynarodowa oraz rezultaty",
+            "Zgodność proponowanej współpracy z mandatem WHO",
+            "Proponowana forma: konsultacja / zaproszenie / współpraca techniczna / udział w wydarzeniu",
+            "Wskazany departament, biuro regionalne lub wydarzenie WHO",
+            "Osoba kontaktowa i przedstawiciele",
+            "Zasady konfliktu interesów i źródła finansowania",
+            "Ochrona danych, etyka i bezpieczeństwo uczestników",
+            "Załączniki i dowody działalności",
+            "Data zgłoszenia, korespondencja i decyzja WHO"
+        ),
+        "Teczka przygotowawcza do konkretnego trybu współpracy z WHO. Nie istnieje jeden uniwersalny formularz nadający każdej osobie status przedstawiciela WHO; wymagania zależą od mechanizmu i wydarzenia."
+    ),
+    OfficialDocType(
+        "un_individual_civil_society_submission",
+        "Indywidualne memorandum lub informacja obywatelska do ONZ",
+        listOf(
+            "Autor i sposób kontaktu",
+            "Charakter wystąpienia: własne stanowisko / ekspert / pełnomocnik",
+            "Organ lub mechanizm ONZ będący adresatem",
+            "Temat i związek z mandatem adresata",
+            "Stan faktyczny, dane i źródła",
+            "Podstawa prawna i właściwe instrumenty",
+            "Konkretne pytania lub postulaty",
+            "Dokumenty załączone i ich pochodzenie",
+            "Oświadczenie o reprezentacji i zakresie umocowania",
+            "Zgody na przekazanie danych osób trzecich",
+            "Data, kanał złożenia i potwierdzenie odbioru",
+            "Numer referencyjny, jeśli został nadany"
+        ),
+        "Dokument do korespondencji lub otwartego mechanizmu konsultacyjnego. Nie tworzy statusu NGO, prawa wstępu na posiedzenia ani prawa do wystąpienia ustnego. Wystąpienie we własnym imieniu należy odróżnić od reprezentowania innych osób."
     )
+
 )
