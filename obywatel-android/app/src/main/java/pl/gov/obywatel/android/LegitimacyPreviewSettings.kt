@@ -473,7 +473,7 @@ internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSetting
             scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag),
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
             caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
-            x = 0f, y = 96f, scale = 4f, rotation = settings.crestRotation,
+            x = 0f, y = 96f, scale = 2f, rotation = settings.crestRotation,
             captionScale = 1.5f, captionPosition = "Pod grafiką", visible = settings.showCrest)
     )
 
@@ -521,6 +521,7 @@ internal data class LegitimacyPreviewSettings(
     val bumpMapAssetId: String = "",
     val bumpMapConfigured: Boolean = false,
     val bumpMapStrength: Float = 1.0f,
+    val bumpMapBitDepth: Int = 8,
     val opticalMapsConfigured: Boolean = false,
     val photoBumpMapAssetId: String = "",
     val crestBumpMapAssetId: String = "",
@@ -679,7 +680,10 @@ internal fun mergeSharedLegitimacyAppearance(
     shared: LegitimacyPreviewSettings
 ): LegitimacyPreviewSettings {
     // Wspólny układ i geometria są nadrzędne dla każdej legitymacji.
-    // Indywidualne ustawienia zachowują przypisane zasoby i ewentualny kolor tekstu.
+    // Gdy skonfigurowano wspólny zestaw elementów graficznych, jego zasoby
+    // zastępują zasoby dokumentu. Sam wspólny układ nie narusza identyfikacji
+    // graficznej przypisanej do konkretnego dokumentu.
+    val sharedGraphicsConfigured = shared.graphicElementsConfigured || shared.graphicElements.isNotEmpty()
     return document.copy(
         showReverse = shared.showReverse,
         orientation = shared.orientation,
@@ -688,6 +692,10 @@ internal fun mergeSharedLegitimacyAppearance(
         showCrest = shared.showCrest,
         showLogo = shared.showLogo,
         showBackground = shared.showBackground,
+        crestAssetId = if (sharedGraphicsConfigured && shared.crestAssetId.isNotBlank()) shared.crestAssetId else document.crestAssetId.ifBlank { shared.crestAssetId },
+        flagAssetId = if (sharedGraphicsConfigured && shared.flagAssetId.isNotBlank()) shared.flagAssetId else document.flagAssetId.ifBlank { shared.flagAssetId },
+        backgroundAssetId = if (sharedGraphicsConfigured && shared.backgroundAssetId.isNotBlank()) shared.backgroundAssetId else document.backgroundAssetId.ifBlank { shared.backgroundAssetId },
+        logoAssetId = if (sharedGraphicsConfigured && shared.logoAssetId.isNotBlank()) shared.logoAssetId else document.logoAssetId.ifBlank { shared.logoAssetId },
         graphicScale = shared.graphicScale,
         graphicRotation = shared.graphicRotation,
         graphicOffsetX = shared.graphicOffsetX,
@@ -713,6 +721,7 @@ internal fun mergeSharedLegitimacyAppearance(
         bumpMapAssetId = if (document.bumpMapConfigured) document.bumpMapAssetId else shared.bumpMapAssetId,
         bumpMapConfigured = document.bumpMapConfigured || shared.bumpMapConfigured,
         bumpMapStrength = if (document.bumpMapConfigured) document.bumpMapStrength else shared.bumpMapStrength,
+        bumpMapBitDepth = shared.bumpMapBitDepth,
         photoBumpMapAssetId = if (document.opticalMapsConfigured) document.photoBumpMapAssetId else shared.photoBumpMapAssetId,
         crestBumpMapAssetId = if (document.opticalMapsConfigured) document.crestBumpMapAssetId else shared.crestBumpMapAssetId,
         logoBumpMapAssetId = if (document.opticalMapsConfigured) document.logoBumpMapAssetId else shared.logoBumpMapAssetId,
@@ -763,6 +772,7 @@ internal object LegitimacyPreviewSettingsStore {
             bumpMapAssetId = p.getString("${key}_bump_map_asset", "").orEmpty(),
             bumpMapConfigured = p.getBoolean("${key}_bump_map_configured", false),
             bumpMapStrength = p.getFloat("${key}_bump_map_strength", 1.0f).coerceIn(0f, 2.5f),
+            bumpMapBitDepth = p.getInt("${key}_bump_map_bit_depth", 8).let { if (it in setOf(4, 6, 8)) it else 8 },
             opticalMapsConfigured = p.getBoolean("${key}_optical_maps_configured", false),
             photoBumpMapAssetId = p.getString("${key}_photo_bump_asset", "").orEmpty(),
             crestBumpMapAssetId = p.getString("${key}_crest_bump_asset", "").orEmpty(),
@@ -863,6 +873,7 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_bump_map_asset", value.bumpMapAssetId)
                 .putBoolean("${key}_bump_map_configured", value.bumpMapConfigured)
                 .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
+                .putInt("${key}_bump_map_bit_depth", value.bumpMapBitDepth)
                 .putBoolean("${key}_optical_maps_configured", value.opticalMapsConfigured)
                 .putString("${key}_photo_bump_asset", value.photoBumpMapAssetId)
                 .putString("${key}_crest_bump_asset", value.crestBumpMapAssetId)
@@ -1112,6 +1123,7 @@ internal fun LegitimacyPreviewSettingsPanel(
     var positionMenu by remember { mutableStateOf(false) }
     var importKind by remember { mutableStateOf("Herb") }
     var selectedGraphicSlot by remember { mutableStateOf("graphic-1") }
+    var expandedGraphicId by remember(documentKey) { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
 
     fun update(value: LegitimacyPreviewSettings) {
@@ -1330,6 +1342,14 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             Text("Wielowarstwowy model optyczny", fontWeight = FontWeight.SemiBold)
             Text("Każda powierzchnia ma własną mapę wysokości, mapę normalnych wyliczaną z grafiki i siłę połysku. Efekty są dekoracyjne i nie stanowią zabezpieczeń urzędowych.", style = MaterialTheme.typography.bodySmall)
+            Text("Precyzja mapy reliefu", fontWeight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(8 to "8-bit / 256 poziomów", 6 to "6-bit / 64 poziomy", 4 to "4-bit / 16 poziomów").forEach { (bits, label) ->
+                    FilterChip(selected = settings.bumpMapBitDepth == bits,
+                        onClick = { update(settings.copy(bumpMapBitDepth = bits, bumpMapConfigured = true)) },
+                        label = { Text(label) })
+                }
+            }
             Text("Profil optyczny", fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("matte" to "Matowy", "balanced" to "Zrównoważony", "glossy" to "Błyszczący", "holographic" to "Iryzujący").forEach { (id, label) ->
@@ -1344,8 +1364,13 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             val opticalChoices = remember(documentKey, assets) {
                 listOf(Triple("", "Automatycznie — grafika elementu", null)) + assets.filter { asset ->
-                    asset.file.endsWith(".svg", true) || asset.file.endsWith(".svg.enc", true) || asset.mimeType.equals("image/svg+xml", true) ||
-                        (asset.file.startsWith("resource:") && asset.kind in setOf("Ikona wektorowa", "Ikona wektorowa kafelka", "Tło wektorowe", "Grafika wektorowa tła kafelków"))
+                    asset.mimeType.startsWith("image/", true) ||
+                        asset.file.endsWith(".svg", true) || asset.file.endsWith(".svg.enc", true) ||
+                        (asset.file.startsWith("resource:") && asset.kind in setOf(
+                            "Ikona wektorowa", "Ikona wektorowa kafelka", "Tło wektorowe",
+                            "Grafika wektorowa tła kafelków", "Herb", "Godło", "Logo", "Flaga",
+                            "Fotografia", "Znak wodny", "Tło dokumentu", "Pieczęć"
+                        ))
                 }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
             }
             OpticalMapEditor("Fotografia", settings.photoBumpMapAssetId, settings.photoBumpStrength, opticalChoices) { id, value -> update(settings.copy(photoBumpMapAssetId = id, photoBumpStrength = value, opticalMapsConfigured = true)) }
@@ -1375,12 +1400,16 @@ internal fun LegitimacyPreviewSettingsPanel(
                                     add(index + 1, removeAt(index))
                                 }))
                             }, enabled = index < editableGraphics.lastIndex) { Text("↓") }
+                            TextButton(onClick = {
+                                expandedGraphicId = if (expandedGraphicId == element.id) null else element.id
+                            }) { Text(if (expandedGraphicId == element.id) "Zwiń" else "Edytuj") }
                             Checkbox(checked = element.visible, onCheckedChange = { checked ->
                                 update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(visible = checked) else it }))
                             })
-                            Text("Widoczny")
+                            Text("Wyświetl")
                             TextButton(onClick = { update(settings.copy(graphicElements = editableGraphics.filterNot { it.id == element.id })) }) { Text("Usuń") }
                         }
+                        if (expandedGraphicId == element.id) {
                         GraphicAssetPreviewGrid(
                             title = "Grafika — dowolny zasób", selectedId = element.assetId,
                             choices = remember(documentKey, assets) {
@@ -1441,6 +1470,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -1450,8 +1480,12 @@ internal fun LegitimacyPreviewSettingsPanel(
             }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size + 1})") }
             Text("Widoczność pól ustawiasz bezpośrednio przy odpowiednim polu danych.", style = MaterialTheme.typography.bodySmall)
             }
-            if (assetSelectionOnly || documentKey != GLOBAL_LEGITIMACY_APPEARANCE_KEY) {
-            Text("Wybierz herb, flagę, tło i logo niezależnie dla tego dokumentu.", style = MaterialTheme.typography.bodySmall)
+            if (true) {
+            Text(
+                if (documentKey == GLOBAL_LEGITIMACY_APPEARANCE_KEY) "Wybierz wspólne zasoby graficzne dla wszystkich legitymacji."
+                else "Wybierz zasoby graficzne przypisane do tego dokumentu.",
+                style = MaterialTheme.typography.bodySmall
+            )
             GraphicAssetPreviewGrid(
                 title = "Herb / godło — wybierz podgląd",
                 selectedId = settings.crestAssetId,
@@ -1907,7 +1941,11 @@ internal fun UnifiedCredentialCard(
                     android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
                     // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
                     val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
-                    val nextRoll = Math.toDegrees(orientation[2].toDouble()).toFloat().coerceIn(-24f, 24f)
+                    // Azymut (obrót tabletu w jego płaszczyźnie) współsteruje kierunkiem
+                    // światła; przechylenie pozostaje osobnym składnikiem ruchu karty.
+                    val inPlaneRotation = orientation[0] * 0.42f
+                    val nextRoll = Math.toDegrees((orientation[2] + inPlaneRotation).toDouble())
+                        .toFloat().coerceIn(-24f, 24f)
                     sensorPitch = sensorPitch * 0.78f + nextPitch * 0.22f
                     sensorRoll = sensorRoll * 0.78f + nextRoll * 0.22f
                 }
@@ -1953,20 +1991,37 @@ internal fun UnifiedCredentialCard(
     val bumpMapBitmap = remember(settings.bumpMapAssetId, background, assetRevision) {
         credentialBumpMapBitmap(context, settings.bumpMapAssetId, background)
     }
+    // Jeżeli użytkownik nie wskazał osobnego pliku mapy, relief jest tworzony
+    // bezpośrednio z aktualnej grafiki danej warstwy — bez dodatkowych plików źródłowych.
     val photoOpticalBitmap = remember(settings.photoBumpMapAssetId, photo, assetRevision) {
         credentialBumpMapBitmap(context, settings.photoBumpMapAssetId, photo)
     }
-    val crestOpticalBitmap = remember(settings.crestBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.crestBumpMapAssetId, null)
+    val crestSourceBitmap = remember(settings.crestAssetId, documentKey, title, assetRevision) {
+        settings.crestAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+            ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Herb")
+            ?: defaultDocumentEmblem(context, title)
     }
-    val logoOpticalBitmap = remember(settings.logoBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.logoBumpMapAssetId, null)
+    val crestOpticalBitmap = remember(settings.crestBumpMapAssetId, crestSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.crestBumpMapAssetId, crestSourceBitmap)
     }
-    val watermarkOpticalBitmap = remember(settings.watermarkBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.watermarkBumpMapAssetId, null)
+    val logoSourceBitmap = remember(settings.logoAssetId, documentKey, title, assetRevision) {
+        settings.logoAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+            ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Logo")
     }
-    val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, null)
+    val logoOpticalBitmap = remember(settings.logoBumpMapAssetId, logoSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.logoBumpMapAssetId, logoSourceBitmap)
+    }
+    val watermarkSourceBitmap = remember(documentKey, title) {
+        credentialTextReliefBitmap("WZÓR • ${title.uppercase()}")
+    }
+    val watermarkOpticalBitmap = remember(settings.watermarkBumpMapAssetId, watermarkSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.watermarkBumpMapAssetId, watermarkSourceBitmap)
+    }
+    val hologramSourceBitmap = remember(settings.hologramAssetId, assetRevision) {
+        settings.hologramAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+    }
+    val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, hologramSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, hologramSourceBitmap)
     }
     val opticalView = androidx.compose.ui.platform.LocalView.current
     val opticalGrid = remember(context, settings.opticalQuality, opticalView.isHardwareAccelerated) {
@@ -2111,6 +2166,7 @@ internal fun UnifiedCredentialCard(
                             pitch = sensorPitch,
                             roll = sensorRoll,
                             profile = settings.opticalProfileId,
+                                                bitDepth = settings.bumpMapBitDepth,
                             columns = opticalGrid.first,
                             rows = opticalGrid.second,
                             modifier = Modifier.fillMaxSize()
@@ -2444,7 +2500,7 @@ internal fun UnifiedCredentialCard(
                 when {
                     animationEnabled && rotationVectorSensor == null -> "Wyłącz animację"
                     animationEnabled -> "Wyłącz animację"
-                    else -> "Włącz animację 3D"
+                    else -> "Animuj"
                 },
                 color = Color.White, fontWeight = FontWeight.SemiBold
             )
@@ -2738,9 +2794,11 @@ private data class CredentialOpticalMaps(
 )
 
 private fun credentialOpticalGrid(context: Context, preference: String, hardwareAccelerated: Boolean): Pair<Int, Int> {
-    if (preference == "performance" || !hardwareAccelerated) return 24 to 36
-    if (preference == "balanced") return 48 to 72
-    if (preference == "quality") return 72 to 108
+    // Gęstsza siatka zwiększa rozdzielczość pochodnych Sobela na urządzeniach
+    // korzystających ze ścieżki CPU. Shader GPU próbuje bezpośrednio źródłową bitmapę.
+    if (preference == "performance" || !hardwareAccelerated) return 48 to 72
+    if (preference == "balanced") return 96 to 144
+    if (preference == "quality") return 160 to 240
     val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
     val lowRam = activityManager?.isLowRamDevice == true || (activityManager?.memoryClass ?: 128) < 192
     val refreshRate = if (Build.VERSION.SDK_INT >= 30) {
@@ -2749,8 +2807,20 @@ private fun credentialOpticalGrid(context: Context, preference: String, hardware
         @Suppress("DEPRECATION")
         (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay?.refreshRate ?: 60f
     }
-    return if (lowRam || refreshRate < 55f) 24 to 36 else 48 to 72
+    return if (lowRam || refreshRate < 55f) 48 to 72 else 96 to 144
 }
+
+private fun credentialTextReliefBitmap(text: String): android.graphics.Bitmap =
+    android.graphics.Bitmap.createBitmap(1024, 256, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = 72f
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }
+        canvas.drawText(text.take(48), 512f, 150f, paint)
+    }
 
 private fun credentialBumpMapBitmap(
     context: Context,
@@ -2854,15 +2924,29 @@ uniform float2 tilt;
 uniform float time;
 uniform float strength;
 uniform float profile;
+uniform float bitDepth;
 
-float heightAt(float2 p) {
+float rawHeightAt(float2 p) {
     half4 c = source.eval(p);
     float alpha = float(c.a);
     // BitmapShader zwraca kanały RGB z premultiplikowanym alfa.
-    // Najpierw odzyskujemy luminancję koloru, aby mapa SVG odpowiadała ścieżce CPU.
     float3 straightRgb = float3(c.r, c.g, c.b) / max(alpha, 0.001);
     float luminance = dot(straightRgb, float3(0.2126, 0.7152, 0.0722));
+    float levels = exp2(clamp(bitDepth, 4.0, 8.0)) - 1.0;
+    luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
     return alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78);
+}
+
+// Ten sam filtr Gaussa 3x3 co w ścieżce CPU: wygładza krawędzie
+// i zapobiega ostrym skokom wysokości pomiędzy sąsiednimi pikselami.
+float heightAt(float2 p) {
+    float2 dx = float2(mapStep.x, 0.0);
+    float2 dy = float2(0.0, mapStep.y);
+    return (
+        rawHeightAt(p - dx - dy) + 2.0 * rawHeightAt(p - dy) + rawHeightAt(p + dx - dy) +
+        2.0 * rawHeightAt(p - dx) + 4.0 * rawHeightAt(p) + 2.0 * rawHeightAt(p + dx) +
+        rawHeightAt(p - dx + dy) + 2.0 * rawHeightAt(p + dy) + rawHeightAt(p + dx + dy)
+    ) / 16.0;
 }
 
 half4 main(float2 p) {
@@ -2916,6 +3000,7 @@ private fun CredentialBumpMapLayer(
     pitch: Float,
     roll: Float,
     profile: String = "balanced",
+    bitDepth: Int = 8,
     columns: Int = 48,
     rows: Int = 72,
     raylight: Boolean = true,
@@ -2932,12 +3017,12 @@ private fun CredentialBumpMapLayer(
     if (gpuShader != null) {
         CredentialGpuOpticalLayer(
             bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll,
-            profile = profile, columns = columns, raylight = raylight, modifier = modifier
+            profile = profile, bitDepth = bitDepth, columns = columns, raylight = raylight, modifier = modifier
         )
         return
     }
     // Zgodnościowy wariant Compose pozostaje dostępny dla Androida 8–12 i shaderów niedostępnych.
-    val opticalMaps = remember(bitmap, strength, columns, rows) {
+    val opticalMaps = remember(bitmap, strength, columns, rows, bitDepth) {
         val heights = FloatArray(columns * rows)
         val normals = FloatArray(columns * rows * 2)
         val gloss = FloatArray(columns * rows)
@@ -2951,7 +3036,8 @@ private fun CredentialBumpMapLayer(
             val luminance = red * 0.2126f + green * 0.7152f + blue * 0.0722f
             val alpha = android.graphics.Color.alpha(pixel) / 255f
             // W SVG przezroczystość wyznacza obrys, a jasność wnętrza — wysokość reliefu.
-            return alpha * (0.22f + luminance * 0.78f)
+            val quantized = CredentialReliefMap.quantizeLuminance(luminance, bitDepth)
+            return alpha * (0.22f + quantized * 0.78f)
         }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
@@ -2968,8 +3054,10 @@ private fun CredentialBumpMapLayer(
                 gloss[sample] = (sourceAlpha * (0.18f + sourceLuma * 0.82f)).coerceIn(0f, 1f)
             }
         }
+        // Wygładzenie Gaussa usuwa schodki pikseli i stabilizuje cienie na krawędziach.
+        val smoothedHeights = CredentialReliefMap.gaussianSmooth(heights, columns, rows)
         fun heightAt(x: Int, y: Int): Float =
-            heights[y.coerceIn(0, rows - 1) * columns + x.coerceIn(0, columns - 1)]
+            smoothedHeights[y.coerceIn(0, rows - 1) * columns + x.coerceIn(0, columns - 1)]
         // Drugi przebieg Sobela pracuje już na niezależnej, pełnej siatce mapy wysokości.
         for (y in 0 until rows) {
             for (x in 0 until columns) {
@@ -2984,7 +3072,7 @@ private fun CredentialBumpMapLayer(
                 normals[normalIndex + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
             }
         }
-        CredentialOpticalMaps(heights = heights, normals = normals, gloss = gloss)
+        CredentialOpticalMaps(heights = smoothedHeights, normals = normals, gloss = gloss)
     }
     var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
@@ -3124,6 +3212,7 @@ private fun CredentialGpuOpticalLayer(
     pitch: Float,
     roll: Float,
     profile: String,
+    bitDepth: Int,
     columns: Int,
     raylight: Boolean,
     modifier: Modifier
@@ -3201,6 +3290,7 @@ private fun CredentialGpuOpticalLayer(
         shader.setFloatUniform("tilt", pitch / 24f, roll / 24f)
         shader.setFloatUniform("time", phase)
         shader.setFloatUniform("strength", strength.coerceIn(0f, 2.5f))
+    shader.setFloatUniform("bitDepth", bitDepth.toFloat().coerceIn(4f, 8f))
         shader.setFloatUniform("profile", when (profile) {
             "matte" -> 0f
             "glossy" -> 2f
@@ -3731,7 +3821,7 @@ internal fun CredentialAppearanceDefaultsScreen(onBack: () -> Unit) {
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp))
         Text("Wspólny wygląd legitymacji", style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold)
-        Text("Jeden wspólny wzór obowiązuje wszystkie legitymacje. Tutaj ustawiasz orientację, rozmieszczenie elementów, skalę, obrót i typografię. Herby, flagi, tła oraz logo wybierasz osobno w ustawieniach każdego dokumentu.",
+        Text("Jeden wspólny wzór obowiązuje wszystkie legitymacje. Tutaj ustawiasz orientację, rozmieszczenie i kolejność warstw, widoczność, rozmiar, obrót, typografię oraz wspólne grafiki: godło, flagę, logo i tło. Każdy element można rozwinąć do edycji albo usunąć; nowe warstwy dodajesz przyciskiem Dodaj element graficzny.",
             style = MaterialTheme.typography.bodySmall)
         CredentialAppearancePreset(GLOBAL_LEGITIMACY_APPEARANCE_KEY, "Wspólny wzór wszystkich legitymacji")
     }

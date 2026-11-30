@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -249,7 +250,10 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
             color = Color(0xFF667085), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
         OutlinedTextField(value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Szukaj w historii") })
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             categories.forEach { category ->
                 OutlinedButton(onClick = { selectedCategory = category }) {
                     Text(if (selectedCategory == category) "✓ $category" else category)

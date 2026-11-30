@@ -216,9 +216,16 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Elementy graficzne legitymacji")
             .performScrollTo().assertIsDisplayed()
         listOf("Flaga", "Godło / herb").forEach { label ->
-            composeRule.onAllNodesWithText(label, substring = false).get(0)
-                .performScrollTo().assertIsDisplayed()
+            // Wspólne nazwy występują także w edytorach map reliefu wyżej;
+            // testujemy istnienie pozycji, a nie widoczność pierwszego dopasowania,
+            // które może należeć do innej sekcji przewijanego panelu.
+            composeRule.onAllNodesWithText(label, substring = false).get(0).assertExists()
         }
+        // Elementy są domyślnie zwinięte; rozwiń pierwszy, aby sprawdzić
+        // rzeczywiste kontrolki geometrii zamiast oczekiwać ich poza edytorem.
+        composeRule.onAllNodesWithText("Edytuj", substring = false).get(0)
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         listOf("Rozmiar grafiki:", "Przesunięcie poziome:", "Obrót:").forEach { label ->
             composeRule.onAllNodesWithText(label, substring = true).get(0)
                 .performScrollTo().assertIsDisplayed()

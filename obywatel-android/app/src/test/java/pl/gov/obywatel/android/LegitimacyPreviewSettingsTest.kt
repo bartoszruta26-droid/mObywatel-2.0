@@ -17,7 +17,7 @@ class LegitimacyPreviewSettingsTest {
         assertEquals("Rzeczpospolita\nPolska", elements[1].caption)
         assertEquals("Pod grafiką", elements[1].captionPosition)
         assertEquals(2f, elements[0].scale)
-        assertEquals(4f, elements[1].scale)
+        assertEquals(2f, elements[1].scale)
         assertEquals(1.5f, elements[1].captionScale)
         assertTrue(elements[1].y > elements[0].y)
     }
@@ -60,17 +60,27 @@ class LegitimacyPreviewSettingsTest {
     }
 
     @Test
-    fun sharedGraphicElementsOverridePerDocumentSlotsWithoutReplacingDocumentAssets() {
+    fun sharedGraphicElementsAndCommonAssetsOverridePerDocumentAssets() {
         val sharedElements = listOf(
             CredentialGraphicElement("one", "arbitrary-symbol", "Nazwa znaku", x = 14f, scale = 1.4f),
             CredentialGraphicElement("two", "arbitrary-seal", "", x = 80f)
         )
-        val document = LegitimacyPreviewSettings(crestAssetId = "personal-crest", flagAssetId = "personal-flag")
-        val shared = LegitimacyPreviewSettings(graphicElements = sharedElements)
+        val document = LegitimacyPreviewSettings(
+            crestAssetId = "personal-crest", flagAssetId = "personal-flag",
+            backgroundAssetId = "personal-background", logoAssetId = "personal-logo"
+        )
+        val shared = LegitimacyPreviewSettings(
+            graphicElements = sharedElements, crestAssetId = "shared-crest",
+            flagAssetId = "shared-flag", backgroundAssetId = "shared-background",
+            logoAssetId = "shared-logo", bumpMapBitDepth = 6
+        )
         val merged = mergeSharedLegitimacyAppearance(document, shared)
         assertEquals(sharedElements, merged.graphicElements)
-        assertEquals("personal-crest", merged.crestAssetId)
-        assertEquals("personal-flag", merged.flagAssetId)
+        assertEquals("shared-crest", merged.crestAssetId)
+        assertEquals("shared-flag", merged.flagAssetId)
+        assertEquals("shared-background", merged.backgroundAssetId)
+        assertEquals("shared-logo", merged.logoAssetId)
+        assertEquals(6, merged.bumpMapBitDepth)
     }
     @Test
     fun reverseSideIsHiddenByDefault() {

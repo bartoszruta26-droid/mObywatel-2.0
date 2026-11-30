@@ -203,8 +203,15 @@ internal fun QrToolsScreen() {
     BackHandler(enabled = activeGenerator != "owd") { activeGenerator = "owd" }
     when (activeGenerator) {
         "vcard" -> Column(Modifier.fillMaxSize()) { QrSubscreenHeader("Wróć do generatorów") { activeGenerator = "owd" }; Box(Modifier.weight(1f)) { VCardQrScreen() } }
+        "contact_business_card" -> Box(Modifier.fillMaxSize()) {
+            ContactBusinessCardScreen(onBack = { activeGenerator = "owd" })
+        }
         "url" -> Column(Modifier.fillMaxSize()) { QrSubscreenHeader("Wróć do generatorów") { activeGenerator = "owd" }; Box(Modifier.weight(1f)) { WebsiteQrScreen() } }
-        else -> OwdHubScreen(onOpenVCard = { activeGenerator = "vcard" }, onOpenWebsite = { activeGenerator = "url" })
+        else -> OwdHubScreen(
+            onOpenVCard = { activeGenerator = "vcard" },
+            onOpenWebsite = { activeGenerator = "url" },
+            onOpenContactBusinessCard = { activeGenerator = "contact_business_card" }
+        )
     }
 }
 
@@ -431,7 +438,7 @@ internal fun DocumentDetailsScreen(
 }
 
 @Composable
-private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit) {
+private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onOpenContactBusinessCard: () -> Unit) {
     val context = LocalContext.current
     val fields = remember { DemoIdentityStore.load(context) }
     val shareable = fields.entries
@@ -623,7 +630,28 @@ private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit) {
                 }
             }
         }
-        OutlinedButton(onClick = onOpenVCard, modifier = Modifier.fillMaxWidth()) { Text("Otwórz generator wizytówki vCard") }
+        Card(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenContactBusinessCard),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(Icons.Filled.Badge, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Wizytówka kontaktowa vCard 4.0", color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("Edytuj dane osoby lub organizacji, zapisz plik VCF i wygeneruj kod QR wizytówki.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("Otwórz  ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        OutlinedButton(onClick = onOpenVCard, modifier = Modifier.fillMaxWidth()) { Text("Generator QR z istniejącego pliku vCard") }
         OutlinedButton(onClick = onOpenWebsite, modifier = Modifier.fillMaxWidth()) { Text("Otwórz generator kodu strony internetowej") }
         Text("Prywatność: dane nie są umieszczane w kodzie inicjującym. Odbiorca i cel muszą zostać zweryfikowani przed właściwym transferem. Dane rodzinne/rodowe są całkowicie wyłączone z obecnego zakresu OWD.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
