@@ -221,6 +221,7 @@ class BankAccountsNavigationTest {
         // Stable tags distinguish the global selector from its popup item.
         // Text matching is ambiguous while a DropdownMenu is expanded.
         composeRule.onNodeWithTag("document-default-icon-selector").performClick()
+        advanceAfterInteraction() // DropdownMenu używa animacji sterowanej zegarem Compose.
         composeRule.onNodeWithTag("document-default-icon-option-automatic")
             .assertIsDisplayed()
             .performClick()
@@ -231,6 +232,7 @@ class BankAccountsNavigationTest {
         }
         composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals(defaultIconOption)
         composeRule.onNodeWithTag("document-default-icon-selector").performClick()
+        advanceAfterInteraction() // Ukończ animację otwierania przed sprawdzeniem pozycji menu.
         composeRule.onNodeWithTag("document-default-icon-option-lib_ic_credit_card")
             .assertIsDisplayed()
             .performClick()
