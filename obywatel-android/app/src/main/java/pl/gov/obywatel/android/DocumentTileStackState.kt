@@ -49,6 +49,16 @@ internal object DocumentTileStackState {
         return target.takeIf { it in 0 until itemCount }
     }
 
+    /** Tymczasowa kolejność do animowanego podglądu przeciągania; bez zapisu. */
+    fun previewMove(ids: List<String>, movingId: String, targetIndex: Int): List<String> {
+        val from = ids.indexOf(movingId)
+        if (from < 0 || targetIndex !in ids.indices || from == targetIndex) return ids
+        return ids.toMutableList().apply {
+            val moving = removeAt(from)
+            add(targetIndex.coerceIn(0, size), moving)
+        }
+    }
+
     fun merge(
         stacks: Map<String, List<String>>,
         draggedId: String,
