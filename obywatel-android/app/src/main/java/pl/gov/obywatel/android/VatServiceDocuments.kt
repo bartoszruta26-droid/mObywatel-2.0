@@ -167,5 +167,46 @@ internal val vatServiceDocumentTypes = listOf(
             "Stanowisko organizacji w sprawie określenia M-NGO i data jego przyjęcia / Organization's position on the M-NGO designation and adoption date"
         ),
         "Karta dokumentuje stanowisko, że polska fundacja wpisana do KRS, której statut i rzeczywista działalność obejmują wymiar międzynarodowy, jest polską NGO prowadzącą działalność międzynarodową (M-NGO). Nie wymaga podawania numeru nieustalonego formularza rejestracji M-NGO. Karta nie zastępuje odrębnych przesłanek szczególnego zwrotu podatku z § 6c rozporządzenia MF ani indywidualnej oceny VAT."
+    ),
+    OfficialDocType(
+        "vat_refund_mngo_application_6c",
+        "Wniosek o zwrot VAT dla organizacji międzynarodowej / M-NGO — § 6c i § 7c",
+        listOf(
+            "Adresat: Naczelnik Drugiego Urzędu Skarbowego Warszawa-Śródmieście — wyłącznie dla kategorii § 6c ust. 1 pkt 1 / Addressee: Head of Second Tax Office Warszawa-Śródmieście — only for § 6c(1)(1) category",
+            "Wnioskodawca: Fundacja Wspierania Rodzin - ARIA / Applicant: Fundacja Wspierania Rodzin - ARIA",
+            "KRS 0000956857, NIP 9710730770, REGON 521459465 / Registry and tax identifiers",
+            "Adres: ul. Termalna 1, 09-500 Gostynin, Polska / Registered address",
+            "Aktualny odpis KRS, statut i postanowienia sądu / Current KRS extract, articles and court orders",
+            "Uzasadnienie statusu organizacji międzynarodowej/M-NGO oraz dokumenty uznania, jeżeli istnieją / Rationale for international NGO status and recognition documents, if any",
+            "Okres kwartalny objęty wnioskiem / Quarterly claim period",
+            "Wartość i ilość nabytych towarów / Value and quantity of purchased goods",
+            "Kwota żądanego zwrotu VAT / VAT refund amount requested",
+            "Numer rachunku bankowego Fundacji / Foundation bank account number",
+            "Zestawienie faktur i numery KSeF, jeżeli zostały nadane / Invoice schedule and KSeF IDs, if assigned",
+            "Dowody pełnej zapłaty należności obejmującej VAT / Proof of full payment including VAT",
+            "Dokumenty potwierdzające wywóz poza UE / Evidence of export outside the EU",
+            "Dokumentacja wykazująca wyłączne przeznaczenie towarów na działalność humanitarną, charytatywną lub edukacyjną poza UE / Evidence of exclusive humanitarian, charitable or educational use outside the EU",
+            "Wyłączenie alkoholu i wyrobów tytoniowych / Exclusion of alcohol and tobacco products",
+            "Podpisy zgodne z aktualnym sposobem reprezentacji KRS i uchwała, jeżeli wymagana / Signatures under current KRS representation rules and board resolution if required"
+        ),
+        "Projekt wniosku sporządzanego w formie pisma, ponieważ § 7c nie ustanawia odrębnego urzędowego wzoru dla tej kategorii zwrotu. Nie mylić z formularzem dla podmiotów z państw trzecich z Dz.U. 2026 poz. 736. Wniosek nie może być wysłany bez danych faktur, kwot, ilości, numeru rachunku i kompletu dowodów. Sam opis M-NGO nie przesądza o spełnieniu kategorii z § 6c ust. 1 pkt 1."
+    ),
+    OfficialDocType(
+        "vat_refund_mngo_evidence_schedule",
+        "Zestawienie dowodów do wniosku o zwrot VAT — § 6c",
+        listOf(
+            "Numer pozycji, dostawca, NIP i adres dostawcy / Item, supplier, tax ID and supplier address",
+            "Numer i data faktury oraz numer KSeF, jeżeli nadany / Invoice number, date and KSeF ID if assigned",
+            "Opis towaru, ilość, jednostka, wartość i kwota VAT / Goods description, quantity, unit, value and VAT amount",
+            "Data i dowód pełnej zapłaty faktury / Date and proof of full invoice payment",
+            "Dokument wywozu poza UE, MRN i dane urzędu / Export document, MRN and customs office",
+            "Kraj i miejsce wykorzystania towarów poza UE / Country and place of use outside the EU",
+            "Nazwa programu humanitarnego, charytatywnego lub edukacyjnego / Humanitarian, charitable or educational programme",
+            "Dokumenty wykazujące wyłączne przeznaczenie towarów na ten program / Evidence of exclusive allocation to that programme",
+            "Potwierdzenie odbioru i wydania beneficjentowi / Receipt and beneficiary handover evidence",
+            "Kontrola wyłączeń: napoje alkoholowe, tytoń i wyroby tytoniowe / Exclusion check: alcoholic beverages and tobacco",
+            "Suma wartości towarów, ilości i VAT objętego wnioskiem / Totals of goods value, quantity and VAT claimed"
+        ),
+        "Załącznik roboczy do wniosku z § 7c. Każda pozycja musi być powiązana z fakturą, pełną zapłatą, dowodem wywozu i dokumentacją przeznaczenia towarów. Nie wpisywać danych szacunkowych jako rzeczywistych."
     )
 )
