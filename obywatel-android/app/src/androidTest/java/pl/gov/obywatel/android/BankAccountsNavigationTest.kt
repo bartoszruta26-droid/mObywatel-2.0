@@ -9,6 +9,7 @@ import org.junit.Before
 
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -217,18 +218,28 @@ class BankAccountsNavigationTest {
 
         composeRule.onNodeWithText("Domyślna ikona dokumentów").assertIsDisplayed()
         val defaultIconOption = "Automatycznie — ikona przypisana do dokumentu"
-        // First click opens the dropdown; the same label then exists both on
-        // the global button and on the menu item. Select the second node.
-        composeRule.onNodeWithText(defaultIconOption).performClick()
+        // Stable tags distinguish the global selector from its popup item.
+        // Text matching is ambiguous while a DropdownMenu is expanded.
+        composeRule.onNodeWithTag("document-default-icon-selector").performClick()
+        composeRule.onNodeWithTag("document-default-icon-option-automatic")
+            .assertIsDisplayed()
+            .performClick()
         advanceAfterInteraction()
-        composeRule.onAllNodesWithText(defaultIconOption).get(1).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("document-default-icon-option-automatic")
+                .fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals(defaultIconOption)
+        composeRule.onNodeWithTag("document-default-icon-selector").performClick()
+        composeRule.onNodeWithTag("document-default-icon-option-lib_ic_credit_card")
+            .assertIsDisplayed()
+            .performClick()
         advanceAfterInteraction()
-        // Selecting the menu item closes it; reopen the global selector for Karta.
-        composeRule.onNodeWithText(defaultIconOption).performClick()
-        waitForText("Karta")
-        composeRule.onNodeWithText("Karta").performClick()
-        advanceAfterInteraction()
-        composeRule.onNodeWithText("Karta").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("document-default-icon-option-lib_ic_credit_card")
+                .fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals("Karta")
 
         composeRule.onNodeWithText("Dowód tożsamości").performScrollToWithClock()
         // Każdy wiersz dokumentu ma własny selektor; drugi odpowiada „Dowód tożsamości”.
