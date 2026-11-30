@@ -50,7 +50,7 @@ class TtsPolishTextNormalizerTest {
         val source = "5 mg2, 5 mg_foo, 5 mgfoo"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
         assertEquals(
-            "5 miligram na decylitr",
+            "5 miligramów na decylitr",
             TtsPolishTextNormalizer.normalize("5 mg/dl").text
         )
     }
