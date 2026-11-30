@@ -382,7 +382,9 @@ object TtsPolishTextNormalizer {
         )
     )
     // Cache numerator prefixes once; the normalizer may inspect many numbers per document.
-    private val compoundUnitPrefixes = compoundUnitForms.keys.map { it.substringBefore('/') }
+    private val compoundUnitPrefixes = compoundUnitForms.keys
+        .map { it.substringBefore('/') }
+        .filter { it.length > 1 }
 
     fun normalize(
         source: String,
