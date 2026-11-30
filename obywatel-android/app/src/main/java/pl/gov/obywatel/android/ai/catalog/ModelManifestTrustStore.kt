@@ -134,6 +134,7 @@ class ModelManifestTrustStore(
             if (version <= anchor.version) {
                 throw ModelManifestException("Odrzucono cofnięcie lub ponowne użycie wersji pakietu kluczy.")
             }
+            stored?.let { validateKeyLifecycle(it.bundle, parsed) }
             try {
                 checkpointAnchor.advanceTo(candidate)
             } catch (failure: Exception) {
@@ -181,6 +182,45 @@ class ModelManifestTrustStore(
                 Base64.getEncoder().encodeToString(key.encoded)
             )
         }
+
+    /**
+     * Key IDs are immutable identities. A key must remain present in subsequent
+     * bundles, and REVOKED is terminal; the entry is retained as a signed tombstone.
+     * Rotation therefore uses a new key ID instead of re-binding or reactivating
+     * an old identity.
+     */
+    private fun validateKeyLifecycle(previous: JSONObject, candidate: JSONObject) {
+        val previousKeys = previous.getJSONArray("keys")
+        val candidateKeys = candidate.getJSONArray("keys")
+        val candidateById = HashMap<String, JSONObject>()
+        for (index in 0 until candidateKeys.length()) {
+            val entry = candidateKeys.getJSONObject(index)
+            candidateById[entry.getString("keyId")] = entry
+        }
+
+        for (index in 0 until previousKeys.length()) {
+            val oldEntry = previousKeys.getJSONObject(index)
+            val keyId = oldEntry.getString("keyId")
+            val newEntry = candidateById[keyId]
+                ?: throw ModelManifestException(
+                    "Wpis klucza $keyId musi pozostać w pakiecie jako jawny wpis zaufania lub tombstone."
+                )
+            val oldKey = decodeRsaKey(oldEntry.getString("publicKeyX509"))
+            val newKey = decodeRsaKey(newEntry.getString("publicKeyX509"))
+            if (!oldKey.encoded.contentEquals(newKey.encoded)) {
+                throw ModelManifestException(
+                    "Identyfikator klucza $keyId nie może zostać przypisany do innego klucza publicznego."
+                )
+            }
+            if (oldEntry.getString("status") == ModelSigningKeyStatus.REVOKED.name &&
+                newEntry.getString("status") != ModelSigningKeyStatus.REVOKED.name
+            ) {
+                throw ModelManifestException(
+                    "Unieważniony klucz $keyId nie może zostać ponownie aktywowany."
+                )
+            }
+        }
+    }
 
     private fun verifyRootSignedBundle(bundleBytes: ByteArray, signatureBase64: String): JSONObject {
         if (signatureBase64.length > maxRootSignatureBase64Chars) {
