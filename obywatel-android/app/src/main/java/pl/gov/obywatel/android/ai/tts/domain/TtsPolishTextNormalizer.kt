@@ -140,11 +140,35 @@ object TtsPolishTextNormalizer {
         "piętnastego", "szesnastego", "siedemnastego", "osiemnastego",
         "dziewiętnastego"
     )
+    private val timeHourNominative = listOf(
+        "", "pierwsza", "druga", "trzecia", "czwarta", "piąta", "szósta",
+        "siódma", "ósma", "dziewiąta", "dziesiąta", "jedenasta", "dwunasta",
+        "trzynasta", "czternasta", "piętnasta", "szesnasta", "siedemnasta",
+        "osiemnasta", "dziewiętnasta", "dwudziesta", "dwudziesta pierwsza",
+        "dwudziesta druga", "dwudziesta trzecia"
+    )
+    private val timeHourLocative = listOf(
+        "", "pierwszej", "drugiej", "trzeciej", "czwartej", "piątej", "szóstej",
+        "siódmej", "ósmej", "dziewiątej", "dziesiątej", "jedenastej", "dwunastej",
+        "trzynastej", "czternastej", "piętnastej", "szesnastej", "siedemnastej",
+        "osiemnastej", "dziewiętnastej", "dwudziestej", "dwudziestej pierwszej",
+        "dwudziestej drugiej", "dwudziestej trzeciej"
+    )
     private val dateSuffixContextPattern = Regex(
         """(?iu)^\s*(?:dzień|dzien|dnia|dn\.?)(?=\s|[.,;:]|$)"""
     )
     private val timePrefixContextPattern = Regex(
         """(?iu)\b(?:godz\.?|godzina|godzinie)\s*[:.]?\s*$"""
+    )
+    // Expand only canonical 24-hour times after an explicit Polish hour label.
+    private val numericLabeledTimePattern = Regex(
+        """(?iu)(?<![\p{L}\p{N}])((?:[01]?[0-9]|2[0-3])):([0-5][0-9])(?![\p{L}\p{N}:])"""
+    )
+    private val labelledTimeNominativePrefixContextPattern = Regex(
+        """(?iu)\b(?:godzina|godz\.?)\s*[:.]?\s*$"""
+    )
+    private val labelledTimeLocativePrefixContextPattern = Regex(
+        """(?iu)(?:\bo\s+(?:godzinie|godz\.?)|\bgodzinie)\s*[:.]?\s*$"""
     )
     private val timeSuffixContextPattern = Regex(
         """(?iu)^\s*(?:godz\.?(?=\s|[.,;:]|$)|rano\b|wieczorem\b|w\s+nocy\b|nad\s+ranem\b|przed\s+południem\b|po\s+południu\b|w\s+południe\b)"""
@@ -306,6 +330,21 @@ object TtsPolishTextNormalizer {
             replacements += Replacement(match.range.first, match.range.last + 1,
                 match.range.first, applySourceCasing(original, rule.spoken))
         }
+        numericLabeledTimePattern.findAll(source).forEach { match ->
+            val prefix = source.substring(0, match.range.first)
+            val locative = labelledTimeLocativePrefixContextPattern.containsMatchIn(prefix)
+            val nominative = labelledTimeNominativePrefixContextPattern.containsMatchIn(prefix)
+            if (!locative && !nominative) return@forEach
+            val spoken = spellLabeledTime(
+                match.groupValues[1], match.groupValues[2], locative
+            ) ?: return@forEach
+            replacements += Replacement(
+                start = match.range.first,
+                end = match.range.last + 1,
+                tokenStart = match.range.first,
+                spoken = spoken
+            )
+        }
         numericLabeledDatePattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)
             if (!labelledDateOrdinalPrefixContextPattern.containsMatchIn(prefix)) return@forEach
@@ -462,6 +501,25 @@ object TtsPolishTextNormalizer {
         return normalized.length <= 3 &&
             normalized.all(Char::isLetter) &&
             normalized !in shortCountNouns
+    }
+
+    private fun spellLabeledTime(
+        hourToken: String,
+        minuteToken: String,
+        locative: Boolean
+    ): String? {
+        val hour = hourToken.toIntOrNull() ?: return null
+        val minute = minuteToken.toIntOrNull() ?: return null
+        if (hour !in 1..23 || minute !in 0..59) return null
+
+        val hourForms = if (locative) timeHourLocative else timeHourNominative
+        val hourForm = hourForms.getOrNull(hour) ?: return null
+        val minuteForm = when {
+            minute == 0 -> ""
+            minute < 10 -> "zero " + spellCardinal(minute, null)
+            else -> spellCardinal(minute, null)
+        }
+        return if (minuteForm.isEmpty()) hourForm else hourForm + " " + minuteForm
     }
 
     private fun spellDateDayOrdinalGenitive(day: Int): String {
