@@ -429,7 +429,7 @@ class AssistantToolRegistryTest {
             ),
             result
         )
-        assertEquals(1, tool.executionCount)
+        assertEquals(0, tool.executionCount)
         assertEquals(1, gateway.calls)
     }
 
