@@ -219,7 +219,7 @@ class BankAccountsNavigationTest {
             // Wspólne nazwy występują także w edytorach map reliefu wyżej;
             // testujemy istnienie pozycji, a nie widoczność pierwszego dopasowania,
             // które może należeć do innej sekcji przewijanego panelu.
-            composeRule.onAllNodesWithText(label, substring = false).assertCountEquals(1)
+            composeRule.onAllNodesWithText(label, substring = false).get(0).assertExists()
         }
         // Elementy są domyślnie zwinięte; rozwiń pierwszy, aby sprawdzić
         // rzeczywiste kontrolki geometrii zamiast oczekiwać ich poza edytorem.
