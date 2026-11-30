@@ -26,9 +26,9 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun expandsUnitsWithPolishNumeralInflection() {
-        val source = "1 mg, 2 mg, 5 mg, 12 mg, 21 mg, 1,5 mg"
+        val source = "1 mg, 2 mg, 4 mg, 5 mg, 12 mg, 14 mg, 21 mg, 22 mg, 24 mg, 25 mg, 101 mg, 102 mg, 112 mg, 121 mg, 1,5 mg"
         assertEquals(
-            "1 miligram, 2 miligramy, 5 miligramów, 12 miligramów, 21 miligram, 1,5 miligramu",
+            "1 miligram, 2 miligramy, 4 miligramy, 5 miligramów, 12 miligramów, 14 miligramów, 21 miligramów, 22 miligramy, 24 miligramy, 25 miligramów, 101 miligramów, 102 miligramy, 112 miligramów, 121 miligramów, 1,5 miligramu",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
