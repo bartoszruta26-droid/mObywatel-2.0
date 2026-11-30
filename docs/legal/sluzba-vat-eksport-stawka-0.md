@@ -250,3 +250,54 @@ PODSTAWY I MATERIAŁY
 - Dyrektywa 2006/112/WE: art. 146 ust. 1 lit. a–c i ust. 2.
 - VAT Committee, Guidelines resulting from the 96th meeting of 26 March 2012, pkt 5.3 (niewiążące).
 - Rozporządzenie Ministra Finansów z 16 grudnia 2013 r. w sprawie miejsca świadczenia usług oraz zwrotu kwoty podatku naliczonego jednostce dokonującej nabycia (importu) towarów lub usług, § 6c, w brzmieniu nadanym rozporządzeniem z 9 kwietnia 2025 r., Dz.U. z 2025 r. poz. 484.
+## 18. Status fundacji prowadzącej działalność międzynarodową (M-NGO) — KRS i zakres uznania
+
+Ustawa o fundacjach nie ustanawia odrębnej formy prawnej o nazwie „międzynarodowa organizacja pozarządowa” (M-NGO). Fundacja może jednak być organizacją pozarządową w rozumieniu art. 3 ust. 2 ustawy o działalności pożytku publicznego i o wolontariacie, jeżeli spełnia przesłanki tego przepisu. Ustawa o fundacjach pozwala fundatorowi określić w statucie cele, zasady, formy i zakres działalności (art. 5), fundacja uzyskuje osobowość prawną z chwilą wpisu do KRS (art. 7), a sąd rejestrowy dokonuje wpisu po stwierdzeniu m.in., że cel i statut fundacji są zgodne z prawem (art. 9).
+
+Jeżeli statut fundacji wpisanej do KRS przewiduje działalność międzynarodową, a fundacja rzeczywiście prowadzi taką działalność, może ona rzetelnie opisywać siebie jako fundację/organizację pozarządową prowadzącą działalność międzynarodową (M-NGO). Wpis KRS i kontrola sądu rejestrowego mają rzeczywisty skutek prawny: potwierdzają wpis i osobowość prawną fundacji oraz rejestrują jej statutowy zakres działania. Nie należy jednak przypisywać postanowieniu o wpisie skutku, którego sąd w nim nie rozstrzygał — samo zarejestrowanie fundacji i zaakceptowanie statutu nie jest automatycznie odrębnym zatwierdzeniem podatkowym „approved body” w rozumieniu art. 146 ust. 1 lit. c dyrektywy VAT.
+
+Określenie M-NGO może więc być używane w aplikacji jako nazwa/opis modelu organizacyjnego fundacji prowadzącej działalność międzynarodową, jeżeli odpowiada statutowi i faktycznej działalności. Aplikacja powinna przechowywać aktualny odpis KRS, statut i jego wersję, postanowienie o wpisie/zmianie wpisu, zakres działalności międzynarodowej, dokumenty przedstawicielstwa zagranicznego i dowody programów realizowanych poza Polską. Powinna rozróżniać: (a) status fundacji i NGO wynikający z prawa polskiego, (b) opis działalności międzynarodowej M-NGO, (c) formalny status OPP, (d) uznanie organizacji międzynarodowej przez RP oraz (e) ewentualne zatwierdzenie na potrzeby art. 146 ust. 1 lit. c.
+
+Status OPP jest odrębnym statusem, którego uzyskanie wymaga spełnienia warunków art. 20 i 22 ustawy o działalności pożytku publicznego i o wolontariacie oraz odpowiedniego ujawnienia w KRS. Sam wpis fundacji do KRS nie oznacza statusu OPP. Z kolei sformułowanie § 6c ust. 1 pkt 1 rozporządzenia MF „organizacje międzynarodowe, uznane za takie przez Rzeczpospolitą Polską” nie powinno być automatycznie utożsamiane z każdą polską fundacją działającą za granicą. Punkt 2 tego przepisu wyraźnie obejmuje OPP. W przypadku fundacji, która nie ma statusu OPP, należy ustalić, czy istnieje odrębna podstawa uznania jej za organizację międzynarodową przez RP albo inna właściwa podstawa zastosowania art. 146 ust. 1 lit. c.
+
+Art. 146 ust. 1 lit. c dyrektywy VAT i wytyczne VAT Committee nie ustanawiają jednolitego unijnego rejestru M-NGO. Wytyczne Komitetu wskazują na zatwierdzenie przez państwo członkowskie dla działalności humanitarnej, charytatywnej lub edukacyjnej; są niewiążące. Dokumenty KRS i statut są istotnymi dowodami statusu prawnego i celu fundacji, ale przed zastosowaniem szczególnej preferencji należy wykazać, że spełniony jest właściwy wymóg zatwierdzenia/uznania oraz krajowy mechanizm wykonania art. 146 ust. 1 lit. c. Nie przesądza się z góry, że każda fundacja musi istnieć w odrębnym wykazie NGO — chodzi o wykazanie właściwej podstawy prawnej i kompetencji organu, a nie o samą nazwę rejestru.
+
+## 19. Umowna kaucja zabezpieczająca kwotę odpowiadającą VAT do czasu dostarczenia dowodów
+
+Strony mogą uzgodnić model handlowy, w którym sprzedawca wydaje towar, a kupujący wpłaca dodatkową, zwrotną kaucję zabezpieczającą wykonanie obowiązku przekazania dokumentów potwierdzających wywóz i dostarczenie towaru poza UE. Kwota kaucji może odpowiadać kwocie VAT obliczonej od ceny towarów. Po otrzymaniu i zaakceptowaniu uzgodnionego pakietu dowodowego sprzedawca zwraca kaucję w terminie określonym w umowie.
+
+To jest rozwiązanie umowne, a nie odrębna ustawowa preferencja VAT. Dla zachowania charakteru kaucji umowa i praktyka stron powinny jednoznacznie wskazywać, że kwota nie stanowi części ceny ani zaliczki na dostawę, nie jest automatycznie zaliczana na poczet ceny, podlega zwrotowi po spełnieniu określonego warunku dokumentacyjnego, może być zatrzymana lub potrącona wyłącznie w ściśle opisanych przypadkach niewykonania obowiązku i jest ewidencjonowana oddzielnie od ceny i rozliczenia VAT.
+
+Interpretacje podatkowe wskazują, że rzeczywista kaucja o funkcji gwarancyjnej, zwrotna i niezaliczana na cenę co do zasady nie stanowi zapłaty za dostawę i nie powoduje sama w sobie obowiązku VAT. Jeżeli jednak kwota nazwana kaucją w istocie jest częścią ceny, zaliczką lub przedpłatą, albo zostaje zaliczona na poczet ceny, jej skutki podatkowe ocenia się według rzeczywistej treści ekonomicznej, a nie nazwy umownej. Nie wolno używać określenia „kaucja” wyłącznie po to, aby ukryć zaliczkę lub należność za towar.
+
+Alternatywnie sprzedawca może wystawić fakturę z VAT i przyjąć pełną cenę brutto, a następnie — po uzyskaniu dokumentów i spełnieniu warunków eksportu — dokonać odpowiedniego rozliczenia i zwrotu kwoty na podstawie prawidłowej korekty, jeżeli w konkretnym stanie faktycznym i prawnym korekta jest dopuszczalna. Tego wariantu nie należy automatycznie utożsamiać z kaucją; wymaga on prawidłowego ustalenia momentu i charakteru dostawy oraz podstawy korekty.
+
+### 19.1. Minimalne warunki umowne kaucji
+
+- kwota kaucji i sposób jej obliczenia (np. równowartość kwoty VAT od ceny netto według stawki właściwej dla dostawy krajowej, wyłącznie jako zabezpieczenie — nie jako rozliczenie podatku kupującego);
+- oddzielny rachunek/pozycja rozrachunkowa lub wyraźne oddzielne oznaczenie w księgach;
+- dokumenty wymagane do zwolnienia kaucji: dowód wywozu, dokument przewozowy/dostawy, potwierdzenie odbioru oraz inne dokumenty określone w umowie;
+- termin przekazania dokumentów, liczony od wydania lub nadania, z uwzględnieniem realnego czasu transportu i procedur celnych;
+- termin zwrotu kaucji po otrzymaniu kompletnego pakietu, np. 3–5 dni roboczych, albo inny uzgodniony termin;
+- procedura w razie częściowego wywozu, częściowego odbioru, utraty, uszkodzenia, zwrotu lub rozbieżności w dokumentach;
+- obowiązek sprzedawcy niezwłocznego poinformowania o zakwestionowaniu dowodów i wskazania braków;
+- zasady zatrzymania, potrącenia lub zwrotu części kaucji, w tym obowiązek rozliczenia kwoty bezspornej;
+- zakaz automatycznego przekształcenia kaucji w cenę bez odrębnej podstawy i rozliczenia podatkowego;
+- postanowienie, że kaucja nie zastępuje obowiązków celnych, dowodów eksportu ani ustawowych terminów rozliczenia VAT.
+
+### 19.2. Zaliczka a kaucja — ostrzeżenie podatkowe
+
+Art. 41 ust. 9a ustawy o VAT przewiduje szczególne warunki stosowania stawki 0% do otrzymanej przed dostawą całości lub części zapłaty na poczet eksportu: wywóz powinien nastąpić w terminie sześciu miesięcy liczonym od końca miesiąca otrzymania zapłaty, a podatnik musi w tym terminie posiadać dowody z art. 41 ust. 6, z uwzględnieniem odpowiednich przepisów ust. 7, 7a i 9. Art. 41 ust. 9b przewiduje możliwość zastosowania ust. 9a także przy późniejszym wywozie, jeżeli uzasadnia to specyfika takich dostaw i termin wywozu określono w warunkach dostawy. Jeżeli kwota jest w rzeczywistości zaliczką, nie można traktować jej jak nieopodatkowanej kaucji.
+
+### 19.3. Obsługa kaucji w Służbie VAT
+
+Aplikacja powinna mieć odrębny dokument „Umowa kaucji zabezpieczającej dowody eksportu” i rejestr: numer umowy, faktura/zamówienie, sprzedawca, nabywca, wartość netto, hipotetyczna kwota VAT stanowiąca podstawę kalkulacji zabezpieczenia, kwota kaucji, data wpłaty, dowód wpłaty, termin dostarczenia dowodów, lista wymaganych dowodów, data ich złożenia, wynik kontroli, data decyzji o zwrocie, data i dowód zwrotu, kwota zwrócona, kwota zatrzymana i podstawa umowna zatrzymania. Statusy: „projekt”, „uzgodniona”, „oczekuje na wpłatę”, „wpłacona — zabezpieczenie aktywne”, „oczekuje na dowody”, „dowody niekompletne”, „dowody zweryfikowane”, „zwrot zatwierdzony”, „zwrócona”, „sporna”, „częściowo rozliczona”.
+
+Po potwierdzeniu dostarczenia raport odbioru powinien być udostępniony zarówno kupującemu, jak i sprzedawcy. Raport powinien zawierać również status kaucji i — po odnotowaniu — kwotę oraz datę jej zwrotu. Aplikacja nie może samodzielnie przesądzać, że sprzedawca ma obowiązek zastosować stawkę 0% ani że dowody spełniają warunki podatkowe; zapisuje uzgodnione kryteria, dokumenty i czynności stron.
+
+PODSTAWY I MATERIAŁY DLA SEKCJI 18–19
+- Ustawa z 6 kwietnia 1984 r. o fundacjach: art. 4–5, 7 i 9.
+- Ustawa z 24 kwietnia 2003 r. o działalności pożytku publicznego i o wolontariacie: art. 3 ust. 2, art. 20 i 22.
+- Rozporządzenie Ministra Finansów z 16 grudnia 2013 r., § 6c i § 7c, w brzmieniu nadanym Dz.U. z 2025 r. poz. 484.
+- Ustawa o VAT: art. 29a, art. 41 ust. 6–7a, 9, 9a i 9b.
+- Interpretacje indywidualne KIS dotyczące kaucji zwrotnej, w tym informacja dostępna w bazie Eureka MF; interpretacje indywidualne chronią wyłącznie w granicach stanu faktycznego i adresata.
