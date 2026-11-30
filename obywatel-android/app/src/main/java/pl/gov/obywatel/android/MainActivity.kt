@@ -788,7 +788,7 @@ internal val documentDisplayOptions = (listOf(
 ).distinctBy { it.first }
 
 internal fun documentVisibilityGroup(id: String): String = when {
-    id.startsWith("un_") || id.startsWith("who_") || id.startsWith("nations_") -> "Służba międzynarodowa"
+    id.startsWith("un_") || id.startsWith("who_") || id.startsWith("ohchr_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
     id == "contact_business_card" -> "Służba zawodowa"
     id == "fund_purpose_disposition" -> "Służba państwowa"
