@@ -99,8 +99,7 @@ class SignedModelManifestCheckpointVerifierTest {
         val pair = keyPair()
         val original = payload()
         val signature = sign(original, pair)
-        val revisionValueOffset = original.indexOf("revision=12".toByteArray(Charsets.US_ASCII)) + "revision=".length
-        check(revisionValueOffset >= "revision=".length) { "Test fixture must contain revision=12" }
+        val revisionValueOffset = "schemaVersion=1\nrevision=".toByteArray(Charsets.US_ASCII).size
         val tampered = original.copyOf().also { it[revisionValueOffset] = '3'.code.toByte() }
         assertThrows(ModelManifestException::class.java) {
             SignedModelManifestCheckpointVerifier.verify(tampered, signature, pair.public, nonce, now)
@@ -128,9 +127,9 @@ class SignedModelManifestCheckpointVerifierTest {
             payload(digest = "A".repeat(64)),
             payload(requestNonce = "short"),
             payload().copyOf(payload().size - 1),
-            payload().toString(Charsets.US_ASCII).replace("\\n", "\\r\\n").toByteArray(Charsets.US_ASCII),
-            (payload().toString(Charsets.US_ASCII) + "unexpected=field\\n").toByteArray(Charsets.US_ASCII),
-            payload().toString(Charsets.US_ASCII).replace("revision=12\\n", "revision=12\\n\\n").toByteArray(Charsets.US_ASCII),
+            payload().toString(Charsets.US_ASCII).replace("\n", "\r\n").toByteArray(Charsets.US_ASCII),
+            (payload().toString(Charsets.US_ASCII) + "unexpected=field\n").toByteArray(Charsets.US_ASCII),
+            payload().toString(Charsets.US_ASCII).replace("revision=12\n", "revision=12\n\n").toByteArray(Charsets.US_ASCII),
             payload(issuedAt = "1", expiresAt = Long.MAX_VALUE.toString())
         )
         invalidPayloads.forEach { bytes ->
