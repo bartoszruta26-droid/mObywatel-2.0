@@ -217,10 +217,13 @@ class BankAccountsNavigationTest {
 
         composeRule.onNodeWithText("Domyślna ikona dokumentów").assertIsDisplayed()
         val defaultIconOption = "Automatycznie — ikona przypisana do dokumentu"
+        // First click opens the dropdown; the same label then exists both on
+        // the global button and on the menu item. Select the second node.
         composeRule.onNodeWithText(defaultIconOption).performClick()
         advanceAfterInteraction()
-        // Selecting an item closes DropdownMenu; reopen it before selecting
-        // the concrete global icon so this test exercises both transitions.
+        composeRule.onAllNodesWithText(defaultIconOption).get(1).performClick()
+        advanceAfterInteraction()
+        // Selecting the menu item closes it; reopen the global selector for Karta.
         composeRule.onNodeWithText(defaultIconOption).performClick()
         waitForText("Karta")
         composeRule.onNodeWithText("Karta").performClick()
