@@ -28,6 +28,10 @@ Publiczny `SignedModelManifestVerifier` ogranicza rozmiar klucza X.509 do 16 KiB
 - Jeżeli zaufanie zmieni się podczas pobierania, instalacja kończy się odmową przed zapisaniem artefaktu i rekordu.
 - Jeżeli klucz zostanie unieważniony po instalacji, aktywacja jest odrzucana. Sam plik zainstalowanego artefaktu nie jest automatycznie usuwany; pozostaje nieaktywny do jawnej, bezpiecznej obsługi porządkowej.
 
+## Świeżość manifestu i replay
+
+Ten etap wiąże katalog z dokładnymi bajtami i bieżącym pakietem kluczy, ale nie wprowadza jeszcze monotonicznego numeru rewizji samego manifestu. Starszy manifest, który nadal ma poprawny podpis aktywnego klucza, może być ponownie zweryfikowany. Przed podłączeniem zdalnego katalogu do instalacji trzeba dodać i zakotwiczyć wersję/revizję manifestu albo równoważny uwierzytelniony checkpoint świeżości. Nie należy utożsamiać dowodu integralności z dowodem aktualności.
+
 ## Granica ochrony przed rollbackiem
 
 `ModelTrustVersionAnchor` nadal jest kontraktem. Testowy kotwicznik pamięciowy nie jest implementacją produkcyjną. Nie dostarczono jeszcze przypiętego produkcyjnego klucza root, produkcyjnego niezależnego i odpornego na rollback dostawcy checkpointu sprzętowego albo uwierzytelnionego zewnętrznego oraz polityki odzyskiwania i walidacji na urządzeniu fizycznym.
