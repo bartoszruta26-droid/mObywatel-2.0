@@ -410,7 +410,9 @@ class AssistantToolRegistryTest {
                 AssistantToolExecutionAuthorizationResult.Rejected
             }
         }
+        var confirmationCalls = 0
         val gateway = ToolConfirmationGateway {
+            confirmationCalls++
             permissionStillGranted = false
             true
         }
@@ -431,7 +433,7 @@ class AssistantToolRegistryTest {
             result
         )
         assertEquals(0, tool.executionCount)
-        assertEquals(1, gateway.calls)
+        assertEquals(1, confirmationCalls)
     }
 
     @Test
