@@ -281,3 +281,16 @@ object TtsMatchaStyleTokenMapper {
         return pitchIndex * 6 + rateIndex * 2 + questionOffset
     }
 }
+
+
+/** Convert a planned clause into runtime options; pauseAfterMs is handled by the audio scheduler. */
+fun TtsProsodySegment.toTtsOptions(
+    volume: Float = 1.0f,
+    speakerId: Int? = null
+): TtsOptions = TtsOptions(
+    speed = rate.multiplier,
+    volume = volume,
+    speakerId = speakerId,
+    prosodyStyle = style,
+    pitchRange = pitchRange
+)
