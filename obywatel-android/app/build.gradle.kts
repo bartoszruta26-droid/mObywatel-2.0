@@ -10,6 +10,8 @@ plugins {
 val buildEpochSeconds = System.currentTimeMillis() / 1000L
 val monotonicVersionCode = (buildEpochSeconds - 700_000_000L).toInt()
 
+val fullIdentityArtworkDir = layout.buildDirectory.dir("generated/res/fullIdentity")
+
 // Stable upload signing is supplied only through environment variables / CI secrets.
 // The keystore itself is never stored in the repository.
 val signingStorePath = System.getenv("ANDROID_KEYSTORE_FILE")
@@ -63,7 +65,6 @@ android {
 
     // Do APK trafiają wyłącznie dwa pełne tła dokumentu tożsamości/cywilnego.
     // Nie dołączamy całego katalogu full-webp, bo zawiera duplikaty zasobów aplikacji.
-    val fullIdentityArtworkDir = layout.buildDirectory.dir("generated/res/fullIdentity")
     sourceSets.getByName("main").res.srcDir(fullIdentityArtworkDir)
 
     // DSS/PDFBox dependencies contain duplicate informational Maven metadata.
