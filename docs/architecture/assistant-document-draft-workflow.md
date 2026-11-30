@@ -102,7 +102,9 @@ Identyfikator dokumentu wskazany przez model jest kontrolowany względem zakresu
 Dodano `DocumentDraftAssistantWorkflow`, który:
 - buduje żądanie LLM z szablonu i wyłącznie jawnie wybranych fragmentów dokumentów;
 - przekazuje fragmenty jako `UntrustedDocumentExcerpt`, a nie instrukcje systemowe;
-- domyślnie wymaga dostawcy lokalnego; dostawca zdalny jest blokowany w trybie `LOCAL_ONLY`;
+- wymaga dostawcy lokalnego; tryb `REMOTE_USER_APPROVED` pozostaje zablokowany do czasu wdrożenia osobnej bramki zgody użytkownika;
+- przekazuje do modelu JSON z identyfikatorem szablonu, etykietami, wymaganymi polami i limitami długości;
+- ogranicza fragment do 2 KiB UTF-8, a sumę fragmentów do 4 KiB UTF-8;
 - wymaga zwykłego zakończenia generacji, odrzuca propozycje narzędzi i niepełne wyjście;
 - ogranicza liczbę fragmentów, wielkość odpowiedzi i liczbę tokenów;
 - przekazuje pełny JSON do parsera schematu, dopiero potem tworzy projekt dokumentu;
