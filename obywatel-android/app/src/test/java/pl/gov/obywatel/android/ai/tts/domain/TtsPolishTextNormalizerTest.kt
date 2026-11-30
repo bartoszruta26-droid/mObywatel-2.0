@@ -302,15 +302,28 @@ class TtsPolishTextNormalizerTest {
     @Test fun mapsGenitiveSingularNumeralsToExactUtf16DigitsAfterSupplementaryCharacters() {
         val source = "😀 1 osoby; 1 pacjenta; 1 badania"
         val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 jednej osoby; jednego pacjenta; jednego badania", result.text)
+
         val feminineStart = result.text.indexOf("jednej")
         val feminineRange = result.sourceRangeForOutput(feminineStart, feminineStart + "jednej".length)
         assertEquals(source.indexOf("1 osoby"), feminineRange.first)
         assertEquals(source.indexOf("1 osoby") + 1, feminineRange.last + 1)
 
-        val masculineStart = result.text.indexOf("jednego")
-        val masculineRange = result.sourceRangeForOutput(masculineStart, masculineStart + "jednego".length)
+        val masculineStart = result.text.indexOf("jednego pacjenta")
+        val masculineRange = result.sourceRangeForOutput(
+            masculineStart,
+            masculineStart + "jednego".length
+        )
         assertEquals(source.indexOf("1 pacjenta"), masculineRange.first)
         assertEquals(source.indexOf("1 pacjenta") + 1, masculineRange.last + 1)
+
+        val neuterStart = result.text.indexOf("jednego badania")
+        val neuterRange = result.sourceRangeForOutput(
+            neuterStart,
+            neuterStart + "jednego".length
+        )
+        assertEquals(source.indexOf("1 badania"), neuterRange.first)
+        assertEquals(source.indexOf("1 badania") + 1, neuterRange.last + 1)
     }
 
     @Test fun mapsFeminineAccusativeCardinalToExactUtf16SourceDigitRange() {
