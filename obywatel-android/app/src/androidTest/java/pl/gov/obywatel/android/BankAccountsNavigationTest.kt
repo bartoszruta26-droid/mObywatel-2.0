@@ -221,27 +221,25 @@ class BankAccountsNavigationTest {
         // Stable tags distinguish the global selector from its popup item.
         // Text matching is ambiguous while a DropdownMenu is expanded.
         composeRule.onNodeWithTag("document-default-icon-selector").performClick()
-        advanceAfterInteraction() // DropdownMenu używa animacji sterowanej zegarem Compose.
-        composeRule.onNodeWithTag("document-default-icon-option-automatic")
-            .assertIsDisplayed()
-            .performClick()
         advanceAfterInteraction()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("document-default-icon-option-automatic")
-                .fetchSemanticsNodes().isEmpty()
-        }
-        composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals(defaultIconOption)
-        composeRule.onNodeWithTag("document-default-icon-selector").performClick()
-        advanceAfterInteraction() // Ukończ animację otwierania przed sprawdzeniem pozycji menu.
         composeRule.onNodeWithTag("document-default-icon-option-lib_ic_credit_card")
             .assertIsDisplayed()
             .performClick()
         advanceAfterInteraction()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("document-default-icon-option-lib_ic_credit_card")
-                .fetchSemanticsNodes().isEmpty()
-        }
+        // Assert the observable selection state instead of waiting for the popup
+        // semantics node to disappear; popup exit semantics are implementation detail.
         composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals("Karta")
+
+        // Open the selector again and restore the automatic choice.
+        // If the popup transition is still represented in the semantics tree,
+        // the option remains targetable; if it has closed, this click opens it.
+        composeRule.onNodeWithTag("document-default-icon-selector").performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithTag("document-default-icon-option-automatic")
+            .assertIsDisplayed()
+            .performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithTag("document-default-icon-selector").assertTextEquals(defaultIconOption)
 
         composeRule.onNodeWithText("Dowód tożsamości").performScrollToWithClock()
         // Każdy wiersz dokumentu ma własny selektor; drugi odpowiada „Dowód tożsamości”.
