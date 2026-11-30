@@ -89,9 +89,9 @@ object TtsPolishTextNormalizer {
     private val standaloneIntegerPattern = Regex(
         "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
     )
-    private val ratioUnitContextPattern = Regex("""(?iu)\\d{1,5}\\s*/\\s*$""")
-    private val rangeUnitContextPattern = Regex("""(?iu)\\d{1,5}\\s*[-–—]\\s*$""")
-    private val compoundUnitSuffixPattern = Regex("""(?iu)^\\s*/\\s*[a-zµμ]+""")
+    private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
+    private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")
+    private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[a-zµμ]+""")
     private val monthNameForms = setOf(
         "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
         "lipca", "sierpnia", "września", "października", "listopada", "grudnia",
@@ -99,7 +99,7 @@ object TtsPolishTextNormalizer {
         "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"
     )
     private val monthBeforeYearPattern = Regex(
-        """(?iu)\\b(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)[,\\s]+$"""
+        """(?iu)\b(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)[,\s]+$"""
     )
     private val numberFollowedByTokenPattern = Regex(
         """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
@@ -108,22 +108,26 @@ object TtsPolishTextNormalizer {
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
     )
     private val shortCountNouns = setOf("dni", "lat", "rok", "lata", "raz", "razy")
+    private val yearSuffixForms = setOf("roku", "rokiem")
     // Explicit count-noun forms. Only nominative/accusative count phrases and
     // matching genitive-plural constructions are expanded; oblique cases stay numeric.
     private val feminineSingularCountNouns = setOf(
         "osoba", "kobieta", "godzina", "minuta", "sekunda", "tabletka",
         "kapsułka", "dawka", "kropla", "łyżka", "szklanka", "strona",
-        "grupa", "jednostka"
+        "grupa", "jednostka", "pacjentka", "lekarka", "pielęgniarka",
+        "położna", "diagnostka", "terapeutka", "fizjoterapeutka"
     )
     private val femininePluralCountNouns = setOf(
         "osoby", "kobiety", "godziny", "minuty", "sekundy", "tabletki",
         "kapsułki", "dawki", "krople", "łyżki", "szklanki", "strony",
-        "grupy", "jednostki"
+        "grupy", "jednostki", "pacjentki", "lekarki", "pielęgniarki",
+        "położne", "diagnostki", "terapeutki", "fizjoterapeutki"
     )
     private val feminineGenitivePluralCountNouns = setOf(
         "osób", "kobiet", "godzin", "minut", "sekund", "tabletek",
         "kapsułek", "dawek", "kropel", "łyżek", "szklanek", "stron",
-        "grup", "jednostek"
+        "grup", "jednostek", "pacjentek", "lekarek", "pielęgniarek",
+        "położnych", "diagnostek", "terapeutek", "fizjoterapeutek"
     )
     private val neuterSingularCountNouns = setOf(
         "badanie", "miejsce", "okno", "zalecenie", "ćwiczenie", "zdarzenie",
@@ -166,6 +170,13 @@ object TtsPolishTextNormalizer {
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
+        "pacjentce", "pacjentką", "pacjentkom", "pacjentkami", "pacjentkach",
+        "lekarce", "lekarką", "lekarkom", "lekarkami", "lekarkach",
+        "pielęgniarce", "pielęgniarką", "pielęgniarkom", "pielęgniarkami", "pielęgniarkach",
+        "położnej", "położną", "położnym", "położnymi",
+        "diagnostce", "diagnostką", "diagnostkom", "diagnostkami", "diagnostkach",
+        "terapeutce", "terapeutką", "terapeutkom", "terapeutkami", "terapeutkach",
+        "fizjoterapeutce", "fizjoterapeutką", "fizjoterapeutkom", "fizjoterapeutkami", "fizjoterapeutkach",
         "godzinie", "godzinom", "godzinami", "godzinach",
         "minucie", "minutom", "minutami", "minutach",
         "sekundzie", "sekundom", "sekundami", "sekundach",
@@ -327,7 +338,7 @@ object TtsPolishTextNormalizer {
             ?: return false
         val normalized = token.lowercase(Locale.ROOT)
         val numericValue = match.groupValues[1].toIntOrNull() ?: return true
-        if (normalized in monthNameForms ||
+        if (normalized in monthNameForms || normalized in yearSuffixForms ||
             monthBeforeYearPattern.containsMatchIn(source.substring(0, start))
         ) return true
         if ((normalized in countNounForms || isKnownMasculinePersonalForm(normalized)) &&
