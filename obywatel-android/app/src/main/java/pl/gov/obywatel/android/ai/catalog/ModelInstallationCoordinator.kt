@@ -14,7 +14,7 @@ import java.io.IOException
  * signed manifest by the application trust layer.
  */
 class ModelInstallationCoordinator(
-    private val catalog: AiModelCatalog,
+    private val catalog: VerifiedAiModelCatalog,
     private val downloader: ModelArtifactDownloader,
     private val artifactStore: FileModelArtifactStore,
     private val registry: FileInstalledModelRegistry,
@@ -27,6 +27,7 @@ class ModelInstallationCoordinator(
         version: String,
         onState: (ModelInstallState) -> Unit = {}
     ): InstalledModelRecord {
+        catalog.assertCurrent()
         val model = catalog.find(modelId, version)
             ?: throw ModelManifestException("Model nie występuje w uwierzytelnionym katalogu.")
         require(registry.list().none { it.id == modelId && it.version == version }) {
@@ -65,6 +66,8 @@ class ModelInstallationCoordinator(
                     "Urządzenie nie spełnia wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
                 )
             }
+            // Recheck after the network transfer and immediately before writing the artifact.
+            catalog.assertCurrent()
             val installedFile = FileInputStream(downloadedFile).use { input ->
                 artifactStore.install(model, input)
             }
@@ -77,7 +80,9 @@ class ModelInstallationCoordinator(
                 task = model.task
             )
             try {
-                registry.upsert(record)
+                // The trust-store lock prevents a key revocation/rotation from racing
+                // the short local commit that makes the artifact visible as installed.
+                catalog.withCurrentProof { registry.upsert(record) }
             } catch (failure: Throwable) {
                 artifactStore.remove(model.id, model.version, isActive = false)
                 throw failure
@@ -103,6 +108,7 @@ class ModelInstallationCoordinator(
 
     @Synchronized
     fun activate(modelId: String, version: String) {
+        catalog.assertCurrent()
         val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
             ?: throw IllegalArgumentException("Model nie jest zainstalowany.")
         val artifact = File(record.artifactPath)
@@ -130,7 +136,8 @@ class ModelInstallationCoordinator(
                 "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
             )
         }
-        registry.setActive(modelId, version)
+        // Revalidate and commit activation under the same trust-store lock.
+        catalog.withCurrentProof { registry.setActive(modelId, version) }
     }
 
     @Synchronized
