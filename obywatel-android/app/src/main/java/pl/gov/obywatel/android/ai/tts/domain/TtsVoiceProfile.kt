@@ -44,12 +44,18 @@ data class TtsVoiceConsent(
     val grantedAtEpochMs: Long?,
     val expiresAtEpochMs: Long?,
     val evidenceReference: String?,
+    /** Set only by the trusted consent-capture workflow, not by an unverified UI toggle. */
     val speakerConfirmedIdentity: Boolean
 ) {
     fun allows(scope: TtsVoiceUsageScope, nowEpochMs: Long): Boolean {
         if (status != TtsVoiceConsentStatus.GRANTED || scope !in scopes) return false
-        if (!speakerConfirmedIdentity || grantedAtEpochMs == null || grantedAtEpochMs > nowEpochMs) return false
-        if (expiresAtEpochMs != null && nowEpochMs >= expiresAtEpochMs) return false
+        if (evidenceReference.isNullOrBlank()) return false
+        if (!speakerConfirmedIdentity || grantedAtEpochMs == null ||
+            grantedAtEpochMs <= 0 || grantedAtEpochMs > nowEpochMs
+        ) return false
+        if (expiresAtEpochMs != null &&
+            (expiresAtEpochMs <= grantedAtEpochMs || nowEpochMs >= expiresAtEpochMs)
+        ) return false
         return true
     }
 }
@@ -82,8 +88,8 @@ data class TtsVoiceProfile(
     val consent: TtsVoiceConsent,
     val samples: List<TtsVoiceSample>,
     val adaptationMode: TtsVoiceAdaptationMode,
-    /** Opaque reference to encrypted, app-private speaker embedding, if generated. */
-    val encryptedEmbeddingReference: String?,
+    /** Opaque reference to an encrypted app-private embedding, adapter or fine-tuned artifact. */
+    val encryptedAdaptationArtifactReference: String?,
     val modelId: String?,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long
@@ -102,10 +108,14 @@ sealed class TtsVoiceProfileValidation {
 
     enum class Reason {
         CONSENT_MISSING_OR_REVOKED,
+        CONSENT_EVIDENCE_MISSING,
         CONSENT_EXPIRED_OR_NOT_YET_VALID,
         SCOPE_NOT_AUTHORIZED,
         NO_ACCEPTABLE_SAMPLES,
+        SAMPLE_INTEGRITY_MISSING,
         REMOTE_SAMPLE_REFERENCE,
+        MODEL_NOT_SELECTED,
+        REMOTE_ADAPTATION_ARTIFACT,
         ADAPTATION_ARTIFACT_MISSING
     }
 }
@@ -121,14 +131,28 @@ object TtsVoiceProfilePolicy {
                 TtsVoiceProfileValidation.Reason.CONSENT_MISSING_OR_REVOKED
             )
         }
-        if (profile.consent.expiresAtEpochMs?.let { nowEpochMs >= it } == true ||
-            profile.consent.grantedAtEpochMs?.let { it > nowEpochMs } == true
+        if (profile.consent.evidenceReference.isNullOrBlank()) {
+            return TtsVoiceProfileValidation.Denied(
+                TtsVoiceProfileValidation.Reason.CONSENT_EVIDENCE_MISSING
+            )
+        }
+        val grantedAt = profile.consent.grantedAtEpochMs
+        val expiresAt = profile.consent.expiresAtEpochMs
+        if (grantedAt == null || grantedAt <= 0 || grantedAt > nowEpochMs ||
+            (expiresAt != null && (expiresAt <= grantedAt || nowEpochMs >= expiresAt))
         ) {
             return TtsVoiceProfileValidation.Denied(
                 TtsVoiceProfileValidation.Reason.CONSENT_EXPIRED_OR_NOT_YET_VALID
             )
         }
         if (!profile.consent.allows(scope, nowEpochMs)) {
+            return TtsVoiceProfileValidation.Denied(
+                TtsVoiceProfileValidation.Reason.SCOPE_NOT_AUTHORIZED
+            )
+        }
+        if (profile.adaptationMode != TtsVoiceAdaptationMode.ZERO_SHOT_REFERENCE &&
+            !profile.consent.allows(TtsVoiceUsageScope.MODEL_ADAPTATION, nowEpochMs)
+        ) {
             return TtsVoiceProfileValidation.Denied(
                 TtsVoiceProfileValidation.Reason.SCOPE_NOT_AUTHORIZED
             )
@@ -142,6 +166,14 @@ object TtsVoiceProfilePolicy {
             )
         }
         if (profile.samples.any {
+                it.quality == TtsVoiceSampleQuality.ACCEPTABLE && it.sha256.isNullOrBlank()
+            }
+        ) {
+            return TtsVoiceProfileValidation.Denied(
+                TtsVoiceProfileValidation.Reason.SAMPLE_INTEGRITY_MISSING
+            )
+        }
+        if (profile.samples.any {
                 !(it.localUri.startsWith("content://") || it.localUri.startsWith("file://"))
             }
         ) {
@@ -149,13 +181,23 @@ object TtsVoiceProfilePolicy {
                 TtsVoiceProfileValidation.Reason.REMOTE_SAMPLE_REFERENCE
             )
         }
-        if (profile.adaptationMode != TtsVoiceAdaptationMode.ZERO_SHOT_REFERENCE &&
-            profile.encryptedEmbeddingReference.isNullOrBlank() &&
-            profile.adaptationMode != TtsVoiceAdaptationMode.FULL_FINE_TUNING
-        ) {
-            return TtsVoiceProfileValidation.Denied(
-                TtsVoiceProfileValidation.Reason.ADAPTATION_ARTIFACT_MISSING
-            )
+        if (profile.adaptationMode != TtsVoiceAdaptationMode.ZERO_SHOT_REFERENCE) {
+            if (profile.modelId.isNullOrBlank()) {
+                return TtsVoiceProfileValidation.Denied(
+                    TtsVoiceProfileValidation.Reason.MODEL_NOT_SELECTED
+                )
+            }
+            val artifact = profile.encryptedAdaptationArtifactReference
+            if (artifact.isNullOrBlank()) {
+                return TtsVoiceProfileValidation.Denied(
+                    TtsVoiceProfileValidation.Reason.ADAPTATION_ARTIFACT_MISSING
+                )
+            }
+            if (!(artifact.startsWith("content://") || artifact.startsWith("file://"))) {
+                return TtsVoiceProfileValidation.Denied(
+                    TtsVoiceProfileValidation.Reason.REMOTE_ADAPTATION_ARTIFACT
+                )
+            }
         }
         return TtsVoiceProfileValidation.Allowed
     }
