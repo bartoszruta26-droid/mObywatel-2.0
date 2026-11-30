@@ -159,7 +159,9 @@ internal object VatQrInventory {
             evidenceFile?.lastModified() ?: 0L,
             evidenceFile?.let { android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension.lowercase()) } ?: ""
         )
-        val updated = item.copy(confirmations = item.confirmations + event)
+        val delivered = role == VatQrActorRole.RECIPIENT || role == VatQrActorRole.ORGANIZATION
+        val deliveryDate = if (delivered) android.text.format.DateFormat.format("yyyy-MM-dd", java.util.Date(event.confirmedAtEpochMillis)).toString() else item.deliveryDate
+        val updated = item.copy(confirmations = item.confirmations + event, deliveryDate = deliveryDate)
         all[index] = updated
         save(context, all)
         return VatQrScanResult(updated, event)
@@ -232,7 +234,7 @@ internal object VatQrInventory {
             val cells = listOf(item.itemId,item.consignmentId,item.invoiceNumber,item.description,item.quantity,item.serialOrBatch,
                 item.declaredDestination,item.finalRecipient,item.mrn,item.massNetKg,item.massGrossKg,item.cnHsCode,item.dispatchPlace,
                 item.dispatchDate,item.exitDate,item.deliveryDate,item.evidenceIssuer,item.issuerAuthority,item.sourceDocumentReference,
-                item.sourceDocumentSha256,item.sourceDocumentSizeBytes.toString(),item.sourceDocumentMimeType,item.sourceDocumentAddedAtEpochMillis.toString(),item.evidenceIssuer,item.issuerAuthority,item.sourceVerificationStatus,item.evidenceClassification,item.qrToken,item.confirmations.size.toString())
+                item.sourceDocumentSha256,item.sourceDocumentSizeBytes.toString(),item.sourceDocumentMimeType,item.sourceDocumentAddedAtEpochMillis.toString(),item.sourceVerificationStatus,item.evidenceClassification,item.qrToken,item.confirmations.size.toString())
             appendLine(cells.joinToString(",") { csv(it) })
         }
     }
@@ -368,6 +370,7 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
     var massGross by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var dispatchPlace by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var dispatchDate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var exitDate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var sourceDocumentReference by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var sourceDocumentSha256 by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var sourceDocumentSize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
@@ -456,9 +459,14 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
         androidx.compose.material3.OutlinedTextField(massGross, { massGross = it }, label = { androidx.compose.material3.Text("Masa brutto kg / bagażu (jeżeli znana)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(dispatchPlace, { dispatchPlace = it }, label = { androidx.compose.material3.Text("Miejsce nadania") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(dispatchDate, { dispatchDate = it }, label = { androidx.compose.material3.Text("Data nadania (RRRR-MM-DD)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+        androidx.compose.material3.OutlinedTextField(exitDate, { exitDate = it }, label = { androidx.compose.material3.Text("Data wyprowadzenia poza UE (jeżeli znana)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(sourceDocumentReference, { sourceDocumentReference = it }, label = { androidx.compose.material3.Text("Odnośnik do źródłowego dokumentu (opcjonalnie)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedButton(onClick = { sourceDocumentLauncher.launch(arrayOf("*/*")) }, modifier = androidx.compose.ui.Modifier.fillMaxWidth()) { androidx.compose.material3.Text("Wybierz oryginalny dokument źródłowy") }
         if (sourceDocumentSha256.isNotBlank()) androidx.compose.material3.Text("SHA-256: ${sourceDocumentSha256} · ${sourceDocumentSize} B · ${sourceDocumentMime}", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        if (sourceDocumentReference.isNotBlank()) androidx.compose.material3.TextButton(onClick = {
+            runCatching { VatQrInventory.shareExport(context, File(sourceDocumentReference), sourceDocumentMime.ifBlank { "application/octet-stream" }) }
+                .onFailure { status = "Nie udostępniono pliku źródłowego: ${it.message}" }
+        }) { androidx.compose.material3.Text("Udostępnij oryginalny plik źródłowy") }
         androidx.compose.material3.OutlinedTextField(evidenceIssuer, { evidenceIssuer = it }, label = { androidx.compose.material3.Text("Wystawca dowodu (opcjonalnie)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(issuerAuthority, { issuerAuthority = it }, label = { androidx.compose.material3.Text("Umocowanie wystawcy (opcjonalnie)") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         androidx.compose.material3.OutlinedTextField(verificationStatus, { verificationStatus = it }, label = { androidx.compose.material3.Text("Status weryfikacji: niezweryfikowany / zweryfikowany / zakwestionowany") }, modifier = androidx.compose.ui.Modifier.fillMaxWidth())
@@ -476,7 +484,7 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
                         description = description.trim(), quantity = quantity.trim(),
                         declaredDestination = destination.trim(), finalRecipient = recipient.trim(),
                         mrn = mrn.trim(), massNetKg = massNet.trim(), massGrossKg = massGross.trim(),
-                        cnHsCode = cnHsCode.trim(), dispatchPlace = dispatchPlace.trim(), dispatchDate = dispatchDate.trim(),
+                        cnHsCode = cnHsCode.trim(), dispatchPlace = dispatchPlace.trim(), dispatchDate = dispatchDate.trim(), exitDate = exitDate.trim(),
                         sourceDocumentReference = sourceDocumentReference.trim(),
                         sourceDocumentSha256 = sourceDocumentSha256, sourceDocumentSizeBytes = sourceDocumentSize,
                         sourceDocumentMimeType = sourceDocumentMime, sourceDocumentAddedAtEpochMillis = sourceDocumentAddedAt,
