@@ -153,7 +153,7 @@ class TtsPolishTextNormalizerTest {
     @Test fun inflectsFeminineClinicalRolesAndPreservesUnsupportedCases() {
         val source = "1 pacjentka, 2 pacjentki, 5 pielęgniarek, 22 terapeutki, 2 pacjentami, 2 lekarze, 2 dzieci"
         assertEquals(
-            "jedna pacjentka, dwie pacjentki, pięć pielęgniarek, dwadzieścia dwie terapeutki, 2 pacjentami, 2 lekarze, 2 dzieci",
+            "jedna pacjentka, dwie pacjentki, pięć pielęgniarek, dwadzieścia dwie terapeutki, 2 pacjentami, dwaj lekarze, 2 dzieci",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
