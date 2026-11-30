@@ -25,6 +25,9 @@ data class AssistantToolDescriptor(
         require(IDENTIFIER_PATTERN.matches(id))
         require(description.isNotBlank() && description.length <= 256)
         require(requiredPermission == null || IDENTIFIER_PATTERN.matches(requiredPermission))
+        require(risk != AssistantToolRisk.READ_PRIVATE || requiresSelectedDocument) {
+            "Odczyt prywatny zawsze wymaga jawnie wybranego dokumentu."
+        }
     }
 
     private companion object {
