@@ -91,6 +91,16 @@ class AssistantToolRegistryTest {
     }
 
     @Test
+    fun privateReadCannotDisableTheSelectedDocumentRequirement() {
+        assertThrows(IllegalArgumentException::class.java) {
+            descriptor(
+                risk = AssistantToolRisk.READ_PRIVATE,
+                requiresSelectedDocument = false
+            )
+        }
+    }
+
+    @Test
     fun privateDocumentToolMustStayWithinTheUserSelectedSourceScope() = runBlocking {
         val tool = FakeTool(descriptor(), referencedDocuments = setOf("document-2"))
         val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
