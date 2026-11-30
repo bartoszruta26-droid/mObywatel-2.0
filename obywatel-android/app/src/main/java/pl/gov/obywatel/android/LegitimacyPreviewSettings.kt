@@ -1988,20 +1988,37 @@ internal fun UnifiedCredentialCard(
     val bumpMapBitmap = remember(settings.bumpMapAssetId, background, assetRevision) {
         credentialBumpMapBitmap(context, settings.bumpMapAssetId, background)
     }
+    // Jeżeli użytkownik nie wskazał osobnego pliku mapy, relief jest tworzony
+    // bezpośrednio z aktualnej grafiki danej warstwy — bez dodatkowych plików źródłowych.
     val photoOpticalBitmap = remember(settings.photoBumpMapAssetId, photo, assetRevision) {
         credentialBumpMapBitmap(context, settings.photoBumpMapAssetId, photo)
     }
-    val crestOpticalBitmap = remember(settings.crestBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.crestBumpMapAssetId, null)
+    val crestSourceBitmap = remember(settings.crestAssetId, documentKey, title, assetRevision) {
+        settings.crestAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+            ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Herb")
+            ?: defaultDocumentEmblem(context, title)
     }
-    val logoOpticalBitmap = remember(settings.logoBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.logoBumpMapAssetId, null)
+    val crestOpticalBitmap = remember(settings.crestBumpMapAssetId, crestSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.crestBumpMapAssetId, crestSourceBitmap)
     }
-    val watermarkOpticalBitmap = remember(settings.watermarkBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.watermarkBumpMapAssetId, null)
+    val logoSourceBitmap = remember(settings.logoAssetId, documentKey, title, assetRevision) {
+        settings.logoAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+            ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Logo")
     }
-    val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, assetRevision, documentKey) {
-        credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, null)
+    val logoOpticalBitmap = remember(settings.logoBumpMapAssetId, logoSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.logoBumpMapAssetId, logoSourceBitmap)
+    }
+    val watermarkSourceBitmap = remember(documentKey, title) {
+        credentialTextReliefBitmap("WZÓR • ${title.uppercase()}")
+    }
+    val watermarkOpticalBitmap = remember(settings.watermarkBumpMapAssetId, watermarkSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.watermarkBumpMapAssetId, watermarkSourceBitmap)
+    }
+    val hologramSourceBitmap = remember(settings.hologramAssetId, assetRevision) {
+        settings.hologramAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+    }
+    val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, hologramSourceBitmap, assetRevision) {
+        credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, hologramSourceBitmap)
     }
     val opticalView = androidx.compose.ui.platform.LocalView.current
     val opticalGrid = remember(context, settings.opticalQuality, opticalView.isHardwareAccelerated) {
@@ -2789,6 +2806,18 @@ private fun credentialOpticalGrid(context: Context, preference: String, hardware
     }
     return if (lowRam || refreshRate < 55f) 48 to 72 else 96 to 144
 }
+
+private fun credentialTextReliefBitmap(text: String): android.graphics.Bitmap =
+    android.graphics.Bitmap.createBitmap(1024, 256, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = 72f
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }
+        canvas.drawText(text.take(48), 512f, 150f, paint)
+    }
 
 private fun credentialBumpMapBitmap(
     context: Context,
