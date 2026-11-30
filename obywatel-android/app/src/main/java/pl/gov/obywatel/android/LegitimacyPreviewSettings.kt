@@ -680,8 +680,10 @@ internal fun mergeSharedLegitimacyAppearance(
     shared: LegitimacyPreviewSettings
 ): LegitimacyPreviewSettings {
     // Wspólny układ i geometria są nadrzędne dla każdej legitymacji.
-    // Zasoby przypisane do konkretnego dokumentu pozostają jego własnością;
-    // wspólne zasoby są używane wyłącznie jako wartości domyślne.
+    // Gdy skonfigurowano wspólny zestaw elementów graficznych, jego zasoby
+    // zastępują zasoby dokumentu. Sam wspólny układ nie narusza identyfikacji
+    // graficznej przypisanej do konkretnego dokumentu.
+    val sharedGraphicsConfigured = shared.graphicElementsConfigured || shared.graphicElements.isNotEmpty()
     return document.copy(
         showReverse = shared.showReverse,
         orientation = shared.orientation,
@@ -690,10 +692,10 @@ internal fun mergeSharedLegitimacyAppearance(
         showCrest = shared.showCrest,
         showLogo = shared.showLogo,
         showBackground = shared.showBackground,
-        crestAssetId = document.crestAssetId.ifBlank { shared.crestAssetId },
-        flagAssetId = document.flagAssetId.ifBlank { shared.flagAssetId },
-        backgroundAssetId = document.backgroundAssetId.ifBlank { shared.backgroundAssetId },
-        logoAssetId = document.logoAssetId.ifBlank { shared.logoAssetId },
+        crestAssetId = if (sharedGraphicsConfigured && shared.crestAssetId.isNotBlank()) shared.crestAssetId else document.crestAssetId.ifBlank { shared.crestAssetId },
+        flagAssetId = if (sharedGraphicsConfigured && shared.flagAssetId.isNotBlank()) shared.flagAssetId else document.flagAssetId.ifBlank { shared.flagAssetId },
+        backgroundAssetId = if (sharedGraphicsConfigured && shared.backgroundAssetId.isNotBlank()) shared.backgroundAssetId else document.backgroundAssetId.ifBlank { shared.backgroundAssetId },
+        logoAssetId = if (sharedGraphicsConfigured && shared.logoAssetId.isNotBlank()) shared.logoAssetId else document.logoAssetId.ifBlank { shared.logoAssetId },
         graphicScale = shared.graphicScale,
         graphicRotation = shared.graphicRotation,
         graphicOffsetX = shared.graphicOffsetX,
