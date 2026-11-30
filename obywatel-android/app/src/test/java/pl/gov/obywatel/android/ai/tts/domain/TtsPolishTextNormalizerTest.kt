@@ -51,6 +51,18 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.replace("5 mg/dl", "5 miligramów/dl"), TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun preservesAddressNumbersAndUnsupportedUnitLikeTokens() {
+        val source = "ul. Łąkowa 7, 5 xyz, 5 km, 5 mg2, 5 mg_foo, 5 mgfoo"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun readsNumbersBeforeExplicitShortCountNouns() {
+        assertEquals(
+            "Mam pięć dni i pięć lat",
+            TtsPolishTextNormalizer.normalize("Mam 5 dni i 5 lat").text
+        )
+    }
+
     @Test fun spellsStandaloneIntegersInPolishCardinalForm() {
         val source = "Mam 0, 1, 2, 9, 10, 11, 19, 20, 21, 34, 100, 101, 999, 1000, 2000, 5000, 9999 osób"
         assertEquals(
