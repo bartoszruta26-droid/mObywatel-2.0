@@ -54,13 +54,19 @@ class TtsPolishProsodyAnalyzerTest {
 
     @Test
     fun doesNotSplitDecimalCommasOrClockTimes() {
-        val plan = TtsPolishTextNormalizer.normalize(
+        val labelled = TtsPolishTextNormalizer.normalize(
             "Wynik 12,5 mg o godzinie 08:30 jest prawidłowy."
-        ).prosodyPlan
+        )
+        val unlabelled = TtsPolishTextNormalizer.normalize(
+            "Spotkanie rozpoczyna się 08:30 i kończy o 09:30."
+        )
 
-        assertEquals(1, plan.segments.size)
-        assertTrue(plan.segments.single().text.contains("12,5"))
-        assertTrue(plan.segments.single().text.contains("08:30"))
+        assertEquals(1, labelled.prosodyPlan.segments.size)
+        assertTrue(labelled.prosodyPlan.segments.single().text.contains("12,5"))
+        assertTrue(labelled.prosodyPlan.segments.single().text.contains("ósmej trzydzieści"))
+        assertEquals(1, unlabelled.prosodyPlan.segments.size)
+        assertTrue(unlabelled.prosodyPlan.segments.single().text.contains("08:30"))
+        assertTrue(unlabelled.prosodyPlan.segments.single().text.contains("09:30"))
     }
 
     @Test
