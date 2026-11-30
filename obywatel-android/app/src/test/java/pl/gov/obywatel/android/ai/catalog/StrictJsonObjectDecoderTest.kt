@@ -71,6 +71,16 @@ class StrictJsonObjectDecoderTest {
     }
 
     @Test
+    fun rejectsExcessiveJsonNestingBeforePlatformParserRuns() {
+        val nestedArrays = "[".repeat(40) + "0" + "]".repeat(40)
+        val bytes = """{"nested":$nestedArrays}""".toByteArray(StandardCharsets.UTF_8)
+
+        assertThrows(ModelManifestException::class.java) {
+            StrictJsonObjectDecoder.decodeObject(bytes, 4096, "test")
+        }
+    }
+
+    @Test
     fun enforcesByteLimitBeforeDecoding() {
         val bytes = """{"schemaVersion":1}"""
             .toByteArray(StandardCharsets.UTF_8)
