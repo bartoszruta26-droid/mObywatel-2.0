@@ -38,6 +38,15 @@ Etap TTS-01F dodaje jawne formy „jedno” i „dwa” przed kontrolowaną list
 
 Reguła działa wyłącznie dla wartości 1 i 2 oraz rzeczowników z listy. Nie obejmuje konstrukcji zbiorowych (np. „dwoje dzieci”), przypadków zależnych, liczebników złożonych ani nieznanych rzeczowników. Nie jest pełną analizą morfosyntaktyczną. Przykłady: „1 badanie” → „jedno badanie”, „2 badania” → „dwa badania”. Wymagany jest przegląd językowy przed zastosowaniem w odczycie klinicznym.
 
+## Ograniczona odmiana liczebników złożonych
+
+Etap TTS-01G rozszerza odmianę żeńską na jawnie rozpoznane formy mianownika/biernika liczby mnogiej. Jeżeli liczebnik kończy się cyfrą 2, a jego dwie ostatnie cyfry nie tworzą 12, końcowy składnik „dwa” jest zastępowany formą „dwie”. Przykłady: „22 godziny” → „dwadzieścia dwie godziny”, „102 tabletki” → „sto dwie tabletki”, „122 kapsułki” → „sto dwadzieścia dwie kapsułki”. Dla rodzaju nijakiego zachowywana jest forma „dwa”, np. „22 badania” → „dwadzieścia dwa badania”.
+
+Słownik rozdziela formy liczby pojedynczej, mianownika/biernika liczby mnogiej i dopełniacza liczby mnogiej. Liczba jest rozwijana tylko wtedy, gdy forma rzeczownika odpowiada jawnej klasie liczebnika. Niezgodne kombinacje (np. „25 tabletki”, „22 osób”) pozostają cyframi. Znane formy przypadków zależnych, np. celownik, narzędnik i miejscownik („22 godzinom”, „22 godzinami”, „22 godzinach”, „22 badaniu”), również pozostają bez zmian. Nie jest to pełny analizator morfosyntaktyczny; nowe rzeczowniki i formy przypadków wymagają jawnego wpisu i testu.
+
+Daty, godziny, proporcje i zapisy z separatorami pozostają numeryczne. Reguła zachowuje mapowanie całego wypowiedzianego liczebnika złożonego do dokładnego zakresu cyfr UTF-16 w źródle. Przed zastosowaniem w odczycie klinicznym nadal wymagany jest przegląd językowy.
+
+
 ## Obsługiwane jednostki
 
 | Zapis | Odczyt podstawowy |
@@ -61,8 +70,8 @@ Rozwinięcie jednostki mapuje się do zakresu tokenu jednostki; liczba i odstęp
 
 ## Testy
 
-Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4 (np. 21, 22, 24, 101, 102 i 121), odczyt liczb całkowitych 0–9999, zachowanie dat, wartości dziesiętnych, proporcji i godzin, ochronę liczb przy jednostkach, jednostki kliniczne i długości, nieznane jednostki, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
+Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4 (np. 21, 22, 24, 101, 102, 121, 122 i 1002), ograniczoną odmianę rodzaju żeńskiego i nijakiego, niezgodne formy rzeczowników, wybrane przypadki zależne pozostawiane cyframi, odczyt liczb całkowitych 0–9999, zachowanie dat, godzin, wartości dziesiętnych i proporcji, ochronę liczb przy jednostkach, jednostki kliniczne i długości, nieznane jednostki, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
 
 ## Ograniczenia
 
-Nie rozwijamy jeszcze dat, godzin, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odczyt liczby w rodzaju żeńskim lub nijakim, w przypadkach zależnych oraz w liczebnikach porządkowych wymaga odrębnej, kontekstowej reguły. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
+Nie rozwijamy jeszcze dat, godzin, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odmiana żeńska i nijaka działa tylko dla jawnie wpisanych form i zgodnych klas liczebnika; przypadki zależne oraz liczebniki porządkowe poza listą pozostają cyframi lub wymagają osobnej reguły. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
