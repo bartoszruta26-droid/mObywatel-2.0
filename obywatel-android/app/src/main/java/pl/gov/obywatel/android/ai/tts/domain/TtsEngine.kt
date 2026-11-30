@@ -48,7 +48,10 @@ enum class TtsCapability {
     PITCH_CONTROL,
     VOLUME_CONTROL,
     MULTI_SPEAKER,
-    STREAMING
+    STREAMING,
+    PROSODY_STYLE_CONTROL,
+    PITCH_RANGE_CONTROL,
+    WORD_EMPHASIS_CONTROL
 }
 
 /** Requested controls are bounded and finite; adapters must reject unsupported non-default controls. */
@@ -56,7 +59,9 @@ data class TtsOptions(
     val speed: Float = 1.0f,
     val pitch: Float = 1.0f,
     val volume: Float = 1.0f,
-    val speakerId: Int? = null
+    val speakerId: Int? = null,
+    val prosodyStyle: TtsProsodyStyle = TtsProsodyStyle.NEUTRAL,
+    val pitchRange: TtsPitchRange = TtsPitchRange.MID
 ) {
     init {
         require(speed.isFinite() && speed in MIN_SPEED..MAX_SPEED) {

@@ -58,3 +58,12 @@ Przed dołączeniem konkretnego AAR i modelu trzeba osobno:
 5. wykonać test z wyłączoną siecią oraz testy cyklu życia i pamięci natywnej.
 
 Do czasu przejścia tych bramek nie dołączać wag do APK, nie publikować pakietu głosu i nie deklarować jakości ani wydajności. Dalszy bezpieczny etap może rozwijać normalizator polskiego tekstu i adapter testowy bez modelu.
+
+
+## Rozszerzenie o plan prozodii (TTS-01H)
+
+`TtsTextNormalizationResult` zawiera teraz plan `TtsProsodyPlan`, wyliczany podczas normalizacji z wybranym profilem odczytu. Plan zawiera segmenty fraz, zakresy źródłowe i wynikowe UTF-16, tempo, zakres wysokości, styl, pauzę po frazie oraz wskazówki akcentowania.
+
+`TtsProsodySegment.toTtsOptions()` przekształca tempo, styl i zakres wysokości w opcje kontraktu `TtsEngine`. Odtwarzacz jest odpowiedzialny za odczekanie `pauseAfterMs` pomiędzy kolejnymi segmentami; pauzy nie są dopisywane do treści tekstu. Kontrakt możliwości został rozszerzony o sterowanie stylem, zakresem wysokości i akcentem słownym.
+
+Wiodącym kandydatem ONNX jest polski Matcha-TTS-PL z 18 tokenami stylu. Mapper tokenów jest jawnie specyficzny dla tego modelu i nie może być używany z innym checkpointem bez weryfikacji. Obecny etap nie implementuje jeszcze adaptera ONNX ani odtwarzacza, dlatego nie generuje audio.

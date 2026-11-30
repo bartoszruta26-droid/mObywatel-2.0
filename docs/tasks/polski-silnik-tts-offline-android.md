@@ -10,15 +10,17 @@
 
 ## Cel
 
-Dodać do aplikacji Android niezależny, całkowicie lokalny polski silnik syntezy mowy (TTS), umożliwiający odczytywanie tekstu i dokumentów bez połączenia z Internetem. Najpierw przeprowadzić weryfikację techniczną i licencyjną, następnie zaimplementować moduł jako samodzielną bibliotekę Android `.aar`.
+Dodać do aplikacji Android niezależny, całkowicie lokalny polski silnik syntezy mowy (TTS), umożliwiający odczytywanie tekstu i dokumentów bez połączenia z Internetem. Najpierw przeprowadzić weryfikację techniczną i prototyp ONNX, następnie zaimplementować moduł jako samodzielną bibliotekę Android `.aar`. Na potrzeby prototypu przyjmujemy, że właściciel projektu pozyska wymagane licencje ręcznie; przed publiczną redystrybucją nadal trzeba dołączyć właściwe dokumenty i atrybucje.
 
 ## Założenia i decyzje architektoniczne
 
 - Praca **wyłącznie offline**: brak usług chmurowych, wysyłania tekstu i telemetrii modułu; brak zależności od sieci podczas syntezy.
 - Android, Kotlin oraz natywna warstwa inferencji/JNI, jeżeli wymaga jej wybrana biblioteka.
-- Proponowany silnik wykonawczy: **Sherpa-ONNX**.
-- Proponowany pierwszy format/model: **Piper VITS zgodny z aktualną wersją Sherpa-ONNX**, początkowo polski głos Gosia.
-- Głosy do porównania: Darkman i Justyna WG Głos, po potwierdzeniu dostępności, formatu i warunków licencyjnych.
+- Preferowany format wykonawczy: **ONNX**; runtime do oceny: ONNX Runtime lub Sherpa-ONNX, zależnie od zgodności dokładnego grafu i operatorów.
+- Wiodący kandydat ekspresyjny: **polski Matcha-TTS-PL ONNX** (`hvsr-robotics/tts-pl-matcha-v2`), ponieważ udostępnia style tokeny tempa, zakresu wysokości i intonacji pytań.
+- Kandydat lżejszy: **Piper VITS ONNX**; wariant awaryjny: RHVoice przez Android TTS API.
+- Nie zakładać, że każdy model ONNX jest kompatybilny z Sherpa-ONNX; wykonać test na dokładnym grafie, wejściach, fonetyzatorze, ABI i API 26.
+- Na etapie prototypu nie blokować prac oczekiwaniem na dokumenty licencyjne; właściciel projektu pozyska licencje ręcznie. Zachować identyfikatory źródeł, wersje i atrybucje, a redystrybucję uruchomić dopiero po przekazaniu dokumentów.
 - UI nie może zależeć bezpośrednio od klas Sherpa-ONNX. Całość ma korzystać z własnego kontraktu `TtsEngine`.
 - Porównać model bazowy w pakiecie z importem dodatkowych pakietów modeli offline.
 
@@ -61,7 +63,7 @@ Zdefiniować stabilny interfejs obejmujący:
 
 Zabezpieczyć wywołania JNI, cykl życia obiektów natywnych, anulowanie coroutine i brak wycieków pamięci.
 
-### 5. Polski moduł normalizacji tekstu
+### 5. Polski moduł normalizacji tekstu i prozodii
 
 - Normalizacja interpunkcji, białych znaków i podziału na zdania.
 - Kontekstowy odczyt liczb, dat, godzin, ułamków, jednostek i symboli.
@@ -70,6 +72,11 @@ Zabezpieczyć wywołania JNI, cykl życia obiektów natywnych, anulowanie corout
 - Obsługa tekstów wielojęzycznych i fragmentów łacińskich bez bezwarunkowego spolszczania.
 - Testy homografów, odmiany liczebników i niejednoznaczności kontekstowej.
 - Nie zmieniać merytorycznej treści dokumentu.
+- Generować plan prozodii: granice fraz, pauzy, zmienne tempo, zakres wysokości głosu, styl neutralny/spokojny/wyraźny oraz ostrożne wskazówki akcentowania.
+- Zwolnić przy dawkach, jednostkach, liczbach medycznych, ostrzeżeniach i instrukcjach; neutralne, długie fragmenty przyspieszać nieznacznie.
+- Chronić przecinki dziesiętne, godziny, skróty i mapowanie UTF-16.
+- Pytania zamknięte i otwarte rozróżniać zachowawczo; nie nadawać automatycznie rosnącej intonacji każdemu pytaniu.
+- Nie udawać emocji, których checkpoint nie obsługuje. Pełna ekspresja emocjonalna wymaga modelu wytrenowanego na odpowiednich etykietach.
 
 ### 6. Odtwarzacz i praca w tle
 
@@ -156,6 +163,9 @@ Ostateczny układ Gradle należy dostosować do faktycznej struktury repozytoriu
 
 ## Źródła do weryfikacji
 
+- Polski Matcha-TTS-PL ONNX: https://huggingface.co/hvsr-robotics/tts-pl-matcha-v2
+- Polski Piper VITS ONNX: https://huggingface.co/hvsr-robotics/tts-pl-piper-v2
+- ONNX Runtime: https://onnxruntime.ai/
 - Sherpa-ONNX: https://github.com/k2-fsa/sherpa-onnx
 - Dokumentacja polskich modeli Sherpa-ONNX: https://k2-fsa.github.io/sherpa/onnx/tts/all/Polish/
 - Piper: https://github.com/rhasspy/piper

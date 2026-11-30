@@ -75,3 +75,20 @@ Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone 
 ## Ograniczenia
 
 Nie rozwijamy jeszcze dat, godzin, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Adresy nie są rozpoznawane jako struktura; ich liczby mogą zostać odczytane jak zwykłe liczebniki, dlatego ten etap nie jest przeznaczony do bezpośredniego odczytu danych adresowych. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odmiana żeńska i nijaka działa tylko dla jawnie wpisanych form i zgodnych klas liczebnika; przypadki zależne oraz liczebniki porządkowe poza listą pozostają cyframi lub wymagają osobnej reguły. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
+
+
+## Planowanie prozodii — etap TTS-01H
+
+Normalizacja zwraca teraz również `prosodyPlan`, czyli plan fraz do syntezy. Plan zachowuje mapowanie zakresów UTF-16 do źródła i nie dopisuje do tekstu znaczników pauzy ani emocji.
+
+- Frazy są rozdzielane na granicach przecinków, średników, dwukropków, zdań i akapitów.
+- Chronione są przecinki dziesiętne, godziny i typowe skróty.
+- Pauzy mają jawne, testowane wartości początkowe.
+- Zwolnienie i wyraźniejsza artykulacja są stosowane do ostrzeżeń, instrukcji i wartości medycznych w profilu MEDICAL.
+- Długie neutralne frazy mogą być nieznacznie przyspieszone.
+- Pytania zamknięte rozpoczynające się od „czy” mogą otrzymać rosnącą intonację; pytania otwarte nie są automatycznie oznaczane jako rosnące.
+- Plan zachowuje zakresy akcentowania ważnych słów dla backendów, które obsługują akcent na poziomie słowa.
+
+To jest heurystyczny plan wykonania, a nie pełny analizator składniowy ani model emocji. Wartości tempa i pauz wymagają strojenia odsłuchowego na urządzeniach.
+
+Preferowany kandydat ONNX do prototypu ekspresji: polski Matcha-TTS-PL z tokenami zakresu wysokości, tempa i intonacji pytania. Mapowanie tokenów jest przypisane do konkretnego checkpointu. Piper VITS pozostaje wariantem lżejszym; RHVoice — zapasowym dostawcą Android TTS. Pełna ekspresja emocjonalna i akcentowanie słów wymagają modelu z odpowiednimi etykietami i możliwościami; sam klasyczny Piper/Matcha nie zapewnia dowolnych emocji.
