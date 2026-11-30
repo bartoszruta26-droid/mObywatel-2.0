@@ -123,3 +123,78 @@ PODSTAWY PRAWNE UZUPEŁNIAJĄCE
 - Konstytucja RP: art. 53 — wolność sumienia i religii.
 - Ustawa z 17 maja 1989 r. o gwarancjach wolności sumienia i wyznania: art. 1–2.
 - Ustawa z 29 sierpnia 1997 r. — Ordynacja podatkowa (tekst jedn. Dz.U. z 2026 r. poz. 622): art. 180 § 1, art. 181, art. 190–192 i art. 194.
+
+
+## 13. Zastosowanie art. 14 i art. 146 ust. 1 lit. a–c dyrektywy 2006/112/WE
+
+### 13.1. Dostawa towarów i przeniesienie prawa do rozporządzania
+
+Art. 14 ust. 1 dyrektywy 2006/112/WE definiuje dostawę towarów jako przeniesienie prawa do rozporządzania rzeczą jak właściciel. W prawie krajowym odpowiada mu art. 7 ust. 1 ustawy o VAT. Dla modelu zakupu i przewozu pomocy istotne jest zatem ustalenie, kto nabywa prawo do rozporządzania towarami, kto jest dostawcą, kto jest nabywcą, a kto jedynie działa jako pełnomocnik, przedstawiciel, przewoźnik lub osoba powierzona do fizycznego przeniesienia rzeczy. Samo wręczenie paczki misjonarzowi w celu przewozu nie musi oznaczać, że misjonarz staje się nabywcą — decyduje treść stosunku prawnego i faktyczne uprawnienia do dysponowania towarem.
+
+W dokumentacji należy opisać łańcuch: sprzedawca → nabywca/organizacja → przewoźnik lub misjonarz działający na rzecz wskazanego podmiotu → odbiorca końcowy. Jeśli misjonarz jedynie przewozi bagaż i nie uzyskuje prawa do samodzielnego rozporządzania towarem, należy zaznaczyć rolę „przewoźnik / osoba przewożąca na rzecz…”, a nie automatycznie „nabywca”.
+
+### 13.2. Art. 146 ust. 1 lit. a–c dyrektywy VAT
+
+Art. 146 ust. 1 lit. a obejmuje dostawy towarów wysyłanych lub transportowanych poza UE przez sprzedawcę lub na jego rzecz. Lit. b obejmuje dostawy wywożone przez nabywcę lub na jego rzecz, jeżeli nabywca nie jest ustanowiony na terytorium danego państwa członkowskiego, z określonym wyjątkiem dotyczącym prywatnego wyposażenia i zaopatrzenia środków transportu. Lit. c przewiduje zwolnienie dostaw towarów na rzecz uznanych organizacji, które wywożą towary poza UE w ramach działalności humanitarnej, dobroczynnej lub edukacyjnej prowadzonej poza UE. Art. 146 ust. 2 pozwala państwom członkowskim udzielać zwolnienia z lit. c w formie zwrotu VAT.
+
+Lit. c jest szczególnie istotna dla zakupów pomocy humanitarnej. Nie dotyczy jednak automatycznie każdej osoby potrzebującej, każdej fundacji ani każdej darowizny. Należy wykazać, że nabywcą/dostawcą w danym układzie jest organizacja posiadająca wymagany status uznania („approved body”) oraz że to właśnie ta organizacja wywozi towary w ramach działalności humanitarnej, dobroczynnej lub edukacyjnej poza UE. Wytyczne Komitetu ds. VAT przyjęte jednomyślnie na 96. posiedzeniu 26 marca 2012 r. wskazują, że „approved body” oznacza podmiot uznany przez którekolwiek państwo członkowskie dla jego działalności humanitarnej, dobroczynnej lub edukacyjnej. W dokumentacji należy więc gromadzić akt, zaświadczenie, wpis lub inną podstawę uznania organizacji oraz dowody jej działalności i wywozu.
+
+W polskiej ustawie należy osobno ustalić krajowy tryb wykonania art. 146 ust. 1 lit. c, w tym możliwość powołania się na bezpośredni skutek przepisu dyrektywy w relacji podatnik–państwo, jeżeli implementacja krajowa nie zapewnia pełnej skuteczności. Nie należy jednak przedstawiać samego cytatu z dyrektywy jako automatycznego uprawnienia każdej osoby do zakupu bez VAT. Zastosowanie wymaga analizy statusu uznanej organizacji, charakteru dostawy, celu i rzeczywistego wywozu, a w razie sporu — indywidualnej oceny prawnej. Należy również odróżniać „zwolnienie” w dyrektywie od krajowej techniki rozliczenia eksportu stawką 0%.
+
+### 13.3. Darowizna i nieodpłatne przekazanie — art. 7 ust. 2–4 ustawy o VAT
+
+Art. 7 ust. 2 ustawy o VAT uznaje za dostawę towarów również nieodpłatne przekazanie przez podatnika towarów należących do jego przedsiębiorstwa, w tym darowizny, jeżeli podatnikowi przysługiwało w całości lub części prawo do odliczenia podatku naliczonego przy ich nabyciu, imporcie lub wytworzeniu. Art. 7 ust. 3 wyłącza z tej reguły określone prezenty o małej wartości i próbki przekazywane na cele związane z działalnością gospodarczą podatnika; art. 7 ust. 4 definiuje limity prezentów o małej wartości (100 zł rocznie na osobę przy ewidencji albo jednostkowo 20 zł bez ewidencji).
+
+Przepis ten nie stanowi samodzielnej podstawy do zastosowania 0% przy zakupie dokonywanym przez osobę potrzebującą ani nie oznacza ogólnego zwolnienia darowizn humanitarnych. Może natomiast mieć znaczenie, gdy podatnik najpierw nabywa towary do swojego przedsiębiorstwa z prawem do odliczenia, a następnie nieodpłatnie przekazuje je beneficjentom. Wówczas należy przeanalizować, czy powstaje dostawa z art. 7 ust. 2, kto ją dokonuje, gdzie znajduje się miejsce dostawy i czy spełnione są warunki eksportu. Nie wolno utożsamiać darowizny dokonanej po zakupie z pierwotną dostawą sprzedawcy.
+
+### 13.4. Praktyczne warianty organizacji zakupu
+
+Aplikacja powinna rozróżniać trzy warianty:
+1. **Zakup przez uznaną organizację humanitarną** — organizacja jest nabywcą, organizuje wywóz i dokumentuje status uznania oraz działalność humanitarną; należy przeanalizować art. 146 ust. 1 lit. c dyrektywy oraz właściwe krajowe zasady rozliczenia.
+2. **Zakup przez podmiot zewnętrzny i wywóz przez niego lub na jego rzecz** — bada się eksport bezpośredni z art. 2 pkt 8 lit. a i art. 41 ustawy.
+3. **Zakup przez nabywcę spoza Polski i wywóz przez niego lub na jego rzecz** — bada się eksport pośredni z art. 2 pkt 8 lit. b, z uwzględnieniem wymogu siedziby nabywcy poza Polską i ustawowych wyjątków.
+
+Misjonarz może być osobą przewożącą towary w bagażu na rzecz sprzedawcy, organizacji lub nabywcy. Jego rola, umocowanie, lista przewożonych przedmiotów i faktyczna trasa powinny być możliwe do ustalenia. Przewóz w bagażu nie uchyla automatycznie formalności celnych. Unijny kodeks celny i przepisy wykonawcze przewidują określone uproszczenia i przypadki deklaracji ustnej dla towarów w bagażu podróżnego, ale zależą one m.in. od handlowego lub niehandlowego charakteru, wartości, masy, rodzaju towaru i sposobu przewozu. Dla towarów handlowych, regularnych lub przekraczających limity mogą być wymagane formalne zgłoszenia. Przed podróżą należy sprawdzić właściwy tryb z organem celnym lub agencją celną.
+
+## 14. Minimalny zestaw danych dla przewozu w bagażu misjonarza
+
+Celem aplikacji jest ograniczenie biurokracji. Nie każde pole powinno być obowiązkowe dla każdej przesyłki. Formularz ma działać w modelu „minimum wymagane + pola warunkowe”:
+
+**Minimum dla każdej pozycji:**
+- identyfikator pozycji QR;
+- numer faktury albo zamówienia (wystarczy jedno, jeżeli drugie nie występuje);
+- krótki opis towaru i ilość;
+- osoba/organizacja, na rzecz której misjonarz przewozi towar;
+- imię i nazwisko misjonarza oraz kontakt lub identyfikator;
+- miejsce i data rozpoczęcia przewozu;
+- deklarowany kraj i dokładne miejsce docelowe;
+- odbiorca końcowy;
+- data i miejsce rzeczywistego przekazania, potwierdzone przez odbiorcę;
+- podpis lub inny zapis potwierdzenia odbioru.
+
+**Pola warunkowe — wymagane, gdy występują albo są potrzebne w procedurze celnej:**
+- MRN — wyłącznie jeżeli dokonano zgłoszenia celnego i nadano MRN;
+- kod CN/HS — gdy wymaga go zgłoszenie celne, licencja, ograniczenie lub klasyfikacja towaru;
+- masa netto/brutto — gdy wymaga jej dokument przewozowy lub zgłoszenie celne; można przechowywać masę całego bagażu/przesyłki, a nie każdej sztuki;
+- data wyprowadzenia — gdy można ją ustalić z dokumentu celnego, przewoźnika lub wiarygodnego zapisu podróży;
+- dokument administracji celnej państwa przeznaczenia — gdy jest dostępny lub wymagany, w szczególności przy korzystaniu z art. 41 ust. 6c pkt 3;
+- umocowanie wystawcy — gdy osoba podpisuje w imieniu organizacji lub instytucji.
+
+**Metadane automatyczne, bez ręcznego przepisywania:**
+- oryginalny plik źródłowy, jeżeli dokument został załączony;
+- suma kontrolna SHA-256 pliku;
+- nazwa, format, rozmiar i czas dodania pliku;
+- źródło dokumentu (np. system celny, przewoźnik, urząd, odbiorca, aparat);
+- status weryfikacji: niezweryfikowany / zweryfikowany / zakwestionowany;
+- klasyfikacja znaczenia: potwierdza wywóz / potwierdza doręczenie / okoliczność pomocnicza;
+- powiązanie z fakturą, przesyłką i innymi dowodami.
+
+Dla przewozu w bagażu przez misjonarza podstawowy pakiet może więc składać się z jednej listy QR, krótkiego oświadczenia osoby przewożącej oraz jednego potwierdzenia odbioru na miejscu docelowym. Jeżeli przepisy celne wymagają zgłoszenia lub dokumentu wywozowego, dokument ten dołącza się jako załącznik. Aplikacja nie wymaga ręcznego wypełniania pól MRN, CN/HS ani masy, jeśli nie mają zastosowania. Nie może jednak zastąpić wymaganej formalności celnej samym oświadczeniem misjonarza.
+
+**Klasyfikacja dowodów w raporcie:**
+- „wywóz” — dowód odnoszący się do fizycznego opuszczenia terytorium UE;
+- „doręczenie” — dowód odbioru w miejscu docelowym;
+- „pomocniczy” — dokument potwierdzający przygotowanie, przekazanie, cel lub okoliczności transportu;
+- „religijny / deklaracja światopoglądowa” — dokument zachowany w oryginalnym brzmieniu, z odrębnym opisem faktów, które wystawca deklaruje jako zaobserwowane.
+
+Raport nie powinien sprowadzać wszystkich tych kategorii do jednego statusu „dowód eksportu”. Ma pokazywać, co konkretnie dany dokument potwierdza i czego nie potwierdza.
