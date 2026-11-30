@@ -69,7 +69,7 @@ Pełne daty liczbowe, lata, godziny i proporcje pozostają numeryczne. Odrębny 
 
 Wyłącznie po jawnej etykiecie daty (np. „data urodzenia:”, „dnia”, „z dnia”, „termin wizyty:”) i dla kanonicznego dnia zapisanego jedną lub dwiema cyframi, przed jedną z dwunastu nazw miesięcy w dopełniaczu, normalizator może rozwinąć dzień do liczebnika porządkowego w dopełniaczu: „data: 5 maja 2026” → „data: piątego maja 2026”, „dnia 21 listopada 2026” → „dnia dwudziestego pierwszego listopada 2026”. Miesiąc pozostaje w zapisie źródłowym, a rok pozostaje cyframi.
 
-Dzień musi mieścić się w zakresie kalendarzowym miesiąca. Dla 29 lutego, gdy podano rok, stosowana jest reguła lat przestępnych kalendarza gregoriańskiego. Daty niepoprawne, daty bez jawnej etykiety, formaty liczbowe, godziny i nieobsługiwane zapisy pozostają bez zmian. Nie jest to pełny parser dat ani konwersja roku na liczebnik.
+Dzień musi mieścić się w zakresie kalendarzowym miesiąca. Jeżeli po miesiącu występuje rok, musi mieć dokładnie cztery cyfry i mieścić się w zakresie 0001–9999. Dla 29 lutego, gdy podano rok, stosowana jest reguła lat przestępnych kalendarza gregoriańskiego. Daty niepoprawne, daty bez jawnej etykiety, formaty liczbowe, godziny i nieobsługiwane zapisy pozostają bez zmian. Nie jest to pełny parser dat ani konwersja roku na liczebnik.
 
 Rozwinięty dzień mapuje się do dokładnego zakresu źródłowych cyfr UTF-16; pozostała część daty zachowuje mapowanie jeden do jednego. Reguła wymaga dalszego przeglądu językowego przed użyciem w dokumentacji klinicznej.
 
