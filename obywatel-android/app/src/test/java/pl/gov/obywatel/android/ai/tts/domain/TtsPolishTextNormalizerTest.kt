@@ -307,7 +307,7 @@ class TtsPolishTextNormalizerTest {
     @Test fun expandsOnlyExplicitlyLabelled24HourTimesWithCaseAgreement() {
         val source = "Godzina 08:30; godz. 9:05; o godzinie 14:00; o godz. 21:45; godzina 01:00; godzina 8:05"
         assertEquals(
-            "Godzina ósma trzydzieści; godz. dziewiąta zero pięć; o godzinie czternastej; o godz. dwudziestej pierwszej czterdzieści pięć; godzina pierwsza; godzina ósma zero pięć",
+            "Godzina ósma trzydzieści; godzina dziewiąta zero pięć; o godzinie czternastej; o godzinie dwudziestej pierwszej czterdzieści pięć; godzina pierwsza; godzina ósma zero pięć",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -317,16 +317,16 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
-    @Test fun mapsExpandedLabelledTimeToExactUtf16SourceRangeAfterSupplementaryCharacter() {
-        val source = "😀 O godzinie 08:05"
+    @Test fun mapsExpandedAbbreviatedLabelledTimeToExactUtf16SourceRangeAfterSupplementaryCharacter() {
+        val source = "😀 O godz. 08:05"
         val result = TtsPolishTextNormalizer.normalize(source)
         assertEquals("😀 O godzinie ósmej zero pięć", result.text)
-        val spokenStart = result.text.indexOf("ósmej zero pięć")
+        val spokenStart = result.text.indexOf("O godzinie")
         val mapped = result.sourceRangeForOutput(
-            spokenStart, spokenStart + "ósmej zero pięć".length
+            spokenStart, result.text.length
         )
-        assertEquals(source.indexOf("08:05"), mapped.first)
-        assertEquals(source.indexOf("08:05") + "08:05".length, mapped.last + 1)
+        assertEquals(source.indexOf("O godz."), mapped.first)
+        assertEquals(source.length, mapped.last + 1)
     }
 
 
