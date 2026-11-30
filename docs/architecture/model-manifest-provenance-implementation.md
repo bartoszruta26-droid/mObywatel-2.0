@@ -43,3 +43,8 @@ Prywatny plik aplikacji, nawet z podpisem i atomowym zapisem, nie zapewnia ochro
 Implementacja pozostaje w module Android/Kotlin używającym Java 17 i `minSdk 26`; nie dodaje bibliotek natywnych ani zależności runtime.
 
 Testy obejmują odrzucenie nadmiernie długiego Base64 przed dekodowaniem, powiązanie dowodu z manifestem i dokładnym checkpointem, unieważnienie dowodu po rotacji pakietu, odmowę instalacji przy unieważnieniu klucza podczas pobierania oraz odmowę aktywacji już zainstalowanego artefaktu po unieważnieniu klucza.
+
+
+## Niezmienność tożsamości kluczy
+
+W kolejnych pakietach root-signed każdy wcześniej znany `keyId` musi pozostać obecny z tym samym materiałem klucza publicznego. Status `REVOKED` jest terminalny; wpis pozostaje jako podpisany tombstone. Rotacja używa nowego identyfikatora. Reguła jest sprawdzana przy przejściu z poprzedniego zapisanego pakietu do kandydata, a testy obejmują reaktywację, usunięcie tombstone'u i ponowne przypisanie identyfikatora.
