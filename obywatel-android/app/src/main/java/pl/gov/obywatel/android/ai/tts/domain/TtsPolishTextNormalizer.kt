@@ -92,6 +92,13 @@ object TtsPolishTextNormalizer {
     private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
     private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")
     private val rangeAfterNumberPattern = Regex("""(?iu)^\s*[-–—]\s*\d""")
+    private val textualRangeStartContextPattern = Regex("""(?iu)\b(?:od|między)\s*$""")
+    private val textualRangeAfterStartPattern = Regex(
+        """(?iu)^\s+(?:do|a)\s+\d{1,5}(?:[,.]\d+)?(?![\p{L}\p{N}])"""
+    )
+    private val textualRangeContinuationContextPattern = Regex(
+        """(?iu)\b(?:od\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+do|między\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+a)\s*$"""
+    )
     private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[\p{L}\p{N}µμ]+""")
     private val monthNameForms = setOf(
         "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
@@ -264,6 +271,7 @@ object TtsPolishTextNormalizer {
             val suffix = source.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||
                 rangeUnitContextPattern.containsMatchIn(prefix) ||
+                isTextualRangeContext(prefix, suffix) ||
                 compoundUnitSuffixPattern.containsMatchIn(suffix)
             ) return@forEach
 
@@ -362,6 +370,7 @@ object TtsPolishTextNormalizer {
         val suffix = source.substring(match.range.last + 1)
         if (rangeUnitContextPattern.containsMatchIn(prefix) ||
             rangeAfterNumberPattern.containsMatchIn(suffix) ||
+            isTextualRangeContext(prefix, suffix) ||
             dateSuffixContextPattern.containsMatchIn(suffix) ||
             timeSuffixContextPattern.containsMatchIn(suffix)
         ) return true
@@ -381,6 +390,11 @@ object TtsPolishTextNormalizer {
             normalized.all(Char::isLetter) &&
             normalized !in shortCountNouns
     }
+
+    private fun isTextualRangeContext(prefix: String, suffix: String): Boolean =
+        (textualRangeStartContextPattern.containsMatchIn(prefix) &&
+            textualRangeAfterStartPattern.containsMatchIn(suffix)) ||
+            textualRangeContinuationContextPattern.containsMatchIn(prefix)
 
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
