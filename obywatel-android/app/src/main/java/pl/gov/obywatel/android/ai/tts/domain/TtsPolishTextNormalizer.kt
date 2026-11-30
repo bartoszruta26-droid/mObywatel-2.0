@@ -78,21 +78,66 @@ object TtsPolishTextNormalizer {
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
     )
     private val shortCountNouns = setOf("dni", "lat", "rok", "lata", "raz", "razy")
-    // Explicit feminine nouns only; unknown grammatical contexts keep the existing conservative rules.
-    private val feminineCountNouns = setOf(
-        "osoba", "osoby", "kobieta", "kobiety", "godzina", "godziny",
-        "minuta", "minuty", "sekunda", "sekundy", "tabletka", "tabletki",
-        "kapsułka", "kapsułki", "dawka", "dawki", "kropla", "krople",
-        "łyżka", "łyżki", "szklanka", "szklanki", "strona", "strony",
-        "grupa", "grupy", "jednostka", "jednostki"
+    // Explicit count-noun forms. Only nominative/accusative count phrases and
+    // matching genitive-plural constructions are expanded; oblique cases stay numeric.
+    private val feminineSingularCountNouns = setOf(
+        "osoba", "kobieta", "godzina", "minuta", "sekunda", "tabletka",
+        "kapsułka", "dawka", "kropla", "łyżka", "szklanka", "strona",
+        "grupa", "jednostka"
     )
-    // Explicit neuter count nouns whose singular/dual forms are unambiguous in nominative.
-    private val neuterCountNouns = setOf(
-        "badanie", "badania", "miejsce", "miejsca", "okno", "okna",
-        "zalecenie", "zalecenia", "ćwiczenie", "ćwiczenia", "zdarzenie", "zdarzenia",
-        "rozpoznanie", "rozpoznania", "świadczenie", "świadczenia",
-        "pytanie", "pytania", "zadanie", "zadania", "urządzenie", "urządzenia"
+    private val femininePluralCountNouns = setOf(
+        "osoby", "kobiety", "godziny", "minuty", "sekundy", "tabletki",
+        "kapsułki", "dawki", "krople", "łyżki", "szklanki", "strony",
+        "grupy", "jednostki"
     )
+    private val feminineGenitivePluralCountNouns = setOf(
+        "osób", "kobiet", "godzin", "minut", "sekund", "tabletek",
+        "kapsułek", "dawek", "kropel", "łyżek", "szklanek", "stron",
+        "grup", "jednostek"
+    )
+    private val neuterSingularCountNouns = setOf(
+        "badanie", "miejsce", "okno", "zalecenie", "ćwiczenie", "zdarzenie",
+        "rozpoznanie", "świadczenie", "pytanie", "zadanie", "urządzenie"
+    )
+    private val neuterPluralCountNouns = setOf(
+        "badania", "miejsca", "okna", "zalecenia", "ćwiczenia", "zdarzenia",
+        "rozpoznania", "świadczenia", "pytania", "zadania", "urządzenia"
+    )
+    private val neuterGenitivePluralCountNouns = setOf(
+        "badań", "miejsc", "okien", "zaleceń", "ćwiczeń", "zdarzeń",
+        "rozpoznań", "świadczeń", "pytań", "zadań", "urządzeń"
+    )
+    private val unsupportedCaseCountNouns = setOf(
+        "osobie", "osobą", "osobom", "osobami", "osobach",
+        "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
+        "godzinie", "godzinom", "godzinami", "godzinach",
+        "minucie", "minutom", "minutami", "minutach",
+        "sekundzie", "sekundom", "sekundami", "sekundach",
+        "tabletce", "tabletką", "tabletkom", "tabletkami", "tabletkach",
+        "kapsułce", "kapsułką", "kapsułkom", "kapsułkami", "kapsułkach",
+        "dawce", "dawką", "dawkom", "dawkami", "dawkach",
+        "kroplą", "kroplom", "kroplami", "kroplach",
+        "łyżce", "łyżką", "łyżkom", "łyżkami", "łyżkach",
+        "szklance", "szklanką", "szklankom", "szklankami", "szklankach",
+        "stronie", "stroną", "stronom", "stronami", "stronach",
+        "grupie", "grupą", "grupom", "grupami", "grupach",
+        "jednostce", "jednostką", "jednostkom", "jednostkami", "jednostkach",
+        "badaniu", "badaniom", "badaniami", "badaniach",
+        "miejscu", "miejscom", "miejscami", "miejscach",
+        "oknie", "oknom", "oknami", "oknach",
+        "zaleceniu", "zaleceniom", "zaleceniami", "zaleceniach",
+        "ćwiczeniu", "ćwiczeniom", "ćwiczeniami", "ćwiczeniach",
+        "zdarzeniu", "zdarzeniom", "zdarzeniami", "zdarzeniach",
+        "rozpoznaniu", "rozpoznaniom", "rozpoznaniami", "rozpoznaniach",
+        "świadczeniu", "świadczeniom", "świadczeniami", "świadczeniach",
+        "pytaniu", "pytaniom", "pytaniami", "pytaniach",
+        "zadaniu", "zadaniom", "zadaniami", "zadaniach",
+        "urządzeniu", "urządzeniom", "urządzeniami", "urządzeniach"
+    )
+    private val countNounForms = feminineSingularCountNouns +
+        femininePluralCountNouns + feminineGenitivePluralCountNouns +
+        neuterSingularCountNouns + neuterPluralCountNouns +
+        neuterGenitivePluralCountNouns + unsupportedCaseCountNouns
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -197,12 +242,33 @@ object TtsPolishTextNormalizer {
         val token = numberFollowedByTokenPattern.find(suffix)?.groupValues?.getOrNull(1)
             ?: return false
         val normalized = token.lowercase(Locale.ROOT)
+        val numericValue = match.groupValues[1].toIntOrNull() ?: return true
+        if (normalized in countNounForms &&
+            !hasSupportedCountNounAgreement(numericValue, normalized)
+        ) return true
+
         val multiCharacterUnitPrefixes = unitForms.keys.filter { it.length > 1 }
         if (multiCharacterUnitPrefixes.any(normalized::startsWith)) return true
 
         return normalized.length <= 3 &&
             normalized.all(Char::isLetter) &&
             normalized !in shortCountNouns
+    }
+
+    private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
+        val takesNominativePlural = value % 100 in 2..4
+        return when {
+            noun in unsupportedCaseCountNouns -> false
+            noun in feminineSingularCountNouns -> value == 1
+            noun in femininePluralCountNouns -> takesNominativePlural
+            noun in feminineGenitivePluralCountNouns ->
+                value != 1 && !takesNominativePlural
+            noun in neuterSingularCountNouns -> value == 1
+            noun in neuterPluralCountNouns -> takesNominativePlural
+            noun in neuterGenitivePluralCountNouns ->
+                value != 1 && !takesNominativePlural
+            else -> true
+        }
     }
 
     private fun followingNoun(source: String, match: MatchResult): String? {
@@ -214,13 +280,16 @@ object TtsPolishTextNormalizer {
     private fun spellCardinal(value: Int, followingNoun: String?): String {
         require(value in 0..9_999)
         if (value == 0) return "zero"
-        if (followingNoun in neuterCountNouns) {
-            if (value == 1) return "jedno"
-            if (value == 2) return "dwa"
-        }
-        if (followingNoun in feminineCountNouns) {
-            if (value == 1) return "jedna"
+        if (followingNoun in neuterSingularCountNouns && value == 1) return "jedno"
+        if (followingNoun in neuterPluralCountNouns && value == 2) return "dwa"
+        if (followingNoun in feminineSingularCountNouns && value == 1) return "jedna"
+        if (followingNoun in femininePluralCountNouns) {
             if (value == 2) return "dwie"
+            // In a bounded nominative/accusative plural context, only the final
+            // component ending in 2 takes the feminine form "dwie" (except 12).
+            if (value > 2 && value % 10 == 2 && value % 100 != 12) {
+                return "${spellCardinal(value - 2, null)} dwie"
+            }
         }
 
         val ones = listOf("", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć")
