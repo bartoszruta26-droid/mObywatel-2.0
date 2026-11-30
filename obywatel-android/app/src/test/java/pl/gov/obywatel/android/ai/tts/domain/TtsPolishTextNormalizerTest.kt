@@ -71,6 +71,21 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun usesExplicitFeminineFormsForOneAndTwoBeforeKnownFeminineNouns() {
+        val source = "1 osoba, 2 osoby, 3 osoby, 4 osoby, 1 godzina, 2 tabletki"
+        assertEquals(
+            "jedna osoba, dwie osoby, trzy osoby, cztery osoby, jedna godzina, dwie tabletki",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun keepsMasculineAndUnknownContextsOnTheExistingBoundedRule() {
+        assertEquals(
+            "jeden rok, 2 xyz",
+            TtsPolishTextNormalizer.normalize("1 rok, 2 xyz").text
+        )
+    }
+
     @Test fun leavesDatesDecimalsRatiosTimesAndOutOfRangeIntegersUnchanged() {
         val source = "12.05.2026, 1,5, 0,25, 120/80, 08:30, 10000"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)

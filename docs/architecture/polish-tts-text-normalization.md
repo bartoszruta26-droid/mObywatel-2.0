@@ -26,6 +26,12 @@ Przykłady: 0 → zero, 7 → siedem, 19 → dziewiętnaście, 42 → czterdzie�
 
 Reguła jest celowo ograniczona do podstawowej formy liczebnika głównego rodzaju męskiego. Nie uwzględnia jeszcze rodzaju gramatycznego rzeczownika, przypadków, liczebników porządkowych ani odmiany liczebnika w zdaniu.
 
+## Ograniczona odmiana rodzaju żeńskiego
+
+Etap TTS-01E dodaje jawne formy „jedna” i „dwie” wyłącznie przed niewielką, kontrolowaną listą rzeczowników rodzaju żeńskiego (m.in. osoba, kobieta, godzina, minuta, sekunda, tabletka, kapsułka, dawka, kropla, łyżka, szklanka, strona, grupa i jednostka). Formy „trzy” i „cztery” pozostają niezmienione, ponieważ mają tę samą postać w rodzaju męskim i żeńskim.
+
+Reguła jest leksykalna, a nie pełnoskładniowa: nie odmienia liczebników złożonych, nie rozpoznaje przypadków zależnych, rodzaju nijakiego ani rzeczowników spoza listy. Nieznane konteksty nie są automatycznie zgadywane. Przykłady: „1 osoba” → „jedna osoba”, „2 osoby” → „dwie osoby”, „3 godziny” → „trzy godziny”. Przed użyciem w odczycie klinicznym wymagane jest rozszerzenie słownika i przegląd językowy.
+
 ## Obsługiwane jednostki
 
 | Zapis | Odczyt podstawowy |
