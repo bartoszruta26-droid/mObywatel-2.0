@@ -118,7 +118,7 @@ class SignedModelManifestCheckpointVerifierTest {
             payload(revision = "9223372036854775808"),
             payload(digest = "A".repeat(64)),
             payload(requestNonce = "short"),
-            payload().dropLast(1).toByteArray(Charsets.US_ASCII)
+            payload().copyOf(payload().size - 1)
         )
         invalidPayloads.forEach { bytes ->
             assertThrows(ModelManifestException::class.java) { verify(bytes, pair) }
