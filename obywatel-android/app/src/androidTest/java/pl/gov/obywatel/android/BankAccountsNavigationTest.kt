@@ -219,6 +219,11 @@ class BankAccountsNavigationTest {
             composeRule.onAllNodesWithText(label, substring = false).get(0)
                 .performScrollTo().assertIsDisplayed()
         }
+        // Elementy są domyślnie zwinięte; rozwiń pierwszy, aby sprawdzić
+        // rzeczywiste kontrolki geometrii zamiast oczekiwać ich poza edytorem.
+        composeRule.onAllNodesWithText("Edytuj", substring = false).get(0)
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         listOf("Rozmiar grafiki:", "Przesunięcie poziome:", "Obrót:").forEach { label ->
             composeRule.onAllNodesWithText(label, substring = true).get(0)
                 .performScrollTo().assertIsDisplayed()
