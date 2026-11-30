@@ -1,0 +1,184 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android.ai.assistant.domain
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AssistantTurnCoordinatorTest {
+    private class FakeProvider(
+        private val responses: MutableList<List<LlmEvent>>,
+        supportsTools: Boolean = true
+    ) : LlmProvider {
+        override val providerId = "fake"
+        override val capabilities = LlmProviderCapabilities(
+            executionLocation = LlmExecutionLocation.LOCAL,
+            supportsStreaming = true,
+            supportsToolCallProposals = supportsTools,
+            maxContextTokens = 4096
+        )
+        val requests = mutableListOf<LlmRequest>()
+        var cancelCount = 0
+
+        override fun generate(request: LlmRequest): Flow<LlmEvent> = flow {
+            requests += request
+            val response = responses.removeAt(0)
+            response.forEach { emit(it) }
+        }
+
+        override suspend fun cancel(requestId: String) {
+            cancelCount++
+        }
+
+        override suspend fun release() = Unit
+    }
+
+    private class FakeTool : AssistantTool {
+        override val descriptor = AssistantToolDescriptor(
+            id = "document.prepare",
+            description = "Przygotuj szkic dokumentu",
+            risk = AssistantToolRisk.PREPARE_LOCAL_CHANGE
+        )
+        var executions = 0
+
+        override fun validateArguments(argumentsJson: String) =
+            if (argumentsJson == """{"template":"basic"}""") {
+                AssistantToolArgumentValidation.Valid()
+            } else {
+                AssistantToolArgumentValidation.Invalid(AssistantToolArgumentError.INVALID_VALUE)
+            }
+
+        override suspend fun execute(argumentsJson: String): AssistantToolResult {
+            executions++
+            return AssistantToolResult.Success("Szkic przygotowany.")
+        }
+    }
+
+    private fun request() = LlmRequest(
+        requestId = "turn-1",
+        modelId = LlmModelId("qwen-test"),
+        messages = listOf(
+            LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText("Przygotuj szkic.")))
+        )
+    )
+
+    private fun policy(allowed: Set<String> = setOf("document.prepare")) =
+        AssistantToolSessionPolicy("session-1", allowed, emptySet())
+
+    private fun toolProposal(id: String = "call-1") = LlmToolCallProposal(
+        callId = id,
+        toolId = "document.prepare",
+        argumentsJson = """{"template":"basic"}"""
+    )
+
+    private fun toolRound(requestId: String = "turn-1") = listOf(
+        LlmEvent.Started(requestId),
+        LlmEvent.TextDelta(requestId, "Przygotowuję."),
+        LlmEvent.ToolCallProposed(requestId, toolProposal()),
+        LlmEvent.Completed(requestId, LlmFinishReason.TOOL_PROPOSAL)
+    )
+
+    private fun finalRound(requestId: String = "turn-1") = listOf(
+        LlmEvent.Started(requestId),
+        LlmEvent.TextDelta(requestId, "Gotowe."),
+        LlmEvent.Completed(requestId, LlmFinishReason.STOP)
+    )
+
+    private fun registry(tool: FakeTool) =
+        AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
+
+    @Test
+    fun executesOnlyThroughRegistryAndFeedsTypedToolOutputIntoNextRound() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))
+        val coordinator = AssistantTurnCoordinator(provider, registry(tool))
+
+        val result = coordinator.run(request(), policy())
+
+        assertTrue(result is AssistantTurnResult.Completed)
+        assertEquals("Przygotowuję.Gotowe.", (result as AssistantTurnResult.Completed).text)
+        assertEquals(1, tool.executions)
+        assertEquals(2, provider.requests.size)
+        val assistantMessage = provider.requests[1].messages.first { it.role == LlmMessageRole.ASSISTANT }
+        assertTrue(assistantMessage.content.any { it is LlmContentPart.ToolCallRequest })
+        val toolMessage = provider.requests[1].messages.first { it.role == LlmMessageRole.TOOL }
+        assertTrue(toolMessage.content.single() is LlmContentPart.UntrustedToolOutput)
+    }
+
+    @Test
+    fun rejectedToolProposalIsReturnedToModelAsUntrustedToolOutput() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))
+        val coordinator = AssistantTurnCoordinator(provider, registry(tool))
+
+        val result = coordinator.run(request(), policy(allowed = emptySet()))
+
+        assertTrue(result is AssistantTurnResult.Completed)
+        assertEquals(0, tool.executions)
+        val toolOutput = provider.requests[1].messages.first { it.role == LlmMessageRole.TOOL }
+            .content.single() as LlmContentPart.UntrustedToolOutput
+        assertTrue(toolOutput.text.contains("NOT_ALLOWLISTED"))
+    }
+
+    @Test
+    fun refusesToolProposalsWhenProviderDoesNotAdvertiseSupport() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(toolRound()), supportsTools = false)
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
+
+        assertEquals(
+            AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_PROPOSALS_NOT_SUPPORTED),
+            result
+        )
+        assertEquals(0, tool.executions)
+    }
+
+    @Test
+    fun enforcesToolRoundLimitBeforeDispatchingAnotherTool() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(toolRound()))
+        val result = AssistantTurnCoordinator(
+            provider,
+            registry(tool),
+            maxToolRounds = 0
+        ).run(request(), policy())
+
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_ROUND_LIMIT_REACHED), result)
+        assertEquals(0, tool.executions)
+    }
+
+    @Test
+    fun rejectsMismatchedRequestIdAsProviderProtocolError() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(finalRound("other-request")))
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
+
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+    }
+
+    @Test
+    fun reportsProviderFailureWithoutExecutingTools() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(
+            mutableListOf(
+                listOf(
+                    LlmEvent.Started("turn-1"),
+                    LlmEvent.Failed(
+                        "turn-1",
+                        LlmFailure(LlmFailureCode.MODEL_UNAVAILABLE, retryable = true)
+                    )
+                )
+            )
+        )
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
+
+        assertTrue(result is AssistantTurnResult.Failed)
+        assertEquals(AssistantTurnFailure.PROVIDER_FAILURE, (result as AssistantTurnResult.Failed).reason)
+        assertEquals(LlmFailureCode.MODEL_UNAVAILABLE, result.providerFailure?.code)
+        assertEquals(0, tool.executions)
+    }
+}
