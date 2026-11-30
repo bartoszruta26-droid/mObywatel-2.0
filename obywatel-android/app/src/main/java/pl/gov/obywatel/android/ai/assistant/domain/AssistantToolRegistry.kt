@@ -26,6 +26,13 @@ data class AssistantToolDescriptor(
         require(IDENTIFIER_PATTERN.matches(id))
         require(description.isNotBlank() && description.length <= 256)
         require(requiredPermission == null || IDENTIFIER_PATTERN.matches(requiredPermission))
+        val permissionRequired = risk == AssistantToolRisk.READ_PRIVATE ||
+            risk == AssistantToolRisk.READ_SENSITIVE ||
+            risk == AssistantToolRisk.WRITE_LOCAL ||
+            risk == AssistantToolRisk.EXTERNAL_ACTION
+        require(!permissionRequired || requiredPermission != null) {
+            "Odczyt prywatny, dane wrażliwe, zapis i działanie zewnętrzne wymagają jawnego uprawnienia."
+        }
         require(
             (risk != AssistantToolRisk.READ_PRIVATE && risk != AssistantToolRisk.READ_SENSITIVE) ||
                 requiresSelectedDocument
@@ -137,6 +144,28 @@ fun interface ToolConfirmationGateway {
     suspend fun confirm(prompt: AssistantToolConfirmationPrompt): Boolean
 }
 
+/**
+ * Rechecks live session authorization and keeps it valid while the action runs.
+ *
+ * Implementations must consult current application state rather than merely echoing
+ * the immutable policy snapshot. They must serialize permission/session revocation
+ * with the supplied action, verify the current allowlist and selected-document scope,
+ * invoke action at most once, and never invoke it after rejection.
+ */
+fun interface AssistantToolExecutionAuthorization {
+    suspend fun executeIfAuthorized(
+        policy: AssistantToolSessionPolicy,
+        descriptor: AssistantToolDescriptor,
+        referencedDocumentIds: Set<String>,
+        action: suspend () -> AssistantToolResult
+    ): AssistantToolExecutionAuthorizationResult
+}
+
+sealed interface AssistantToolExecutionAuthorizationResult {
+    data class Executed(val result: AssistantToolResult) : AssistantToolExecutionAuthorizationResult
+    data object Rejected : AssistantToolExecutionAuthorizationResult
+}
+
 enum class AssistantToolRejection {
     UNKNOWN_TOOL,
     NOT_ALLOWLISTED,
@@ -146,7 +175,9 @@ enum class AssistantToolRejection {
     INVALID_ARGUMENTS,
     CALL_LIMIT_REACHED,
     CONFIRMATION_SUMMARY_REQUIRED,
-    CONFIRMATION_UNAVAILABLE
+    CONFIRMATION_UNAVAILABLE,
+    EXECUTION_AUTHORIZATION_REVOKED,
+    EXECUTION_AUTHORIZATION_UNAVAILABLE
 }
 
 sealed interface AssistantToolDispatchResult {
@@ -165,17 +196,27 @@ sealed interface AssistantToolDispatchResult {
 class AssistantToolRegistry(
     tools: Collection<AssistantTool>,
     private val confirmationGateway: ToolConfirmationGateway,
+    private val executionAuthorization: AssistantToolExecutionAuthorization,
     private val maxCallsPerSession: Int = DEFAULT_MAX_CALLS_PER_SESSION
 ) {
-    private val toolsById: Map<String, AssistantTool>
+    private data class RegisteredTool(
+        val tool: AssistantTool,
+        val descriptor: AssistantToolDescriptor
+    )
+
+    private val toolsById: Map<String, RegisteredTool>
     private val sessionCallCounts = ConcurrentHashMap<String, AtomicInteger>()
 
     init {
         require(maxCallsPerSession in 1..MAX_ALLOWED_CALLS_PER_SESSION)
         require(tools.size <= MAX_REGISTERED_TOOLS)
-        val indexed = LinkedHashMap<String, AssistantTool>()
+        val indexed = LinkedHashMap<String, RegisteredTool>()
         tools.forEach { tool ->
-            require(indexed.put(tool.descriptor.id, tool) == null) {
+            val descriptorSnapshot = tool.descriptor
+            require(indexed.put(
+                descriptorSnapshot.id,
+                RegisteredTool(tool, descriptorSnapshot)
+            ) == null) {
                 "Identyfikator narzędzia musi być unikalny."
             }
         }
@@ -194,9 +235,10 @@ class AssistantToolRegistry(
         if (proposal.toolId !in policy.allowedToolIds) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.NOT_ALLOWLISTED)
         }
-        val tool = toolsById[proposal.toolId]
+        val registration = toolsById[proposal.toolId]
             ?: return AssistantToolDispatchResult.Rejected(AssistantToolRejection.UNKNOWN_TOOL)
-        val descriptor = tool.descriptor
+        val tool = registration.tool
+        val descriptor = registration.descriptor
 
         if (descriptor.requiredPermission != null &&
             descriptor.requiredPermission !in policy.grantedPermissions
@@ -255,14 +297,36 @@ class AssistantToolRegistry(
             if (!approved) return AssistantToolDispatchResult.ConfirmationDeclined
         }
 
-        val result = try {
-            tool.execute(proposal.argumentsJson)
+        val authorizationResult = try {
+            executionAuthorization.executeIfAuthorized(
+                policy = policy,
+                descriptor = descriptor,
+                referencedDocumentIds = validation.referencedDocumentIds
+            ) {
+                try {
+                    tool.execute(proposal.argumentsJson)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+            return AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
+            )
         }
-        return AssistantToolDispatchResult.Executed(result)
+
+        return when (authorizationResult) {
+            is AssistantToolExecutionAuthorizationResult.Executed ->
+                AssistantToolDispatchResult.Executed(authorizationResult.result)
+            AssistantToolExecutionAuthorizationResult.Rejected ->
+                AssistantToolDispatchResult.Rejected(
+                    AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
+                )
+        }
     }
 
     /** Call when a conversation/session ends; it does not remove tools or persistent data. */
