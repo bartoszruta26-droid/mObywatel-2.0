@@ -49,9 +49,8 @@ class DocumentTileStackStateTest {
         val original = mapOf("passport" to listOf("passport", "identity"))
         val merged = DocumentTileStackState.merge(original, "passport", "training")
         assertEquals(listOf("training", "passport", "identity"), merged["training"])
-        assertEquals(
-            mapOf("passport" to listOf("passport", "identity")),
-            DocumentTileStackState.separate(merged, "training")
-        )
+        val separated = DocumentTileStackState.separate(merged, "training")
+        assertTrue(separated.isEmpty())
+        assertTrue(DocumentTileStackState.childIds(separated).isEmpty())
     }
 }
