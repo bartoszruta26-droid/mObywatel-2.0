@@ -71,6 +71,13 @@ object TtsPolishTextNormalizer {
     private val standaloneIntegerPattern = Regex(
         "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
     )
+    private val numberFollowedByTokenPattern = Regex(
+        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_./-]{0,15})"""
+    )
+    private val addressContextPattern = Regex(
+        """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
+    )
+    private val shortCountNouns = setOf("dni", "lat", "rok", "lata", "raz", "razy")
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -114,11 +121,7 @@ object TtsPolishTextNormalizer {
         }
         val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toSet()
         standaloneIntegerPattern.findAll(source).forEach { match ->
-            if (match.range.first in unitNumberStarts) return@forEach
-            val start = match.range.first
-            if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) {
-                return@forEach
-            }
+            if (shouldKeepIntegerAsNumeric(source, match, unitNumberStarts)) return@forEach
             val value = match.groupValues[1].toInt()
             replacements += Replacement(
                 start = match.range.first,
@@ -155,6 +158,33 @@ object TtsPolishTextNormalizer {
             appendMapped(source.substring(sourceCursor), sourceCursor, source.length)
         }
         return TtsTextNormalizationResult(output.toString(), source.length, mappings)
+    }
+
+    /**
+     * Keep ambiguous numeric tokens intact when they are part of an address or
+     * are followed by an unsupported short unit/identifier. A small explicit
+     * count-noun allowlist preserves common natural-language cases such as
+     * "5 dni" and "5 lat"; broader grammatical inflection is a separate stage.
+     */
+    private fun shouldKeepIntegerAsNumeric(
+        source: String,
+        match: MatchResult,
+        unitNumberStarts: Set<Int>
+    ): Boolean {
+        val start = match.range.first
+        if (start in unitNumberStarts) return true
+        if (addressContextPattern.containsMatchIn(source.substring(0, start))) return true
+
+        val suffix = source.substring(match.range.last + 1)
+        val token = numberFollowedByTokenPattern.find(suffix)?.groupValues?.getOrNull(1)
+            ?: return false
+        val normalized = token.lowercase(Locale.ROOT)
+        val multiCharacterUnitPrefixes = unitForms.keys.filter { it.length > 1 }
+        if (multiCharacterUnitPrefixes.any(normalized::startsWith)) return true
+
+        return normalized.length <= 3 &&
+            normalized.all(Char::isLetter) &&
+            normalized !in shortCountNouns
     }
 
     private fun spellCardinal(value: Int): String {
