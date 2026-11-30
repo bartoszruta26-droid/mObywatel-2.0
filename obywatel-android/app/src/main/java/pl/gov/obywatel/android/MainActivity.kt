@@ -2507,7 +2507,7 @@ private fun DocumentVisibilitySettingsScreen(
 }
 
 @Composable
-private fun ContactBusinessCardScreen(onBack: () -> Unit) {
+internal fun ContactBusinessCardScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val fields = remember { mutableStateMapOf<String, String>().apply {
         putAll(OfficialDocumentStore.load(context)["contact_business_card"].orEmpty())
@@ -3316,19 +3316,22 @@ private fun DashboardDocumentGrid(
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var dropTargetId by remember { mutableStateOf<String?>(null) }
     var openedStackId by remember { mutableStateOf<String?>(null) }
-    val stacks = remember(preferences) {
+    val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
+    val stacks = remember(preferences, availableDocumentIds) {
         mutableStateMapOf<String, List<String>>().apply {
-            preferences.getString("document_stacks", "").orEmpty().split("|").filter { it.isNotBlank() }.forEach { encoded ->
-                val ids = encoded.split(",").filter { it.isNotBlank() }
-                if (ids.size >= 2) put(ids.first(), ids)
-            }
+            putAll(DocumentTileStackState.decode(
+                preferences.getString("document_stacks", "").orEmpty(),
+                availableDocumentIds
+            ))
         }
     }
-    val stackChildIds = stacks.values.flatten().toSet()
+    // Tylko elementy podrzędne są ukryte. Pierwszy identyfikator pozostaje
+    // widocznym reprezentantem stosu, dzięki czemu stos można zawsze otworzyć i rozdzielić.
+    val stackChildIds = DocumentTileStackState.childIds(stacks.toMap())
     val visibleDocuments = orderedDocuments.filter { it.first !in stackChildIds }
 
     fun persistStacks() {
-        preferences.edit().putString("document_stacks", stacks.values.joinToString("|") { it.joinToString(",") }).apply()
+        preferences.edit().putString("document_stacks", DocumentTileStackState.encode(stacks.toMap())).apply()
     }
 
     fun persistOrder() {
@@ -3430,9 +3433,12 @@ private fun DashboardDocumentGrid(
                                             val cellHeight = size.height + 8.dp.toPx()
                                             val columnDelta = (dragOffsetX / cellWidth).roundToInt()
                                             val rowDelta = (dragOffsetY / cellHeight).roundToInt()
-                                            val targetIndex = (dragStartIndex + rowDelta * columns + columnDelta)
-                                                .coerceIn(0, visibleDocuments.lastIndex.coerceAtLeast(0))
-                                            val target = visibleDocuments.getOrNull(targetIndex)
+                                            // Nie przycinaj indeksu do ostatniego dokumentu: upuszczenie
+                                            // poniżej siatki (np. na „Dodaj dokument”) nie jest celem dokumentu.
+                                            val targetIndex = DocumentTileStackState.targetIndex(
+                                                dragStartIndex, rowDelta, columnDelta, columns, visibleDocuments.size
+                                            )
+                                            val target = targetIndex?.let(visibleDocuments::getOrNull)
                                             val localX = (dragOffsetX - columnDelta * cellWidth) / cellWidth
                                             val localY = (dragOffsetY - rowDelta * cellHeight) / cellHeight
                                             val inStackDropZone = abs(localX) < 0.28f && abs(localY) < 0.28f
@@ -3442,19 +3448,21 @@ private fun DashboardDocumentGrid(
                                     onDragEnd = {
                                         val targetId = dropTargetId
                                         if (targetId != null && targetId != id) {
-                                            val sourceMembers = stacks[id].orEmpty().ifEmpty { listOf(id) }
-                                            val targetMembers = stacks[targetId].orEmpty().ifEmpty { listOf(targetId) }
-                                            val merged = (targetMembers + sourceMembers).distinct()
-                                            stacks.remove(id)
-                                            stacks.remove(targetId)
-                                            stacks[merged.first()] = merged
+                                            val merged = DocumentTileStackState.merge(stacks.toMap(), id, targetId)
+                                            stacks.clear()
+                                            stacks.putAll(merged)
                                             persistStacks()
                                         } else if (dragStartIndex >= 0) {
                                             val from = visibleDocuments.indexOfFirst { it.first == id }
                                             val tileHeightPx = (when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }).toPx()
-                                            val to = (dragStartIndex + (dragOffsetY / (tileHeightPx + 8.dp.toPx())).roundToInt() * columns +
-                                                (dragOffsetX / (size.width + 8.dp.toPx())).roundToInt()).coerceIn(0, visibleDocuments.lastIndex)
-                                            if (from >= 0 && to != from) {
+                                            val to = DocumentTileStackState.targetIndex(
+                                                dragStartIndex,
+                                                (dragOffsetY / (tileHeightPx + 8.dp.toPx())).roundToInt(),
+                                                (dragOffsetX / (size.width + 8.dp.toPx())).roundToInt(),
+                                                columns,
+                                                visibleDocuments.size
+                                            )
+                                            if (from >= 0 && to != null && to != from) {
                                                 val movingIds = stacks[id].orEmpty().ifEmpty { listOf(id) }.toSet()
                                                 val moving = orderedDocuments.filter { it.first in movingIds }
                                                 orderedDocuments.removeAll { it.first in movingIds }
@@ -3581,10 +3589,10 @@ private fun DashboardDocumentGrid(
                 TextButton(onClick = {
                     val ids = selectedStack.map { it.first }
                     if (ids.size >= 2) {
-                        stacks.remove(ids.first())
-                        ids.drop(1).forEach { stacks.remove(it) }
-                        // Elementy pozostają na swoich pozycjach w uporządkowanej liście;
-                        // usunięcie relacji stosu ponownie pokazuje je jako osobne kafelki.
+                        val separated = DocumentTileStackState.separate(stacks.toMap(), ids.first())
+                        stacks.clear()
+                        stacks.putAll(separated)
+                        // Elementy pozostają na swoich pozycjach w uporządkowanej liście.
                         persistStacks()
                     }
                     openedStackId = null

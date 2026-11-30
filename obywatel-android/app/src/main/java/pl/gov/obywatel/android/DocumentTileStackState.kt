@@ -1,0 +1,72 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: CC0-1.0
+
+package pl.gov.obywatel.android
+
+/**
+ * Czysta logika stosów kafelków dokumentów. Reprezentant stosu pozostaje
+ * widoczny; ukrywane są wyłącznie pozostałe elementy stosu.
+ */
+internal object DocumentTileStackState {
+    fun decode(encoded: String, availableIds: Set<String>): Map<String, List<String>> {
+        val result = linkedMapOf<String, List<String>>()
+        val claimed = mutableSetOf<String>()
+        encoded.split('|').filter { it.isNotBlank() }.forEach { entry ->
+            val rawIds = entry.split(',').filter { it.isNotBlank() }.distinct()
+            val root = rawIds.firstOrNull() ?: return@forEach
+            if (root !in availableIds || root in claimed) return@forEach
+            val members = listOf(root) + rawIds.drop(1).filter { it in availableIds && it !in claimed }
+            if (members.size >= 2) {
+                result[root] = members
+                claimed += members
+            }
+        }
+        return result
+    }
+
+    fun encode(stacks: Map<String, List<String>>): String =
+        stacks.entries.mapNotNull { (root, members) ->
+            val normalized = (listOf(root) + members.filter { it != root }).distinct()
+            normalized.takeIf { it.size >= 2 }?.joinToString(",")
+        }.joinToString("|")
+
+    fun childIds(stacks: Map<String, List<String>>): Set<String> =
+        stacks.flatMap { (root, members) -> members.filter { it != root } }.toSet()
+
+    /**
+     * Zwraca indeks wyłącznie wtedy, gdy przeciągnięcie kończy się w komórce
+     * istniejącego kafelka. Nie mapuje obszaru poza siatką na ostatni element.
+     */
+    fun targetIndex(
+        startIndex: Int,
+        rowDelta: Int,
+        columnDelta: Int,
+        columns: Int,
+        itemCount: Int
+    ): Int? {
+        if (columns <= 0 || itemCount <= 0 || startIndex !in 0 until itemCount) return null
+        val target = startIndex + rowDelta * columns + columnDelta
+        return target.takeIf { it in 0 until itemCount }
+    }
+
+    fun merge(
+        stacks: Map<String, List<String>>,
+        draggedId: String,
+        targetId: String
+    ): Map<String, List<String>> {
+        require(draggedId != targetId)
+        val source = stacks[draggedId].orEmpty().ifEmpty { listOf(draggedId) }
+        val target = stacks[targetId].orEmpty().ifEmpty { listOf(targetId) }
+        val merged = (target + source).distinct()
+        val affected = merged.toSet()
+        val result = linkedMapOf<String, List<String>>()
+        stacks.forEach { (root, members) ->
+            if (root !in affected && members.none { it in affected }) result[root] = members
+        }
+        result[merged.first()] = merged
+        return result
+    }
+
+    fun separate(stacks: Map<String, List<String>>, rootId: String): Map<String, List<String>> =
+        stacks.filterKeys { it != rootId }
+}
