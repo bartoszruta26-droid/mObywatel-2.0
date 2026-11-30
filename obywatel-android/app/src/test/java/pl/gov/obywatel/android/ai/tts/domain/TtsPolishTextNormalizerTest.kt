@@ -103,6 +103,15 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun keepsGenitivePluralForTeenEndingCompoundCardinals() {
+        val source = "112 godzin, 212 minut, 312 badań"
+        assertEquals(
+            "sto dwanaście godzin, dwieście dwanaście minut, trzysta dwanaście badań",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+
     @Test fun preservesDigitsForMismatchedCountNounCasesAndForms() {
         val source = "21 godziny, 25 tabletki, 5 osoba, 22 osób, 22 godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, 22 badań, 22 badaniu"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
