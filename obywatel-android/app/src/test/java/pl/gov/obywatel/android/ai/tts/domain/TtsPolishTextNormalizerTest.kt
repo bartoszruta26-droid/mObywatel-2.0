@@ -248,6 +248,32 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun expandsOnlyValidLabelledDatesWithPolishGenitiveMonthNames() {
+        val source = "Data urodzenia: 5 maja 2026; dnia 21 listopada 2026 r.; termin wizyty: 1 stycznia"
+        assertEquals(
+            "Data urodzenia: piątego maja 2026; dnia dwudziestego pierwszego listopada 2026 r.; termin wizyty: pierwszego stycznia",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesUnlabelledAndInvalidCalendarDates() {
+        val source = "5 maja 2026; rok 5 maja 2026; data: 005 maja 2026; data: 31 kwietnia 2026; data: 29 lutego 1900; data: 29 lutego 10000; data: 29 lutego 0000; data: 29 lutego 2024"
+        assertEquals(
+            "5 maja 2026; rok 5 maja 2026; data: 005 maja 2026; data: 31 kwietnia 2026; data: 29 lutego 1900; data: 29 lutego 10000; data: 29 lutego 0000; data: dwudziestego dziewiątego lutego 2024",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun mapsExpandedDateOrdinalToExactUtf16DayDigitsAfterSupplementaryCharacter() {
+        val source = "😀 Data urodzenia: 05 marca 2026"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 Data urodzenia: piątego marca 2026", result.text)
+        val spokenStart = result.text.indexOf("piątego")
+        val mapped = result.sourceRangeForOutput(spokenStart, spokenStart + "piątego".length)
+        assertEquals(source.indexOf("05"), mapped.first)
+        assertEquals(source.indexOf("05") + 2, mapped.last + 1)
+    }
+
     @Test fun leavesDatesDecimalsRatiosTimesAndOutOfRangeIntegersUnchanged() {
         val source = "12.05.2026, 1,5, 0,25, 120/80, 08:30, 10000"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
