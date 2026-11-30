@@ -177,9 +177,9 @@ object TtsPolishTextNormalizer {
         "wolontariuszy", "asystentów", "rehabilitantów"
     )
     private val masculinePersonalNominativePluralForms = setOf(
-        "pacjenci", "terapeuci", "fizjoterapeuci", "ratownicy", "uczestnicy",
-        "pracownicy", "chirurdzy", "diagności", "farmaceuci", "specjaliści",
-        "konsultanci", "studenci", "asystenci", "rehabilitanci"
+        "pacjenci", "lekarze", "terapeuci", "fizjoterapeuci", "ratownicy",
+        "uczestnicy", "pracownicy", "chirurdzy", "diagności", "farmaceuci",
+        "specjaliści", "konsultanci", "studenci", "asystenci", "rehabilitanci"
     )
     private val masculinePersonalIrregularUnsupportedForms = setOf(
         "terapeucie", "fizjoterapeucie", "farmaceucie", "diagnoście", "specjaliście"
@@ -424,8 +424,8 @@ object TtsPolishTextNormalizer {
                 value != 1 && !takesNominativePlural
             noun in masculinePersonalSingularCountNouns -> value == 1
             noun in masculinePersonalGenitivePluralCountNouns -> value != 1
-            noun in masculinePersonalNominativePluralForms ||
-                noun in masculinePersonalIrregularUnsupportedForms -> false
+            noun in masculinePersonalNominativePluralForms -> value in 2..4
+            noun in masculinePersonalIrregularUnsupportedForms -> false
             isKnownMasculinePersonalForm(noun) -> false
             else -> true
         }
@@ -490,11 +490,23 @@ object TtsPolishTextNormalizer {
         return parts.joinToString(" ")
     }
 
+    private fun spellMasculinePersonalNominativePlural(value: Int): String {
+        require(value in 2..4)
+        return when (value) {
+            2 -> "dwaj"
+            3 -> "trzej"
+            else -> "czterej"
+        }
+    }
+
     private fun spellCardinal(value: Int, followingNoun: String?): String {
         require(value in 0..9_999)
         if (value == 0) return "zero"
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
             return spellMasculinePersonalGenitivePlural(value)
+        }
+        if (followingNoun in masculinePersonalNominativePluralForms) {
+            return spellMasculinePersonalNominativePlural(value)
         }
         if (followingNoun in feminineAccusativeSingularCountNouns && value == 1) return "jedną"
         if (followingNoun in neuterSingularCountNouns && value == 1) return "jedno"

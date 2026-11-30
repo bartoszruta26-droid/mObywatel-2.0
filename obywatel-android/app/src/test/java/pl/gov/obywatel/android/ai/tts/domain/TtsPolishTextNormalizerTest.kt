@@ -118,6 +118,38 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun inflectsExplicitMasculinePersonalNominativePluralOnlyForTwoThroughFour() {
+        val source = "2 pacjenci, 3 lekarze, 4 terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, 2 pacjentami, 3 lekarzach, 2 dzieci"
+        assertEquals(
+            "dwaj pacjenci, trzej lekarze, czterej terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, 2 pacjentami, 3 lekarzach, 2 dzieci",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesMasculinePersonalGenitivePluralForCompoundCounts() {
+        val source = "2 pacjentów, 3 lekarzy, 4 terapeutów, 22 pacjentów"
+        assertEquals(
+            "dwóch pacjentów, trzech lekarzy, czterech terapeutów, dwudziestu dwóch pacjentów",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun mapsMasculinePersonalNominativePluralCardinalsToExactUtf16SourceDigits() {
+        val source = "😀 W oddziale: 2 pacjenci i 3 lekarze."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 W oddziale: dwaj pacjenci i trzej lekarze.", result.text)
+
+        val firstStart = result.text.indexOf("dwaj")
+        val firstRange = result.sourceRangeForOutput(firstStart, firstStart + "dwaj".length)
+        assertEquals(source.indexOf("2 pacjenci"), firstRange.first)
+        assertEquals(source.indexOf("2 pacjenci") + 1, firstRange.last + 1)
+
+        val secondStart = result.text.indexOf("trzej")
+        val secondRange = result.sourceRangeForOutput(secondStart, secondStart + "trzej".length)
+        assertEquals(source.indexOf("3 lekarze"), secondRange.first)
+        assertEquals(source.indexOf("3 lekarze") + 1, secondRange.last + 1)
+    }
+
     @Test fun inflectsFeminineClinicalRolesAndPreservesUnsupportedCases() {
         val source = "1 pacjentka, 2 pacjentki, 5 pielęgniarek, 22 terapeutki, 2 pacjentami, 2 lekarze, 2 dzieci"
         assertEquals(
