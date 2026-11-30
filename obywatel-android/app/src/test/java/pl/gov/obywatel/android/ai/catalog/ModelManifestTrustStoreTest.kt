@@ -662,13 +662,47 @@ class ModelManifestTrustStoreTest {
         )
         store.installSignedBundle(bytes, sign(bytes, root))
 
+        val manifest = manifestBytes()
         assertThrows(ModelManifestException::class.java) {
             store.verifyManifest(
-                manifestBytes(),
-                sign(manifestBytes(), lifecycleKey),
+                manifest,
+                sign(manifest, lifecycleKey),
                 "transition-only"
             )
         }
+    }
+
+
+    @Test
+    fun existingKeyMayLoseButCannotGainUsages() {
+        val root = keyPair()
+        val lifecycleKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "usage-reduction.json"), root.public)
+        val initial = bundle(
+            1,
+            JSONArray().put(
+                entry(
+                    "scoped-key",
+                    lifecycleKey,
+                    usages = listOf("manifest", "transition")
+                )
+            ),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+        store.installSignedBundle(initial, sign(initial, root))
+
+        val reduced = bundle(
+            2,
+            JSONArray().put(
+                entry("scoped-key", lifecycleKey, usages = listOf("manifest"))
+            ),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+        store.installSignedBundle(reduced, sign(reduced, root))
+
+        assertNotNull(store.trustedKeyForUsage("scoped-key", ModelSigningKeyUsage.MANIFEST))
+        assertNull(store.trustedKeyForUsage("scoped-key", ModelSigningKeyUsage.TRANSITION))
+        assertEquals(2L, store.currentVersion())
     }
 
 }
