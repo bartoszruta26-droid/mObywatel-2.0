@@ -227,6 +227,28 @@ class ModelManifestTrustStore(
     }
 
     /**
+     * Runs a short local transition-state commit while trust-bundle installation
+     * and revocation are excluded by the same lock. The callback must not perform
+     * network I/O or long-running work.
+     */
+    internal fun <T> withAuthorizedTransition(
+        payloadBytes: ByteArray,
+        signatureBase64: String,
+        action: (AuthorizedAiReleaseKeyTransitionSignature) -> T
+    ): T = synchronized(lock) {
+        action(verifyAuthorizedTransition(payloadBytes, signatureBase64))
+    }
+
+    /** Runs a short local revocation-state commit under the trust-store lock. */
+    internal fun <T> withAuthorizedRevocation(
+        payloadBytes: ByteArray,
+        signatureBase64: String,
+        action: (AuthorizedAiReleaseKeyRevocationSignature) -> T
+    ): T = synchronized(lock) {
+        action(verifyAuthorizedRevocation(payloadBytes, signatureBase64))
+    }
+
+    /**
      * Rejects replay/rollback and binds the signed bundle to an independent
      * monotonic checkpoint before replacing the app-private copy. If the process
      * stops after advancing the anchor but before the file commit, only the exact
