@@ -264,6 +264,31 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun expandsOnlyValidLabelledPolishDottedDates() {
+        val source = "Data urodzenia: 05.03.2026; dnia 29.02.2024; termin wizyty: 1.01.2026"
+        assertEquals(
+            "Data urodzenia: piątego marca 2026; dnia dwudziestego dziewiątego lutego 2024; termin wizyty: pierwszego stycznia 2026",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesUnlabelledAndInvalidDottedDates() {
+        val source = "05.03.2026; data: 31.04.2026; data: 29.02.1900; data: 00.03.2026; data: 05.13.2026"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsExpandedDottedDateToExactUtf16SourceRangeAfterSupplementaryCharacter() {
+        val source = "😀 Data: 05.03.2026"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 Data: piątego marca 2026", result.text)
+        val spokenStart = result.text.indexOf("piątego marca 2026")
+        val mapped = result.sourceRangeForOutput(
+            spokenStart, spokenStart + "piątego marca 2026".length
+        )
+        assertEquals(source.indexOf("05.03.2026"), mapped.first)
+        assertEquals(source.indexOf("05.03.2026") + "05.03.2026".length, mapped.last + 1)
+    }
+
     @Test fun mapsExpandedDateOrdinalToExactUtf16DayDigitsAfterSupplementaryCharacter() {
         val source = "😀 Data urodzenia: 05 marca 2026"
         val result = TtsPolishTextNormalizer.normalize(source)

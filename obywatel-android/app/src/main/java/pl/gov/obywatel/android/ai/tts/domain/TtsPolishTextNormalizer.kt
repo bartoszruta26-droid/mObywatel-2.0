@@ -120,6 +120,14 @@ object TtsPolishTextNormalizer {
     private val dateMonthAfterDayPattern = Regex(
         """(?iu)^\s+(stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)(?![\p{L}])(?:[,\s]+([0-9]+)(?![\p{L}\p{N}]))?"""
     )
+    // Polish dotted dates are expanded only after an explicit date label.
+    private val numericLabeledDatePattern = Regex(
+        """(?iu)(?<![\p{L}\p{N}])([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})(?![\p{L}\p{N}])"""
+    )
+    private val dateMonthGenitiveByNumber = listOf(
+        "", "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
+        "lipca", "sierpnia", "września", "października", "listopada", "grudnia"
+    )
     private val dateMonthMaximumDays = mapOf(
         "stycznia" to 31, "lutego" to 29, "marca" to 31, "kwietnia" to 30,
         "maja" to 31, "czerwca" to 30, "lipca" to 31, "sierpnia" to 31,
@@ -297,6 +305,21 @@ object TtsPolishTextNormalizer {
             val rule = rules.first { it.token.equals(original, ignoreCase = true) }
             replacements += Replacement(match.range.first, match.range.last + 1,
                 match.range.first, applySourceCasing(original, rule.spoken))
+        }
+        numericLabeledDatePattern.findAll(source).forEach { match ->
+            val prefix = source.substring(0, match.range.first)
+            if (!labelledDateOrdinalPrefixContextPattern.containsMatchIn(prefix)) return@forEach
+            val day = match.groupValues[1].toIntOrNull() ?: return@forEach
+            val monthNumber = match.groupValues[2].toIntOrNull() ?: return@forEach
+            val yearText = match.groupValues[3]
+            val month = dateMonthGenitiveByNumber.getOrNull(monthNumber) ?: return@forEach
+            if (!isValidLabeledDate(day, month, yearText)) return@forEach
+            replacements += Replacement(
+                start = match.range.first,
+                end = match.range.last + 1,
+                tokenStart = match.range.first,
+                spoken = "${spellDateDayOrdinalGenitive(day)} $month $yearText"
+            )
         }
         standaloneIntegerPattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)
