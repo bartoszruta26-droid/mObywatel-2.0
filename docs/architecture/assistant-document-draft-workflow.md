@@ -104,7 +104,8 @@ Dodano `DocumentDraftAssistantWorkflow`, który:
 - przekazuje fragmenty jako `UntrustedDocumentExcerpt`, a nie instrukcje systemowe;
 - wymaga dostawcy lokalnego; tryb `REMOTE_USER_APPROVED` pozostaje zablokowany do czasu wdrożenia osobnej bramki zgody użytkownika;
 - przekazuje do modelu JSON z identyfikatorem szablonu, etykietami, wymaganymi polami i limitami długości;
-- ogranicza fragment do 2 KiB UTF-8, a sumę fragmentów do 4 KiB UTF-8;
+- ogranicza fragment do 2 KiB UTF-8, sumę fragmentów do 4 KiB UTF-8 i schemat szablonu do 4 KiB UTF-8;
+- sprawdza, czy zakres źródłowy UTF-16 ma dokładnie długość przekazanego fragmentu;
 - wymaga zwykłego zakończenia generacji, odrzuca propozycje narzędzi i niepełne wyjście;
 - ogranicza liczbę fragmentów, wielkość odpowiedzi i liczbę tokenów;
 - przekazuje pełny JSON do parsera schematu, dopiero potem tworzy projekt dokumentu;

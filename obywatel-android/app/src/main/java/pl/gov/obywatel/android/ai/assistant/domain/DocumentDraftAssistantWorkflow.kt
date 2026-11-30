@@ -19,6 +19,7 @@ enum class DocumentDraftGenerationFailure {
     INVALID_SOURCE_SCOPE,
     TOO_MANY_SOURCE_EXCERPTS,
     SOURCE_EXCERPT_TOO_LARGE,
+    TEMPLATE_SCHEMA_TOO_LARGE,
     PROVIDER_PROTOCOL_ERROR,
     PROVIDER_FAILURE,
     OUTPUT_TRUNCATED,
@@ -65,7 +66,10 @@ class DocumentDraftAssistantWorkflow(
         }
         if (selectedSourceDocumentIds.size > DocumentDraft.MAX_SOURCE_DOCUMENTS ||
             selectedSourceDocumentIds.any { it.isBlank() || it.length > 256 } ||
-            sourceExcerpts.any { it.sourceId !in selectedSourceDocumentIds }
+            sourceExcerpts.any {
+                it.sourceId !in selectedSourceDocumentIds ||
+                    it.sourceEndUtf16 - it.sourceStartUtf16 != it.text.length
+            }
         ) {
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.INVALID_SOURCE_SCOPE
@@ -99,8 +103,14 @@ class DocumentDraftAssistantWorkflow(
             }
         }
 
+        val templatePrompt = buildTemplatePrompt(template)
+        if (templatePrompt.toByteArray(Charsets.UTF_8).size > MAX_TEMPLATE_PROMPT_UTF8_BYTES) {
+            return DocumentDraftGenerationResult.Failure(
+                DocumentDraftGenerationFailure.TEMPLATE_SCHEMA_TOO_LARGE
+            )
+        }
         val userContent = buildList<LlmContentPart> {
-            add(LlmContentPart.PlainText(buildTemplatePrompt(template)))
+            add(LlmContentPart.PlainText(templatePrompt))
             addAll(sourceExcerpts)
         }
         val request = try {
@@ -234,6 +244,7 @@ class DocumentDraftAssistantWorkflow(
         const val MAX_SOURCE_EXCERPTS = 63
         const val MAX_SOURCE_EXCERPT_UTF8_BYTES = 2_048
         const val MAX_TOTAL_SOURCE_EXCERPT_UTF8_BYTES = 4_096
+        const val MAX_TEMPLATE_PROMPT_UTF8_BYTES = 4_096
         const val MAX_OUTPUT_TOKENS = 2_048
         private const val SYSTEM_INSTRUCTION = """
 Jesteś lokalnym asystentem przygotowującym wyłącznie propozycje wartości pól dokumentu.
