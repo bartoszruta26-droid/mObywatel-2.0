@@ -47,14 +47,26 @@ class ModelManifestTrustStoreTest {
     private fun keyPair(): KeyPair =
         KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
 
-    private fun bundle(version: Long, keys: JSONArray): ByteArray =
-        JSONObject().put("schemaVersion", ModelManifestTrustStore.SCHEMA_VERSION)
+    private fun bundle(
+        version: Long,
+        keys: JSONArray,
+        schemaVersion: Int = ModelManifestTrustStore.SCHEMA_VERSION
+    ): ByteArray =
+        JSONObject().put("schemaVersion", schemaVersion)
             .put("version", version).put("keys", keys).toString().toByteArray(Charsets.UTF_8)
 
-    private fun entry(id: String, pair: KeyPair, status: String = "ACTIVE") =
-        JSONObject().put("keyId", id)
+    private fun entry(
+        id: String,
+        pair: KeyPair,
+        status: String = "ACTIVE",
+        usages: List<String>? = null
+    ): JSONObject {
+        val result = JSONObject().put("keyId", id)
             .put("publicKeyX509", Base64.getEncoder().encodeToString(pair.public.encoded))
             .put("status", status)
+        if (usages != null) result.put("usages", JSONArray(usages))
+        return result
+    }
 
     private fun sign(bytes: ByteArray, root: KeyPair): String {
         val signer = Signature.getInstance("SHA256withRSA")
@@ -451,6 +463,212 @@ class ModelManifestTrustStoreTest {
         assertEquals(12L, store.installSignedBundle(bytes, signature))
         assertEquals(12L, store.currentVersion())
         assertEquals(modelKey.public, store.trustedKey("recovered"))
+    }
+
+
+    @Test
+    fun legacySchemaV1KeysAreManifestOnly() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "legacy-manifest-only.json"), root.public)
+        val bytes = bundle(1, JSONArray().put(entry("legacy-key", modelKey)))
+        store.installSignedBundle(bytes, sign(bytes, root))
+
+        val manifestKey = store.trustedKeyForUsage("legacy-key", ModelSigningKeyUsage.MANIFEST)
+        assertNotNull(manifestKey)
+        assertEquals(setOf(ModelSigningKeyUsage.MANIFEST), manifestKey!!.usages)
+        assertNull(store.trustedKeyForUsage("legacy-key", ModelSigningKeyUsage.CHECKPOINT))
+        assertNull(store.trustedKeyForUsage("legacy-key", ModelSigningKeyUsage.TRANSITION))
+        assertNull(store.trustedKeyForUsage("legacy-key", ModelSigningKeyUsage.REVOCATION))
+    }
+
+    @Test
+    fun schemaV2ReturnsOnlyExplicitlyGrantedUsages() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "explicit-usages.json"), root.public)
+        val bytes = bundle(
+            1,
+            JSONArray().put(
+                entry(
+                    "lifecycle-key",
+                    modelKey,
+                    usages = listOf("checkpoint", "manifest", "revocation", "transition")
+                )
+            ),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+        store.installSignedBundle(bytes, sign(bytes, root))
+
+        val trusted = store.trustedKeyForUsage("lifecycle-key", ModelSigningKeyUsage.TRANSITION)
+        assertNotNull(trusted)
+        assertEquals(
+            setOf(
+                ModelSigningKeyUsage.CHECKPOINT,
+                ModelSigningKeyUsage.MANIFEST,
+                ModelSigningKeyUsage.REVOCATION,
+                ModelSigningKeyUsage.TRANSITION
+            ),
+            trusted!!.usages
+        )
+        assertEquals(modelKey.public, trusted.publicKey)
+        assertEquals(modelKey.public, store.trustedKey("lifecycle-key"))
+    }
+
+    @Test
+    fun rejectsMissingUsageArrayInSchemaV2() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "missing-usages.json"), root.public)
+        val bytes = bundle(
+            1,
+            JSONArray().put(entry("missing-usages", modelKey)),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(bytes, sign(bytes, root))
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun rejectsUnknownDuplicateAndUnsortedUsageValues() {
+        val invalidLists = listOf(
+            listOf("manifest", "unknown"),
+            listOf("manifest", "manifest"),
+            listOf("transition", "manifest"),
+            emptyList()
+        )
+        invalidLists.forEachIndexed { index, usages ->
+            val root = keyPair()
+            val modelKey = keyPair()
+            val store = trustStore(File(temporaryFolder.root, "invalid-usages-$index.json"), root.public)
+            val bytes = bundle(
+                1,
+                JSONArray().put(entry("invalid-$index", modelKey, usages = usages)),
+                ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+            )
+            assertThrows(ModelManifestException::class.java) {
+                store.installSignedBundle(bytes, sign(bytes, root))
+            }
+            assertEquals(0L, store.currentVersion())
+        }
+    }
+
+    @Test
+    fun schemaV1RejectsUnversionedUsageExtension() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "unversioned-usages.json"), root.public)
+        val bytes = bundle(
+            1,
+            JSONArray().put(entry("unversioned", modelKey, usages = listOf("manifest")))
+        )
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(bytes, sign(bytes, root))
+        }
+        assertEquals(0L, store.currentVersion())
+    }
+
+    @Test
+    fun legacyKeyCannotGainLifecycleUsageDuringSchemaUpgrade() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "no-privilege-expansion.json"), root.public)
+        val legacy = bundle(1, JSONArray().put(entry("legacy-key", modelKey)))
+        store.installSignedBundle(legacy, sign(legacy, root))
+
+        val elevated = bundle(
+            2,
+            JSONArray().put(
+                entry("legacy-key", modelKey, usages = listOf("manifest", "transition"))
+            ),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(elevated, sign(elevated, root))
+        }
+        assertEquals(1L, store.currentVersion())
+        assertNull(store.trustedKeyForUsage("legacy-key", ModelSigningKeyUsage.TRANSITION))
+    }
+
+    @Test
+    fun schemaUpgradeCanAddNewLifecycleKeyWithoutElevatingLegacyIdentity() {
+        val root = keyPair()
+        val legacyKey = keyPair()
+        val lifecycleKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "new-lifecycle-identity.json"), root.public)
+        val legacy = bundle(1, JSONArray().put(entry("legacy-key", legacyKey)))
+        store.installSignedBundle(legacy, sign(legacy, root))
+
+        val upgraded = bundle(
+            2,
+            JSONArray()
+                .put(entry("legacy-key", legacyKey, usages = listOf("manifest")))
+                .put(
+                    entry(
+                        "new-lifecycle-key",
+                        lifecycleKey,
+                        usages = listOf("revocation", "transition")
+                    )
+                ),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+        store.installSignedBundle(upgraded, sign(upgraded, root))
+
+        assertNotNull(store.trustedKeyForUsage("legacy-key", ModelSigningKeyUsage.MANIFEST))
+        assertNull(store.trustedKeyForUsage("legacy-key", ModelSigningKeyUsage.TRANSITION))
+        assertNull(store.trustedKeyForUsage("new-lifecycle-key", ModelSigningKeyUsage.MANIFEST))
+        assertNotNull(store.trustedKeyForUsage("new-lifecycle-key", ModelSigningKeyUsage.TRANSITION))
+        assertNotNull(store.trustedKeyForUsage("new-lifecycle-key", ModelSigningKeyUsage.REVOCATION))
+    }
+
+    @Test
+    fun revokedKeyCannotBeReturnedForAnyUsage() {
+        val root = keyPair()
+        val revokedKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "revoked-usages.json"), root.public)
+        val bytes = bundle(
+            1,
+            JSONArray().put(
+                entry(
+                    "revoked-lifecycle-key",
+                    revokedKey,
+                    status = "REVOKED",
+                    usages = listOf("revocation", "transition")
+                )
+            ),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+        store.installSignedBundle(bytes, sign(bytes, root))
+
+        assertNull(store.trustedKeyForUsage("revoked-lifecycle-key", ModelSigningKeyUsage.TRANSITION))
+        assertNull(store.trustedKeyForUsage("revoked-lifecycle-key", ModelSigningKeyUsage.REVOCATION))
+    }
+
+    @Test
+    fun verifyManifestRequiresManifestUsageInSchemaV2() {
+        val root = keyPair()
+        val lifecycleKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "manifest-usage-required.json"), root.public)
+        val bytes = bundle(
+            1,
+            JSONArray().put(
+                entry("transition-only", lifecycleKey, usages = listOf("transition"))
+            ),
+            ModelManifestTrustStore.SCHEMA_VERSION_WITH_USAGE
+        )
+        store.installSignedBundle(bytes, sign(bytes, root))
+
+        assertThrows(ModelManifestException::class.java) {
+            store.verifyManifest(
+                manifestBytes(),
+                sign(manifestBytes(), lifecycleKey),
+                "transition-only"
+            )
+        }
     }
 
 }
