@@ -303,7 +303,12 @@ internal fun VatQrInventoryScreen(onBack: () -> Unit) {
         androidx.activity.result.contract.ActivityResultContracts.TakePicture()
     ) { saved ->
         val file = pendingPhoto
-        photoReference = if (saved && file?.exists() == true) file.absolutePath else ""
+        photoReference = if (saved && file?.exists() == true) {
+            val evidenceDirectory = File(context.noBackupFilesDir, "vat-qr-evidence").apply { mkdirs() }
+            val retained = File(evidenceDirectory, file.name)
+            file.copyTo(retained, overwrite = true)
+            retained.absolutePath
+        } else ""
         status = if (photoReference.isNotBlank()) "Dołączono zdjęcie do następnego potwierdzenia." else "Zdjęcie nie zostało zapisane."
     }
 
