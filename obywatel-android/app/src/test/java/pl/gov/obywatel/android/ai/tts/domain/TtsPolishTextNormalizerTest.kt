@@ -56,6 +56,11 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun keepsTextualNumericRangesAndClinicalDoseUnitsUnchanged() {
+        val source = "od 5 do 10 mg, od 5 mg do 10 mg, od 0,5 do 1,5 ml, między 8 a 16, między 2 a 4 godziny, między 5 mg a 10 mg"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
     @Test fun keepsDatesWithNamedMonthsAndYearSuffixesNumeric() {
         val source = "1 maja 2026, 22 grudnia 2026 roku, 5 stycznia, 2026 roku, 2026 r."
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
