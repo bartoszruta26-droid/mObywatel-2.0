@@ -15,6 +15,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import java.util.UUID
 import javax.crypto.Cipher
@@ -71,8 +73,11 @@ internal object VatQrInventory {
     private const val FILE_NAME = "vat_qr_inventory.enc"
     private const val KEY_ALIAS = "obywatel_vat_qr_aes"
 
-    fun load(context: Context): List<VatQrItem> = runCatching { decode(decrypt(File(context.noBackupFilesDir, FILE_NAME).readBytes())) }
-        .getOrElse { emptyList() }
+    fun load(context: Context): List<VatQrItem> {
+        val file = File(context.noBackupFilesDir, FILE_NAME)
+        if (!file.exists()) return emptyList()
+        return decode(decrypt(file.readBytes()))
+    }
 
     fun save(context: Context, items: List<VatQrItem>) {
         require(items.map { it.itemId }.distinct().size == items.size) { "Powtórzony identyfikator przedmiotu." }
@@ -80,7 +85,11 @@ internal object VatQrInventory {
         val target = File(context.noBackupFilesDir, FILE_NAME)
         val temporary = File(context.noBackupFilesDir, "$FILE_NAME.tmp")
         temporary.writeBytes(encrypt(encode(items)))
-        check(temporary.renameTo(target)) { "Nie udało się atomowo zapisać ewidencji QR." }
+        try {
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     fun add(context: Context, item: VatQrItem) {
