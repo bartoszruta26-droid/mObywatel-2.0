@@ -64,6 +64,8 @@ Dla wartości dokładnie 1 normalizator obsługuje jawny słownik form dopełnia
 - rodzaj nijaki: „1 badania” → „jednego badania”, „1 miejsca” → „jednego miejsca”, „1 dziecka” → „jednego dziecka”;
 - rodzaj męski osobowy: „1 pacjenta” → „jednego pacjenta”, „1 lekarza” → „jednego lekarza”, „1 terapeuty” → „jednego terapeuty”.
 
+Część powierzchniowych form jest homonimiczna między dopełniaczem a innym przypadkiem, np. „pacjenta” w bierniku rodzaju męskoosobowego albo „położnej” w celowniku. Reguła dopuszcza je tylko dlatego, że w tych użyciach wymagana jest ta sama forma liczebnika („jednego” lub „jednej”); nie próbuje rozstrzygać przypadku na podstawie całego zdania.
+
 Słowniki są zamknięte i oparte na całej rozpoznanej formie rzeczownika, a nie na samym zakończeniu. Reguła działa wyłącznie dla wartości 1. Nie rozszerza automatycznie form dla wartości 2–9999 ani nie próbuje wywnioskować przypadku z całego zdania. Znane formy celownika, narzędnika i miejscownika, formy niejednoznaczne oraz rzeczowniki spoza listy pozostają zapisane cyframi. Istniejące reguły mianownika/biernika, dopełniacza liczby mnogiej, dat, godzin i jednostek pozostają odrębne.
 
 Wypowiedziane „jednej” lub „jednego” mapuje się wyłącznie do źródłowej cyfry „1” w indeksach UTF-16. Każda nowa forma wymaga osobnego testu regresyjnego i przeglądu językowego; reguła nie stanowi pełnego analizatora morfosyntaktycznego ani walidacji klinicznej.
