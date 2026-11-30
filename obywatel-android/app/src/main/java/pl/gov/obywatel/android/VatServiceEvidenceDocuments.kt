@@ -5,6 +5,25 @@ package pl.gov.obywatel.android
 /** Additional open-catalog evidence records for humanitarian export and final-recipient delivery. */
 internal val vatServiceAdditionalEvidenceDocumentTypes = listOf(
     OfficialDocType(
+        "vat_export_missionary_baggage_declaration",
+        "Oświadczenie osoby przewożącej towary w bagażu",
+        listOf(
+            "Osoba przewożąca: imię i nazwisko, dokument/kontakt / Person carrying goods: name and contact",
+            "Podmiot, na rzecz którego odbywa się przewóz / Principal on whose behalf the goods are carried",
+            "Rola osoby: przewoźnik/powiernik, bez przeniesienia prawa do rozporządzania — jeżeli zgodne z ustaleniami / Role: carrier/custodian, without transfer of disposal rights where accurate",
+            "Numer faktury lub zamówienia oraz identyfikator przesyłki / Invoice or order number and consignment ID",
+            "Lista przedmiotów: opis, ilość i kody QR / Item list: description, quantity and QR codes",
+            "Miejsce i data rozpoczęcia przewozu / Dispatch place and date",
+            "Trasa i planowane przejścia graniczne — jeśli znane / Route and planned border crossings if known",
+            "Miejsce docelowe i odbiorca końcowy / Destination and final recipient",
+            "MRN, CN/HS i masa — wyłącznie jeżeli występują lub są wymagane / MRN, CN/HS and weight only if available or required",
+            "Dokumenty celne, bilety lub inne źródła potwierdzające podróż — jeżeli dostępne / Customs documents, tickets or other journey evidence if available",
+            "Data i miejsce wydania odbiorcy oraz podpis odbiorcy / Date and place of handover and recipient signature",
+            "Oświadczenie o zgodności listy z rzeczywistym bagażem, data i podpis / Declaration that list matches baggage, date and signature"
+        ),
+        "Prywatne oświadczenie osoby przewożącej. Nie zastępuje wymaganej deklaracji celnej ani dokumentu potwierdzającego wyprowadzenie. Osoba przewożąca powinna opisać fakty zgodnie ze swoją wiedzą i wskazać podmiot, na którego rzecz działa."
+    ),
+    OfficialDocType(
         "vat_export_witness_statement",
         "Zeznanie / oświadczenie świadka zdarzenia eksportowego",
         listOf(
