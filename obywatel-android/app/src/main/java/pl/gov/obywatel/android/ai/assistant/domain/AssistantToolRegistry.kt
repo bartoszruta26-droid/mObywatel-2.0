@@ -36,7 +36,12 @@ sealed interface AssistantToolArgumentValidation {
     data class Valid(
         /** IDs extracted by the tool-specific schema validator from its typed arguments. */
         val referencedDocumentIds: Set<String> = emptySet()
-    ) : AssistantToolArgumentValidation
+    ) : AssistantToolArgumentValidation {
+        init {
+            require(referencedDocumentIds.size <= AssistantToolSessionPolicy.MAX_SELECTED_DOCUMENTS)
+            require(referencedDocumentIds.all { it.isNotBlank() && it.length <= 256 })
+        }
+    }
 
     data class Invalid(val reason: AssistantToolArgumentError) : AssistantToolArgumentValidation
 }
@@ -49,8 +54,15 @@ enum class AssistantToolArgumentError {
 }
 
 sealed interface AssistantToolResult {
-    data class Success(val output: String) : AssistantToolResult
+    data class Success(val output: String) : AssistantToolResult {
+        init { require(output.length <= MAX_OUTPUT_LENGTH) }
+    }
+
     data class Failure(val code: AssistantToolFailureCode) : AssistantToolResult
+
+    companion object {
+        const val MAX_OUTPUT_LENGTH = 65_536
+    }
 }
 
 enum class AssistantToolFailureCode { EXECUTION_FAILED, RESOURCE_UNAVAILABLE, PERMISSION_REVOKED }
@@ -101,11 +113,15 @@ data class AssistantToolConfirmationPrompt(
     val effectSummary: String
 ) {
     init {
-        require(sessionId.isNotBlank() && sessionId.length <= 128)
-        require(callId.isNotBlank() && callId.length <= 128)
-        require(toolId.isNotBlank() && toolId.length <= 128)
+        require(IDENTIFIER_PATTERN.matches(sessionId))
+        require(IDENTIFIER_PATTERN.matches(callId))
+        require(IDENTIFIER_PATTERN.matches(toolId))
         require(effectSummary.isNotBlank() && effectSummary.length <= 512)
         require(risk.requiresConfirmation)
+    }
+
+    private companion object {
+        val IDENTIFIER_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     }
 }
 
@@ -181,7 +197,13 @@ class AssistantToolRegistry(
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.PERMISSION_REQUIRED)
         }
 
-        val validation = tool.validateArguments(proposal.argumentsJson)
+        val validation = try {
+            tool.validateArguments(proposal.argumentsJson)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return AssistantToolDispatchResult.Rejected(AssistantToolRejection.INVALID_ARGUMENTS)
+        }
         if (validation !is AssistantToolArgumentValidation.Valid) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.INVALID_ARGUMENTS)
         }
@@ -195,12 +217,17 @@ class AssistantToolRegistry(
         }
 
         if (descriptor.risk.requiresConfirmation) {
-            val summary = tool.confirmationSummary(proposal.argumentsJson)
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() && it.length <= MAX_CONFIRMATION_SUMMARY_LENGTH }
-                ?: return AssistantToolDispatchResult.Rejected(
-                    AssistantToolRejection.CONFIRMATION_SUMMARY_REQUIRED
-                )
+            val summary = try {
+                tool.confirmationSummary(proposal.argumentsJson)
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() && it.length <= MAX_CONFIRMATION_SUMMARY_LENGTH }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } ?: return AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.CONFIRMATION_SUMMARY_REQUIRED
+            )
             val approved = try {
                 confirmationGateway.confirm(
                     AssistantToolConfirmationPrompt(
