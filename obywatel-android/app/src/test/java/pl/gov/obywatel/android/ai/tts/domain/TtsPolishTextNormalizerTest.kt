@@ -149,7 +149,7 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun mapsMasculinePersonalCompoundCardinalBackToItsExactSourceDigits() {
-        val source = "Liczba pacjentów: 102"
+        val source = "Liczba pacjentów: 102 ratowników"
         val result = TtsPolishTextNormalizer.normalize(source)
         val spokenStart = result.text.indexOf("stu dwóch")
         val mapped = result.sourceRangeForOutput(spokenStart, spokenStart + "stu dwóch".length)
