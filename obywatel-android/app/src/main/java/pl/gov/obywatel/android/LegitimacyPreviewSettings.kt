@@ -521,6 +521,7 @@ internal data class LegitimacyPreviewSettings(
     val bumpMapAssetId: String = "",
     val bumpMapConfigured: Boolean = false,
     val bumpMapStrength: Float = 1.0f,
+    val bumpMapBitDepth: Int = 8,
     val opticalMapsConfigured: Boolean = false,
     val photoBumpMapAssetId: String = "",
     val crestBumpMapAssetId: String = "",
@@ -717,6 +718,7 @@ internal fun mergeSharedLegitimacyAppearance(
         bumpMapAssetId = if (document.bumpMapConfigured) document.bumpMapAssetId else shared.bumpMapAssetId,
         bumpMapConfigured = document.bumpMapConfigured || shared.bumpMapConfigured,
         bumpMapStrength = if (document.bumpMapConfigured) document.bumpMapStrength else shared.bumpMapStrength,
+        bumpMapBitDepth = shared.bumpMapBitDepth,
         photoBumpMapAssetId = if (document.opticalMapsConfigured) document.photoBumpMapAssetId else shared.photoBumpMapAssetId,
         crestBumpMapAssetId = if (document.opticalMapsConfigured) document.crestBumpMapAssetId else shared.crestBumpMapAssetId,
         logoBumpMapAssetId = if (document.opticalMapsConfigured) document.logoBumpMapAssetId else shared.logoBumpMapAssetId,
@@ -767,6 +769,7 @@ internal object LegitimacyPreviewSettingsStore {
             bumpMapAssetId = p.getString("${key}_bump_map_asset", "").orEmpty(),
             bumpMapConfigured = p.getBoolean("${key}_bump_map_configured", false),
             bumpMapStrength = p.getFloat("${key}_bump_map_strength", 1.0f).coerceIn(0f, 2.5f),
+            bumpMapBitDepth = p.getInt("${key}_bump_map_bit_depth", 8).let { if (it in setOf(4, 6, 8)) it else 8 },
             opticalMapsConfigured = p.getBoolean("${key}_optical_maps_configured", false),
             photoBumpMapAssetId = p.getString("${key}_photo_bump_asset", "").orEmpty(),
             crestBumpMapAssetId = p.getString("${key}_crest_bump_asset", "").orEmpty(),
@@ -867,6 +870,7 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_bump_map_asset", value.bumpMapAssetId)
                 .putBoolean("${key}_bump_map_configured", value.bumpMapConfigured)
                 .putFloat("${key}_bump_map_strength", value.bumpMapStrength)
+                .putInt("${key}_bump_map_bit_depth", value.bumpMapBitDepth)
                 .putBoolean("${key}_optical_maps_configured", value.opticalMapsConfigured)
                 .putString("${key}_photo_bump_asset", value.photoBumpMapAssetId)
                 .putString("${key}_crest_bump_asset", value.crestBumpMapAssetId)
@@ -1335,6 +1339,14 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             Text("Wielowarstwowy model optyczny", fontWeight = FontWeight.SemiBold)
             Text("Każda powierzchnia ma własną mapę wysokości, mapę normalnych wyliczaną z grafiki i siłę połysku. Efekty są dekoracyjne i nie stanowią zabezpieczeń urzędowych.", style = MaterialTheme.typography.bodySmall)
+            Text("Precyzja mapy reliefu", fontWeight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(8 to "8-bit / 256 poziomów", 6 to "6-bit / 64 poziomy", 4 to "4-bit / 16 poziomów").forEach { (bits, label) ->
+                    FilterChip(selected = settings.bumpMapBitDepth == bits,
+                        onClick = { update(settings.copy(bumpMapBitDepth = bits, bumpMapConfigured = true)) },
+                        label = { Text(label) })
+                }
+            }
             Text("Profil optyczny", fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("matte" to "Matowy", "balanced" to "Zrównoważony", "glossy" to "Błyszczący", "holographic" to "Iryzujący").forEach { (id, label) ->
@@ -2134,6 +2146,7 @@ internal fun UnifiedCredentialCard(
                             pitch = sensorPitch,
                             roll = sensorRoll,
                             profile = settings.opticalProfileId,
+                                                bitDepth = settings.bumpMapBitDepth,
                             columns = opticalGrid.first,
                             rows = opticalGrid.second,
                             modifier = Modifier.fillMaxSize()
@@ -2879,6 +2892,7 @@ uniform float2 tilt;
 uniform float time;
 uniform float strength;
 uniform float profile;
+uniform float bitDepth;
 
 float heightAt(float2 p) {
     half4 c = source.eval(p);
@@ -2887,6 +2901,8 @@ float heightAt(float2 p) {
     // Najpierw odzyskujemy luminancję koloru, aby mapa SVG odpowiadała ścieżce CPU.
     float3 straightRgb = float3(c.r, c.g, c.b) / max(alpha, 0.001);
     float luminance = dot(straightRgb, float3(0.2126, 0.7152, 0.0722));
+    float levels = exp2(clamp(bitDepth, 4.0, 8.0)) - 1.0;
+    luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
     return alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78);
 }
 
@@ -2941,6 +2957,7 @@ private fun CredentialBumpMapLayer(
     pitch: Float,
     roll: Float,
     profile: String = "balanced",
+    bitDepth: Int = 8,
     columns: Int = 48,
     rows: Int = 72,
     raylight: Boolean = true,
@@ -2957,7 +2974,7 @@ private fun CredentialBumpMapLayer(
     if (gpuShader != null) {
         CredentialGpuOpticalLayer(
             bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll,
-            profile = profile, columns = columns, raylight = raylight, modifier = modifier
+            profile = profile, bitDepth = bitDepth, columns = columns, raylight = raylight, modifier = modifier
         )
         return
     }
@@ -2976,7 +2993,9 @@ private fun CredentialBumpMapLayer(
             val luminance = red * 0.2126f + green * 0.7152f + blue * 0.0722f
             val alpha = android.graphics.Color.alpha(pixel) / 255f
             // W SVG przezroczystość wyznacza obrys, a jasność wnętrza — wysokość reliefu.
-            return alpha * (0.22f + luminance * 0.78f)
+            val levels = (1 shl bitDepth.coerceIn(4, 8)) - 1
+            val quantized = kotlin.math.floor(luminance.coerceIn(0f, 1f) * levels + 0.5f) / levels
+            return alpha * (0.22f + quantized * 0.78f)
         }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
@@ -3149,6 +3168,7 @@ private fun CredentialGpuOpticalLayer(
     pitch: Float,
     roll: Float,
     profile: String,
+    bitDepth: Int,
     columns: Int,
     raylight: Boolean,
     modifier: Modifier
@@ -3226,6 +3246,7 @@ private fun CredentialGpuOpticalLayer(
         shader.setFloatUniform("tilt", pitch / 24f, roll / 24f)
         shader.setFloatUniform("time", phase)
         shader.setFloatUniform("strength", strength.coerceIn(0f, 2.5f))
+    shader.setFloatUniform("bitDepth", bitDepth.toFloat().coerceIn(4f, 8f))
         shader.setFloatUniform("profile", when (profile) {
             "matte" -> 0f
             "glossy" -> 2f
