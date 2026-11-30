@@ -128,7 +128,7 @@ internal object VatQrInventory {
     /** Opens the Android share sheet; the user chooses the mail application and recipients. */
     fun shareExport(context: Context, file: File, mimeType: String) {
         require(file.exists() && file.isFile)
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.ocrfiles", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
