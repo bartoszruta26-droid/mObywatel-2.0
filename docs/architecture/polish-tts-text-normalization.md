@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 bartoszruta26-droid
 // SPDX-License-Identifier: EUPL-1.2
 
-# Polski normalizator tekstu TTS — etap TTS-01C
+# Polski normalizator tekstu TTS — etap TTS-01D
 
 ## Cel
 
-Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek miar, rozwijanych wyłącznie wtedy, gdy bezpośrednio poprzedza je wartość liczbowa. Zachowane jest mapowanie UTF-16 tekstu wynikowego do dokładnego zakresu tekstu źródłowego.
+Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek miar oraz odczyt wybranych liczb całkowitych w zwykłym tekście. Zachowane jest mapowanie UTF-16 tekstu wynikowego do dokładnego zakresu tekstu źródłowego.
 
 ## Zasady
 
@@ -15,10 +15,10 @@ Etap rozszerza deterministyczny normalizator o ograniczoną listę jednostek mia
 - Dla liczb całkowitych stosowane są jawne reguły polskiej odmiany: 1, końcówki 2–4 z wyłączeniem 12–14 oraz pozostałe liczebniki.
 - Wartości dziesiętne otrzymują formę dopełniacza liczby pojedynczej.
 - Nieznane jednostki, samodzielne symbole, daty, adresy, nazwy leków i zapis chemiczny pozostają bez zmian.
-- Token jednostki nie jest rozwijany, jeżeli bezpośrednio po skrócie występuje litera, cyfra lub podkreślenie; zapobiega to częściowemu dopasowaniu identyfikatorów alfanumerycznych.
+- Token jednostki nie jest rozwijany, jeżeli bezpośrednio po skrócie występuje litera, cyfra lub podkreślenie; zapobiega to częściowemu dopasowaniu identyfikatorów alfanumerycznych.\n- Samodzielne liczby całkowite od 0 do 9999 mogą być odczytywane słownie w podstawowej formie liczebnika głównego rodzaju męskiego. Liczba poprzedzająca rozpoznaną jednostkę miary pozostaje cyframi.
 - Rozwinięcie nie oznacza walidacji klinicznej ani interpretacji dawki.
 
-## Obsługiwane jednostki
+## Odczyt liczb całkowitych\n\nPrzykłady: 0 → zero, 7 → siedem, 19 → dziewiętnaście, 42 → czterdzieści dwa, 101 → sto jeden, 2000 → dwa tysiące, 9999 → dziewięć tysięcy dziewięćset dziewięćdziesiąt dziewięć. Rozwinięcie liczby mapuje się do dokładnego zakresu cyfr źródłowych.\n\nReguła jest celowo ograniczona do podstawowej formy liczebnika głównego rodzaju męskiego. Nie uwzględnia jeszcze rodzaju gramatycznego rzeczownika, przypadków, liczebników porządkowych ani odmiany liczebnika w zdaniu.\n\n## Obsługiwane jednostki
 
 | Zapis | Odczyt podstawowy |
 |---|---|
@@ -41,8 +41,8 @@ Rozwinięcie jednostki mapuje się do zakresu tokenu jednostki; liczba i odstęp
 
 ## Testy
 
-Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4 (np. 21, 22, 24, 101, 102 i 121), wartości dziesiętne, jednostki kliniczne i długości, nieznane jednostki, brak kontekstu liczbowego, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
+Testy JVM obejmują liczebniki 1, 2–4, 5+, wyjątki 12–14, liczby złożone kończące się na 1–4 (np. 21, 22, 24, 101, 102 i 121), odczyt liczb całkowitych 0–9999, zachowanie dat, wartości dziesiętnych, proporcji i godzin, ochronę liczb przy jednostkach, jednostki kliniczne i długości, nieznane jednostki, mapowanie źródłowe oraz regresję reguł skrótów i UTF-16.
 
 ## Ograniczenia
 
-Nie rozwijamy jeszcze liczb na słowa, dat, godzin, adresów, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
+Nie rozwijamy jeszcze dat, godzin, adresów, ułamków, zakresów dawek ani złożonych jednostek typu mg/kg/dobę. Liczby poza zakresem 0–9999 pozostają cyframi. Daty, godziny, zapisy dziesiętne i proporcje pozostają bez zmian. Odczyt liczby w rodzaju żeńskim lub nijakim, w przypadkach zależnych oraz w liczebnikach porządkowych wymaga odrębnej, kontekstowej reguły. Zapis mg/dl jest częściowo rozwijany wyłącznie przez regułę mg, a pozostały sufiks pozostaje dosłowny. Przed zastosowaniem w dokumentacji klinicznej wymagane są dodatkowe testy językowe i przegląd ekspercki. Nie dodano runtime syntezy, wag głosu ani odtwarzania audio.
