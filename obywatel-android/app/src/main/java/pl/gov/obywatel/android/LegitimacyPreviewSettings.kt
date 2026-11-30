@@ -680,7 +680,7 @@ internal fun mergeSharedLegitimacyAppearance(
     shared: LegitimacyPreviewSettings
 ): LegitimacyPreviewSettings {
     // Wspólny układ i geometria są nadrzędne dla każdej legitymacji.
-    // Indywidualne ustawienia zachowują przypisane zasoby i ewentualny kolor tekstu.
+    // Wspólne zasoby graficzne i geometria zastępują odpowiednie wartości dokumentu.
     return document.copy(
         showReverse = shared.showReverse,
         orientation = shared.orientation,
@@ -2979,7 +2979,7 @@ private fun CredentialBumpMapLayer(
         return
     }
     // Zgodnościowy wariant Compose pozostaje dostępny dla Androida 8–12 i shaderów niedostępnych.
-    val opticalMaps = remember(bitmap, strength, columns, rows) {
+    val opticalMaps = remember(bitmap, strength, columns, rows, bitDepth) {
         val heights = FloatArray(columns * rows)
         val normals = FloatArray(columns * rows * 2)
         val gloss = FloatArray(columns * rows)
