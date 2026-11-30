@@ -48,9 +48,15 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
+      - name: Configure bounded Gradle memory for emulator builds
+        working-directory: obywatel-android
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' gradle.properties
+          printf '\norg.gradle.workers.max=1\norg.gradle.parallel=false\n' >> gradle.properties
+
       - name: Run Android unit tests
         working-directory: obywatel-android
-        run: gradle --no-daemon :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+        run: gradle --no-daemon --max-workers=1 :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
 
       - name: Enable KVM access for Android emulator
         run: |
@@ -73,7 +79,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            cd obywatel-android && timeout --signal=TERM --kill-after=30s 30m gradle --no-daemon :app:connectedDebugAndroidTest :pades-android:connectedDebugAndroidTest || { echo "Android instrumentation failed or timed out; collecting emulator diagnostics."; adb devices -l || true; adb logcat -d -v threadtime | tail -n 500 || true; exit 1; }
+            cd obywatel-android && timeout --signal=TERM --kill-after=30s 30m gradle --no-daemon --max-workers=1 --stacktrace :app:connectedDebugAndroidTest :pades-android:connectedDebugAndroidTest || { echo "Android instrumentation failed or timed out; collecting emulator diagnostics."; adb devices -l || true; adb logcat -d -v threadtime | tail -n 500 || true; exit 1; }
 
       - name: Archive Android instrumentation reports
         if: always()
@@ -111,7 +117,7 @@ jobs:
 
       - name: Assemble Android debug APK
         working-directory: obywatel-android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon --max-workers=1 :app:assembleDebug
 
       - name: Archive debug APK
         uses: actions/upload-artifact@v4

@@ -3,6 +3,7 @@
 
 package pl.gov.obywatel.android
 
+import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
 import pl.gov.obywatel.android.network.tor.TorClientSettingsScreen
 import pl.gov.obywatel.android.network.tor.StudiaOnlineBulkDownloadScreen
 
@@ -1168,6 +1169,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var showSettingsMenu by remember { mutableStateOf(false) }
     var showTorClientSettings by remember { mutableStateOf(false) }
     var showStudiaOnlineBulkDownload by remember { mutableStateOf(false) }
+    var showAiModelCatalog by remember { mutableStateOf(false) }
     var showDocumentEditorCatalog by remember { mutableStateOf(false) }
     var showApplicationAppearanceSettings by remember { mutableStateOf(false) }
     var showTranslationLanguageSettings by remember { mutableStateOf(false) }
@@ -1264,6 +1266,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showTranslationLanguageSettings -> { showTranslationLanguageSettings = false; showSettingsMenu = true }
             showTorClientSettings -> { showTorClientSettings = false; showSettingsMenu = true }
             showStudiaOnlineBulkDownload -> { showStudiaOnlineBulkDownload = false; selectedTab = 4 }
+            showAiModelCatalog -> { showAiModelCatalog = false; selectedTab = 4 }
             showApplicationAppearanceSettings -> { showApplicationAppearanceSettings = false; showSettingsMenu = true }
             showIdentityDesigner -> { showIdentityDesigner = false; showSettingsMenu = true }
             showPublicServicesBrowser -> { showPublicServicesBrowser = false }
@@ -1291,7 +1294,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     BackHandler(
-        enabled = credentialAppearanceTarget != null || showCredentialAppearanceEditor || showApplicationAppearanceSettings || showTranslationLanguageSettings || showTorClientSettings || showStudiaOnlineBulkDownload || showIdentityDesigner || showPublicServicesBrowser || showImportedDocuments || showReceipts || activeDonationLedgerId != null || showPaymentLedger || showBankAccounts || showDocumentsEditor || showSettingsMenu || showDocumentEditorCatalog || showDocumentVisibilitySettings || showDocumentBrandAssets || documentBrandTarget != null || showRegistryEditor || settingsDocumentEditor != null || selectedDocumentId != null ||
+        enabled = credentialAppearanceTarget != null || showCredentialAppearanceEditor || showApplicationAppearanceSettings || showTranslationLanguageSettings || showTorClientSettings || showStudiaOnlineBulkDownload || showAiModelCatalog || showIdentityDesigner || showPublicServicesBrowser || showImportedDocuments || showReceipts || activeDonationLedgerId != null || showPaymentLedger || showBankAccounts || showDocumentsEditor || showSettingsMenu || showDocumentEditorCatalog || showDocumentVisibilitySettings || showDocumentBrandAssets || documentBrandTarget != null || showRegistryEditor || settingsDocumentEditor != null || selectedDocumentId != null ||
             showDemoDocuments || showDisabilitySettings || showCertificates ||
             activeService != null || selectedTab != 0,
         onBack = ::handleSystemBack
@@ -1386,6 +1389,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     })
                     showTranslationLanguageSettings -> MedicalTranslationLanguagesSettingsScreen(onBack = { showTranslationLanguageSettings = false; showSettingsMenu = true })
                     showTorClientSettings -> TorClientSettingsScreen(onBack = { showTorClientSettings = false; showSettingsMenu = true })
+                    showAiModelCatalog -> AiModelCatalogScreen(onBack = { showAiModelCatalog = false; selectedTab = 4 })
                     showStudiaOnlineBulkDownload -> StudiaOnlineBulkDownloadScreen(
                         onBack = { showStudiaOnlineBulkDownload = false; selectedTab = 4 }
                     )
@@ -1806,6 +1810,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     selectedTab == 4 -> MoreMenuScreen(
                         onOpenSettings = { showSettingsMenu = true },
                         onOpenStudiaOnlineArchive = { showStudiaOnlineBulkDownload = true },
+                        onOpenAiModelCatalog = { showAiModelCatalog = true },
                         onOpenHelp = { activeService = "Pomoc i informacje" },
                         onOpenHistory = { activeService = "Historia działań" },
                         onOpenLegalInformation = { activeService = "Informacje prawne" }
@@ -2006,6 +2011,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     showImportedDocuments = false
                     showBankAccounts = false
                     showPublicServicesBrowser = false
+                    showAiModelCatalog = false
                 }
             )
         }
@@ -2202,7 +2208,8 @@ private fun MoreMenuScreen(
     onOpenHelp: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenLegalInformation: () -> Unit,
-    onOpenStudiaOnlineArchive: () -> Unit
+    onOpenStudiaOnlineArchive: () -> Unit,
+    onOpenAiModelCatalog: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -2213,6 +2220,7 @@ private fun MoreMenuScreen(
         Text("Informacje, bezpieczeństwo i ustawienia", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Historia działań", "Lista czynności w aplikacji", Icons.Filled.CalendarMonth, onOpenHistory)
         ProfileActionCard("Powiadomienia", "Ustawienia powiadomień", Icons.Filled.NotificationsNone, onOpenHelp)
+        ProfileActionCard("Katalog modeli AI", "Przeglądaj modele lokalne i zarządzaj ich instalacją", Icons.Filled.Security, onOpenAiModelCatalog)
         ProfileActionCard(
             "Archiwum materiałów – pobierz moje pliki",
             "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
@@ -2364,18 +2372,31 @@ private fun DocumentVisibilitySettingsScreen(
         Text("Ustawienie obejmuje wszystkie dokumenty. Ikona indywidualna wybrana niżej ma pierwszeństwo.", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall)
         Box {
-            OutlinedButton(onClick = { defaultIconMenu = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { defaultIconMenu = true },
+                modifier = Modifier.fillMaxWidth().testTag("document-default-icon-selector")
+            ) {
                 Text(if (defaultDocumentIcon == "automatic") "Automatycznie — ikona przypisana do dokumentu"
                     else documentIconChoices.firstOrNull { it.first == defaultDocumentIcon }?.second ?: "Wybierz ikonę")
             }
             DropdownMenu(expanded = defaultIconMenu, onDismissRequest = { defaultIconMenu = false }) {
-                DropdownMenuItem(text = { Text("Automatycznie — ikona przypisana do dokumentu") }, onClick = {
-                    onDefaultDocumentIconChange("automatic"); defaultIconMenu = false
-                })
+                DropdownMenuItem(
+                    text = { Text("Automatycznie — ikona przypisana do dokumentu") },
+                    onClick = {
+                        onDefaultDocumentIconChange("automatic")
+                        defaultIconMenu = false
+                    },
+                    modifier = Modifier.testTag("document-default-icon-option-automatic")
+                )
                 documentIconChoices.forEach { (resource, label) ->
-                    DropdownMenuItem(text = { Text(label) }, onClick = {
-                        onDefaultDocumentIconChange(resource); defaultIconMenu = false
-                    })
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            onDefaultDocumentIconChange(resource)
+                            defaultIconMenu = false
+                        },
+                        modifier = Modifier.testTag("document-default-icon-option-$resource")
+                    )
                 }
             }
         }
@@ -2468,7 +2489,8 @@ private fun DocumentVisibilitySettingsScreen(
                                             onClick = {
                                                 onDocumentIconOverridesChange(documentIconOverrides - id)
                                                 expandedDocumentIcon = null
-                                            }
+                                            },
+                                            modifier = Modifier.testTag("document-icon-option-$id-automatic")
                                         )
                                         documentIconChoices.forEach { (resource, label) ->
                                             DropdownMenuItem(
@@ -2476,7 +2498,8 @@ private fun DocumentVisibilitySettingsScreen(
                                                 onClick = {
                                                     onDocumentIconOverridesChange(documentIconOverrides + (id to resource))
                                                     expandedDocumentIcon = null
-                                                }
+                                                },
+                                                modifier = Modifier.testTag("document-icon-option-$id-$resource")
                                             )
                                         }
                                     }
