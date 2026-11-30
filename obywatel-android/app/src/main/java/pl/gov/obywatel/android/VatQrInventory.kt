@@ -19,6 +19,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import java.util.UUID
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -47,7 +48,11 @@ internal data class VatQrConfirmation(
     val destination: String,
     val confirmedAtEpochMillis: Long,
     val evidenceReference: String = "",
-    val statement: String = ""
+    val statement: String = "",
+    val evidenceSha256: String = "",
+    val evidenceFileSizeBytes: Long = 0L,
+    val evidenceLastModifiedEpochMillis: Long = 0L,
+    val evidenceMimeType: String = ""
 )
 
 internal data class VatQrItem(
@@ -140,7 +145,14 @@ internal object VatQrInventory {
         val index = all.indexOfFirst { it.itemId == itemId && it.qrToken == token }
         require(index >= 0) { "Kod QR nie występuje w lokalnej ewidencji." }
         val item = all[index]
-        val event = VatQrConfirmation(actorId, actorName, role, destination, System.currentTimeMillis(), evidenceReference, statement)
+        val evidenceFile = evidenceReference.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.isFile }
+        val event = VatQrConfirmation(
+            actorId, actorName, role, destination, System.currentTimeMillis(), evidenceReference, statement,
+            evidenceFile?.let { sha256(it) } ?: "",
+            evidenceFile?.length() ?: 0L,
+            evidenceFile?.lastModified() ?: 0L,
+            evidenceFile?.let { android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension.lowercase()) } ?: ""
+        )
         val updated = item.copy(confirmations = item.confirmations + event)
         all[index] = updated
         save(context, all)
@@ -251,6 +263,21 @@ internal object VatQrInventory {
         .put("actorId",c.actorId).put("actorName",c.actorName).put("actorRole",c.actorRole.name)
         .put("destination",c.destination).put("confirmedAtEpochMillis",c.confirmedAtEpochMillis)
         .put("evidenceReference",c.evidenceReference).put("statement",c.statement)
+        .put("evidenceSha256",c.evidenceSha256).put("evidenceFileSizeBytes",c.evidenceFileSizeBytes)
+        .put("evidenceLastModifiedEpochMillis",c.evidenceLastModifiedEpochMillis).put("evidenceMimeType",c.evidenceMimeType)
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     private fun encode(items: List<VatQrItem>) = JSONArray().also { array ->
         items.forEach { item ->
@@ -278,7 +305,8 @@ internal object VatQrInventory {
             (0 until events.length()).map { j ->
                 val e=events.getJSONObject(j)
                 VatQrConfirmation(e.getString("actorId"),e.getString("actorName"),VatQrActorRole.valueOf(e.getString("actorRole")),
-                    e.getString("destination"),e.getLong("confirmedAtEpochMillis"),e.optString("evidenceReference"),e.optString("statement"))
+                    e.getString("destination"),e.getLong("confirmedAtEpochMillis"),e.optString("evidenceReference"),e.optString("statement"),
+                    e.optString("evidenceSha256"),e.optLong("evidenceFileSizeBytes"),e.optLong("evidenceLastModifiedEpochMillis"),e.optString("evidenceMimeType"))
             },
             mrn=o.optString("mrn"), massNetKg=o.optString("massNetKg"), massGrossKg=o.optString("massGrossKg"),
             cnHsCode=o.optString("cnHsCode"), dispatchPlace=o.optString("dispatchPlace"),
