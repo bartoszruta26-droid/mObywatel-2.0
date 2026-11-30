@@ -61,6 +61,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // Pełne oryginały są źródłem zasobów APK; miniatury pozostają w assets/graphic-thumbnails.
+    sourceSets.getByName("main").res.srcDir("../../graphic-originals/full-webp")
+
     // DSS/PDFBox dependencies contain duplicate informational Maven metadata.
     // DEPENDENCIES is not runtime code; exclude it from the APK merge.
     packaging {
