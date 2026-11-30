@@ -266,23 +266,25 @@ class AssistantToolRegistryTest {
     }
 
     @Test
-    fun cancellationIsNotConvertedIntoOrdinaryToolFailure() = runBlocking {
-        val tool = object : AssistantTool {
-            override val descriptor = descriptor(
-                risk = AssistantToolRisk.READ_PUBLIC,
-                permission = null,
-                requiresSelectedDocument = false
-            )
-            override fun validateArguments(argumentsJson: String) =
-                AssistantToolArgumentValidation.Valid()
-            override suspend fun execute(argumentsJson: String): AssistantToolResult {
-                throw kotlinx.coroutines.CancellationException("cancelled")
+    fun cancellationIsNotConvertedIntoOrdinaryToolFailure() {
+        runBlocking {
+            val tool = object : AssistantTool {
+                override val descriptor = descriptor(
+                    risk = AssistantToolRisk.READ_PUBLIC,
+                    permission = null,
+                    requiresSelectedDocument = false
+                )
+                override fun validateArguments(argumentsJson: String) =
+                    AssistantToolArgumentValidation.Valid()
+                override suspend fun execute(argumentsJson: String): AssistantToolResult {
+                    throw kotlinx.coroutines.CancellationException("cancelled")
+                }
             }
-        }
-        val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
+            val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
 
-        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
-            runBlocking { registry.dispatch(proposal("document.read"), policy()) }
+            assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+                runBlocking { registry.dispatch(proposal("document.read"), policy()) }
+            }
         }
     }
 }
