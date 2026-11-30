@@ -103,6 +103,24 @@ class DocumentCatalogTest {
     }
 
     @Test
+    fun humanitarianExportEvidenceFormsAreVisibleOnDashboardByDefault() {
+        val expectedIds = setOf(
+            "export_customs_import_evidence_holy_see",
+            "export_customs_import_evidence_vatican_city",
+            "export_customs_import_evidence_aria",
+            "export_delivery_declaration_holy_see",
+            "export_delivery_declaration_vatican_city",
+            "export_delivery_declaration_aria"
+        )
+        assertTrue("Wszystkie sześć formularzy musi być w katalogu dokumentów.",
+            expectedIds.all { id -> documentDisplayOptions.any { it.first == id } })
+        expectedIds.forEach { id ->
+            assertEquals("Formularz $id powinien być widoczny na pulpicie.",
+                "dashboard", defaultDocumentPlacements[id])
+        }
+    }
+
+    @Test
     fun internationalMedicalCertificateIsVisibleOnDashboardByDefault() {
         assertEquals("dashboard", defaultDocumentPlacements[INTERNATIONAL_MEDICAL_CERTIFICATE_ID])
     }
