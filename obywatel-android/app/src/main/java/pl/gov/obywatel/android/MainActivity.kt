@@ -2372,18 +2372,31 @@ private fun DocumentVisibilitySettingsScreen(
         Text("Ustawienie obejmuje wszystkie dokumenty. Ikona indywidualna wybrana niżej ma pierwszeństwo.", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall)
         Box {
-            OutlinedButton(onClick = { defaultIconMenu = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { defaultIconMenu = true },
+                modifier = Modifier.fillMaxWidth().testTag("document-default-icon-selector")
+            ) {
                 Text(if (defaultDocumentIcon == "automatic") "Automatycznie — ikona przypisana do dokumentu"
                     else documentIconChoices.firstOrNull { it.first == defaultDocumentIcon }?.second ?: "Wybierz ikonę")
             }
             DropdownMenu(expanded = defaultIconMenu, onDismissRequest = { defaultIconMenu = false }) {
-                DropdownMenuItem(text = { Text("Automatycznie — ikona przypisana do dokumentu") }, onClick = {
-                    onDefaultDocumentIconChange("automatic"); defaultIconMenu = false
-                })
+                DropdownMenuItem(
+                    text = { Text("Automatycznie — ikona przypisana do dokumentu") },
+                    onClick = {
+                        onDefaultDocumentIconChange("automatic")
+                        defaultIconMenu = false
+                    },
+                    modifier = Modifier.testTag("document-default-icon-option-automatic")
+                )
                 documentIconChoices.forEach { (resource, label) ->
-                    DropdownMenuItem(text = { Text(label) }, onClick = {
-                        onDefaultDocumentIconChange(resource); defaultIconMenu = false
-                    })
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            onDefaultDocumentIconChange(resource)
+                            defaultIconMenu = false
+                        },
+                        modifier = Modifier.testTag("document-default-icon-option-$resource")
+                    )
                 }
             }
         }
