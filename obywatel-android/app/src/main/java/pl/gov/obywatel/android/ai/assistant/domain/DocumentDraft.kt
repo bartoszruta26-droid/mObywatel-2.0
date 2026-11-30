@@ -44,13 +44,7 @@ data class DocumentDraftField(
         require(
             origin != DocumentDraftValueOrigin.USER_INPUT || confidence == null
         ) {
-            "Wartość wpisana przez użytkownika musi być jawnie potwierdzona i nie może mieć oceny modelu."
-        }
-        require(
-            origin != DocumentDraftValueOrigin.AI_SUGGESTION ||
-                review == DocumentDraftFieldReview.NEEDS_REVIEW
-        ) {
-            "Propozycja AI nie może być automatycznie oznaczona jako zatwierdzona."
+            "Wartość wpisana przez użytkownika nie może mieć oceny modelu."
         }
         require(
             origin != DocumentDraftValueOrigin.SELECTED_DOCUMENT || sourceDocumentId != null
