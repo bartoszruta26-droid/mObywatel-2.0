@@ -227,7 +227,7 @@ internal object VatQrInventory {
     fun exportJson(items: List<VatQrItem>): String = encode(items).toString(2)
 
     fun exportCsv(items: List<VatQrItem>): String = buildString {
-        appendLine(listOf("item_id","consignment_id","invoice_number_or_order","description","quantity","serial_or_batch","declared_destination","final_recipient","mrn","mass_net_kg","mass_gross_kg","cn_hs_code","dispatch_place","dispatch_date","exit_date","delivery_date","evidence_issuer","issuer_authority","source_document_reference","source_document_sha256","source_document_size_bytes","source_document_mime_type","source_document_added_at","evidence_issuer","issuer_authority","source_verification_status","evidence_classification","qr_token","confirmation_count").joinToString(","))
+        appendLine(listOf("item_id","consignment_id","invoice_number_or_order","description","quantity","serial_or_batch","declared_destination","final_recipient","mrn","mass_net_kg","mass_gross_kg","cn_hs_code","dispatch_place","dispatch_date","exit_date","delivery_date","evidence_issuer","issuer_authority","source_document_reference","source_document_sha256","source_document_size_bytes","source_document_mime_type","source_document_added_at","source_verification_status","evidence_classification","qr_token","confirmation_count").joinToString(","))
         items.forEach { item ->
             val cells = listOf(item.itemId,item.consignmentId,item.invoiceNumber,item.description,item.quantity,item.serialOrBatch,
                 item.declaredDestination,item.finalRecipient,item.mrn,item.massNetKg,item.massGrossKg,item.cnHsCode,item.dispatchPlace,
