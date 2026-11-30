@@ -93,5 +93,9 @@ class InternationalRepresentationDocumentCatalogTest {
         assertTrue(nationsCard.getJSONObject("defaults").getString("f12").contains("nie jest legitymacją"))
         assertTrue(nationsDeclaration.getJSONObject("defaults").getString("f0").contains("prywatny"))
         assertTrue(credentials.getJSONObject("defaults").getString("f8").contains("Niepotwierdzone"))
+        val pandemic = documents.getJSONObject("who_pandemic_agreement_status").getJSONObject("defaults")
+        assertTrue(pandemic.getString("f3").contains("PABS"))
+        assertTrue(pandemic.getString("f3").contains("nie należy oznaczać"))
+        assertTrue(pandemic.getString("f10").contains("30 listopada 2026 r."))
     }
 }
