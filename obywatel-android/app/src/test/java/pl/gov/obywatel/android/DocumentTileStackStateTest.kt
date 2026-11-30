@@ -45,6 +45,17 @@ class DocumentTileStackStateTest {
     }
 
     @Test
+    fun previewMoveCalculatesTemporaryReorderWithoutMutatingSource() {
+        val original = listOf("identity", "passport", "training", "medical")
+        assertEquals(listOf("identity", "training", "passport", "medical"),
+            DocumentTileStackState.previewMove(original, "passport", 2))
+        assertEquals(listOf("passport", "identity", "training", "medical"),
+            DocumentTileStackState.previewMove(original, "identity", 1))
+        assertEquals(original, DocumentTileStackState.previewMove(original, "missing", 2))
+        assertEquals(listOf("identity", "passport", "training", "medical"), original)
+    }
+
+    @Test
     fun mergedStackCanBeSeparatedWithoutLosingMembers() {
         val original = mapOf("passport" to listOf("passport", "identity"))
         val merged = DocumentTileStackState.merge(original, "passport", "training")
