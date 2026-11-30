@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "locale": "pl-PL",
   "documents": {
     "common_rights_nonparliamentary_mandate_act": {
@@ -11449,6 +11449,615 @@
           "do weryfikacji"
         ]
       }
+    },
+    "un_charter_record": {
+      "defaults": {
+        "f0": "Karta źródłowa — nie jest odpisem urzędowym ani nowym aktem ONZ.",
+        "f1": "Karta Narodów Zjednoczonych (Charter of the United Nations)",
+        "f2": "26 czerwca 1945 r.",
+        "f3": "24 października 1945 r.",
+        "f4": "San Francisco, Stany Zjednoczone",
+        "f5": "United Nations Treaty Collection / oficjalny portal ONZ",
+        "f6": "Cele i zasady ONZ; członkostwo; organy główne; kompetencje i procedury ustanowione Kartą.",
+        "f8": "https://www.un.org/en/about-us/un-charter",
+        "f9": "Weryfikować aktualny tekst i status zmian w oficjalnym źródle."
+      },
+      "suggestions": {},
+      "title": "Karta źródłowa Karty Narodów Zjednoczonych",
+      "fields": [
+        "Status rekordu: karta źródłowa / projekt analizy",
+        "Pełny tytuł aktu",
+        "Data podpisania",
+        "Data wejścia w życie",
+        "Miejsce sporządzenia",
+        "Depozytariusz / źródło urzędowe",
+        "Zakres przedmiotowy i struktura organów",
+        "Wskazane artykuły i zagadnienia",
+        "Oficjalny adres źródłowy",
+        "Data ostatniej weryfikacji",
+        "Uwagi i historia zmian"
+      ]
+    },
+    "un_official_document_record": {
+      "defaults": {
+        "f0": "Rekord lokalny — numer nadawany przez aplikację.",
+        "f1": "Do uzupełnienia wyłącznie po odnalezieniu symbolu w oficjalnym repozytorium.",
+        "f4": "Dokument sesyjny / rezolucja / decyzja / raport / protokół / publikacja — wybierz zgodnie ze źródłem.",
+        "f7": "Oryginalny język i wersja wskazane w repozytorium.",
+        "f8": "Status do sprawdzenia w oficjalnym repozytorium.",
+        "f10": "https://docs.un.org/ oraz https://digitallibrary.un.org/",
+        "f11": "Zapisać datę pobrania, wersję pliku i sumę SHA-256."
+      },
+      "suggestions": {},
+      "title": "Rejestr oficjalnego dokumentu ONZ",
+      "fields": [
+        "Lokalny numer rekordu",
+        "Oficjalny symbol dokumentu ONZ",
+        "Tytuł dokumentu",
+        "Organ wydający / autor",
+        "Seria / typ dokumentu",
+        "Data publikacji / posiedzenia",
+        "Sesja i punkt porządku obrad",
+        "Język / wersja",
+        "Status dystrybucji",
+        "Oficjalny adres URL",
+        "Źródło: ODS / UN Digital Library / inne",
+        "Data weryfikacji i suma kontrolna",
+        "Uwagi"
+      ]
+    },
+    "un_general_assembly_resolution": {
+      "defaults": {
+        "f0": "Rekord lokalny.",
+        "f1": "Do uzupełnienia po weryfikacji symbolu, np. A/RES/…",
+        "f3": "Zgromadzenie Ogólne Narodów Zjednoczonych",
+        "f6": "Streszczenie należy sporządzić na podstawie pełnego tekstu rezolucji.",
+        "f7": "Do sprawdzenia w oficjalnym zapisie posiedzenia.",
+        "f9": "Ocenić treść, podstawę kompetencyjną, adresata i charakter postanowień; nie zakładać automatycznie mocy traktatowej.",
+        "f10": "https://docs.un.org/ oraz https://digitallibrary.un.org/"
+      },
+      "suggestions": {},
+      "title": "Karta rezolucji lub decyzji Zgromadzenia Ogólnego ONZ",
+      "fields": [
+        "Lokalny numer rekordu",
+        "Symbol rezolucji / decyzji",
+        "Tytuł",
+        "Organ: Zgromadzenie Ogólne",
+        "Sesja / data przyjęcia",
+        "Punkt porządku obrad",
+        "Treść i główne postanowienia",
+        "Wynik głosowania / tryb przyjęcia",
+        "Adresaci i podmioty wykonujące",
+        "Charakter i skutki prawne — analiza",
+        "Oficjalny adres źródłowy",
+        "Powiązane dokumenty",
+        "Data weryfikacji"
+      ]
+    },
+    "un_security_council_resolution": {
+      "defaults": {
+        "f0": "Rekord lokalny.",
+        "f1": "Do uzupełnienia po sprawdzeniu symbolu S/RES/…",
+        "f3": "Rada Bezpieczeństwa Narodów Zjednoczonych",
+        "f6": "Streszczenie na podstawie pełnego tekstu.",
+        "f8": "Rozdział i podstawa do ustalenia na podstawie tekstu rezolucji; nie wpisywać domyślnie.",
+        "f10": "https://docs.un.org/ oraz https://digitallibrary.un.org/"
+      },
+      "suggestions": {},
+      "title": "Karta rezolucji Rady Bezpieczeństwa ONZ",
+      "fields": [
+        "Lokalny numer rekordu",
+        "Symbol rezolucji",
+        "Tytuł / sytuacja objęta rezolucją",
+        "Organ: Rada Bezpieczeństwa",
+        "Data przyjęcia",
+        "Podstawa i kontekst posiedzenia",
+        "Treść postanowień",
+        "Adresaci / państwa / podmioty",
+        "Wskazanie postanowień podejmowanych na podstawie rozdziału VI lub VII Karty NZ",
+        "Status wykonania / raporty",
+        "Oficjalny adres źródłowy",
+        "Powiązane posiedzenia i dokumenty",
+        "Data weryfikacji"
+      ]
+    },
+    "un_treaty_status_record": {
+      "defaults": {
+        "f0": "Rekord lokalny — nie jest świadectwem statusu traktatowego.",
+        "f4": "Depozytariusz wskazany w tekście traktatu lub UN Treaty Collection.",
+        "f9": "Status dla każdego państwa ustalać odrębnie na podstawie depozytariusza; nie zakładać go z samego podpisania.",
+        "f10": "https://treaties.un.org/"
+      },
+      "suggestions": {},
+      "title": "Karta statusu traktatu w systemie ONZ",
+      "fields": [
+        "Lokalny numer rekordu",
+        "Pełny tytuł traktatu / konwencji",
+        "Numer rozdziału / pozycji w UN Treaty Collection",
+        "Data przyjęcia / otwarcia do podpisu",
+        "Depozytariusz",
+        "Podpis danego państwa",
+        "Ratyfikacja / zatwierdzenie / przystąpienie",
+        "Data wejścia w życie traktatu",
+        "Zastrzeżenia / deklaracje / sprzeciwy",
+        "Status obowiązywania wobec wskazanego państwa",
+        "Oficjalny adres źródłowy",
+        "Data ostatniej weryfikacji"
+      ]
+    },
+    "un_credentials_dossier": {
+      "defaults": {
+        "f1": "Do wpisania zgodnie z dokumentem wystawiającego.",
+        "f2": "Właściwy organ państwa wysyłającego — ustalić z dokumentu źródłowego.",
+        "f3": "Listy uwierzytelniające / akt nominacji / nota dyplomatyczna / pełnomocnictwo.",
+        "f6": "Właściwy organ ONZ lub sekretariat danej konferencji.",
+        "f8": "Niepotwierdzone — oczekuje na odpowiedź właściwego organu.",
+        "f11": "Status potwierdzony wyłącznie na podstawie odpowiedzi lub oficjalnego rejestru ONZ."
+      },
+      "suggestions": {},
+      "title": "Teczka pełnomocnictw i uwierzytelnienia przedstawiciela",
+      "fields": [
+        "Osoba / skład delegacji",
+        "Państwo lub podmiot wysyłający",
+        "Organ wystawiający listy uwierzytelniające",
+        "Rodzaj dokumentu: credentials / nominacja / nota / pełnomocnictwo",
+        "Numer i data dokumentu źródłowego",
+        "Podpis i funkcja osoby uprawnionej do wystawienia",
+        "Adresat i organ ONZ / konferencja",
+        "Data złożenia",
+        "Potwierdzenie przyjęcia / wynik badania pełnomocnictw",
+        "Zakres reprezentacji i sesja",
+        "Oficjalny dowód / adres źródłowy",
+        "Status weryfikacji",
+        "Uwagi"
+      ]
+    },
+    "un_human_rights_submission": {
+      "defaults": {
+        "f0": "Rejestr sprawy — numer lokalny aplikacji.",
+        "f1": "Do ustalenia po analizie właściwości i kryteriów procedury OHCHR.",
+        "f2": "Własne wystąpienie / wystąpienie organizacji na podstawie umocowania — wskazać właściwą opcję.",
+        "f4": "Przed przekazaniem danych osób trzecich sprawdzić zgodę, podstawę prawną, konieczność i ryzyko dla bezpieczeństwa.",
+        "f8": "Dołączyć wyłącznie materiały legalnie pozyskane i istotne dla sprawy.",
+        "f10": "Zweryfikować aktualne kryteria dopuszczalności i właściwy kanał zgłoszenia.",
+        "f14": "Ograniczyć dane do niezbędnego zakresu; rozważyć anonimizację i ryzyko odwetu."
+      },
+      "suggestions": {},
+      "title": "Wystąpienie / zgłoszenie do mechanizmu praw człowieka ONZ",
+      "fields": [
+        "Lokalny numer sprawy",
+        "Właściwy mechanizm / organ / procedura",
+        "Autor i charakter wystąpienia",
+        "Osoba lub podmiot, którego sprawa dotyczy",
+        "Zgoda i podstawa przekazania danych",
+        "Opis faktów i chronologia",
+        "Państwo / obszar / organy, których dotyczy sprawa",
+        "Wskazane prawa i instrumenty międzynarodowe",
+        "Źródła i dokumenty potwierdzające",
+        "Wnioski / postulowane działania",
+        "Tryb i wymogi dopuszczalności",
+        "Adres wysyłki / oficjalny formularz",
+        "Data nadania i potwierdzenie odbioru",
+        "Numer referencyjny nadany przez ONZ",
+        "Ochrona danych, poufność i ryzyko odwetu"
+      ]
+    },
+    "un_international_memorandum": {
+      "defaults": {
+        "f0": "Dokument autorski — wersja robocza 1.0.",
+        "f2": "Występowanie we własnym imieniu, chyba że dołączono odrębny dokument umocowania.",
+        "f3": "Do ustalenia zgodnie z właściwością organu i procedurą.",
+        "f5": "Krótko przedstawić problem, ustalenia i postulowane działania.",
+        "f7": "Podawać pełne tytuły, symbole, daty, wersje i oficjalne adresy źródeł.",
+        "f8": "Zweryfikować, czy adresat ma mandat do rozpatrzenia wniosku.",
+        "f11": "Dokument autorski; nie jest dokumentem wydanym ani zatwierdzonym przez ONZ.",
+        "f13": "Numer referencyjny wypełnić dopiero po nadaniu przez adresata."
+      },
+      "suggestions": {},
+      "title": "Memorandum do organu systemu Narodów Zjednoczonych",
+      "fields": [
+        "Numer lokalny i wersja",
+        "Autor / podmiot nadawcy",
+        "Charakter reprezentacji i źródło umocowania",
+        "Adresat / organ ONZ",
+        "Tytuł i przedmiot memorandum",
+        "Streszczenie wykonawcze",
+        "Stan faktyczny i chronologia",
+        "Podstawa prawna i dokumenty źródłowe",
+        "Analiza kompetencji adresata i dopuszczalności",
+        "Wnioski i konkretne postulaty",
+        "Wykaz załączników",
+        "Oświadczenie o pochodzeniu i statusie dokumentu",
+        "Data, podpis i kanał wysyłki",
+        "Dowód nadania / odbioru / numer referencyjny"
+      ]
+    },
+    "un_human_rights_report": {
+      "defaults": {
+        "f0": "Raport autorski — wersja robocza 1.0.",
+        "f3": "Przedstawić pytanie badawcze i zakres tematyczny.",
+        "f4": "Opisać dobór źródeł, sposób weryfikacji, ograniczenia i możliwe błędy.",
+        "f8": "Wskazać instrumenty i przepisy mające zastosowanie do analizowanego państwa.",
+        "f11": "Chronić tożsamość źródeł i świadków; dane wrażliwe ograniczyć do niezbędnego minimum.",
+        "f13": "Korekta raportu wymaga zachowania historii wersji."
+      },
+      "suggestions": {},
+      "title": "Raport obywatelski o sytuacji praw człowieka",
+      "fields": [
+        "Numer lokalny / wersja",
+        "Autorzy i kwalifikacje",
+        "Obszar geograficzny i okres raportowania",
+        "Cel i zakres raportu",
+        "Metodologia i ograniczenia",
+        "Źródła pierwotne i wtórne",
+        "Opis ustaleń i zdarzeń",
+        "Dane ilościowe / jakościowe i sposób weryfikacji",
+        "Właściwe normy międzynarodowe",
+        "Stanowiska organów / odpowiedzi zainteresowanych",
+        "Wnioski i zalecenia",
+        "Ochrona źródeł, świadków i danych osobowych",
+        "Konflikty interesów i finansowanie",
+        "Data publikacji i historia korekt"
+      ]
+    },
+    "who_constitution_record": {
+      "defaults": {
+        "f0": "Karta źródłowa — nie jest odpisem ani dokumentem poświadczającym WHO.",
+        "f1": "Konstytucja Światowej Organizacji Zdrowia",
+        "f2": "22 lipca 1946 r.",
+        "f3": "7 kwietnia 1948 r.",
+        "f4": "Traktat ustanawiający WHO jako wyspecjalizowaną organizację systemu NZ.",
+        "f5": "Osiągnięcie przez wszystkie narody możliwie najwyższego poziomu zdrowia.",
+        "f6": "Światowe Zgromadzenie Zdrowia, Rada Wykonawcza, Sekretariat i Dyrektor Generalny.",
+        "f8": "https://www.who.int/about/governance/constitution/",
+        "f9": "Sprawdzać aktualne wydanie Basic Documents i poprawki."
+      },
+      "suggestions": {},
+      "title": "Karta źródłowa Konstytucji Światowej Organizacji Zdrowia",
+      "fields": [
+        "Status rekordu",
+        "Pełny tytuł dokumentu",
+        "Data przyjęcia",
+        "Data wejścia w życie",
+        "Organizacja i charakter prawny",
+        "Cele i funkcje WHO",
+        "Organy zarządzające",
+        "Artykuły istotne dla analizowanej sprawy",
+        "Oficjalny adres źródłowy",
+        "Wersja / poprawki / data weryfikacji",
+        "Uwagi"
+      ]
+    },
+    "who_ihr_status_record": {
+      "defaults": {
+        "f0": "Rekord lokalny — nie jest certyfikatem WHO.",
+        "f1": "International Health Regulations (2005), as amended in 2014, 2022 and 2024.",
+        "f2": "WHA58.3 (2005).",
+        "f3": "Poprawki WHA67.13 (2014), WHA75.12 (2022), WHA77.17 (2024).",
+        "f4": "Tekst skonsolidowany aktualny od 19 września 2025 r.; sprawdzić wyjątki i status państwa.",
+        "f6": "Nie zakładać jednakowego stosowania poprawek wobec wszystkich państw.",
+        "f7": "Sprawdzić załącznik WHO z komunikatami, odrzuceniami i zastrzeżeniami danego państwa.",
+        "f9": "https://www.who.int/health-topics/international-health-regulations/ oraz https://apps.who.int/gb/bd/",
+        "f10": "Weryfikować datę i aktualizacje załącznika dla konkretnego państwa."
+      },
+      "suggestions": {},
+      "title": "Karta statusu Międzynarodowych Przepisów Zdrowotnych (2005)",
+      "fields": [
+        "Lokalny numer rekordu",
+        "Tytuł i wersja tekstu IHR",
+        "Rezolucja przyjmująca",
+        "Poprawki i daty przyjęcia",
+        "Data wejścia w życie wskazanej wersji",
+        "Państwo / podmiot, którego status jest analizowany",
+        "Status poprawek wobec tego państwa",
+        "Zastrzeżenia / odrzucenia / komunikaty",
+        "Obowiązujące postanowienia dla wskazanego państwa",
+        "Oficjalny tekst i załącznik ze statusem państw",
+        "Data ostatniej weryfikacji",
+        "Uwagi prawne"
+      ]
+    },
+    "who_fctc_status_record": {
+      "defaults": {
+        "f0": "Rekord lokalny — nie jest poświadczeniem depozytariusza.",
+        "f1": "WHO Framework Convention on Tobacco Control (WHO FCTC).",
+        "f3": "Depozytariusz i status państwa do sprawdzenia w oficjalnym rejestrze traktatów.",
+        "f7": "Analizować tekst konwencji, protokoły i decyzje Konferencji Stron.",
+        "f8": "https://fctc.who.int/ i https://treaties.un.org/"
+      },
+      "suggestions": {},
+      "title": "Karta statusu Ramowej konwencji WHO o ograniczeniu użycia tytoniu",
+      "fields": [
+        "Numer lokalny",
+        "Pełny tytuł konwencji",
+        "Data przyjęcia i wejścia w życie",
+        "Depozytariusz",
+        "Państwo, którego status dotyczy",
+        "Podpis / ratyfikacja / przystąpienie",
+        "Zastrzeżenia / deklaracje",
+        "Obowiązki i zakres stosowania",
+        "Oficjalny adres źródłowy",
+        "Data weryfikacji"
+      ]
+    },
+    "who_pandemic_agreement_status": {
+      "defaults": {
+        "f0": "Rekord lokalny — status wymaga każdorazowej aktualizacji.",
+        "f1": "WHO Pandemic Agreement — nazwa robocza rekordu; potwierdzić oficjalny tytuł i wersję.",
+        "f3": "Nieustalony — sprawdzić aktualny status w WHO i UN Treaty Collection.",
+        "f4": "Wprowadzić wyłącznie tekst przyjęty i opublikowany przez WHO.",
+        "f5": "Status załącznika PABS / instrumentów wykonawczych do aktualizacji po oficjalnej publikacji.",
+        "f6": "Status państwa wymaga weryfikacji w rejestrze depozytariusza.",
+        "f9": "https://www.who.int/ i https://treaties.un.org/",
+        "f10": "Weryfikować przed każdym użyciem; nie utożsamiać przyjęcia tekstu z wejściem w życie."
+      },
+      "suggestions": {},
+      "title": "Karta statusu Porozumienia WHO w sprawie pandemii",
+      "fields": [
+        "Numer lokalny / wersja",
+        "Pełny tytuł instrumentu",
+        "Organ przyjmujący i data przyjęcia",
+        "Status proceduralny: projekt / przyjęty / otwarty do podpisu / obowiązujący",
+        "Tekst przyjęty i dokument źródłowy",
+        "Status załączników / instrumentów wykonawczych",
+        "Podpis / ratyfikacja / przystąpienie danego państwa",
+        "Warunki wejścia w życie",
+        "Zakres obowiązków po wejściu w życie",
+        "Oficjalny adres źródłowy",
+        "Data weryfikacji"
+      ]
+    },
+    "who_classification_record": {
+      "defaults": {
+        "f0": "Rekord lokalny.",
+        "f1": "ICD — klasyfikacja chorób; ICF — klasyfikacja funkcjonowania, niepełnosprawności i zdrowia; ICHI — klasyfikacja interwencji zdrowotnych.",
+        "f3": "Standardy klasyfikacyjne WHO; zakres i wersję dobrać do celu klinicznego, statystycznego lub administracyjnego.",
+        "f4": "WHO Family of International Classifications (WHO-FIC).",
+        "f7": "Sprawdzić warunki licencyjne i zasady tłumaczenia przed redystrybucją.",
+        "f9": "https://www.who.int/standards/classifications/",
+        "f10": "Weryfikować aktualne wydania i coroczne aktualizacje."
+      },
+      "suggestions": {},
+      "title": "Karta klasyfikacji WHO: ICD / ICF / ICHI",
+      "fields": [
+        "Numer lokalny",
+        "Rodzina klasyfikacji: ICD / ICF / ICHI",
+        "Pełna nazwa i wersja",
+        "Cel i zakres zastosowania",
+        "Właściwy organ / źródło WHO",
+        "Data wydania / aktualizacji",
+        "Zakres kodowania i terminologia",
+        "Licencja / warunki użycia / tłumaczenie",
+        "Powiązane narzędzia i dokumentacja",
+        "Oficjalny adres źródłowy",
+        "Data weryfikacji"
+      ]
+    },
+    "who_guideline_record": {
+      "defaults": {
+        "f0": "Rekord lokalny — nie jest certyfikatem ani wytyczną wystawioną przez aplikację.",
+        "f2": "World Health Organization — potwierdzić jednostkę wydającą w źródle.",
+        "f4": "Populację i zakres stosowania przepisać z oryginalnej wytycznej.",
+        "f6": "Przepisać dokładnie rodzaj rekomendacji i siłę zalecenia z dokumentu źródłowego.",
+        "f7": "Ująć GRADE lub inną metodologię wskazaną przez WHO; nie dopowiadać brakujących ocen.",
+        "f8": "Ocenić lokalne przeciwwskazania, zasoby, kontekst i obowiązujące prawo.",
+        "f10": "https://www.who.int/publications"
+      },
+      "suggestions": {},
+      "title": "Karta wytycznej lub rekomendacji WHO",
+      "fields": [
+        "Numer lokalny",
+        "Pełny tytuł wytycznej",
+        "Organ / departament WHO",
+        "Data publikacji i wersja",
+        "Dziedzina i populacja docelowa",
+        "Pytanie kliniczne / zdrowia publicznego",
+        "Rodzaj rekomendacji i siła zalecenia",
+        "Metodyka i jakość dowodów",
+        "Warunki stosowania i ograniczenia",
+        "Data przeglądu / aktualizacji",
+        "Oficjalny adres źródłowy",
+        "Uwagi dotyczące prawa krajowego"
+      ]
+    },
+    "who_public_health_report": {
+      "defaults": {
+        "f0": "Raport autorski — wersja robocza 1.0.",
+        "f3": "Opis potrzeb zdrowotnych i możliwych działań opartych na danych.",
+        "f6": "Źródła, kryteria doboru, metody analizy i ograniczenia — do udokumentowania.",
+        "f8": "Stosować aktualne wersje dokumentów WHO i wskazać ich status prawny.",
+        "f9": "Oddzielić dane obserwowane, interpretację i postulaty.",
+        "f11": "Dane zdrowotne są szczególnej kategorii; ograniczyć zakres, zapewnić podstawę prawną i wymagane zabezpieczenia.",
+        "f13": "Podpisy autorów po sprawdzeniu treści."
+      },
+      "suggestions": {},
+      "title": "Raport zdrowia publicznego i współpracy z WHO",
+      "fields": [
+        "Numer lokalny / wersja",
+        "Autorzy i kwalifikacje",
+        "Organizacja / inicjatywa",
+        "Adresat i cel raportu",
+        "Obszar geograficzny i populacja",
+        "Okres analizy",
+        "Metodologia i źródła danych",
+        "Wyniki i wskaźniki",
+        "Odniesienia do dokumentów WHO / ONZ",
+        "Analiza i ograniczenia",
+        "Rekomendacje i adresaci",
+        "Ochrona danych / zgody / etyka",
+        "Finansowanie i konflikty interesów",
+        "Data, podpisy i historia zmian"
+      ]
+    },
+    "nations_service_card": {
+      "defaults": {
+        "f0": "Dokument własny projektu — wersja 1.0.",
+        "f2": "Poseł służący narodom Narodów Zjednoczonych — nazwa funkcji przyjęta w projekcie użytkownika.",
+        "f3": "Służba obywatelska, humanitarna, społeczna i rzecznicza na rzecz ludzi i narodów.",
+        "f4": "Powiązać z istniejącym aktem przyjęcia powołania i dokumentacją mandatu nieparlamentarnego.",
+        "f8": "Prawda, godność, pokój, sprawiedliwość, równość, jawność, bezstronność i rozliczalność.",
+        "f12": "Dokument własny projektu; nie jest legitymacją, akredytacją ani dokumentem wydanym przez ONZ lub WHO."
+      },
+      "suggestions": {},
+      "title": "Karta służby Posła Narodów",
+      "fields": [
+        "Status i wersja dokumentu",
+        "Imię i nazwisko osoby pełniącej służbę",
+        "Nazwa funkcji przyjęta w projekcie",
+        "Charakter służby i deklarowana misja",
+        "Źródło powołania / dokument mandatu",
+        "Podmiot lub wspólnota reprezentowana",
+        "Zakres terytorialny i przedmiotowy działań",
+        "Zakres reprezentacji i ograniczenia",
+        "Zasady służby i odpowiedzialności",
+        "Powiązany protokół ślubowania",
+        "Data rozpoczęcia / okres aktualności",
+        "Rejestr czynności i sprawozdań",
+        "Oznaczenie pochodzenia dokumentu"
+      ]
+    },
+    "nations_service_declaration": {
+      "defaults": {
+        "f0": "Dokument prywatny / obywatelski — wersja 1.0.",
+        "f3": "Dobrowolnie deklaruję gotowość służenia ludziom wszystkich narodów bez dyskryminacji, z poszanowaniem godności, pokoju, praw człowieka, prawdy i sprawiedliwości.",
+        "f4": "Prawa człowieka; zdrowie publiczne; pokój i dialog; pomoc humanitarna; edukacja i współpraca.",
+        "f5": "Równość, bezstronność i niedyskryminacja.",
+        "f6": "Jawność, rzetelność, wskazywanie źródeł i korygowanie błędów.",
+        "f7": "Występowanie we własnym imieniu, chyba że odrębny dokument umocowania stanowi inaczej.",
+        "f9": "Chronić dane i prawa osób trzecich; przekazywać tylko informacje niezbędne."
+      },
+      "suggestions": {},
+      "title": "Deklaracja służby wszystkim narodom",
+      "fields": [
+        "Numer lokalny / wersja",
+        "Imię i nazwisko osoby składającej deklarację",
+        "Data i miejsce",
+        "Treść deklaracji",
+        "Zakres służby: prawa człowieka / zdrowie / pokój / pomoc / edukacja",
+        "Zasady równości i niedyskryminacji",
+        "Zasady jawności, odpowiedzialności i korekty błędów",
+        "Forma reprezentacji: własna / organizacyjna / wspólnotowa / państwowa",
+        "Źródło umocowania, jeśli dotyczy",
+        "Ochrona danych i praw osób trzecich",
+        "Podpis i świadkowie — jeżeli dotyczy",
+        "Status dokumentu"
+      ]
+    },
+    "nations_appointment_act": {
+      "defaults": {
+        "f0": "Projekt aktu własnego — wersja 1.0; nie jest nominacją ONZ.",
+        "f2": "Osoba lub organ wskazany w rzeczywistym akcie powołującym; jeśli brak, wpisać „powołanie osobiste / deklarowane” i nie tworzyć fikcyjnego wystawcy.",
+        "f3": "Dołączyć akt, uchwałę, pełnomocnictwo lub wskazać osobiste oświadczenie.",
+        "f4": "Przyjmuję dobrowolnie służbę na rzecz wszystkich narodów, działając pokojowo, jawnie i z poszanowaniem praw człowieka.",
+        "f6": "Konsultacje, petycje, edukacja, rzecznictwo i działania humanitarne w granicach rzeczywistego umocowania.",
+        "f7": "Reprezentacja tylko w zakresie wykazanym w dokumencie źródłowym.",
+        "f9": "Jawność, rzetelność, sprawozdawczość i ochrona danych.",
+        "f10": "Dołączyć dokumenty źródłowe; nie wytwarzać wstecznych dat ani podpisów."
+      },
+      "suggestions": {},
+      "title": "Akt przyjęcia powołania do służby narodom",
+      "fields": [
+        "Status dokumentu i wersja",
+        "Imię i nazwisko osoby przyjmującej powołanie",
+        "Nazwa funkcji i podmiotu powołującego",
+        "Dokument / organ źródłowy powołania",
+        "Treść przyjętego powołania",
+        "Data i sposób przyjęcia",
+        "Zakres zadań i odpowiedzialności",
+        "Zakres reprezentacji i ograniczenia",
+        "Okres obowiązywania i warunki zakończenia",
+        "Zasady jawności i sprawozdawczości",
+        "Załączniki i dowody źródłowe",
+        "Podpisy i data"
+      ]
+    },
+    "nations_representative_dossier": {
+      "defaults": {
+        "f1": "Podmiot / mikronacja — status deklarowany przez założycieli; ocena prawna wymaga analizy faktów i źródeł.",
+        "f2": "Dołączyć akt ustanowienia i aktualny tekst ustrojowy.",
+        "f3": "Opisać wspólnotę i sposób ustalenia członkostwa bez ujawniania zbędnych danych osobowych.",
+        "f4": "Rozróżnić własność, najem, dzierżawę, użyczenie, porozumienie, roszczenie i faktyczne władanie; nie utożsamiać prawa korzystania z terytorium z przeniesieniem suwerenności.",
+        "f5": "Wskazać organy, podstawy ustanowienia, procedury i rzeczywiste wykonywanie zadań.",
+        "f8": "Rejestrować stanowiska, uznanie, brak uznania i spory bez traktowania samego braku uznania jako rozstrzygnięcia kwestii istnienia.",
+        "f9": "Dołączyć rzeczywisty akt nominacji lub wskazać, że osoba występuje we własnym imieniu.",
+        "f10": "Listy uwierzytelniające i pełnomocnictwa muszą pochodzić od podmiotu, który rzeczywiście ma kompetencję ich udzielenia.",
+        "f12": "Wpisywać wyłącznie formalne potwierdzenia pochodzące od adresata."
+      },
+      "suggestions": {},
+      "title": "Teczka przedstawiciela międzynarodowego i mikronacji",
+      "fields": [
+        "Nazwa reprezentowanego podmiotu",
+        "Charakter podmiotu i deklarowany status",
+        "Dokument ustanowienia / konstytucja / statut",
+        "Ludność / wspólnota i sposób określenia",
+        "Terytorium / obszar i źródło tytułu do dysponowania",
+        "Organy i sposób wykonywania władzy",
+        "Zakres niezależności administracyjnej",
+        "Stosunki i porozumienia z innymi podmiotami",
+        "Uznanie / brak uznania / spory i zastrzeżenia",
+        "Akt nominacji przedstawiciela",
+        "Pełnomocnictwo / listy uwierzytelniające",
+        "Zakres i okres reprezentacji",
+        "Oficjalne potwierdzenia / odpowiedzi adresatów",
+        "Historia zmian i dokumenty źródłowe"
+      ]
+    },
+    "nations_humanitarian_mission": {
+      "defaults": {
+        "f0": "Rejestr misji — numer lokalny.",
+        "f1": "Misja humanitarna / służba społeczna — nazwa do zatwierdzenia przez organizatora.",
+        "f2": "Organizator i osoby odpowiedzialne do wskazania na podstawie rzeczywistego aktu.",
+        "f5": "Pomoc dobrowolna, neutralna, bezstronna i oparta na ocenie potrzeb.",
+        "f8": "Stosować procedury ochrony osób małoletnich i dorosłych wymagających wsparcia.",
+        "f9": "Zapewnić świadomą zgodę, minimalizację danych i bezpieczeństwo odbiorców oraz personelu.",
+        "f12": "Rozliczać oddzielnie środki publiczne, prywatne darowizny i wkład własny."
+      },
+      "suggestions": {},
+      "title": "Karta misji humanitarnej Posła Narodów",
+      "fields": [
+        "Numer i nazwa misji",
+        "Organizator i podstawa ustanowienia",
+        "Kierownik / osoby odpowiedzialne",
+        "Obszar i okres działania",
+        "Społeczność i potrzeby odbiorców",
+        "Cel i zakres pomocy",
+        "Partnerzy i dokumenty współpracy",
+        "Zasoby, budżet i źródła finansowania",
+        "Ochrona dzieci i osób wymagających wsparcia",
+        "Bezpieczeństwo, zgody i ochrona danych",
+        "Plan działań i mierniki",
+        "Rejestr pomocy i wydatków",
+        "Raport końcowy i działania naprawcze"
+      ]
+    },
+    "nations_annual_service_report": {
+      "defaults": {
+        "f0": "Raport roczny — wzór.",
+        "f2": "Raport z działalności własnej lub organizacji w zakresie wykazanym w dokumentach źródłowych.",
+        "f3": "Prawa człowieka, zdrowie publiczne, pokój, pomoc humanitarna, edukacja i dialog między narodami — zgodnie z rzeczywiście prowadzonymi działaniami.",
+        "f5": "Używać danych zagregowanych; nie wpisywać fikcyjnych liczebności ani rezultatów.",
+        "f6": "Wyniki opierać na dowodach, wskaźnikach i dokumentacji spraw.",
+        "f8": "Wykazywać status pism: przygotowane / wysłane / doręczone / przyjęte / rozpatrzone.",
+        "f9": "Rozdzielić środki prywatne, darowizny i środki publiczne.",
+        "f12": "Plan działań wynika z rzeczywistych potrzeb i dostępnych zasobów."
+      },
+      "suggestions": {},
+      "title": "Roczny raport służby na rzecz narodów",
+      "fields": [
+        "Rok i numer raportu",
+        "Osoba / organizacja składająca raport",
+        "Podstawa i zakres raportowania",
+        "Obszary służby",
+        "Wykaz działań i wystąpień",
+        "Liczba i charakter odbiorców — dane zagregowane",
+        "Rezultaty i mierniki",
+        "Współpraca z instytucjami / partnerami",
+        "Korespondencja i odpowiedzi instytucji",
+        "Finanse i rozliczenie zasobów",
+        "Skargi, ryzyka i działania naprawcze",
+        "Wnioski i plan na kolejny okres",
+        "Data, podpis i załączniki"
+      ]
     }
   }
 }
