@@ -50,6 +50,13 @@ class SignedModelManifestCheckpointVerifierTest {
     )
 
     @Test
+    fun createsCryptographicallySizedUrlSafeRequestNonce() {
+        val generated = SignedModelManifestCheckpointVerifier.createRequestNonce()
+        assertEquals(43, generated.length)
+        assert(generated.matches(Regex("^[A-Za-z0-9_-]{43}$")))
+    }
+
+    @Test
     fun acceptsFreshRootSignedNonceBoundCheckpoint() {
         val pair = keyPair()
         val checkpoint = verify(payload(), pair)
