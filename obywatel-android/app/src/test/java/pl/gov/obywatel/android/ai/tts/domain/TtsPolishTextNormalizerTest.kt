@@ -87,6 +87,44 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun usesFeminineDualFormInCompoundCardinalsEndingInTwo() {
+        val source = "22 godziny, 32 minuty, 42 sekundy, 102 tabletki, 122 kapsułki, 202 dawki, 1002 krople, 9992 jednostki"
+        assertEquals(
+            "dwadzieścia dwie godziny, trzydzieści dwie minuty, czterdzieści dwie sekundy, sto dwie tabletki, sto dwadzieścia dwie kapsułki, dwieście dwie dawki, tysiąc dwie krople, dziewięć tysięcy dziewięćset dziewięćdziesiąt dwie jednostki",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun keepsNeuterCompoundCardinalsInTheirExistingDwaForm() {
+        val source = "22 badania, 102 miejsca, 122 urządzenia"
+        assertEquals(
+            "dwadzieścia dwa badania, sto dwa miejsca, sto dwadzieścia dwa urządzenia",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesDigitsForMismatchedCountNounCasesAndForms() {
+        val source = "21 godziny, 25 tabletki, 5 osoba, 22 osób, 22 godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, 22 badań, 22 badaniu"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun keepsCompoundDatesAndTimesAsNumericTokens() {
+        val source = "22.12.2026, 2026-12-22, 22:30, 08:22, 22/24"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsCompoundFeminineCardinalBackToItsExactSourceDigits() {
+        val source = "Dawka: 122 tabletki"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val spokenStart = result.text.indexOf("sto dwadzieścia dwie")
+        val mapped = result.sourceRangeForOutput(
+            spokenStart, spokenStart + "sto dwadzieścia dwie".length
+        )
+        assertEquals(source.indexOf("122"), mapped.first)
+        assertEquals(source.indexOf("122") + 3, mapped.last + 1)
+    }
+
+
     @Test fun keepsMasculineAndUnknownContextsOnTheExistingBoundedRule() {
         assertEquals(
             "jeden rok, 2 xyz",
