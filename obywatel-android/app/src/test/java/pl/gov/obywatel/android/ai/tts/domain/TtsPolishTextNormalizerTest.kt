@@ -79,6 +79,14 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun usesExplicitNeuterFormsForOneAndTwoBeforeKnownNeuterNouns() {
+        val source = "1 badanie, 2 badania, 1 miejsce, 2 miejsca, 1 urządzenie, 2 urządzenia"
+        assertEquals(
+            "jedno badanie, dwa badania, jedno miejsce, dwa miejsca, jedno urządzenie, dwa urządzenia",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
     @Test fun keepsMasculineAndUnknownContextsOnTheExistingBoundedRule() {
         assertEquals(
             "jeden rok, 2 xyz",
