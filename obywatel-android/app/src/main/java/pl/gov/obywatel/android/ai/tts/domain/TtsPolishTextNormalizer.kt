@@ -92,7 +92,7 @@ object TtsPolishTextNormalizer {
     private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
     private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")
     private val rangeAfterNumberPattern = Regex("""(?iu)^\s*[-–—]\s*\d""")
-    private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[a-zµμ]+""")
+    private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[\p{L}\p{N}µμ]+""")
     private val monthNameForms = setOf(
         "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
         "lipca", "sierpnia", "września", "października", "listopada", "grudnia",
