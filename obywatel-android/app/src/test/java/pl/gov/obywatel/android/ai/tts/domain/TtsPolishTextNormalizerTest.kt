@@ -257,9 +257,9 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun preservesUnlabelledAndInvalidCalendarDates() {
-        val source = "5 maja 2026; data: 31 kwietnia 2026; data: 29 lutego 1900; data: 29 lutego 2024"
+        val source = "5 maja 2026; rok 5 maja 2026; data: 005 maja 2026; data: 31 kwietnia 2026; data: 29 lutego 1900; data: 29 lutego 2024"
         assertEquals(
-            "5 maja 2026; data: 31 kwietnia 2026; data: 29 lutego 1900; data: dwudziestego dziewiątego lutego 2024",
+            "5 maja 2026; rok 5 maja 2026; data: 005 maja 2026; data: 31 kwietnia 2026; data: 29 lutego 1900; data: dwudziestego dziewiątego lutego 2024",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
