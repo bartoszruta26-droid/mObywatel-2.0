@@ -312,7 +312,8 @@ class ModelCatalogInfrastructureTest {
     private class TestDownloader(
         private val workDirectory: File,
         private val bytes: ByteArray,
-        private val interrupt: Boolean
+        private val interrupt: Boolean,
+        private val afterDownload: (() -> Unit)? = null
     ) : ModelArtifactDownloader {
         val partial = File(workDirectory, "demo-model-1.0.part")
         val metadata = File(workDirectory, "demo-model-1.0.resume.json")
@@ -327,6 +328,7 @@ class ModelCatalogInfrastructureTest {
             }
             partial.writeBytes(bytes)
             metadata.writeText("validator")
+            afterDownload?.invoke()
             return partial
         }
 
@@ -374,6 +376,41 @@ class ModelCatalogInfrastructureTest {
         assertThrows(ModelManifestException::class.java) {
             fixture.catalog.assertCurrent()
         }
+    }
+
+    @Test
+    fun coordinatorRejectsInstallIfTrustChangesDuringDownload() {
+        val bytes = "verified local model bytes".toByteArray()
+        val model = descriptorFor(bytes)
+        val fixture = createVerifiedCatalog(model, "revoked-during-download")
+        val revokedBundle = trustBundle(2L, fixture.modelKey, status = "REVOKED")
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("revoked-during-download-work"),
+            bytes,
+            interrupt = false,
+            afterDownload = {
+                fixture.trustStore.installSignedBundle(
+                    revokedBundle,
+                    sign(revokedBundle, fixture.rootKey.private)
+                )
+            }
+        )
+        val coordinator = createCoordinator(
+            model, downloader, "revoked-during-download", fixture.catalog
+        )
+
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.install(model.id, model.version)
+        }
+        assertTrue(
+            FileInstalledModelRegistry(
+                File(temporaryFolder.root, "registry-revoked-during-download.json")
+            ).list().isEmpty()
+        )
+        assertEquals(1, downloader.discardCalls)
+        assertFalse(
+            File(temporaryFolder.root, "models-revoked-during-download/demo-model/1.0/model.bin").exists()
+        )
     }
 
     @Test
