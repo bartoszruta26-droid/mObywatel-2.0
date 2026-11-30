@@ -91,6 +91,7 @@ object TtsPolishTextNormalizer {
     )
     private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
     private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")
+    private val rangeAfterNumberPattern = Regex("""(?iu)^\s*[-–—]\s*\d""")
     private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[a-zµμ]+""")
     private val monthNameForms = setOf(
         "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
@@ -333,7 +334,11 @@ object TtsPolishTextNormalizer {
         if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) return true
         if (addressContextPattern.containsMatchIn(source.substring(0, start))) return true
 
+        val prefix = source.substring(0, start)
         val suffix = source.substring(match.range.last + 1)
+        if (rangeUnitContextPattern.containsMatchIn(prefix) ||
+            rangeAfterNumberPattern.containsMatchIn(suffix)
+        ) return true
         val token = numberFollowedByTokenPattern.find(suffix)?.groupValues?.getOrNull(1)
             ?: return false
         val normalized = token.lowercase(Locale.ROOT)
