@@ -7,6 +7,7 @@ import pl.gov.obywatel.android.network.tor.TorClientSettingsScreen
 import pl.gov.obywatel.android.network.tor.StudiaOnlineBulkDownloadScreen
 
 import android.os.Bundle
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -3674,7 +3675,7 @@ private fun DashboardDocumentGrid(
     val selectedStack = openedStackId?.let { stacks[it] }.orEmpty()
         .mapNotNull { memberId -> orderedDocuments.firstOrNull { it.first == memberId } }
     if (openedStackId != null && selectedStack.isNotEmpty()) {
-        Card(Modifier.fillMaxWidth().testTag("expanded-document-stack")) {
+        Card(Modifier.fillMaxWidth().then(if (motionEnabled) Modifier.animateContentSize() else Modifier).testTag("expanded-document-stack")) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Stos dokumentów", fontWeight = FontWeight.Bold)
                 selectedStack.forEach { (memberId, memberTitle, _) ->
