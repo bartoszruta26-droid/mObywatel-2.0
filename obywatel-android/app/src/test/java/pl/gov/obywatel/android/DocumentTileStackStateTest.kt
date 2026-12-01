@@ -64,4 +64,25 @@ class DocumentTileStackStateTest {
         assertTrue(separated.isEmpty())
         assertTrue(DocumentTileStackState.childIds(separated).isEmpty())
     }
+
+    @org.junit.Test
+    fun extractingRootPromotesNextMemberAndPreservesOtherStacks() {
+        val stacks = mapOf("a" to listOf("a", "b", "c"), "x" to listOf("x", "y"))
+        val result = DocumentTileStackState.removeMember(stacks, "a", "a")
+        org.junit.Assert.assertEquals(mapOf("b" to listOf("b", "c"), "x" to listOf("x", "y")), result)
+        org.junit.Assert.assertEquals(result, DocumentTileStackState.decode(DocumentTileStackState.encode(result), setOf("a", "b", "c", "x", "y")))
+    }
+
+    @org.junit.Test
+    fun extractingFromTwoMemberStackRestoresBothStandaloneCards() {
+        val result = DocumentTileStackState.removeMember(mapOf("a" to listOf("a", "b")), "a", "b")
+        org.junit.Assert.assertTrue(result.isEmpty())
+        org.junit.Assert.assertTrue(DocumentTileStackState.childIds(result).isEmpty())
+    }
+
+    @org.junit.Test
+    fun extractingUnknownMemberLeavesStackUnchanged() {
+        val stacks = mapOf("a" to listOf("a", "b", "c"))
+        org.junit.Assert.assertEquals(stacks, DocumentTileStackState.removeMember(stacks, "a", "z"))
+    }
 }
