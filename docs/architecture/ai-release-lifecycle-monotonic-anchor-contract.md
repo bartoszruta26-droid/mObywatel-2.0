@@ -37,6 +37,24 @@ Dopuszczalny kierunek implementacji to zweryfikowany sprzętowy mechanizm monoto
 
 Nie ma domyślnej implementacji plikowej ani pamięciowej. Testy używają wyłącznie polityki wartościowej; nie dowodzą właściwości dostawcy sprzętowego lub zdalnego.
 
+## Wiązanie z dokładnym poprzednikiem (CAS)
+
+Kontrakt `advanceLifecycleCheckpoint(expected, next)` przyjmuje pełną krotkę
+`expected`, na której wcześniej wykonano walidację podpisanego rekordu.
+Dostawca musi w **jednej izolowanej i trwałej transakcji**:
+
+1. odczytać bieżącą krotkę z zaufanego magazynu;
+2. porównać **wszystkie** pola z `expected` (w tym oba skróty łańcuchów);
+3. wywołać `AiReleaseKeyLifecycleCheckpointPolicy.validateCompareAndSwap(stored, expected, next)`;
+4. zatwierdzić `next` tylko przy pełnej zgodności i zwrócić sukces dopiero po trwałym zapisie.
+
+Inny zapis, rozbieżny poprzednik, brak magazynu lub niepewny wynik zatwierdzenia
+powodują odmowę bez modyfikacji checkpointu. Nie wolno ponawiać operacji na
+nowym stanie bez ponownej weryfikacji podpisanego rekordu. Testy obejmują
+rozbieżny skrót przy tej samej sekwencji, poprawny poprzednik, przestarzały
+poprzednik i próbę cofnięcia sekwencji. Są to **testy kontraktu**, a nie
+testy produkcyjnej atomowości, odporności na przywrócenie kopii czy sprzętu.
+
 ## Polityka awansu checkpointu
 
 `AiReleaseKeyLifecycleCheckpointPolicy.validateAdvance` wymaga:
