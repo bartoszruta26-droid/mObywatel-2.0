@@ -344,6 +344,35 @@ object TtsPolishTextNormalizer {
         "specjalistom", "konsultantom", "studentom", "wolontariuszom",
         "asystentom", "rehabilitantom"
     )
+    // Exact feminine instrumental-plural forms. "Dwiema" is selected for feminine nouns;
+    // ambiguous forms such as "położnymi" and collective "dzieciami" remain numeric.
+    private val feminineInstrumentalPluralCountNouns = setOf(
+        "osobami", "kobietami", "godzinami", "minutami", "sekundami",
+        "tabletkami", "kapsułkami", "dawkami", "kroplami", "łyżkami", "szklankami",
+        "stronami", "grupami", "jednostkami", "pacjentkami", "lekarkami",
+        "pielęgniarkami", "diagnostkami", "terapeutkami", "fizjoterapeutkami",
+        "nerkami", "wątrobami", "śledzionami", "tętnicami", "żyłami",
+        "komórkami", "tkankami", "kośćmi", "kończynami", "ranami", "bliznami",
+        "próbkami", "komorami", "jamami", "chrząstkami", "płytkami",
+        "błonami", "siatkówkami", "macicami", "trzustkami",
+        "rękami", "nogami", "stopami"
+    )
+    // Exact instrumental-plural forms for neuter and masculine-personal nouns.
+    // No suffix-based guessing is used.
+    private val instrumentalPluralCountNouns = feminineInstrumentalPluralCountNouns + setOf(
+        "badaniami", "miejscami", "oknami", "zaleceniami", "ćwiczeniami",
+        "zdarzeniami", "rozpoznaniami", "świadczeniami", "pytaniami", "zadaniami",
+        "urządzeniami", "stężeniami", "ciśnieniami", "złamaniami", "zakażeniami",
+        "zapaleniami", "uszkodzeniami", "krwawieniami", "znieczuleniami",
+        "podaniami", "wkłuciami", "stłuczeniami", "przemieszczeniami",
+        "powikłaniami", "zwężeniami", "wstrzyknięciami", "przetoczeniami",
+        "przeszczepieniami",
+        "pacjentami", "lekarzami", "terapeutami", "fizjoterapeutami",
+        "ratownikami", "pielęgniarzami", "uczestnikami", "pracownikami",
+        "opiekunami", "chirurgami", "diagnostami", "farmaceutami",
+        "specjalistami", "konsultantami", "studentami", "wolontariuszami",
+        "asystentami", "rehabilitantami"
+    )
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
@@ -431,7 +460,8 @@ object TtsPolishTextNormalizer {
         neuterGenitivePluralCountNouns + masculinePersonalSingularCountNouns +
         masculinePersonalGenitivePluralCountNouns + feminineAccusativeSingularCountNouns +
         feminineGenitiveSingularCountNouns + neuterGenitiveSingularCountNouns +
-        masculinePersonalGenitiveSingularCountNouns + dativePluralCountNouns + unsupportedCaseCountNouns
+        masculinePersonalGenitiveSingularCountNouns + dativePluralCountNouns +
+        instrumentalPluralCountNouns + unsupportedCaseCountNouns
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -788,6 +818,9 @@ object TtsPolishTextNormalizer {
     private fun hasDativePluralCardinal(value: Int): Boolean =
         value in 2..999 && (value % 10 != 1 || value % 100 in 11..19)
 
+    private fun hasInstrumentalPluralCardinal(value: Int): Boolean =
+        value in 2..999 && (value % 10 != 1 || value % 100 in 11..19)
+
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
@@ -817,6 +850,7 @@ object TtsPolishTextNormalizer {
         return when {
             noun in feminineAccusativeSingularCountNouns -> value == 1
             noun in dativePluralCountNouns -> hasDativePluralCardinal(value)
+            noun in instrumentalPluralCountNouns -> hasInstrumentalPluralCardinal(value)
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
             noun in femininePluralCountNouns ->
@@ -928,6 +962,44 @@ object TtsPolishTextNormalizer {
         return parts.joinToString(" ")
     }
 
+    private fun spellInstrumentalPluralCardinal(value: Int, feminine: Boolean): String {
+        require(hasInstrumentalPluralCardinal(value))
+        val units = listOf(
+            "", "jeden", if (feminine) "dwiema" else "dwoma", "trzema", "czterema",
+            "pięcioma", "sześcioma", "siedmioma", "ośmioma", "dziewięcioma"
+        )
+        val teens = listOf(
+            "dziesięcioma", "jedenastoma", "dwunastoma", "trzynastoma", "czternastoma",
+            "piętnastoma", "szesnastoma", "siedemnastoma", "osiemnastoma", "dziewiętnastoma"
+        )
+        val tens = listOf(
+            "", "", "dwudziestoma", "trzydziestoma", "czterdziestoma",
+            "pięćdziesięcioma", "sześćdziesięcioma", "siedemdziesięcioma",
+            "osiemdziesięcioma", "dziewięćdziesięcioma"
+        )
+        // Deterministic accepted variants: stu, dwustu, trzystu, czterystu,
+        // pięciuset ... dziewięciuset. Alternative -oma forms are not emitted.
+        val hundreds = listOf(
+            "", "stu", "dwustu", "trzystu", "czterystu", "pięciuset",
+            "sześciuset", "siedmiuset", "ośmiuset", "dziewięciuset"
+        )
+
+        val parts = ArrayList<String>()
+        val hundred = value / 100
+        val remainder = value % 100
+        if (hundred > 0) parts += hundreds[hundred]
+        when {
+            remainder in 10..19 -> parts += teens[remainder - 10]
+            else -> {
+                val ten = remainder / 10
+                val one = remainder % 10
+                if (ten > 0) parts += tens[ten]
+                if (one > 0) parts += units[one]
+            }
+        }
+        return parts.joinToString(" ")
+    }
+
     private fun spellMasculinePersonalNominativePlural(value: Int): String {
         require(value in 2..4)
         return when (value) {
@@ -959,6 +1031,11 @@ object TtsPolishTextNormalizer {
         }
         if (hasDativePluralCardinal(value) && followingNoun in dativePluralCountNouns) {
             return spellDativePluralCardinal(value)
+        }
+        if (hasInstrumentalPluralCardinal(value) && followingNoun in instrumentalPluralCountNouns) {
+            return spellInstrumentalPluralCardinal(
+                value, followingNoun in feminineInstrumentalPluralCountNouns
+            )
         }
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
             return spellGenitivePluralCardinal(value)
