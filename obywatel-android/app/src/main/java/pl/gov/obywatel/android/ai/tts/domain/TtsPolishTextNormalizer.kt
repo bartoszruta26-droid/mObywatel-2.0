@@ -758,6 +758,9 @@ object TtsPolishTextNormalizer {
             textualRangeAfterStartPattern.containsMatchIn(suffix)) ||
             textualRangeContinuationContextPattern.containsMatchIn(prefix)
 
+    private fun hasGenitivePluralLowEnding(value: Int): Boolean =
+        value in 2..9_999 && value % 10 in 2..4 && value % 100 !in 12..14
+
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
@@ -792,13 +795,13 @@ object TtsPolishTextNormalizer {
                 takesNominativePlural ||
                     (noun in feminineGenitivePluralCountNouns && value != 1 && !takesNominativePlural)
             noun in feminineGenitivePluralCountNouns ->
-                value != 1 && !takesNominativePlural
+                value != 1 && (!takesNominativePlural || hasGenitivePluralLowEnding(value))
             noun in neuterSingularCountNouns -> value == 1
             noun in neuterPluralCountNouns ->
                 takesNominativePlural ||
                     (noun in neuterGenitivePluralCountNouns && value != 1 && !takesNominativePlural)
             noun in neuterGenitivePluralCountNouns ->
-                value != 1 && !takesNominativePlural
+                value != 1 && (!takesNominativePlural || hasGenitivePluralLowEnding(value))
             noun in masculinePersonalSingularCountNouns -> value == 1
             noun in masculinePersonalGenitivePluralCountNouns -> value != 1
             noun in masculinePersonalNominativePluralForms -> value in 2..4
@@ -819,7 +822,7 @@ object TtsPolishTextNormalizer {
             ?.lowercase(Locale.ROOT)
     }
 
-    private fun spellMasculinePersonalGenitivePlural(value: Int): String {
+    private fun spellGenitivePluralCardinal(value: Int): String {
         require(value in 2..9_999)
         val units = listOf("", "jeden", "dwóch", "trzech", "czterech",
             "pięciu", "sześciu", "siedmiu", "ośmiu", "dziewięciu")
@@ -885,8 +888,19 @@ object TtsPolishTextNormalizer {
                     followingNoun in masculinePersonalGenitiveSingularCountNouns
             )
         ) return "jednego"
+        val isUnambiguousFeminineGenitivePlural =
+            followingNoun in feminineGenitivePluralCountNouns &&
+                followingNoun !in femininePluralCountNouns
+        val isUnambiguousNeuterGenitivePlural =
+            followingNoun in neuterGenitivePluralCountNouns &&
+                followingNoun !in neuterPluralCountNouns
+        if (hasGenitivePluralLowEnding(value) &&
+            (isUnambiguousFeminineGenitivePlural || isUnambiguousNeuterGenitivePlural)
+        ) {
+            return spellGenitivePluralCardinal(value)
+        }
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
-            return spellMasculinePersonalGenitivePlural(value)
+            return spellGenitivePluralCardinal(value)
         }
         if (followingNoun in masculinePersonalNominativePluralForms) {
             return spellMasculinePersonalNominativePlural(value)
