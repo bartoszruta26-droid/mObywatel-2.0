@@ -2362,17 +2362,17 @@ internal fun UnifiedCredentialCard(
                         ) {
                             if (settings.showLogo && logo != null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp))) {
-                                        Image(
-                                            logo.asImageBitmap(),
-                                            contentDescription = "Logo wystawcy",
-                                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                    Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)).graphicsLayer {
                                                 translationX = if (animationEnabled) sensorRoll * 0.48f * density else 0f
                                                 translationY = if (animationEnabled) -sensorPitch * 0.40f * density else 0f
                                                 rotationY = if (animationEnabled) sensorRoll * 0.12f else 0f
                                                 rotationX = if (animationEnabled) -sensorPitch * 0.12f else 0f
                                                 cameraDistance = 32f * density
-                                            },
+                                    }) {
+                                        Image(
+                                            logo.asImageBitmap(),
+                                            contentDescription = "Logo wystawcy",
+                                            modifier = Modifier.fillMaxSize(),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Fit
                                         )
                                         if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
@@ -3121,10 +3121,7 @@ private fun CredentialBumpMapLayer(
         }
     }
     ComposeCanvas(
-        modifier.graphicsLayer {
-            translationX = roll * 0.12f * density
-            translationY = -pitch * 0.10f * density
-        }
+        modifier
     ) {
         val cellWidth = size.width / columns
         val cellHeight = size.height / rows
@@ -3283,10 +3280,7 @@ private fun CredentialGpuOpticalLayer(
         }
     }
     ComposeCanvas(
-        modifier.graphicsLayer {
-            translationX = roll * 0.12f * density
-            translationY = -pitch * 0.10f * density
-        }
+        modifier
     ) {
         val width = size.width.coerceAtLeast(1f)
         val height = size.height.coerceAtLeast(1f)
