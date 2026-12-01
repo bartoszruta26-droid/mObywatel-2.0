@@ -2969,7 +2969,8 @@ half4 main(float2 p) {
     float gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
     float3 normal = normalize(float3(-gx * 1.8 * strength, -gy * 1.8 * strength, 1.0));
     float3 light = normalize(float3(lightDir.x, lightDir.y, 0.82));
-    float3 view = normalize(float3(tilt.y * 0.045, -tilt.x * 0.045, 1.0));
+    float3 view = normalize(float3(tilt.y * 0.65, -tilt.x * 0.65, 1.0));
+    float3 halfway = normalize(light + view);
     float diffuse = max(dot(normal, light), 0.0);
 
     half4 center = source.eval(p);
@@ -2977,7 +2978,8 @@ half4 main(float2 p) {
     float3 centerRgb = float3(center.r, center.g, center.b) / max(centerAlpha, 0.001);
     float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
-    float specular = pow(max(diffuse, 0.0), 12.0) * gloss;
+    float shininess = profile < 0.5 ? 8.0 : (profile > 1.5 ? 48.0 : 24.0);
+    float specular = diffuse > 0.0 ? pow(max(dot(normal, halfway), 0.0), shininess) * gloss : 0.0;
     float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
     float phase = dot(p / resolution, float2(2.4, 1.7)) + time * 6.2831853;
     float interference = 0.5 + 0.5 * sin(phase * 18.0 + (normal.x + normal.y) * 3.0);
@@ -2991,7 +2993,7 @@ half4 main(float2 p) {
         0.92 + 0.08 * sin(phase * 6.0 + 4.2)
     );
     float3 tint = profile > 2.5 ? mix(neutral, spectral, 0.35 + interference * 0.45) : neutral;
-    float finalAlpha = alpha * (0.78 + interference * 0.22);
+    float finalAlpha = alpha * centerAlpha * (profile > 2.5 ? (0.78 + interference * 0.22) : 1.0);
     // AGSL zwraca kolor z premultiplikowanym kanałem alfa, zgodnie z kompozycją Android Canvas.
     return half4(half3(tint * finalAlpha), half(finalAlpha));
 }
@@ -3130,11 +3132,19 @@ private fun CredentialBumpMapLayer(
         val lightX = (0.42f - roll / 52f + kotlin.math.sin(phase * 6.28318f) * 0.12f)
             .coerceIn(-0.8f, 0.8f)
         val lightY = (0.62f + pitch / 52f).coerceIn(-0.8f, 0.8f)
-        val lightZ = 0.72f
+        val lightZ = 0.82f
         val lightLength = kotlin.math.sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ)
         val lx = lightX / lightLength
         val ly = lightY / lightLength
         val lz = lightZ / lightLength
+        val vx = roll / 24f * 0.65f
+        val vy = -pitch / 24f * 0.65f
+        val viewLength = kotlin.math.sqrt(vx * vx + vy * vy + 1f)
+        val hx = lx + vx / viewLength
+        val hy = ly + vy / viewLength
+        val hz = lz + 1f / viewLength
+        val halfLength = kotlin.math.sqrt(hx * hx + hy * hy + hz * hz)
+        val shininess = when (profile) { "matte" -> 8.0; "glossy", "holographic" -> 48.0; else -> 24.0 }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
                 val sample = y * columns + x
@@ -3145,11 +3155,10 @@ private fun CredentialBumpMapLayer(
                 val normalLength = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
                 val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f)
                 // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
-                val specular = (diffuse * diffuse * diffuse * diffuse * diffuse * opticalMaps.gloss[sample])
-                    .coerceIn(0f, 1f)
+                val normalHalf = ((nx * hx + ny * hy + nz * hz) / (normalLength * halfLength)).coerceIn(0f, 1f)
+                val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * opticalMaps.gloss[sample] else 0f
                 // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
-                val viewDot = ((1f - kotlin.math.abs(pitch) / 42f * 0.34f - kotlin.math.abs(roll) / 42f * 0.34f)
-                    .coerceIn(0.18f, 1f))
+                val viewDot = ((nx * vx + ny * vy + nz) / (normalLength * viewLength)).coerceIn(0f, 1f)
                 val fresnel = (1f - viewDot).coerceIn(0f, 1f).toDouble().pow(5.0).toFloat()
                 val diffractionPhase = (nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f)
                 val interference = (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
@@ -3159,7 +3168,7 @@ private fun CredentialBumpMapLayer(
                     "holographic" -> 1.55f
                     else -> 1f
                 }
-                val alpha = ((diffuse * 0.025f + specular * 0.12f + fresnel * 0.17f) * profileGain)
+                val alpha = ((diffuse * 0.025f + specular * 0.22f + fresnel * 0.17f) * profileGain * opticalMaps.gloss[sample])
                     .coerceIn(0f, 0.28f)
                 if (alpha > 0.008f) {
                     val spectral = if (profile == "holographic") {
