@@ -1852,7 +1852,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     val dashboardDocuments = documentDisplayOptions.filter {
-                                        it.first != "identity" && documentPlacements[it.first] == "dashboard"
+                                        !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "dashboard"
                                     }
                                     if (dashboardDocuments.isNotEmpty()) {
                                         Text("Dokumenty", color = MaterialTheme.colorScheme.onSurface,
@@ -1860,13 +1860,14 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         DashboardDocumentGrid(dashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
                                     val otherDashboardDocuments = documentDisplayOptions.filter {
-                                        documentPlacements[it.first] == "other"
+                                        !it.first.startsWith("vat_") && documentPlacements[it.first] == "other"
                                     }
                                     if (otherDashboardDocuments.isNotEmpty()) {
                                         Text("Inne dokumenty", color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
+                                    VatDocumentGroupTile(documentPlacements, ::openDocumentCard)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "Zarządzaj",
@@ -3159,7 +3160,7 @@ private fun DocumentsWalletScreen(
         )
     }
     val allDocuments = documents
-    val visibleDocuments = allDocuments.filter { documentPlacements[it.id] != "hidden" }
+    val visibleDocuments = allDocuments.filter { !it.id.startsWith("vat_") && documentPlacements[it.id] != "hidden" }
     val categories = catalogGroupOrder
 
     fun openDocument(document: CatalogDocument) {
@@ -3178,6 +3179,7 @@ private fun DocumentsWalletScreen(
             "Wybierz dokument. Grupy porządkują katalog, a każda pozycja otwiera bezpośrednio formularz edycji. Podgląd i edycja graficzna są dostępne w formularzu.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
         )
+        VatDocumentGroupTile(documentPlacements, onOpenDetails)
         categories.forEach { category ->
             val entries = if (category == "Inne dokumenty") {
                 visibleDocuments.filter { documentPlacements[it.id] == "other" }
@@ -3293,6 +3295,40 @@ private fun DocumentsWalletScreen(
     }
 }
 
+
+@Composable
+private fun VatDocumentGroupTile(
+    placements: Map<String, String>,
+    onOpen: (String) -> Unit
+) {
+    val entries = documentDisplayOptions.distinctBy { it.first }
+        .filter { it.first.startsWith("vat_") && placements[it.first] != "hidden" }
+    if (entries.isEmpty()) return
+    var expanded by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("vat-document-group"),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Payments, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Text("Służba VAT", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                Text(if (expanded) "−" else "+")
+            }
+            if (expanded) {
+                entries.forEach { (id, title, _) ->
+                    OutlinedButton(onClick = { onOpen(id) }, modifier = Modifier.fillMaxWidth().testTag("vat-group-$id")) {
+                        Text(title)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun DashboardDocumentGrid(
