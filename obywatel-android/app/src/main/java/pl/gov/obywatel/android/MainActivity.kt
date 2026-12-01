@@ -623,6 +623,7 @@ internal data class ServiceItem(
 )
 
 private val services = listOf(
+    ServiceItem("Ewidencja QR przesyłek VAT", "Kody QR, skanowanie odbioru, raporty i eksport list", fallbackIcon = Icons.Filled.Description, category = "Dokumenty"),
     ServiceItem("Portfel", "Wszystkie dokumenty i ewidencje", icon = R.drawable.service_folder, fallbackIcon = Icons.Filled.CreditCard, category = "Dokumenty"),
     ServiceItem("Odpis z rejestru podmiotów", "Dane spółki, fundacji, kościoła i instytucji szkoleniowej", fallbackIcon = Icons.Filled.AccountBalance, category = "Rejestry"),
     ServiceItem("Polak za granicą", "Informacje konsularne", icon = R.drawable.mob_abroad, fallbackIcon = Icons.Filled.Public, category = "Transport"),
@@ -788,6 +789,7 @@ internal val documentDisplayOptions = (listOf(
 ).distinctBy { it.first }
 
 internal fun documentVisibilityGroup(id: String): String = when {
+    id.startsWith("vat_") -> "Służba VAT"
     id.startsWith("un_") || id.startsWith("who_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
     id == "contact_business_card" -> "Służba zawodowa"
@@ -900,7 +902,7 @@ internal val documentVisibilityGroupOrder = listOf(
     "Bez szczególnej formy prawnej", "Służba osobista", "Służba rodowa", "Służba cywilna", "Służba państwowa",
     "Służba kościelna", "Służba międzynarodowa", "Służba zbrojna", "Służba zawodowa",
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna",
-    "Służba finansowa", "Służba zdrowotna", "Zasoby i dokumenty własne"
+    "Służba finansowa", "Służba VAT", "Służba zdrowotna", "Zasoby i dokumenty własne"
 )
 private fun documentGroupIconResource(group: String): Int = when (group) {
     "Bez szczególnej formy prawnej" -> R.drawable.lib_ic_document
@@ -925,6 +927,7 @@ private val armedServiceDocumentIds = setOf(
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
     id to when {
         id in setOf("identity", "receipts", "foreign_prescription", "payment_transactions", INTERNATIONAL_MEDICAL_CERTIFICATE_ID) -> "dashboard"
+        id.startsWith("vat_") -> "other"
         id == "financial_service" -> "other"
         // Donation ledger cards are available in the catalog but never shown by default.
         id in setOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
@@ -1192,6 +1195,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var activeDonationLedgerId by remember { mutableStateOf<String?>(null) }
     var showBankAccounts by remember { mutableStateOf(false) }
     var showPublicServicesBrowser by remember { mutableStateOf(false) }
+    var showVatQrRegistry by remember { mutableStateOf(false) }
     var serviceSearch by remember { mutableStateOf("") }
     var serviceCategory by remember { mutableStateOf("Wszystkie") }
     val favoriteServices = remember { mutableStateMapOf("Zastrzeż PESEL" to true, "Zdrowie" to true, "Transport" to true) }
@@ -1269,6 +1273,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showApplicationAppearanceSettings -> { showApplicationAppearanceSettings = false; showSettingsMenu = true }
             showIdentityDesigner -> { showIdentityDesigner = false; showSettingsMenu = true }
             showPublicServicesBrowser -> { showPublicServicesBrowser = false }
+            showVatQrRegistry -> { showVatQrRegistry = false }
             showImportedDocuments -> { showImportedDocuments = false; showSettingsMenu = true }
             showReceipts -> showReceipts = false
             activeDonationLedgerId != null -> { activeDonationLedgerId = null; showPaymentLedger = true }
@@ -1293,7 +1298,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     BackHandler(
-        enabled = credentialAppearanceTarget != null || showCredentialAppearanceEditor || showApplicationAppearanceSettings || showTranslationLanguageSettings || showTorClientSettings || showStudiaOnlineBulkDownload || showIdentityDesigner || showPublicServicesBrowser || showImportedDocuments || showReceipts || activeDonationLedgerId != null || showPaymentLedger || showBankAccounts || showDocumentsEditor || showSettingsMenu || showDocumentEditorCatalog || showDocumentVisibilitySettings || showDocumentBrandAssets || documentBrandTarget != null || showRegistryEditor || settingsDocumentEditor != null || selectedDocumentId != null ||
+        enabled = credentialAppearanceTarget != null || showCredentialAppearanceEditor || showApplicationAppearanceSettings || showTranslationLanguageSettings || showTorClientSettings || showStudiaOnlineBulkDownload || showIdentityDesigner || showPublicServicesBrowser || showVatQrRegistry || showImportedDocuments || showReceipts || activeDonationLedgerId != null || showPaymentLedger || showBankAccounts || showDocumentsEditor || showSettingsMenu || showDocumentEditorCatalog || showDocumentVisibilitySettings || showDocumentBrandAssets || documentBrandTarget != null || showRegistryEditor || settingsDocumentEditor != null || selectedDocumentId != null ||
             showDemoDocuments || showDisabilitySettings || showCertificates ||
             activeService != null || selectedTab != 0,
         onBack = ::handleSystemBack
@@ -1307,6 +1312,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             details = title
         )
         when (title) {
+            "Ewidencja QR przesyłek VAT" -> showVatQrRegistry = true
             "Służba finansowa" -> showPaymentLedger = true
             "Portfel" -> showDemoDocuments = true
             "Ustawienia" -> {
@@ -1403,6 +1409,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     )
                     showIdentityDesigner -> IdentityDocumentsScreen(onBack = { showIdentityDesigner = false; showSettingsMenu = true })
                     showPublicServicesBrowser -> PublicServicesScreen(onBack = { showPublicServicesBrowser = false })
+                    showVatQrRegistry -> VatQrInventoryScreen(onBack = { showVatQrRegistry = false })
                     showImportedDocuments -> DocumentsScreen(onBack = { showImportedDocuments = false; showSettingsMenu = true }, readOnly = true)
                     showReceipts -> ReceiptDocumentsScreen(onBack = { showReceipts = false })
                     activeDonationLedgerId != null -> DonationLedgerScreen(
