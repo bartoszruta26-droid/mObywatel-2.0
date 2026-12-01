@@ -591,6 +591,50 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
+    @Test fun inflectsDativePluralCardinalsForExplicitClinicalAndEverydayNouns() {
+        val source = "2 osobom, 3 kobietom, 4 godzinom, 5 tabletkom, 11 badaniom, 12 stężeniom, " +
+            "15 wkłuciom, 20 zaleceniom, 22 pacjentom, 25 lekarzom, 32 nerkom, 33 tętnicom, " +
+            "34 komórkom, 104 badaniom, 115 wkłuciom, 200 urządzeniom, 222 pacjentom, 999 powikłaniom"
+        assertEquals(
+            "dwóm osobom, trzem kobietom, czterem godzinom, pięciu tabletkom, jedenastu badaniom, " +
+                "dwunastu stężeniom, piętnastu wkłuciom, dwudziestu zaleceniom, " +
+                "dwudziestu dwóm pacjentom, dwudziestu pięciu lekarzom, trzydziestu dwóm nerkom, " +
+                "trzydziestu trzem tętnicom, trzydziestu czterem komórkom, stu czterem badaniom, " +
+                "stu piętnastu wkłuciom, dwustu urządzeniom, dwustu dwudziestu dwóm pacjentom, " +
+                "dziewięciuset dziewięćdziesięciu dziewięciu powikłaniom",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesDativePluralFormsOutsideTheBoundedRangeAndCollectiveNumerals() {
+        val source = "1 osobom, 21 osobom, 101 badaniom, 1000 pacjentom, 2 dzieciom, " +
+            "2 pacjentowi, 2 osobami, 2 osobach, 2 pacjentach, 2 pacjentami"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsCompoundDativePluralCardinalsToExactUtf16DigitsAfterEmoji() {
+        val source = "😀 122 badaniom; 😀 222 pacjentom"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(
+            "😀 stu dwudziestu dwóm badaniom; 😀 dwustu dwudziestu dwóm pacjentom",
+            result.text
+        )
+
+        val firstStart = result.text.indexOf("stu dwudziestu dwóm")
+        val firstRange = result.sourceRangeForOutput(
+            firstStart, firstStart + "stu dwudziestu dwóm".length
+        )
+        assertEquals(source.indexOf("122 badaniom"), firstRange.first)
+        assertEquals(source.indexOf("122 badaniom") + 3, firstRange.last + 1)
+
+        val secondStart = result.text.indexOf("dwustu dwudziestu dwóm")
+        val secondRange = result.sourceRangeForOutput(
+            secondStart, secondStart + "dwustu dwudziestu dwóm".length
+        )
+        assertEquals(source.indexOf("222 pacjentom"), secondRange.first)
+        assertEquals(source.indexOf("222 pacjentom") + 3, secondRange.last + 1)
+    }
+
     @Test fun mapsClinicalGenitiveSingularExpansionsToExactUtf16DigitsAfterEmoji() {
         val source = "😀 1 nerki; 😀 1 stężenia"
         val result = TtsPolishTextNormalizer.normalize(source)
