@@ -48,7 +48,13 @@ class AiReleaseKeyLifecycleState(
     keyEntries: Map<String, AiReleaseKeyLifecycleKeyState>
 ) {
     val keys: Map<String, AiReleaseKeyLifecycleKeyState> =
-        Collections.unmodifiableMap(LinkedHashMap(keyEntries))
+        Collections.unmodifiableMap(
+            LinkedHashMap(
+                keyEntries.mapValues { (_, key) ->
+                    key.copy(usages = Collections.unmodifiableSet(LinkedHashSet(key.usages)))
+                }
+            )
+        )
 
     init {
         require(rootEpoch > 0L) { "Epoka root musi być dodatnia." }
