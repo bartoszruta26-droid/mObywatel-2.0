@@ -77,6 +77,16 @@ internal object DocumentTileStackState {
         return result
     }
 
+    fun removeMember(stacks: Map<String, List<String>>, rootId: String, memberId: String): Map<String, List<String>> {
+        val members = stacks[rootId] ?: return stacks
+        if (memberId !in members) return stacks
+        val remaining = members.filterNot { it == memberId }
+        return stacks.toMutableMap().apply {
+            remove(rootId)
+            if (remaining.size >= 2) put(remaining.first(), remaining)
+        }
+    }
+
     fun separate(stacks: Map<String, List<String>>, rootId: String): Map<String, List<String>> =
         stacks.filterKeys { it != rootId }
 }
