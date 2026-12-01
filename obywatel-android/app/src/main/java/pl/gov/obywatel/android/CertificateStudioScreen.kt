@@ -317,6 +317,20 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         }
     }
 
+    // Full-screen appearance routes must not inherit the studio's vertical scroll constraints.
+    if (section == "appearance") {
+        DefaultDocumentAppearanceSettingsScreen(
+            onBack = { section = "generator" },
+            onOpenLegitimacy = { section = "legitimacy" },
+            onOpenCertificate = { section = "certificateAppearance" }
+        )
+        return
+    }
+    if (section == "certificateAppearance") {
+        CertificateAppearanceSettingsScreen(onBack = { section = "appearance" })
+        return
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
@@ -328,7 +342,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
                 .forEachIndexed { index, item ->
                     SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
-                        SegmentedButtonDefaults.itemShape(index, 4)) { Text(item.second) }
+                        SegmentedButtonDefaults.itemShape(index, 7)) { Text(item.second) }
                 }
         }
         when (section) {
@@ -394,11 +408,6 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     Text("Certyfikaty cyfrowe i podpisy elektroniczne")
                 }
             }
-            "appearance" -> DefaultDocumentAppearanceSettingsScreen(
-                onBack = { section = "generator" },
-                onOpenLegitimacy = { section = "legitimacy" },
-                onOpenCertificate = { section = "certificateAppearance" }
-            )
             "legitimacy" -> {
                 TextButton(onClick = { section = "appearance" }) { Text("‹  Powrót do wyglądu dokumentów") }
                 LegitimacyPreviewSettingsPanel(
@@ -408,7 +417,6 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     showCredentialPreview = false
                 )
             }
-            "certificateAppearance" -> CertificateAppearanceSettingsScreen(onBack = { section = "appearance" })
             "signatures" -> {
                 Text("Podpisy do zaświadczeń", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text("Zarządzaj zaszyfrowanymi podpisami graficznymi i wybieraj wzór do wykorzystania w dokumentach.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
