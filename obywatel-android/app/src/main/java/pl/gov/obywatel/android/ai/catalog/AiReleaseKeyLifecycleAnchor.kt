@@ -98,9 +98,21 @@ interface AiReleaseKeyLifecycleAnchor : ModelTrustVersionAnchor {
 
     /**
      * Atomically advances the complete lifecycle tuple. The implementation
-     * must compare against its current value and durably commit before returning.
+     * must atomically compare the complete stored tuple with [expected] and
+     * durably commit [next] only if they match. A competing writer, stale
+     * validated predecessor, or unavailable trusted storage MUST fail closed
+     * without mutating the checkpoint. Revalidation against merely the current
+     * sequence number is insufficient: predecessor hashes are part of the CAS.
+     *
+     * The caller must validate the signed lifecycle record against [expected]
+     * before invoking this method. Implementations must execute the equality
+     * check and [AiReleaseKeyLifecycleCheckpointPolicy.validateAdvance] against
+     * the same isolated durable snapshot as the atomic write.
      */
-    fun advanceLifecycleCheckpoint(checkpoint: AiReleaseKeyLifecycleCheckpoint)
+    fun advanceLifecycleCheckpoint(
+        expected: AiReleaseKeyLifecycleCheckpoint,
+        next: AiReleaseKeyLifecycleCheckpoint
+    )
 }
 
 /**
