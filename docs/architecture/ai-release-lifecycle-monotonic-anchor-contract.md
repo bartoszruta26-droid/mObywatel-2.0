@@ -1,0 +1,82 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+
+# Kontrakt monotonicznej kotwicy cyklu życia kluczy AI
+
+## Status
+
+Ten etap definiuje typ checkpointu, kontrakt dostawcy kotwicy i wspólną politykę monotoniczności. Nie dostarcza produkcyjnego dostawcy sprzętowego ani zdalnego. Nie deklaruje produkcyjnej ochrony przed rollback.
+
+Kod:
+- `AiReleaseKeyLifecycleAnchor.kt`
+- `AiReleaseKeyLifecycleCheckpointPolicyTest.kt`
+
+## Zawartość checkpointu
+
+Checkpoint wiąże w jednej wartości:
+- epokę root;
+- identyfikator repozytorium i produktu;
+- wersję i SHA-256 dokładnych bajtów pakietu zaufania;
+- sekwencję i SHA-256 ostatniego zaakceptowanego przejścia;
+- sekwencję i SHA-256 ostatniego zaakceptowanego unieważnienia.
+
+Sekwencje przejść i unieważnień są niezależne, ale muszą być przechowywane i odczytywane jako jedna krotka. Checkpoint można utworzyć bezpośrednio z zaakceptowanego `AiReleaseKeyLifecycleState`.
+
+## Kontrakt dostawcy
+
+`AiReleaseKeyLifecycleAnchor` rozszerza istniejący `ModelTrustVersionAnchor`. Implementacja produkcyjna musi:
+- używać tego samego monotonicznego magazynu dla wersji pakietu zaufania i krotki cyklu życia;
+- atomowo odczytywać, porównywać i zatwierdzać wszystkie pola;
+- przechowywać stan poza domeną odtwarzania danych aplikacji;
+- zapewniać odporność na przywrócenie starszej kopii danych aplikacji i obrazu urządzenia;
+- odrzucać rollback, equivocation i pominięcie sekwencji;
+- zwracać sukces dopiero po trwałym zatwierdzeniu;
+- odmawiać operacji, gdy dostawca jest niedostępny lub nie może potwierdzić stanu.
+
+Dopuszczalny kierunek implementacji to zweryfikowany sprzętowy mechanizm monotoniczny dostępny na konkretnym urządzeniu albo uwierzytelniony zewnętrzny checkpoint związany z urządzeniem/instalacją. Sama sygnatura, atomowy rename, szyfrowanie pliku lub prywatny katalog aplikacji nie spełniają wymogu.
+
+Nie ma domyślnej implementacji plikowej ani pamięciowej. Testy używają wyłącznie polityki wartościowej; nie dowodzą właściwości dostawcy sprzętowego lub zdalnego.
+
+## Polityka awansu checkpointu
+
+`AiReleaseKeyLifecycleCheckpointPolicy.validateAdvance` wymaga:
+
+1. tej samej epoki root; odzyskiwanie root jest osobną procedurą;
+2. niezmiennego zakresu repozytorium i produktu;
+3. niezmniejszającej się wersji pakietu zaufania;
+4. tego samego skrótu przy tej samej wersji pakietu zaufania;
+5. niezmniejszającej się sekwencji przejść;
+6. niezmniejszającej się sekwencji unieważnień;
+7. identycznego skrótu przy niezmienionej sekwencji każdego łańcucha;
+8. wzrostu każdej sekwencji najwyżej o jedno ogniwo w pojedynczym zatwierdzeniu.
+
+Ostatni warunek wymusza trwałe zatwierdzanie kolejnych rekordów bez pomijania pośrednich checkpointów. Ciągłość poprzednika, autoryzację podpisu i zakres rekordu nadal weryfikuje odpowiednio parser, magazyn zaufania i `AiReleaseKeyLifecycleStateValidator`.
+
+## Zmiana pakietu zaufania
+
+Checkpoint cyklu życia zawiera wersję i skrót pakietu zaufania. Po aktualizacji pakietu obie kotwice muszą wskazywać dokładnie tę samą parę. Jeżeli aktualizacja jednego zapisu nastąpi przed drugim, system ma odmawiać operacji zależnych od cyklu życia aż do uzyskania zgodnego stanu.
+
+Nie wolno traktować zgodności jednego pliku jako dowodu atomowości dwóch niezależnych zapisów. Implementacja musi udokumentować sposób odzyskiwania po awarii pomiędzy aktualizacjami i zachować fail-closed.
+
+## Ograniczenia
+
+W repozytorium nie ma jeszcze:
+- dostawcy Android Keystore/StrongBox z potwierdzoną gwarancją monotoniczności;
+- zdalnego, uwierzytelnionego punktu kontrolnego z wiązaniem urządzenia;
+- implementacji atomowego magazynu produkcyjnego;
+- testów odtworzenia obrazu systemu, przywrócenia backupu, resetu aplikacji i awarii zasilania;
+- dowodu, że konkretne urządzenie zapewnia wymagane właściwości.
+
+Android Keystore sam w sobie nie jest automatycznie monotonicznym licznikiem. Przed implementacją trzeba potwierdzić konkretny mechanizm, API, model zagrożeń i zachowanie na wspieranych urządzeniach.
+
+## Kryteria akceptacji przyszłego dostawcy
+
+Dostawca nie może zostać uznany za produkcyjny bez:
+- dokumentacji źródła zaufania i jego powiązania z urządzeniem;
+- atomowego compare-and-swap całej krotki;
+- testów rollbacku, equivocation, przerwania zapisu i odtworzenia backupu;
+- testów po reinstalacji, aktualizacji APK i przywróceniu danych;
+- testów na każdym wspieranym poziomie API i sprzęcie;
+- niezależnego przeglądu bezpieczeństwa.
+
+Do czasu spełnienia tych kryteriów platforma może raportować wyłącznie walidację logiczną w pamięci, bez deklaracji produkcyjnej ochrony anti-rollback.
