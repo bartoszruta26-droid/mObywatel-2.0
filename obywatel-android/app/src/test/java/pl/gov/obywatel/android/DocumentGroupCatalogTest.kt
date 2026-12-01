@@ -197,8 +197,6 @@ class DocumentGroupCatalogTest {
     }
 
 
-}
-
 
     @Test
     fun vatExportDocumentsAreGroupedUnderOneDefaultVisibleVatService() {
@@ -218,3 +216,4 @@ class DocumentGroupCatalogTest {
         assertTrue("Służba VAT" in documentVisibilityGroupOrder)
         assertEquals(1, vatIds.map(::documentVisibilityGroup).distinct().size)
     }
+}
