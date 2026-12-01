@@ -58,3 +58,9 @@ path = ["docs/audits/ARCHIWUM_DZIENNIKA_REALIZACJI_RACHUNKOW_PLATNICZYCH_PR68_20
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 bartoszruta26-droid"
 SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["docs/legal/wniosek-zwrot-vat-mngo-fundacja-aria.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 bartoszruta26-droid"
+SPDX-License-Identifier = "CC0-1.0"
