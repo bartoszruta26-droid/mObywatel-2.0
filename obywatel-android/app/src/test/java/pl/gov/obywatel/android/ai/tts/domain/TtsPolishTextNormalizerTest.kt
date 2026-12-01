@@ -812,4 +812,12 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun preservesAbbreviationsAdjacentToIdentifierUnderscores() {
+        val source = "plik_np. oraz np._wersja, np. dokument"
+        assertEquals(
+            "plik_np. oraz np._wersja, na przykład dokument",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }

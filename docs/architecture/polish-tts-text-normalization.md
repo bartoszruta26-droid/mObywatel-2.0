@@ -185,3 +185,4 @@ Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego
 - W narzędniku forma dwójki zależy od rzeczownika, np. „z dwiema pełnomocniczkami” oraz „z dwoma świadkami”.
 - Celownik obejmuje adresatów korespondencji, np. „doręczono dwóm świadkom”. Dla form spoza obsługiwanego zakresu normalizator zachowuje cyfrę.
 - Żeńskie formy „wnioskodawczyniach” i „pełnomocniczkach” również uruchamiają miejscownik, np. „o trzech wnioskodawczyniach”.
+- Skróty otoczone granicami wyrazu mogą być rozwijane. Podkreślenie chroni składniki nazw plików i identyfikatorów, np. `np._wersja`.

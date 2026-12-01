@@ -94,7 +94,7 @@ object TtsPolishTextNormalizer {
         Rule("np.", "na przykład"), Rule("tj.", "to jest")
     )
     private val abbreviationPattern = Regex(
-        "(?iu)(?<![\\p{L}\\p{N}])(?:m\\.in\\.|tzn\\.|itd\\.|itp\\.|np\\.|tj\\.)(?![\\p{L}\\p{N}])"
+        "(?iu)(?<![\\p{L}\\p{N}_])(?:m\\.in\\.|tzn\\.|itd\\.|itp\\.|np\\.|tj\\.)(?![\\p{L}\\p{N}_])"
     )
     private val numericUnitPattern = Regex(
         "(?iu)(?<![\\p{L}\\p{N}_])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}\\p{N}_])"
