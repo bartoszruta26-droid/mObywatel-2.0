@@ -252,7 +252,7 @@ class TtsPolishTextNormalizerTest {
     @Test fun inflectsSupportedGenitivePluralLowEndingsAndPreservesMismatchedCases() {
         val source = "21 godziny, 25 tabletki, 5 osoba, 22 osób, 22 godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, 22 badań, 22 badaniu"
         assertEquals(
-            "21 godziny, 25 tabletki, 5 osoba, dwudziestu dwóch osób, dwudziestu dwóch godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, dwudziestu dwóch badań, 22 badaniu",
+            "21 godziny, 25 tabletki, 5 osoba, dwudziestu dwóch osób, dwudziestu dwóch godzin, dwudziestu dwóm godzinom, 22 godzinami, 22 godzinach, 5 badania, dwudziestu dwóch badań, 22 badaniu",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -587,16 +587,16 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun preservesClinicalObliqueCasesOutsideTheExplicitLexicon() {
-        val source = "2 nerce, 2 nerkom, 2 ciśnieniu, 2 wkłuciem, 2 tętnicą, 2 wątrobie"
+        val source = "2 nerce, 2 ciśnieniu, 2 wkłuciem, 2 tętnicą, 2 wątrobie"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
     @Test fun inflectsDativePluralCardinalsForExplicitClinicalAndEverydayNouns() {
-        val source = "2 osobom, 3 kobietom, 4 godzinom, 5 tabletkom, 11 badaniom, 12 stężeniom, " +
+        val source = "2 osobom, 2 nerkom, 3 kobietom, 4 godzinom, 5 tabletkom, 11 badaniom, 12 stężeniom, " +
             "15 wkłuciom, 20 zaleceniom, 22 pacjentom, 25 lekarzom, 32 nerkom, 33 tętnicom, " +
             "34 komórkom, 104 badaniom, 115 wkłuciom, 200 urządzeniom, 222 pacjentom, 999 powikłaniom"
         assertEquals(
-            "dwóm osobom, trzem kobietom, czterem godzinom, pięciu tabletkom, jedenastu badaniom, " +
+            "dwóm osobom, dwóm nerkom, trzem kobietom, czterem godzinom, pięciu tabletkom, jedenastu badaniom, " +
                 "dwunastu stężeniom, piętnastu wkłuciom, dwudziestu zaleceniom, " +
                 "dwudziestu dwóm pacjentom, dwudziestu pięciu lekarzom, trzydziestu dwóm nerkom, " +
                 "trzydziestu trzem tętnicom, trzydziestu czterem komórkom, stu czterem badaniom, " +
