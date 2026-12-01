@@ -28,13 +28,14 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.align
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 
@@ -98,7 +99,7 @@ internal object VatQrInventory {
     fun load(context: Context): List<VatQrItem> {
         val file = File(context.noBackupFilesDir, FILE_NAME)
         if (!file.exists()) return emptyList()
-        return decode(decrypt(file.readBytes()))
+        return decode(JSONArray(decrypt(file.readBytes()).toString(Charsets.UTF_8)))
     }
 
     fun save(context: Context, items: List<VatQrItem>) {
@@ -106,7 +107,7 @@ internal object VatQrInventory {
         require(items.map { it.qrToken }.distinct().size == items.size) { "Powtórzony token QR." }
         val target = File(context.noBackupFilesDir, FILE_NAME)
         val temporary = File(context.noBackupFilesDir, "$FILE_NAME.tmp")
-        temporary.writeBytes(encrypt(encode(items)))
+        temporary.writeBytes(encrypt(encode(items).toString().toByteArray(Charsets.UTF_8)))
         try {
             Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
