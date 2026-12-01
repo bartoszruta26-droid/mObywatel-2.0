@@ -60,7 +60,7 @@ Każde nowe hasło wymaga jawnego wpisu i testu. Nieznane formy pozostają cyfra
 - **1 osobach**, **21 osobach**, **101 badaniach** i wartości kończące się na 1 poza 11–19 pozostają numeryczne;
 - **1000 pacjentach** i większe wartości pozostają numeryczne;
 - **2 dzieciach** pozostaje numeryczne; konstrukcje zbiorowe wymagają odrębnej obsługi;
-- **2 położnych** pozostaje numeryczne, ponieważ ta forma może mieć więcej niż jedną interpretację fleksyjną;
+- **2 położnych** nie należy do nowego słownika miejscownika, ale wcześniejsza reguła dopełniacza nadal daje **dwóch położnych**;
 - formy innych przypadków, np. **osobami**, **osobom**, **nerce**, **wkłuciem**, pozostają poza regułą miejscownika;
 - daty, godziny, identyfikatory, wartości dziesiętne i zakresy zachowują dotychczasowe, wcześniejsze reguły ochronne;
 - normalizator nie interpretuje dawkowania, wyników badań, rozpoznań ani zaleceń.
