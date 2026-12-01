@@ -474,7 +474,7 @@ internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSetting
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
             caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
             x = 0f, y = 96f, scale = 2f, rotation = settings.crestRotation,
-            captionScale = 1.5f, captionPosition = "Pod grafiką", visible = settings.showCrest)
+            captionScale = 1.5f, captionPosition = "Po prawej", visible = settings.showCrest)
     )
 
 private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElement>): String =
@@ -521,7 +521,7 @@ internal data class LegitimacyPreviewSettings(
     val bumpMapAssetId: String = "",
     val bumpMapConfigured: Boolean = false,
     val bumpMapStrength: Float = 1.0f,
-    val bumpMapBitDepth: Int = 8,
+    val bumpMapBitDepth: Int = 6,
     val opticalMapsConfigured: Boolean = false,
     val photoBumpMapAssetId: String = "",
     val crestBumpMapAssetId: String = "",
@@ -538,7 +538,7 @@ internal data class LegitimacyPreviewSettings(
     val graphicElements: List<CredentialGraphicElement> = emptyList(),
     val graphicElementsConfigured: Boolean = false,
     val crestCaption: String = "",
-    val captionPosition: String = "Pod herbem",
+    val captionPosition: String = "Po prawej",
     val orientation: String = "PIONOWA",
     val visibleFields: Set<String> = emptySet(),
     val visibleFieldsConfigured: Boolean = false,
@@ -772,7 +772,7 @@ internal object LegitimacyPreviewSettingsStore {
             bumpMapAssetId = p.getString("${key}_bump_map_asset", "").orEmpty(),
             bumpMapConfigured = p.getBoolean("${key}_bump_map_configured", false),
             bumpMapStrength = p.getFloat("${key}_bump_map_strength", 1.0f).coerceIn(0f, 2.5f),
-            bumpMapBitDepth = p.getInt("${key}_bump_map_bit_depth", 8).let { if (it in setOf(4, 6, 8)) it else 8 },
+            bumpMapBitDepth = p.getInt("${key}_bump_map_bit_depth", 6).let { if (it in setOf(4, 6, 8)) it else 6 },
             opticalMapsConfigured = p.getBoolean("${key}_optical_maps_configured", false),
             photoBumpMapAssetId = p.getString("${key}_photo_bump_asset", "").orEmpty(),
             crestBumpMapAssetId = p.getString("${key}_crest_bump_asset", "").orEmpty(),
@@ -789,7 +789,7 @@ internal object LegitimacyPreviewSettingsStore {
             graphicElements = decodeCredentialGraphicElements(p.getString("${key}_graphic_elements", null)),
             graphicElementsConfigured = p.getBoolean("${key}_graphic_elements_configured", false),
             crestCaption = p.getString("${key}_caption", "").orEmpty(),
-            captionPosition = p.getString("${key}_caption_position", "Pod herbem").orEmpty(),
+            captionPosition = p.getString("${key}_caption_position", "Po prawej").orEmpty(),
             orientation = p.getString("${key}_orientation", "PIONOWA").orEmpty(),
             visibleFields = storedVisibleFields,
             visibleFieldsConfigured = p.getBoolean("${key}_visible_fields_configured", storedVisibleFields.isNotEmpty()),
@@ -1052,9 +1052,13 @@ private fun GraphicAssetPreviewGrid(
     choices: List<Triple<String, String, Bitmap?>>,
     onSelect: (String) -> Unit
 ) {
+    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, fontWeight = FontWeight.SemiBold)
-        choices.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth().clickable { expanded.value = !expanded.value }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(if (expanded.value) "−" else "+")
+        }
+        if (expanded.value) choices.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { (id, label, bitmap) ->
                     Card(
@@ -2130,8 +2134,8 @@ internal fun UnifiedCredentialCard(
             val bodyHeight = cardHeight - footerHeight
             val horizontalPadding = (cardWidth * 0.055f).coerceIn(9.dp, 22.dp)
             val verticalPadding = (bodyHeight * 0.045f).coerceIn(8.dp, 18.dp)
-            val photoWidth = (cardWidth * if (horizontal) 0.27f else 0.26f).coerceAtLeast(54.dp)
-            val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.57f else 0.24f)
+            val photoWidth = (cardWidth * if (horizontal) 0.32f else 0.34f).coerceAtLeast(54.dp)
+            val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.65f else 0.32f)
             val fieldLabelSize = (cardWidth.value * 0.032f).coerceIn(9f, 13f).sp
             val fieldValueSize = (cardWidth.value * 0.044f).coerceIn(12f, 17f).sp
             val leftColumnWidth = if (horizontal) photoWidth + (cardWidth * 0.045f)
@@ -2274,7 +2278,7 @@ internal fun UnifiedCredentialCard(
                                 val photoFrameShape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp)
                                 Box(
                                     Modifier.width(photoWidth)
-                                        .height(photoHeight.coerceAtMost(bodyHeight * 0.57f))
+                                        .height(photoHeight.coerceAtMost(bodyHeight * 0.65f))
                                         .graphicsLayer {
                                             // Fotografia jest osobną, lekko wypukłą płaszczyzną.
                                             translationX = if (animationEnabled) sensorRoll * 0.34f * density else 0f
