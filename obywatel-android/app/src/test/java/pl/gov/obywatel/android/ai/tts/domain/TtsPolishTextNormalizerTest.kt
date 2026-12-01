@@ -804,4 +804,12 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun inflectsFeminineLegalLocativesAndKeepsUncertainValues() {
+        val source = "O 32 pełnomocniczkach, o 3 wnioskodawczyniach, o 1 pełnomocniczkach"
+        assertEquals(
+            "O trzydziestu dwóch pełnomocniczkach, o trzech wnioskodawczyniach, o 1 pełnomocniczkach",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }

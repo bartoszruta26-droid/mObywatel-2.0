@@ -380,6 +380,7 @@ object TtsPolishTextNormalizer {
     // Exact locative-plural forms grouped by grammatical gender/personhood.
     // The surface form alone is not used to infer a noun class.
     private val feminineLocativePluralCountNouns = setOf(
+        "wnioskodawczyniach", "pełnomocniczkach",
         "osobach", "kobietach", "godzinach", "minutach", "sekundach",
         "tabletkach", "kapsułkach", "dawkach", "kroplach", "łyżkach",
         "szklankach", "stronach", "grupach", "jednostkach", "pacjentkach",
