@@ -249,9 +249,12 @@ class TtsPolishTextNormalizerTest {
     }
 
 
-    @Test fun preservesDigitsForMismatchedCountNounCasesAndForms() {
+    @Test fun inflectsSupportedGenitivePluralLowEndingsAndPreservesMismatchedCases() {
         val source = "21 godziny, 25 tabletki, 5 osoba, 22 osób, 22 godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, 22 badań, 22 badaniu"
-        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(
+            "21 godziny, 25 tabletki, 5 osoba, dwudziestu dwóch osób, dwudziestu dwóch godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, dwudziestu dwóch badań, 22 badaniu",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
     }
 
     @Test fun keepsCompoundDatesAndTimesAsNumericTokens() {
@@ -288,12 +291,12 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
-    @Test fun preservesOtherObliqueCasesAndMismatchedGenitivePluralForms() {
+    @Test fun inflectsUnambiguousGenitivePluralAndPreservesOtherObliqueCases() {
         val source = "1 osobie, 1 osobą, 1 godzinom, 1 badaniu, 1 pacjentowi, 1 pacjentem, " +
             "2 osób, 2 badań, 2 osoby, 2 badania, 2 pacjentów, 2 położnej, 2 dziecka, 2 pacjenta"
         assertEquals(
             "1 osobie, 1 osobą, 1 godzinom, 1 badaniu, 1 pacjentowi, 1 pacjentem, " +
-                "2 osób, 2 badań, dwie osoby, dwa badania, dwóch pacjentów, " +
+                "dwóch osób, dwóch badań, dwie osoby, dwa badania, dwóch pacjentów, " +
                 "2 położnej, 2 dziecka, 2 pacjenta",
             TtsPolishTextNormalizer.normalize(source).text
         )
@@ -336,9 +339,9 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.indexOf("1 pacjentkę") + 1, mapped.last + 1)
     }
 
-    @Test fun supportsGenitivePluralKropliOnlyForCompatibleCardinals() {
+    @Test fun supportsGenitivePluralKropliWithCaseAppropriateCardinals() {
         assertEquals(
-            "pięć kropli, dwie krople, 2 kropli",
+            "pięć kropli, dwie krople, dwóch kropli",
             TtsPolishTextNormalizer.normalize("5 kropli, 2 krople, 2 kropli").text
         )
     }
@@ -563,6 +566,18 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun inflectsFeminineAndNeuterGenitivePluralLowEndingsIncludingCompounds() {
+        val source = "2 nerek, 3 nerek, 4 nerek, 22 nerek, 23 nerek, 24 nerek, 102 nerek, 122 nerek, 1002 nerek, " +
+            "2 badań, 3 badań, 4 badań, 22 badań, 23 badań, 24 badań, 112 badań, 2002 badań, 5 nerek, 25 nerek"
+        assertEquals(
+            "dwóch nerek, trzech nerek, czterech nerek, dwudziestu dwóch nerek, dwudziestu trzech nerek, " +
+                "dwudziestu czterech nerek, stu dwóch nerek, stu dwudziestu dwóch nerek, tysiąc dwóch nerek, " +
+                "dwóch badań, trzech badań, czterech badań, dwudziestu dwóch badań, dwudziestu trzech badań, " +
+                "dwudziestu czterech badań, sto dwanaście badań, dwa tysiące dwóch badań, pięć nerek, dwadzieścia pięć nerek",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
     @Test fun inflectsClinicalCompoundCardinalsWithoutChangingNeuterAgreement() {
         val source = "22 nerki, 25 nerek, 22 stężenia, 25 stężeń"
         assertEquals(
@@ -589,6 +604,26 @@ class TtsPolishTextNormalizerTest {
         val neuterRange = result.sourceRangeForOutput(neuterStart, neuterStart + "jednego".length)
         assertEquals(source.indexOf("1 stężenia"), neuterRange.first)
         assertEquals(source.indexOf("1 stężenia") + 1, neuterRange.last + 1)
+    }
+
+    @Test fun mapsCompoundGenitivePluralCardinalsToExactUtf16DigitsAfterEmoji() {
+        val source = "😀 22 nerek; 😀 122 badań"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 dwudziestu dwóch nerek; 😀 stu dwudziestu dwóch badań", result.text)
+
+        val feminineStart = result.text.indexOf("dwudziestu dwóch")
+        val feminineRange = result.sourceRangeForOutput(
+            feminineStart, feminineStart + "dwudziestu dwóch".length
+        )
+        assertEquals(source.indexOf("22 nerek"), feminineRange.first)
+        assertEquals(source.indexOf("22 nerek") + 2, feminineRange.last + 1)
+
+        val neuterStart = result.text.indexOf("stu dwudziestu dwóch")
+        val neuterRange = result.sourceRangeForOutput(
+            neuterStart, neuterStart + "stu dwudziestu dwóch".length
+        )
+        assertEquals(source.indexOf("122 badań"), neuterRange.first)
+        assertEquals(source.indexOf("122 badań") + 3, neuterRange.last + 1)
     }
 
 }
