@@ -546,4 +546,49 @@ class TtsPolishTextNormalizerTest {
         assertEquals("", result.text)
         assertEquals(emptyList<TtsTextSourceMapping>(), result.mappings)
     }
+
+    @Test fun inflectsExplicitClinicalAnatomyNounsByGenderAndCount() {
+        val source = "1 nerki, 2 nerki, 5 nerek, 1 tętnicy, 2 tętnice, 5 tętnic, 1 kości, 2 kości, 5 kości, 1 komórki, 2 komórki, 5 komórek"
+        assertEquals(
+            "jednej nerki, dwie nerki, pięć nerek, jednej tętnicy, dwie tętnice, pięć tętnic, jednej kości, dwie kości, pięć kości, jednej komórki, dwie komórki, pięć komórek",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsExplicitClinicalNeuterNounsAcrossGenitiveAndPluralForms() {
+        val source = "1 stężenia, 2 stężenia, 5 stężeń, 1 wkłucia, 2 wkłucia, 5 wkłuć, 1 zakażenia, 2 zakażenia, 5 zakażeń"
+        assertEquals(
+            "jednego stężenia, dwa stężenia, pięć stężeń, jednego wkłucia, dwa wkłucia, pięć wkłuć, jednego zakażenia, dwa zakażenia, pięć zakażeń",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsClinicalCompoundCardinalsWithoutChangingNeuterAgreement() {
+        val source = "22 nerki, 25 nerek, 22 stężenia, 25 stężeń"
+        assertEquals(
+            "dwadzieścia dwie nerki, dwadzieścia pięć nerek, dwadzieścia dwa stężenia, dwadzieścia pięć stężeń",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesClinicalObliqueCasesOutsideTheExplicitLexicon() {
+        val source = "2 nerce, 2 nerkom, 2 ciśnieniu, 2 wkłuciem, 2 tętnicą, 2 wątrobie"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsClinicalGenitiveSingularExpansionsToExactUtf16DigitsAfterEmoji() {
+        val source = "😀 1 nerki; 😀 1 stężenia"
+        val result = TtsPolishTextNormalizer.normalize(source)
+
+        val feminineStart = result.text.indexOf("jednej")
+        val feminineRange = result.sourceRangeForOutput(feminineStart, feminineStart + "jednej".length)
+        assertEquals(source.indexOf("1 nerki"), feminineRange.first)
+        assertEquals(source.indexOf("1 nerki") + 1, feminineRange.last + 1)
+
+        val neuterStart = result.text.indexOf("jednego")
+        val neuterRange = result.sourceRangeForOutput(neuterStart, neuterStart + "jednego".length)
+        assertEquals(source.indexOf("1 stężenia"), neuterRange.first)
+        assertEquals(source.indexOf("1 stężenia") + 1, neuterRange.last + 1)
+    }
+
 }
