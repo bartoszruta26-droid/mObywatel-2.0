@@ -772,4 +772,12 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun preservesUnitTokensInsideUnderscoreIdentifiers() {
+        val source = "ID_5mg, ID_5mg/kg, 5 mg"
+        assertEquals(
+            "ID_5mg, ID_5mg/kg, 5 miligramów",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }
