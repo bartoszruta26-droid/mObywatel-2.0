@@ -788,11 +788,15 @@ object TtsPolishTextNormalizer {
             noun in feminineAccusativeSingularCountNouns -> value == 1
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
-            noun in femininePluralCountNouns -> takesNominativePlural
+            noun in femininePluralCountNouns ->
+                takesNominativePlural ||
+                    (noun in feminineGenitivePluralCountNouns && value != 1 && !takesNominativePlural)
             noun in feminineGenitivePluralCountNouns ->
                 value != 1 && !takesNominativePlural
             noun in neuterSingularCountNouns -> value == 1
-            noun in neuterPluralCountNouns -> takesNominativePlural
+            noun in neuterPluralCountNouns ->
+                takesNominativePlural ||
+                    (noun in neuterGenitivePluralCountNouns && value != 1 && !takesNominativePlural)
             noun in neuterGenitivePluralCountNouns ->
                 value != 1 && !takesNominativePlural
             noun in masculinePersonalSingularCountNouns -> value == 1
