@@ -79,6 +79,8 @@ data class AsrWordSegment(
     val endTimeMs: Long,
     val confidence: Float?
 ) {
+    override fun toString(): String = "AsrWordSegment(startTimeMs=$startTimeMs, endTimeMs=$endTimeMs)"
+
     init {
         require(text.isNotBlank())
         require(startTimeMs >= 0 && endTimeMs > startTimeMs)
@@ -139,6 +141,8 @@ sealed interface AsrEvent {
         val endTimeMs: Long,
         val confidence: Float?
     ) : AsrEvent {
+        override fun toString(): String = "PartialResult(startTimeMs=$startTimeMs, endTimeMs=$endTimeMs)"
+
         init {
             require(SESSION_ID_PATTERN.matches(sessionId))
             require(text.isNotEmpty())
@@ -155,6 +159,8 @@ sealed interface AsrEvent {
         val endTimeMs: Long,
         val confidence: Float?
     ) : AsrEvent {
+        override fun toString(): String = "FinalResult(startTimeMs=$startTimeMs, endTimeMs=$endTimeMs)"
+
         init {
             require(SESSION_ID_PATTERN.matches(sessionId))
             require(text.isNotEmpty())

@@ -10,6 +10,20 @@ import org.junit.Test
 
 class AsrEngineContractTest {
     @Test
+    fun diagnosticStringsOmitTranscriptSegmentsAndSessionId() {
+        val secret = "Fikcyjna treść dyktowana"
+        val id = "private-session"
+        val word = AsrWordSegment(secret, 0, 100, null)
+        val partial = AsrEvent.PartialResult(id, secret, 0, 100, null)
+        val final = AsrEvent.FinalResult(id, secret, listOf(word), 0, 100, null)
+        for (value in listOf(word, partial, final)) {
+            assertTrue(secret !in value.toString())
+            assertTrue(id !in value.toString())
+        }
+        assertEquals(secret, final.segments.single().text)
+    }
+
+    @Test
     fun requestDefaultsToPolishLocalDictation() {
         val request = AsrRequest(sessionId = "asr-1")
 
