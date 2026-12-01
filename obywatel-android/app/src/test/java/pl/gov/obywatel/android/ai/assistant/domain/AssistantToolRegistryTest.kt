@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.domain
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -69,6 +71,27 @@ class AssistantToolRegistryTest {
         gateway: ToolConfirmationGateway,
         maxCallsPerSession: Int = AssistantToolRegistry.DEFAULT_MAX_CALLS_PER_SESSION
     ) = AssistantToolRegistry(tools, gateway, allowAllExecutionAuthorization, maxCallsPerSession)
+
+    @Test(timeout = 5000)
+    fun rejectsDuplicateExternalCallWhileOriginalAwaitsConfirmationAndAfterCompletion() = runBlocking {
+        val tool = FakeTool(descriptor("letter.send", AssistantToolRisk.EXTERNAL_ACTION, "send", false))
+        val prompted = CompletableDeferred<Unit>()
+        val approval = CompletableDeferred<Boolean>()
+        val registry = registry(listOf(tool), ToolConfirmationGateway {
+            prompted.complete(Unit)
+            approval.await()
+        })
+        val session = policy(allowed = setOf("letter.send"), permissions = setOf("send"))
+        val call = proposal("letter.send")
+        val first = async { registry.dispatch(call, session) }
+        prompted.await()
+        val duplicate = AssistantToolDispatchResult.Rejected(AssistantToolRejection.DUPLICATE_EFFECT_CALL)
+        assertEquals(duplicate, registry.dispatch(call, session))
+        approval.complete(true)
+        assertTrue(first.await() is AssistantToolDispatchResult.Executed)
+        assertEquals(duplicate, registry.dispatch(call, session))
+        assertEquals(1, tool.executionCount)
+    }
 
     @Test
     fun rejectsUnknownAndNonAllowlistedToolsWithoutExecution() = runBlocking {

@@ -174,6 +174,7 @@ enum class AssistantToolRejection {
     DOCUMENT_OUTSIDE_SELECTED_SCOPE,
     INVALID_ARGUMENTS,
     CALL_LIMIT_REACHED,
+    DUPLICATE_EFFECT_CALL,
     CONFIRMATION_SUMMARY_REQUIRED,
     CONFIRMATION_UNAVAILABLE,
     EXECUTION_AUTHORIZATION_REVOKED,
@@ -205,7 +206,12 @@ class AssistantToolRegistry(
     )
 
     private val toolsById: Map<String, RegisteredTool>
-    private val sessionCallCounts = ConcurrentHashMap<String, AtomicInteger>()
+    private class SessionCalls {
+        val attempts = AtomicInteger()
+        val effectIds = ConcurrentHashMap.newKeySet<String>()
+    }
+
+    private val sessionCalls = ConcurrentHashMap<String, SessionCalls>()
 
     init {
         require(maxCallsPerSession in 1..MAX_ALLOWED_CALLS_PER_SESSION)
@@ -227,8 +233,8 @@ class AssistantToolRegistry(
         proposal: LlmToolCallProposal,
         policy: AssistantToolSessionPolicy
     ): AssistantToolDispatchResult {
-        val calls = sessionCallCounts.computeIfAbsent(policy.sessionId) { AtomicInteger(0) }
-        if (calls.incrementAndGet() > maxCallsPerSession) {
+        val calls = sessionCalls.computeIfAbsent(policy.sessionId) { SessionCalls() }
+        if (calls.attempts.getAndUpdate { if (it < maxCallsPerSession) it + 1 else it } >= maxCallsPerSession) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.CALL_LIMIT_REACHED)
         }
 
@@ -277,6 +283,11 @@ class AssistantToolRegistry(
             } ?: return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.CONFIRMATION_SUMMARY_REQUIRED
             )
+            val changesState = descriptor.risk == AssistantToolRisk.WRITE_LOCAL ||
+                descriptor.risk == AssistantToolRisk.EXTERNAL_ACTION
+            if (changesState && !calls.effectIds.add(proposal.callId)) {
+                return AssistantToolDispatchResult.Rejected(AssistantToolRejection.DUPLICATE_EFFECT_CALL)
+            }
             val approved = try {
                 confirmationGateway.confirm(
                     AssistantToolConfirmationPrompt(
@@ -332,7 +343,7 @@ class AssistantToolRegistry(
     /** Call when a conversation/session ends; it does not remove tools or persistent data. */
     fun clearSession(sessionId: String) {
         require(sessionId.matches(SESSION_ID_PATTERN))
-        sessionCallCounts.remove(sessionId)
+        sessionCalls.remove(sessionId)
     }
 
     companion object {
