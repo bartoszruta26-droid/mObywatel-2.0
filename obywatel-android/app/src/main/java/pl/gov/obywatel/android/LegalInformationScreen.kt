@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun LegalInformationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    var showVat by rememberSaveable { mutableStateOf(false) }
     var showClergyOffice by rememberSaveable { mutableStateOf(false) }
     var showFundRegulation by rememberSaveable { mutableStateOf(false) }
     var showDetailedPfcModel by rememberSaveable { mutableStateOf(false) }
@@ -54,7 +55,8 @@ fun LegalInformationScreen(onBack: () -> Unit) {
     var showPublicAuthorityPfc by rememberSaveable { mutableStateOf(false) }
     var showMandateCompetency by rememberSaveable { mutableStateOf(false) }
     var showMandateStatute by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc || showMandateCompetency || showMandateStatute) {
+    BackHandler(enabled = showVat || showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc || showMandateCompetency || showMandateStatute) {
+        showVat = false
         showClergyOffice = false
         showFundRegulation = false
         showDetailedPfcModel = false
@@ -63,9 +65,29 @@ fun LegalInformationScreen(onBack: () -> Unit) {
         showMandateCompetency = false
         showMandateStatute = false
     }
-    BackHandler(enabled = !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) { onBack() }
+    BackHandler(enabled = !showVat && !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) { onBack() }
 
     val rawText = when {
+        showVat -> """VAT — EKSPORT, ODLICZENIE I ZWROT
+
+Stawka 0% przy eksporcie towarów
+Art. 2 pkt 8 i art. 41 ust. 4–9 i 11 ustawy o VAT oraz art. 146 ust. 1 lit. a–b dyrektywy 2006/112/WE: eksport bezpośredni lub pośredni wymaga spełnienia ustawowych przesłanek, w tym wywozu poza UE i odpowiedniego potwierdzenia celnego. Sam zamiar wywozu nie wystarcza. Art. 41 ust. 6–9 reguluje terminy uzyskania dowodu, rozliczenie i późniejszą korektę.
+
+Odliczenie i zwrot podatku
+Art. 86–87 ustawy o VAT oraz art. 168–169 dyrektywy: odliczenie podatku naliczonego zależy od statusu podatnika, związku zakupów z czynnościami dającymi prawo do odliczenia oraz pozostałych przesłanek i ograniczeń ustawowych. Eksport opodatkowany stawką 0% może zachować prawo do odliczenia. Nie istnieje odrębne automatyczne prawo do „odpisu 0%”. Zwrot nadwyżki podatku podlega odrębnym warunkom.
+
+Pomoc humanitarna
+Art. 146 ust. 1 lit. c i ust. 2 dyrektywy przewiduje szczególną regulację dostaw na rzecz uznanych organizacji wywożących towary poza UE w ramach działalności humanitarnej, dobroczynnej lub edukacyjnej. Należy sprawdzić krajowe przepisy wykonawcze i warunki uznania organizacji. Sam cel dobroczynny lub posiadanie dokumentu w aplikacji nie nadaje uprawnienia podatkowego.
+
+Osoby fizyczne
+Zakup prywatny lub zakup na rzecz potrzebujących nie daje automatycznie prawa do odliczenia VAT. Zwolnienie podmiotowe, stawka 0% i procedura TAX FREE to odrębne instytucje. Przy TAX FREE obowiązują szczególne warunki art. 126–130 ustawy.
+
+Źródła urzędowe do weryfikacji aktualnego brzmienia
+https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20040540535
+https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32006L0112
+https://www.podatki.gov.pl/vat/
+
+Informacja ogólna, nie decyzja podatkowa. Przed transakcją należy zweryfikować aktualne przepisy i dokumenty.""".trimIndent()
         showClergyOffice -> OfficialDocumentContentRepository.legalText(context, "clergy_office", "Treść opracowania nie jest dostępna.")
         showNonParliamentaryMandate -> OfficialDocumentContentRepository.legalText(context, "non_parliamentary_mandate", "Treść opracowania nie jest dostępna.")
         showPublicAuthorityPfc -> OfficialDocumentContentRepository.legalText(context, "public_authority_pfc", "Treść opracowania nie jest dostępna.")
@@ -77,6 +99,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
     }
     val displayedText = if (showMandateStatute || showFundRegulation || showDetailedPfcModel) markdownToDisplayText(rawText) else rawText
     val pageTitle = when {
+        showVat -> "VAT — eksport, odliczenie i zwrot"
         showClergyOffice -> "Duchowny, szafarz i posługa biskupia"
         showNonParliamentaryMandate -> "Interpretacja prawna mandatu nieparlamentarnego"
         showPublicAuthorityPfc -> "Piastowanie organu władzy publicznej i Cel PFC"
@@ -102,8 +125,9 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 IconButton(onClick = {
-                    if (showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc || showMandateCompetency || showMandateStatute) {
-                        showClergyOffice = false
+                    if (showVat || showClergyOffice || showFundRegulation || showDetailedPfcModel || showNonParliamentaryMandate || showPublicAuthorityPfc || showMandateCompetency || showMandateStatute) {
+                        showVat = false
+        showClergyOffice = false
                         showFundRegulation = false
                         showDetailedPfcModel = false
                         showNonParliamentaryMandate = false
@@ -121,7 +145,16 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
             }
-            if (!showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) {
+            if (!showVat && !showClergyOffice && !showFundRegulation && !showDetailedPfcModel && !showNonParliamentaryMandate && !showPublicAuthorityPfc && !showMandateCompetency && !showMandateStatute) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { showVat = true },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Służba VAT — podstawy prawne", fontWeight = FontWeight.SemiBold)
+                        Text("Eksport 0%, odliczenie, zwrot i pomoc humanitarna", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { showNonParliamentaryMandate = true },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
