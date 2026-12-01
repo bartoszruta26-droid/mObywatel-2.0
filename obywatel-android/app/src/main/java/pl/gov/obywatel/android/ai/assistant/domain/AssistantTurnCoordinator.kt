@@ -88,6 +88,9 @@ class AssistantTurnCoordinator(
                             if (completion != null || failure != null) {
                                 throw AssistantTurnProtocolException("Zdarzenie tekstowe wystąpiło po zdarzeniu końcowym.")
                             }
+                            if (event.text.length > MAX_TURN_TEXT_UTF16 - completeText.length) {
+                                throw StreamLimitExceeded(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
+                            }
                             roundText.append(event.text)
                             completeText.append(event.text)
                             onEvent(AssistantTurnEvent.TextDelta(event.text))
@@ -95,6 +98,9 @@ class AssistantTurnCoordinator(
                         is LlmEvent.ToolCallProposed -> {
                             if (completion != null || failure != null) {
                                 throw AssistantTurnProtocolException("Propozycja narzędzia wystąpiła po zdarzeniu końcowym.")
+                            }
+                            if (proposals.size >= maxToolCallsPerTurn - toolResults.size) {
+                                throw StreamLimitExceeded(AssistantTurnFailure.TOOL_CALL_LIMIT_REACHED)
                             }
                             proposals += event.proposal
                             onEvent(AssistantTurnEvent.ToolProposed(event.proposal))
@@ -140,8 +146,7 @@ class AssistantTurnCoordinator(
                 if (toolRounds >= maxToolRounds) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_ROUND_LIMIT_REACHED)
                 }
-                if (proposals.size > maxToolCallsPerTurn - toolResults.size ||
-                    proposals.map { it.callId }.toSet().size != proposals.size ||
+                if (proposals.map { it.callId }.toSet().size != proposals.size ||
                     proposals.any { it.callId in seenCallIds }
                 ) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_CALL_LIMIT_REACHED)
@@ -188,6 +193,11 @@ class AssistantTurnCoordinator(
                 runCatching { provider.cancel(request.requestId) }
             }
             throw cancelled
+        } catch (limit: StreamLimitExceeded) {
+            withContext(NonCancellable) {
+                runCatching { provider.cancel(request.requestId) }
+            }
+            return AssistantTurnResult.Failed(limit.failure)
         } catch (_: AssistantTurnProtocolException) {
             return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR)
         } catch (_: IllegalArgumentException) {
@@ -206,9 +216,12 @@ class AssistantTurnCoordinator(
         AssistantToolDispatchResult.ConfirmationDeclined -> "Użytkownik odmówił potwierdzenia działania."
     }
 
+    private class StreamLimitExceeded(val failure: AssistantTurnFailure) : RuntimeException()
+
     private class AssistantTurnProtocolException(message: String) : IllegalStateException(message)
 
     companion object {
+        const val MAX_TURN_TEXT_UTF16 = 262_144
         const val DEFAULT_MAX_TOOL_ROUNDS = 3
         const val MAX_ALLOWED_TOOL_ROUNDS = 8
         const val DEFAULT_MAX_TOOL_CALLS_PER_TURN = 8

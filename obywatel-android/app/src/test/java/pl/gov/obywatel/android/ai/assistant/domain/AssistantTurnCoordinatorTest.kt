@@ -98,6 +98,37 @@ class AssistantTurnCoordinatorTest {
         )
 
     @Test
+    fun rejectsExcessTextBeforeNotifyingTheUi() = runBlocking {
+        val full = "a".repeat(AssistantTurnCoordinator.MAX_TURN_TEXT_UTF16)
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.TextDelta("turn-1", full), LlmEvent.TextDelta("turn-1", "x")
+        )))
+        var delivered = 0
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy()) {
+            if (it is AssistantTurnEvent.TextDelta) delivered += it.text.length
+        }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED), result)
+        assertEquals(full.length, delivered)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
+    fun stopsProposalStreamAtLimitWithoutDispatchingPartialRound() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.ToolCallProposed("turn-1", toolProposal("one")),
+            LlmEvent.ToolCallProposed("turn-1", toolProposal("two"))
+        )))
+        val coordinator = AssistantTurnCoordinator(provider, registry(tool), maxToolCallsPerTurn = 1)
+        var delivered = 0
+        val result = coordinator.run(request(), policy()) { if (it is AssistantTurnEvent.ToolProposed) delivered++ }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_CALL_LIMIT_REACHED), result)
+        assertEquals(1, delivered)
+        assertEquals(0, tool.executions)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
     fun executesOnlyThroughRegistryAndFeedsTypedToolOutputIntoNextRound() = runBlocking {
         val tool = FakeTool()
         val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))

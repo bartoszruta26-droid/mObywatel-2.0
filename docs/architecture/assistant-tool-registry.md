@@ -82,3 +82,5 @@ To nadal warstwa orkiestracji domenowej. Nie ma jeszcze rzeczywistego runtime'u 
 To kontrakt dla adaptera aplikacji, a nie gotowa integracja z magazynem uprawnień Androida. Dopóki adapter nie zapewni rzeczywistej synchronizacji z cyklem życia uprawnień i sesji, nie należy deklarować atomowej ochrony przed ich równoczesnym unieważnieniem.
 
 Rejestr rezerwuje identyfikator wywołania zapisu lokalnego lub operacji zewnętrznej przed pokazaniem potwierdzenia. Rezerwacja obowiązuje do końca sesji także po odmowie, anulowaniu albo błędzie. Ponowna świadoma próba wymaga nowego identyfikatora oraz nowej zgody. Ochrona w pamięci obejmuje tę instancję rejestru. Dostawca wysyłki nadal wymaga trwałego klucza operacji i uzgodnienia niepewnego wyniku po restarcie.
+
+Koordynator kontroluje limity w czasie odbioru strumienia. Budżet 262 144 jednostek UTF-16 obejmuje odpowiedź ze wszystkich rund jednej tury. Nadmiarowa propozycja lub fragment tekstu kończy odbiór przed przekazaniem zdarzenia do UI. Koordynator żąda anulowania generacji, a narzędzia z nieukończonej rundy pozostają niewykonane.
