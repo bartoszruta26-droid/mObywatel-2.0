@@ -344,8 +344,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
                         SegmentedButtonDefaults.itemShape(index, 7),
                         modifier = Modifier.weight(1f).height(48.dp),
-                        icon = {},
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) {
+                        icon = {}) {
                         Text(item.second, maxLines = 1, softWrap = false,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall)
