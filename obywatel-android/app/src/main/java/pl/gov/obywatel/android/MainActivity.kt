@@ -2817,7 +2817,8 @@ private fun DocumentEditorCatalogScreen(
                             Image(
                                 painter = painterResource(documentGroupIconResource(group)),
                                 contentDescription = "Ikona grupy: $group",
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(34.dp),
+                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF1976D2))
                             )
                             Text(group, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                             Text("${entries.size} dokumentów", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
@@ -2829,7 +2830,8 @@ private fun DocumentEditorCatalogScreen(
                                 .clickable { onOpenDocument(id) }
                                 .padding(horizontal = 8.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(32.dp))
+                                Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(32.dp),
+                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF1976D2)))
                                 Text(title, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                                 TextButton(onClick = { onOpenDocument(id) }) { Text("Edytuj") }
