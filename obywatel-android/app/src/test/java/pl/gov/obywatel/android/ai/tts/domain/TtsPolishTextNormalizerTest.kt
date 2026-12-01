@@ -192,10 +192,10 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
-    @Test fun inflectsExplicitMasculinePersonalNominativePluralOnlyForTwoThroughFour() {
+    @Test fun inflectsExplicitMasculinePersonalNominativePluralAndInstrumentalForms() {
         val source = "2 pacjenci, 3 lekarze, 4 terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, 2 pacjentami, 3 lekarzach, 2 dzieci"
         assertEquals(
-            "dwaj pacjenci, trzej lekarze, czterej terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, 2 pacjentami, 3 lekarzach, 2 dzieci",
+            "dwaj pacjenci, trzej lekarze, czterej terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, dwoma pacjentami, 3 lekarzach, 2 dzieci",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -224,10 +224,10 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.indexOf("3 lekarze") + 1, secondRange.last + 1)
     }
 
-    @Test fun inflectsFeminineClinicalRolesAndPreservesUnsupportedCases() {
+    @Test fun inflectsFeminineClinicalRolesAndInstrumentalMasculinePersonalForms() {
         val source = "1 pacjentka, 2 pacjentki, 5 pielęgniarek, 22 terapeutki, 2 pacjentami, 2 lekarze, 2 dzieci"
         assertEquals(
-            "jedna pacjentka, dwie pacjentki, pięć pielęgniarek, dwadzieścia dwie terapeutki, 2 pacjentami, dwaj lekarze, 2 dzieci",
+            "jedna pacjentka, dwie pacjentki, pięć pielęgniarek, dwadzieścia dwie terapeutki, dwoma pacjentami, dwaj lekarze, 2 dzieci",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -252,7 +252,7 @@ class TtsPolishTextNormalizerTest {
     @Test fun inflectsSupportedGenitivePluralLowEndingsAndPreservesMismatchedCases() {
         val source = "21 godziny, 25 tabletki, 5 osoba, 22 osób, 22 godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, 22 badań, 22 badaniu"
         assertEquals(
-            "21 godziny, 25 tabletki, 5 osoba, dwudziestu dwóch osób, dwudziestu dwóch godzin, dwudziestu dwóm godzinom, 22 godzinami, 22 godzinach, 5 badania, dwudziestu dwóch badań, 22 badaniu",
+            "21 godziny, 25 tabletki, 5 osoba, dwudziestu dwóch osób, dwudziestu dwóch godzin, dwudziestu dwóm godzinom, dwudziestoma dwiema godzinami, 22 godzinach, 5 badania, dwudziestu dwóch badań, 22 badaniu",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -606,9 +606,55 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun inflectsInstrumentalPluralCardinalsForExplicitClinicalAndEverydayNouns() {
+        val source = "2 osobami, 2 badaniami, 2 pacjentami, 3 kobietami, 4 godzinami, 5 tabletkami, " +
+            "11 badaniami, 12 stężeniami, 15 wkłuciami, 20 zaleceniami, 22 pacjentami, 25 lekarzami, " +
+            "32 nerkami, 33 tętnicami, 34 komórkami, 104 badaniami, 115 wkłuciami, 200 urządzeniami, " +
+            "222 pacjentami, 999 powikłaniami, 2 kośćmi, 2 rękami, 2 nogami, 2 stopami"
+        assertEquals(
+            "dwiema osobami, dwoma badaniami, dwoma pacjentami, trzema kobietami, czterema godzinami, pięcioma tabletkami, " +
+                "jedenastoma badaniami, dwunastoma stężeniami, piętnastoma wkłuciami, dwudziestoma zaleceniami, " +
+                "dwudziestoma dwoma pacjentami, dwudziestoma pięcioma lekarzami, trzydziestoma dwiema nerkami, " +
+                "trzydziestoma trzema tętnicami, trzydziestoma czterema komórkami, stu czterema badaniami, " +
+                "stu piętnastoma wkłuciami, dwustu urządzeniami, dwustu dwudziestoma dwoma pacjentami, " +
+                "dziewięciuset dziewięćdziesięcioma dziewięcioma powikłaniami, dwiema kośćmi, dwiema rękami, " +
+                "dwiema nogami, dwiema stopami",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesInstrumentalPluralFormsOutsideTheBoundedRangeAndCollectiveOrAmbiguousForms() {
+        val source = "1 osobami, 21 osobami, 101 badaniami, 1000 pacjentami, 2 dziećmi, " +
+            "2 położnymi, 2 pacjentowi, 2 osobach, 2 nerce, 2 wkłuciem"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsCompoundInstrumentalPluralCardinalsToExactUtf16DigitsAfterEmoji() {
+        val source = "😀 122 nerkami; 😀 222 badaniami"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(
+            "😀 stu dwudziestoma dwiema nerkami; 😀 dwustu dwudziestoma dwoma badaniami",
+            result.text
+        )
+
+        val firstStart = result.text.indexOf("stu dwudziestoma dwiema")
+        val firstRange = result.sourceRangeForOutput(
+            firstStart, firstStart + "stu dwudziestoma dwiema".length
+        )
+        assertEquals(source.indexOf("122 nerkami"), firstRange.first)
+        assertEquals(source.indexOf("122 nerkami") + 3, firstRange.last + 1)
+
+        val secondStart = result.text.indexOf("dwustu dwudziestoma dwoma")
+        val secondRange = result.sourceRangeForOutput(
+            secondStart, secondStart + "dwustu dwudziestoma dwoma".length
+        )
+        assertEquals(source.indexOf("222 badaniami"), secondRange.first)
+        assertEquals(source.indexOf("222 badaniami") + 3, secondRange.last + 1)
+    }
+
     @Test fun preservesDativePluralFormsOutsideTheBoundedRangeAndCollectiveNumerals() {
         val source = "1 osobom, 21 osobom, 101 badaniom, 1000 pacjentom, 2 dzieciom, " +
-            "2 pacjentowi, 2 osobami, 2 osobach, 2 pacjentach, 2 pacjentami"
+            "2 pacjentowi, 2 osobach, 2 pacjentach, 2 dziećmi"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
