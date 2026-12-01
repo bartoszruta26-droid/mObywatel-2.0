@@ -758,6 +758,7 @@ object TtsPolishTextNormalizer {
     ): Boolean {
         val start = match.range.first
         if (start in unitNumberStarts) return true
+        if (match.value.length > 1 && match.value.startsWith('0')) return true
         // The regex cannot start inside dotted decimals, but a comma is also a
         // Polish decimal separator and must protect its fractional digits.
         if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) return true

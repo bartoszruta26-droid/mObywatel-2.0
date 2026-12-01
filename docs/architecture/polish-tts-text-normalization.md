@@ -176,3 +176,7 @@ Preferowany kandydat ONNX do prototypu ekspresji: polski Matcha-TTS-PL z tokenam
 Metoda `sourceRangeForOutput(startUtf16, endUtf16)` przyjmuje indeksy UTF-16 zgodne z `String.length`, `indexOf` i zakresami dopasowań Kotlin/JVM. Odrzuca jednak początek lub koniec zakresu umieszczony pomiędzy wysokim i niskim surogatem. Dzięki temu zaznaczenie nie może zwrócić połowy znaku spoza podstawowej płaszczyzny wielojęzycznej (np. emoji). Cały znak zajmuje dwie jednostki UTF-16 i jest mapowany jako niepodzielny zakres.
 
 Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego mapowania znaku uzupełniającego po wcześniejszej zamianie skrótu. Mapowanie źródłowe nadal używa indeksów UTF-16, a nie indeksów punktów kodowych ani bajtów UTF-8.
+
+## Identyfikatory i liczebniki w dokumentach
+
+- Samodzielny numer z zerami wiodącymi zachowuje wszystkie cyfry (np. numer sprawy `007`). Pojedyncze zero i dzień w oznaczonej dacie mają odrębne reguły.

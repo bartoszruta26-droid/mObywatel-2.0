@@ -764,4 +764,12 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.indexOf("122 badań") + 3, neuterRange.last + 1)
     }
 
+
+    @Test fun preservesZeroPaddedIdentifiersOutsideLabelledDates() {
+        val source = "😀 Numer 007, 0000, 0, data: 05 marca 2026"
+        assertEquals(
+            "😀 Numer 007, 0000, zero, data: piątego marca 2026",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }
