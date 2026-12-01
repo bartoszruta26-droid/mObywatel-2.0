@@ -85,4 +85,16 @@ class DocumentTileStackStateTest {
         val stacks = mapOf("a" to listOf("a", "b", "c"))
         org.junit.Assert.assertEquals(stacks, DocumentTileStackState.removeMember(stacks, "a", "z"))
     }
+
+    @Test
+    fun savingOneSectionPreservesUnrelatedStacks() {
+        val result = DocumentTileStackState.mergeSection("a,b|x,y", setOf("a", "b", "c"), mapOf("a" to listOf("a", "c")))
+        assertEquals(mapOf("x" to listOf("x", "y"), "a" to listOf("a", "c")),
+            DocumentTileStackState.decode(result, setOf("a", "b", "c", "x", "y")))
+    }
+
+    @Test
+    fun separatingSectionStackDoesNotEraseOtherSections() {
+        assertEquals("x,y", DocumentTileStackState.mergeSection("a,b|x,y", setOf("a", "b"), emptyMap()))
+    }
 }
