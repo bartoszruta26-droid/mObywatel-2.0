@@ -10,6 +10,16 @@ import org.junit.Test
 
 class AsrEngineContractTest {
     @Test
+    fun acceptsFullSecondAtPcmChunkLimitAndKeepsItsOwnBuffer() {
+        val input = ByteArray(AsrAudioChunk.MAX_CHUNK_BYTES)
+        input[input.lastIndex] = 42
+        val chunk = AsrAudioChunk(input, 0)
+        input.fill(0)
+        assertEquals(AsrAudioChunk.MAX_CHUNK_BYTES, chunk.byteCount)
+        assertEquals(42.toByte(), chunk.copySamples().last())
+    }
+
+    @Test
     fun diagnosticStringsOmitTranscriptSegmentsAndSessionId() {
         val secret = "Fikcyjna treść dyktowana"
         val id = "private-session"

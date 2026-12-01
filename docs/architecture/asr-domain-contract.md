@@ -54,3 +54,5 @@ Testy JVM obejmują domyślny tryb polskiego dyktowania, jawne przełączenie na
 Osobny adapter mikrofonu powinien uzyskać uprawnienie dopiero po akcji użytkownika, obsłużyć przerwanie sesji przez połączenie telefoniczne i utratę audio focus oraz przekazywać PCM bez zapisywania surowego audio. Wybór runtime'u ASR wymaga osobnego audytu licencji kodu, wag, fonetyzatora i testów polskiego korpusu.
 
 Reprezentacja tekstowa częściowego wyniku, końcowego wyniku i segmentu słowa podaje typ oraz granice czasowe. Treść dyktowania pozostaje dostępna w polach domenowych przeznaczonych dla odbiorcy wyniku. Adapter odpowiada za wykluczenie tych pól z telemetrii.
+
+Konstruktor porcji PCM sprawdza czas, rozmiar i kompletność próbek przed skopiowaniem bufora. Górna granica 32 000 bajtów obejmuje pełną sekundę dźwięku mono PCM S16LE przy 16 kHz.

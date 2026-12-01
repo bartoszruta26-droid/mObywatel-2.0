@@ -51,16 +51,17 @@ class AsrAudioChunk(
     pcmS16le: ByteArray,
     val timestampMs: Long
 ) {
-    private val samples = pcmS16le.copyOf()
+    private val samples: ByteArray
 
     val byteCount: Int get() = samples.size
 
     init {
         require(timestampMs >= 0)
-        require(samples.isNotEmpty() && samples.size <= MAX_CHUNK_BYTES)
-        require(samples.size % BYTES_PER_SAMPLE == 0) {
+        require(pcmS16le.size in 1..MAX_CHUNK_BYTES)
+        require(pcmS16le.size % BYTES_PER_SAMPLE == 0) {
             "PCM S16LE musi zawierać pełną liczbę próbek."
         }
+        samples = pcmS16le.copyOf()
     }
 
     fun copySamples(): ByteArray = samples.copyOf()
