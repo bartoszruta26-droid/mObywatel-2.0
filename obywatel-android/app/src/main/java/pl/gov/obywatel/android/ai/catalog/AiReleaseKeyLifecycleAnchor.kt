@@ -158,6 +158,22 @@ object AiReleaseKeyLifecycleCheckpointPolicy {
         )
     }
 
+    /**
+     * Checks a proposed atomic replacement against the exact predecessor
+     * used to validate the signed record. Providers MUST perform this check
+     * inside their isolated durable compare-and-swap transaction.
+     */
+    fun validateCompareAndSwap(
+        stored: AiReleaseKeyLifecycleCheckpoint,
+        expected: AiReleaseKeyLifecycleCheckpoint,
+        next: AiReleaseKeyLifecycleCheckpoint
+    ) {
+        if (stored != expected) {
+            fail("Checkpoint zmienił się od chwili walidacji poprzednika; odrzucono konkurencyjny zapis.")
+        }
+        validateAdvance(stored, next)
+    }
+
     private fun validateChainAdvance(
         name: String,
         currentSequence: Long,
