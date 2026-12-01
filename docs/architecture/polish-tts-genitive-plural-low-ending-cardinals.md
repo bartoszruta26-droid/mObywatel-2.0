@@ -30,7 +30,7 @@ Dla pozostałych zakończeń zachowana jest dotychczasowa forma liczebnika, np. 
 
 Wykorzystane są istniejące formy dopełniacza liczby mnogiej, m.in.:
 
-- żeńskie: osoby, kobiet, godzin, minut, sekund, tabletek, kapsułek, dawek, kropli, łyżek, szklanek, stron, grup, jednostek, pacjentek, lekarek, pielęgniarek, położnych, diagnostek, terapeutek, fizjoterapeutek, nerek, wątrób, śledzion, tętnic, żył, komórek, tkanek, kończyn, ran, blizn, próbek, komór, jam, chrząstek, płytek, błon, siatkówek, macic, trzustek;
+- żeńskie: osób, kobiet, godzin, minut, sekund, tabletek, kapsułek, dawek, kropli, łyżek, szklanek, stron, grup, jednostek, pacjentek, lekarek, pielęgniarek, położnych, diagnostek, terapeutek, fizjoterapeutek, nerek, wątrób, śledzion, tętnic, żył, komórek, tkanek, kończyn, ran, blizn, próbek, komór, jam, chrząstek, płytek, błon, siatkówek, macic, trzustek;
 - nijakie: badań, miejsc, okien, zaleceń, ćwiczeń, zdarzeń, rozpoznań, świadczeń, pytań, zadań, urządzeń, stężeń, ciśnień, złamań, zakażeń, zapaleń, uszkodzeń, krwawień, znieczuleń, podań, wkłuć, stłuczeń, przemieszczeń, powikłań, zwężeń, wstrzyknięć, przetoczeń, przeszczepień.
 
 Słownik jest zamknięty. Nowe formy wymagają jawnego wpisu i testu.
