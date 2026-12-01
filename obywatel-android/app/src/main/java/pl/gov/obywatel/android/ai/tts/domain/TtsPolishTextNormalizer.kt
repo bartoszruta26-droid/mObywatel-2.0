@@ -104,7 +104,7 @@ object TtsPolishTextNormalizer {
         "(?iu)(?<![\\p{L}\\p{N}_])(\\d+(?:[,.]\\d+)?)(\\s*)(mg\\s*/\\s*kg\\s*/\\s*dobę|mg\\s*/\\s*kg|mg\\s*/\\s*dl|ml\\s*/\\s*h|mmol\\s*/\\s*l|(?:µmol|μmol|umol)\\s*/\\s*l|ng\\s*/\\s*ml|meq\\s*/\\s*l|iu\\s*/\\s*ml|u\\s*/\\s*l)(?![\\p{L}\\p{N}_/\\-])"
     )
     private val standaloneIntegerPattern = Regex(
-        "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
+        "(?<![\\p{L}\\p{N}_.\\/:+−-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+−-]|,(?=\\d))"
     )
     private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
     private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")

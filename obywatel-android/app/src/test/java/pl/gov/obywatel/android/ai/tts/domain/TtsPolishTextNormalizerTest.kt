@@ -820,4 +820,12 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun preservesSignedNumbersAndSubtractionWrittenWithUnicodeMinus() {
+        val source = "Temperatura −5, różnica 7−2, wynik 5"
+        assertEquals(
+            "Temperatura −5, różnica 7−2, wynik pięć",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }

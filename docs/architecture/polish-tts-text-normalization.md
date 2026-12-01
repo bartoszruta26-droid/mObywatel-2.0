@@ -186,3 +186,4 @@ Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego
 - Celownik obejmuje adresatów korespondencji, np. „doręczono dwóm świadkom”. Dla form spoza obsługiwanego zakresu normalizator zachowuje cyfrę.
 - Żeńskie formy „wnioskodawczyniach” i „pełnomocniczkach” również uruchamiają miejscownik, np. „o trzech wnioskodawczyniach”.
 - Skróty otoczone granicami wyrazu mogą być rozwijane. Podkreślenie chroni składniki nazw plików i identyfikatorów, np. `np._wersja`.
+- Samodzielne liczebniki są chronione także przy znaku minus U+2212. Zapisy `−5` i `7−2` zachowują cyfry.
