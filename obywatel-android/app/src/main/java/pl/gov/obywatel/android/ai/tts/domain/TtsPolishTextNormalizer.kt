@@ -197,7 +197,8 @@ object TtsPolishTextNormalizer {
     // matches the explicit count-noun dictionary; compound units remain guarded
     // by the recognized unit-prefix checks.
     private val numberFollowedByTokenPattern = Regex(
-        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_-]{0,15})"""
+        // Long clinical compounds are still exact-matched against closed lexicons.
+        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_-]{0,23})"""
     )
     private val addressContextPattern = Regex(
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
