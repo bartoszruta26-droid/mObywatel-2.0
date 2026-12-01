@@ -397,6 +397,7 @@ object TtsPolishTextNormalizer {
         "wstrzyknięciach", "przetoczeniach", "przeszczepieniach"
     )
     private val masculinePersonalLocativePluralCountNouns = setOf(
+        "wnioskodawcach", "pełnomocnikach", "świadkach",
         "pacjentach", "lekarzach", "terapeutach", "fizjoterapeutach",
         "ratownikach", "pielęgniarzach", "uczestnikach", "pracownikach",
         "opiekunach", "chirurgach", "diagnostach", "farmaceutach",

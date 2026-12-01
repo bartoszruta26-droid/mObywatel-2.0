@@ -780,4 +780,12 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun inflectsLocativeLegalParticipantsWithinBounds() {
+        val source = "O 2 świadkach, o 23 pełnomocnikach, o 21 wnioskodawcach"
+        assertEquals(
+            "O dwóch świadkach, o dwudziestu trzech pełnomocnikach, o 21 wnioskodawcach",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }

@@ -181,3 +181,4 @@ Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego
 
 - Samodzielny numer z zerami wiodącymi zachowuje wszystkie cyfry (np. numer sprawy `007`). Pojedyncze zero i dzień w oznaczonej dacie mają odrębne reguły.
 - Podkreślenie przed liczbą wiąże ją z identyfikatorem. Normalizator zachowuje m.in. `ID_5mg/kg` w całości.
+- W miejscowniku obsługiwane są formy „świadkach”, „pełnomocnikach” i „wnioskodawcach”, np. „o dwudziestu trzech pełnomocnikach”.
