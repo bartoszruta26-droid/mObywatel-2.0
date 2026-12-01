@@ -652,6 +652,54 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.indexOf("222 badaniami") + 3, secondRange.last + 1)
     }
 
+    @Test fun inflectsLocativePluralCardinalsForExplicitClinicalAndEverydayNouns() {
+        val source = "2 osobach, 3 kobietach, 4 godzinach, 5 tabletkach, " +
+            "11 badaniach, 12 stężeniach, 15 wkłuciach, 20 zaleceniach, " +
+            "22 pacjentach, 25 lekarzach, 32 nerkach, 33 tętnicach, " +
+            "34 komórkach, 104 badaniach, 115 wkłuciach, 200 urządzeniach, " +
+            "222 pacjentach, 999 powikłaniach"
+        assertEquals(
+            "dwóch osobach, trzech kobietach, czterech godzinach, pięciu tabletkach, " +
+                "jedenastu badaniach, dwunastu stężeniach, piętnastu wkłuciach, " +
+                "dwudziestu zaleceniach, dwudziestu dwóch pacjentach, " +
+                "dwudziestu pięciu lekarzach, trzydziestu dwóch nerkach, " +
+                "trzydziestu trzech tętnicach, trzydziestu czterech komórkach, " +
+                "stu czterech badaniach, stu piętnastu wkłuciach, " +
+                "dwustu urządzeniach, dwustu dwudziestu dwóch pacjentach, " +
+                "dziewięciuset dziewięćdziesięciu dziewięciu powikłaniach",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesLocativePluralFormsOutsideTheBoundedRangeAndAmbiguousOrCollectiveForms() {
+        val source = "1 osobach, 21 osobach, 101 badaniach, 1000 pacjentach, " +
+            "2 dzieciach, 2 położnych, 2 pacjentowi, 2 nerce, 2 wkłuciem"
+        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsCompoundLocativePluralCardinalsToExactUtf16DigitsAfterEmoji() {
+        val source = "😀 122 nerkach; 😀 222 badaniach"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(
+            "😀 stu dwudziestu dwóch nerkach; 😀 dwustu dwudziestu dwóch badaniach",
+            result.text
+        )
+
+        val firstStart = result.text.indexOf("stu dwudziestu dwóch")
+        val firstRange = result.sourceRangeForOutput(
+            firstStart, firstStart + "stu dwudziestu dwóch".length
+        )
+        assertEquals(source.indexOf("122 nerkach"), firstRange.first)
+        assertEquals(source.indexOf("122 nerkach") + 3, firstRange.last + 1)
+
+        val secondStart = result.text.indexOf("dwustu dwudziestu dwóch")
+        val secondRange = result.sourceRangeForOutput(
+            secondStart, secondStart + "dwustu dwudziestu dwóch".length
+        )
+        assertEquals(source.indexOf("222 badaniach"), secondRange.first)
+        assertEquals(source.indexOf("222 badaniach") + 3, secondRange.last + 1)
+    }
+
     @Test fun preservesDativePluralFormsOutsideTheBoundedRangeAndCollectiveNumerals() {
         val source = "1 osobom, 21 osobom, 101 badaniom, 1000 pacjentom, 2 dzieciom, " +
             "2 pacjentowi, 2 osobach, 2 pacjentach, 2 dziećmi"
