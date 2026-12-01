@@ -3595,7 +3595,7 @@ private fun DashboardDocumentGrid(
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
                                             colors = listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
-                                            center = Offset.Zero,
+                                            center = Offset(180f + animatedRotationY * 75f, 90f - animatedRotationX * 45f),
                                             radius = 360f
                                         )
                                     ))
@@ -3642,7 +3642,7 @@ private fun DashboardDocumentGrid(
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
                                             colors = listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
-                                            center = Offset.Zero,
+                                            center = Offset(180f + animatedRotationY * 75f, 90f - animatedRotationX * 45f),
                                             radius = 360f
                                         )
                                     ))
