@@ -548,9 +548,9 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun inflectsExplicitClinicalAnatomyNounsByGenderAndCount() {
-        val source = "1 nerki, 2 nerki, 5 nerek, 1 tętnicy, 2 tętnice, 5 tętnic, 1 kości, 2 kości, 5 kości, 1 komórki, 2 komórki, 5 komórek"
+        val source = "1 nerki, 2 nerki, 5 nerek, 1 tętnicy, 2 tętnice, 5 tętnic, 1 kości, 2 kości, 5 kości, 12 kości, 25 kości, 1 komórki, 2 komórki, 5 komórek"
         assertEquals(
-            "jednej nerki, dwie nerki, pięć nerek, jednej tętnicy, dwie tętnice, pięć tętnic, jednej kości, dwie kości, pięć kości, jednej komórki, dwie komórki, pięć komórek",
+            "jednej nerki, dwie nerki, pięć nerek, jednej tętnicy, dwie tętnice, pięć tętnic, jednej kości, dwie kości, pięć kości, dwanaście kości, dwadzieścia pięć kości, jednej komórki, dwie komórki, pięć komórek",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
