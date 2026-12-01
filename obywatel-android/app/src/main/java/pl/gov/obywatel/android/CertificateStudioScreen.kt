@@ -342,7 +342,14 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
                 .forEachIndexed { index, item ->
                     SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
-                        SegmentedButtonDefaults.itemShape(index, 7)) { Text(item.second) }
+                        SegmentedButtonDefaults.itemShape(index, 7),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        icon = {},
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) {
+                        Text(item.second, maxLines = 1, softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
                 }
         }
         when (section) {
