@@ -320,6 +320,30 @@ object TtsPolishTextNormalizer {
         "diagnosty", "farmaceuty", "specjalisty", "konsultanta", "studenta",
         "wolontariusza", "asystenta", "rehabilitanta"
     )
+    // Exact dative-plural surface forms. Collective numerals and uncertain forms
+    // (notably values ending in 1 outside 11–19) remain numeric.
+    private val dativePluralCountNouns = setOf(
+        "osobom", "kobietom", "godzinom", "minutom", "sekundom",
+        "tabletkom", "kapsułkom", "dawkom", "kroplom", "łyżkom", "szklankom",
+        "stronom", "grupom", "jednostkom", "pacjentkom", "lekarkom",
+        "pielęgniarkom", "położnym", "diagnostkom", "terapeutkom",
+        "fizjoterapeutkom", "nerkom", "wątrobom", "śledzionom", "tętnicom",
+        "żyłom", "komórkom", "tkankom", "kościom", "kończynom", "ranom",
+        "bliznom", "próbkom", "komorom", "jamom", "chrząstkom", "płytkom",
+        "błonom", "siatkówkom", "macicom", "trzustkom",
+        "badaniom", "miejscom", "oknom", "zaleceniom", "ćwiczeniom",
+        "zdarzeniom", "rozpoznaniom", "świadczeniom", "pytaniom", "zadaniom",
+        "urządzeniom", "stężeniom", "ciśnieniom", "złamaniom", "zakażeniom",
+        "zapaleniom", "uszkodzeniom", "krwawieniom", "znieczuleniom",
+        "podaniom", "wkłuciom", "stłuczeniom", "przemieszczeniom",
+        "powikłaniom", "zwężeniom", "wstrzyknięciom", "przetoczeniom",
+        "przeszczepieniom",
+        "pacjentom", "lekarzom", "terapeutom", "fizjoterapeutom",
+        "ratownikom", "pielęgniarzom", "uczestnikom", "pracownikom",
+        "opiekunom", "chirurgom", "diagnostom", "farmaceutom",
+        "specjalistom", "konsultantom", "studentom", "wolontariuszom",
+        "asystentom", "rehabilitantom"
+    )
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
@@ -407,7 +431,7 @@ object TtsPolishTextNormalizer {
         neuterGenitivePluralCountNouns + masculinePersonalSingularCountNouns +
         masculinePersonalGenitivePluralCountNouns + feminineAccusativeSingularCountNouns +
         feminineGenitiveSingularCountNouns + neuterGenitiveSingularCountNouns +
-        masculinePersonalGenitiveSingularCountNouns + unsupportedCaseCountNouns
+        masculinePersonalGenitiveSingularCountNouns + dativePluralCountNouns + unsupportedCaseCountNouns
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -761,6 +785,9 @@ object TtsPolishTextNormalizer {
     private fun hasGenitivePluralLowEnding(value: Int): Boolean =
         value in 2..9_999 && value % 10 in 2..4 && value % 100 !in 12..14
 
+    private fun hasDativePluralCardinal(value: Int): Boolean =
+        value in 2..999 && (value % 10 != 1 || value % 100 in 11..19)
+
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
@@ -789,6 +816,7 @@ object TtsPolishTextNormalizer {
 
         return when {
             noun in feminineAccusativeSingularCountNouns -> value == 1
+            noun in dativePluralCountNouns -> hasDativePluralCardinal(value)
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
             noun in femininePluralCountNouns ->
@@ -870,6 +898,36 @@ object TtsPolishTextNormalizer {
         return parts.joinToString(" ")
     }
 
+    private fun spellDativePluralCardinal(value: Int): String {
+        require(hasDativePluralCardinal(value))
+        val units = listOf("", "jeden", "dwóm", "trzem", "czterem",
+            "pięciu", "sześciu", "siedmiu", "ośmiu", "dziewięciu")
+        val teens = listOf(
+            "dziesięciu", "jedenastu", "dwunastu", "trzynastu", "czternastu",
+            "piętnastu", "szesnastu", "siedemnastu", "osiemnastu", "dziewiętnastu"
+        )
+        val tens = listOf("", "", "dwudziestu", "trzydziestu", "czterdziestu",
+            "pięćdziesięciu", "sześćdziesięciu", "siedemdziesięciu",
+            "osiemdziesięciu", "dziewięćdziesięciu")
+        val hundreds = listOf("", "stu", "dwustu", "trzystu", "czterystu",
+            "pięciuset", "sześciuset", "siedmiuset", "ośmiuset", "dziewięciuset")
+
+        val parts = ArrayList<String>()
+        val hundred = value / 100
+        val remainder = value % 100
+        if (hundred > 0) parts += hundreds[hundred]
+        when {
+            remainder in 10..19 -> parts += teens[remainder - 10]
+            else -> {
+                val ten = remainder / 10
+                val one = remainder % 10
+                if (ten > 0) parts += tens[ten]
+                if (one > 0) parts += units[one]
+            }
+        }
+        return parts.joinToString(" ")
+    }
+
     private fun spellMasculinePersonalNominativePlural(value: Int): String {
         require(value in 2..4)
         return when (value) {
@@ -898,6 +956,9 @@ object TtsPolishTextNormalizer {
             (isUnambiguousFeminineGenitivePlural || isUnambiguousNeuterGenitivePlural)
         ) {
             return spellGenitivePluralCardinal(value)
+        }
+        if (hasDativePluralCardinal(value) && followingNoun in dativePluralCountNouns) {
+            return spellDativePluralCardinal(value)
         }
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
             return spellGenitivePluralCardinal(value)
