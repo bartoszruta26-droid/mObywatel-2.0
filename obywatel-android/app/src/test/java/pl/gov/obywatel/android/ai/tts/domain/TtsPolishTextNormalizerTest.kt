@@ -654,7 +654,7 @@ class TtsPolishTextNormalizerTest {
 
     @Test fun preservesDativePluralFormsOutsideTheBoundedRangeAndCollectiveNumerals() {
         val source = "1 osobom, 21 osobom, 101 badaniom, 1000 pacjentom, 2 dzieciom, " +
-            "2 pacjentowi, 2 osobach, 2 pacjentach, 2 dzieciami"
+            "2 pacjentowi, 2 osobach, 2 pacjentach, 2 dziećmi"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }
 
