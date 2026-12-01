@@ -3658,7 +3658,18 @@ private fun DashboardDocumentGrid(
                     Card(Modifier.fillMaxWidth().clickable { openedStackId = null; onOpen(memberId) }) {
                         Box(Modifier.fillMaxWidth().height(64.dp)) {
                             DocumentTileArtwork(memberId, Modifier.fillMaxSize())
-                            Text(memberTitle, color = Color.White, modifier = Modifier.align(Alignment.CenterStart).padding(12.dp))
+                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(memberTitle, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                TextButton(onClick = {
+                                    val root = openedStackId ?: return@TextButton
+                                    val remaining = selectedStack.map { it.first }.filterNot { it == memberId }
+                                    val updated = DocumentTileStackState.removeMember(stacks.toMap(), root, memberId)
+                                    stacks.clear()
+                                    stacks.putAll(updated)
+                                    persistStacks()
+                                    openedStackId = remaining.firstOrNull()?.takeIf { remaining.size >= 2 }
+                                }) { Text("Wyjmij", color = Color.White) }
+                            }
                         }
                     }
                 }
