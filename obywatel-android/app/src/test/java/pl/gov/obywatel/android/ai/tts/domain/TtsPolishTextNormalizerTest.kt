@@ -788,4 +788,12 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun inflectsInstrumentalLegalParticipantsByGender() {
+        val source = "Z 2 pełnomocniczkami, z 2 świadkami, z 21 wnioskodawcami"
+        assertEquals(
+            "Z dwiema pełnomocniczkami, z dwoma świadkami, z 21 wnioskodawcami",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }

@@ -348,6 +348,7 @@ object TtsPolishTextNormalizer {
     // Exact feminine instrumental-plural forms. "Dwiema" is selected for feminine nouns;
     // ambiguous forms such as "położnymi" and irregular "dziećmi" remain numeric.
     private val feminineInstrumentalPluralCountNouns = setOf(
+        "wnioskodawczyniami", "pełnomocniczkami",
         "osobami", "kobietami", "godzinami", "minutami", "sekundami",
         "tabletkami", "kapsułkami", "dawkami", "kroplami", "łyżkami", "szklankami",
         "stronami", "grupami", "jednostkami", "pacjentkami", "lekarkami",
@@ -361,6 +362,7 @@ object TtsPolishTextNormalizer {
     // Exact instrumental-plural forms for neuter and masculine-personal nouns.
     // No suffix-based guessing is used.
     private val instrumentalPluralCountNouns = feminineInstrumentalPluralCountNouns + setOf(
+        "wnioskodawcami", "pełnomocnikami", "świadkami",
         "badaniami", "miejscami", "oknami", "zaleceniami", "ćwiczeniami",
         "zdarzeniami", "rozpoznaniami", "świadczeniami", "pytaniami", "zadaniami",
         "urządzeniami", "stężeniami", "ciśnieniami", "złamaniami", "zakażeniami",
