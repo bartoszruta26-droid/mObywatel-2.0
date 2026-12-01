@@ -1328,6 +1328,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     fun openDocumentCard(documentId: String) {
+        if (documentId == "vat_group") { activeService = "Służba VAT"; return }
         ActivityHistoryStore.record(
             context = context,
             category = "Dokumenty",
@@ -1713,6 +1714,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Dane dzieci" -> FamilyHealthRecordsScreen(initialSection = "children", onBack = { activeService = null }, readOnly = true)
                     activeService == "eKarta Szczepień" -> FamilyHealthRecordsScreen(initialSection = "vaccines", onBack = { activeService = null }, readOnly = true)
                     activeService == "Dokumenty Rodowe" -> FamilyEntityDocumentsScreen(entityMode = false, readOnly = true, onBack = { activeService = null })
+                    activeService == "Służba VAT" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(onClick = { activeService = null }) { Text("Wstecz") }
+                        Text("Służba VAT", style = MaterialTheme.typography.headlineSmall)
+                        DashboardDocumentGrid(documentDisplayOptions.distinctBy { it.first }.filter { it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden" }, documentCardStyle, ::openDocumentCard)
+                    }
                     activeService != null -> ServiceDetailScreen(
                         title = activeService!!,
                         onBack = { activeService = null },
@@ -1854,7 +1860,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     Spacer(Modifier.height(12.dp))
                                     val dashboardDocuments = documentDisplayOptions.filter {
                                         !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "dashboard"
-                                    }
+                                    } + listOfNotNull(documentDisplayOptions.firstOrNull {
+                                        it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden"
+                                    }?.let { Triple("vat_group", "Służba VAT", it.third) })
                                     if (dashboardDocuments.isNotEmpty()) {
                                         Text("Dokumenty", color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -1868,7 +1876,6 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
-                                    VatDocumentGroupTile(documentPlacements, ::openDocumentCard)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "Zarządzaj",
