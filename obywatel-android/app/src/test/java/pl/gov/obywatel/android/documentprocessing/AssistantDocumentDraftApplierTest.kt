@@ -50,6 +50,19 @@ class AssistantDocumentDraftApplierTest {
     }
 
     @Test
+    fun rejectsTargetSharedByTwoPagesBeforeWritingEitherCopy() {
+        val template = sourceDocument()
+        val page = template.pages.single()
+        val repeated = template.copy(pages = listOf(page, page.copy(number = 2)))
+        assertThrows(IllegalArgumentException::class.java) {
+            AssistantDocumentDraftApplier.apply(
+                approvedDraft(), repeated, mapOf("patient-name" to "patient-name-block")
+            )
+        }
+        assertTrue(repeated.pages.all { (it.blocks.first() as TextDocumentBlock).text == "Puste pole" })
+    }
+
+    @Test
     fun appliesOnlyApprovedDraftAndPreservesOriginalTextAndProvenance() {
         val result = AssistantDocumentDraftApplier.apply(
             approvedDraft(),

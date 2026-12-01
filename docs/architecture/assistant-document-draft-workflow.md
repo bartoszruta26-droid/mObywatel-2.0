@@ -112,3 +112,5 @@ Dodano `DocumentDraftAssistantWorkflow`, który:
 - anuluje generację przy przekroczeniu limitu i propaguje anulowanie żądania.
 
 Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu trafia wyłącznie zwalidowany projekt ze statusem `DRAFT`, wymagający ręcznej weryfikacji.
+
+Identyfikator docelowego bloku musi wskazywać dokładnie jeden blok tekstowy w całym dokumencie. Jeśli dwie strony importowanego formularza używają tego samego identyfikatora docelowego, zastosowanie projektu kończy się przed utworzeniem zmienionej kopii.
