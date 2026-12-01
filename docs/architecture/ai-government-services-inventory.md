@@ -84,3 +84,7 @@ Dodatkowa karta w zakładce otwiera `ui.services.PublicServicesScreen` poprzez `
 1. Nawigacja może otworzyć konkretny lokalny formularz. Test powinien potwierdzić jego identyfikator, uprawnienie do edycji i brak zmiany danych po samym otwarciu.
 2. Dla e-Doręczeń ministerstwo dokumentuje osobno wyszukiwanie adresu przez SE API i operacje na wiadomościach przez UA API. W aplikacji istnieje odsyłacz do portalu. Testowy adapter może zwrócić fikcyjny adres i przygotować podgląd przesyłki. Źródło: https://www.gov.pl/web/e-doreczenia/interfejsy-api
 3. Integracja z Węzłem Krajowym wymaga przejścia przez procedurę przyłączenia dostawcy usług. Otwarcie portalu przez użytkownika i sesja testowego adaptera powinny zachować odrębne granice uprawnień. Źródło: https://www.gov.pl/web/cyfryzacja/wezel-krajowy---dokumentacja-dotyczaca-integracji-z-wezlem-krajowym
+
+## Lokalny podgląd formularza
+
+`OfficialFormDraftAdapter.template` korzysta z identyfikatora dokumentu i etykiet rozstrzygniętych dla otwartego edytora. `preview` odwzorowuje zatwierdzone pola `field_N` na klucze wartości `fN` używane przez `OfficialDocumentsScreen`. Sprawdza zgodność formularza, etykiety, pozycji i zgody na wartość. Zwraca kopię rekordu do podglądu. Testy wywołują adapter na fikcyjnych danych. Podłączenie przycisku w Compose i odrębne zatwierdzenie zapisu stanowią kolejny etap.

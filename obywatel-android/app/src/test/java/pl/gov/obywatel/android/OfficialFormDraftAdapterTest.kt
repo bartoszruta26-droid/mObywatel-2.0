@@ -1,0 +1,37 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraft
+import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraftField
+import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraftValueOrigin
+
+class OfficialFormDraftAdapterTest {
+    private val template = OfficialFormDraftAdapter.template("test_form", listOf("Opis", "Cel"))
+    private val draft = DocumentDraft("draft", "test_form", listOf(
+        DocumentDraftField("field_1", "Cel", "Wartość testowa", false, DocumentDraftValueOrigin.USER_INPUT)
+    ), emptySet())
+    private val approved = draft.confirmField("field_1").approve(100L)
+
+    @Test fun mapsOnlyConfirmedFieldsIntoAnIndependentEditorPreview() {
+        val original = mapOf("f0" to "Opis testowy", "f1" to "Poprzedni cel", "other" to "X")
+        val preview = OfficialFormDraftAdapter.preview(template, original, approved)
+        assertEquals(original + ("f1" to "Wartość testowa"), preview)
+        assertEquals("Poprzedni cel", original["f1"])
+    }
+
+    @Test fun rejectsDraftsForAnotherFormOrChangedFieldOrder() {
+        val changed = OfficialFormDraftAdapter.template("test_form", listOf("Cel", "Opis"))
+        for (invalid in listOf(changed, template.copy(templateId = "other"))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                OfficialFormDraftAdapter.preview(invalid, emptyMap(), approved)
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            OfficialFormDraftAdapter.preview(template, emptyMap(), draft)
+        }
+    }
+}
