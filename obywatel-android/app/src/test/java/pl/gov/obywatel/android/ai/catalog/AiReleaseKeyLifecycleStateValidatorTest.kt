@@ -170,7 +170,12 @@ class AiReleaseKeyLifecycleStateValidatorTest {
         )
 
     private fun assertRejected(block: () -> Unit) {
-        assertThrows(ModelManifestException::class.java, block)
+        try {
+            block()
+            throw AssertionError("Expected ModelManifestException.")
+        } catch (_: ModelManifestException) {
+            // Expected fail-closed validation result.
+        }
     }
 
     private fun acceptFirstTransition(
