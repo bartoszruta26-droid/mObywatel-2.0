@@ -373,6 +373,37 @@ object TtsPolishTextNormalizer {
         "specjalistami", "konsultantami", "studentami", "wolontariuszami",
         "asystentami", "rehabilitantami"
     )
+    // Exact locative-plural forms grouped by grammatical gender/personhood.
+    // The surface form alone is not used to infer a noun class.
+    private val feminineLocativePluralCountNouns = setOf(
+        "osobach", "kobietach", "godzinach", "minutach", "sekundach",
+        "tabletkach", "kapsułkach", "dawkach", "kroplach", "łyżkach",
+        "szklankach", "stronach", "grupach", "jednostkach", "pacjentkach",
+        "lekarkach", "pielęgniarkach", "diagnostkach", "terapeutkach",
+        "fizjoterapeutkach", "nerkach", "wątrobach", "śledzionach",
+        "tętnicach", "żyłach", "komórkach", "tkankach", "kościach",
+        "kończynach", "ranach", "bliznach", "próbkach", "komorach",
+        "jamach", "chrząstkach", "płytkach", "błonach", "siatkówkach",
+        "macicach", "trzustkach", "rękach", "nogach", "stopach"
+    )
+    private val neuterLocativePluralCountNouns = setOf(
+        "badaniach", "miejscach", "oknach", "zaleceniach", "ćwiczeniach",
+        "zdarzeniach", "rozpoznaniach", "świadczeniach", "pytaniach",
+        "zadaniach", "urządzeniach", "stężeniach", "ciśnieniach",
+        "złamaniach", "zakażeniach", "zapaleniach", "uszkodzeniach",
+        "krwawieniach", "znieczuleniach", "podaniach", "wkłuciach",
+        "stłuczeniach", "przemieszczeniach", "powikłaniach", "zwężeniach",
+        "wstrzyknięciach", "przetoczeniach", "przeszczepieniach"
+    )
+    private val masculinePersonalLocativePluralCountNouns = setOf(
+        "pacjentach", "lekarzach", "terapeutach", "fizjoterapeutach",
+        "ratownikach", "pielęgniarzach", "uczestnikach", "pracownikach",
+        "opiekunach", "chirurgach", "diagnostach", "farmaceutach",
+        "specjalistach", "konsultantach", "studentach", "wolontariuszach",
+        "asystentach", "rehabilitantach"
+    )
+    private val locativePluralCountNouns = feminineLocativePluralCountNouns +
+        neuterLocativePluralCountNouns + masculinePersonalLocativePluralCountNouns
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
@@ -461,7 +492,7 @@ object TtsPolishTextNormalizer {
         masculinePersonalGenitivePluralCountNouns + feminineAccusativeSingularCountNouns +
         feminineGenitiveSingularCountNouns + neuterGenitiveSingularCountNouns +
         masculinePersonalGenitiveSingularCountNouns + dativePluralCountNouns +
-        instrumentalPluralCountNouns + unsupportedCaseCountNouns
+        instrumentalPluralCountNouns + locativePluralCountNouns + unsupportedCaseCountNouns
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -821,6 +852,9 @@ object TtsPolishTextNormalizer {
     private fun hasInstrumentalPluralCardinal(value: Int): Boolean =
         value in 2..999 && (value % 10 != 1 || value % 100 in 11..19)
 
+    private fun hasLocativePluralCardinal(value: Int): Boolean =
+        value in 2..999 && (value % 10 != 1 || value % 100 in 11..19)
+
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
@@ -851,6 +885,7 @@ object TtsPolishTextNormalizer {
             noun in feminineAccusativeSingularCountNouns -> value == 1
             noun in dativePluralCountNouns -> hasDativePluralCardinal(value)
             noun in instrumentalPluralCountNouns -> hasInstrumentalPluralCardinal(value)
+            noun in locativePluralCountNouns -> hasLocativePluralCardinal(value)
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
             noun in femininePluralCountNouns ->
@@ -1036,6 +1071,10 @@ object TtsPolishTextNormalizer {
             return spellInstrumentalPluralCardinal(
                 value, followingNoun in feminineInstrumentalPluralCountNouns
             )
+        }
+        if (hasLocativePluralCardinal(value) && followingNoun in locativePluralCountNouns) {
+            // In this bounded range, locative cardinal forms match the genitive forms.
+            return spellGenitivePluralCardinal(value)
         }
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
             return spellGenitivePluralCardinal(value)
