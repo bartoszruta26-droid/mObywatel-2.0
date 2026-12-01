@@ -3576,7 +3576,7 @@ private fun DashboardDocumentGrid(
                         if (tileStyle == "list") {
                             Box(Modifier.fillMaxSize()) {
                                 if (isStack) {
-                                    val layers = stackMembers.filterNot { it == id }.take(3)
+                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
                                     layers.reversed().forEachIndexed { index, member ->
                                         val inset = (layers.size - index) * 5
                                         Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
@@ -3623,7 +3623,7 @@ private fun DashboardDocumentGrid(
                         } else {
                             Box(Modifier.fillMaxSize()) {
                                 if (isStack) {
-                                    val layers = stackMembers.filterNot { it == id }.take(3)
+                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
                                     layers.reversed().forEachIndexed { index, member ->
                                         val inset = (layers.size - index) * 5
                                         Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
