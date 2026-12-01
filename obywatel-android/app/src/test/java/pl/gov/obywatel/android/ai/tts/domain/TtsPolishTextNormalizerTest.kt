@@ -657,7 +657,7 @@ class TtsPolishTextNormalizerTest {
             "11 badaniach, 12 stężeniach, 15 wkłuciach, 20 zaleceniach, " +
             "22 pacjentach, 25 lekarzach, 32 nerkach, 33 tętnicach, " +
             "34 komórkach, 104 badaniach, 115 wkłuciach, 200 urządzeniach, " +
-            "222 pacjentach, 999 powikłaniach"
+            "222 pacjentach, 999 powikłaniach, 2 przeszczepieniach"
         assertEquals(
             "dwóch osobach, trzech kobietach, czterech godzinach, pięciu tabletkach, " +
                 "jedenastu badaniach, dwunastu stężeniach, piętnastu wkłuciach, " +
@@ -666,7 +666,7 @@ class TtsPolishTextNormalizerTest {
                 "trzydziestu trzech tętnicach, trzydziestu czterech komórkach, " +
                 "stu czterech badaniach, stu piętnastu wkłuciach, " +
                 "dwustu urządzeniach, dwustu dwudziestu dwóch pacjentach, " +
-                "dziewięciuset dziewięćdziesięciu dziewięciu powikłaniach",
+                "dziewięciuset dziewięćdziesięciu dziewięciu powikłaniach, dwóch przeszczepieniach",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
