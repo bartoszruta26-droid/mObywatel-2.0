@@ -219,6 +219,7 @@ internal object ApplicationAppearanceStore {
         )
     }
     fun save(context: Context, value: ApplicationAppearance) {
+        val previousIcon = load(context).launcherIcon
         check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("theme", value.theme)
             .putString("intro_emblem", value.introEmblem)
@@ -228,7 +229,7 @@ internal object ApplicationAppearanceStore {
             .putString("launcher_icon", value.launcherIcon)
             .putBoolean("document_tile_motion_enabled", value.documentTileMotionEnabled)
             .commit()) { "Nie udało się zapisać ustawień wyglądu aplikacji." }
-        applyLauncherIcon(context, value.launcherIcon)
+        if (previousIcon != value.launcherIcon) applyLauncherIcon(context, value.launcherIcon)
     }
 
     fun applyLauncherIcon(context: Context, selected: String) {
@@ -306,6 +307,7 @@ internal fun ApplicationAppearanceSettingsScreen(
 ) {
     val context = LocalContext.current
     val launcherIconQuery = remember { mutableStateOf("") }
+    val iconLimit = remember(launcherIconQuery.value) { mutableStateOf(16) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -408,9 +410,10 @@ internal fun ApplicationAppearanceSettingsScreen(
                 singleLine = true,
                 label = { Text("Szukaj ikony po nazwie zasobu") }
             )
-            launcherIconResources.filter {
+            val matchingIcons = launcherIconResources.filter {
                 launcherIconQuery.value.isBlank() || it.contains(launcherIconQuery.value.trim(), ignoreCase = true)
-            }.forEach { resourceName ->
+            }
+            matchingIcons.take(iconLimit.value).forEach { resourceName ->
                 AppearanceImageChoice(
                     context,
                     resourceName.replace('_', ' ').replaceFirstChar { it.uppercase() },
@@ -418,6 +421,11 @@ internal fun ApplicationAppearanceSettingsScreen(
                     appearance.launcherIcon == resourceName,
                     R.drawable.file_00000000532082108d561dcd2385f8f9
                 ) { onChange(appearance.copy(launcherIcon = resourceName)) }
+            }
+            if (matchingIcons.size > iconLimit.value) {
+                androidx.compose.material3.TextButton(onClick = { iconLimit.value += 16 }) {
+                    Text("Pokaż kolejne ikony (${minOf(iconLimit.value, matchingIcons.size)}/${matchingIcons.size})")
+                }
             }
         }
         AppearanceSection("Godło aplikacji w lewym górnym rogu", Icons.Filled.ColorLens) {

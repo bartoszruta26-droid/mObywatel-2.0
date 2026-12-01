@@ -7,6 +7,7 @@ import pl.gov.obywatel.android.network.tor.TorClientSettingsScreen
 import pl.gov.obywatel.android.network.tor.StudiaOnlineBulkDownloadScreen
 
 import android.os.Bundle
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -1852,7 +1853,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     val dashboardDocuments = documentDisplayOptions.filter {
-                                        it.first != "identity" && documentPlacements[it.first] == "dashboard"
+                                        !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "dashboard"
                                     }
                                     if (dashboardDocuments.isNotEmpty()) {
                                         Text("Dokumenty", color = MaterialTheme.colorScheme.onSurface,
@@ -1860,13 +1861,14 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         DashboardDocumentGrid(dashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
                                     val otherDashboardDocuments = documentDisplayOptions.filter {
-                                        documentPlacements[it.first] == "other"
+                                        !it.first.startsWith("vat_") && documentPlacements[it.first] == "other"
                                     }
                                     if (otherDashboardDocuments.isNotEmpty()) {
                                         Text("Inne dokumenty", color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
+                                    VatDocumentGroupTile(documentPlacements, ::openDocumentCard)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "Zarządzaj",
@@ -2816,7 +2818,8 @@ private fun DocumentEditorCatalogScreen(
                             Image(
                                 painter = painterResource(documentGroupIconResource(group)),
                                 contentDescription = "Ikona grupy: $group",
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(34.dp),
+                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF1976D2))
                             )
                             Text(group, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                             Text("${entries.size} dokumentów", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
@@ -2828,7 +2831,8 @@ private fun DocumentEditorCatalogScreen(
                                 .clickable { onOpenDocument(id) }
                                 .padding(horizontal = 8.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(32.dp))
+                                Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(32.dp),
+                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF1976D2)))
                                 Text(title, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                                 TextButton(onClick = { onOpenDocument(id) }) { Text("Edytuj") }
@@ -3159,7 +3163,7 @@ private fun DocumentsWalletScreen(
         )
     }
     val allDocuments = documents
-    val visibleDocuments = allDocuments.filter { documentPlacements[it.id] != "hidden" }
+    val visibleDocuments = allDocuments.filter { !it.id.startsWith("vat_") && documentPlacements[it.id] != "hidden" }
     val categories = catalogGroupOrder
 
     fun openDocument(document: CatalogDocument) {
@@ -3178,6 +3182,7 @@ private fun DocumentsWalletScreen(
             "Wybierz dokument. Grupy porządkują katalog, a każda pozycja otwiera bezpośrednio formularz edycji. Podgląd i edycja graficzna są dostępne w formularzu.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
         )
+        VatDocumentGroupTile(documentPlacements, onOpenDetails)
         categories.forEach { category ->
             val entries = if (category == "Inne dokumenty") {
                 visibleDocuments.filter { documentPlacements[it.id] == "other" }
@@ -3295,6 +3300,40 @@ private fun DocumentsWalletScreen(
 
 
 @Composable
+private fun VatDocumentGroupTile(
+    placements: Map<String, String>,
+    onOpen: (String) -> Unit
+) {
+    val entries = documentDisplayOptions.distinctBy { it.first }
+        .filter { it.first.startsWith("vat_") && placements[it.first] != "hidden" }
+    if (entries.isEmpty()) return
+    var expanded by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("vat-document-group"),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Payments, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Text("Służba VAT", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                Text(if (expanded) "−" else "+")
+            }
+            if (expanded) {
+                entries.forEach { (id, title, _) ->
+                    OutlinedButton(onClick = { onOpen(id) }, modifier = Modifier.fillMaxWidth().testTag("vat-group-$id")) {
+                        Text(title)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DashboardDocumentGrid(
     documents: List<Triple<String, String, Int>>,
     tileStyle: String,
@@ -3341,7 +3380,12 @@ private fun DashboardDocumentGrid(
     val visibleDocuments = orderedDocuments.filter { it.first !in stackChildIds }
 
     fun persistStacks() {
-        preferences.edit().putString("document_stacks", DocumentTileStackState.encode(stacks.toMap())).apply()
+        val merged = DocumentTileStackState.mergeSection(
+            preferences.getString("document_stacks", "").orEmpty(),
+            availableDocumentIds,
+            stacks.toMap()
+        )
+        preferences.edit().putString("document_stacks", merged).apply()
     }
 
     fun persistOrder() {
@@ -3435,7 +3479,7 @@ private fun DashboardDocumentGrid(
                                 translationY = if (isDragged) dragOffsetY else previewRowDelta * cellHeight * previewProgress
                                 alpha = if (isDragged) 0.92f else 1f
                             }
-                            .pointerInput(id, columns, orderedDocuments.size) {
+                            .pointerInput(id, columns, visibleDocuments.map { it.first }) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         draggedId = id
@@ -3462,7 +3506,7 @@ private fun DashboardDocumentGrid(
                                             val target = targetIndex?.let(visibleDocuments::getOrNull)
                                             val localX = (dragOffsetX - columnDelta * cellWidth) / cellWidth
                                             val localY = (dragOffsetY - rowDelta * cellHeight) / cellHeight
-                                            val inStackDropZone = abs(localX) < 0.28f && abs(localY) < 0.28f
+                                            val inStackDropZone = abs(localX) < 0.38f && abs(localY) < 0.38f
                                             dropTargetId = target?.first?.takeIf { it != id && inStackDropZone }
                                             previewOrder = if (target != null && target.first != id && !inStackDropZone) {
                                                 DocumentTileStackState.previewMove(
@@ -3504,6 +3548,7 @@ private fun DashboardDocumentGrid(
                                         dragOffsetY = 0f
                                     },
                                     onDragCancel = {
+                                        previewOrder = emptyList()
                                         draggedId = null
                                         dragStartIndex = -1
                                         dropTargetId = null
@@ -3517,7 +3562,7 @@ private fun DashboardDocumentGrid(
                                 indication = null
                             ) {
                                 if (draggedId == null) {
-                                    if (isStack) openedStackId = id else onOpen(id)
+                                    if (isStack) openedStackId = if (openedStackId == id) null else id else onOpen(id)
                                 }
                             }
                             .testTag("dashboard-document-$id"),
@@ -3531,12 +3576,27 @@ private fun DashboardDocumentGrid(
                     ) {
                         if (tileStyle == "list") {
                             Box(Modifier.fillMaxSize()) {
-                                DocumentTileArtwork(id, Modifier.fillMaxSize())
+                                if (isStack) {
+                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
+                                    layers.reversed().forEachIndexed { index, member ->
+                                        val inset = (layers.size - index) * 5
+                                        Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(10.dp))) {
+                                            DocumentTileArtwork(member, Modifier.fillMaxSize())
+                                        }
+                                    }
+                                    DocumentTileArtwork(id, Modifier.fillMaxSize()
+                                        .padding(end = (layers.size * 5).dp, bottom = (layers.size * 5).dp)
+                                        .clip(RoundedCornerShape(10.dp)))
+                                } else {
+                                    DocumentTileArtwork(id, Modifier.fillMaxSize())
+                                }
                                 if (motionEnabled) {
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
                                             colors = listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
-                                            center = Offset.Zero,
+                                            center = Offset(180f + animatedRotationY * 75f, 90f - animatedRotationX * 45f),
                                             radius = 360f
                                         )
                                     ))
@@ -3563,12 +3623,27 @@ private fun DashboardDocumentGrid(
                             }
                         } else {
                             Box(Modifier.fillMaxSize()) {
-                                DocumentTileArtwork(id, Modifier.fillMaxSize())
+                                if (isStack) {
+                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
+                                    layers.reversed().forEachIndexed { index, member ->
+                                        val inset = (layers.size - index) * 5
+                                        Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(10.dp))) {
+                                            DocumentTileArtwork(member, Modifier.fillMaxSize())
+                                        }
+                                    }
+                                    DocumentTileArtwork(id, Modifier.fillMaxSize()
+                                        .padding(end = (layers.size * 5).dp, bottom = (layers.size * 5).dp)
+                                        .clip(RoundedCornerShape(10.dp)))
+                                } else {
+                                    DocumentTileArtwork(id, Modifier.fillMaxSize())
+                                }
                                 if (motionEnabled) {
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
                                             colors = listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
-                                            center = Offset.Zero,
+                                            center = Offset(180f + animatedRotationY * 75f, 90f - animatedRotationX * 45f),
                                             radius = 360f
                                         )
                                     ))
@@ -3600,34 +3675,40 @@ private fun DashboardDocumentGrid(
     val selectedStack = openedStackId?.let { stacks[it] }.orEmpty()
         .mapNotNull { memberId -> orderedDocuments.firstOrNull { it.first == memberId } }
     if (openedStackId != null && selectedStack.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = { openedStackId = null },
-            title = { Text("Stos dokumentów") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    selectedStack.forEach { (memberId, memberTitle, _) ->
-                        OutlinedButton(onClick = { openedStackId = null; onOpen(memberId) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(memberTitle, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("Otwórz")
+        Card(Modifier.fillMaxWidth().then(if (motionEnabled) Modifier.animateContentSize() else Modifier).testTag("expanded-document-stack")) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Stos dokumentów", fontWeight = FontWeight.Bold)
+                selectedStack.forEach { (memberId, memberTitle, _) ->
+                    Card(Modifier.fillMaxWidth().clickable { openedStackId = null; onOpen(memberId) }) {
+                        Box(Modifier.fillMaxWidth().height(64.dp)) {
+                            DocumentTileArtwork(memberId, Modifier.fillMaxSize())
+                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(memberTitle, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                TextButton(onClick = {
+                                    val root = openedStackId ?: return@TextButton
+                                    val remaining = selectedStack.map { it.first }.filterNot { it == memberId }
+                                    val updated = DocumentTileStackState.removeMember(stacks.toMap(), root, memberId)
+                                    stacks.clear()
+                                    stacks.putAll(updated)
+                                    persistStacks()
+                                    openedStackId = remaining.firstOrNull()?.takeIf { remaining.size >= 2 }
+                                }) { Text("Wyjmij", color = Color.White) }
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val ids = selectedStack.map { it.first }
-                    if (ids.size >= 2) {
-                        val separated = DocumentTileStackState.separate(stacks.toMap(), ids.first())
+                Row {
+                    TextButton(onClick = {
+                        val separated = DocumentTileStackState.separate(stacks.toMap(), selectedStack.first().first)
                         stacks.clear()
                         stacks.putAll(separated)
-                        // Elementy pozostają na swoich pozycjach w uporządkowanej liście.
                         persistStacks()
-                    }
-                    openedStackId = null
-                }) { Text("Rozdziel stos") }
-            },
-            dismissButton = { TextButton(onClick = { openedStackId = null }) { Text("Zamknij") } }
-        )
+                        openedStackId = null
+                    }) { Text("Rozdziel stos") }
+                    TextButton(onClick = { openedStackId = null }) { Text("Zwiń") }
+                }
+            }
+        }
     }
 }
 private fun documentTileIconResource(context: Context, documentKey: String, fallback: Int): Int {

@@ -30,6 +30,14 @@ internal object DocumentTileStackState {
             normalized.takeIf { it.size >= 2 }?.joinToString(",")
         }.joinToString("|")
 
+    /** Preserve stacks belonging to other dashboard sections when saving this section. */
+    fun mergeSection(encoded: String, sectionIds: Set<String>, current: Map<String, List<String>>): String {
+        val retained = encoded.split('|').filter { entry ->
+            entry.isNotBlank() && entry.split(',').none { it in sectionIds }
+        }
+        return (retained + encode(current).split('|').filter { it.isNotBlank() }).joinToString("|")
+    }
+
     fun childIds(stacks: Map<String, List<String>>): Set<String> =
         stacks.flatMap { (root, members) -> members.filter { it != root } }.toSet()
 
@@ -75,6 +83,16 @@ internal object DocumentTileStackState {
         }
         result[merged.first()] = merged
         return result
+    }
+
+    fun removeMember(stacks: Map<String, List<String>>, rootId: String, memberId: String): Map<String, List<String>> {
+        val members = stacks[rootId] ?: return stacks
+        if (memberId !in members) return stacks
+        val remaining = members.filterNot { it == memberId }
+        return stacks.toMutableMap().apply {
+            remove(rootId)
+            if (remaining.size >= 2) put(remaining.first(), remaining)
+        }
     }
 
     fun separate(stacks: Map<String, List<String>>, rootId: String): Map<String, List<String>> =
