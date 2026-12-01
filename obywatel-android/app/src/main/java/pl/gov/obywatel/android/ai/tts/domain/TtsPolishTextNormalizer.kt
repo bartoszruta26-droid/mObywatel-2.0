@@ -345,7 +345,7 @@ object TtsPolishTextNormalizer {
         "asystentom", "rehabilitantom"
     )
     // Exact feminine instrumental-plural forms. "Dwiema" is selected for feminine nouns;
-    // ambiguous forms such as "położnymi" and collective "dzieciami" remain numeric.
+    // ambiguous forms such as "położnymi" and irregular "dziećmi" remain numeric.
     private val feminineInstrumentalPluralCountNouns = setOf(
         "osobami", "kobietami", "godzinami", "minutami", "sekundami",
         "tabletkami", "kapsułkami", "dawkami", "kroplami", "łyżkami", "szklankami",

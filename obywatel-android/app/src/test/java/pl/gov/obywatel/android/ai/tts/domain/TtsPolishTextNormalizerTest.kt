@@ -624,7 +624,7 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun preservesInstrumentalPluralFormsOutsideTheBoundedRangeAndCollectiveOrAmbiguousForms() {
-        val source = "1 osobami, 21 osobami, 101 badaniami, 1000 pacjentami, 2 dzieciami, " +
+        val source = "1 osobami, 21 osobami, 101 badaniami, 1000 pacjentami, 2 dziećmi, " +
             "2 położnymi, 2 pacjentowi, 2 osobach, 2 nerce, 2 wkłuciem"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
     }

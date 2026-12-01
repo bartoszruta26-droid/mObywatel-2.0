@@ -47,7 +47,7 @@ Każde nowe hasło wymaga jawnego wpisu i testu. Formy nieujęte w słowniku poz
 
 ## Konstrukcje wyłączone
 
-- **dzieciami** pozostaje numeryczne; konstrukcja z dziećmi wymaga odrębnej obsługi liczebników zbiorowych, np. **dwojgiem dzieci**;
+- **dziećmi** pozostaje numeryczne; ta nieregularna forma narzędnika oraz konstrukcje zbiorowe, np. **dwojgiem dzieci**, wymagają odrębnej reguły;
 - **położnymi** pozostaje numeryczne, ponieważ bez kontekstu nie można bezpiecznie wybrać między formą żeńską **dwiema** a ogólną **dwoma**;
 - formy innych przypadków, np. **osobach**, **nerce**, **wkłuciem**, pozostają numeryczne;
 - liczby kończące się na 1 poza 11–19 pozostają numeryczne;
