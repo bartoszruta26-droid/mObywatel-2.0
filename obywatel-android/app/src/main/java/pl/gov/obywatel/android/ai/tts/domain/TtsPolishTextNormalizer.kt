@@ -409,7 +409,8 @@ object TtsPolishTextNormalizer {
         "asystentach", "rehabilitantach"
     )
     private val locativePluralCountNouns = feminineLocativePluralCountNouns +
-        neuterLocativePluralCountNouns + masculinePersonalLocativePluralCountNouns
+        neuterLocativePluralCountNouns + masculinePersonalLocativePluralCountNouns +
+        setOf("wynikach", "pomiarach", "narządach", "stawach", "mięśniach")
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",

@@ -7,6 +7,15 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class TtsPolishTextNormalizerTest {
+    @Test fun inflectsClinicalMasculineLocativesAndMapsOnlyTheNumber() {
+        val source = "😀 W 22 wynikach, 3 pomiarach i 21 stawach."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 W dwudziestu dwóch wynikach, trzech pomiarach i 21 stawach.", result.text)
+        val start = result.text.indexOf("dwudziestu")
+        val digits = source.indexOf("22")
+        assertEquals(digits until digits + 2, result.sourceRangeForOutput(start, start + "dwudziestu dwóch".length))
+    }
+
     @Test fun expandsOnlyExplicitlySupportedPolishAbbreviations() {
         val result = TtsPolishTextNormalizer.normalize(
             "Wyniki, m.in. ciśnienie, np. 120/80, tzn. wartości pomiaru itd."
