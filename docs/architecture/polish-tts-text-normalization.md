@@ -187,3 +187,5 @@ Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego
 - Żeńskie formy „wnioskodawczyniach” i „pełnomocniczkach” również uruchamiają miejscownik, np. „o trzech wnioskodawczyniach”.
 - Skróty otoczone granicami wyrazu mogą być rozwijane. Podkreślenie chroni składniki nazw plików i identyfikatorów, np. `np._wersja`.
 - Samodzielne liczebniki są chronione także przy znaku minus U+2212. Zapisy `−5` i `7−2` zachowują cyfry.
+
+Po rozwinięciu skrótu „O godz.” zakres etykiety jest odrębny od zakresu godziny. W tekście „😀 O godz. 08:05” zaznaczenie słów „ósmej zero pięć” wskazuje dokładnie „08:05”, również przy kilku odstępach lub przy braku odstępu po kropce.

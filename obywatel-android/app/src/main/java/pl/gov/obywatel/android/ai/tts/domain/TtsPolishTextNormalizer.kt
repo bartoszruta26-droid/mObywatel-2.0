@@ -602,20 +602,16 @@ object TtsPolishTextNormalizer {
             val labelText = labelMatch.value.trim()
             if (abbreviatedTimeLabelPattern.matches(labelText)) {
                 val spokenLabel = applySourceCasing(labelText, if (locative) "o godzinie" else "godzina")
-                replacements += Replacement(
-                    start = labelMatch.range.first,
-                    end = match.range.last + 1,
-                    tokenStart = labelMatch.range.first,
-                    spoken = spokenLabel + " " + spokenTime
-                )
-            } else {
-                replacements += Replacement(
-                    start = match.range.first,
-                    end = match.range.last + 1,
-                    tokenStart = match.range.first,
-                    spoken = spokenTime
-                )
+                val labelStart = labelMatch.range.first
+                val labelEnd = labelStart + labelText.length
+                val timeStart = match.range.first
+                val expansion = if (labelEnd == timeStart) "$spokenLabel " else spokenLabel
+                replacements += Replacement(labelStart, labelEnd, labelStart, expansion)
+                if (labelEnd < timeStart) {
+                    replacements += Replacement(labelEnd, timeStart, labelEnd, " ")
+                }
             }
+            replacements += Replacement(match.range.first, match.range.last + 1, match.range.first, spokenTime)
         }
         numericLabeledDatePattern.findAll(source).forEach { match ->
             val prefix = source.substring(0, match.range.first)

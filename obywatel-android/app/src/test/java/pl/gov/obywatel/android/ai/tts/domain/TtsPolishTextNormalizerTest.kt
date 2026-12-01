@@ -7,6 +7,19 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class TtsPolishTextNormalizerTest {
+    @Test fun mapsAbbreviatedLabelSeparatelyFromTimeIncludingAdjacentAndSpacedInput() {
+        for (gap in listOf("", " ", "   ")) {
+            val source = "😀 O godz.${gap}08:05"
+            val result = TtsPolishTextNormalizer.normalize(source)
+            assertEquals("😀 O godzinie ósmej zero pięć", result.text)
+            val labelStart = source.indexOf("O godz.")
+            assertEquals(labelStart until labelStart + "O godz.".length,
+                result.sourceRangeForOutput(result.text.indexOf("godzinie"), result.text.indexOf("godzinie") + "godzinie".length))
+            assertEquals(source.indexOf("08:05") until source.length,
+                result.sourceRangeForOutput(result.text.indexOf("ósmej"), result.text.length))
+        }
+    }
+
     @Test fun inflectsClinicalMasculineLocativesAndMapsOnlyTheNumber() {
         val source = "😀 W 22 wynikach, 3 pomiarach i 21 stawach."
         val result = TtsPolishTextNormalizer.normalize(source)
