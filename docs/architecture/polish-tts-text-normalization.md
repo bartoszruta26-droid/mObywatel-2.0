@@ -183,3 +183,4 @@ Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego
 - Podkreślenie przed liczbą wiąże ją z identyfikatorem. Normalizator zachowuje m.in. `ID_5mg/kg` w całości.
 - W miejscowniku obsługiwane są formy „świadkach”, „pełnomocnikach” i „wnioskodawcach”, np. „o dwudziestu trzech pełnomocnikach”.
 - W narzędniku forma dwójki zależy od rzeczownika, np. „z dwiema pełnomocniczkami” oraz „z dwoma świadkami”.
+- Celownik obejmuje adresatów korespondencji, np. „doręczono dwóm świadkom”. Dla form spoza obsługiwanego zakresu normalizator zachowuje cyfrę.

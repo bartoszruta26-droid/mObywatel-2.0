@@ -324,6 +324,7 @@ object TtsPolishTextNormalizer {
     // Exact dative-plural surface forms. Collective numerals and uncertain forms
     // (notably values ending in 1 outside 11–19) remain numeric.
     private val dativePluralCountNouns = setOf(
+        "wnioskodawcom", "pełnomocnikom", "świadkom", "wnioskodawczyniom", "pełnomocniczkom",
         "osobom", "kobietom", "godzinom", "minutom", "sekundom",
         "tabletkom", "kapsułkom", "dawkom", "kroplom", "łyżkom", "szklankom",
         "stronom", "grupom", "jednostkom", "pacjentkom", "lekarkom",

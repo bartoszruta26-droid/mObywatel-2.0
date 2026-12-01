@@ -796,4 +796,12 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun inflectsDativeLegalRecipientsWithinBounds() {
+        val source = "Doręczono 2 świadkom, 33 pełnomocniczkom, 1000 wnioskodawcom"
+        assertEquals(
+            "Doręczono dwóm świadkom, trzydziestu trzem pełnomocniczkom, 1000 wnioskodawcom",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
 }
