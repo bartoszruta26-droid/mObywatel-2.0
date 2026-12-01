@@ -3379,7 +3379,12 @@ private fun DashboardDocumentGrid(
     val visibleDocuments = orderedDocuments.filter { it.first !in stackChildIds }
 
     fun persistStacks() {
-        preferences.edit().putString("document_stacks", DocumentTileStackState.encode(stacks.toMap())).apply()
+        val merged = DocumentTileStackState.mergeSection(
+            preferences.getString("document_stacks", "").orEmpty(),
+            availableDocumentIds,
+            stacks.toMap()
+        )
+        preferences.edit().putString("document_stacks", merged).apply()
     }
 
     fun persistOrder() {
@@ -3473,7 +3478,7 @@ private fun DashboardDocumentGrid(
                                 translationY = if (isDragged) dragOffsetY else previewRowDelta * cellHeight * previewProgress
                                 alpha = if (isDragged) 0.92f else 1f
                             }
-                            .pointerInput(id, columns, orderedDocuments.size) {
+                            .pointerInput(id, columns, visibleDocuments.map { it.first }) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         draggedId = id
