@@ -212,6 +212,45 @@ class AiReleaseKeyLifecycleCheckpointPolicyTest {
     }
 
     @Test
+    fun rejectsCompetingWriterWithDifferentValidatedPredecessorDigest() {
+        val expected = checkpoint(transitionSequence = 1L, transitionSha256 = "a".repeat(64))
+        val stored = expected.copy(transitionSha256 = "b".repeat(64))
+        val next = expected.copy(transitionSequence = 2L, transitionSha256 = "c".repeat(64))
+
+        // Advance alone checks sequence ordering, not the signed record's predecessor.
+        AiReleaseKeyLifecycleCheckpointPolicy.validateAdvance(stored, next)
+        assertThrows(ModelManifestException::class.java) {
+            AiReleaseKeyLifecycleCheckpointPolicy.validateCompareAndSwap(stored, expected, next)
+        }
+    }
+
+    @Test
+    fun acceptsExactPredecessorCompareAndSwap() {
+        val expected = checkpoint(transitionSequence = 1L, transitionSha256 = "a".repeat(64))
+        val next = expected.copy(transitionSequence = 2L, transitionSha256 = "c".repeat(64))
+        AiReleaseKeyLifecycleCheckpointPolicy.validateCompareAndSwap(expected, expected.copy(), next)
+    }
+
+    @Test
+    fun rejectsStaleExpectedPredecessorEvenWhenReplacementIsIdempotent() {
+        val stored = checkpoint(transitionSequence = 1L, transitionSha256 = "a".repeat(64))
+        val expected = checkpoint()
+        assertThrows(ModelManifestException::class.java) {
+            AiReleaseKeyLifecycleCheckpointPolicy.validateCompareAndSwap(stored, expected, stored)
+        }
+    }
+
+    @Test
+    fun rejectsRollbackAfterMatchingExpectedPredecessor() {
+        val current = checkpoint(transitionSequence = 1L, transitionSha256 = "a".repeat(64))
+        assertThrows(ModelManifestException::class.java) {
+            AiReleaseKeyLifecycleCheckpointPolicy.validateCompareAndSwap(
+                current, current, checkpoint()
+            )
+        }
+    }
+
+    @Test
     fun checkpointRejectsInvalidSequenceAndDigestPairing() {
         assertThrows(IllegalArgumentException::class.java) {
             checkpoint(transitionSequence = 0L, transitionSha256 = transitionDigest)
