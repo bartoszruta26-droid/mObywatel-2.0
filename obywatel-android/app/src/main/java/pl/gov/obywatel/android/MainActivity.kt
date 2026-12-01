@@ -3310,22 +3310,31 @@ private fun VatDocumentGroupTile(
     var expanded by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth().testTag("vat-document-group"),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Payments, contentDescription = null)
-                Spacer(Modifier.width(12.dp))
-                Text("Służba VAT", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                Text(if (expanded) "−" else "+")
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth().height(96.dp).clickable { expanded = !expanded }) {
+                DocumentTileArtwork(entries.first().first, Modifier.fillMaxSize())
+                Row(
+                    Modifier.fillMaxSize().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Payments, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Służba VAT", modifier = Modifier.weight(1f), color = Color.White,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(if (expanded) "−" else "+", color = Color.White)
+                }
             }
             if (expanded) {
-                entries.forEach { (id, title, _) ->
-                    OutlinedButton(onClick = { onOpen(id) }, modifier = Modifier.fillMaxWidth().testTag("vat-group-$id")) {
-                        Text(title)
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    entries.forEach { (id, title, _) ->
+                        OutlinedButton(onClick = { onOpen(id) }, modifier = Modifier.fillMaxWidth().testTag("vat-group-$id")) {
+                            Text(title)
+                        }
                     }
                 }
             }
