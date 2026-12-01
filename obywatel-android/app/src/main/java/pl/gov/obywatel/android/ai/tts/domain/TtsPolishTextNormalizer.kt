@@ -210,31 +210,55 @@ object TtsPolishTextNormalizer {
         "osoba", "kobieta", "godzina", "minuta", "sekunda", "tabletka",
         "kapsułka", "dawka", "kropla", "łyżka", "szklanka", "strona",
         "grupa", "jednostka", "pacjentka", "lekarka", "pielęgniarka",
-        "położna", "diagnostka", "terapeutka", "fizjoterapeutka"
+        "położna", "diagnostka", "terapeutka", "fizjoterapeutka",
+        "nerka", "wątroba", "śledziona", "tętnica", "żyła", "komórka",
+        "tkanka", "kość", "kończyna", "rana", "blizna", "próbka",
+        "komora", "jama", "chrząstka", "płytka", "błona", "siatkówka",
+        "macica", "trzustka"
     )
     private val femininePluralCountNouns = setOf(
         "osoby", "kobiety", "godziny", "minuty", "sekundy", "tabletki",
         "kapsułki", "dawki", "krople", "łyżki", "szklanki", "strony",
         "grupy", "jednostki", "pacjentki", "lekarki", "pielęgniarki",
-        "położne", "diagnostki", "terapeutki", "fizjoterapeutki"
+        "położne", "diagnostki", "terapeutki", "fizjoterapeutki",
+        "nerki", "wątroby", "śledziony", "tętnice", "żyły", "komórki",
+        "tkanki", "kości", "kończyny", "rany", "blizny", "próbki",
+        "komory", "jamy", "chrząstki", "płytki", "błony", "siatkówki",
+        "macice", "trzustki"
     )
     private val feminineGenitivePluralCountNouns = setOf(
         "osób", "kobiet", "godzin", "minut", "sekund", "kropli", "tabletek",
         "kapsułek", "dawek", "kropel", "łyżek", "szklanek", "stron",
         "grup", "jednostek", "pacjentek", "lekarek", "pielęgniarek",
-        "położnych", "diagnostek", "terapeutek", "fizjoterapeutek"
+        "położnych", "diagnostek", "terapeutek", "fizjoterapeutek",
+        "nerek", "wątrób", "śledzion", "tętnic", "żył", "komórek",
+        "tkanek", "kości", "kończyn", "ran", "blizn", "próbek",
+        "komór", "jam", "chrząstek", "płytek", "błon", "siatkówek",
+        "macic", "trzustek"
     )
     private val neuterSingularCountNouns = setOf(
         "badanie", "miejsce", "okno", "zalecenie", "ćwiczenie", "zdarzenie",
-        "rozpoznanie", "świadczenie", "pytanie", "zadanie", "urządzenie", "dziecko"
+        "rozpoznanie", "świadczenie", "pytanie", "zadanie", "urządzenie", "dziecko",
+        "stężenie", "ciśnienie", "złamanie", "zakażenie", "zapalenie",
+        "uszkodzenie", "krwawienie", "znieczulenie", "podanie", "wkłucie",
+        "stłuczenie", "przemieszczenie", "powikłanie", "zwężenie",
+        "wstrzyknięcie", "przetoczenie", "przeszczepienie"
     )
     private val neuterPluralCountNouns = setOf(
         "badania", "miejsca", "okna", "zalecenia", "ćwiczenia", "zdarzenia",
-        "rozpoznania", "świadczenia", "pytania", "zadania", "urządzenia"
+        "rozpoznania", "świadczenia", "pytania", "zadania", "urządzenia",
+        "stężenia", "ciśnienia", "złamania", "zakażenia", "zapalenia",
+        "uszkodzenia", "krwawienia", "znieczulenia", "podania", "wkłucia",
+        "stłuczenia", "przemieszczenia", "powikłania", "zwężenia",
+        "wstrzyknięcia", "przetoczenia", "przeszczepienia"
     )
     private val neuterGenitivePluralCountNouns = setOf(
         "badań", "miejsc", "okien", "zaleceń", "ćwiczeń", "zdarzeń",
-        "rozpoznań", "świadczeń", "pytań", "zadań", "urządzeń"
+        "rozpoznań", "świadczeń", "pytań", "zadań", "urządzeń",
+        "stężeń", "ciśnień", "złamań", "zakażeń", "zapaleń",
+        "uszkodzeń", "krwawień", "znieczuleń", "podań", "wkłuć",
+        "stłuczeń", "przemieszczeń", "powikłań", "zwężeń",
+        "wstrzyknięć", "przetoczeń", "przeszczepień"
     )
     private val masculinePersonalSingularCountNouns = setOf(
         "pacjent", "lekarz", "terapeuta", "fizjoterapeuta", "ratownik",
@@ -276,11 +300,19 @@ object TtsPolishTextNormalizer {
         "osoby", "kobiety", "godziny", "minuty", "sekundy", "tabletki",
         "kapsułki", "dawki", "kropli", "łyżki", "szklanki", "strony",
         "grupy", "jednostki", "pacjentki", "lekarki", "pielęgniarki",
-        "położnej", "diagnostki", "terapeutki", "fizjoterapeutki"
+        "położnej", "diagnostki", "terapeutki", "fizjoterapeutki",
+        "nerki", "wątroby", "śledziony", "tętnicy", "żyły", "komórki",
+        "tkanki", "kości", "kończyny", "rany", "blizny", "próbki",
+        "komory", "jamy", "chrząstki", "płytki", "błony", "siatkówki",
+        "macicy", "trzustki"
     )
     private val neuterGenitiveSingularCountNouns = setOf(
         "badania", "miejsca", "okna", "zalecenia", "ćwiczenia", "zdarzenia",
-        "rozpoznania", "świadczenia", "pytania", "zadania", "urządzenia", "dziecka"
+        "rozpoznania", "świadczenia", "pytania", "zadania", "urządzenia", "dziecka",
+        "stężenia", "ciśnienia", "złamania", "zakażenia", "zapalenia",
+        "uszkodzenia", "krwawienia", "znieczulenia", "podania", "wkłucia",
+        "stłuczenia", "przemieszczenia", "powikłania", "zwężenia",
+        "wstrzyknięcia", "przetoczenia", "przeszczepienia"
     )
     private val masculinePersonalGenitiveSingularCountNouns = setOf(
         "pacjenta", "lekarza", "terapeuty", "fizjoterapeuty", "ratownika",
@@ -330,6 +362,44 @@ object TtsPolishTextNormalizer {
         "badaniem", "miejscem", "oknem", "zaleceniem", "ćwiczeniem", "zdarzeniem",
         "rozpoznaniem", "świadczeniem", "pytaniem", "zadaniem", "urządzeniem",
         "dziecku", "dzieckiem", "dzieciom", "dziećmi", "dzieciach"
+    ) + setOf(
+        "nerce", "nerką", "nerkom", "nerkami", "nerkach",
+        "wątrobie", "wątrobą", "wątrobom", "wątrobami", "wątrobach",
+        "śledzionie", "śledzioną", "śledzionom", "śledzionami", "śledzionach",
+        "tętnicą", "tętnicom", "tętnicami", "tętnicach",
+        "żyle", "żyłą", "żyłom", "żyłami", "żyłach",
+        "komórce", "komórką", "komórkom", "komórkami", "komórkach",
+        "tkance", "tkanką", "tkankom", "tkankami", "tkankach",
+        "kością", "kościom", "kościami", "kościach",
+        "kończynie", "kończyną", "kończynom", "kończynami", "kończynach",
+        "ranie", "raną", "ranom", "ranami", "ranach",
+        "bliźnie", "blizną", "bliznom", "bliznami", "bliznach",
+        "próbce", "próbką", "próbkom", "próbkami", "próbkach",
+        "komorze", "komorą", "komorom", "komorami", "komorach",
+        "jamie", "jamą", "jamom", "jamami", "jamach",
+        "chrząstce", "chrząstką", "chrząstkom", "chrząstkami", "chrząstkach",
+        "płytce", "płytką", "płytkom", "płytkami", "płytkach",
+        "błonie", "błoną", "błonom", "błonami", "błonach",
+        "siatkówce", "siatkówką", "siatkówkom", "siatkówkami", "siatkówkach",
+        "macicą", "macicom", "macicami", "macicach",
+        "trzustce", "trzustką", "trzustkom", "trzustkami", "trzustkach",
+        "stężeniu", "stężeniem", "stężeniom", "stężeniami", "stężeniach",
+        "ciśnieniu", "ciśnieniem", "ciśnieniom", "ciśnieniami", "ciśnieniach",
+        "złamaniu", "złamaniem", "złamaniom", "złamaniami", "złamaniach",
+        "zakażeniu", "zakażeniem", "zakażeniom", "zakażeniami", "zakażeniach",
+        "zapaleniu", "zapaleniem", "zapaleniom", "zapaleniami", "zapaleniach",
+        "uszkodzeniu", "uszkodzeniem", "uszkodzeniom", "uszkodzeniami", "uszkodzeniach",
+        "krwawieniu", "krwawieniem", "krwawieniom", "krwawieniami", "krwawieniach",
+        "znieczuleniu", "znieczuleniem", "znieczuleniom", "znieczuleniami", "znieczuleniach",
+        "podaniu", "podaniem", "podaniom", "podaniami", "podaniach",
+        "wkłuciu", "wkłuciem", "wkłuciom", "wkłuciami", "wkłuciach",
+        "stłuczeniu", "stłuczeniem", "stłuczeniom", "stłuczeniami", "stłuczeniach",
+        "przemieszczeniu", "przemieszczeniem", "przemieszczeniom", "przemieszczeniami", "przemieszczeniach",
+        "powikłaniu", "powikłaniem", "powikłaniom", "powikłaniami", "powikłaniach",
+        "zwężeniu", "zwężeniem", "zwężeniom", "zwężeniami", "zwężeniach",
+        "wstrzyknięciu", "wstrzyknięciem", "wstrzyknięciom", "wstrzyknięciami", "wstrzyknięciach",
+        "przetoczeniu", "przetoczeniem", "przetoczeniom", "przetoczeniami", "przetoczeniach",
+        "przeszczepieniu", "przeszczepieniem", "przeszczepieniom", "przeszczepieniami", "przeszczepieniach"
     )
     private val countNounForms = feminineSingularCountNouns +
         femininePluralCountNouns + feminineGenitivePluralCountNouns +
