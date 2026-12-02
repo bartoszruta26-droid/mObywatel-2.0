@@ -24,4 +24,23 @@ class CredentialReliefMapTest {
         assertTrue(smooth[4] < edge[4])
         assertTrue(smooth[0] > edge[0])
     }
+
+    @Test
+    fun separableGaussianMatchesOriginalKernelIncludingClampedEdges() {
+        for ((columns, rows) in listOf(1 to 1, 1 to 7, 9 to 1, 2 to 2, 5 to 8, 48 to 72)) {
+            val values = FloatArray(columns * rows) { ((it * 37 + 13) % 256) / 255f }
+            val weights = intArrayOf(1, 2, 1)
+            val actual = CredentialReliefMap.gaussianSmooth(values, columns, rows)
+            for (y in 0 until rows) for (x in 0 until columns) {
+                var expected = 0f
+                for (dy in -1..1) for (dx in -1..1) {
+                    val sx = (x + dx).coerceIn(0, columns - 1)
+                    val sy = (y + dy).coerceIn(0, rows - 1)
+                    expected += values[sy * columns + sx] * weights[dx + 1] * weights[dy + 1]
+                }
+                assertEquals("Cell ($x, $y) of ${columns}x${rows}", expected / 16f,
+                    actual[y * columns + x], 0.000001f)
+            }
+        }
+    }
 }
