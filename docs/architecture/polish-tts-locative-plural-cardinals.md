@@ -89,3 +89,5 @@ Dodano testy dla:
 Implementacja jest celowo węższa niż pełna fleksja opisana w źródłach. To jawny słownik i ograniczony zakres liczebników, a nie analizator morfosyntaktyczny. Wymagana pozostaje recenzja językowa oraz odsłuch na docelowych silnikach TTS.
 
 Formy „wynikach”, „pomiarach”, „narządach”, „stawach” i „mięśniach” uzupełniają miejscownik rzeczowników męskich nieosobowych. W zapisie „w 22 wynikach” oba słowa „dwudziestu dwóch” wskazują wyłącznie cyfry 22 w źródle. Wartość 21 pozostaje zapisana cyframi.
+
+Słownik obejmuje również formy „kręgach”, „nerwach”, „więzadłach” i „ścięgnach”. W wyrażeniu „w 122 kręgach” cały liczebnik wskazuje trzy cyfry w tekście źródłowym. Po przyimkach „w”, „we”, „na”, „przy”, „o” i „po” nieznana forma zakończona na „-ach” pozostawia liczbę w zapisie cyfrowym, np. „przy 22 splotach”.

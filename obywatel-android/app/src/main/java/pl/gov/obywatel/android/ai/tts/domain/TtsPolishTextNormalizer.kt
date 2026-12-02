@@ -399,6 +399,7 @@ object TtsPolishTextNormalizer {
         "macicach", "trzustkach", "rękach", "nogach", "stopach"
     )
     private val neuterLocativePluralCountNouns = setOf(
+        "więzadłach", "ścięgnach",
         "badaniach", "miejscach", "oknach", "zaleceniach", "ćwiczeniach",
         "zdarzeniach", "rozpoznaniach", "świadczeniach", "pytaniach",
         "zadaniach", "urządzeniach", "stężeniach", "ciśnieniach",
@@ -415,9 +416,10 @@ object TtsPolishTextNormalizer {
         "specjalistach", "konsultantach", "studentach", "wolontariuszach",
         "asystentach", "rehabilitantach"
     )
+    private val locativePrepositionPattern = Regex("""(?iu)\b(?:w|we|na|przy|o|po)\s+$""")
     private val locativePluralCountNouns = feminineLocativePluralCountNouns +
         neuterLocativePluralCountNouns + masculinePersonalLocativePluralCountNouns +
-        setOf("wynikach", "pomiarach", "narządach", "stawach", "mięśniach")
+        setOf("wynikach", "pomiarach", "narządach", "stawach", "mięśniach", "kręgach", "nerwach")
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
@@ -811,6 +813,9 @@ object TtsPolishTextNormalizer {
             ?: return false
         val normalized = token.lowercase(Locale.ROOT)
         val numericValue = match.groupValues[1].toIntOrNull() ?: return true
+        if (normalized.endsWith("ach") && normalized !in locativePluralCountNouns &&
+            locativePrepositionPattern.containsMatchIn(prefix)
+        ) return true
         if (normalized in monthNameForms || normalized in yearSuffixForms) return true
         if ((normalized in countNounForms || isKnownMasculinePersonalForm(normalized)) &&
             !hasSupportedCountNounAgreement(numericValue, normalized)

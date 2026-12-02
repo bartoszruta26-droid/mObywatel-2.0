@@ -933,4 +933,17 @@ class TtsPolishTextNormalizerTest {
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
+
+    @Test fun inflectsListedClinicalLocativesAndPreservesUncertainPhrases() {
+        val source = "😀 w 122 kręgach, w 2 nerwach, w 3 więzadłach, w 4 ścięgnach, w 21 kręgach, przy 22 splotach"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val spoken = "stu dwudziestu dwóch"
+        assertEquals(
+            "😀 w $spoken kręgach, w dwóch nerwach, w trzech więzadłach, w czterech ścięgnach, w 21 kręgach, przy 22 splotach",
+            result.text
+        )
+        val outputStart = result.text.indexOf(spoken)
+        val sourceStart = source.indexOf("122")
+        assertEquals(sourceStart until sourceStart + 3, result.sourceRangeForOutput(outputStart, outputStart + spoken.length))
+    }
 }
