@@ -111,10 +111,10 @@ object TtsPolishTextNormalizer {
     private val rangeAfterNumberPattern = Regex("""(?iu)^\s*[-–—]\s*\d""")
     private val textualRangeStartContextPattern = Regex("""(?iu)\b(?:od|między)\s*$""")
     private val textualRangeAfterStartPattern = Regex(
-        """(?iu)^\s+(?:do|a)\s+\d{1,5}(?:[,.]\d+)?(?![\p{L}\p{N}])"""
+        """(?iu)^\s+(?:do|a)\s+\d{1,5}(?:[,.]\d+)?(?!\d)"""
     )
     private val textualRangeContinuationContextPattern = Regex(
-        """(?iu)\b(?:od\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+do|między\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+a)\s*$"""
+        """(?iu)\b(?:od\s+\d{1,5}(?:[,.]\d+)?(?:\s*(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+do|między\s+\d{1,5}(?:[,.]\d+)?(?:\s*(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+a)\s*$"""
     )
     private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[\p{L}\p{N}µμ]+""")
     private val monthNameForms = setOf(

@@ -189,3 +189,7 @@ Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego
 - Samodzielne liczebniki są chronione także przy znaku minus U+2212. Zapisy `−5` i `7−2` zachowują cyfry.
 
 Po rozwinięciu skrótu „O godz.” zakres etykiety jest odrębny od zakresu godziny. W tekście „😀 O godz. 08:05” zaznaczenie słów „ósmej zero pięć” wskazuje dokładnie „08:05”, również przy kilku odstępach lub przy braku odstępu po kropce.
+
+W zakresach „od … do …” i „między … a …” liczba może bezpośrednio
+poprzedzać jednostkę. Normalizator zachowuje oba końce takiego zakresu,
+np. „od 2mg do 4mg” oraz „między 1,5mg/kg a 3mg/kg”.

@@ -174,6 +174,14 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.length, mapped.last + 1)
     }
 
+    @Test fun preservesBothEndpointsOfRangesWithAttachedUnits() {
+        val source = "🧪 od 2mg do 4mg, między 1,5mg/kg a 3mg/kg"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(source, result.text)
+        val start = source.lastIndexOf("3mg/kg")
+        assertEquals(start until source.length, result.sourceRangeForOutput(start, source.length))
+    }
+
     @Test fun keepsTextualNumericRangesAndClinicalDoseUnitsUnchanged() {
         val source = "od 5 do 10 mg, od 5 mg do 10 mg, od 0,5 do 1,5 ml, między 8 a 16, między 2 a 4 godziny, między 5 mg a 10 mg"
         assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
