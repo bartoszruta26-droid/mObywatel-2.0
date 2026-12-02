@@ -3527,6 +3527,7 @@ private fun CredentialGpuOpticalLayer(
     val paint = remember(shader) {
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
     }
+    val matrix = remember(bitmapShader) { android.graphics.Matrix() }
     val animateOptics = raylight || profile == "holographic"
     var phase by remember(shader) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
@@ -3576,9 +3577,7 @@ private fun CredentialGpuOpticalLayer(
     ) {
         val width = size.width.coerceAtLeast(1f)
         val height = size.height.coerceAtLeast(1f)
-        val matrix = android.graphics.Matrix().apply {
-            setScale(width / bitmap.width, height / bitmap.height)
-        }
+        matrix.setScale(width / bitmap.width, height / bitmap.height)
         bitmapShader.setLocalMatrix(matrix)
         shader.setInputShader("source", bitmapShader)
         shader.setFloatUniform("resolution", width, height)
