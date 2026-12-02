@@ -2996,6 +2996,14 @@ float frameDistance(float2 p) {
     return r - (length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0));
 }
 
+float contourAt(float2 p, float alpha) {
+    if (borderWidth <= 0.0) return 0.0;
+    float2 dx = float2(mapStep.x * borderWidth, 0.0);
+    float2 dy = float2(0.0, mapStep.y * borderWidth);
+    float neighbor = min(min(float(source.eval(p - dx).a), float(source.eval(p + dx).a)),
+                         min(float(source.eval(p - dy).a), float(source.eval(p + dy).a)));
+    return clamp(alpha - neighbor, 0.0, 1.0);
+}
 float rawHeightAt(float2 p) {
     half4 c = source.eval(p);
     float alpha = float(c.a);
@@ -3006,7 +3014,7 @@ float rawHeightAt(float2 p) {
     luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
     float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
     float border = borderWidth > 0.0 && frameDistance(p) >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), frameDistance(p)) : 0.0;
-    float height = max(alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78), border * borderHeight);
+    float height = max(alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78), max(border, contourAt(p, alpha)) * borderHeight);
     return floor(height * levels + 0.5) / levels;
 }
 
@@ -3056,7 +3064,8 @@ half4 main(float2 p) {
     half4 center = source.eval(p);
     float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
     float centerAlpha = max(float(center.a), (borderWidth > 0.0 && frameDistance(p) >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), frameDistance(p)) : 0.0) * borderHeight);
-    float3 centerRgb = float3(center.r, center.g, center.b) / max(centerAlpha, 0.001);
+    centerAlpha = max(centerAlpha, contourAt(p, float(center.a)) * borderHeight);
+    float3 centerRgb = float3(center.r, center.g, center.b) / max(float(center.a), 0.001);
     float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
     float shininess = profile < 0.5 ? 8.0 : (profile > 1.5 ? 48.0 : 24.0);
