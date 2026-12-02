@@ -116,3 +116,9 @@ Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu traf
 Identyfikator docelowego bloku musi wskazywać dokładnie jeden blok tekstowy w całym dokumencie. Jeśli dwie strony importowanego formularza używają tego samego identyfikatora docelowego, zastosowanie projektu kończy się przed utworzeniem zmienionej kopii.
 
 Metoda `approve` utrwala osobną kolekcję zatwierdzonych pól oraz identyfikatorów źródeł. Zmiany list i zbiorów należących do edytora po zatwierdzeniu nie zmieniają danych podglądu.
+
+Domyślny tekst diagnostyczny obiektów `DocumentDraft` i `DocumentDraftField`
+zawiera wyłącznie stan przeglądu lub zatwierdzenia oraz, dla projektu, liczbę
+pól. Wartości, etykiety, identyfikatory źródeł i formularza pozostają poza tym
+tekstem. Reguła dotyczy `toString()`; kod odczytujący pola nadal odpowiada za
+ochronę ich treści.

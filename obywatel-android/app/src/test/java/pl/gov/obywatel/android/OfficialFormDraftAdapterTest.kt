@@ -16,6 +16,13 @@ class OfficialFormDraftAdapterTest {
     ), emptySet())
     private val approved = draft.confirmField("field_1").approve(100L)
 
+    @Test fun diagnosticStringsExposeOnlyReviewStateAndFieldCount() {
+        val field = approved.fields.single().copy(sourceDocumentId = "fictional-source")
+        val reviewed = approved.copy(fields = listOf(field), selectedSourceDocumentIds = setOf("fictional-source"))
+        assertEquals("DocumentDraftField(review=USER_CONFIRMED)", field.toString())
+        assertEquals("DocumentDraft(status=APPROVED, fieldCount=1)", reviewed.toString())
+    }
+
     @Test fun approvalSnapshotsCallerOwnedFieldsAndDocumentScope() {
         val fields = draft.confirmField("field_1").fields.toMutableList()
         val sources = mutableSetOf("fictional-source")

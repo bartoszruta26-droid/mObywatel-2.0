@@ -37,6 +37,8 @@ data class DocumentDraftField(
     val confidence: Float? = null,
     val review: DocumentDraftFieldReview = DocumentDraftFieldReview.NEEDS_REVIEW
 ) {
+    override fun toString(): String = "DocumentDraftField(review=$review)"
+
     init {
         require(IDENTIFIER_PATTERN.matches(fieldId))
         require(label.isNotBlank() && label.length <= MAX_LABEL_LENGTH)
@@ -70,6 +72,8 @@ data class DocumentDraft(
     val status: DocumentDraftStatus = DocumentDraftStatus.DRAFT,
     val approvedAtEpochMillis: Long? = null
 ) {
+    override fun toString(): String = "DocumentDraft(status=$status, fieldCount=${fields.size})"
+
     init {
         require(IDENTIFIER_PATTERN.matches(draftId))
         require(IDENTIFIER_PATTERN.matches(templateId))
