@@ -3,6 +3,7 @@
 package pl.gov.obywatel.android.ai.speech.dictation
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
@@ -37,6 +38,7 @@ import pl.gov.obywatel.android.ai.speech.asr.AsrRequest
 class DictationDraftEditorTest {
     @get:Rule val compose = createComposeRule()
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun syntheticAudioProducesAnEditableSuggestionOnlyAfterAcceptance() {
         val spoken = "Otwórz dokument"
         val pcm = ByteArray(320) { if (it % 2 == 0) 12 else 0 }
