@@ -1052,19 +1052,21 @@ private fun CollapsibleGraphicSettings(title: String, content: @Composable () ->
 @Composable
 private fun OpticalMapEditor(
     title: String,
-    selectedId: String,
     strength: Float,
-    choices: List<Triple<String, String, Bitmap?>>,
-    onChange: (String, Float) -> Unit
+    onChange: (Float) -> Unit
 ) {
-    CollapsibleGraphicSettings("$title — mapa wysokości / normalnych") {
-        GraphicAssetPreviewGrid(title = "Źródło SVG", selectedId = selectedId, choices = choices, onSelect = { onChange(it, strength) })
+    CollapsibleGraphicSettings("$title — proceduralny relief 8-bit") {
+        Text(
+            "Mapa wysokości 256 poziomów powstaje automatycznie z aktualnej grafiki i jej obramowania. " +
+                "Zmiana położenia urządzenia aktualizuje oświetlenie, bez wczytywania zewnętrznych map.",
+            style = MaterialTheme.typography.bodySmall
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Relief " + "%.2f".format(strength), modifier = Modifier.weight(1f))
-            TextButton(onClick = { onChange("", 0f) }) { Text("Wyłącz") }
-            TextButton(onClick = { onChange(selectedId, 1f) }) { Text("Reset") }
+            Text("Siła reliefu: " + "%.2f".format(strength), modifier = Modifier.weight(1f))
+            TextButton(onClick = { onChange(0f) }) { Text("Wyłącz") }
+            TextButton(onClick = { onChange(1f) }) { Text("Reset") }
         }
-        Slider(value = strength, onValueChange = { onChange(selectedId, it) }, valueRange = 0f..2.5f)
+        Slider(value = strength, onValueChange = onChange, valueRange = 0f..2.5f)
     }
 }
 @Composable
@@ -1374,14 +1376,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             Text("Wielowarstwowy model optyczny", fontWeight = FontWeight.SemiBold)
             Text("Każda powierzchnia ma własną mapę wysokości, mapę normalnych wyliczaną z grafiki i siłę połysku. Efekty są dekoracyjne i nie stanowią zabezpieczeń urzędowych.", style = MaterialTheme.typography.bodySmall)
-            Text("Precyzja mapy reliefu", fontWeight = FontWeight.Medium)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(8 to "8-bit / 256 poziomów", 6 to "6-bit / 64 poziomy", 4 to "4-bit / 16 poziomów").forEach { (bits, label) ->
-                    FilterChip(selected = settings.bumpMapBitDepth == bits,
-                        onClick = { update(settings.copy(bumpMapBitDepth = bits, bumpMapConfigured = true)) },
-                        label = { Text(label) })
-                }
-            }
+            Text("Mapa reliefu: 8-bit / 256 poziomów — automatycznie z bieżącej grafiki",
+                style = MaterialTheme.typography.bodySmall)
             Text("Profil optyczny", fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("matte" to "Matowy", "balanced" to "Zrównoważony", "glossy" to "Błyszczący", "holographic" to "Iryzujący").forEach { (id, label) ->
@@ -1394,22 +1390,21 @@ internal fun LegitimacyPreviewSettingsPanel(
                     FilterChip(selected = settings.opticalQuality == id, onClick = { update(settings.copy(opticalQuality = id, opticalMapsConfigured = true)) }, label = { Text(label) })
                 }
             }
-            val opticalChoices = remember(documentKey, assets) {
-                listOf(Triple("", "Automatycznie — grafika elementu", null)) + assets.filter { asset ->
-                    asset.mimeType.startsWith("image/", true) ||
-                        asset.file.endsWith(".svg", true) || asset.file.endsWith(".svg.enc", true) ||
-                        (asset.file.startsWith("resource:") && asset.kind in setOf(
-                            "Ikona wektorowa", "Ikona wektorowa kafelka", "Tło wektorowe",
-                            "Grafika wektorowa tła kafelków", "Herb", "Godło", "Logo", "Flaga",
-                            "Fotografia", "Znak wodny", "Tło dokumentu", "Pieczęć"
-                        ))
-                }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
+            OpticalMapEditor("Fotografia", settings.photoBumpStrength) { value ->
+                update(settings.copy(photoBumpMapAssetId = "", photoBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
             }
-            OpticalMapEditor("Fotografia", settings.photoBumpMapAssetId, settings.photoBumpStrength, opticalChoices) { id, value -> update(settings.copy(photoBumpMapAssetId = id, photoBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Godło / herb", settings.crestBumpMapAssetId, settings.crestBumpStrength, opticalChoices) { id, value -> update(settings.copy(crestBumpMapAssetId = id, crestBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Logo", settings.logoBumpMapAssetId, settings.logoBumpStrength, opticalChoices) { id, value -> update(settings.copy(logoBumpMapAssetId = id, logoBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Znaki wodne", settings.watermarkBumpMapAssetId, settings.watermarkBumpStrength, opticalChoices) { id, value -> update(settings.copy(watermarkBumpMapAssetId = id, watermarkBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Hologram", settings.hologramBumpMapAssetId, settings.hologramBumpStrength, opticalChoices) { id, value -> update(settings.copy(hologramBumpMapAssetId = id, hologramBumpStrength = value, opticalMapsConfigured = true)) }
+            OpticalMapEditor("Godło / herb", settings.crestBumpStrength) { value ->
+                update(settings.copy(crestBumpMapAssetId = "", crestBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
+            OpticalMapEditor("Logo", settings.logoBumpStrength) { value ->
+                update(settings.copy(logoBumpMapAssetId = "", logoBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
+            OpticalMapEditor("Znaki wodne", settings.watermarkBumpStrength) { value ->
+                update(settings.copy(watermarkBumpMapAssetId = "", watermarkBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
+            OpticalMapEditor("Hologram", settings.hologramBumpStrength) { value ->
+                update(settings.copy(hologramBumpMapAssetId = "", hologramBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
             }
             CollapsibleGraphicSettings("Elementy graficzne legitymacji") {
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
