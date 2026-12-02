@@ -3415,7 +3415,7 @@ private fun DashboardDocumentGrid(
         val previous = preferences.getString("document_order", "").orEmpty()
             .split("|").filter { it.isNotBlank() }
         val currentIds = orderedDocuments.map { it.first }
-        val merged = currentIds + previous.filterNot { it in currentIds }
+        val merged = (currentIds + previous.filterNot { it in currentIds }).distinct()
         preferences.edit().putString("document_order", merged.joinToString("|")).apply()
     }
 
