@@ -3566,7 +3566,7 @@ private fun CredentialGpuOpticalLayer(
                 }
                 previousFrame = frame
                 if (lastUpdate == 0L || frame - lastUpdate >= adaptiveInterval) {
-                    phase = (frame / 1_000_000_000f % 7f) / 7f
+                    phase = (frame % 7_000_000_000L).toFloat() / 7_000_000_000f
                     lastUpdate = frame
                 }
             }
@@ -3649,7 +3649,7 @@ private fun CredentialSpecularLayer(
                 }
                 previousFrameNanos = frameTime
                 if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
-                    sweep = ((frameTime / 1_000_000_000f) % 6f) / 6f
+                    sweep = (frameTime % 6_000_000_000L).toFloat() / 6_000_000_000f
                     lastUpdateNanos = frameTime
                 }
             }
