@@ -3260,8 +3260,11 @@ private fun CredentialBumpMapLayer(
         val sourceWidth = sampleBitmap.width
         val sourceHeight = sampleBitmap.height
         val sourcePixels = IntArray(sourceWidth * sourceHeight)
-        sampleBitmap.getPixels(sourcePixels, 0, sourceWidth, 0, 0, sourceWidth, sourceHeight)
-        if (sampleBitmap !== bitmap) sampleBitmap.recycle()
+        try {
+            sampleBitmap.getPixels(sourcePixels, 0, sourceWidth, 0, 0, sourceWidth, sourceHeight)
+        } finally {
+            if (sampleBitmap !== bitmap) sampleBitmap.recycle()
+        }
         fun pixelAt(x: Int, y: Int): Int =
             sourcePixels[y.coerceIn(0, sourceHeight - 1) * sourceWidth +
                 x.coerceIn(0, sourceWidth - 1)]
