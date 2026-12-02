@@ -178,7 +178,7 @@ internal fun EditableDocumentEditorPanel(
 }
 
 @Composable
-private fun DocumentEditorSection(title: String, content: @Composable () -> Unit) {
+internal fun DocumentEditorSection(title: String, content: @Composable () -> Unit) {
     var expanded by rememberSaveable(title) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 12.dp)) {
