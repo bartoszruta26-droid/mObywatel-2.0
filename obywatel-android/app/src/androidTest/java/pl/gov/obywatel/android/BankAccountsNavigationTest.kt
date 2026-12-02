@@ -215,6 +215,8 @@ class BankAccountsNavigationTest {
         // kontrolki skali, przesunięcia i obrotu, zamiast wiązać test ze starymi suwakami.
         composeRule.onNodeWithText("Elementy graficzne legitymacji")
             .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Elementy graficzne legitymacji").performClick()
+        composeRule.waitForIdle()
         listOf("Flaga", "Godło / herb").forEach { label ->
             // Wspólne nazwy występują także w edytorach map reliefu wyżej;
             // testujemy istnienie pozycji, a nie widoczność pierwszego dopasowania,
