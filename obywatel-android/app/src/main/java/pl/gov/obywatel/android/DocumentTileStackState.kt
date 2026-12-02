@@ -42,6 +42,16 @@ internal object DocumentTileStackState {
         stacks.flatMap { (root, members) -> members.filter { it != root } }.toSet()
 
     /**
+     * Zapobiega przypadkowemu wyjęciu karty ze stosu po samym długim naciśnięciu.
+     * Przesunięcie musi przekroczyć próg w pikselach wyliczony przez warstwę UI z dp.
+     */
+    fun shouldExtractMember(deltaX: Float, deltaY: Float, thresholdPx: Float): Boolean =
+        deltaX.isFinite() && deltaY.isFinite() && thresholdPx.isFinite() &&
+            thresholdPx > 0f &&
+            (deltaX.toDouble() * deltaX.toDouble() + deltaY.toDouble() * deltaY.toDouble()) >=
+            thresholdPx.toDouble() * thresholdPx.toDouble()
+
+    /**
      * Zwraca indeks wyłącznie wtedy, gdy przeciągnięcie kończy się w komórce
      * istniejącego kafelka. Nie mapuje obszaru poza siatką na ostatni element.
      */
