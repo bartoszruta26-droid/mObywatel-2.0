@@ -80,6 +80,22 @@ class DocumentTileStackStateTest {
         org.junit.Assert.assertTrue(DocumentTileStackState.childIds(result).isEmpty())
     }
 
+    @Test
+    fun longPressExtractionKeepsRemainingCardsTogetherAndRestoresDraggedTile() {
+        val original = mapOf(
+            "identity" to listOf("identity", "passport", "medical", "training"),
+            "other" to listOf("other", "family")
+        )
+        val extracted = DocumentTileStackState.removeMember(original, "identity", "medical")
+        assertEquals(listOf("identity", "passport", "training"), extracted["identity"])
+        assertEquals(listOf("other", "family"), extracted["other"])
+        assertTrue("medical" !in DocumentTileStackState.childIds(extracted))
+        assertEquals(extracted, DocumentTileStackState.decode(
+            DocumentTileStackState.encode(extracted),
+            setOf("identity", "passport", "medical", "training", "other", "family")
+        ))
+    }
+
     @org.junit.Test
     fun extractingUnknownMemberLeavesStackUnchanged() {
         val stacks = mapOf("a" to listOf("a", "b", "c"))
