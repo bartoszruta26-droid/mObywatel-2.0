@@ -1,0 +1,155 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android.ai.speech.dictation
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+@Composable
+internal fun LocalDictationPanel() {
+    val context = LocalContext.current
+    val permission = Manifest.permission.RECORD_AUDIO
+    var available by remember(context) { mutableStateOf(hasOnDeviceDictation(context)) }
+    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) }
+    var denied by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    DisposableEffect(view, context) {
+        val lifecycle = view.findViewTreeLifecycleOwner()?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                available = hasOnDeviceDictation(context)
+                granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        granted = allowed
+        denied = !allowed
+    }
+
+    DictationDraftEditor(
+        unavailable = when {
+            !available -> "Na tym urządzeniu lokalne dyktowanie jest niedostępne."
+            !granted && denied -> "Brak dostępu do mikrofonu. Uprawnienie można zmienić w ustawieniach aplikacji."
+            !granted -> "Dyktowanie wymaga dostępu do mikrofonu."
+            else -> null
+        },
+        recognize = {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) throw DictationFailure("Lokalne dyktowanie jest niedostępne.")
+            if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+                granted = false
+                throw DictationFailure("Brak dostępu do mikrofonu.")
+            }
+            recognizeOnDevice(context)
+        }
+    )
+    if (available && !granted) {
+        OutlinedButton(onClick = { requestPermission.launch(permission) }) { Text("Zezwól na mikrofon") }
+    }
+}
+
+@Composable
+internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () -> String) {
+    var draft by remember { mutableStateOf(TextFieldValue()) }
+    var suggestion by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var recording by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val lifecycle = view.findViewTreeLifecycleOwner()?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) recording?.cancel()
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+            recording?.cancel()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            label = { Text("Treść robocza") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 3
+        )
+        val current = suggestion
+        when {
+            current != null -> {
+                Text("Rozpoznany tekst")
+                Text(current)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        val start = draft.selection.min
+                        val value = draft.text.replaceRange(start, draft.selection.max, current)
+                        draft = TextFieldValue(value, TextRange(start + current.length))
+                        suggestion = null
+                    }) { Text("Wstaw tekst") }
+                    OutlinedButton(onClick = { suggestion = null }) { Text("Odrzuć") }
+                }
+            }
+            recording != null -> {
+                Text("Nasłuchiwanie…")
+                OutlinedButton(onClick = { recording?.cancel() }) { Text("Anuluj dyktowanie") }
+            }
+            unavailable != null -> Text(unavailable)
+            else -> Button(onClick = {
+                if (recording?.isActive == true) return@Button
+                error = null
+                val job = scope.launch {
+                    try {
+                        suggestion = withTimeoutOrNull(60_000L) { recognize() }
+                        if (suggestion == null) error = "Upłynął czas dyktowania."
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: DictationFailure) {
+                        error = failure.message
+                    } catch (_: RuntimeException) {
+                        error = "Nie udało się uruchomić lokalnego dyktowania."
+                    } finally {
+                        recording = null
+                    }
+                }
+                recording = job.takeUnless { it.isCompleted }
+            }) { Text("Dyktuj po polsku") }
+        }
+        error?.let { Text(it) }
+    }
+}
