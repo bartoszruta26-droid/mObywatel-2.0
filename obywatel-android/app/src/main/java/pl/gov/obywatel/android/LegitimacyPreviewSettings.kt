@@ -3660,6 +3660,17 @@ private fun CredentialCastShadowLayer(
             val ratio = silhouette.width.toFloat() / silhouette.height.coerceAtLeast(1)
             val w = minOf(shadowWidth, shadowHeight * ratio)
             val h = minOf(shadowHeight, shadowWidth / ratio)
+            // A bounded multi-tap penumbra works on hardware and software canvases.
+            val spread = maxOf(0.5f, minOf(w, h) * separation * 0.045f)
+            val opacity = paint.alpha
+            paint.alpha = (opacity * 0.12f).toInt()
+            for (dy in -1..1) for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                val x = center.x + dx * spread
+                val y = center.y + dy * spread
+                canvas.drawBitmap(silhouette, null, android.graphics.RectF(x-w/2f, y-h/2f, x+w/2f, y+h/2f), paint)
+            }
+            paint.alpha = (opacity * 0.65f).toInt()
             canvas.drawBitmap(silhouette, null, android.graphics.RectF(center.x-w/2f, center.y-h/2f, center.x+w/2f, center.y+h/2f), paint)
             return@ComposeCanvas
         }
