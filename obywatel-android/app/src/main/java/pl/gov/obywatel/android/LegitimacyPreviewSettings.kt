@@ -2237,6 +2237,20 @@ internal fun UnifiedCredentialCard(
                 ) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
                     if (settings.showBackground && background != null) {
+                        // Przytnij obraz do proporcji karty, zamiast rozciągać grafikę i jej relief.
+                        val backgroundFrameRatio = cardWidth.value / bodyHeight.value.coerceAtLeast(1f)
+                        val fittedBackground = remember(background, backgroundFrameRatio) {
+                            val sourceRatio = background.width.toFloat() / background.height.coerceAtLeast(1)
+                            val cropWidth = if (sourceRatio > backgroundFrameRatio)
+                                (background.height * backgroundFrameRatio).toInt().coerceIn(1, background.width)
+                            else background.width
+                            val cropHeight = if (sourceRatio < backgroundFrameRatio)
+                                (background.width / backgroundFrameRatio).toInt().coerceIn(1, background.height)
+                            else background.height
+                            android.graphics.Bitmap.createBitmap(background,
+                                (background.width - cropWidth) / 2, (background.height - cropHeight) / 2,
+                                cropWidth, cropHeight)
+                        }
                         // Obraz i jego relief współdzielą dokładnie tę samą transformację.
                         Box(Modifier.fillMaxSize().graphicsLayer {
                             translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
@@ -2245,7 +2259,7 @@ internal fun UnifiedCredentialCard(
                             scaleY = if (animationEnabled) 1.045f else 1f
                         }) {
                             Image(
-                                background.asImageBitmap(),
+                                fittedBackground.asImageBitmap(),
                                 contentDescription = "Tło dokumentu",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
@@ -2253,7 +2267,7 @@ internal fun UnifiedCredentialCard(
                             )
                             if (animationEnabled) {
                                 CredentialBumpMapLayer(
-                                    worldLight = worldLight, bitmap = background,
+                                    worldLight = worldLight, bitmap = fittedBackground,
                                     strength = settings.bumpMapStrength,
                                     pitch = sensorPitch, roll = sensorRoll,
                                     profile = settings.opticalProfileId,
