@@ -3709,7 +3709,11 @@ private fun CredentialCastShadowLayer(
     silhouette: android.graphics.Bitmap? = null
 ) {
     val separation = (depth - receiverDepth).coerceIn(0f, 1f)
-    if (separation <= 0f || worldLight[2] <= 0.05f) return
+    if (!separation.isFinite() || separation <= 0f ||
+        worldLight.size < 3 || worldLight.any { !it.isFinite() } || worldLight[2] <= 0.05f ||
+        !widthFraction.isFinite() || !heightFraction.isFinite() ||
+        widthFraction <= 0f || heightFraction <= 0f ||
+        !centerX.isFinite() || !centerY.isFinite()) return
     ComposeCanvas(
         Modifier.fillMaxSize().graphicsLayer {
             // Cień ma własną płaszczyznę: jego przesunięcie jest większe
