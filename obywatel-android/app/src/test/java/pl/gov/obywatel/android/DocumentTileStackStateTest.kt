@@ -81,6 +81,16 @@ class DocumentTileStackStateTest {
     }
 
     @Test
+    fun dragTargetsCannotWrapAcrossRowEdges() {
+        assertNull(DocumentTileStackState.targetIndex(2, 0, 1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(3, 0, -1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(0, -1, 0, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(4, 1, 1, 3, 8))
+        assertNull(DocumentTileStackState.targetIndex(0, Int.MAX_VALUE, 0, 3, 9))
+        assertEquals(7, DocumentTileStackState.targetIndex(3, 1, 1, 3, 9))
+    }
+
+    @Test
     fun stackExtractionRequiresRealMovementBeyondThreshold() {
         assertTrue(!DocumentTileStackState.shouldExtractMember(0f, 0f, 24f))
         assertTrue(!DocumentTileStackState.shouldExtractMember(12f, 12f, 24f))
