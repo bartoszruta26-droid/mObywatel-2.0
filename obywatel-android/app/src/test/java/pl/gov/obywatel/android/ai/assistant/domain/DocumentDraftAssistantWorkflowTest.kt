@@ -115,6 +115,19 @@ class DocumentDraftAssistantWorkflowTest {
     }
 
     @Test
+    fun rejectsTemplateInvalidatedByEditorBeforeGeneration() = runBlocking {
+        val fields = template.fields.toMutableList()
+        val editable = template.copy(fields = fields)
+        fields[1] = fields.first()
+        val provider = FakeProvider(emptyList())
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("local-test"), editable, emptySet(), emptyList()
+        )
+        assertEquals(DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.INVALID_TEMPLATE_SCHEMA), result)
+        assertEquals(null, provider.lastRequest)
+    }
+
+    @Test
     fun blocksRemoteProviderWhenLocalOnlyWasRequested() = runBlocking {
         val provider = FakeProvider(
             events("""{"templateId":"medical-certificate","fields":[]}"""),

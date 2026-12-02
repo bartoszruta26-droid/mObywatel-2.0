@@ -20,6 +20,7 @@ enum class DocumentDraftGenerationFailure {
     TOO_MANY_SOURCE_EXCERPTS,
     SOURCE_EXCERPT_TOO_LARGE,
     TEMPLATE_SCHEMA_TOO_LARGE,
+    INVALID_TEMPLATE_SCHEMA,
     PROVIDER_PROTOCOL_ERROR,
     PROVIDER_FAILURE,
     OUTPUT_TRUNCATED,
@@ -104,7 +105,14 @@ class DocumentDraftAssistantWorkflow(
         }
 
         val selectedSources = selectedSourceDocumentIds.toSet()
-        val selectedTemplate = template.copy(fields = template.fields.toList())
+        if (template.fields.size > DocumentDraft.MAX_FIELDS) {
+            return DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.TEMPLATE_SCHEMA_TOO_LARGE)
+        }
+        val selectedTemplate = try {
+            template.copy(fields = template.fields.toList())
+        } catch (_: IllegalArgumentException) {
+            return DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.INVALID_TEMPLATE_SCHEMA)
+        }
         val templatePrompt = buildTemplatePrompt(selectedTemplate)
         if (templatePrompt.toByteArray(Charsets.UTF_8).size > MAX_TEMPLATE_PROMPT_UTF8_BYTES) {
             return DocumentDraftGenerationResult.Failure(

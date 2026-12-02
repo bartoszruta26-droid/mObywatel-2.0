@@ -126,3 +126,9 @@ ochronę ich treści.
 Generowanie szkicu wiąże schemat pól i zbiór wybranych źródeł z konkretnym
 żądaniem. Walidacja odpowiedzi używa tej samej wersji schematu, którą opisano
 modelowi. Późniejsze zmiany kolekcji w edytorze dotyczą kolejnego żądania.
+
+Jeżeli edytor przed rozpoczęciem generowania usunął wszystkie pola lub
+powielił ich identyfikatory, użytkownik otrzymuje wynik domenowy
+`INVALID_TEMPLATE_SCHEMA`. Przekroczenie limitu pól zwraca
+`TEMPLATE_SCHEMA_TOO_LARGE`. W obu przypadkach żądanie kończy się
+przed wywołaniem dostawcy.
