@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -203,7 +204,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         }
     }
     LaunchedEffect(context) { refreshAssets() }
-    var section by remember { mutableStateOf("generator") }
+    var section by rememberSaveable { mutableStateOf("generator") }
     var status by remember { mutableStateOf("") }
     var previewSvg by remember { mutableStateOf<String?>(null) }
     var previewTitle by remember { mutableStateOf("") }
