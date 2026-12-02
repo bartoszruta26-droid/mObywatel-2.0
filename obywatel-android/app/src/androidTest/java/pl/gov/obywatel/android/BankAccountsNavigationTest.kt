@@ -253,4 +253,43 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Kolor gradientowego tła kafelka — paleta heraldyczna").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Lazur").performScrollTo().assertIsDisplayed()
     }
+
+    private fun openCertificateStudio() {
+        enterDemoMode()
+        composeRule.onNodeWithContentDescription("Więcej").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Certyfikaty").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Generator certyfikatu PDF").assertIsDisplayed()
+    }
+
+    @Test
+    fun certificateAppearanceOpensAndReturnsThroughBothSettingsLevels() {
+        openCertificateStudio()
+        composeRule.onNodeWithTag("certificate-tab-appearance").performScrollTo().performClick()
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.onNodeWithText("Wygląd zaświadczenia").performScrollTo().performClick()
+        composeRule.onNodeWithText("Wspólny wygląd zaświadczenia").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Powrót do domyślnego wyglądu").performClick()
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Powrót do ustawień").performClick()
+        composeRule.onNodeWithText("Generator certyfikatu PDF").assertIsDisplayed()
+    }
+
+    @Test
+    fun certificateTabsRemainReachableThroughHorizontalScrolling() {
+        openCertificateStudio()
+        val tabs = listOf(
+            "resources" to "Baza zasobów",
+            "signatures" to "Podpisy do zaświadczeń",
+            "signature" to "Generator tekstu do wektorowego SVG",
+            "stamp" to "Generator własnej pieczęci graficznej",
+            "x509" to "Certyfikaty X.509 i klucze",
+            "generator" to "Generator certyfikatu PDF"
+        )
+        tabs.forEach { (id, heading) ->
+            composeRule.onNodeWithTag("certificate-tab-$id").performScrollTo().performClick()
+            composeRule.onNodeWithText(heading).performScrollTo().assertIsDisplayed()
+        }
+    }
 }
