@@ -3312,10 +3312,14 @@ private fun CredentialBumpMapLayer(
         }
         CredentialOpticalMaps(heights = smoothedHeights, normals = normals, gloss = gloss)
     }
+    // Matowy, zrównoważony i błyszczący relief reaguje na czujniki, lecz
+    // nie wymaga osobnego odświeżania fazy w każdej klatce.
+    val animateOptics = raylight || profile == "holographic"
     var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
         .coerceIn(30f, 120f)
-    LaunchedEffect(bitmap, columns, rows, displayRate) {
+    LaunchedEffect(bitmap, columns, rows, displayRate, animateOptics) {
+        if (!animateOptics) return@LaunchedEffect
         var lastUpdateNanos = 0L
         var previousFrameNanos = 0L
         var slowFrames = 0
@@ -3490,10 +3494,12 @@ private fun CredentialGpuOpticalLayer(
     val paint = remember(shader) {
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
     }
+    val animateOptics = raylight || profile == "holographic"
     var phase by remember(shader) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
         .coerceIn(30f, 120f)
-    LaunchedEffect(shader, columns, displayRate) {
+    LaunchedEffect(shader, columns, displayRate, animateOptics) {
+        if (!animateOptics) return@LaunchedEffect
         var lastUpdate = 0L
         var previousFrame = 0L
         var slowFrames = 0
