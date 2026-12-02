@@ -3708,6 +3708,12 @@ private fun CredentialCastShadowLayer(
     receiverDepth: Float = 0f,
     silhouette: android.graphics.Bitmap? = null
 ) {
+    val shadowPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
+        }
+    }
+    val shadowBounds = remember { android.graphics.RectF() }
     val separation = (depth - receiverDepth).coerceIn(0f, 1f)
     if (!separation.isFinite() || separation <= 0f ||
         worldLight.size < 3 || worldLight.any { !it.isFinite() } || worldLight[2] <= 0.05f ||
@@ -3735,10 +3741,8 @@ private fun CredentialCastShadowLayer(
         )
         if (silhouette != null) {
             val canvas = drawContext.canvas.nativeCanvas
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
-                alpha = (90f * separation).toInt().coerceIn(0, 255)
-            }
+            val paint = shadowPaint
+            paint.alpha = (90f * separation).toInt().coerceIn(0, 255)
             val ratio = silhouette.width.toFloat() / silhouette.height.coerceAtLeast(1)
             val w = minOf(shadowWidth, shadowHeight * ratio)
             val h = minOf(shadowHeight, shadowWidth / ratio)
@@ -3750,10 +3754,12 @@ private fun CredentialCastShadowLayer(
                 if (dx == 0 && dy == 0) continue
                 val x = center.x + dx * spread
                 val y = center.y + dy * spread
-                canvas.drawBitmap(silhouette, null, android.graphics.RectF(x-w/2f, y-h/2f, x+w/2f, y+h/2f), paint)
+                shadowBounds.set(x-w/2f, y-h/2f, x+w/2f, y+h/2f)
+                canvas.drawBitmap(silhouette, null, shadowBounds, paint)
             }
             paint.alpha = (opacity * 0.65f).toInt()
-            canvas.drawBitmap(silhouette, null, android.graphics.RectF(center.x-w/2f, center.y-h/2f, center.x+w/2f, center.y+h/2f), paint)
+            shadowBounds.set(center.x-w/2f, center.y-h/2f, center.x+w/2f, center.y+h/2f)
+            canvas.drawBitmap(silhouette, null, shadowBounds, paint)
             return@ComposeCanvas
         }
         val blurRadius = maxOf(shadowWidth, shadowHeight) * (0.42f + 0.30f * separation)
