@@ -3133,8 +3133,8 @@ float rawHeightAt(float2 p) {
     float luminance = dot(straightRgb, float3(0.2126, 0.7152, 0.0722));
     float levels = exp2(clamp(bitDepth, 4.0, 8.0)) - 1.0;
     luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
-    float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
-    float border = borderWidth > 0.0 && frameDistance(p) >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), frameDistance(p)) : 0.0;
+    float distance = frameDistance(p);
+    float border = borderWidth > 0.0 && distance >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), distance) : 0.0;
     float height = max(alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78), max(border, contourAt(p, alpha)) * borderHeight);
     return floor(clamp(height, 0.0, 1.0) * levels + 0.5) / levels;
 }
@@ -3186,8 +3186,8 @@ half4 main(float2 p) {
     diffuse *= 1.0 - occlusion;
 
     half4 center = source.eval(p);
-    float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
-    float centerAlpha = max(float(center.a), (borderWidth > 0.0 && frameDistance(p) >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), frameDistance(p)) : 0.0) * borderHeight);
+    float distance = frameDistance(p);
+    float centerAlpha = max(float(center.a), (borderWidth > 0.0 && distance >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), distance) : 0.0) * borderHeight);
     centerAlpha = max(centerAlpha, contourAt(p, float(center.a)) * borderHeight);
     float3 centerRgb = float3(center.r, center.g, center.b) / max(float(center.a), 0.001);
     float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
