@@ -3435,7 +3435,7 @@ private fun DashboardDocumentGrid(
             val orientation = FloatArray(3)
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    if (event.sensor.type != rotationSensor.type) return
+                    if (event.sensor.type != rotationSensor.type || event.values.size < 3 || event.values.any { !it.isFinite() }) return
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     SensorManager.getOrientation(rotationMatrix, orientation)
                     val targetPitch = orientation[1].coerceIn(-0.20f, 0.20f)
