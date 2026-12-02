@@ -161,6 +161,27 @@ class AssistantTurnCoordinatorTest {
     }
 
     @Test
+    fun accountsForOneAssistantMessageAndOneResultPerToolBeforeDispatch() = runBlocking {
+        for (freeSlots in listOf(2, 1)) {
+            val tool = FakeTool()
+            val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))
+            val coordinator = AssistantTurnCoordinator(provider, registry(tool))
+            val seed = request()
+            val filled = seed.copy(messages = List(LlmRequest.MAX_MESSAGES - freeSlots) { seed.messages.single() })
+            val result = coordinator.run(filled, policy())
+            if (freeSlots == 2) {
+                assertTrue(result is AssistantTurnResult.Completed)
+                assertEquals(1, tool.executions)
+                assertEquals(LlmRequest.MAX_MESSAGES, provider.requests.last().messages.size)
+            } else {
+                assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED), result)
+                assertEquals(0, tool.executions)
+                assertEquals(1, provider.requests.size)
+            }
+        }
+    }
+
+    @Test
     fun rejectedToolProposalIsReturnedToModelAsUntrustedToolOutput() = runBlocking {
         val tool = FakeTool()
         val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))

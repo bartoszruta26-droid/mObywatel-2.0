@@ -90,3 +90,8 @@ Koordynator sprawdza deklarowaną lokalizację dostawcy przed każdą rundą gen
 Każda runda generowania dostaje osobną kopię listy wiadomości rozmowy.
 Wynik wykonania narzędzia trafia do kolejnego żądania. Dostawca zachowujący
 pierwsze żądanie nie zobaczy w jego liście później dodanych wiadomości.
+
+Przed wykonaniem narzędzi koordynator rezerwuje jedną wiadomość asystenta
+dla propozycji z danej rundy i po jednej wiadomości wyniku na każde wywołanie.
+Dokładne wypełnienie limitu jest dozwolone. Gdy zabraknie miejsca choćby
+na jeden wynik, żadne narzędzie z tej rundy nie rozpoczyna pracy.

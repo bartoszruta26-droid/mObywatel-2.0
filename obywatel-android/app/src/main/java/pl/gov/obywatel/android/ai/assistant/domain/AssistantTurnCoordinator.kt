@@ -170,7 +170,7 @@ class AssistantTurnCoordinator(
                         )
                     }
                 }
-                if (transcript.size + 1 + proposals.size * 2 > LlmRequest.MAX_MESSAGES) {
+                if (transcript.size + 1 + proposals.size > LlmRequest.MAX_MESSAGES) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
                 }
                 transcript += LlmMessage(LlmMessageRole.ASSISTANT, assistantParts)
