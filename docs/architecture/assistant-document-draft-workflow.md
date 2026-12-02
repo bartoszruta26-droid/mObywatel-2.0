@@ -114,3 +114,5 @@ Dodano `DocumentDraftAssistantWorkflow`, który:
 Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu trafia wyłącznie zwalidowany projekt ze statusem `DRAFT`, wymagający ręcznej weryfikacji.
 
 Identyfikator docelowego bloku musi wskazywać dokładnie jeden blok tekstowy w całym dokumencie. Jeśli dwie strony importowanego formularza używają tego samego identyfikatora docelowego, zastosowanie projektu kończy się przed utworzeniem zmienionej kopii.
+
+Metoda `approve` utrwala osobną kolekcję zatwierdzonych pól oraz identyfikatorów źródeł. Zmiany list i zbiorów należących do edytora po zatwierdzeniu nie zmieniają danych podglądu.

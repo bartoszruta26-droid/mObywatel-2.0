@@ -16,6 +16,16 @@ class OfficialFormDraftAdapterTest {
     ), emptySet())
     private val approved = draft.confirmField("field_1").approve(100L)
 
+    @Test fun approvalSnapshotsCallerOwnedFieldsAndDocumentScope() {
+        val fields = draft.confirmField("field_1").fields.toMutableList()
+        val sources = mutableSetOf("fictional-source")
+        val snapshot = draft.copy(fields = fields, selectedSourceDocumentIds = sources).approve(100L)
+        fields[0] = fields[0].copy(value = "Inna wartość")
+        sources.clear()
+        assertEquals(setOf("fictional-source"), snapshot.selectedSourceDocumentIds)
+        assertEquals("Wartość testowa", OfficialFormDraftAdapter.preview(template, emptyMap(), snapshot)["f1"])
+    }
+
     @Test fun mapsOnlyConfirmedFieldsIntoAnIndependentEditorPreview() {
         val original = mapOf("f0" to "Opis testowy", "f1" to "Poprzedni cel", "other" to "X")
         val preview = OfficialFormDraftAdapter.preview(template, original, approved)
