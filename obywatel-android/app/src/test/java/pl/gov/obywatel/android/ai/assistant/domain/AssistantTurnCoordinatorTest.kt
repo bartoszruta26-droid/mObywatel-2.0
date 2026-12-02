@@ -230,6 +230,8 @@ class AssistantTurnCoordinatorTest {
         val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
 
         assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+        assertEquals(1, provider.cancelCount)
+        assertEquals(0, tool.executions)
     }
 
     @Test

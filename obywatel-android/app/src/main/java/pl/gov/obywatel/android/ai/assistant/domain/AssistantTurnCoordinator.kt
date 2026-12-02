@@ -186,21 +186,24 @@ class AssistantTurnCoordinator(
                 toolRounds++
             }
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) {
-                runCatching { provider.cancel(request.requestId) }
-            }
+            cancelGeneration(request.requestId)
             throw cancelled
         } catch (limit: StreamLimitExceeded) {
-            withContext(NonCancellable) {
-                runCatching { provider.cancel(request.requestId) }
-            }
+            cancelGeneration(request.requestId)
             return AssistantTurnResult.Failed(limit.failure)
         } catch (_: AssistantTurnProtocolException) {
+            cancelGeneration(request.requestId)
             return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR)
         } catch (_: IllegalArgumentException) {
             return AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
         } catch (_: Exception) {
             return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE)
+        }
+    }
+
+    private suspend fun cancelGeneration(requestId: String) {
+        withContext(NonCancellable) {
+            runCatching { provider.cancel(requestId) }
         }
     }
 
