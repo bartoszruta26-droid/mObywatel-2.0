@@ -1538,6 +1538,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                 else "Wybierz zasoby graficzne przypisane do tego dokumentu.",
                 style = MaterialTheme.typography.bodySmall
             )
+            CollapsibleGraphicSettings("Godło / herb — ustawienia zasobu") {
             GraphicAssetPreviewGrid(
                 title = "Herb / godło — wybierz podgląd",
                 selectedId = settings.crestAssetId,
@@ -1572,6 +1573,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                     }
                 }
             }
+            }
+            CollapsibleGraphicSettings("Flaga — ustawienia zasobu") {
             GraphicAssetPreviewGrid(
                 title = "Flaga — wybierz podgląd",
                 selectedId = settings.flagAssetId,
@@ -1584,6 +1587,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             OutlinedButton(onClick = { flagPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/svg+xml")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Wczytaj własną flagę")
             }
+            }
+            CollapsibleGraphicSettings("Logo — ustawienia zasobu") {
             GraphicAssetPreviewGrid(
                 title = "Logo wystawcy — wybierz podgląd",
                 selectedId = settings.logoAssetId,
@@ -1595,6 +1600,7 @@ internal fun LegitimacyPreviewSettingsPanel(
             )
             OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/svg+xml")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Wczytaj własne logo")
+            }
             }
             val backgroundChoices = remember(documentKey, assets) { listOf(Triple("", "Domyślne tło", null)) +
                 builtInCredentialBackgrounds.map { (resourceName, label) ->
