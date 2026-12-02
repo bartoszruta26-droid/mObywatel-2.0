@@ -9,6 +9,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AsrEngineContractTest {
+    @Test fun recognitionRequiresSpeechTextAndPreservesDictationSpacing() {
+        for (silence in listOf("", " ", "\t\n", "\u00a0")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                AsrEvent.PartialResult("test-id", silence, 0, 100, null)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                AsrEvent.FinalResult("test-id", silence, emptyList(), 0, 100, null)
+            }
+        }
+        val dictated = "  próba  "
+        assertEquals(dictated, AsrEvent.PartialResult("test-id", dictated, 0, 100, null).text)
+        assertEquals(dictated, AsrEvent.FinalResult("test-id", dictated, emptyList(), 0, 100, null).text)
+    }
+
     @Test
     fun recognitionRangesFitInsideTheLongestPermittedSession() {
         val limit = AsrRequest.MAX_DURATION_MS

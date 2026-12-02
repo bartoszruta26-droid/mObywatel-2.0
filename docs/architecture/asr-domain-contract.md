@@ -58,3 +58,7 @@ Reprezentacja tekstowa częściowego wyniku, końcowego wyniku i segmentu słowa
 Konstruktor porcji PCM sprawdza czas, rozmiar i kompletność próbek przed skopiowaniem bufora. Górna granica 32 000 bajtów obejmuje pełną sekundę dźwięku mono PCM S16LE przy 16 kHz.
 
 Zakresy słów oraz wyników częściowych i końcowych mieszczą się w maksymalnym czasie sesji (120 sekund). Adapter konkretnej sesji musi dodatkowo uwzględnić jej krótszy limit oraz czas rzeczywiście przekazanego nagrania.
+
+Wyniki częściowe i końcowe wymagają przynajmniej jednego znaku innego
+niż biały. Przy braku rozpoznanej mowy adapter może zakończyć sesję zdarzeniem
+`Completed`. Odstępy w rzeczywistym tekście dyktowania pozostają zachowane.
