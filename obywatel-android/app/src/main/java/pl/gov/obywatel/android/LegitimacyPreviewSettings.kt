@@ -2902,20 +2902,46 @@ private fun CredentialWatermarkLayer(
             scaleY = 1.025f + depth * 0.012f
         }
     ) {
-        val relief = remember(text) { credentialTextReliefBitmap(text) }
-        // The visible glyphs and relief use the same bitmap and animated transform.
-        run {
-            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val width = maxWidth * 0.62f
-                Box(Modifier.size(width, width / 4f).graphicsLayer {
-                    alpha = opacity
-                    rotationZ = -24f + depth * 3f
-                    translationX = (phase - 0.5f) * size.width * speedFactor
-                }) {
-                    Image(relief.asImageBitmap(), contentDescription = null,
-                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-                    if (reliefStrength > 0f)
-                    CredentialBumpMapLayer(worldLight = worldLight, bitmap = relief,
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val ratio = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceIn(0.25f, 4f)
+            val pattern = remember(text, ratio, textScale) {
+                val w = 512
+                val h = (w / ratio).toInt().coerceIn(128, 1024)
+                android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+                    val canvas = android.graphics.Canvas(bitmap)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = w * 0.035f * textScale
+                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                    }
+                    val stepX = maxOf(w * 0.62f, paint.measureText(text.take(72)) + 16f)
+                    val stepY = h * 0.28f
+                    for (row in -2..6) {
+                        var x = -stepX + if (row % 2 == 0) 0f else stepX * 0.42f
+                        while (x < w) {
+                            canvas.drawText(text.take(72), x, row * stepY, paint)
+                            x += stepX
+                        }
+                    }
+                }
+            }
+            val angle = -24f + depth * 3f
+            val radians = angle * kotlin.math.PI / 180.0
+            val c = kotlin.math.cos(radians).toFloat()
+            val sn = kotlin.math.sin(radians).toFloat()
+            val localLight = floatArrayOf(c * worldLight[0] + sn * worldLight[1],
+                -sn * worldLight[0] + c * worldLight[1], worldLight[2])
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = opacity
+                rotationZ = angle
+                translationX = (phase - 0.5f) * size.width * 0.18f * speedFactor
+                scaleX = 1.35f
+                scaleY = 1.35f
+            }) {
+                Image(pattern.asImageBitmap(), contentDescription = null,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                if (reliefStrength > 0f) {
+                    CredentialBumpMapLayer(worldLight = localLight, bitmap = pattern,
                         strength = reliefStrength, pitch = pitch, roll = roll,
                         profile = opticalProfile, bitDepth = 8, raylight = false,
                         borderWidth = 0f, modifier = Modifier.fillMaxSize())
