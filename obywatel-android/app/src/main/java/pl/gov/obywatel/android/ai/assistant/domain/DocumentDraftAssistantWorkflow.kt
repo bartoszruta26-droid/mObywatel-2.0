@@ -103,7 +103,9 @@ class DocumentDraftAssistantWorkflow(
             }
         }
 
-        val templatePrompt = buildTemplatePrompt(template)
+        val selectedSources = selectedSourceDocumentIds.toSet()
+        val selectedTemplate = template.copy(fields = template.fields.toList())
+        val templatePrompt = buildTemplatePrompt(selectedTemplate)
         if (templatePrompt.toByteArray(Charsets.UTF_8).size > MAX_TEMPLATE_PROMPT_UTF8_BYTES) {
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.TEMPLATE_SCHEMA_TOO_LARGE
@@ -182,8 +184,8 @@ class DocumentDraftAssistantWorkflow(
             val draft = proposalParser(
                 output.toString(),
                 requestId,
-                template,
-                selectedSourceDocumentIds
+                selectedTemplate,
+                selectedSources
             )
             return DocumentDraftGenerationResult.Success(draft)
         } catch (cancelled: CancellationException) {

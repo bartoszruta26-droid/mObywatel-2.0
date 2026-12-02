@@ -94,6 +94,27 @@ class DocumentDraftAssistantWorkflowTest {
     }
 
     @Test
+    fun validatesTheResponseAgainstTheSchemaAndSourcesSelectedAtRequestTime() = runBlocking {
+        val fields = template.fields.toMutableList()
+        val sources = mutableSetOf("source-1")
+        val provider = FakeProvider(events(
+            """{"templateId":"medical-certificate","fields":[{"fieldId":"patient-name","value":"Test","sourceDocumentId":"source-1"}]}"""
+        ))
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("local-test"), template.copy(fields = fields), sources, listOf(excerpt)
+        ) { progress ->
+            if (progress == DocumentDraftGenerationProgress.GENERATING) {
+                fields.clear()
+                sources.clear()
+                sources.add("other-source")
+            }
+        }
+        val draft = (result as DocumentDraftGenerationResult.Success).draft
+        assertEquals(template.fields.map { it.fieldId }, draft.fields.map { it.fieldId })
+        assertEquals(setOf("source-1"), draft.selectedSourceDocumentIds)
+    }
+
+    @Test
     fun blocksRemoteProviderWhenLocalOnlyWasRequested() = runBlocking {
         val provider = FakeProvider(
             events("""{"templateId":"medical-certificate","fields":[]}"""),

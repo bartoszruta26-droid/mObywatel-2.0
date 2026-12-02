@@ -122,3 +122,7 @@ zawiera wyłącznie stan przeglądu lub zatwierdzenia oraz, dla projektu, liczb�
 pól. Wartości, etykiety, identyfikatory źródeł i formularza pozostają poza tym
 tekstem. Reguła dotyczy `toString()`; kod odczytujący pola nadal odpowiada za
 ochronę ich treści.
+
+Generowanie szkicu wiąże schemat pól i zbiór wybranych źródeł z konkretnym
+żądaniem. Walidacja odpowiedzi używa tej samej wersji schematu, którą opisano
+modelowi. Późniejsze zmiany kolekcji w edytorze dotyczą kolejnego żądania.
