@@ -3545,14 +3545,17 @@ private fun CredentialCastShadowLayer(
     centerX: Float,
     centerY: Float,
     widthFraction: Float,
-    heightFraction: Float
+    heightFraction: Float,
+    receiverDepth: Float = 0f
 ) {
+    val separation = (depth - receiverDepth).coerceIn(0f, 1f)
+    if (separation <= 0f || worldLight[2] <= 0.05f) return
     ComposeCanvas(
         Modifier.fillMaxSize().graphicsLayer {
             // Cień ma własną płaszczyznę: jego przesunięcie jest większe
             // niż przesunięcie powierzchni, która go rzuca.
-            translationX = roll * depth * 0.30f * density
-            translationY = -pitch * depth * 0.26f * density
+            translationX = roll * receiverDepth * 0.30f * density
+            translationY = -pitch * receiverDepth * 0.26f * density
         }
     ) {
         val lightHeight = worldLight[2].coerceAtLeast(0.15f)
@@ -3560,20 +3563,20 @@ private fun CredentialCastShadowLayer(
         val tiltY = (-worldLight[1] / lightHeight).coerceIn(-4f, 4f)
         val shadowWidth = size.width * widthFraction
         val shadowHeight = size.height * heightFraction
-        val castX = size.width * tiltX * 0.025f * depth
-        val castY = size.height * tiltY * 0.025f * depth
+        val castX = size.width * tiltX * 0.025f * separation
+        val castY = size.height * tiltY * 0.025f * separation
         val center = androidx.compose.ui.geometry.Offset(
             size.width * centerX + castX,
             size.height * centerY + castY
         )
-        val blurRadius = maxOf(shadowWidth, shadowHeight) * 0.72f
+        val blurRadius = maxOf(shadowWidth, shadowHeight) * (0.42f + 0.30f * separation)
         // Szeroki, miękki półcień oraz węższy cień kontaktowy dają wrażenie
         // uniesienia warstwy nad podłożem bez twardych, sztucznych krawędzi.
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.19f * depth),
-                    Color.Black.copy(alpha = 0.075f * depth),
+                    Color.Black.copy(alpha = 0.19f * separation),
+                    Color.Black.copy(alpha = 0.075f * separation),
                     Color.Transparent
                 ),
                 center = center,
@@ -3588,7 +3591,7 @@ private fun CredentialCastShadowLayer(
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.12f * depth),
+                    Color.Black.copy(alpha = 0.12f * separation),
                     Color.Transparent
                 ),
                 center = androidx.compose.ui.geometry.Offset(center.x, center.y + shadowHeight * 0.08f),
