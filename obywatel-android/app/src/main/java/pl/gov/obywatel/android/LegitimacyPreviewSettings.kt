@@ -2173,12 +2173,12 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled && settings.showBackground && background != null) {
                         // Relief jest liczony z jasności rzeczywistego obrazu tła.
                         CredentialBumpMapLayer(
-                            worldLight = worldLight, bitmap = bumpMapBitmap ?: background,
+                            worldLight = worldLight, bitmap = background,
                             strength = settings.bumpMapStrength,
                             pitch = sensorPitch,
                             roll = sensorRoll,
                             profile = settings.opticalProfileId,
-                                                bitDepth = settings.bumpMapBitDepth,
+                                                bitDepth = 8,
                             columns = opticalGrid.first,
                             rows = opticalGrid.second,
                             modifier = Modifier.fillMaxSize()
