@@ -3139,35 +3139,54 @@ float rawHeightAt(float2 p) {
     return floor(clamp(height, 0.0, 1.0) * levels + 0.5) / levels;
 }
 
-// Ten sam filtr Gaussa 3x3 co w ścieżce CPU: wygładza krawędzie
-// i zapobiega ostrym skokom wysokości pomiędzy sąsiednimi pikselami.
-float heightAt(float2 p) {
-    float2 dx = float2(mapStep.x, 0.0);
-    float2 dy = float2(0.0, mapStep.y);
-    return (
-        rawHeightAt(p - dx - dy) + 2.0 * rawHeightAt(p - dy) + rawHeightAt(p + dx - dy) +
-        2.0 * rawHeightAt(p - dx) + 4.0 * rawHeightAt(p) + 2.0 * rawHeightAt(p + dx) +
-        rawHeightAt(p - dx + dy) + 2.0 * rawHeightAt(p + dy) + rawHeightAt(p + dx + dy)
-    ) / 16.0;
-}
-
+// Combined Gaussian 3x3 and Sobel 3x3 convolution. Both gradients
+// share the same 24 non-central samples of a 5x5 neighborhood.
+// The integer weights are the separable kernels [1,4,6,4,1] and
+// [-1,-2,0,2,1], normalized by the original Gaussian factor of 16.
 half4 main(float2 p) {
     float2 dx = float2(mapStep.x, 0.0);
     float2 dy = float2(0.0, mapStep.y);
     float gx = 0.0;
     float gy = 0.0;
     if (strength > 0.0) {
-        float h00 = heightAt(p - dx - dy);
-        float h10 = heightAt(p - dy);
-        float h20 = heightAt(p + dx - dy);
-        float h01 = heightAt(p - dx);
-        float h21 = heightAt(p + dx);
-        float h02 = heightAt(p - dx + dy);
-        float h12 = heightAt(p + dy);
-        float h22 = heightAt(p + dx + dy);
-    
-        gx = -h00 + h20 - 2.0 * h01 + 2.0 * h21 - h02 + h22;
-        gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
+        float h00 = rawHeightAt(p + -2.0 * dx + -2.0 * dy);
+        float h10 = rawHeightAt(p + -1.0 * dx + -2.0 * dy);
+        float h20 = rawHeightAt(p + 0.0 * dx + -2.0 * dy);
+        float h30 = rawHeightAt(p + 1.0 * dx + -2.0 * dy);
+        float h40 = rawHeightAt(p + 2.0 * dx + -2.0 * dy);
+        float h01 = rawHeightAt(p + -2.0 * dx + -1.0 * dy);
+        float h11 = rawHeightAt(p + -1.0 * dx + -1.0 * dy);
+        float h21 = rawHeightAt(p + 0.0 * dx + -1.0 * dy);
+        float h31 = rawHeightAt(p + 1.0 * dx + -1.0 * dy);
+        float h41 = rawHeightAt(p + 2.0 * dx + -1.0 * dy);
+        float h02 = rawHeightAt(p + -2.0 * dx + 0.0 * dy);
+        float h12 = rawHeightAt(p + -1.0 * dx + 0.0 * dy);
+        float h32 = rawHeightAt(p + 1.0 * dx + 0.0 * dy);
+        float h42 = rawHeightAt(p + 2.0 * dx + 0.0 * dy);
+        float h03 = rawHeightAt(p + -2.0 * dx + 1.0 * dy);
+        float h13 = rawHeightAt(p + -1.0 * dx + 1.0 * dy);
+        float h23 = rawHeightAt(p + 0.0 * dx + 1.0 * dy);
+        float h33 = rawHeightAt(p + 1.0 * dx + 1.0 * dy);
+        float h43 = rawHeightAt(p + 2.0 * dx + 1.0 * dy);
+        float h04 = rawHeightAt(p + -2.0 * dx + 2.0 * dy);
+        float h14 = rawHeightAt(p + -1.0 * dx + 2.0 * dy);
+        float h24 = rawHeightAt(p + 0.0 * dx + 2.0 * dy);
+        float h34 = rawHeightAt(p + 1.0 * dx + 2.0 * dy);
+        float h44 = rawHeightAt(p + 2.0 * dx + 2.0 * dy);
+        gx = (
+            - h00 - 2.0 * h10 + 2.0 * h30 + h40
+            - 4.0 * h01 - 8.0 * h11 + 8.0 * h31 + 4.0 * h41
+            - 6.0 * h02 - 12.0 * h12 + 12.0 * h32 + 6.0 * h42
+            - 4.0 * h03 - 8.0 * h13 + 8.0 * h33 + 4.0 * h43
+            - h04 - 2.0 * h14 + 2.0 * h34 + h44
+        ) / 16.0;
+        gy = (
+            - h00 - 4.0 * h10 - 6.0 * h20 - 4.0 * h30
+            - h40 - 2.0 * h01 - 8.0 * h11 - 12.0 * h21
+            - 8.0 * h31 - 2.0 * h41 + 2.0 * h03 + 8.0 * h13
+            + 12.0 * h23 + 8.0 * h33 + 2.0 * h43 + h04
+            + 4.0 * h14 + 6.0 * h24 + 4.0 * h34 + h44
+        ) / 16.0;
     }
     float2 slope = clamp(float2(-gx, -gy) * 1.8 * strength, float2(-1.4), float2(1.4));
     float3 normal = normalize(float3(slope, 1.0));
