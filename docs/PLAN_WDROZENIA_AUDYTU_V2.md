@@ -1,4 +1,7 @@
-<!-- SPDX-License-Identifier: EUPL-1.2 -->
+<!--
+SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+SPDX-License-Identifier: EUPL-1.2
+-->
 # Odłożony plan wdrożenia audytu funkcjonalnego V2
 
 Status: backlog odłożony na później, bez rozpoczęcia implementacji. Decyzja właściciela z 2026-12-02. Niezależny od bieżącego PR #285 i harmonogramów AI. Zachowano oryginalną numerację audytu. G-01 i G-02 wyłączone z zakresu na życzenie właściciela; pozostaje związane z tym ryzyko dostępu do danych na odblokowanym urządzeniu. Nie oznacza to akceptacji bezpieczeństwa do publicznego wydania.
