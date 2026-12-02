@@ -3143,7 +3143,17 @@ private fun CredentialBumpMapLayer(
                 val qy = radius - ey
                 val edgeDistance = radius - (kotlin.math.sqrt(maxOf(qx, 0f) * maxOf(qx, 0f) + maxOf(qy, 0f) * maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f))
                 val edgeFraction = if (borderWidth > 0f && edgeDistance >= 0f) (1f - edgeDistance / borderWidth).coerceIn(0f, 1f) else 0f
-                val border = edgeFraction * edgeFraction * (3f - 2f * edgeFraction) * borderHeight
+                val alphaCenter = android.graphics.Color.alpha(bitmap.getPixel(px, py)) / 255f
+                val dx = (bitmap.width.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
+                val dy = (bitmap.height.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
+                val adjacentAlpha = minOf(
+                    android.graphics.Color.alpha(bitmap.getPixel((px - dx).coerceIn(0, bitmap.width - 1), py)),
+                    android.graphics.Color.alpha(bitmap.getPixel((px + dx).coerceIn(0, bitmap.width - 1), py)),
+                    android.graphics.Color.alpha(bitmap.getPixel(px, (py - dy).coerceIn(0, bitmap.height - 1))),
+                    android.graphics.Color.alpha(bitmap.getPixel(px, (py + dy).coerceIn(0, bitmap.height - 1)))
+                ) / 255f
+                val contour = if (borderWidth > 0f) (alphaCenter - adjacentAlpha).coerceIn(0f, 1f) else 0f
+                val border = maxOf(contour, edgeFraction * edgeFraction * (3f - 2f * edgeFraction)) * borderHeight
                 heights[sample] = CredentialReliefMap.quantizeLuminance(maxOf(luminance(px, py), border), bitDepth)
                 // Mapa połysku jest osobnym kanałem i nie zależy od pochodnych wysokości.
                 val sourcePixel = bitmap.getPixel(px, py)
