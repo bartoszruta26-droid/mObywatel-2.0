@@ -63,8 +63,12 @@ internal object DocumentTileStackState {
         itemCount: Int
     ): Int? {
         if (columns <= 0 || itemCount <= 0 || startIndex !in 0 until itemCount) return null
-        val target = startIndex + rowDelta * columns + columnDelta
-        return target.takeIf { it in 0 until itemCount }
+        val column = (startIndex % columns).toLong() + columnDelta
+        if (column !in 0L until columns.toLong()) return null
+        val row = (startIndex / columns).toLong() + rowDelta
+        if (row < 0L) return null
+        val target = row * columns.toLong() + column
+        return target.takeIf { it in 0L until itemCount.toLong() }?.toInt()
     }
 
     /** Tymczasowa kolejność do animowanego podglądu przeciągania; bez zapisu. */
