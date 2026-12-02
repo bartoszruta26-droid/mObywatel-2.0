@@ -3577,7 +3577,7 @@ private fun CredentialGpuOpticalLayer(
         val width = size.width.coerceAtLeast(1f)
         val height = size.height.coerceAtLeast(1f)
         val matrix = android.graphics.Matrix().apply {
-            setScale(bitmap.width / width, bitmap.height / height)
+            setScale(width / bitmap.width, height / bitmap.height)
         }
         bitmapShader.setLocalMatrix(matrix)
         shader.setInputShader("source", bitmapShader)
