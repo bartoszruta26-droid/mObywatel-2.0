@@ -135,4 +135,46 @@ class DocumentTileStackStateTest {
     fun separatingSectionStackDoesNotEraseOtherSections() {
         assertEquals("x,y", DocumentTileStackState.mergeSection("a,b|x,y", setOf("a", "b"), emptyMap()))
     }
+
+    @Test
+    fun mergingTwoExistingStacksPreservesBothOrdersAndUnrelatedStack() {
+        val original = linkedMapOf(
+            "a" to listOf("a", "b", "c"),
+            "d" to listOf("d", "e"),
+            "x" to listOf("x", "y")
+        )
+        val merged = DocumentTileStackState.merge(original, "a", "d")
+        assertEquals(listOf("d", "e", "a", "b", "c"), merged["d"])
+        assertEquals(listOf("x", "y"), merged["x"])
+        assertEquals(setOf("e", "a", "b", "c", "y"), DocumentTileStackState.childIds(merged))
+        assertEquals(merged, DocumentTileStackState.decode(
+            DocumentTileStackState.encode(merged), setOf("a", "b", "c", "d", "e", "x", "y")
+        ))
+    }
+
+    @Test
+    fun malformedPersistedStacksDoNotHideAValidRepresentativeTwice() {
+        val decoded = DocumentTileStackState.decode(
+            "||a,b,b,missing|b,c|missing,d|d,e|f|", setOf("a", "b", "c", "d", "e", "f")
+        )
+        assertEquals(mapOf("a" to listOf("a", "b"), "d" to listOf("d", "e")), decoded)
+        assertEquals(setOf("b", "e"), DocumentTileStackState.childIds(decoded))
+    }
+
+    @Test
+    fun singleColumnLayoutCannotWrapHorizontalDrag() {
+        assertNull(DocumentTileStackState.targetIndex(1, 0, 1, 1, 4))
+        assertNull(DocumentTileStackState.targetIndex(1, 0, -1, 1, 4))
+        assertEquals(2, DocumentTileStackState.targetIndex(1, 1, 0, 1, 4))
+        assertNull(DocumentTileStackState.targetIndex(3, 1, 0, 1, 4))
+    }
+
+    @Test
+    fun invalidPreviewDropLeavesCurrentOrderUnchanged() {
+        val documents = listOf("a", "b", "c")
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", -1))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", 3))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", 1))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "missing", 0))
+    }
 }
