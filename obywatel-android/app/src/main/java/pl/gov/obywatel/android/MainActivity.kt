@@ -3382,6 +3382,9 @@ private fun DashboardDocumentGrid(
     var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var openedStackId by remember { mutableStateOf<String?>(null) }
     var selectedMemberId by remember { mutableStateOf<String?>(null) }
+    var extractingMemberId by remember { mutableStateOf<String?>(null) }
+    var extractOffsetX by remember { mutableFloatStateOf(0f) }
+    var extractOffsetY by remember { mutableFloatStateOf(0f) }
     var lastDragTime by remember { mutableStateOf(0L) }
     val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
     val stacks = remember(preferences, availableDocumentIds) {
@@ -3497,9 +3500,10 @@ private fun DashboardDocumentGrid(
                                 translationY = if (isDragged) dragOffsetY else previewRowDelta * cellHeight * previewProgress
                                 alpha = if (isDragged) 0.92f else 1f
                             }
-                            .pointerInput(id, columns, visibleDocuments.map { it.first }) {
+                            .pointerInput(id, columns, visibleDocuments.map { it.first }, selectedMemberId) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
+                                        if (!isStack || selectedMemberId == null) {
                                         lastDragTime = android.os.SystemClock.uptimeMillis()
                                         draggedId = id
                                         dragStartIndex = visibleDocuments.indexOfFirst { it.first == id }
@@ -3507,6 +3511,7 @@ private fun DashboardDocumentGrid(
                                         previewOrder = emptyList()
                                         dragOffsetX = 0f
                                         dragOffsetY = 0f
+                                        }
                                     },
                                     onDrag = { change, dragAmount ->
                                         change.consume()
@@ -3603,9 +3608,72 @@ private fun DashboardDocumentGrid(
                                     val last = index == stackMembers.lastIndex
                                     val selected = selectedMemberId == memberId
                                     val reveal by animateDpAsState(if (selected) 12.dp else 0.dp, tween(220), label = "stack-card-reveal")
+                                    val extractGesture = if (selected) Modifier.pointerInput(memberId, id, columns, visibleDocuments.map { it.first }) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                extractingMemberId = memberId
+                                                extractOffsetX = 0f
+                                                extractOffsetY = 0f
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                if (extractingMemberId == memberId) {
+                                                    extractOffsetX += amount.x
+                                                    extractOffsetY += amount.y
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                if (extractingMemberId == memberId) {
+                                                    val cellWidth = size.width + 8.dp.toPx()
+                                                    val cellHeight = (when (tileStyle) {
+                                                        "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp
+                                                    }).toPx() + 8.dp.toPx()
+                                                    val targetIndex = DocumentTileStackState.targetIndex(
+                                                        currentIndex,
+                                                        (extractOffsetY / cellHeight).roundToInt(),
+                                                        (extractOffsetX / cellWidth).roundToInt(),
+                                                        columns, visibleDocuments.size
+                                                    )
+                                                    val targetId = targetIndex?.let(visibleDocuments::getOrNull)?.first
+                                                    val updated = DocumentTileStackState.removeMember(stacks.toMap(), id, memberId)
+                                                    stacks.clear()
+                                                    stacks.putAll(updated)
+                                                    persistStacks()
+                                                    val member = orderedDocuments.firstOrNull { it.first == memberId }
+                                                    if (member != null) {
+                                                        val reordered = orderedDocuments.filterNot { it.first == memberId }.toMutableList()
+                                                        val destination = targetId?.let { target ->
+                                                            reordered.indexOfFirst { it.first == target }.takeIf { it >= 0 }
+                                                        } ?: reordered.size
+                                                        reordered.add(destination, member)
+                                                        orderedDocuments.clear()
+                                                        orderedDocuments.addAll(reordered)
+                                                        persistOrder()
+                                                    }
+                                                }
+                                                extractingMemberId = null
+                                                selectedMemberId = null
+                                                extractOffsetX = 0f
+                                                extractOffsetY = 0f
+                                            },
+                                            onDragCancel = {
+                                                extractingMemberId = null
+                                                extractOffsetX = 0f
+                                                extractOffsetY = 0f
+                                            }
+                                        )
+                                    } else Modifier
                                     Box(Modifier.fillMaxWidth()
                                         .then(if (last) Modifier.weight(1f) else Modifier.height(44.dp))
                                         .padding(start = reveal)
+                                        .then(extractGesture)
+                                        .graphicsLayer {
+                                            if (extractingMemberId == memberId) {
+                                                translationX = extractOffsetX
+                                                translationY = extractOffsetY
+                                                shadowElevation = 8.dp.toPx()
+                                            }
+                                        }
                                         .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                                         .clickable {
