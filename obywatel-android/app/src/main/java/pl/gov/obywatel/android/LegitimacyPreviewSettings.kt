@@ -2297,7 +2297,7 @@ internal fun UnifiedCredentialCard(
                         CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
                             centerX = 0.82f, centerY = 0.78f,
-                            widthFraction = 0.25f, heightFraction = 0.13f
+                            widthFraction = 0.25f, heightFraction = 0.13f, silhouette = hologramSourceBitmap
                         )
                     }
                     if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
@@ -2345,17 +2345,17 @@ internal fun UnifiedCredentialCard(
                         CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
                             centerX = 0.25f, centerY = 0.43f,
-                            widthFraction = 0.24f, heightFraction = 0.34f
+                            widthFraction = 0.24f, heightFraction = 0.34f, silhouette = photo
                         )
                         CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
                             centerX = 0.50f, centerY = 0.37f,
-                            widthFraction = 0.26f, heightFraction = 0.30f
+                            widthFraction = 0.26f, heightFraction = 0.30f, silhouette = crestSourceBitmap
                         )
                         CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
                             centerX = 0.88f, centerY = 0.20f,
-                            widthFraction = 0.12f, heightFraction = 0.14f
+                            widthFraction = 0.12f, heightFraction = 0.14f, silhouette = logo
                         )
                     }
                     Row(
@@ -3627,7 +3627,8 @@ private fun CredentialCastShadowLayer(
     centerY: Float,
     widthFraction: Float,
     heightFraction: Float,
-    receiverDepth: Float = 0f
+    receiverDepth: Float = 0f,
+    silhouette: android.graphics.Bitmap? = null
 ) {
     val separation = (depth - receiverDepth).coerceIn(0f, 1f)
     if (separation <= 0f || worldLight[2] <= 0.05f) return
@@ -3650,6 +3651,18 @@ private fun CredentialCastShadowLayer(
             size.width * centerX + castX,
             size.height * centerY + castY
         )
+        if (silhouette != null) {
+            val canvas = drawContext.canvas.nativeCanvas
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
+                alpha = (90f * separation).toInt().coerceIn(0, 255)
+            }
+            val ratio = silhouette.width.toFloat() / silhouette.height.coerceAtLeast(1)
+            val w = minOf(shadowWidth, shadowHeight * ratio)
+            val h = minOf(shadowHeight, shadowWidth / ratio)
+            canvas.drawBitmap(silhouette, null, android.graphics.RectF(center.x-w/2f, center.y-h/2f, center.x+w/2f, center.y+h/2f), paint)
+            return@ComposeCanvas
+        }
         val blurRadius = maxOf(shadowWidth, shadowHeight) * (0.42f + 0.30f * separation)
         // Szeroki, miękki półcień oraz węższy cień kontaktowy dają wrażenie
         // uniesienia warstwy nad podłożem bez twardych, sztucznych krawędzi.
