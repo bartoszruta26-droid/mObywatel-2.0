@@ -3830,7 +3830,8 @@ private fun CredentialCastShadowLayer(
 @Composable
 private fun rememberHologramFrame(assetId: String, enabled: Boolean): android.graphics.Bitmap? {
     val context = LocalContext.current
-    val movie = remember(context, assetId) {
+    val movie = remember(context, assetId, enabled) {
+        if (!enabled) return@remember null
         runCatching {
             val bytes = DocumentBrandStore.fileBytes(context, assetId) ?: return@runCatching null
             Movie.decodeStream(java.io.ByteArrayInputStream(bytes))
@@ -3839,6 +3840,8 @@ private fun rememberHologramFrame(assetId: String, enabled: Boolean): android.gr
     var frame by remember(movie, enabled) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(movie, enabled) {
         if (movie == null || !enabled) return@LaunchedEffect
+        val durationMillis = movie.duration()
+        if (durationMillis <= 0) return@LaunchedEffect
         val scale = minOf(1f, 256f / maxOf(movie.width(), movie.height(), 1))
         val width = (movie.width() * scale).toInt().coerceAtLeast(1)
         val height = (movie.height() * scale).toInt().coerceAtLeast(1)
@@ -3849,7 +3852,7 @@ private fun rememberHologramFrame(assetId: String, enabled: Boolean): android.gr
                 val bucket = nanos / 66_666_667L
                 if (bucket != lastBucket) {
                     lastBucket = bucket
-                    movie.setTime(((nanos / 1_000_000L) % movie.duration().coerceAtLeast(1)).toInt())
+                    movie.setTime(((nanos / 1_000_000L) % durationMillis).toInt())
                     val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
                     val canvas = android.graphics.Canvas(bitmap)
                     canvas.scale(scale, scale)
