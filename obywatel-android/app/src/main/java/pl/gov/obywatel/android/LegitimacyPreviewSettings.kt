@@ -3136,7 +3136,7 @@ float rawHeightAt(float2 p) {
     float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
     float border = borderWidth > 0.0 && frameDistance(p) >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), frameDistance(p)) : 0.0;
     float height = max(alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78), max(border, contourAt(p, alpha)) * borderHeight);
-    return floor(height * levels + 0.5) / levels;
+    return floor(clamp(height, 0.0, 1.0) * levels + 0.5) / levels;
 }
 
 // Ten sam filtr Gaussa 3x3 co w ścieżce CPU: wygładza krawędzie
