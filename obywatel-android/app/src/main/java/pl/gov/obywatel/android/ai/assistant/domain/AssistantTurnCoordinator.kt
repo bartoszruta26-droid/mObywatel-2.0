@@ -84,7 +84,7 @@ class AssistantTurnCoordinator(
                 var completion: LlmEvent.Completed? = null
                 var failure: LlmEvent.Failed? = null
 
-                provider.generate(request.copy(messages = transcript)).collect { event ->
+                provider.generate(request.copy(messages = transcript.toList())).collect { event ->
                     if (event.requestId != request.requestId) {
                         throw AssistantTurnProtocolException("Odpowiedź dostawcy ma inny identyfikator żądania.")
                     }

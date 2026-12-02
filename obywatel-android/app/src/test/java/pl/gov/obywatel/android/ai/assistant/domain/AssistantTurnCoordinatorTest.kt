@@ -153,6 +153,7 @@ class AssistantTurnCoordinatorTest {
         assertEquals("Przygotowuję.Gotowe.", (result as AssistantTurnResult.Completed).text)
         assertEquals(1, tool.executions)
         assertEquals(2, provider.requests.size)
+        assertEquals(request().messages, provider.requests.first().messages)
         val assistantMessage = provider.requests[1].messages.first { it.role == LlmMessageRole.ASSISTANT }
         assertTrue(assistantMessage.content.any { it is LlmContentPart.ToolCallRequest })
         val toolMessage = provider.requests[1].messages.first { it.role == LlmMessageRole.TOOL }

@@ -86,3 +86,7 @@ Rejestr rezerwuje identyfikator wywołania zapisu lokalnego lub operacji zewnęt
 Koordynator kontroluje limity w czasie odbioru strumienia. Budżet 262 144 jednostek UTF-16 obejmuje odpowiedź ze wszystkich rund jednej tury. Nadmiarowa propozycja lub fragment tekstu kończy odbiór przed przekazaniem zdarzenia do UI. Koordynator żąda anulowania generacji, a narzędzia z nieukończonej rundy pozostają niewykonane.
 
 Koordynator sprawdza deklarowaną lokalizację dostawcy przed każdą rundą generacji. Jeśli żądanie wymaga pracy lokalnej, zdalny dostawca nie otrzyma wiadomości ani wyników narzędzi. Tryb zdalny wymaga jawnego wyboru przez wywołującą aplikację.
+
+Każda runda generowania dostaje osobną kopię listy wiadomości rozmowy.
+Wynik wykonania narzędzia trafia do kolejnego żądania. Dostawca zachowujący
+pierwsze żądanie nie zobaczy w jego liście później dodanych wiadomości.
