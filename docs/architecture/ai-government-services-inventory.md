@@ -88,3 +88,5 @@ Dodatkowa karta w zakładce otwiera `ui.services.PublicServicesScreen` poprzez `
 ## Lokalny podgląd formularza
 
 `OfficialFormDraftAdapter.template` korzysta z identyfikatora dokumentu i etykiet rozstrzygniętych dla otwartego edytora. `preview` odwzorowuje zatwierdzone pola `field_N` na klucze wartości `fN` używane przez `OfficialDocumentsScreen`. Sprawdza zgodność formularza, etykiety, pozycji i zgody na wartość. Zwraca kopię rekordu do podglądu. Testy wywołują adapter na fikcyjnych danych. Podłączenie przycisku w Compose i odrębne zatwierdzenie zapisu stanowią kolejny etap.
+
+Powiązane usługi, ograniczenia ich integracji oraz lokalne zasady potwierdzania opisuje [moduł logowania](ai-government-login.md).
