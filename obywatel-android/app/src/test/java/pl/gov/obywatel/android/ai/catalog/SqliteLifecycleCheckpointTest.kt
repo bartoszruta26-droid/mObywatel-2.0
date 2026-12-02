@@ -78,6 +78,25 @@ class SqliteLifecycleCheckpointTest {
         }
     }
 
+    @Test fun restoringAnOlderClosedDatabaseAlsoRestoresItsLocalCasPredecessor() {
+        initialize()
+        val database = folder.root.resolve("anchor.db")
+        val backup = database.copyTo(folder.root.resolve("before-advance.db"))
+        val accepted = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))
+        open().use { assertTrue(replace(it, initial, accepted)) }
+        assertEquals(encode(accepted), read())
+
+        // All connections are closed. Restore only this test's private database.
+        backup.copyTo(database, overwrite = true)
+        assertEquals(encode(initial), read())
+        val following = accepted.copy(revocationSequence = 2, revocationSha256 = "f".repeat(64))
+        open().use { db ->
+            assertFalse(replace(db, accepted, following))
+            assertTrue(replace(db, initial, accepted))
+        }
+        assertEquals(encode(accepted), read())
+    }
+
     @Test fun reopeningAfterAnUncommittedWriteKeepsTheExactPredecessor() {
         initialize()
         val next = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))

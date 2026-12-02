@@ -108,3 +108,9 @@ przez nowe połączenie. Drugi scenariusz zamyka połączenie przed zatwierdzeni
 sprawdza poprzednika po ponownym otwarciu i odrzucenie zapisu z rozbieżnym skrótem.
 SQLite jest wyłącznie dostawcą testowym. Osobnej weryfikacji wymagają awaria zasilania,
 przywrócenie kopii oraz trwałość zaufanej kotwicy poza danymi aplikacji.
+
+Test odtworzenia kopiuje zamkniętą, tymczasową bazę sprzed awansu i przywraca
+ją po zatwierdzeniu następcy. Dostawca lokalny odrzuca wtedy zapis oparty na
+nowszym poprzedniku, ale ponownie przyjmuje już raz wykonane przejście. To
+odtwarzalna granica lokalnego CAS. Wdrożenie wymaga trwałego porównania
+z kotwicą spoza domeny odtwarzania kopii.
