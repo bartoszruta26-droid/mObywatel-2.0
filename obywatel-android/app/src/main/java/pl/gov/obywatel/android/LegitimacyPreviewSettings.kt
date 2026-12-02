@@ -3257,9 +3257,16 @@ private fun CredentialBumpMapLayer(
             (bitmap.height * scale).toInt().coerceAtLeast(1),
             true
         ) else bitmap
-        val readableBitmap = if (Build.VERSION.SDK_INT >= 26 && sampleBitmap.config == android.graphics.Bitmap.Config.HARDWARE) {
-            sampleBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-        } else sampleBitmap
+        val readableBitmap = try {
+            if (Build.VERSION.SDK_INT >= 26 && sampleBitmap.config == android.graphics.Bitmap.Config.HARDWARE) {
+                checkNotNull(sampleBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)) {
+                    "Cannot allocate readable relief bitmap"
+                }
+            } else sampleBitmap
+        } catch (failure: Throwable) {
+            if (sampleBitmap !== bitmap) sampleBitmap.recycle()
+            throw failure
+        }
         val sourceWidth = readableBitmap.width
         val sourceHeight = readableBitmap.height
         val sourcePixels = IntArray(sourceWidth * sourceHeight)
