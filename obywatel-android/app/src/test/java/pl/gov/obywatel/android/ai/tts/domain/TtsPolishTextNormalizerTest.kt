@@ -185,6 +185,14 @@ class TtsPolishTextNormalizerTest {
             result.sourceRangeForOutput(outputDigits + 3, result.text.length))
     }
 
+    @Test fun keepsDashedRangesWhenTheLowerBoundCarriesAUnit() {
+        val source = "🧪 2mg–4mg, 1,5 ml/h — 3 ml/h, 5 mg - 10"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(source, result.text)
+        val upper = source.indexOf("4mg")
+        assertEquals(upper until upper + 3, result.sourceRangeForOutput(upper, upper + 3))
+    }
+
     @Test fun preservesBothEndpointsOfRangesWithAttachedUnits() {
         val source = "🧪 od 2mg do 4mg, między 1,5mg/kg a 3mg/kg"
         val result = TtsPolishTextNormalizer.normalize(source)

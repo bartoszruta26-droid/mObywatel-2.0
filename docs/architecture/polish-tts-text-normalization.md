@@ -198,3 +198,7 @@ Poza zakresami rozwinięta nazwa jednostki jest oddzielona od liczby także
 przy zwartej pisowni źródła („2mg” → „2 miligramy”). Wstawiony odstęp
 i rozwinięcie wskazują źródłowy symbol jednostki, a cyfry zachowują własne
 pozycje UTF-16.
+
+Jeśli dolna granica zakresu zakończonego łącznikiem lub myślnikiem zawiera
+jednostkę, oba końce zachowują zapis źródłowy, także przy powtórzeniu
+jednostki („2mg–4mg”, „1,5 ml/h — 3 ml/h”).

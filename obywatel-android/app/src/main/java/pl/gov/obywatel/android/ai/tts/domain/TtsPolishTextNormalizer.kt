@@ -108,6 +108,7 @@ object TtsPolishTextNormalizer {
     )
     private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
     private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")
+    private val dashBeforeUpperBound = Regex("""\s*[-–—]\s*(?=\d)""")
     private val rangeAfterNumberPattern = Regex("""(?iu)^\s*[-–—]\s*\d""")
     private val textualRangeStartContextPattern = Regex("""(?iu)\b(?:od|między)\s*$""")
     private val textualRangeAfterStartPattern = Regex(
@@ -651,7 +652,18 @@ object TtsPolishTextNormalizer {
                 spoken = spellDateDayOrdinalGenitive(day)
             )
         }
-        numericCompoundUnitPattern.findAll(source).forEach { match ->
+        val compoundMeasurements = numericCompoundUnitPattern.findAll(source).toList()
+        val simpleMeasurements = numericUnitPattern.findAll(source).toList()
+        val unitNumberStarts = mutableSetOf<Int>()
+        val rangeEndpoints = mutableSetOf<Int>()
+        for (measurement in compoundMeasurements.asSequence() + simpleMeasurements.asSequence()) {
+            unitNumberStarts += measurement.range.first
+            val dash = dashBeforeUpperBound.matchAt(source, measurement.range.last + 1) ?: continue
+            rangeEndpoints += measurement.range.first
+            rangeEndpoints += dash.range.last + 1
+        }
+        compoundMeasurements.forEach { match ->
+            if (match.range.first in rangeEndpoints) return@forEach
             val prefix = source.substring(0, match.range.first)
             val suffix = source.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||
@@ -673,7 +685,8 @@ object TtsPolishTextNormalizer {
                 unchangedPrefixEnd = unitRange.first
             )
         }
-        numericUnitPattern.findAll(source).forEach { match ->
+        simpleMeasurements.forEach { match ->
+            if (match.range.first in rangeEndpoints) return@forEach
             val prefix = source.substring(0, match.range.first)
             val suffix = source.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||
@@ -694,8 +707,7 @@ object TtsPolishTextNormalizer {
                 unchangedPrefixEnd = unitRange.first
             )
         }
-        val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toMutableSet()
-        numericCompoundUnitPattern.findAll(source).forEach { unitNumberStarts += it.range.first }
+        unitNumberStarts += rangeEndpoints
         standaloneIntegerPattern.findAll(source).forEach { match ->
             if (shouldKeepIntegerAsNumeric(source, match, unitNumberStarts)) return@forEach
             val value = match.groupValues[1].toInt()
