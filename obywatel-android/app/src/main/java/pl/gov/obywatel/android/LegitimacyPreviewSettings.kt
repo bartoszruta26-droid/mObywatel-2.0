@@ -2307,11 +2307,14 @@ internal fun UnifiedCredentialCard(
 
                     }
                     if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
-                        // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
+                        // Umiejscowienie jest liczone z tych samych wymiarów co hologram.
+                        val hologramShadowSide = (cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp)
                         CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
-                            centerX = 0.82f, centerY = 0.78f,
-                            widthFraction = 0.25f, heightFraction = 0.13f, silhouette = hologramSourceBitmap
+                            centerX = (1f - (hologramShadowSide / 2f - settings.hologramOffsetX.dp) / cardWidth),
+                            centerY = (1f - (hologramShadowSide / 2f - settings.hologramOffsetY.dp) / bodyHeight),
+                            widthFraction = hologramShadowSide / cardWidth,
+                            heightFraction = hologramShadowSide / bodyHeight, silhouette = hologramSourceBitmap
                         )
                     }
                     if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
@@ -2355,11 +2358,19 @@ internal fun UnifiedCredentialCard(
                         }
                     }
                     if (animationEnabled) {
+                        // Współrzędne fotografii i logo wyprowadzamy z geometrii karty.
+                        val visualPhotoHeight = photoHeight.coerceAtMost(bodyHeight * 0.65f)
+                        val logoShadowSize = (cardWidth * 0.10f).coerceIn(26.dp, 38.dp)
+                        val logoShadowAspect = logo?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+                        val logoShadowWidth = logoShadowSize * logoShadowAspect.coerceAtMost(1f)
+                        val logoShadowHeight = logoShadowSize / logoShadowAspect.coerceAtLeast(1f)
                         // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
                         if (settings.showPhoto && photo != null) CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
-                            centerX = 0.25f, centerY = 0.43f,
-                            widthFraction = 0.24f, heightFraction = 0.34f, silhouette = photo
+                            centerX = (horizontalPadding + photoWidth / 2f) / cardWidth,
+                            centerY = (verticalPadding + visualPhotoHeight / 2f) / bodyHeight,
+                            widthFraction = photoWidth / cardWidth,
+                            heightFraction = visualPhotoHeight / bodyHeight, silhouette = photo
                         )
                         CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
@@ -2368,8 +2379,10 @@ internal fun UnifiedCredentialCard(
                         )
                         if (settings.showLogo && logo != null) CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
-                            centerX = 0.88f, centerY = 0.20f,
-                            widthFraction = 0.12f, heightFraction = 0.14f, silhouette = logo
+                            centerX = 1f - (horizontalPadding + logoShadowWidth / 2f) / cardWidth,
+                            centerY = (verticalPadding + logoShadowHeight / 2f) / bodyHeight,
+                            widthFraction = logoShadowWidth / cardWidth,
+                            heightFraction = logoShadowHeight / bodyHeight, silhouette = logo
                         )
                     }
                     Row(
