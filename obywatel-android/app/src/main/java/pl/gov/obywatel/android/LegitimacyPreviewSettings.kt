@@ -3395,7 +3395,7 @@ private fun CredentialBumpMapLayer(
                 }
                 previousFrameNanos = frameTime
                 if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
-                    phase = (frameTime / 1_000_000_000f % 7f) / 7f
+                    phase = (frameTime % 7_000_000_000L).toFloat() / 7_000_000_000f
                     lastUpdateNanos = frameTime
                 }
             }
@@ -3410,7 +3410,7 @@ private fun CredentialBumpMapLayer(
         val lightX = worldLight[0]
         val lightY = worldLight[1]
         val lightZ = worldLight[2]
-        val lightLength = kotlin.math.sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ)
+        val lightLength = kotlin.math.sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ).coerceAtLeast(0.0001f)
         val lx = lightX / lightLength
         val ly = lightY / lightLength
         val lz = lightZ / lightLength
@@ -3420,7 +3420,7 @@ private fun CredentialBumpMapLayer(
         val hx = lx + vx / viewLength
         val hy = ly + vy / viewLength
         val hz = lz + 1f / viewLength
-        val halfLength = kotlin.math.sqrt(hx * hx + hy * hy + hz * hz)
+        val halfLength = kotlin.math.sqrt(hx * hx + hy * hy + hz * hz).coerceAtLeast(0.0001f)
         val shininess = when (profile) { "matte" -> 8.0; "glossy", "holographic" -> 48.0; else -> 24.0 }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
@@ -3431,7 +3431,7 @@ private fun CredentialBumpMapLayer(
                 val nz = 1f
                 val normalLength = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
                 var occlusion = 0f
-                if (lz > 0.05f) {
+                if (lz > 0.05f && strength > 0f) {
                     val baseHeight = opticalMaps.heights[sample]
                     for (step in 1..4) {
                         val sx = (x + lx * step).roundToInt().coerceIn(0, columns - 1)
@@ -3439,6 +3439,7 @@ private fun CredentialBumpMapLayer(
                         val rayHeight = baseHeight + lz * step / (strength * 4f).coerceAtLeast(0.1f)
                         val excess = ((opticalMaps.heights[sy * columns + sx] - rayHeight) / 0.12f).coerceIn(0f, 1f)
                         occlusion = maxOf(occlusion, excess * excess * (3f - 2f * excess))
+                        if (occlusion >= 0.999f) break
                     }
                 }
                 val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f) * (1f - occlusion)
@@ -3454,7 +3455,9 @@ private fun CredentialBumpMapLayer(
                 val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * opticalMaps.gloss[sample] else 0f
                 // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
                 val viewDot = ((nx * vx + ny * vy + nz) / (normalLength * viewLength)).coerceIn(0f, 1f)
-                val fresnel = (1f - viewDot).coerceIn(0f, 1f).toDouble().pow(5.0).toFloat()
+                val grazing = 1f - viewDot
+                val grazingSquared = grazing * grazing
+                val fresnel = grazingSquared * grazingSquared * grazing
                 val diffractionPhase = (nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f)
                 val interference = (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
                 val profileGain = when (profile) {
