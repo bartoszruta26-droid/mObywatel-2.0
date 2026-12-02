@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 // Visual parity: checkmark scan frame and horizontal gradient identity-card shortcut.
 internal data class CredentialFieldOption(val key: String, val label: String)
@@ -3169,7 +3170,25 @@ private fun CredentialBumpMapLayer(
                 val ny = opticalMaps.normals[index + 1]
                 val nz = 1f
                 val normalLength = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
-                val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f)
+                var occlusion = 0f
+                if (lz > 0.05f) {
+                    val baseHeight = opticalMaps.heights[sample]
+                    for (step in 1..4) {
+                        val sx = (x + lx * step).roundToInt().coerceIn(0, columns - 1)
+                        val sy = (y + ly * step).roundToInt().coerceIn(0, rows - 1)
+                        val rayHeight = baseHeight + lz * step / (strength * 4f).coerceAtLeast(0.1f)
+                        val excess = ((opticalMaps.heights[sy * columns + sx] - rayHeight) / 0.12f).coerceIn(0f, 1f)
+                        occlusion = maxOf(occlusion, excess * excess * (3f - 2f * excess))
+                    }
+                }
+                val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f) * (1f - occlusion)
+                if (occlusion > 0.008f) {
+                    drawRect(
+                        color = Color.Black.copy(alpha = occlusion * opticalMaps.gloss[sample] * 0.22f),
+                        topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
+                        size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
+                    )
+                }
                 // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
                 val normalHalf = ((nx * hx + ny * hy + nz * hz) / (normalLength * halfLength)).coerceIn(0f, 1f)
                 val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * opticalMaps.gloss[sample] else 0f
