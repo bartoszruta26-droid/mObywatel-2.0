@@ -3166,9 +3166,10 @@ half4 main(float2 p) {
     float gx = -h00 + h20 - 2.0 * h01 + 2.0 * h21 - h02 + h22;
     float gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
     float3 normal = normalize(float3(-gx * 1.8 * strength, -gy * 1.8 * strength, 1.0));
-    float3 light = normalize(lightDir);
+    float3 light = lightDir / max(length(lightDir), 0.0001);
     float3 view = normalize(float3(tilt.y * 0.65, -tilt.x * 0.65, 1.0));
-    float3 halfway = normalize(light + view);
+    float3 halfVector = light + view;
+    float3 halfway = halfVector / max(length(halfVector), 0.0001);
     float diffuse = max(dot(normal, light), 0.0);
     float occlusion = 0.0;
     if (light.z > 0.05 && strength > 0.0) {
