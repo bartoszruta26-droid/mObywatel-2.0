@@ -3814,6 +3814,7 @@ private fun rememberHologramFrame(assetId: String, enabled: Boolean): android.gr
         val scale = minOf(1f, 256f / maxOf(movie.width(), movie.height(), 1))
         val width = (movie.width() * scale).toInt().coerceAtLeast(1)
         val height = (movie.height() * scale).toInt().coerceAtLeast(1)
+        val framePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         var lastBucket = -1L
         while (true) {
             withFrameNanos { nanos ->
@@ -3824,7 +3825,7 @@ private fun rememberHologramFrame(assetId: String, enabled: Boolean): android.gr
                     val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
                     val canvas = android.graphics.Canvas(bitmap)
                     canvas.scale(scale, scale)
-                    movie.draw(canvas, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    movie.draw(canvas, 0f, 0f, framePaint)
                     frame = bitmap
                 }
             }
