@@ -2028,24 +2028,29 @@ internal fun UnifiedCredentialCard(
     DisposableEffect(animationEnabled, rotationVectorSensor, sensorManager) {
         if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
             val rotationMatrix = FloatArray(9)
+            val displayMatrix = FloatArray(9)
             val orientation = FloatArray(3)
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-                    android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
-                    // R maps device coordinates to east/north/up. R transpose maps the fixed north light back.
+                    val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay?.rotation ?: android.view.Surface.ROTATION_0
+                    val (axisX, axisY) = when (rotation) {
+                        android.view.Surface.ROTATION_90 -> android.hardware.SensorManager.AXIS_Y to android.hardware.SensorManager.AXIS_MINUS_X
+                        android.view.Surface.ROTATION_180 -> android.hardware.SensorManager.AXIS_MINUS_X to android.hardware.SensorManager.AXIS_MINUS_Y
+                        android.view.Surface.ROTATION_270 -> android.hardware.SensorManager.AXIS_MINUS_Y to android.hardware.SensorManager.AXIS_X
+                        else -> android.hardware.SensorManager.AXIS_X to android.hardware.SensorManager.AXIS_Y
+                    }
+                    if (!android.hardware.SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, displayMatrix)) return
+                    android.hardware.SensorManager.getOrientation(displayMatrix, orientation)
+                    // Fixed north/up light, transformed into the current display coordinate system.
                     worldLight = floatArrayOf(
-                        rotationMatrix[3] * 0.5f + rotationMatrix[6] * 0.8660254f,
-                        -(rotationMatrix[4] * 0.5f + rotationMatrix[7] * 0.8660254f),
-                        rotationMatrix[5] * 0.5f + rotationMatrix[8] * 0.8660254f
+                        displayMatrix[3] * 0.5f + displayMatrix[6] * 0.8660254f,
+                        -(displayMatrix[4] * 0.5f + displayMatrix[7] * 0.8660254f),
+                        displayMatrix[5] * 0.5f + displayMatrix[8] * 0.8660254f
                     )
-                    // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
+                    // Azimuth affects lighting, not the two-axis card parallax.
                     val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
-                    // Azymut (obrót tabletu w jego płaszczyźnie) współsteruje kierunkiem
-                    // światła; przechylenie pozostaje osobnym składnikiem ruchu karty.
-                    val inPlaneRotation = orientation[0] * 0.42f
-                    val nextRoll = Math.toDegrees((orientation[2] + inPlaneRotation).toDouble())
-                        .toFloat().coerceIn(-24f, 24f)
+                    val nextRoll = Math.toDegrees(orientation[2].toDouble()).toFloat().coerceIn(-24f, 24f)
                     sensorPitch = sensorPitch * 0.78f + nextPitch * 0.22f
                     sensorRoll = sensorRoll * 0.78f + nextRoll * 0.22f
                 }
@@ -2058,6 +2063,7 @@ internal fun UnifiedCredentialCard(
             )
             onDispose {
                 sensorManager.unregisterListener(listener)
+                worldLight = floatArrayOf(0f, -0.5f, 0.8660254f)
                 sensorPitch = 0f
                 sensorRoll = 0f
             }
