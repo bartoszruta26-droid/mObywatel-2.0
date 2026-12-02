@@ -95,3 +95,8 @@ Przed wykonaniem narzędzi koordynator rezerwuje jedną wiadomość asystenta
 dla propozycji z danej rundy i po jednej wiadomości wyniku na każde wywołanie.
 Dokładne wypełnienie limitu jest dozwolone. Gdy zabraknie miejsca choćby
 na jeden wynik, żadne narzędzie z tej rundy nie rozpoczyna pracy.
+
+Zdarzenie końcowe zamyka rundę dostawcy. Jeśli po nim nadejdzie jeszcze
+`Started` lub `Usage`, koordynator zgłasza błąd protokołu przed wykonaniem
+któregokolwiek zaproponowanego narzędzia. Statystyki tokenów adapter
+przekazuje przed zdarzeniem końcowym.

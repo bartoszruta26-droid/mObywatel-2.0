@@ -88,12 +88,12 @@ class AssistantTurnCoordinator(
                     if (event.requestId != request.requestId) {
                         throw AssistantTurnProtocolException("Odpowiedź dostawcy ma inny identyfikator żądania.")
                     }
+                    if (completion != null || failure != null) {
+                        throw AssistantTurnProtocolException("Zdarzenie dostawcy wystąpiło po zakończeniu rundy.")
+                    }
                     when (event) {
                         is LlmEvent.Started -> Unit
                         is LlmEvent.TextDelta -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Zdarzenie tekstowe wystąpiło po zdarzeniu końcowym.")
-                            }
                             if (event.text.length > MAX_TURN_TEXT_UTF16 - completeText.length) {
                                 throw StreamLimitExceeded(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
                             }
@@ -102,9 +102,6 @@ class AssistantTurnCoordinator(
                             onEvent(AssistantTurnEvent.TextDelta(event.text))
                         }
                         is LlmEvent.ToolCallProposed -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Propozycja narzędzia wystąpiła po zdarzeniu końcowym.")
-                            }
                             if (proposals.size >= maxToolCallsPerTurn - toolResults.size) {
                                 throw StreamLimitExceeded(AssistantTurnFailure.TOOL_CALL_LIMIT_REACHED)
                             }
@@ -112,15 +109,9 @@ class AssistantTurnCoordinator(
                             onEvent(AssistantTurnEvent.ToolProposed(event.proposal))
                         }
                         is LlmEvent.Completed -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Dostawca zwrócił więcej niż jedno zdarzenie końcowe.")
-                            }
                             completion = event
                         }
                         is LlmEvent.Failed -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Dostawca zwrócił więcej niż jedno zdarzenie końcowe.")
-                            }
                             failure = event
                         }
                         is LlmEvent.Usage -> Unit

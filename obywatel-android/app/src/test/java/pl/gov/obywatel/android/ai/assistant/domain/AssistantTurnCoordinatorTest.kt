@@ -233,6 +233,18 @@ class AssistantTurnCoordinatorTest {
     }
 
     @Test
+    fun rejectsLateLifecycleEventsBeforeDispatchingPendingTools() = runBlocking {
+        for (late in listOf(LlmEvent.Started("turn-1"), LlmEvent.Usage("turn-1", 1, 1))) {
+            val tool = FakeTool()
+            val provider = FakeProvider(mutableListOf(toolRound() + late))
+            val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
+            assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+            assertEquals(0, tool.executions)
+            assertEquals(1, provider.requests.size)
+        }
+    }
+
+    @Test
     fun reportsProviderFailureWithoutExecutingTools() = runBlocking {
         val tool = FakeTool()
         val provider = FakeProvider(
