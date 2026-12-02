@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android.ai.catalog
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.sql.Connection
+import java.sql.DriverManager
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class SqliteLifecycleCheckpointTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val initial = AiReleaseKeyLifecycleCheckpoint(
+        1, 42, "fixture", 3, "a".repeat(64), 1, "b".repeat(64), 0, null
+    )
+
+    // Checkpoint strings are restricted to product IDs and lowercase hex.
+    private fun encode(c: AiReleaseKeyLifecycleCheckpoint) = listOf(
+        c.rootEpoch, c.repositoryId, c.productId, c.trustBundleVersion, c.trustBundleSha256,
+        c.transitionSequence, c.transitionSha256, c.revocationSequence, c.revocationSha256
+    ).joinToString("|")
+
+    private fun open() = DriverManager.getConnection("jdbc:sqlite:" + folder.root.resolve("anchor.db"))
+
+    private fun initialize() = open().use { db ->
+        db.createStatement().use { it.execute("CREATE TABLE anchor (id INTEGER PRIMARY KEY CHECK(id=1), tuple TEXT NOT NULL)") }
+        db.prepareStatement("INSERT INTO anchor VALUES (1, ?)").use {
+            it.setString(1, encode(initial))
+            it.executeUpdate()
+        }
+    }
+
+    private fun replace(db: Connection, expected: AiReleaseKeyLifecycleCheckpoint, next: AiReleaseKeyLifecycleCheckpoint): Boolean {
+        AiReleaseKeyLifecycleCheckpointPolicy.validateAdvance(expected, next)
+        return db.prepareStatement("UPDATE anchor SET tuple=? WHERE id=1 AND tuple=?").use {
+            it.setString(1, encode(next))
+            it.setString(2, encode(expected))
+            it.executeUpdate() == 1
+        }
+    }
+
+    private fun read() = open().use { db ->
+        db.createStatement().use { statement ->
+            statement.executeQuery("SELECT tuple FROM anchor WHERE id=1").use { rows ->
+                check(rows.next())
+                rows.getString(1)
+            }
+        }
+    }
+
+    @Test fun independentConnectionsCommitOnlyOneSuccessorOfTheSameTuple() {
+        initialize()
+        val contenders = listOf(
+            initial.copy(transitionSequence = 2, transitionSha256 = "c".repeat(64)),
+            initial.copy(revocationSequence = 1, revocationSha256 = "d".repeat(64))
+        )
+        val ready = CyclicBarrier(2)
+        val workers = Executors.newFixedThreadPool(2)
+        try {
+            val attempts = contenders.map { next ->
+                workers.submit<Boolean> {
+                    open().use { db ->
+                        ready.await(10, TimeUnit.SECONDS)
+                        replace(db, initial, next)
+                    }
+                }
+            }
+            val winner = contenders.zip(attempts.map { it.get(15, TimeUnit.SECONDS) }).single { it.second }.first
+            assertEquals(encode(winner), read())
+        } finally {
+            workers.shutdownNow()
+        }
+    }
+
+    @Test fun reopeningAfterAnUncommittedWriteKeepsTheExactPredecessor() {
+        initialize()
+        val next = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))
+        open().use { db ->
+            db.autoCommit = false
+            assertTrue(replace(db, initial, next))
+        }
+        assertEquals(encode(initial), read())
+        open().use { db ->
+            assertFalse(replace(db, initial.copy(transitionSha256 = "f".repeat(64)), next))
+            assertTrue(replace(db, initial, next))
+        }
+        assertEquals(encode(next), read())
+    }
+}

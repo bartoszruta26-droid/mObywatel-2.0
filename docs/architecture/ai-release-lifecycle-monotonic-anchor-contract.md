@@ -98,3 +98,13 @@ Dostawca nie może zostać uznany za produkcyjny bez:
 - niezależnego przeglądu bezpieczeństwa.
 
 Do czasu spełnienia tych kryteriów platforma może raportować wyłącznie walidację logiczną w pamięci, bez deklaracji produkcyjnej ochrony anti-rollback.
+
+## Regresja transakcyjna na JVM
+
+`SqliteLifecycleCheckpointTest` używa tymczasowej bazy SQLite i fikcyjnego checkpointu.
+Dwa niezależne połączenia konkurują o zapis dwóch różnych następców tej samej krotki.
+Warunek SQL porównuje wszystkie pola poprzednika. Test odczytuje zwycięski checkpoint
+przez nowe połączenie. Drugi scenariusz zamyka połączenie przed zatwierdzeniem,
+sprawdza poprzednika po ponownym otwarciu i odrzucenie zapisu z rozbieżnym skrótem.
+SQLite jest wyłącznie dostawcą testowym. Osobnej weryfikacji wymagają awaria zasilania,
+przywrócenie kopii oraz trwałość zaufanej kotwicy poza danymi aplikacji.
