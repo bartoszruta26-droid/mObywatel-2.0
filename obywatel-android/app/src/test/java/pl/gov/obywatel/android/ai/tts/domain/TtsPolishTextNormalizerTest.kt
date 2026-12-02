@@ -69,6 +69,30 @@ class TtsPolishTextNormalizerTest {
         )
     }
 
+    @Test fun recognizesNonBreakingSpacesWithoutMovingSourceOffsets() {
+        for (space in listOf("\u00a0", "\u202f")) {
+            val source = "😀 2${space}mg${space}/${space}kg"
+            val result = TtsPolishTextNormalizer.normalize(source)
+            assertEquals("😀 2${space}miligramy na kilogram", result.text)
+            val word = result.text.indexOf("miligramy")
+            assertEquals(source.indexOf("mg") until source.length, result.sourceRangeForOutput(word, result.text.length))
+            assertEquals(word - 1 until word, result.sourceRangeForOutput(word - 1, word))
+            val range = "2${space}mg${space}–${space}4${space}mg"
+            assertEquals(range, TtsPolishTextNormalizer.normalize(range).text)
+        }
+    }
+
+    @Test fun groupedMeasurementsKeepEveryDigitAndSeparator() {
+        for (space in listOf(" ", "\u00a0", "\u202f")) {
+            for (number in listOf("1${space}234", "12${space}345${space}678", "123${space}456,78")) {
+                val source = "😀 $number${space}mg/kg"
+                val result = TtsPolishTextNormalizer.normalize(source)
+                assertEquals(source, result.text)
+                assertEquals(3 until source.length, result.sourceRangeForOutput(3, source.length))
+            }
+        }
+    }
+
     @Test fun expandsUnitsWithPolishNumeralInflection() {
         val source = "1 mg, 2 mg, 4 mg, 5 mg, 12 mg, 14 mg, 21 mg, 22 mg, 24 mg, 25 mg, 101 mg, 102 mg, 112 mg, 121 mg, 1,5 mg"
         assertEquals(

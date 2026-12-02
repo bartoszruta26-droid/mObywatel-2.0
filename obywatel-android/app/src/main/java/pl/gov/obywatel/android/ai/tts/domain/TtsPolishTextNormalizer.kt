@@ -102,6 +102,8 @@ object TtsPolishTextNormalizer {
     private val numericCompoundUnitPattern = Regex(
         "(?iu)(?<![\\p{L}\\p{N}_])(\\d+(?:[,.]\\d+)?)(\\s*)(mg\\s*/\\s*kg\\s*/\\s*dobę|mg\\s*/\\s*kg|mg\\s*/\\s*dl|ml\\s*/\\s*h|mmol\\s*/\\s*l|(?:µmol|μmol|umol)\\s*/\\s*l|ng\\s*/\\s*ml|meq\\s*/\\s*l|iu\\s*/\\s*ml|u\\s*/\\s*l)(?![\\p{L}\\p{N}_/\\-])"
     )
+    private val groupedNumberPattern = Regex("""(?<![\p{L}\p{N}_.,])\d{1,3}(?: \d{3})+(?:[,.]\d+)?(?!\d)""")
+    private val digitGroupPattern = Regex("""\d+""")
     private val standaloneIntegerPattern = Regex(
         "(?<![\\p{L}\\p{N}_.\\/:+−-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+−-]|,(?=\\d))"
     )
@@ -588,15 +590,21 @@ object TtsPolishTextNormalizer {
         validateUtf16(source)
         if (source.isEmpty()) return TtsTextNormalizationResult("", 0, emptyList(), TtsProsodyPlan.EMPTY)
 
+        // Both non-breaking spaces occupy one UTF-16 code unit. Offsets still index the original text.
+        val matchingText = source.replace('\u00a0', ' ').replace('\u202f', ' ')
         val replacements = ArrayList<Replacement>()
-        abbreviationPattern.findAll(source).forEach { match ->
+        // A grouped integer has to stay one token even when individual groups look like cardinals.
+        val groupedDigits = groupedNumberPattern.findAll(matchingText)
+            .flatMap { match -> digitGroupPattern.findAll(match.value).map { match.range.first + it.range.first } }
+            .toHashSet()
+        abbreviationPattern.findAll(matchingText).forEach { match ->
             val original = match.value
             val rule = rules.first { it.token.equals(original, ignoreCase = true) }
             replacements += Replacement(match.range.first, match.range.last + 1,
                 match.range.first, applySourceCasing(original, rule.spoken))
         }
-        numericLabeledTimePattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
+        numericLabeledTimePattern.findAll(matchingText).forEach { match ->
+            val prefix = matchingText.substring(0, match.range.first)
             val locativeMatch = labelledTimeLocativePrefixContextPattern.find(prefix)
             val nominativeMatch = labelledTimeNominativePrefixContextPattern.find(prefix)
             val labelMatch = locativeMatch ?: nominativeMatch ?: return@forEach
@@ -618,8 +626,9 @@ object TtsPolishTextNormalizer {
             }
             replacements += Replacement(match.range.first, match.range.last + 1, match.range.first, spokenTime)
         }
-        numericLabeledDatePattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
+        numericLabeledDatePattern.findAll(matchingText).forEach { match ->
+            if (match.range.first in groupedDigits) return@forEach
+            val prefix = matchingText.substring(0, match.range.first)
             if (!labelledDateOrdinalPrefixContextPattern.containsMatchIn(prefix)) return@forEach
             val day = match.groupValues[1].toIntOrNull() ?: return@forEach
             val monthNumber = match.groupValues[2].toIntOrNull() ?: return@forEach
@@ -633,12 +642,12 @@ object TtsPolishTextNormalizer {
                 spoken = "${spellDateDayOrdinalGenitive(day)} $month $yearText"
             )
         }
-        standaloneIntegerPattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
+        standaloneIntegerPattern.findAll(matchingText).forEach { match ->
+            val prefix = matchingText.substring(0, match.range.first)
             if (!labelledDateOrdinalPrefixContextPattern.containsMatchIn(prefix)) return@forEach
             val dayToken = match.groupValues[1]
             if (!dayToken.matches(Regex("""(?:0?[1-9]|[12][0-9]|3[01])"""))) return@forEach
-            val dateMatch = dateMonthAfterDayPattern.find(source.substring(match.range.last + 1))
+            val dateMatch = dateMonthAfterDayPattern.find(matchingText.substring(match.range.last + 1))
                 ?: return@forEach
             val day = dayToken.toIntOrNull() ?: return@forEach
             val month = dateMatch.groupValues[1].lowercase(Locale.ROOT)
@@ -651,20 +660,20 @@ object TtsPolishTextNormalizer {
                 spoken = spellDateDayOrdinalGenitive(day)
             )
         }
-        val compoundMeasurements = numericCompoundUnitPattern.findAll(source).toList()
-        val simpleMeasurements = numericUnitPattern.findAll(source).toList()
+        val compoundMeasurements = numericCompoundUnitPattern.findAll(matchingText).toList()
+        val simpleMeasurements = numericUnitPattern.findAll(matchingText).toList()
         val unitNumberStarts = mutableSetOf<Int>()
         val rangeEndpoints = mutableSetOf<Int>()
         for (measurement in compoundMeasurements.asSequence() + simpleMeasurements.asSequence()) {
             unitNumberStarts += measurement.range.first
-            val dash = dashBeforeUpperBound.matchAt(source, measurement.range.last + 1) ?: continue
+            val dash = dashBeforeUpperBound.matchAt(matchingText, measurement.range.last + 1) ?: continue
             rangeEndpoints += measurement.range.first
             rangeEndpoints += dash.range.last + 1
         }
         compoundMeasurements.forEach { match ->
-            if (match.range.first in rangeEndpoints) return@forEach
-            val prefix = source.substring(0, match.range.first)
-            val suffix = source.substring(match.range.last + 1)
+            if (match.range.first in rangeEndpoints || match.range.first in groupedDigits) return@forEach
+            val prefix = matchingText.substring(0, match.range.first)
+            val suffix = matchingText.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||
                 rangeUnitContextPattern.containsMatchIn(prefix) ||
                 isTextualRangeContext(prefix, suffix) ||
@@ -686,8 +695,8 @@ object TtsPolishTextNormalizer {
         }
         simpleMeasurements.forEach { match ->
             if (match.range.first in rangeEndpoints) return@forEach
-            val prefix = source.substring(0, match.range.first)
-            val suffix = source.substring(match.range.last + 1)
+            val prefix = matchingText.substring(0, match.range.first)
+            val suffix = matchingText.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||
                 rangeUnitContextPattern.containsMatchIn(prefix) ||
                 isTextualRangeContext(prefix, suffix) ||
@@ -707,14 +716,15 @@ object TtsPolishTextNormalizer {
             )
         }
         unitNumberStarts += rangeEndpoints
-        standaloneIntegerPattern.findAll(source).forEach { match ->
-            if (shouldKeepIntegerAsNumeric(source, match, unitNumberStarts)) return@forEach
+        standaloneIntegerPattern.findAll(matchingText).forEach { match ->
+            if (match.range.first in groupedDigits) return@forEach
+            if (shouldKeepIntegerAsNumeric(matchingText, match, unitNumberStarts)) return@forEach
             val value = match.groupValues[1].toInt()
             replacements += Replacement(
                 start = match.range.first,
                 end = match.range.last + 1,
                 tokenStart = match.range.first,
-                spoken = spellCardinal(value, followingNoun(source, match))
+                spoken = spellCardinal(value, followingNoun(matchingText, match))
             )
         }
 

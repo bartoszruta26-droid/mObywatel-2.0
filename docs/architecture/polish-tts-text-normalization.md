@@ -206,3 +206,7 @@ jednostki („2mg–4mg”, „1,5 ml/h — 3 ml/h”).
 Odmiana jednostki przy całkowitej wartości korzysta z ostatnich dwóch cyfr
 i osobnego sprawdzenia wartości jeden. Dzięki temu nawet liczba przekraczająca
 zakres Long nie wymaga konwersji całego ciągu na liczbę wielkiej precyzji.
+
+## Odstępy w liczbach i jednostkach
+
+Spacja nierozdzielająca (U+00A0) i wąska spacja nierozdzielająca (U+202F) pozwalają rozpoznać jednostki tak samo jak zwykła spacja. Odstęp przed jednostką zachowuje oryginalny znak i pozycję UTF-16. W zapisie z grupami po trzy cyfry, takim jak `1 234 mg`, cały pomiar pozostaje w formie źródłowej. Dotyczy to również części dziesiętnej i jednostek złożonych.
