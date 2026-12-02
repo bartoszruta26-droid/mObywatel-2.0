@@ -3246,11 +3246,29 @@ private fun CredentialBumpMapLayer(
     }
     // Zgodnościowy wariant Compose pozostaje dostępny dla Androida 8–12 i shaderów niedostępnych.
     val opticalMaps = remember(bitmap, strength, columns, rows, bitDepth, borderWidth, borderHeight, borderRadius) {
+        // Próbkowanie ma ograniczony rozmiar, niezależny od rozdzielczości
+        // fotografii źródłowej; jedna operacja getPixels zastępuje tysiące wywołań getPixel.
+        val sampleLimit = (maxOf(columns, rows) * 3).coerceIn(256, 1024)
+        val scale = (sampleLimit.toFloat() / maxOf(bitmap.width, bitmap.height)).coerceAtMost(1f)
+        val sampleBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+            bitmap,
+            (bitmap.width * scale).toInt().coerceAtLeast(1),
+            (bitmap.height * scale).toInt().coerceAtLeast(1),
+            true
+        ) else bitmap
+        val sourceWidth = sampleBitmap.width
+        val sourceHeight = sampleBitmap.height
+        val sourcePixels = IntArray(sourceWidth * sourceHeight)
+        sampleBitmap.getPixels(sourcePixels, 0, sourceWidth, 0, 0, sourceWidth, sourceHeight)
+        if (sampleBitmap !== bitmap) sampleBitmap.recycle()
+        fun pixelAt(x: Int, y: Int): Int =
+            sourcePixels[y.coerceIn(0, sourceHeight - 1) * sourceWidth +
+                x.coerceIn(0, sourceWidth - 1)]
         val heights = FloatArray(columns * rows)
         val normals = FloatArray(columns * rows * 2)
         val gloss = FloatArray(columns * rows)
-        val dx = (bitmap.width.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
-        val dy = (bitmap.height.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
+        val dx = (sourceWidth.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
+        val dy = (sourceHeight.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
         fun luminance(pixel: Int): Float {
             val red = android.graphics.Color.red(pixel) / 255f
             val green = android.graphics.Color.green(pixel) / 255f
@@ -3263,8 +3281,8 @@ private fun CredentialBumpMapLayer(
         }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
-                val px = ((x + 0.5f) / columns * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
-                val py = ((y + 0.5f) / rows * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
+                val px = ((x + 0.5f) / columns * sourceWidth).toInt().coerceIn(0, sourceWidth - 1)
+                val py = ((y + 0.5f) / rows * sourceHeight).toInt().coerceIn(0, sourceHeight - 1)
                 val sample = y * columns + x
                 val ex = minOf(x, columns - 1 - x).toFloat()
                 val ey = minOf(y, rows - 1 - y).toFloat()
@@ -3273,13 +3291,13 @@ private fun CredentialBumpMapLayer(
                 val qy = radius - ey
                 val edgeDistance = radius - (kotlin.math.sqrt(maxOf(qx, 0f) * maxOf(qx, 0f) + maxOf(qy, 0f) * maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f))
                 val edgeFraction = if (borderWidth > 0f && edgeDistance >= 0f) (1f - edgeDistance / borderWidth).coerceIn(0f, 1f) else 0f
-                val sourcePixel = bitmap.getPixel(px, py)
+                val sourcePixel = pixelAt(px, py)
                 val alphaCenter = android.graphics.Color.alpha(sourcePixel) / 255f
                 val adjacentAlpha = if (borderWidth > 0f && borderHeight > 0f && alphaCenter > 0f) minOf(
-                    android.graphics.Color.alpha(bitmap.getPixel((px - dx).coerceIn(0, bitmap.width - 1), py)),
-                    android.graphics.Color.alpha(bitmap.getPixel((px + dx).coerceIn(0, bitmap.width - 1), py)),
-                    android.graphics.Color.alpha(bitmap.getPixel(px, (py - dy).coerceIn(0, bitmap.height - 1))),
-                    android.graphics.Color.alpha(bitmap.getPixel(px, (py + dy).coerceIn(0, bitmap.height - 1)))
+                    android.graphics.Color.alpha(pixelAt((px - dx).coerceIn(0, sourceWidth - 1), py)),
+                    android.graphics.Color.alpha(pixelAt((px + dx).coerceIn(0, sourceWidth - 1), py)),
+                    android.graphics.Color.alpha(pixelAt(px, (py - dy).coerceIn(0, sourceHeight - 1))),
+                    android.graphics.Color.alpha(pixelAt(px, (py + dy).coerceIn(0, sourceHeight - 1)))
                 ) / 255f else alphaCenter
                 val contour = if (borderWidth > 0f) (alphaCenter - adjacentAlpha).coerceIn(0f, 1f) else 0f
                 val border = maxOf(contour, edgeFraction * edgeFraction * (3f - 2f * edgeFraction)) * borderHeight
