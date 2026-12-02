@@ -2946,7 +2946,10 @@ float rawHeightAt(float2 p) {
     float luminance = dot(straightRgb, float3(0.2126, 0.7152, 0.0722));
     float levels = exp2(clamp(bitDepth, 4.0, 8.0)) - 1.0;
     luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
-    return alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78);
+    float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
+    float border = 1.0 - smoothstep(0.0, 2.0, min(edge.x, edge.y));
+    float height = max(alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78), border * 0.65);
+    return floor(height * levels + 0.5) / levels;
 }
 
 // Ten sam filtr Gaussa 3x3 co w ścieżce CPU: wygładza krawędzie
@@ -2993,7 +2996,8 @@ half4 main(float2 p) {
     diffuse *= 1.0 - occlusion;
 
     half4 center = source.eval(p);
-    float centerAlpha = float(center.a);
+    float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
+    float centerAlpha = max(float(center.a), (1.0 - smoothstep(0.0, 2.0, min(edge.x, edge.y))) * 0.65);
     float3 centerRgb = float3(center.r, center.g, center.b) / max(centerAlpha, 0.001);
     float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
@@ -3071,14 +3075,16 @@ private fun CredentialBumpMapLayer(
                 val px = ((x + 0.5f) / columns * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
                 val py = ((y + 0.5f) / rows * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
                 val sample = y * columns + x
-                heights[sample] = luminance(px, py)
+                val edgeDistance = minOf(x, y, columns - 1 - x, rows - 1 - y).toFloat()
+                val border = (1f - edgeDistance / 2f).coerceIn(0f, 1f) * 0.65f
+                heights[sample] = CredentialReliefMap.quantizeLuminance(maxOf(luminance(px, py), border), bitDepth)
                 // Mapa połysku jest osobnym kanałem i nie zależy od pochodnych wysokości.
                 val sourcePixel = bitmap.getPixel(px, py)
                 val sourceAlpha = android.graphics.Color.alpha(sourcePixel) / 255f
                 val sourceLuma = (android.graphics.Color.red(sourcePixel) * 0.2126f +
                     android.graphics.Color.green(sourcePixel) * 0.7152f +
                     android.graphics.Color.blue(sourcePixel) * 0.0722f) / 255f
-                gloss[sample] = (sourceAlpha * (0.18f + sourceLuma * 0.82f)).coerceIn(0f, 1f)
+                gloss[sample] = maxOf(sourceAlpha * (0.18f + sourceLuma * 0.82f), border).coerceIn(0f, 1f)
             }
         }
         // Wygładzenie Gaussa usuwa schodki pikseli i stabilizuje cienie na krawędziach.
