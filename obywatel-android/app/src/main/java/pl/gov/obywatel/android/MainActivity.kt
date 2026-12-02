@@ -3381,6 +3381,8 @@ private fun DashboardDocumentGrid(
     var dropTargetId by remember { mutableStateOf<String?>(null) }
     var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var openedStackId by remember { mutableStateOf<String?>(null) }
+    var selectedMemberId by remember { mutableStateOf<String?>(null) }
+    var lastDragTime by remember { mutableStateOf(0L) }
     val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
     val stacks = remember(preferences, availableDocumentIds) {
         mutableStateMapOf<String, List<String>>().apply {
@@ -3498,6 +3500,7 @@ private fun DashboardDocumentGrid(
                             .pointerInput(id, columns, visibleDocuments.map { it.first }) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
+                                        lastDragTime = android.os.SystemClock.uptimeMillis()
                                         draggedId = id
                                         dragStartIndex = visibleDocuments.indexOfFirst { it.first == id }
                                         dropTargetId = null
@@ -3522,7 +3525,11 @@ private fun DashboardDocumentGrid(
                                             val target = targetIndex?.let(visibleDocuments::getOrNull)
                                             val localX = (dragOffsetX - columnDelta * cellWidth) / cellWidth
                                             val localY = (dragOffsetY - rowDelta * cellHeight) / cellHeight
-                                            val inStackDropZone = abs(localX) < 0.38f && abs(localY) < 0.38f
+                                            val now = android.os.SystemClock.uptimeMillis()
+                                            val elapsed = (now - lastDragTime).coerceAtLeast(1L)
+                                            lastDragTime = now
+                                            val speed = dragAmount.getDistance() / density * 1000f / elapsed
+                                            val inStackDropZone = abs(localX) < 0.30f && abs(localY) < 0.30f && (speed >= 650f || dropTargetId == target?.first)
                                             dropTargetId = target?.first?.takeIf { it != id && inStackDropZone }
                                             previewOrder = if (target != null && target.first != id && !inStackDropZone) {
                                                 DocumentTileStackState.previewMove(
@@ -3594,15 +3601,21 @@ private fun DashboardDocumentGrid(
                             Column(Modifier.fillMaxSize()) {
                                 stackMembers.forEachIndexed { index, (memberId, memberTitle, _) ->
                                     val last = index == stackMembers.lastIndex
+                                    val selected = selectedMemberId == memberId
+                                    val reveal by animateDpAsState(if (selected) 12.dp else 0.dp, tween(220), label = "stack-card-reveal")
                                     Box(Modifier.fillMaxWidth()
                                         .then(if (last) Modifier.weight(1f) else Modifier.height(44.dp))
+                                        .padding(start = reveal)
                                         .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                                        .clickable { onOpen(memberId) }
+                                        .clickable {
+                                            if (selectedMemberId == memberId) { selectedMemberId = null; onOpen(memberId) }
+                                            else selectedMemberId = memberId
+                                        }
                                         .testTag("stack-card-$memberId")) {
                                         DocumentTileArtwork(memberId, Modifier.fillMaxSize())
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(memberTitle, color = Color.White, maxLines = 2,
+                                            Text(memberTitle, color = Color.White, style = when (tileStyle) { "list" -> MaterialTheme.typography.bodyMedium; "small" -> MaterialTheme.typography.labelSmall; else -> MaterialTheme.typography.bodySmall }, fontWeight = FontWeight.SemiBold, maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                             if (index == 0) TextButton(onClick = { openedStackId = id }) { Text("⋮", color = Color.White) }
                                         }
