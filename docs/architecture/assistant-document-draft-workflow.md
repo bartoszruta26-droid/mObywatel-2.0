@@ -141,3 +141,7 @@ podstawie długości, bez tworzenia dodatkowej tablicy bajtów tej porcji.
 Gdy lokalny silnik proponuje wywołanie narzędzia podczas wypełniania
 formularza albo miesza identyfikatory żądań, adapter przerywa własną generację
 przed analizą propozycji pól. Testy kontrolują również liczbę wywołań anulowania.
+
+Parser sprawdza zakres oceny pewności od 0 do 1 przed konwersją z Double do
+Float. Odrzuca np. 1.00000001 oraz −1e−50, nawet jeśli po konwersji mieszczą
+się na granicy dozwolonego zakresu.

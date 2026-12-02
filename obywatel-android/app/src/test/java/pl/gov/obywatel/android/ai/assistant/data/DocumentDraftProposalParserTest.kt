@@ -40,6 +40,18 @@ class DocumentDraftProposalParserTest {
     }
 
     @Test
+    fun rejectsOutOfRangeScoresBeforeNarrowingToFloat() {
+        for (score in listOf("1.00000001", "-1e-50")) {
+            assertThrows(DocumentDraftProposalException::class.java) {
+                DocumentDraftProposalParser.parse(
+                    """{"templateId":"medical-certificate","fields":[{"fieldId":"notes","value":"Test","confidence":$score}]}""",
+                    "draft-test", template, emptySet()
+                )
+            }
+        }
+    }
+
+    @Test
     fun acceptsSourceReferenceOnlyForUserSelectedDocument() {
         val accepted = DocumentDraftProposalParser.parse(
             """{"templateId":"medical-certificate","fields":[{"fieldId":"patient-name","value":"Jan Kowalski","sourceDocumentId":"source-1"}]}""",
