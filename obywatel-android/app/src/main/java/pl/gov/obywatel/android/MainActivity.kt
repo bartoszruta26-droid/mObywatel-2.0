@@ -3369,7 +3369,7 @@ private fun DashboardDocumentGrid(
         val savedOrder = preferences.getString("document_order", "").orEmpty()
             .split("|").filter { it.isNotBlank() }
         val byId = documents.associateBy { it.first }
-        val restored = savedOrder.mapNotNull { byId[it] }
+        val restored = savedOrder.distinct().mapNotNull { byId[it] }
         mutableStateListOf<Triple<String, String, Int>>().apply {
             addAll(restored + documents.filterNot { item -> restored.any { it.first == item.first } })
         }
