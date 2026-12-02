@@ -3623,7 +3623,7 @@ private fun DashboardDocumentGrid(
                                                 }
                                             },
                                             onDragEnd = {
-                                                if (extractingMemberId == memberId) {
+                                                if (extractingMemberId == memberId && DocumentTileStackState.shouldExtractMember(extractOffsetX, extractOffsetY, 24.dp.toPx())) {
                                                     val cellWidth = size.width + 8.dp.toPx()
                                                     val cellHeight = (when (tileStyle) {
                                                         "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp
