@@ -2289,32 +2289,30 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled) {
                         // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
                         CredentialWatermarkLayer(
+                            worldLight = worldLight, reliefStrength = settings.watermarkBumpStrength,
+                            opticalProfile = settings.opticalProfileId,
                             text = "WZÓR • ${title.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.18f,
                             phaseOffset = 0.0f, speedFactor = 0.68f,
                             opacity = 0.075f, textScale = 0.82f
                         )
                         CredentialWatermarkLayer(
+                            worldLight = worldLight, reliefStrength = settings.watermarkBumpStrength,
+                            opticalProfile = settings.opticalProfileId,
                             text = "OWD • ${documentKey.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.48f,
                             phaseOffset = 0.37f, speedFactor = 1.0f,
                             opacity = 0.095f, textScale = 1.0f
                         )
                         CredentialWatermarkLayer(
+                            worldLight = worldLight, reliefStrength = settings.watermarkBumpStrength,
+                            opticalProfile = settings.opticalProfileId,
                             text = "DOKUMENT • ${title.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.78f,
                             phaseOffset = 0.71f, speedFactor = 1.32f,
                             opacity = 0.055f, textScale = 1.18f
                         )
-                        if (watermarkOpticalBitmap != null && settings.watermarkBumpStrength > 0f) {
-                            CredentialBumpMapLayer(
-                                worldLight = worldLight, bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
-                                                raylight = false,
-                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
-                                columns = opticalGrid.first, rows = opticalGrid.second,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+
                     }
                     if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
                         // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
@@ -2871,6 +2869,9 @@ internal fun CredentialValidityTile(valid: Boolean?) {
 
 @Composable
 private fun CredentialWatermarkLayer(
+    worldLight: FloatArray,
+    reliefStrength: Float,
+    opticalProfile: String,
     text: String,
     pitch: Float,
     roll: Float,
@@ -2888,7 +2889,7 @@ private fun CredentialWatermarkLayer(
             }
         }
     }
-    ComposeCanvas(
+    Box(
         Modifier.fillMaxSize().graphicsLayer {
             // Każda płaszczyzna ma inną głębokość i własny kierunek paralaksy.
             translationX = roll * (0.12f + depth * 0.42f) * density
@@ -2901,30 +2902,26 @@ private fun CredentialWatermarkLayer(
             scaleY = 1.025f + depth * 0.012f
         }
     ) {
-        val canvas = drawContext.canvas.nativeCanvas
-        val save = canvas.save()
-        canvas.rotate(-24f + depth * 3f, size.width / 2f, size.height / 2f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            alpha = (opacity.coerceIn(0f, 0.18f) * 255f).toInt()
-            textSize = (size.width * 0.035f * textScale).coerceIn(8f, 19f)
-            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-        }
-        val stepX = (size.width * 0.62f).coerceAtLeast(120f)
-        val stepY = (size.height * 0.28f).coerceAtLeast(48f)
-        val drift = phase * stepX * speedFactor
-        var row = -2
-        var y = -size.height
-        while (y < size.height * 2f) {
-            var x = -stepX * 2f - drift + if (row % 2 == 0) 0f else stepX * 0.42f
-            while (x < size.width * 2f) {
-                canvas.drawText(text.take(72), x, y, paint)
-                x += stepX
+        val relief = remember(text) { credentialTextReliefBitmap(text) }
+        // The visible glyphs and relief use the same bitmap and animated transform.
+        run {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val width = maxWidth * 0.62f
+                Box(Modifier.size(width, width / 4f).graphicsLayer {
+                    alpha = opacity
+                    rotationZ = -24f + depth * 3f
+                    translationX = (phase - 0.5f) * size.width * speedFactor
+                }) {
+                    Image(relief.asImageBitmap(), contentDescription = null,
+                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                    if (reliefStrength > 0f)
+                    CredentialBumpMapLayer(worldLight = worldLight, bitmap = relief,
+                        strength = reliefStrength, pitch = pitch, roll = roll,
+                        profile = opticalProfile, bitDepth = 8, raylight = false,
+                        borderWidth = 0f, modifier = Modifier.fillMaxSize())
+                }
             }
-            y += stepY
-            row++
         }
-        canvas.restoreToCount(save)
     }
 }
 
