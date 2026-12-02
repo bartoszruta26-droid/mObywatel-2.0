@@ -2342,7 +2342,7 @@ internal fun UnifiedCredentialCard(
                     }
                     if (animationEnabled) {
                         // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
-                        CredentialCastShadowLayer(
+                        if (settings.showPhoto && photo != null) CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
                             centerX = 0.25f, centerY = 0.43f,
                             widthFraction = 0.24f, heightFraction = 0.34f, silhouette = photo
@@ -2352,7 +2352,7 @@ internal fun UnifiedCredentialCard(
                             centerX = 0.50f, centerY = 0.37f,
                             widthFraction = 0.26f, heightFraction = 0.30f, silhouette = crestSourceBitmap
                         )
-                        CredentialCastShadowLayer(
+                        if (settings.showLogo && logo != null) CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
                             centerX = 0.88f, centerY = 0.20f,
                             widthFraction = 0.12f, heightFraction = 0.14f, silhouette = logo
