@@ -33,6 +33,8 @@ class BankAccountsNavigationTest {
             .edit().putBoolean("document_tile_motion_enabled", false).commit())
         context.getSharedPreferences("document_display_preferences", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        check(context.getSharedPreferences("dashboard_document_preferences", Context.MODE_PRIVATE)
+            .edit().clear().commit())
         composeRule.activityRule.scenario.recreate()
     }
 
@@ -290,6 +292,37 @@ class BankAccountsNavigationTest {
         tabs.forEach { (id, heading) ->
             composeRule.onNodeWithTag("certificate-tab-$id").performScrollTo().performClick()
             composeRule.onNodeWithText(heading).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun savedStackCanBeSeparatedUsingAccessibleManagementAction() {
+        openSettingsMenu()
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollTo().performClick()
+        expandVisibilityGroup("Służba osobista")
+        composeRule.onNodeWithTag("document-placement-passport-dashboard").performScrollTo().performClick()
+        expandVisibilityGroup("Służba zawodowa")
+        composeRule.onNodeWithTag("document-placement-training-dashboard").performScrollTo().performClick()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("dashboard_document_preferences", Context.MODE_PRIVATE)
+        check(prefs.edit().putString("document_stacks", "passport,training").commit())
+
+        composeRule.onNodeWithText("‹  Powrót do ustawień").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Dokumenty").performClick()
+        composeRule.onNodeWithTag("stack-card-passport", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stack-card-training", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("dashboard-document-training").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Zarządzaj stosem dokumentów")
+            .performScrollTo().performClick()
+        composeRule.onNodeWithTag("expanded-document-stack").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Rozdziel stos").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-document-passport").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-document-training").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("expanded-document-stack").assertDoesNotExist()
+        composeRule.runOnIdle {
+            assertTrue(prefs.getString("document_stacks", "").orEmpty().isEmpty())
         }
     }
 }
