@@ -38,7 +38,7 @@ class AssistantTurnCoordinatorTest {
         override suspend fun release() = Unit
     }
 
-    private class FakeTool : AssistantTool {
+    private class FakeTool(private val output: String = "Szkic przygotowany.") : AssistantTool {
         override val descriptor = AssistantToolDescriptor(
             id = "document.prepare",
             description = "Przygotuj szkic dokumentu",
@@ -55,7 +55,7 @@ class AssistantTurnCoordinatorTest {
 
         override suspend fun execute(argumentsJson: String): AssistantToolResult {
             executions++
-            return AssistantToolResult.Success("Szkic przygotowany.")
+            return AssistantToolResult.Success(output)
         }
     }
 
@@ -179,6 +179,19 @@ class AssistantTurnCoordinatorTest {
                 assertEquals(1, provider.requests.size)
             }
         }
+    }
+
+    @Test
+    fun successfulToolWithEmptyOutputCompletesWithoutRepeatingTheAction() = runBlocking {
+        val tool = FakeTool(output = "")
+        val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
+        assertTrue(result is AssistantTurnResult.Completed)
+        assertEquals(1, tool.executions)
+        val message = provider.requests.last().messages.last()
+        assertEquals(LlmMessageRole.TOOL, message.role)
+        assertEquals("Narzędzie zakończyło działanie bez treści wyniku.",
+            (message.content.single() as LlmContentPart.UntrustedToolOutput).text)
     }
 
     @Test

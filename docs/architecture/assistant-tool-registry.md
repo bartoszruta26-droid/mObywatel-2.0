@@ -104,3 +104,7 @@ przekazuje przed zdarzeniem końcowym.
 Po błędzie protokołu koordynator żąda przerwania własnego żądania generowania.
 Identyfikator pochodzi z bieżącego żądania, także gdy dostawca odesłał zdarzenie
 z obcym identyfikatorem. Wynikiem dla aplikacji pozostaje błąd protokołu.
+
+Udane działanie może zwrócić pusty tekst. Kolejna runda dostaje wówczas
+typowaną wiadomość TOOL z informacją o braku treści. Brak tekstu po wykonaniu
+działania nie kończy rozmowy błędem limitu kontekstu.

@@ -209,7 +209,7 @@ class AssistantTurnCoordinator(
 
     private fun AssistantToolDispatchResult.toUntrustedOutput(): String = when (this) {
         is AssistantToolDispatchResult.Executed -> when (val value = result) {
-            is AssistantToolResult.Success -> value.output
+            is AssistantToolResult.Success -> value.output.ifEmpty { "Narzędzie zakończyło działanie bez treści wyniku." }
             is AssistantToolResult.Failure -> "Narzędzie zakończyło się błędem: ${value.code.name}"
         }
         is AssistantToolDispatchResult.Rejected -> "Wywołanie narzędzia odrzucono: ${reason.name}"
