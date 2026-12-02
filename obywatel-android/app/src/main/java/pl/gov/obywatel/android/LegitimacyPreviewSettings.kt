@@ -1038,6 +1038,18 @@ internal fun rememberLegitimacyPreviewSettings(documentKey: String): MutableStat
 
 
 @Composable
+private fun CollapsibleGraphicSettings(title: String, content: @Composable () -> Unit) {
+    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { expanded.value = !expanded.value }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Text(if (expanded.value) "−" else "+")
+        }
+        if (expanded.value) content()
+    }
+}
+
+@Composable
 private fun OpticalMapEditor(
     title: String,
     selectedId: String,
@@ -1045,8 +1057,7 @@ private fun OpticalMapEditor(
     choices: List<Triple<String, String, Bitmap?>>,
     onChange: (String, Float) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text("$title — mapa wysokości / normalnych", fontWeight = FontWeight.Medium)
+    CollapsibleGraphicSettings("$title — mapa wysokości / normalnych") {
         GraphicAssetPreviewGrid(title = "Źródło SVG", selectedId = selectedId, choices = choices, onSelect = { onChange(it, strength) })
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Relief " + "%.2f".format(strength), modifier = Modifier.weight(1f))
@@ -1400,6 +1411,7 @@ internal fun LegitimacyPreviewSettingsPanel(
             OpticalMapEditor("Znaki wodne", settings.watermarkBumpMapAssetId, settings.watermarkBumpStrength, opticalChoices) { id, value -> update(settings.copy(watermarkBumpMapAssetId = id, watermarkBumpStrength = value, opticalMapsConfigured = true)) }
             OpticalMapEditor("Hologram", settings.hologramBumpMapAssetId, settings.hologramBumpStrength, opticalChoices) { id, value -> update(settings.copy(hologramBumpMapAssetId = id, hologramBumpStrength = value, opticalMapsConfigured = true)) }
             }
+            CollapsibleGraphicSettings("Elementy graficzne legitymacji") {
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
             Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
             val editableGraphics = defaultCredentialGraphicElements(settings)
@@ -1517,6 +1529,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                 val id = "graphic-${java.util.UUID.randomUUID()}"
                 update(settings.copy(graphicElements = editableGraphics + CredentialGraphicElement(id = id)))
             }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size + 1})") }
+            }
             Text("Widoczność pól ustawiasz bezpośrednio przy odpowiednim polu danych.", style = MaterialTheme.typography.bodySmall)
             }
             if (true) {
