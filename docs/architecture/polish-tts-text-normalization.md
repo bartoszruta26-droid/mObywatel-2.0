@@ -202,3 +202,7 @@ pozycje UTF-16.
 Jeśli dolna granica zakresu zakończonego łącznikiem lub myślnikiem zawiera
 jednostkę, oba końce zachowują zapis źródłowy, także przy powtórzeniu
 jednostki („2mg–4mg”, „1,5 ml/h — 3 ml/h”).
+
+Odmiana jednostki przy całkowitej wartości korzysta z ostatnich dwóch cyfr
+i osobnego sprawdzenia wartości jeden. Dzięki temu nawet liczba przekraczająca
+zakres Long nie wymaga konwersji całego ciągu na liczbę wielkiej precyzji.

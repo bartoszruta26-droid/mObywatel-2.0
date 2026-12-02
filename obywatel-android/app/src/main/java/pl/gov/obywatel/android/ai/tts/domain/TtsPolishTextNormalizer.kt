@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.tts.domain
 
-import java.math.BigInteger
 import java.util.Locale
 
 data class TtsTextSourceMapping(
@@ -1164,11 +1163,10 @@ object TtsPolishTextNormalizer {
 
     private fun inflectUnit(number: String, forms: UnitForms): String {
         if (number.contains(',') || number.contains('.')) return forms.genitiveSingular
-        val value = number.toBigIntegerOrNull() ?: return forms.genitivePlural
-        val lastTwo = value.mod(BigInteger.valueOf(100)).toInt()
-        val last = value.mod(BigInteger.TEN).toInt()
+        val last = number.last().digitToInt()
+        val lastTwo = if (number.length == 1) last else number[number.lastIndex - 1].digitToInt() * 10 + last
         return when {
-            value == BigInteger.ONE -> forms.singular
+            last == 1 && number.indexOfFirst { it != '0' } == number.lastIndex -> forms.singular
             lastTwo in 12..14 -> forms.genitivePlural
             last in 2..4 -> forms.plural
             else -> forms.genitivePlural

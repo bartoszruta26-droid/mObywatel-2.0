@@ -185,6 +185,16 @@ class TtsPolishTextNormalizerTest {
             result.sourceRangeForOutput(outputDigits + 3, result.text.length))
     }
 
+    @Test fun choosesMeasurementAgreementFromDigitsWithoutIntegerOverflow() {
+        val prefix = "9".repeat(80)
+        for ((digits, spoken) in listOf(
+            "0001" to "miligram", "0011" to "miligramów",
+            prefix + "12" to "miligramów", prefix + "22" to "miligramy"
+        )) {
+            assertEquals("$digits $spoken", TtsPolishTextNormalizer.normalize("$digits mg").text)
+        }
+    }
+
     @Test fun keepsDashedRangesWhenTheLowerBoundCarriesAUnit() {
         val source = "🧪 2mg–4mg, 1,5 ml/h — 3 ml/h, 5 mg - 10"
         val result = TtsPolishTextNormalizer.normalize(source)
