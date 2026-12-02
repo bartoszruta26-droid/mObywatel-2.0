@@ -1925,6 +1925,7 @@ internal fun UnifiedCredentialCard(
     var animationEnabled by remember(documentKey) { mutableStateOf(false) }
     var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
     var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
+    var worldLight by remember(documentKey) { mutableStateOf(floatArrayOf(0f, -0.5f, 0.8660254f)) }
     val rotationVectorSensor = remember(context) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
         // Preferowany jest pełny wektor orientacji (9 DOF); na urządzeniach bez
@@ -1943,6 +1944,12 @@ internal fun UnifiedCredentialCard(
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
+                    // R maps device coordinates to east/north/up. R transpose maps the fixed north light back.
+                    worldLight = floatArrayOf(
+                        rotationMatrix[3] * 0.5f + rotationMatrix[6] * 0.8660254f,
+                        -(rotationMatrix[4] * 0.5f + rotationMatrix[7] * 0.8660254f),
+                        rotationMatrix[5] * 0.5f + rotationMatrix[8] * 0.8660254f
+                    )
                     // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
                     val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
                     // Azymut (obrót tabletu w jego płaszczyźnie) współsteruje kierunkiem
@@ -2165,7 +2172,7 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled && settings.showBackground && background != null) {
                         // Relief jest liczony z jasności rzeczywistego obrazu tła.
                         CredentialBumpMapLayer(
-                            bitmap = bumpMapBitmap ?: background,
+                            worldLight = worldLight, bitmap = bumpMapBitmap ?: background,
                             strength = settings.bumpMapStrength,
                             pitch = sensorPitch,
                             roll = sensorRoll,
@@ -2198,7 +2205,7 @@ internal fun UnifiedCredentialCard(
                         )
                         if (watermarkOpticalBitmap != null && settings.watermarkBumpStrength > 0f) {
                             CredentialBumpMapLayer(
-                                bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
+                                worldLight = worldLight, bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
                                                 raylight = false,
                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                 columns = opticalGrid.first, rows = opticalGrid.second,
@@ -2230,7 +2237,7 @@ internal fun UnifiedCredentialCard(
                             AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
                             if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
                                 CredentialBumpMapLayer(
-                                    bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
+                                    worldLight = worldLight, bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
                                                 raylight = false,
                                     pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                     columns = opticalGrid.first, rows = opticalGrid.second,
@@ -2317,7 +2324,7 @@ internal fun UnifiedCredentialCard(
                                         )
                                         if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
-                                                bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
+                                                worldLight = worldLight, bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
                                                 raylight = false,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
@@ -2346,7 +2353,7 @@ internal fun UnifiedCredentialCard(
                                 )
                                 if (animationEnabled && crestOpticalBitmap != null && settings.crestBumpStrength > 0f) {
                                     CredentialBumpMapLayer(
-                                        bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
+                                        worldLight = worldLight, bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
                                                 raylight = false,
                                         pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                         columns = opticalGrid.first, rows = opticalGrid.second,
@@ -2377,7 +2384,7 @@ internal fun UnifiedCredentialCard(
                                         )
                                         if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
-                                                bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
+                                                worldLight = worldLight, bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
                                                 raylight = false,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
@@ -2923,7 +2930,7 @@ private const val CREDENTIAL_OPTICAL_AGSL = """
 uniform shader source;
 uniform float2 resolution;
 uniform float2 mapStep;
-uniform float2 lightDir;
+uniform float3 lightDir;
 uniform float2 tilt;
 uniform float time;
 uniform float strength;
@@ -2968,7 +2975,7 @@ half4 main(float2 p) {
     float gx = -h00 + h20 - 2.0 * h01 + 2.0 * h21 - h02 + h22;
     float gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
     float3 normal = normalize(float3(-gx * 1.8 * strength, -gy * 1.8 * strength, 1.0));
-    float3 light = normalize(float3(lightDir.x, lightDir.y, 0.82));
+    float3 light = normalize(lightDir);
     float3 view = normalize(float3(tilt.y * 0.65, -tilt.x * 0.65, 1.0));
     float3 halfway = normalize(light + view);
     float diffuse = max(dot(normal, light), 0.0);
@@ -3001,6 +3008,7 @@ half4 main(float2 p) {
 
 @Composable
 private fun CredentialBumpMapLayer(
+    worldLight: FloatArray,
     bitmap: android.graphics.Bitmap,
     strength: Float = 1f,
     pitch: Float,
@@ -3022,7 +3030,7 @@ private fun CredentialBumpMapLayer(
     }
     if (gpuShader != null) {
         CredentialGpuOpticalLayer(
-            bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll,
+            bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll, worldLight = worldLight,
             profile = profile, bitDepth = bitDepth, columns = columns, raylight = raylight, modifier = modifier
         )
         return
@@ -3126,10 +3134,9 @@ private fun CredentialBumpMapLayer(
         val cellWidth = size.width / columns
         val cellHeight = size.height / rows
         // Światło kierunkowe porusza się przeciwnie do pochylenia urządzenia.
-        val lightX = (0.42f - roll / 52f + kotlin.math.sin(phase * 6.28318f) * 0.12f)
-            .coerceIn(-0.8f, 0.8f)
-        val lightY = (0.62f + pitch / 52f).coerceIn(-0.8f, 0.8f)
-        val lightZ = 0.82f
+        val lightX = worldLight[0]
+        val lightY = worldLight[1]
+        val lightZ = worldLight[2]
         val lightLength = kotlin.math.sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ)
         val lx = lightX / lightLength
         val ly = lightY / lightLength
@@ -3216,6 +3223,7 @@ private fun CredentialBumpMapLayer(
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun CredentialGpuOpticalLayer(
+    worldLight: FloatArray,
     bitmap: android.graphics.Bitmap,
     shader: android.graphics.RuntimeShader,
     strength: Float,
@@ -3291,9 +3299,7 @@ private fun CredentialGpuOpticalLayer(
         shader.setInputShader("source", bitmapShader)
         shader.setFloatUniform("resolution", width, height)
         shader.setFloatUniform("mapStep", width / bitmap.width.coerceAtLeast(1), height / bitmap.height.coerceAtLeast(1))
-        val lightX = (0.42f - roll / 52f + kotlin.math.sin(phase * 6.28318f) * 0.12f).coerceIn(-0.8f, 0.8f)
-        val lightY = (0.62f + pitch / 52f).coerceIn(-0.8f, 0.8f)
-        shader.setFloatUniform("lightDir", lightX, lightY)
+        shader.setFloatUniform("lightDir", worldLight[0], worldLight[1], worldLight[2])
         shader.setFloatUniform("tilt", pitch / 24f, roll / 24f)
         shader.setFloatUniform("time", phase)
         shader.setFloatUniform("strength", strength.coerceIn(0f, 2.5f))
