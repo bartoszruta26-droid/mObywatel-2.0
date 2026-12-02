@@ -3097,7 +3097,7 @@ private fun CredentialEdgeRimLayer(
     }
 }
 
-private const val CREDENTIAL_OPTICAL_AGSL = """
+internal const val CREDENTIAL_OPTICAL_AGSL = """
 uniform shader source;
 uniform float2 resolution;
 uniform float2 mapStep;
