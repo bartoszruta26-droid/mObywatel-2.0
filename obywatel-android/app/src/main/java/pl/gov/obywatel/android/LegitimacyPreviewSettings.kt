@@ -2337,30 +2337,28 @@ internal fun UnifiedCredentialCard(
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                 }
                         ) {
-                            // Static assets and animated frames share the same fitted optical bounds.
-                            val hologramAspect = hologramSourceBitmap?.let {
-                                it.width.toFloat() / it.height.coerceAtLeast(1)
-                            } ?: 1f
-                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                val fittedWidth = minOf(maxWidth, maxHeight * hologramAspect)
-                                val fittedHeight = minOf(maxHeight, maxWidth / hologramAspect)
-                                Box(Modifier.size(fittedWidth, fittedHeight)) {
-                                    if (hologramSourceBitmap != null) {
-                                        Image(hologramSourceBitmap.asImageBitmap(),
+                            val animatedFrame = rememberHologramFrame(settings.hologramAssetId, animationEnabled)
+                            val visibleHologram = animatedFrame ?: hologramSourceBitmap
+                            if (visibleHologram != null) {
+                                val hologramAspect = visibleHologram.width.toFloat() / visibleHologram.height.coerceAtLeast(1)
+                                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    val fittedWidth = minOf(maxWidth, maxHeight * hologramAspect)
+                                    val fittedHeight = minOf(maxHeight, maxWidth / hologramAspect)
+                                    Box(Modifier.size(fittedWidth, fittedHeight)) {
+                                        Image(visibleHologram.asImageBitmap(),
                                             contentDescription = "Hologram",
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.FillBounds)
-                                    }
-                                    AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
-                                    if (animationEnabled && hologramSourceBitmap != null && settings.hologramBumpStrength > 0f) {
-                                        CredentialBumpMapLayer(
-                                            worldLight = worldLight, bitmap = hologramSourceBitmap,
-                                            strength = settings.hologramBumpStrength,
-                                            raylight = false, bitDepth = 8,
-                                            pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
-                                            columns = opticalGrid.first, rows = opticalGrid.second,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
+                                        if (animationEnabled && settings.hologramBumpStrength > 0f) {
+                                            CredentialBumpMapLayer(
+                                                worldLight = worldLight, bitmap = visibleHologram,
+                                                strength = settings.hologramBumpStrength,
+                                                raylight = false, bitDepth = 8,
+                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                columns = opticalGrid.first, rows = opticalGrid.second,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -3689,7 +3687,7 @@ private fun CredentialCastShadowLayer(
 }
 
 @Composable
-private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
+private fun rememberHologramFrame(assetId: String, enabled: Boolean): android.graphics.Bitmap? {
     val context = LocalContext.current
     val movie = remember(context, assetId) {
         runCatching {
@@ -3697,26 +3695,29 @@ private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
             Movie.decodeStream(java.io.ByteArrayInputStream(bytes))
         }.getOrNull()
     }
-    if (movie == null) return
-    var frameNanos by remember(movie) { mutableLongStateOf(0L) }
-    LaunchedEffect(movie) {
-        while (true) withFrameNanos { frameNanos = it }
+    var frame by remember(movie, enabled) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(movie, enabled) {
+        if (movie == null || !enabled) return@LaunchedEffect
+        val scale = minOf(1f, 256f / maxOf(movie.width(), movie.height(), 1))
+        val width = (movie.width() * scale).toInt().coerceAtLeast(1)
+        val height = (movie.height() * scale).toInt().coerceAtLeast(1)
+        var lastBucket = -1L
+        while (true) {
+            withFrameNanos { nanos ->
+                val bucket = nanos / 66_666_667L
+                if (bucket != lastBucket) {
+                    lastBucket = bucket
+                    movie.setTime(((nanos / 1_000_000L) % movie.duration().coerceAtLeast(1)).toInt())
+                    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(bitmap)
+                    canvas.scale(scale, scale)
+                    movie.draw(canvas, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    frame = bitmap
+                }
+            }
+        }
     }
-    ComposeCanvas(modifier) {
-        val duration = movie.duration().coerceAtLeast(1)
-        movie.setTime(((frameNanos / 1_000_000L) % duration).toInt())
-        val sourceWidth = movie.width().coerceAtLeast(1).toFloat()
-        val sourceHeight = movie.height().coerceAtLeast(1).toFloat()
-        val scale = minOf(size.width / sourceWidth, size.height / sourceHeight)
-        val left = (size.width - sourceWidth * scale) / 2f
-        val top = (size.height - sourceHeight * scale) / 2f
-        val canvas = drawContext.canvas.nativeCanvas
-        val saveCount = canvas.save()
-        canvas.translate(left, top)
-        canvas.scale(scale, scale)
-        movie.draw(canvas, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        canvas.restoreToCount(saveCount)
-    }
+    return frame
 }
 
 internal fun formatIsoDateInput(input: String): String {
