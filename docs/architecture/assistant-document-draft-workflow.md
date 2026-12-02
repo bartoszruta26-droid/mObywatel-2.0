@@ -112,3 +112,5 @@ Dodano `DocumentDraftAssistantWorkflow`, który:
 - anuluje generację przy przekroczeniu limitu i propaguje anulowanie żądania.
 
 Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu trafia wyłącznie zwalidowany projekt ze statusem `DRAFT`, wymagający ręcznej weryfikacji.
+
+Parser odrzuca zbyt długi tekst przed alokacją bufora UTF-8 i sprawdza limit bajtów również dla znaków wielobajtowych. Przy błędnym JSON zwraca ogólną przyczynę użytkową. Wyjątek parsera JSON może zawierać treść proponowanych pól, dlatego pozostaje wewnątrz granicy parsowania.

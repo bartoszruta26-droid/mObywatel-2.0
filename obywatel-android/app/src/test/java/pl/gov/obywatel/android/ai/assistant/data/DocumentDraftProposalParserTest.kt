@@ -3,6 +3,8 @@
 package pl.gov.obywatel.android.ai.assistant.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,5 +113,29 @@ class DocumentDraftProposalParserTest {
                 "draft-10", template, emptySet()
             )
         }
+    }
+
+    @Test
+    fun malformedProposalsDoNotExposeTheirContentThroughDiagnosticExceptions() {
+        val marker = "FIKCYJNA-TRESC-POLA"
+        for (invalid in listOf(
+            """{"templateId":"medical-certificate","fields":"$marker"}""",
+            """{"templateId":"medical-certificate","fields":["$marker", """
+        )) {
+            val error = assertThrows(DocumentDraftProposalException::class.java) {
+                DocumentDraftProposalParser.parse(invalid, "draft-test", template, emptySet())
+            }
+            assertNull(error.cause)
+            assertFalse(error.toString().contains(marker))
+        }
+    }
+
+    @Test
+    fun rejectsMultibyteInputWithinCharacterLimitButOverByteLimit() {
+        val multibyte = "ą".repeat(DocumentDraftProposalParser.MAX_PROPOSAL_BYTES / 2 + 1)
+        val error = assertThrows(DocumentDraftProposalException::class.java) {
+            DocumentDraftProposalParser.parse(multibyte, "draft-test", template, emptySet())
+        }
+        assertEquals("Odpowiedź asystenta przekracza limit rozmiaru.", error.message)
     }
 }
