@@ -87,7 +87,10 @@ class SqliteLifecycleCheckpointTest {
         }
         assertEquals(encode(initial), read())
         open().use { db ->
-            assertFalse(replace(db, initial.copy(transitionSha256 = "f".repeat(64)), next))
+            val divergent = initial.copy(transitionSha256 = "f".repeat(64))
+            val divergentNext = divergent.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))
+            assertFalse(replace(db, divergent, divergentNext))
+            assertEquals(encode(initial), read())
             assertTrue(replace(db, initial, next))
         }
         assertEquals(encode(next), read())
