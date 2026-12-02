@@ -2216,7 +2216,7 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
                         // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
+                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
                             centerX = 0.82f, centerY = 0.78f,
                             widthFraction = 0.25f, heightFraction = 0.13f
                         )
@@ -2249,17 +2249,17 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled) {
                         // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
+                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
                             centerX = 0.25f, centerY = 0.43f,
                             widthFraction = 0.24f, heightFraction = 0.34f
                         )
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
+                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
                             centerX = 0.50f, centerY = 0.37f,
                             widthFraction = 0.26f, heightFraction = 0.30f
                         )
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
+                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
                             centerX = 0.88f, centerY = 0.20f,
                             widthFraction = 0.12f, heightFraction = 0.14f
                         )
@@ -2979,6 +2979,17 @@ half4 main(float2 p) {
     float3 view = normalize(float3(tilt.y * 0.65, -tilt.x * 0.65, 1.0));
     float3 halfway = normalize(light + view);
     float diffuse = max(dot(normal, light), 0.0);
+    float occlusion = 0.0;
+    float baseHeight = heightAt(p);
+    if (light.z > 0.05) {
+        for (int i = 1; i <= 4; ++i) {
+            float step = float(i);
+            float2 q = p + light.xy * mapStep * step;
+            float rayHeight = baseHeight + light.z * step / max(strength * 4.0, 0.1);
+            occlusion = max(occlusion, smoothstep(0.0, 0.12, heightAt(q) - rayHeight));
+        }
+    }
+    diffuse *= 1.0 - occlusion;
 
     half4 center = source.eval(p);
     float centerAlpha = float(center.a);
@@ -3002,7 +3013,8 @@ half4 main(float2 p) {
     float3 tint = profile > 2.5 ? mix(neutral, spectral, 0.35 + interference * 0.45) : neutral;
     float finalAlpha = alpha * centerAlpha * (profile > 2.5 ? (0.78 + interference * 0.22) : 1.0);
     // AGSL zwraca kolor z premultiplikowanym kanałem alfa, zgodnie z kompozycją Android Canvas.
-    return half4(half3(tint * finalAlpha), half(finalAlpha));
+    float shadowAlpha = occlusion * centerAlpha * 0.22;
+    return half4(half3(tint * finalAlpha * (1.0 - shadowAlpha)), half(finalAlpha * (1.0 - shadowAlpha) + shadowAlpha));
 }
 """;
 
@@ -3411,6 +3423,7 @@ private fun CredentialSpecularLayer(
 
 @Composable
 private fun CredentialCastShadowLayer(
+    worldLight: FloatArray,
     pitch: Float,
     roll: Float,
     depth: Float,
@@ -3427,12 +3440,13 @@ private fun CredentialCastShadowLayer(
             translationY = -pitch * depth * 0.26f * density
         }
     ) {
-        val tiltX = roll / 24f
-        val tiltY = pitch / 24f
+        val lightHeight = worldLight[2].coerceAtLeast(0.15f)
+        val tiltX = (-worldLight[0] / lightHeight).coerceIn(-4f, 4f)
+        val tiltY = (-worldLight[1] / lightHeight).coerceIn(-4f, 4f)
         val shadowWidth = size.width * widthFraction
         val shadowHeight = size.height * heightFraction
-        val castX = size.width * (0.018f + tiltX * 0.018f) * depth
-        val castY = size.height * (0.022f + tiltY * 0.020f) * depth
+        val castX = size.width * tiltX * 0.025f * depth
+        val castY = size.height * tiltY * 0.025f * depth
         val center = androidx.compose.ui.geometry.Offset(
             size.width * centerX + castX,
             size.height * centerY + castY
