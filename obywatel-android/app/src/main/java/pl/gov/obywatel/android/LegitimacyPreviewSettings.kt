@@ -464,18 +464,20 @@ internal data class CredentialGraphicElement(
     val captionPosition: String = "Po prawej",
     val visible: Boolean = true,
     val tintColor: String = "",
-    val captionAlignment: String = "Środek"
+    val captionAlignment: String = "Środek",
+    val depthZ: Float = 0.5f,
+    val reliefGain: Float = 1f
 )
 
 internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSettings): List<CredentialGraphicElement> =
     if (settings.graphicElementsConfigured || settings.graphicElements.isNotEmpty()) settings.graphicElements
     else listOf(
         CredentialGraphicElement("graphic-1", settings.flagAssetId, x = 0f, y = 0f,
-            scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag),
+            scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag, depthZ = 0.35f),
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
             caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
             x = 0f, y = 96f, scale = 2f, rotation = settings.crestRotation,
-            captionScale = 1.5f, captionPosition = "Po prawej", visible = settings.showCrest)
+            captionScale = 1.5f, captionPosition = "Po prawej", visible = settings.showCrest, depthZ = 0.75f)
     )
 
 private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElement>): String =
@@ -483,7 +485,7 @@ private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElem
         put(JSONObject().put("id", e.id).put("assetId", e.assetId).put("caption", e.caption)
             .put("x", e.x).put("y", e.y).put("scale", e.scale).put("rotation", e.rotation)
             .put("captionScale", e.captionScale).put("captionPosition", e.captionPosition).put("visible", e.visible)
-            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment))
+            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment).put("depthZ", e.depthZ).put("reliefGain", e.reliefGain))
     } }.toString()
 
 private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphicElement> = runCatching {
@@ -497,7 +499,9 @@ private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphi
             e.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
             e.optDouble("captionScale", 1.0).toFloat().coerceIn(0.5f, 4f),
             e.optString("captionPosition", "Po prawej"), e.optBoolean("visible", true),
-            e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"))
+            e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"),
+            e.optDouble("depthZ", 0.5).toFloat().coerceIn(0f, 1f),
+            e.optDouble("reliefGain", 1.0).toFloat().coerceIn(0f, 2f))
     }
 }.getOrDefault(emptyList())
 internal data class LegitimacyPreviewSettings(
@@ -1460,6 +1464,10 @@ internal fun LegitimacyPreviewSettingsPanel(
                         Slider(element.y, { y -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(y = y) else it })) }, valueRange = -180f..240f)
                         Text("Obrót: ${element.rotation.toInt()}°")
                         Slider(element.rotation, { rotation -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(rotation = rotation) else it })) }, valueRange = -180f..180f)
+                        Text("Wysokość Z: ${(element.depthZ * 100).toInt()}%")
+                        Slider(element.depthZ, { depth -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(depthZ = depth) else it })) }, valueRange = 0f..1f)
+                        Text("Intensywność reliefu: ${(element.reliefGain * 100).toInt()}%")
+                        Slider(element.reliefGain, { gain -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(reliefGain = gain) else it })) }, valueRange = 0f..2f)
                         if (element.caption.isNotBlank()) {
                             Text("Rozmiar podpisu: ${"%.2f".format(element.captionScale)}")
                             Slider(element.captionScale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionScale = scale) else it })) }, valueRange = 0.5f..4f)
@@ -1790,7 +1798,13 @@ internal fun LegitimacyHeraldry(
                     element.assetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) } ?: fallback
                 }
                 Row(
-                    modifier = Modifier.offset(x = (element.x * geometryFactor).dp, y = (element.y * geometryFactor).dp).graphicsLayer { rotationZ = element.rotation },
+                    modifier = Modifier.offset(x = (element.x * geometryFactor).dp, y = (element.y * geometryFactor).dp).graphicsLayer {
+                        rotationZ = element.rotation
+                        if (opticalLight != null) {
+                            translationX = opticalRoll * element.depthZ * density * 0.35f
+                            translationY = -opticalPitch * element.depthZ * density * 0.35f
+                        }
+                    },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -1816,7 +1830,7 @@ internal fun LegitimacyHeraldry(
                                         ?: if (element.id == "graphic-2") imageFilter else null)
                                 if (opticalLight != null && settings.crestBumpStrength > 0f) {
                                     CredentialBumpMapLayer(worldLight = opticalLight, bitmap = bitmap,
-                                        strength = settings.crestBumpStrength, pitch = opticalPitch, roll = opticalRoll,
+                                        strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
                                         profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
                                         modifier = Modifier.fillMaxSize())
                                 }
@@ -1838,7 +1852,7 @@ internal fun LegitimacyHeraldry(
                                         ?: if (element.id == "graphic-2") imageFilter else null)
                                 if (opticalLight != null && settings.crestBumpStrength > 0f) {
                                     CredentialBumpMapLayer(worldLight = opticalLight, bitmap = bitmap,
-                                        strength = settings.crestBumpStrength, pitch = opticalPitch, roll = opticalRoll,
+                                        strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
                                         profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
                                         modifier = Modifier.fillMaxSize())
                                 }
