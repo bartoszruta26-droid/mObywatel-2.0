@@ -77,3 +77,5 @@ osobny dla danej sesji walidator czasu i kolejności. Porcja poza limitem
 Zdarzenie dostawcy musi wskazywać sesję, która rozpoczęła dyktowanie.
 Przy obcym identyfikatorze adapter zamyka strumień błędem bieżącej sesji.
 Odbiorca nie otrzymuje tekstu pochodzącego z innej sesji.
+
+Przed odczytem audio bramka sprawdza, czy dostawca deklaruje żądany tag językowy. Porównanie pomija wielkość liter i wymaga zgodności całego tagu. Sesję ogranicza krótszy z dwóch limitów czasu, użytkownika i silnika. Ten sam limit obowiązuje dla porcji PCM oraz czasów transkrypcji. Tekst częściowy trafia do odbiorcy tylko wtedy, gdy żądanie go dopuszcza i silnik deklaruje jego obsługę.

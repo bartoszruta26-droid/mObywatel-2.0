@@ -5,6 +5,7 @@ package pl.gov.obywatel.android.ai.speech.asr
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
@@ -219,13 +220,22 @@ interface AsrEngine {
 /** Checks execution location on collection before exposing the session audio to the provider. */
 class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by provider {
     override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent> = flow {
+        val capabilities = provider.capabilities
         if (request.executionMode == AsrExecutionMode.LOCAL_ONLY &&
-            provider.capabilities.executionLocation != AsrExecutionLocation.LOCAL
+            capabilities.executionLocation != AsrExecutionLocation.LOCAL
         ) {
             emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.NETWORK_DISALLOWED, retryable = false)))
             return@flow
         }
-        val validator = AsrAudioStreamValidator(request.maxDurationMs)
+        if (capabilities.supportedLanguages.none { it.equals(request.languageTag, ignoreCase = true) }) {
+            emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.UNSUPPORTED_LANGUAGE, retryable = false)))
+            return@flow
+        }
+        val effective = request.copy(
+            maxDurationMs = minOf(request.maxDurationMs, capabilities.maxDurationMs),
+            emitPartialResults = request.emitPartialResults && capabilities.supportsPartialResults
+        )
+        val validator = AsrAudioStreamValidator(effective.maxDurationMs)
         val checkedAudio = audio.onEach { chunk ->
             try {
                 validator.accept(chunk)
@@ -233,15 +243,15 @@ class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by p
                 throw InvalidSessionAudio()
             }
         }
-        emitAll(provider.transcribe(request, checkedAudio).onEach { event ->
+        emitAll(provider.transcribe(effective, checkedAudio).onEach { event ->
             if (event.sessionId != request.sessionId) throw InvalidSessionEvent()
             val endTimeMs = when (event) {
                 is AsrEvent.PartialResult -> event.endTimeMs
                 is AsrEvent.FinalResult -> event.endTimeMs
                 else -> null
             }
-            if (endTimeMs != null && endTimeMs > request.maxDurationMs) throw InvalidSessionEvent()
-        }.catch { error ->
+            if (endTimeMs != null && endTimeMs > effective.maxDurationMs) throw InvalidSessionEvent()
+        }.filterNot { it is AsrEvent.PartialResult && !effective.emitPartialResults }.catch { error ->
             val code = when (error) {
                 is InvalidSessionAudio -> AsrFailureCode.INVALID_AUDIO
                 is InvalidSessionEvent -> AsrFailureCode.RUNTIME_FAILURE

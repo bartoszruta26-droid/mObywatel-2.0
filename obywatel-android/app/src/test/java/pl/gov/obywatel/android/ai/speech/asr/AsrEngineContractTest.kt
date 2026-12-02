@@ -301,4 +301,43 @@ class AsrEngineContractTest {
         assertEquals(AsrExecutionLocation.LOCAL, capabilities.executionLocation)
         assertTrue(capabilities.supportedLanguages.contains("pl-PL"))
     }
+
+    @Test fun negotiatesLanguageDurationAndInterimTextBeforeUsingAudio() = runBlocking {
+        var invocations = 0
+        var recordings = 0
+        val audio = flow {
+            recordings++
+            emit(AsrAudioChunk(byteArrayOf(0, 0), 0))
+        }
+        val provider = object : AsrEngine {
+            override val engineId = "fixture"
+            override val capabilities = AsrEngineCapabilities(AsrExecutionLocation.LOCAL, setOf("pl-PL"), false, false, 1_000)
+            override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>) = flow {
+                invocations++
+                assertEquals(1_000L, request.maxDurationMs)
+                assertEquals(false, request.emitPartialResults)
+                audio.single()
+                emit(AsrEvent.PartialResult(request.sessionId, "robocze", 0, 10, null))
+                emit(AsrEvent.FinalResult(request.sessionId, "gotowe", emptyList(), 0, 100, null))
+                emit(AsrEvent.Completed(request.sessionId, AsrCompletionReason.END_OF_INPUT))
+            }
+            override suspend fun cancel(sessionId: String) = Unit
+            override suspend fun release() = Unit
+        }
+        val engine = AsrExecutionPolicyEngine(provider)
+        val unsupported = AsrRequest("fixture", languageTag = "de-DE")
+        val failure = engine.transcribe(unsupported, audio).single() as AsrEvent.Failed
+        assertEquals(AsrFailureCode.UNSUPPORTED_LANGUAGE, failure.failure.code)
+        assertEquals(0, invocations)
+        assertEquals(0, recordings)
+
+        val accepted = unsupported.copy(languageTag = "pl-pl")
+        val events = engine.transcribe(accepted, audio).toList()
+        assertEquals(listOf(
+            AsrEvent.FinalResult("fixture", "gotowe", emptyList(), 0, 100, null),
+            AsrEvent.Completed("fixture", AsrCompletionReason.END_OF_INPUT)
+        ), events)
+        assertEquals(1, invocations)
+        assertEquals(1, recordings)
+    }
 }
