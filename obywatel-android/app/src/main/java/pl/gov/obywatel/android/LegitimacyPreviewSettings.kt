@@ -1874,9 +1874,14 @@ internal fun LegitimacyHeraldry(
                                     color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                             }
                             if (bitmap != null) {
-                            Box(Modifier.size((46f * element.scale * geometryFactor).dp)) {
+                            val graphicSize = (46f * element.scale * geometryFactor).dp
+                            val aspect = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+                            Box(Modifier.size(
+                                width = graphicSize * aspect.coerceAtMost(1f),
+                                height = graphicSize / aspect.coerceAtLeast(1f)
+                            )) {
                                 Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
-                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
                                     colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
                                         ?: if (element.id == "graphic-2") imageFilter else null)
                                 if (localLight != null && settings.crestBumpStrength * element.reliefGain > 0f) {
@@ -1897,9 +1902,14 @@ internal fun LegitimacyHeraldry(
                         }
                     } else {
                         if (bitmap != null) {
-                            Box(Modifier.size((46f * element.scale * geometryFactor).dp)) {
+                            val graphicSize = (46f * element.scale * geometryFactor).dp
+                            val aspect = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+                            Box(Modifier.size(
+                                width = graphicSize * aspect.coerceAtMost(1f),
+                                height = graphicSize / aspect.coerceAtLeast(1f)
+                            )) {
                                 Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
-                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
                                     colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
                                         ?: if (element.id == "graphic-2") imageFilter else null)
                                 if (localLight != null && settings.crestBumpStrength * element.reliefGain > 0f) {
