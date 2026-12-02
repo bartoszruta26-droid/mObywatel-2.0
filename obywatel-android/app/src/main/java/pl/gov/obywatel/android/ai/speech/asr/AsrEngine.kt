@@ -233,11 +233,18 @@ class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by p
                 throw InvalidSessionAudio()
             }
         }
-        emitAll(provider.transcribe(request, checkedAudio).catch { error ->
-            if (error !is InvalidSessionAudio) throw error
-            emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.INVALID_AUDIO, retryable = false)))
+        emitAll(provider.transcribe(request, checkedAudio).onEach { event ->
+            if (event.sessionId != request.sessionId) throw InvalidSessionEvent()
+        }.catch { error ->
+            val code = when (error) {
+                is InvalidSessionAudio -> AsrFailureCode.INVALID_AUDIO
+                is InvalidSessionEvent -> AsrFailureCode.RUNTIME_FAILURE
+                else -> throw error
+            }
+            emit(AsrEvent.Failed(request.sessionId, AsrFailure(code, retryable = false)))
         })
     }
 
+    private class InvalidSessionEvent : RuntimeException()
     private class InvalidSessionAudio : RuntimeException()
 }

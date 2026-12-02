@@ -73,3 +73,7 @@ osobnym etapem.
 Podczas dyktowania przez warstwę polityki każda porcja PCM przechodzi przez
 osobny dla danej sesji walidator czasu i kolejności. Porcja poza limitem
 żądania kończy odczyt błędem `INVALID_AUDIO` przed przekazaniem jej silnikowi.
+
+Zdarzenie dostawcy musi wskazywać sesję, która rozpoczęła dyktowanie.
+Przy obcym identyfikatorze adapter zamyka strumień błędem bieżącej sesji.
+Odbiorca nie otrzymuje tekstu pochodzącego z innej sesji.

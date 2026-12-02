@@ -38,6 +38,21 @@ class AsrEngineContractTest {
         assertEquals(listOf(0L, 0L), accepted)
     }
 
+    @Test fun dictationRejectsForeignSessionTextBeforeDeliveringIt() = runBlocking {
+        val provider = object : AsrEngine {
+            override val engineId = "fixture"
+            override val capabilities = AsrEngineCapabilities(AsrExecutionLocation.LOCAL, setOf("pl-PL"), true, false, 60_000)
+            override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent> =
+                flowOf(AsrEvent.PartialResult("other", "Fikcyjna treść", 0, 100, null),
+                    AsrEvent.Completed(request.sessionId, AsrCompletionReason.END_OF_INPUT))
+            override suspend fun cancel(sessionId: String) = Unit
+            override suspend fun release() = Unit
+        }
+        val request = AsrRequest("current")
+        val result = AsrExecutionPolicyEngine(provider).transcribe(request, flowOf()).single()
+        assertEquals(AsrEvent.Failed("current", AsrFailure(AsrFailureCode.RUNTIME_FAILURE, false)), result)
+    }
+
     @Test fun remoteRecognitionRequiresExplicitModeBeforeAccessToAudio() = runBlocking {
         var invocations = 0
         var recordings = 0
