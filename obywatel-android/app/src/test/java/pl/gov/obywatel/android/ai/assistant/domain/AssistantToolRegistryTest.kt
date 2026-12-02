@@ -534,4 +534,28 @@ class AssistantToolRegistryTest {
             }
         }
     }
+
+    @Test
+    fun authorizationRechecksTheValidatedDocumentEvenIfTheAdapterReusesItsSet() = runBlocking {
+        val targets = mutableSetOf("fictional-record")
+        val tool = FakeTool(descriptor(risk = AssistantToolRisk.READ_SENSITIVE), targets)
+        val currentSelection = targets.toMutableSet()
+        val gateway = ToolConfirmationGateway {
+            targets.clear()
+            currentSelection.clear()
+            true
+        }
+        val live = AssistantToolExecutionAuthorization { _, _, referenced, action ->
+            assertEquals(setOf("fictional-record"), referenced)
+            if (currentSelection.containsAll(referenced)) {
+                AssistantToolExecutionAuthorizationResult.Executed(action())
+            } else {
+                AssistantToolExecutionAuthorizationResult.Rejected
+            }
+        }
+        val registry = AssistantToolRegistry(listOf(tool), gateway, live)
+        val result = registry.dispatch(proposal("document.read"), policy(selected = targets.toSet()))
+        assertEquals(AssistantToolDispatchResult.Rejected(AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED), result)
+        assertEquals(0, tool.executionCount)
+    }
 }

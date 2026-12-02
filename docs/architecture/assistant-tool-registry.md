@@ -108,3 +108,5 @@ z obcym identyfikatorem. Wynikiem dla aplikacji pozostaje błąd protokołu.
 Udane działanie może zwrócić pusty tekst. Kolejna runda dostaje wówczas
 typowaną wiadomość TOOL z informacją o braku treści. Brak tekstu po wykonaniu
 działania nie kończy rozmowy błędem limitu kontekstu.
+
+Przed pokazaniem potwierdzenia rejestr kopiuje zbiór identyfikatorów dokumentów wyodrębniony z argumentów. Po potwierdzeniu dostawca uprawnień sprawdza aktualny dostęp do tych samych dokumentów. Ponowne użycie kolekcji przez adapter nie może usunąć dokumentu z tej kontroli.

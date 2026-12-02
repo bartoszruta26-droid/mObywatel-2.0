@@ -262,10 +262,12 @@ class AssistantToolRegistry(
         if (validation !is AssistantToolArgumentValidation.Valid) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.INVALID_ARGUMENTS)
         }
-        if (descriptor.requiresSelectedDocument && validation.referencedDocumentIds.isEmpty()) {
+        // Keep the scope validated before the potentially suspending consent prompt.
+        val referencedDocumentIds = validation.referencedDocumentIds.toSet()
+        if (descriptor.requiresSelectedDocument && referencedDocumentIds.isEmpty()) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.SELECTED_DOCUMENT_REQUIRED)
         }
-        if (!policy.selectedDocumentIds.containsAll(validation.referencedDocumentIds)) {
+        if (!policy.selectedDocumentIds.containsAll(referencedDocumentIds)) {
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.DOCUMENT_OUTSIDE_SELECTED_SCOPE
             )
@@ -312,7 +314,7 @@ class AssistantToolRegistry(
             executionAuthorization.executeIfAuthorized(
                 policy = policy,
                 descriptor = descriptor,
-                referencedDocumentIds = validation.referencedDocumentIds
+                referencedDocumentIds = referencedDocumentIds
             ) {
                 try {
                     tool.execute(proposal.argumentsJson)
