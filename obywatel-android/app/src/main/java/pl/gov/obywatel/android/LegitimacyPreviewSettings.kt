@@ -3202,6 +3202,7 @@ half4 main(float2 p) {
             float step = float(i);
             float2 q = p + light.xy * mapStep * step;
             float rayHeight = baseHeight + light.z * step / max(strength * 4.0, 0.1);
+            if (rayHeight >= 1.0) break;
             occlusion = max(occlusion, smoothstep(0.0, 0.12, rawHeightAt(q) - rayHeight));
             if (occlusion >= 0.999) break;
         }
@@ -3432,6 +3433,7 @@ private fun CredentialBumpMapLayer(
             "holographic" -> 1.55f
             else -> 1f
         }
+        val rayHeightScale = lz / (strength * 4f).coerceAtLeast(0.1f)
         for (y in 0 until rows) {
             for (x in 0 until columns) {
                 val sample = y * columns + x
@@ -3448,7 +3450,8 @@ private fun CredentialBumpMapLayer(
                     for (step in 1..4) {
                         val sx = (x + lx * step).roundToInt().coerceIn(0, columns - 1)
                         val sy = (y + ly * step).roundToInt().coerceIn(0, rows - 1)
-                        val rayHeight = baseHeight + lz * step / (strength * 4f).coerceAtLeast(0.1f)
+                        val rayHeight = baseHeight + rayHeightScale * step
+                        if (rayHeight >= 1f) break
                         val excess = ((opticalMaps.heights[sy * columns + sx] - rayHeight) / 0.12f).coerceIn(0f, 1f)
                         occlusion = maxOf(occlusion, excess * excess * (3f - 2f * excess))
                         if (occlusion >= 0.999f) break
