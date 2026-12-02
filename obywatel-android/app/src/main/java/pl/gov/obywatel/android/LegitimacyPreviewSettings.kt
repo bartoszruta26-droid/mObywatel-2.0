@@ -1880,6 +1880,17 @@ internal fun LegitimacyHeraldry(
                                 width = graphicSize * aspect.coerceAtMost(1f),
                                 height = graphicSize / aspect.coerceAtLeast(1f)
                             )) {
+                                // Cień o rzeczywistym konturze bitmapy powstaje wewnątrz
+                                // płaszczyzny konkretnej flagi, herbu lub własnej grafiki.
+                                if (localLight != null && element.depthZ > 0.1f) {
+                                    CredentialCastShadowLayer(
+                                        worldLight = localLight, pitch = opticalPitch, roll = opticalRoll,
+                                        depth = element.depthZ, receiverDepth = 0.1f,
+                                        centerX = 0.5f, centerY = 0.5f,
+                                        widthFraction = 1f, heightFraction = 1f,
+                                        silhouette = bitmap
+                                    )
+                                }
                                 Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
                                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
                                     colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
@@ -1908,6 +1919,17 @@ internal fun LegitimacyHeraldry(
                                 width = graphicSize * aspect.coerceAtMost(1f),
                                 height = graphicSize / aspect.coerceAtLeast(1f)
                             )) {
+                                // Cień o rzeczywistym konturze bitmapy powstaje wewnątrz
+                                // płaszczyzny konkretnej flagi, herbu lub własnej grafiki.
+                                if (localLight != null && element.depthZ > 0.1f) {
+                                    CredentialCastShadowLayer(
+                                        worldLight = localLight, pitch = opticalPitch, roll = opticalRoll,
+                                        depth = element.depthZ, receiverDepth = 0.1f,
+                                        centerX = 0.5f, centerY = 0.5f,
+                                        widthFraction = 1f, heightFraction = 1f,
+                                        silhouette = bitmap
+                                    )
+                                }
                                 Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
                                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
                                     colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
@@ -2371,11 +2393,6 @@ internal fun UnifiedCredentialCard(
                             centerY = (verticalPadding + visualPhotoHeight / 2f) / bodyHeight,
                             widthFraction = photoWidth / cardWidth,
                             heightFraction = visualPhotoHeight / bodyHeight, silhouette = photo
-                        )
-                        CredentialCastShadowLayer(
-                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
-                            centerX = 0.50f, centerY = 0.37f,
-                            widthFraction = 0.26f, heightFraction = 0.30f, silhouette = crestSourceBitmap
                         )
                         if (settings.showLogo && logo != null) CredentialCastShadowLayer(
                             worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
