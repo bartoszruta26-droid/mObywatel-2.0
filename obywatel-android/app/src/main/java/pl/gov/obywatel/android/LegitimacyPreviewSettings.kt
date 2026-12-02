@@ -2337,15 +2337,32 @@ internal fun UnifiedCredentialCard(
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                 }
                         ) {
-                            AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
-                            if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
-                                CredentialBumpMapLayer(
-                                    worldLight = worldLight, bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
-                                                raylight = false,
-                                    pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
-                                    columns = opticalGrid.first, rows = opticalGrid.second,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                            // Static assets and animated frames share the same fitted optical bounds.
+                            val hologramAspect = hologramSourceBitmap?.let {
+                                it.width.toFloat() / it.height.coerceAtLeast(1)
+                            } ?: 1f
+                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                val fittedWidth = minOf(maxWidth, maxHeight * hologramAspect)
+                                val fittedHeight = minOf(maxHeight, maxWidth / hologramAspect)
+                                Box(Modifier.size(fittedWidth, fittedHeight)) {
+                                    if (hologramSourceBitmap != null) {
+                                        Image(hologramSourceBitmap.asImageBitmap(),
+                                            contentDescription = "Hologram",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.FillBounds)
+                                    }
+                                    AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
+                                    if (animationEnabled && hologramSourceBitmap != null && settings.hologramBumpStrength > 0f) {
+                                        CredentialBumpMapLayer(
+                                            worldLight = worldLight, bitmap = hologramSourceBitmap,
+                                            strength = settings.hologramBumpStrength,
+                                            raylight = false, bitDepth = 8,
+                                            pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                            columns = opticalGrid.first, rows = opticalGrid.second,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
