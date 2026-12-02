@@ -3467,7 +3467,7 @@ private fun DashboardDocumentGrid(
                     val previewTargetIndex = previewOrder.indexOf(id).takeIf { it >= 0 } ?: currentIndex
                     val previewProgress by animateFloatAsState(
                         targetValue = if (previewOrder.isNotEmpty() && !isDragged && previewTargetIndex != currentIndex) 1f else 0f,
-                        animationSpec = tween(durationMillis = 520),
+                        animationSpec = tween(durationMillis = if (motionEnabled) 520 else 0),
                         label = "document-tile-live-reorder"
                     )
                     val previewColumnDelta = (previewTargetIndex % columns - currentIndex % columns).toFloat()
@@ -3476,12 +3476,12 @@ private fun DashboardDocumentGrid(
                     val pressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
                         targetValue = if (dropTargetId == id) 1.075f else if (motionEnabled && pressed) 0.975f else if (isDragged) 1.035f else 1f,
-                        animationSpec = tween(durationMillis = 115),
+                        animationSpec = tween(durationMillis = if (motionEnabled) 115 else 0),
                         label = "document-tile-press-scale"
                     )
                     val elevation by animateDpAsState(
                         targetValue = if (isDragged) 10.dp else if (motionEnabled && !pressed) 3.dp else 1.dp,
-                        animationSpec = tween(durationMillis = 140),
+                        animationSpec = tween(durationMillis = if (motionEnabled) 140 else 0),
                         label = "document-tile-elevation"
                     )
                     Card(
@@ -3607,7 +3607,7 @@ private fun DashboardDocumentGrid(
                                 stackMembers.forEachIndexed { index, (memberId, memberTitle, _) ->
                                     val last = index == stackMembers.lastIndex
                                     val selected = selectedMemberId == memberId
-                                    val reveal by animateDpAsState(if (selected) 12.dp else 0.dp, tween(220), label = "stack-card-reveal")
+                                    val reveal by animateDpAsState(if (selected) 12.dp else 0.dp, tween(if (motionEnabled) 220 else 0), label = "stack-card-reveal")
                                     val extractGesture = if (selected) Modifier.pointerInput(memberId, id, columns, visibleDocuments.map { it.first }) {
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = {
