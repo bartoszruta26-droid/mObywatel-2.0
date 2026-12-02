@@ -3762,7 +3762,7 @@ private fun CredentialCastShadowLayer(
             canvas.drawBitmap(silhouette, null, shadowBounds, paint)
             return@ComposeCanvas
         }
-        val blurRadius = maxOf(shadowWidth, shadowHeight) * (0.42f + 0.30f * separation)
+        val blurRadius = (maxOf(shadowWidth, shadowHeight) * (0.42f + 0.30f * separation)).coerceAtLeast(0.5f)
         // Szeroki, miękki półcień oraz węższy cień kontaktowy dają wrażenie
         // uniesienia warstwy nad podłożem bez twardych, sztucznych krawędzi.
         drawOval(
