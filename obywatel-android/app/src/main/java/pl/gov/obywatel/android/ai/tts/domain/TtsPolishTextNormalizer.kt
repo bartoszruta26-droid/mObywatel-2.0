@@ -141,7 +141,7 @@ object TtsPolishTextNormalizer {
     )
     // Polish dotted dates are expanded only after an explicit date label.
     private val numericLabeledDatePattern = Regex(
-        """(?iu)(?<![\p{L}\p{N}])([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})(?![\p{L}\p{N}])"""
+        """(?iu)(?<![\p{L}\p{N}])([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})(?![\p{L}\p{M}\p{N}_/]|[.,:+−-][0-9])"""
     )
     private val dateMonthGenitiveByNumber = listOf(
         "", "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
@@ -181,7 +181,7 @@ object TtsPolishTextNormalizer {
     )
     // Expand only canonical 24-hour times after an explicit Polish hour label.
     private val numericLabeledTimePattern = Regex(
-        """(?iu)(?<![\p{L}\p{N}])((?:[01]?[0-9]|2[0-3])):([0-5][0-9])(?![\p{L}\p{N}:])"""
+        """(?iu)(?<![\p{L}\p{N}])((?:[01]?[0-9]|2[0-3])):([0-5][0-9])(?![\p{L}\p{M}\p{N}_:/]|[.,+−-][0-9])"""
     )
     private val labelledTimeNominativePrefixContextPattern = Regex(
         """(?iu)\b(?:godzina|godz\.?)\s*[:.]?\s*$"""

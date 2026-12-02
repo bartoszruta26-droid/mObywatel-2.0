@@ -946,4 +946,21 @@ class TtsPolishTextNormalizerTest {
         val sourceStart = source.indexOf("122")
         assertEquals(sourceStart until sourceStart + 3, result.sourceRangeForOutput(outputStart, outputStart + spoken.length))
     }
+
+    @Test fun labelledDateAndTimeMustEndAtACompleteToken() {
+        val identifiers = listOf(
+            "data: 05.03.2026_archiwum", "data: 05.03.2026.2", "data: 05.03.2026/03",
+            "godzina 08:05_A", "godzina 08:05.123", "godzina 08:05+01:00"
+        )
+        for (source in identifiers) {
+            assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        }
+        val source = "😀 data: 05.03.2026. Godzina 08:05."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val time = "ósma zero pięć"
+        assertEquals("😀 data: piątego marca 2026. Godzina $time.", result.text)
+        val outputStart = result.text.indexOf(time)
+        val originalStart = source.indexOf("08:05")
+        assertEquals(originalStart until originalStart + 5, result.sourceRangeForOutput(outputStart, outputStart + time.length))
+    }
 }
