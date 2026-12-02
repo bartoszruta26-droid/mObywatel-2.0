@@ -281,6 +281,7 @@ class DocumentDraftAssistantWorkflowTest {
             DocumentDraftGenerationFailure.UNEXPECTED_TOOL_PROPOSAL,
             (result as DocumentDraftGenerationResult.Failure).reason
         )
+        assertEquals(1, provider.cancelCount)
     }
 
     @Test
@@ -354,5 +355,6 @@ class DocumentDraftAssistantWorkflowTest {
             DocumentDraftGenerationFailure.PROVIDER_PROTOCOL_ERROR,
             (result as DocumentDraftGenerationResult.Failure).reason
         )
+        assertEquals(1, provider.cancelCount)
     }
 }

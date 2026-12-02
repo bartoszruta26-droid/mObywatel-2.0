@@ -203,18 +203,18 @@ class DocumentDraftAssistantWorkflow(
             )
             return DocumentDraftGenerationResult.Success(draft)
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) {
-                runCatching { provider.cancel(requestId) }
-            }
+            cancelGeneration(requestId)
             throw cancelled
         } catch (_: DocumentDraftOutputTooLargeException) {
-            runCatching { provider.cancel(requestId) }
+            cancelGeneration(requestId)
             return DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.OUTPUT_TOO_LARGE)
         } catch (_: DocumentDraftUnexpectedToolException) {
+            cancelGeneration(requestId)
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.UNEXPECTED_TOOL_PROPOSAL
             )
         } catch (_: DocumentDraftWorkflowProtocolException) {
+            cancelGeneration(requestId)
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.PROVIDER_PROTOCOL_ERROR
             )
@@ -230,6 +230,12 @@ class DocumentDraftAssistantWorkflow(
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.PROVIDER_FAILURE
             )
+        }
+    }
+
+    private suspend fun cancelGeneration(requestId: String) {
+        withContext(NonCancellable) {
+            runCatching { provider.cancel(requestId) }
         }
     }
 

@@ -137,3 +137,7 @@ Limit bajtów UTF-8 odpowiedzi obejmuje też znaki spoza BMP, których połówki
 UTF-16 przychodzą w osobnych porcjach. Przekroczenie budżetu przerywa
 generowanie przed analizą JSON. Duża porcja ASCII jest odrzucana już na
 podstawie długości, bez tworzenia dodatkowej tablicy bajtów tej porcji.
+
+Gdy lokalny silnik proponuje wywołanie narzędzia podczas wypełniania
+formularza albo miesza identyfikatory żądań, adapter przerywa własną generację
+przed analizą propozycji pól. Testy kontrolują również liczbę wywołań anulowania.
