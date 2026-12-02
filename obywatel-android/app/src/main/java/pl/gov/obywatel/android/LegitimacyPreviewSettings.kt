@@ -3435,6 +3435,9 @@ private fun CredentialBumpMapLayer(
         for (y in 0 until rows) {
             for (x in 0 until columns) {
                 val sample = y * columns + x
+                val gloss = opticalMaps.gloss[sample]
+                // A zero-coverage cell cannot contribute either shadow or reflection.
+                if (gloss <= 0f) continue
                 val index = sample * 3
                 val nx = opticalMaps.normals[index]
                 val ny = opticalMaps.normals[index + 1]
@@ -3454,14 +3457,14 @@ private fun CredentialBumpMapLayer(
                 val diffuse = (nx * lx + ny * ly + nz * lz).coerceAtLeast(0f) * (1f - occlusion)
                 if (occlusion > 0.008f) {
                     drawRect(
-                        color = Color.Black.copy(alpha = occlusion * opticalMaps.gloss[sample] * 0.22f),
+                        color = Color.Black.copy(alpha = occlusion * gloss * 0.22f),
                         topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
                         size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
                     )
                 }
                 // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
                 val normalHalf = ((nx * hx + ny * hy + nz * hz) / halfLength).coerceIn(0f, 1f)
-                val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * opticalMaps.gloss[sample] else 0f
+                val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * gloss else 0f
                 // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
                 val viewDot = ((nx * vx + ny * vy + nz) / viewLength).coerceIn(0f, 1f)
                 val grazing = 1f - viewDot
@@ -3471,7 +3474,7 @@ private fun CredentialBumpMapLayer(
                     val diffractionPhase = (nx * 2.4f + ny * 1.7f) / nz + phase * 6.28318f + x * 0.11f + y * 0.07f
                     (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
                 } else 0f
-                val alpha = ((diffuse * 0.025f + specular * 0.22f + fresnel * 0.17f) * profileGain * opticalMaps.gloss[sample])
+                val alpha = ((diffuse * 0.025f + specular * 0.22f + fresnel * 0.17f) * profileGain * gloss)
                     .coerceIn(0f, 0.28f)
                 if (alpha > 0.008f) {
                     val spectral = if (holographic) {
