@@ -57,7 +57,7 @@ Reprezentacja tekstowa częściowego wyniku, końcowego wyniku i segmentu słowa
 
 Konstruktor porcji PCM sprawdza czas, rozmiar i kompletność próbek przed skopiowaniem bufora. Górna granica 32 000 bajtów obejmuje pełną sekundę dźwięku mono PCM S16LE przy 16 kHz.
 
-Zakresy słów oraz wyników częściowych i końcowych mieszczą się w maksymalnym czasie sesji (120 sekund). Adapter konkretnej sesji musi dodatkowo uwzględnić jej krótszy limit oraz czas rzeczywiście przekazanego nagrania.
+Zakresy słów oraz wyników częściowych i końcowych mieszczą się w maksymalnym czasie sesji (120 sekund). `AsrExecutionPolicyEngine` sprawdza również krótszy limit konkretnego żądania. Dopuszcza wynik kończący się dokładnie na granicy. Jeśli czas wyniku częściowego lub końcowego ją przekroczy, odbiorca otrzymuje błąd `RUNTIME_FAILURE`. Za zgodność czasów z rzeczywiście przekazanym nagraniem odpowiada dostawca.
 
 Wyniki częściowe i końcowe wymagają przynajmniej jednego znaku innego
 niż biały. Przy braku rozpoznanej mowy adapter może zakończyć sesję zdarzeniem

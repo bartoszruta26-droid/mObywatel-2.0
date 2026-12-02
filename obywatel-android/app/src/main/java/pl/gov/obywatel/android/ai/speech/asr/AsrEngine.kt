@@ -235,6 +235,12 @@ class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by p
         }
         emitAll(provider.transcribe(request, checkedAudio).onEach { event ->
             if (event.sessionId != request.sessionId) throw InvalidSessionEvent()
+            val endTimeMs = when (event) {
+                is AsrEvent.PartialResult -> event.endTimeMs
+                is AsrEvent.FinalResult -> event.endTimeMs
+                else -> null
+            }
+            if (endTimeMs != null && endTimeMs > request.maxDurationMs) throw InvalidSessionEvent()
         }.catch { error ->
             val code = when (error) {
                 is InvalidSessionAudio -> AsrFailureCode.INVALID_AUDIO

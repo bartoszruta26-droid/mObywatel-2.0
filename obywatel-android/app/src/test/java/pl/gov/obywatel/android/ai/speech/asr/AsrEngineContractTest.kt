@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -51,6 +52,29 @@ class AsrEngineContractTest {
         val request = AsrRequest("current")
         val result = AsrExecutionPolicyEngine(provider).transcribe(request, flowOf()).single()
         assertEquals(AsrEvent.Failed("current", AsrFailure(AsrFailureCode.RUNTIME_FAILURE, false)), result)
+    }
+
+    @Test fun resultTimesRespectTheRequestedSessionLimit() = runBlocking {
+        val request = AsrRequest("short", maxDurationMs = 1_000)
+        val valid = AsrEvent.PartialResult(request.sessionId, "próba", 0, 1_000, null)
+        val lateResults = listOf(
+            valid.copy(endTimeMs = 1_001),
+            AsrEvent.FinalResult(request.sessionId, "próba", emptyList(), 999, 1_001, null)
+        )
+        for (late in lateResults) {
+            val provider = object : AsrEngine {
+                override val engineId = "fixture"
+                override val capabilities = AsrEngineCapabilities(AsrExecutionLocation.LOCAL, setOf("pl-PL"), true, false, 60_000)
+                override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>) =
+                    flowOf(valid, late, AsrEvent.Completed(request.sessionId, AsrCompletionReason.END_OF_INPUT))
+                override suspend fun cancel(sessionId: String) = Unit
+                override suspend fun release() = Unit
+            }
+            assertEquals(
+                listOf(valid, AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.RUNTIME_FAILURE, false))),
+                AsrExecutionPolicyEngine(provider).transcribe(request, flowOf()).toList()
+            )
+        }
     }
 
     @Test fun remoteRecognitionRequiresExplicitModeBeforeAccessToAudio() = runBlocking {
