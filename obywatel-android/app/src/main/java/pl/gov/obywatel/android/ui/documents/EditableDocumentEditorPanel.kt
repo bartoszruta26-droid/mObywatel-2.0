@@ -3,6 +3,8 @@
 
 package pl.gov.obywatel.android.ui.documents
 
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,6 +63,10 @@ internal fun EditableDocumentEditorPanel(
             "Popraw tekst i komórki tabel, ustaw kolejność elementów oraz zastąp grafikę. Zmiany dotyczą kopii roboczej; oryginalny PDF pozostaje bez zmian.",
             style = MaterialTheme.typography.bodySmall
         )
+        DocumentEditorSection("OCR") {
+            Text("Dokument źródłowy: ${current.pages.size} stron. Rozpoznawanie i import odbywają się na ekranie źródłowym.", style = MaterialTheme.typography.bodySmall)
+        }
+        DocumentEditorSection("Wprowadzanie danych") {
         current.pages.forEach { page ->
             Text("Strona ${page.number}", style = MaterialTheme.typography.titleMedium)
             page.blocks.sortedBy { it.readingOrder }.forEachIndexed { index, block ->
@@ -144,6 +150,20 @@ internal fun EditableDocumentEditorPanel(
                 }
             }
         }
+        }
+        DocumentEditorSection("Podgląd") {
+            current.pages.forEach { page ->
+                Text("Strona ${page.number}", style = MaterialTheme.typography.titleMedium)
+                page.blocks.sortedBy { it.readingOrder }.forEach { block ->
+                    when (block) {
+                        is TextDocumentBlock -> Text(block.text)
+                        is TableDocumentBlock -> block.rows.forEach { row -> Text(row.joinToString(" | ") { it.text }) }
+                        is ImageDocumentBlock -> Text("Obraz: ${block.asset.fileName}")
+                    }
+                }
+            }
+        }
+        DocumentEditorSection("Eksport") {
         Text("Eksport DOCX", style = MaterialTheme.typography.titleMedium)
         Button(
             onClick = { onExport(current, DocxExportMode.FAITHFUL_LAYOUT) },
@@ -153,6 +173,19 @@ internal fun EditableDocumentEditorPanel(
             onClick = { onExport(current, DocxExportMode.FREE_EDITING) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Eksportuj — swobodna edycja") }
+        }
+    }
+}
+
+@Composable
+private fun DocumentEditorSection(title: String, content: @Composable () -> Unit) {
+    var expanded by rememberSaveable(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 12.dp)) {
+            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(if (expanded) "−" else "+")
+        }
+        if (expanded) content()
     }
 }
 
