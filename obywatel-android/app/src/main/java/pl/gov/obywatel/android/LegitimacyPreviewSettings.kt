@@ -2408,17 +2408,30 @@ internal fun UnifiedCredentialCard(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (photo != null) {
+                                        // Wspólny kadr dla obrazu i proceduralnej mapy wysokości.
+                                        val frameRatio = ((photoWidth.value - 6f).coerceAtLeast(1f) /
+                                            (photoHeight.value - 6f).coerceAtLeast(1f))
+                                        val croppedPhoto = remember(photo, frameRatio) {
+                                            val sourceRatio = photo.width.toFloat() / photo.height
+                                            val cropWidth = if (sourceRatio > frameRatio)
+                                                (photo.height * frameRatio).toInt().coerceIn(1, photo.width) else photo.width
+                                            val cropHeight = if (sourceRatio < frameRatio)
+                                                (photo.width / frameRatio).toInt().coerceIn(1, photo.height) else photo.height
+                                            android.graphics.Bitmap.createBitmap(photo,
+                                                (photo.width - cropWidth) / 2, (photo.height - cropHeight) / 2,
+                                                cropWidth, cropHeight)
+                                        }
                                         Image(
-                                            photo.asImageBitmap(),
+                                            croppedPhoto.asImageBitmap(),
                                             contentDescription = "Fotografia posiadacza",
                                             modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                                             colorFilter = imageFilter
                                         )
-                                        if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
+                                        if (animationEnabled && settings.photoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
-                                                worldLight = worldLight, bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
-                                                raylight = false,
+                                                worldLight = worldLight, bitmap = croppedPhoto, strength = settings.photoBumpStrength,
+                                                raylight = false, bitDepth = 8,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
