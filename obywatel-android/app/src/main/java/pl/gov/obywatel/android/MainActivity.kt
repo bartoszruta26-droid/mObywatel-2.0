@@ -3711,7 +3711,7 @@ private fun DashboardDocumentGrid(
                                         modifier = Modifier.weight(1f).padding(end = 8.dp))
                                     Image(
                                         painter = painterResource(documentTileIconResource(context, id, iconRes)),
-                                        contentDescription = "Ikona wektorowa: " + title,
+                                        contentDescription = null,
                                         modifier = Modifier.size(22.dp),
                                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
                                     )
@@ -3735,7 +3735,7 @@ private fun DashboardDocumentGrid(
                                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(0.78f).padding(10.dp))
                                 Image(
                                     painter = painterResource(documentTileIconResource(context, id, iconRes)),
-                                    contentDescription = "Ikona wektorowa: " + title,
+                                    contentDescription = null,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
                                         .size(if (tileStyle == "small") 20.dp else 24.dp),
                                     colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
