@@ -3311,7 +3311,6 @@ private fun CredentialBumpMapLayer(
             sourcePixels[y.coerceIn(0, sourceHeight - 1) * sourceWidth +
                 x.coerceIn(0, sourceWidth - 1)]
         val heights = FloatArray(columns * rows)
-        val normals = FloatArray(columns * rows * 2)
         val gloss = FloatArray(columns * rows)
         val dx = (sourceWidth.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
         val dy = (sourceHeight.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
@@ -3358,22 +3357,7 @@ private fun CredentialBumpMapLayer(
         }
         // Wygładzenie Gaussa usuwa schodki pikseli i stabilizuje cienie na krawędziach.
         val smoothedHeights = CredentialReliefMap.gaussianSmooth(heights, columns, rows)
-        fun heightAt(x: Int, y: Int): Float =
-            smoothedHeights[y.coerceIn(0, rows - 1) * columns + x.coerceIn(0, columns - 1)]
-        // Drugi przebieg Sobela pracuje już na niezależnej, pełnej siatce mapy wysokości.
-        for (y in 0 until rows) {
-            for (x in 0 until columns) {
-                val gx = -heightAt(x - 1, y - 1) + heightAt(x + 1, y - 1) -
-                    2f * heightAt(x - 1, y) + 2f * heightAt(x + 1, y) -
-                    heightAt(x - 1, y + 1) + heightAt(x + 1, y + 1)
-                val gy = -heightAt(x - 1, y - 1) - 2f * heightAt(x, y - 1) -
-                    heightAt(x + 1, y - 1) + heightAt(x - 1, y + 1) +
-                    2f * heightAt(x, y + 1) + heightAt(x + 1, y + 1)
-                val normalIndex = (y * columns + x) * 2
-                normals[normalIndex] = (-gx * 1.8f * strength).coerceIn(-1.4f, 1.4f)
-                normals[normalIndex + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
-            }
-        }
+        val normals = CredentialReliefMap.unitNormals(smoothedHeights, columns, rows, strength)
         CredentialOpticalMaps(heights = smoothedHeights, normals = normals, gloss = gloss)
     }
     // Matowy, zrównoważony i błyszczący relief reaguje na czujniki, lecz
@@ -3451,11 +3435,10 @@ private fun CredentialBumpMapLayer(
         for (y in 0 until rows) {
             for (x in 0 until columns) {
                 val sample = y * columns + x
-                val index = sample * 2
+                val index = sample * 3
                 val nx = opticalMaps.normals[index]
                 val ny = opticalMaps.normals[index + 1]
-                val nz = 1f
-                val normalLength = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+                val nz = opticalMaps.normals[index + 2]
                 var occlusion = 0f
                 if (lz > 0.05f && strength > 0f) {
                     val baseHeight = opticalMaps.heights[sample]
@@ -3468,7 +3451,7 @@ private fun CredentialBumpMapLayer(
                         if (occlusion >= 0.999f) break
                     }
                 }
-                val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f) * (1f - occlusion)
+                val diffuse = (nx * lx + ny * ly + nz * lz).coerceAtLeast(0f) * (1f - occlusion)
                 if (occlusion > 0.008f) {
                     drawRect(
                         color = Color.Black.copy(alpha = occlusion * opticalMaps.gloss[sample] * 0.22f),
@@ -3477,15 +3460,15 @@ private fun CredentialBumpMapLayer(
                     )
                 }
                 // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
-                val normalHalf = ((nx * hx + ny * hy + nz * hz) / (normalLength * halfLength)).coerceIn(0f, 1f)
+                val normalHalf = ((nx * hx + ny * hy + nz * hz) / halfLength).coerceIn(0f, 1f)
                 val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * opticalMaps.gloss[sample] else 0f
                 // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
-                val viewDot = ((nx * vx + ny * vy + nz) / (normalLength * viewLength)).coerceIn(0f, 1f)
+                val viewDot = ((nx * vx + ny * vy + nz) / viewLength).coerceIn(0f, 1f)
                 val grazing = 1f - viewDot
                 val grazingSquared = grazing * grazing
                 val fresnel = grazingSquared * grazingSquared * grazing
                 val interference = if (holographic) {
-                    val diffractionPhase = nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f
+                    val diffractionPhase = (nx * 2.4f + ny * 1.7f) / nz + phase * 6.28318f + x * 0.11f + y * 0.07f
                     (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
                 } else 0f
                 val alpha = ((diffuse * 0.025f + specular * 0.22f + fresnel * 0.17f) * profileGain * opticalMaps.gloss[sample])
