@@ -324,6 +324,7 @@ object TtsPolishTextNormalizer {
     // Exact dative-plural surface forms. Collective numerals and uncertain forms
     // (notably values ending in 1 outside 11–19) remain numeric.
     private val dativePluralCountNouns = setOf(
+        "wynikom", "pomiarom", "narządom", "stawom", "mięśniom",
         "wnioskodawcom", "pełnomocnikom", "świadkom", "wnioskodawczyniom", "pełnomocniczkom",
         "osobom", "kobietom", "godzinom", "minutom", "sekundom",
         "tabletkom", "kapsułkom", "dawkom", "kroplom", "łyżkom", "szklankom",
@@ -363,6 +364,7 @@ object TtsPolishTextNormalizer {
     // Exact instrumental-plural forms for neuter and masculine-personal nouns.
     // No suffix-based guessing is used.
     private val instrumentalPluralCountNouns = feminineInstrumentalPluralCountNouns + setOf(
+        "wynikami", "pomiarami", "narządami", "stawami", "mięśniami",
         "wnioskodawcami", "pełnomocnikami", "świadkami",
         "badaniami", "miejscami", "oknami", "zaleceniami", "ćwiczeniami",
         "zdarzeniami", "rozpoznaniami", "świadczeniami", "pytaniami", "zadaniami",

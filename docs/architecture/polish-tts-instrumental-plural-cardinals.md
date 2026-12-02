@@ -76,3 +76,5 @@ Dodano testy dla:
 - Instytut Języka Polskiego PAN, **„Fleksja”**: https://gramsem.ijppan.pl/hasla/fleksja/ — odmiana liczebników dziesiątkowych i setek oraz zasady odmiany liczebników wielowyrazowych.
 
 Implementacja jest celowo węższa niż pełna fleksja opisana w źródłach: stosuje wyłącznie zamknięty słownik i wartości do 999. Wymagana pozostaje recenzja językowa oraz odsłuch na docelowych silnikach TTS.
+
+Słownik obejmuje również wyniki, pomiary, narządy, stawy i mięśnie w tym przypadku. Przykład odczytu: „porównano z dwoma pomiarami”. Zakres odmiany liczb pozostaje ograniczony do obsługiwanych wartości.

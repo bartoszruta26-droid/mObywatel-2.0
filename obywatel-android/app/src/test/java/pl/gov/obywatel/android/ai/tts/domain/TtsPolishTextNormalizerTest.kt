@@ -7,6 +7,18 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class TtsPolishTextNormalizerTest {
+    @Test fun inflectsDativeAndInstrumentalForClinicalMeasurementsAndStructures() {
+        val source = "😀 Przyjrzano się 22 wynikom i 3 stawom. Porównano z 2 pomiarami i 21 wynikami."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(
+            "😀 Przyjrzano się dwudziestu dwóm wynikom i trzem stawom. Porównano z dwoma pomiarami i 21 wynikami.",
+            result.text
+        )
+        val start = result.text.indexOf("dwudziestu")
+        val digits = source.indexOf("22")
+        assertEquals(digits until digits + 2, result.sourceRangeForOutput(start, start + "dwudziestu dwóm".length))
+    }
+
     @Test fun mapsAbbreviatedLabelSeparatelyFromTimeIncludingAdjacentAndSpacedInput() {
         for (gap in listOf("", " ", "   ")) {
             val source = "😀 O godz.${gap}08:05"
