@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.speech.asr
 
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.single
@@ -13,6 +15,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AsrEngineContractTest {
+    @Test fun dictationValidatesSyntheticAudioBeforeTheLocalProviderReceivesIt() = runBlocking {
+        val accepted = mutableListOf<Long>()
+        val provider = object : AsrEngine {
+            override val engineId = "fixture"
+            override val capabilities = AsrEngineCapabilities(AsrExecutionLocation.LOCAL, setOf("pl-PL"), true, false, 60_000)
+            override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent> = flow {
+                audio.collect { accepted += it.timestampMs }
+                emit(AsrEvent.Completed(request.sessionId, AsrCompletionReason.END_OF_INPUT))
+            }
+            override suspend fun cancel(sessionId: String) = Unit
+            override suspend fun release() = Unit
+        }
+        val guarded = AsrExecutionPolicyEngine(provider)
+        val request = AsrRequest("synthetic", maxDurationMs = 1_000)
+        val first = AsrAudioChunk(ByteArray(32), 0)
+        val outside = AsrAudioChunk(ByteArray(32), 1_000)
+        val error = guarded.transcribe(request, flowOf(first, outside)).single() as AsrEvent.Failed
+        assertEquals(AsrFailureCode.INVALID_AUDIO, error.failure.code)
+        assertEquals(listOf(0L), accepted)
+        assertTrue(guarded.transcribe(request, flowOf(first)).single() is AsrEvent.Completed)
+        assertEquals(listOf(0L, 0L), accepted)
+    }
+
     @Test fun remoteRecognitionRequiresExplicitModeBeforeAccessToAudio() = runBlocking {
         var invocations = 0
         var recordings = 0

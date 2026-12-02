@@ -3,6 +3,8 @@
 package pl.gov.obywatel.android.ai.speech.asr
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
@@ -223,6 +225,19 @@ class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by p
             emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.NETWORK_DISALLOWED, retryable = false)))
             return@flow
         }
-        emitAll(provider.transcribe(request, audio))
+        val validator = AsrAudioStreamValidator(request.maxDurationMs)
+        val checkedAudio = audio.onEach { chunk ->
+            try {
+                validator.accept(chunk)
+            } catch (_: IllegalArgumentException) {
+                throw InvalidSessionAudio()
+            }
+        }
+        emitAll(provider.transcribe(request, checkedAudio).catch { error ->
+            if (error !is InvalidSessionAudio) throw error
+            emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.INVALID_AUDIO, retryable = false)))
+        })
     }
+
+    private class InvalidSessionAudio : RuntimeException()
 }

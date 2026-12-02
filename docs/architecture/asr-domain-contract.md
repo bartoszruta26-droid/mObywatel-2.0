@@ -69,3 +69,7 @@ Dla zdalnego silnika i żądania lokalnego zwraca `NETWORK_DISALLOWED` przed
 wywołaniem dostawcy i odczytem PCM. Regresja używa fikcyjnego silnika
 i syntetycznych próbek. Integracja z ekranem zgody i mikrofonem pozostaje
 osobnym etapem.
+
+Podczas dyktowania przez warstwę polityki każda porcja PCM przechodzi przez
+osobny dla danej sesji walidator czasu i kolejności. Porcja poza limitem
+żądania kończy odczyt błędem `INVALID_AUDIO` przed przekazaniem jej silnikowi.
