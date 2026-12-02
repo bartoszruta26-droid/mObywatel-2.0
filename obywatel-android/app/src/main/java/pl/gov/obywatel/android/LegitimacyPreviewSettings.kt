@@ -3350,7 +3350,7 @@ private fun CredentialBumpMapLayer(
     val animateOptics = raylight || profile == "holographic"
     var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
-        .coerceIn(30f, 120f)
+        .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
     LaunchedEffect(bitmap, columns, rows, displayRate, animateOptics) {
         if (!animateOptics) return@LaunchedEffect
         var lastUpdateNanos = 0L
@@ -3531,7 +3531,7 @@ private fun CredentialGpuOpticalLayer(
     val animateOptics = raylight || profile == "holographic"
     var phase by remember(shader) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
-        .coerceIn(30f, 120f)
+        .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
     LaunchedEffect(shader, columns, displayRate, animateOptics) {
         if (!animateOptics) return@LaunchedEffect
         var lastUpdate = 0L
@@ -3618,7 +3618,7 @@ private fun CredentialSpecularLayer(
 ) {
     var sweep by remember { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
-        .coerceIn(30f, 120f)
+        .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
     LaunchedEffect(displayRate) {
         var lastUpdateNanos = 0L
         var previousFrameNanos = 0L
