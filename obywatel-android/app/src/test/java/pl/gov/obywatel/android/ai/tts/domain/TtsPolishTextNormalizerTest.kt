@@ -174,6 +174,17 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.length, mapped.last + 1)
     }
 
+    @Test fun separatesAttachedExpandedUnitsAndMapsNumbersIndependently() {
+        val source = "🧪 2mg, 1,5ml/h"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("🧪 2 miligramy, 1,5 mililitra na godzinę", result.text)
+        val digits = source.indexOf("1,5")
+        val outputDigits = result.text.indexOf("1,5")
+        assertEquals(digits until digits + 3, result.sourceRangeForOutput(outputDigits, outputDigits + 3))
+        assertEquals(source.indexOf("ml/h") until source.length,
+            result.sourceRangeForOutput(outputDigits + 3, result.text.length))
+    }
+
     @Test fun preservesBothEndpointsOfRangesWithAttachedUnits() {
         val source = "🧪 od 2mg do 4mg, między 1,5mg/kg a 3mg/kg"
         val result = TtsPolishTextNormalizer.normalize(source)

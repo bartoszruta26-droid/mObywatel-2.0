@@ -193,3 +193,8 @@ Po rozwinięciu skrótu „O godz.” zakres etykiety jest odrębny od zakresu g
 W zakresach „od … do …” i „między … a …” liczba może bezpośrednio
 poprzedzać jednostkę. Normalizator zachowuje oba końce takiego zakresu,
 np. „od 2mg do 4mg” oraz „między 1,5mg/kg a 3mg/kg”.
+
+Poza zakresami rozwinięta nazwa jednostki jest oddzielona od liczby także
+przy zwartej pisowni źródła („2mg” → „2 miligramy”). Wstawiony odstęp
+i rozwinięcie wskazują źródłowy symbol jednostki, a cyfry zachowują własne
+pozycje UTF-16.

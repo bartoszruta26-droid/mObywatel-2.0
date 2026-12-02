@@ -739,7 +739,10 @@ object TtsPolishTextNormalizer {
                     replacement.start, replacement.unchangedPrefixEnd, preservesOffsets = true
                 )
             }
-            appendMapped(replacement.spoken, replacement.tokenStart, replacement.end)
+            val needsUnitSpace = replacement.unchangedPrefixEnd > replacement.start &&
+                source[replacement.unchangedPrefixEnd - 1].isDigit()
+            val spoken = if (needsUnitSpace) " " + replacement.spoken else replacement.spoken
+            appendMapped(spoken, replacement.tokenStart, replacement.end)
             sourceCursor = replacement.end
         }
         if (sourceCursor < source.length) {
