@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -338,18 +341,23 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         Text("Certyfikaty", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Pracownia certyfikatów, baza wzorów, podpisów graficznych i pieczęci.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
-                .forEachIndexed { index, item ->
-                    SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
-                        SegmentedButtonDefaults.itemShape(index, 7),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        icon = {}) {
-                        Text(item.second, maxLines = 1, softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelSmall)
+        val certificateTabs = listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val minimumTabWidth = 112.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val rowWidth = maxOf(maxWidth, minimumTabWidth * certificateTabs.size)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                SingleChoiceSegmentedButtonRow(Modifier.width(rowWidth)) {
+                    certificateTabs.forEachIndexed { index, item ->
+                        SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
+                            SegmentedButtonDefaults.itemShape(index, certificateTabs.size),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                .testTag("certificate-tab-${item.first}"),
+                            icon = {}) {
+                            Text(item.second, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
+            }
         }
         when (section) {
             "generator" -> {
