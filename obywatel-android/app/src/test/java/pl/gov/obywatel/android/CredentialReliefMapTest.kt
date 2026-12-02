@@ -43,4 +43,40 @@ class CredentialReliefMapTest {
             }
         }
     }
+
+    @Test
+    fun unitNormalsPreserveFlatSurfacesAndZeroStrength() {
+        for (gain in listOf(0f, 1f, 2.5f)) {
+            val normals = CredentialReliefMap.unitNormals(FloatArray(12) { 0.4f }, 4, 3, gain)
+            assertEquals(36, normals.size)
+            for (i in 0 until 12) {
+                assertEquals(0f, normals[i * 3], 0.000001f)
+                assertEquals(0f, normals[i * 3 + 1], 0.000001f)
+                assertEquals(1f, normals[i * 3 + 2], 0.000001f)
+            }
+        }
+        val varying = FloatArray(12) { it / 11f }
+        assertTrue(CredentialReliefMap.unitNormals(varying, 4, 3, 0f)
+            .contentEquals(FloatArray(36) { if (it % 3 == 2) 1f else 0f }))
+    }
+
+    @Test
+    fun unitNormalsPreserveSobelDirectionAndUnitLength() {
+        val heights = FloatArray(15) { (it % 5) / 4f }
+        val normals = CredentialReliefMap.unitNormals(heights, 5, 3, 1f)
+        for (i in 0 until 15) {
+            val nx = normals[i * 3]
+            val ny = normals[i * 3 + 1]
+            val nz = normals[i * 3 + 2]
+            assertTrue(nx < 0f)
+            assertEquals(0f, ny, 0.000001f)
+            assertTrue(nz > 0f)
+            assertEquals(1f, nx * nx + ny * ny + nz * nz, 0.000001f)
+        }
+        val center = (1 * 5 + 2) * 3
+        val slope = -1.4f
+        val length = kotlin.math.sqrt(slope * slope + 1f)
+        assertEquals(slope / length, normals[center], 0.000001f)
+        assertEquals(1f / length, normals[center + 2], 0.000001f)
+    }
 }
