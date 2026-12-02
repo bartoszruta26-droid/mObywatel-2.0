@@ -354,6 +354,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         when (section) {
             "generator" -> {
                 Text("Generator certyfikatu PDF", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                pl.gov.obywatel.android.ui.documents.DocumentEditorSection("Wprowadzanie danych") {
                 Box {
                     OutlinedButton(onClick = { standardMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         val p = certificateProfiles.first { it.id == standardId }
@@ -399,6 +400,8 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                         }
                     }
                 }
+                }
+                pl.gov.obywatel.android.ui.documents.DocumentEditorSection("Podgląd") {
                 Button(onClick = { runCatching {
                     val profile = certificateProfiles.first { it.id == standardId }
                     val bytes = renderCertificatePdf(context, profile, issuer, recipient, course, scope,
@@ -410,6 +413,11 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     enabled = issuer.isNotBlank() && recipient.isNotBlank() && course.isNotBlank() &&
                         runCatching { LocalDate.parse(issueDate) }.isSuccess,
                     modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd certyfikatu PDF") }
+                if (previewPdfBitmap != null) Image(previewPdfBitmap!!.asImageBitmap(), contentDescription = "Podgląd certyfikatu PDF", modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp))
+                }
+                pl.gov.obywatel.android.ui.documents.DocumentEditorSection("Eksport") {
+                    Button(onClick = { pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf") }, enabled = previewPdfBytes != null, modifier = Modifier.fillMaxWidth()) { Text("Zapisz certyfikat PDF") }
+                }
                 OutlinedButton(onClick = onOpenDigitalCertificates, modifier = Modifier.fillMaxWidth()) {
                     Text("Certyfikaty cyfrowe i podpisy elektroniczne")
                 }
@@ -567,19 +575,6 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     status = "Grafika wygenerowana. Sprawdź podgląd; zapis wymaga osobnego działania."
                 }.onFailure { status = it.message ?: "Nie udało się wygenerować pieczęci." } },
                     enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
-            }
-        }
-        if (previewPdfBitmap != null && section == "generator") {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Podgląd wygenerowanego certyfikatu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Image(previewPdfBitmap!!.asImageBitmap(), contentDescription = "Podgląd certyfikatu PDF",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp))
-                    Button(onClick = { pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf") },
-                        modifier = Modifier.fillMaxWidth()) { Text("Zapisz certyfikat PDF") }
-                    Text("Plik PDF zostanie zapisany dopiero po wybraniu przycisku. Zapisywana jest wersja widoczna w podglądzie.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             }
         }
         if (previewSvg != null && section in setOf("signature", "stamp")) {
