@@ -2059,6 +2059,7 @@ internal fun UnifiedCredentialCard(
             val orientation = FloatArray(3)
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    if (event.sensor.type != rotationVectorSensor.type || event.values.size < 3 || event.values.any { !it.isFinite() }) return
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay?.rotation ?: android.view.Surface.ROTATION_0
                     val (axisX, axisY) = when (rotation) {
