@@ -3191,6 +3191,7 @@ half4 main(float2 p) {
     centerAlpha = max(centerAlpha, contourAt(p, float(center.a)) * borderHeight);
     float3 centerRgb = float3(center.r, center.g, center.b) / max(float(center.a), 0.001);
     float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    centerAlpha = clamp(centerAlpha, 0.0, 1.0);
     float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
     float shininess = profile < 0.5 ? 8.0 : (profile > 1.5 ? 48.0 : 24.0);
     float specular = diffuse > 0.0 ? pow(max(dot(normal, halfway), 0.0), shininess) * gloss : 0.0;
