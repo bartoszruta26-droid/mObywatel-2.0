@@ -1311,6 +1311,12 @@ internal fun LegitimacyPreviewSettingsPanel(
                     Text(label, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            val animationExpanded = androidx.compose.runtime.saveable.rememberSaveable(documentKey) { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { animationExpanded.value = !animationExpanded.value }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Animacja i efekty optyczne", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text(if (animationExpanded.value) "−" else "+")
+            }
+            if (animationExpanded.value) {
             Text("Mapa wypukłości SVG", fontWeight = FontWeight.SemiBold)
             Text(
                 "Wybierz grafikę wektorową używaną jako źródło reliefu. Kształty i przezroczystość SVG zostaną zrasteryzowane do mapy wysokości. Możesz wskazać logo, godło, znak wodny albo hologram przypisany do tej legitymacji.",
@@ -1393,6 +1399,7 @@ internal fun LegitimacyPreviewSettingsPanel(
             OpticalMapEditor("Logo", settings.logoBumpMapAssetId, settings.logoBumpStrength, opticalChoices) { id, value -> update(settings.copy(logoBumpMapAssetId = id, logoBumpStrength = value, opticalMapsConfigured = true)) }
             OpticalMapEditor("Znaki wodne", settings.watermarkBumpMapAssetId, settings.watermarkBumpStrength, opticalChoices) { id, value -> update(settings.copy(watermarkBumpMapAssetId = id, watermarkBumpStrength = value, opticalMapsConfigured = true)) }
             OpticalMapEditor("Hologram", settings.hologramBumpMapAssetId, settings.hologramBumpStrength, opticalChoices) { id, value -> update(settings.copy(hologramBumpMapAssetId = id, hologramBumpStrength = value, opticalMapsConfigured = true)) }
+            }
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
             Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
             val editableGraphics = defaultCredentialGraphicElements(settings)
@@ -1470,6 +1477,12 @@ internal fun LegitimacyPreviewSettingsPanel(
                         Slider(element.y, { y -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(y = y) else it })) }, valueRange = -180f..240f)
                         Text("Obrót: ${element.rotation.toInt()}°")
                         Slider(element.rotation, { rotation -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(rotation = rotation) else it })) }, valueRange = -180f..180f)
+                        val elementAnimationExpanded = androidx.compose.runtime.saveable.rememberSaveable(element.id) { mutableStateOf(false) }
+                        Row(Modifier.fillMaxWidth().clickable { elementAnimationExpanded.value = !elementAnimationExpanded.value }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Animacja elementu", modifier = Modifier.weight(1f))
+                            Text(if (elementAnimationExpanded.value) "−" else "+")
+                        }
+                        if (elementAnimationExpanded.value) {
                         Text("Wysokość Z: ${(element.depthZ * 100).toInt()}%")
                         Slider(element.depthZ, { depth -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(depthZ = depth) else it })) }, valueRange = 0f..1f)
                         Text("Intensywność reliefu: ${(element.reliefGain * 100).toInt()}%")
@@ -1480,6 +1493,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                         Slider(element.borderHeight, { height -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderHeight = height) else it })) }, valueRange = 0f..1f)
                         Text("Zaokrąglenie reliefu ramki: ${element.borderRadius.toInt()}")
                         Slider(element.borderRadius, { radius -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderRadius = radius) else it })) }, valueRange = 0f..12f)
+                        }
                         if (element.caption.isNotBlank()) {
                             Text("Rozmiar podpisu: ${"%.2f".format(element.captionScale)}")
                             Slider(element.captionScale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionScale = scale) else it })) }, valueRange = 0.5f..4f)
