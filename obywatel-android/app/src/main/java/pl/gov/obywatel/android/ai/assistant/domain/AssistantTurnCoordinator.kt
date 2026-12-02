@@ -34,6 +34,7 @@ sealed interface AssistantTurnResult {
 }
 
 enum class AssistantTurnFailure {
+    LOCAL_PROVIDER_REQUIRED,
     PROVIDER_FAILURE,
     PROVIDER_PROTOCOL_ERROR,
     TOOL_PROPOSALS_NOT_SUPPORTED,
@@ -73,6 +74,11 @@ class AssistantTurnCoordinator(
 
         try {
             while (true) {
+                if (request.executionMode == LlmExecutionMode.LOCAL_ONLY &&
+                    provider.capabilities.executionLocation != LlmExecutionLocation.LOCAL
+                ) {
+                    return AssistantTurnResult.Failed(AssistantTurnFailure.LOCAL_PROVIDER_REQUIRED)
+                }
                 val roundText = StringBuilder()
                 val proposals = mutableListOf<LlmToolCallProposal>()
                 var completion: LlmEvent.Completed? = null

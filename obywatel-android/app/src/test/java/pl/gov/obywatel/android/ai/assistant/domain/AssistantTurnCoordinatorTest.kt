@@ -12,11 +12,12 @@ import org.junit.Test
 class AssistantTurnCoordinatorTest {
     private class FakeProvider(
         private val responses: MutableList<List<LlmEvent>>,
-        supportsTools: Boolean = true
+        supportsTools: Boolean = true,
+        location: LlmExecutionLocation = LlmExecutionLocation.LOCAL
     ) : LlmProvider {
         override val providerId = "fake"
         override val capabilities = LlmProviderCapabilities(
-            executionLocation = LlmExecutionLocation.LOCAL,
+            executionLocation = location,
             supportsStreaming = true,
             supportsToolCallProposals = supportsTools,
             maxContextTokens = 4096
@@ -96,6 +97,18 @@ class AssistantTurnCoordinatorTest {
                 AssistantToolExecutionAuthorizationResult.Executed(action())
             }
         )
+
+    @Test
+    fun localOnlyRequestNeverReachesRemoteProvider() = runBlocking {
+        val provider = FakeProvider(mutableListOf(finalRound()), location = LlmExecutionLocation.REMOTE)
+        val coordinator = AssistantTurnCoordinator(provider, registry(FakeTool()))
+        val blocked = coordinator.run(request(), policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.LOCAL_PROVIDER_REQUIRED), blocked)
+        assertTrue(provider.requests.isEmpty())
+        val allowed = coordinator.run(request().copy(executionMode = LlmExecutionMode.REMOTE_USER_APPROVED), policy())
+        assertTrue(allowed is AssistantTurnResult.Completed)
+        assertEquals(1, provider.requests.size)
+    }
 
     @Test
     fun rejectsExcessTextBeforeNotifyingTheUi() = runBlocking {

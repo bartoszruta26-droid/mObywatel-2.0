@@ -84,3 +84,5 @@ To kontrakt dla adaptera aplikacji, a nie gotowa integracja z magazynem uprawnie
 Rejestr rezerwuje identyfikator wywołania zapisu lokalnego lub operacji zewnętrznej przed pokazaniem potwierdzenia. Rezerwacja obowiązuje do końca sesji także po odmowie, anulowaniu albo błędzie. Ponowna świadoma próba wymaga nowego identyfikatora oraz nowej zgody. Ochrona w pamięci obejmuje tę instancję rejestru. Dostawca wysyłki nadal wymaga trwałego klucza operacji i uzgodnienia niepewnego wyniku po restarcie.
 
 Koordynator kontroluje limity w czasie odbioru strumienia. Budżet 262 144 jednostek UTF-16 obejmuje odpowiedź ze wszystkich rund jednej tury. Nadmiarowa propozycja lub fragment tekstu kończy odbiór przed przekazaniem zdarzenia do UI. Koordynator żąda anulowania generacji, a narzędzia z nieukończonej rundy pozostają niewykonane.
+
+Koordynator sprawdza deklarowaną lokalizację dostawcy przed każdą rundą generacji. Jeśli żądanie wymaga pracy lokalnej, zdalny dostawca nie otrzyma wiadomości ani wyników narzędzi. Tryb zdalny wymaga jawnego wyboru przez wywołującą aplikację.
