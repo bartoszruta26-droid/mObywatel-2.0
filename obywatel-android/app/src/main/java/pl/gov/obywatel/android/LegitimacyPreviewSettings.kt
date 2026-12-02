@@ -3270,6 +3270,7 @@ private fun CredentialBumpMapLayer(
         val gloss = FloatArray(columns * rows)
         val dx = (sourceWidth.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
         val dy = (sourceHeight.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
+        val radius = borderRadius.coerceAtMost(minOf(columns, rows) * 0.5f)
         fun luminance(pixel: Int): Float {
             val red = android.graphics.Color.red(pixel) / 255f
             val green = android.graphics.Color.green(pixel) / 255f
@@ -3287,7 +3288,6 @@ private fun CredentialBumpMapLayer(
                 val sample = y * columns + x
                 val ex = minOf(x, columns - 1 - x).toFloat()
                 val ey = minOf(y, rows - 1 - y).toFloat()
-                val radius = borderRadius.coerceAtMost(minOf(columns, rows) * 0.5f)
                 val qx = radius - ex
                 val qy = radius - ey
                 val edgeDistance = radius - (kotlin.math.sqrt(maxOf(qx, 0f) * maxOf(qx, 0f) + maxOf(qy, 0f) * maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f))
