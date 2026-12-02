@@ -3257,12 +3257,16 @@ private fun CredentialBumpMapLayer(
             (bitmap.height * scale).toInt().coerceAtLeast(1),
             true
         ) else bitmap
-        val sourceWidth = sampleBitmap.width
-        val sourceHeight = sampleBitmap.height
+        val readableBitmap = if (Build.VERSION.SDK_INT >= 26 && sampleBitmap.config == android.graphics.Bitmap.Config.HARDWARE) {
+            sampleBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        } else sampleBitmap
+        val sourceWidth = readableBitmap.width
+        val sourceHeight = readableBitmap.height
         val sourcePixels = IntArray(sourceWidth * sourceHeight)
         try {
-            sampleBitmap.getPixels(sourcePixels, 0, sourceWidth, 0, 0, sourceWidth, sourceHeight)
+            readableBitmap.getPixels(sourcePixels, 0, sourceWidth, 0, 0, sourceWidth, sourceHeight)
         } finally {
+            if (readableBitmap !== sampleBitmap) readableBitmap.recycle()
             if (sampleBitmap !== bitmap) sampleBitmap.recycle()
         }
         fun pixelAt(x: Int, y: Int): Int =
