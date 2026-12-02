@@ -2109,35 +2109,13 @@ internal fun UnifiedCredentialCard(
     }
     // Jeżeli użytkownik nie wskazał osobnego pliku mapy, relief jest tworzony
     // bezpośrednio z aktualnej grafiki danej warstwy — bez dodatkowych plików źródłowych.
-    val photoOpticalBitmap = remember(settings.photoBumpMapAssetId, photo, assetRevision) {
-        credentialBumpMapBitmap(context, settings.photoBumpMapAssetId, photo)
-    }
     val crestSourceBitmap = remember(settings.crestAssetId, documentKey, title, assetRevision) {
         settings.crestAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
             ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Herb")
             ?: defaultDocumentEmblem(context, title)
     }
-    val crestOpticalBitmap = remember(settings.crestBumpMapAssetId, crestSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.crestBumpMapAssetId, crestSourceBitmap)
-    }
-    val logoSourceBitmap = remember(settings.logoAssetId, documentKey, title, assetRevision) {
-        settings.logoAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
-            ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Logo")
-    }
-    val logoOpticalBitmap = remember(settings.logoBumpMapAssetId, logoSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.logoBumpMapAssetId, logoSourceBitmap)
-    }
-    val watermarkSourceBitmap = remember(documentKey, title) {
-        credentialTextReliefBitmap("WZÓR • ${title.uppercase()}")
-    }
-    val watermarkOpticalBitmap = remember(settings.watermarkBumpMapAssetId, watermarkSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.watermarkBumpMapAssetId, watermarkSourceBitmap)
-    }
     val hologramSourceBitmap = remember(settings.hologramAssetId, assetRevision) {
         settings.hologramAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
-    }
-    val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, hologramSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, hologramSourceBitmap)
     }
     val opticalView = androidx.compose.ui.platform.LocalView.current
     val opticalGrid = remember(context, settings.opticalQuality, opticalView.isHardwareAccelerated) {
