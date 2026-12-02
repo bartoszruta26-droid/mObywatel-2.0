@@ -84,7 +84,7 @@ data class AsrWordSegment(
 
     init {
         require(text.isNotBlank())
-        require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+        require(startTimeMs >= 0 && endTimeMs > startTimeMs && endTimeMs <= AsrRequest.MAX_DURATION_MS)
         require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
     }
 }
@@ -147,7 +147,7 @@ sealed interface AsrEvent {
         init {
             require(SESSION_ID_PATTERN.matches(sessionId))
             require(text.isNotEmpty())
-            require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+            require(startTimeMs >= 0 && endTimeMs > startTimeMs && endTimeMs <= AsrRequest.MAX_DURATION_MS)
             require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
         }
     }
@@ -165,7 +165,7 @@ sealed interface AsrEvent {
         init {
             require(SESSION_ID_PATTERN.matches(sessionId))
             require(text.isNotEmpty())
-            require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+            require(startTimeMs >= 0 && endTimeMs > startTimeMs && endTimeMs <= AsrRequest.MAX_DURATION_MS)
             require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
             require(segments.size <= MAX_SEGMENTS)
             require(segments.zipWithNext().all { (left, right) -> left.startTimeMs <= right.startTimeMs })

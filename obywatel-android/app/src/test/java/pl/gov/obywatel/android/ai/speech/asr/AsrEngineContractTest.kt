@@ -10,6 +10,22 @@ import org.junit.Test
 
 class AsrEngineContractTest {
     @Test
+    fun recognitionRangesFitInsideTheLongestPermittedSession() {
+        val limit = AsrRequest.MAX_DURATION_MS
+        val lastWord = AsrWordSegment("test", limit - 1, limit, null)
+        assertEquals(limit, AsrEvent.FinalResult("test-id", "test", listOf(lastWord), 0, limit, null).endTimeMs)
+        for (invalid in listOf(limit + 1, Long.MAX_VALUE)) {
+            assertThrows(IllegalArgumentException::class.java) { AsrWordSegment("test", 0, invalid, null) }
+            assertThrows(IllegalArgumentException::class.java) {
+                AsrEvent.PartialResult("test-id", "test", 0, invalid, null)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                AsrEvent.FinalResult("test-id", "test", emptyList(), 0, invalid, null)
+            }
+        }
+    }
+
+    @Test
     fun acceptsFullSecondAtPcmChunkLimitAndKeepsItsOwnBuffer() {
         val input = ByteArray(AsrAudioChunk.MAX_CHUNK_BYTES)
         input[input.lastIndex] = 42
