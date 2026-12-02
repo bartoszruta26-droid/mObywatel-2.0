@@ -78,3 +78,8 @@ Dodano testy dla:
 Implementacja jest celowo węższa niż pełna fleksja opisana w źródłach: stosuje wyłącznie zamknięty słownik i wartości do 999. Wymagana pozostaje recenzja językowa oraz odsłuch na docelowych silnikach TTS.
 
 Słownik obejmuje również wyniki, pomiary, narządy, stawy i mięśnie w tym przypadku. Przykład odczytu: „porównano z dwoma pomiarami”. Zakres odmiany liczb pozostaje ograniczony do obsługiwanych wartości.
+
+Dla żeńskich nazw wyposażenia laboratoryjnego (probówka, pipeta, kuweta)
+słownik obejmuje również celownik i miejscownik liczby mnogiej. Regresja
+sprawdza m.in. „z 22 pipetami”, zachowanie cyfr w „21 pipetami” i zakres
+źródłowy UTF-16 liczebnika w zdaniu ze znakiem spoza podstawowej płaszczyzny Unicode.

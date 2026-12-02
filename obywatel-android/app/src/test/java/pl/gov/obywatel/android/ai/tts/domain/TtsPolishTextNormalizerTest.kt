@@ -7,6 +7,16 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class TtsPolishTextNormalizerTest {
+    @Test fun inflectsFeminineLaboratoryEquipmentAndKeepsUncertainCountsNumeric() {
+        val source = "🧪 W 3 kuwetach, z 22 pipetami i 21 pipetami. Przyjrzano się 2 probówkom."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("🧪 W trzech kuwetach, z dwudziestoma dwiema pipetami i 21 pipetami. Przyjrzano się dwóm probówkom.", result.text)
+        val numeral = "dwudziestoma dwiema"
+        val outputStart = result.text.indexOf(numeral)
+        val digits = source.indexOf("22")
+        assertEquals(digits until digits + 2, result.sourceRangeForOutput(outputStart, outputStart + numeral.length))
+    }
+
     @Test fun inflectsDativeAndInstrumentalForClinicalMeasurementsAndStructures() {
         val source = "😀 Przyjrzano się 22 wynikom i 3 stawom. Porównano z 2 pomiarami i 21 wynikami."
         val result = TtsPolishTextNormalizer.normalize(source)

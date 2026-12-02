@@ -324,6 +324,7 @@ object TtsPolishTextNormalizer {
     // Exact dative-plural surface forms. Collective numerals and uncertain forms
     // (notably values ending in 1 outside 11–19) remain numeric.
     private val dativePluralCountNouns = setOf(
+        "probówkom", "pipetom", "kuwetom",
         "wynikom", "pomiarom", "narządom", "stawom", "mięśniom",
         "wnioskodawcom", "pełnomocnikom", "świadkom", "wnioskodawczyniom", "pełnomocniczkom",
         "osobom", "kobietom", "godzinom", "minutom", "sekundom",
@@ -350,6 +351,7 @@ object TtsPolishTextNormalizer {
     // Exact feminine instrumental-plural forms. "Dwiema" is selected for feminine nouns;
     // ambiguous forms such as "położnymi" and irregular "dziećmi" remain numeric.
     private val feminineInstrumentalPluralCountNouns = setOf(
+        "probówkami", "pipetami", "kuwetami",
         "wnioskodawczyniami", "pełnomocniczkami",
         "osobami", "kobietami", "godzinami", "minutami", "sekundami",
         "tabletkami", "kapsułkami", "dawkami", "kroplami", "łyżkami", "szklankami",
@@ -382,6 +384,7 @@ object TtsPolishTextNormalizer {
     // Exact locative-plural forms grouped by grammatical gender/personhood.
     // The surface form alone is not used to infer a noun class.
     private val feminineLocativePluralCountNouns = setOf(
+        "probówkach", "pipetach", "kuwetach",
         "wnioskodawczyniach", "pełnomocniczkach",
         "osobach", "kobietach", "godzinach", "minutach", "sekundach",
         "tabletkach", "kapsułkach", "dawkach", "kroplach", "łyżkach",
