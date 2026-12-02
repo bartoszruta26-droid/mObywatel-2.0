@@ -62,3 +62,10 @@ Zakresy słów oraz wyników częściowych i końcowych mieszczą się w maksyma
 Wyniki częściowe i końcowe wymagają przynajmniej jednego znaku innego
 niż biały. Przy braku rozpoznanej mowy adapter może zakończyć sesję zdarzeniem
 `Completed`. Odstępy w rzeczywistym tekście dyktowania pozostają zachowane.
+
+Adapter aplikacji może przekazać silnik przez `AsrExecutionPolicyEngine`.
+Przy odbiorze strumienia ta warstwa sprawdza deklarowaną lokalizację dostawcy.
+Dla zdalnego silnika i żądania lokalnego zwraca `NETWORK_DISALLOWED` przed
+wywołaniem dostawcy i odczytem PCM. Regresja używa fikcyjnego silnika
+i syntetycznych próbek. Integracja z ekranem zgody i mikrofonem pozostaje
+osobnym etapem.

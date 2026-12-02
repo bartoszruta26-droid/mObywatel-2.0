@@ -3,6 +3,8 @@
 package pl.gov.obywatel.android.ai.speech.asr
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 enum class AsrRecognitionMode {
     /** Recognized text is edited as text and is never interpreted as an application command. */
@@ -210,4 +212,17 @@ interface AsrEngine {
     suspend fun cancel(sessionId: String)
 
     suspend fun release()
+}
+
+/** Checks execution location on collection before exposing the session audio to the provider. */
+class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by provider {
+    override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent> = flow {
+        if (request.executionMode == AsrExecutionMode.LOCAL_ONLY &&
+            provider.capabilities.executionLocation != AsrExecutionLocation.LOCAL
+        ) {
+            emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.NETWORK_DISALLOWED, retryable = false)))
+            return@flow
+        }
+        emitAll(provider.transcribe(request, audio))
+    }
 }

@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.speech.asr
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.single
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertThrows
@@ -9,6 +13,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AsrEngineContractTest {
+    @Test fun remoteRecognitionRequiresExplicitModeBeforeAccessToAudio() = runBlocking {
+        var invocations = 0
+        var recordings = 0
+        val provider = object : AsrEngine {
+            override val engineId = "fixture"
+            override val capabilities = AsrEngineCapabilities(
+                AsrExecutionLocation.REMOTE, setOf("pl-PL"), false, false, 60_000
+            )
+            override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent> {
+                invocations++
+                return flow {
+                    audio.single()
+                    emit(AsrEvent.Completed(request.sessionId, AsrCompletionReason.END_OF_INPUT))
+                }
+            }
+            override suspend fun cancel(sessionId: String) = Unit
+            override suspend fun release() = Unit
+        }
+        val guarded = AsrExecutionPolicyEngine(provider)
+        val audio = flow {
+            recordings++
+            emit(AsrAudioChunk(byteArrayOf(0, 0), 0))
+        }
+        val request = AsrRequest("session-test")
+        val blocked = guarded.transcribe(request, audio).single() as AsrEvent.Failed
+        assertEquals(AsrFailureCode.NETWORK_DISALLOWED, blocked.failure.code)
+        assertEquals(0, invocations)
+        assertEquals(0, recordings)
+        val approved = request.copy(executionMode = AsrExecutionMode.REMOTE_USER_APPROVED)
+        assertTrue(guarded.transcribe(approved, audio).single() is AsrEvent.Completed)
+        assertEquals(1, invocations)
+        assertEquals(1, recordings)
+    }
+
     @Test fun recognitionRequiresSpeechTextAndPreservesDictationSpacing() {
         for (silence in listOf("", " ", "\t\n", "\u00a0")) {
             assertThrows(IllegalArgumentException::class.java) {
