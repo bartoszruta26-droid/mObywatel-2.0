@@ -322,6 +322,22 @@ class DocumentDraftAssistantWorkflowTest {
     }
 
     @Test
+    fun enforcesUtf8LimitWhenProviderSplitsASupplementaryCharacter() = runBlocking {
+        val symbol = "🧪"
+        val provider = FakeProvider(listOf(
+            LlmEvent.TextDelta("draft-request", "x".repeat(DocumentDraftProposalParser.MAX_PROPOSAL_BYTES - 3)),
+            LlmEvent.TextDelta("draft-request", symbol.substring(0, 1)),
+            LlmEvent.TextDelta("draft-request", symbol.substring(1)),
+            LlmEvent.Completed("draft-request", LlmFinishReason.STOP)
+        ))
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("local-test"), template, emptySet(), emptyList()
+        )
+        assertEquals(DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.OUTPUT_TOO_LARGE), result)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
     fun rejectsMismatchedRequestId() = runBlocking {
         val provider = FakeProvider(
             listOf(

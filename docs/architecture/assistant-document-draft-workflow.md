@@ -132,3 +132,8 @@ powielił ich identyfikatory, użytkownik otrzymuje wynik domenowy
 `INVALID_TEMPLATE_SCHEMA`. Przekroczenie limitu pól zwraca
 `TEMPLATE_SCHEMA_TOO_LARGE`. W obu przypadkach żądanie kończy się
 przed wywołaniem dostawcy.
+
+Limit bajtów UTF-8 odpowiedzi obejmuje też znaki spoza BMP, których połówki
+UTF-16 przychodzą w osobnych porcjach. Przekroczenie budżetu przerywa
+generowanie przed analizą JSON. Duża porcja ASCII jest odrzucana już na
+podstawie długości, bez tworzenia dodatkowej tablicy bajtów tej porcji.

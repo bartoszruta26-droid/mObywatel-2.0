@@ -155,10 +155,16 @@ class DocumentDraftAssistantWorkflow(
                 when (event) {
                     is LlmEvent.Started -> Unit
                     is LlmEvent.TextDelta -> {
-                        outputBytes += event.text.toByteArray(Charsets.UTF_8).size
-                        if (outputBytes > DocumentDraftProposalParser.MAX_PROPOSAL_BYTES) {
-                            throw DocumentDraftOutputTooLargeException()
-                        }
+                        val remaining = DocumentDraftProposalParser.MAX_PROPOSAL_BYTES - outputBytes
+                        if (event.text.length > remaining) throw DocumentDraftOutputTooLargeException()
+                        val chunkBytes = event.text.toByteArray(Charsets.UTF_8).size
+                        // Separately encoded surrogate halves use one replacement byte each.
+                        // Joining them produces one four-byte Unicode scalar instead.
+                        val joinsPair = output.lastOrNull()?.isHighSurrogate() == true &&
+                            event.text.first().isLowSurrogate()
+                        val addedBytes = chunkBytes + if (joinsPair) 2 else 0
+                        if (addedBytes > remaining) throw DocumentDraftOutputTooLargeException()
+                        outputBytes += addedBytes
                         output.append(event.text)
                     }
                     is LlmEvent.Completed -> terminal = event
