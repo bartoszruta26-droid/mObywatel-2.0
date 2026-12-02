@@ -81,6 +81,18 @@ class DocumentTileStackStateTest {
     }
 
     @Test
+    fun stackExtractionRequiresRealMovementBeyondThreshold() {
+        assertTrue(!DocumentTileStackState.shouldExtractMember(0f, 0f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(12f, 12f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(24f, 0f, 25f))
+        assertTrue(DocumentTileStackState.shouldExtractMember(24f, 0f, 24f))
+        assertTrue(DocumentTileStackState.shouldExtractMember(-18f, -18f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(Float.NaN, 30f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(Float.POSITIVE_INFINITY, 30f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(30f, 0f, 0f))
+    }
+
+    @Test
     fun longPressExtractionKeepsRemainingCardsTogetherAndRestoresDraggedTile() {
         val original = mapOf(
             "identity" to listOf("identity", "passport", "medical", "training"),
