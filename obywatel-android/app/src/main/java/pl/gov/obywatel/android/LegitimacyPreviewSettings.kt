@@ -2249,34 +2249,32 @@ internal fun UnifiedCredentialCard(
                 ) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
                     if (settings.showBackground && background != null) {
-                        Image(
-                            background.asImageBitmap(),
-                            contentDescription = "Tło dokumentu",
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                // Najgłębsza warstwa: porusza się najmniej i skaluje,
-                                // aby przy wychyleniu nie odsłaniać krawędzi karty.
-                                translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
-                                translationY = if (animationEnabled) sensorPitch * 0.16f * density else 0f
-                                scaleX = if (animationEnabled) 1.045f else 1f
-                                scaleY = if (animationEnabled) 1.045f else 1f
-                            },
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            alpha = 0.88f
-                        )
-                    }
-                    if (animationEnabled && settings.showBackground && background != null) {
-                        // Relief jest liczony z jasności rzeczywistego obrazu tła.
-                        CredentialBumpMapLayer(
-                            worldLight = worldLight, bitmap = background,
-                            strength = settings.bumpMapStrength,
-                            pitch = sensorPitch,
-                            roll = sensorRoll,
-                            profile = settings.opticalProfileId,
-                                                bitDepth = 8,
-                            columns = opticalGrid.first,
-                            rows = opticalGrid.second,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        // Obraz i jego relief współdzielą dokładnie tę samą transformację.
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
+                            translationY = if (animationEnabled) sensorPitch * 0.16f * density else 0f
+                            scaleX = if (animationEnabled) 1.045f else 1f
+                            scaleY = if (animationEnabled) 1.045f else 1f
+                        }) {
+                            Image(
+                                background.asImageBitmap(),
+                                contentDescription = "Tło dokumentu",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                                alpha = 0.88f
+                            )
+                            if (animationEnabled) {
+                                CredentialBumpMapLayer(
+                                    worldLight = worldLight, bitmap = background,
+                                    strength = settings.bumpMapStrength,
+                                    pitch = sensorPitch, roll = sensorRoll,
+                                    profile = settings.opticalProfileId,
+                                    bitDepth = 8,
+                                    columns = opticalGrid.first, rows = opticalGrid.second,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
                     }
                     if (animationEnabled) {
                         // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
