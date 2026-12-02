@@ -2479,7 +2479,12 @@ internal fun UnifiedCredentialCard(
                         ) {
                             if (settings.showLogo && logo != null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)).graphicsLayer {
+                                    val logoSize = (cardWidth * 0.10f).coerceIn(26.dp, 38.dp)
+                                    val logoAspect = logo.width.toFloat() / logo.height.coerceAtLeast(1)
+                                    Box(Modifier.size(
+                                        width = logoSize * logoAspect.coerceAtMost(1f),
+                                        height = logoSize / logoAspect.coerceAtLeast(1f)
+                                    ).graphicsLayer {
                                                 translationX = if (animationEnabled) sensorRoll * 0.48f * density else 0f
                                                 translationY = if (animationEnabled) -sensorPitch * 0.40f * density else 0f
                                                 rotationY = if (animationEnabled) sensorRoll * 0.12f else 0f
@@ -2490,12 +2495,12 @@ internal fun UnifiedCredentialCard(
                                             logo.asImageBitmap(),
                                             contentDescription = "Logo wystawcy",
                                             modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
                                         )
-                                        if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
+                                        if (animationEnabled && settings.logoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
-                                                worldLight = worldLight, bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
-                                                raylight = false,
+                                                worldLight = worldLight, bitmap = logo, strength = settings.logoBumpStrength,
+                                                raylight = false, bitDepth = 8,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
