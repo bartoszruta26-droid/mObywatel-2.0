@@ -3195,7 +3195,9 @@ half4 main(float2 p) {
     float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
     float shininess = profile < 0.5 ? 8.0 : (profile > 1.5 ? 48.0 : 24.0);
     float specular = diffuse > 0.0 ? pow(max(dot(normal, halfway), 0.0), shininess) * gloss : 0.0;
-    float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
+    float grazing = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+    float grazingSquared = grazing * grazing;
+    float fresnel = grazingSquared * grazingSquared * grazing;
     float phase = dot(p / resolution, float2(2.4, 1.7)) + time * 6.2831853;
     float interference = 0.5 + 0.5 * sin(phase * 18.0 + (normal.x + normal.y) * 3.0);
 
