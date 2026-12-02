@@ -16,11 +16,12 @@ Dodać do aplikacji Android niezależny, całkowicie lokalny polski silnik synte
 
 - Praca **wyłącznie offline**: brak usług chmurowych, wysyłania tekstu i telemetrii modułu; brak zależności od sieci podczas syntezy.
 - Android, Kotlin oraz natywna warstwa inferencji/JNI, jeżeli wymaga jej wybrana biblioteka.
-- Proponowany silnik wykonawczy: **Sherpa-ONNX**.
-- Proponowany pierwszy format/model: **Piper VITS zgodny z aktualną wersją Sherpa-ONNX**, początkowo polski głos Gosia.
+- Proponowany silnik wykonawczy: **Sherpa-ONNX 2.x**, po audycie konkretnego AAR i jego bibliotek natywnych. Nie przypinać automatycznie linii 1.x ani nie zakładać, że licencja repozytorium obejmuje wszystkie składniki binarne.
+- Proponowany pierwszy kandydat do prototypu: model Piper VITS zgodny z aktualną wersją Sherpa-ONNX, początkowo polski głos Gosia. Jest to kandydat do testów, a nie docelowe ograniczenie architektury do jednego modelu lub rodziny.
 - Głosy do porównania: Darkman i Justyna WG Głos, po potwierdzeniu dostępności, formatu i warunków licencyjnych.
 - UI nie może zależeć bezpośrednio od klas Sherpa-ONNX. Całość ma korzystać z własnego kontraktu `TtsEngine`.
 - Porównać model bazowy w pakiecie z importem dodatkowych pakietów modeli offline.
+- Użytkownik musi móc wybierać, instalować, przełączać i usuwać zgodne modele/głosy TTS niezależnie od wersji aplikacji. Nie wiązać katalogu modeli z jednym silnikiem wykonawczym.
 
 ## Zakres prac
 
@@ -100,6 +101,12 @@ Ekstrakcja tekstu ma być oddzielona od TTS. OCR skanów PDF pozostaje odpowiedz
 - Walidacja kompletności, formatu, sum kontrolnych i zgodności wersji.
 - Instalacja atomowa, bezpieczne usuwanie i wybór aktywnego głosu.
 - Dokumentacja pakowania modelu bazowego oraz pakietów dodatkowych bez pobierania ich przez aplikację.
+- Obsługa wielu rodzin modeli i formatów przez adaptery; nie zakładać, że każdy model jest modelem Piper ani że każdy działa w Sherpa-ONNX.
+- Katalog musi przechowywać informację o wymaganym runtime, fonetyzatorze, pakietach językowych i zależnościach modelu.
+- Modele użytkownika przechowywać poza zasobami APK, tak aby aktualizacja aplikacji ich nie usuwała.
+- Pobieranie lub import musi być wznawialny, a model nie może stać się aktywny przed pozytywną kontrolą integralności i zgodności.
+- Udostępnić odsłuch próbki, wybór głosu domyślnego, tempa oraz — jeżeli model wspiera — pozostałych parametrów głosu.
+- Umożliwić przypisanie odrębnego głosu do czytnika dokumentów i komunikatów asystenta.
 
 ### 9. Testy, bezpieczeństwo i wydajność
 
@@ -110,13 +117,16 @@ Ekstrakcja tekstu ma być oddzielona od TTS. OCR skanów PDF pozostaje odpowiedz
 - Weryfikacja wycieków pamięci natywnej i braku blokowania głównego wątku.
 - Nie logować treści dokumentów, danych medycznych ani tekstów wejściowych.
 - Test sieciowy potwierdzający brak ruchu sieciowego inicjowanego przez moduł TTS.
+- Przygotować wspólny korpus polskich próbek porównawczych, w tym tekst ogólny, liczby, daty, nazwy własne, skróty i terminologię medyczną.
+- Porównywać modele na tym samym urządzeniu, tym samym tekście i tych samych warunkach; raportować jakość odsłuchową, opóźnienie, real-time factor, RAM i stabilność.
+- Nie deklarować przewagi ani równoważności z innym syntezatorem bez udokumentowanego porównania.
 
 ## Proponowany układ modułu
 
 ```text
 polish-tts/
 ├── core/          # TtsEngine, konfiguracja, stany, błędy
-├── engine/        # SherpaOnnxEngine, loader, adapter modelu
+├── engine/        # adaptery runtime, loader modelu
 ├── text/          # normalizacja, segmentacja, słowniki
 ├── models/        # katalog, import, walidacja, metadane
 ├── player/        # AudioTrack, kolejka, sterowanie
@@ -140,19 +150,22 @@ Ostateczny układ Gradle należy dostosować do faktycznej struktury repozytoriu
 - [ ] Pauza, wznowienie, zatrzymanie, przerwanie i praca w tle przechodzą testy.
 - [ ] Normalizator przechodzi przygotowany korpus polszczyzny ogólnej i medycznej.
 - [ ] Import modelu weryfikuje SHA-256 i odrzuca pakiety niekompletne lub niezgodne.
+- [ ] Katalog obsługuje co najmniej dwa zgodne modele/głosy TTS, które można przełączać bez przebudowy APK.
+- [ ] Zmiana modelu nie wymaga zmian w czytniku dokumentów, odtwarzaczu ani eksporterze audio.
 - [ ] CI, testy instrumentacyjne i regresyjne przechodzą; APK/AAR są zbudowane i sprawdzone.
 - [ ] Dokumentacja opisuje budowę, dodawanie modeli, ograniczenia, pomiary i licencje.
 
 ## Kolejność realizacji / bramki
 
 1. Inwentaryzacja projektu i audyt licencji.
-2. Minimalny prototyp offline na urządzeniu.
-3. Decyzja o modelu i sposobie dystrybucji.
-4. Biblioteka AAR i aplikacja demonstracyjna.
+2. Minimalny prototyp offline na urządzeniu dla pierwszego kandydata modelowego.
+3. Decyzja o runtime, modelach i sposobie dystrybucji.
+4. Biblioteka AAR i aplikacja demonstracyjna z kontraktem niezależnym od runtime.
 5. Polski normalizator i słowniki wymowy.
-6. Odtwarzacz, usługa w tle i trwałe wznawianie.
-7. Integracja źródeł dokumentów.
-8. Testy wydajności, bezpieczeństwa, regresji i dokumentacja.
+6. Katalog wielomodelowy, instalacja, walidacja i przełączanie głosów.
+7. Odtwarzacz, usługa w tle i trwałe wznawianie.
+8. Integracja źródeł dokumentów.
+9. Testy wydajności, bezpieczeństwa, regresji i dokumentacja.
 
 ## Źródła do weryfikacji
 
@@ -162,6 +175,39 @@ Ostateczny układ Gradle należy dostosować do faktycznej struktury repozytoriu
 - eSpeak NG: https://github.com/espeak-ng/espeak-ng
 - Android AudioTrack: https://developer.android.com/reference/android/media/AudioTrack
 - Android Foreground Services: https://developer.android.com/develop/background-work/services/foreground-services
+
+## Aktualizacja audytu licencji i runtime — 2026-11-30
+
+Ta aktualizacja rozdziela licencje silnika, fonetyzatora, modelu i danych głosowych. Żadna z nich nie może być wyprowadzana z licencji pozostałych składników.
+
+### Sherpa-ONNX
+
+- Repozytorium Sherpa-ONNX deklaruje Apache-2.0 i obsługuje Androida, w tym ABI ARM64 oraz x86_64.
+- Zgłoszenie upstream `k2-fsa/sherpa-onnx#3731` opisuje usunięcie zależności `espeak-ng` i `piper-phonemize` w linii 2.0, ponieważ GPL-licencjonowany eSpeak NG wprowadzał ograniczenia niezgodne z celem utrzymania czystej dystrybucji Apache-2.0.
+- Dla modeli Piper w linii 2.x upstream wskazuje dwa warianty: dostarczenie leksykonu albo zewnętrznej fonemizacji i przekazanie tokenów do runtime. Dla języka polskiego trzeba sprawdzić zgodność fonemów z konkretnym modelem; sama kompilacja biblioteki nie potwierdza poprawności wymowy.
+- Nie uznawać całej linii 2.x za zweryfikowaną na podstawie samej deklaracji repozytorium. Przed wyborem przypiąć konkretną wersję AAR, pobrać jej SBOM/listę zależności, sprawdzić zawartość każdego `.so` i zachować sumy SHA-256. Dla artefaktów 1.x osobno sprawdzić obecność eSpeak NG i piper-phonemize.
+
+### Piper i głos polski
+
+- Aktualny projekt silnika Piper w repozytorium `OHF-Voice/piper1-gpl` deklaruje GPL-3.0-or-later. Nie utożsamiać tej licencji z licencją starszego repozytorium głosów ani z licencją poszczególnych wag.
+- Repozytorium głosów `rhasspy/piper-voices` deklaruje MIT, a karta `pl_PL-gosia-medium` wskazuje zbiór treningowy Nabu Casa Voice Datasets na CC0. Są to osobne informacje: przed redystrybucją trzeba przypiąć konkretny commit, zachować kartę modelu, ustalić prawa do wag i sprawdzić zależności od modelu bazowego.
+- Kandydat Gosia ma format ONNX, jednego mówcę i częstotliwość próbkowania 22 050 Hz. Te parametry nie stanowią jeszcze potwierdzenia jakości ani wydajności na urządzeniu.
+
+### Bramka decyzyjna
+
+1. Preferować wariant Sherpa-ONNX 2.x bez wbudowanego GPL-licencjonowanego fonetyzatora, jeżeli uda się zapewnić i przetestować polski potok fonemizacji lub legalny leksykon.
+2. Nie dołączać eSpeak NG, piper-phonemize ani silnika Piper GPL do dystrybucji, dopóki nie zostanie przeprowadzona odrębna analiza obowiązków licencyjnych i zatwierdzony sposób udostępniania źródeł.
+3. Nie pobierać ani nie pakować wag w tym etapie. Najpierw zatwierdzić konkretny model, wersję, licencję wag, licencję danych głosowych, pochodzenie i sposób redystrybucji.
+4. Po wyborze modelu wykonać test fonemizacji polskiej, próbki jakościowe oraz pomiary RAM, czasu pierwszego dźwięku i real-time factor na fizycznym urządzeniu referencyjnym.
+5. Jeżeli nie ma urządzenia referencyjnego lub rozstrzygnięcia licencyjnego, zatrzymać wyłącznie dystrybucję i testy wydajnościowe; można nadal rozwijać kontrakt `TtsEngine`, normalizator i testy jednostkowe bez wag.
+
+Źródła pierwotne:
+- Sherpa-ONNX: https://github.com/k2-fsa/sherpa-onnx
+- Zmiana usuwająca zależności GPL: https://github.com/k2-fsa/sherpa-onnx/issues/3731
+- Piper GPL-3.0-or-later: https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md
+- Repozytorium głosów: https://huggingface.co/rhasspy/piper-voices
+- Karta modelu Gosia: https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium
+- Wariant Sherpa-ONNX Gosia: https://k2-fsa.github.io/sherpa/onnx/tts/all/Polish/vits-piper-pl_PL-gosia-medium.html
 
 ## Ważne
 
