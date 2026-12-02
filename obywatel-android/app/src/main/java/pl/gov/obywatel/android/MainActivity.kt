@@ -3692,22 +3692,7 @@ private fun DashboardDocumentGrid(
                             }
                         } else if (tileStyle == "list") {
                             Box(Modifier.fillMaxSize()) {
-                                if (isStack) {
-                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
-                                    layers.reversed().forEachIndexed { index, member ->
-                                        val inset = (layers.size - index) * 5
-                                        Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(10.dp))) {
-                                            DocumentTileArtwork(member, Modifier.fillMaxSize())
-                                        }
-                                    }
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize()
-                                        .padding(end = (layers.size * 5).dp, bottom = (layers.size * 5).dp)
-                                        .clip(RoundedCornerShape(10.dp)))
-                                } else {
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize())
-                                }
+                                DocumentTileArtwork(id, Modifier.fillMaxSize())
                                 if (motionEnabled) {
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
@@ -3731,30 +3716,10 @@ private fun DashboardDocumentGrid(
                                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
                                     )
                                 }
-                                if (isStack) {
-                                    Text("▤ ${stackMembers.size}", Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-                                        color = Color.White, style = MaterialTheme.typography.labelSmall)
-                                }
                             }
                         } else {
                             Box(Modifier.fillMaxSize()) {
-                                if (isStack) {
-                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
-                                    layers.reversed().forEachIndexed { index, member ->
-                                        val inset = (layers.size - index) * 5
-                                        Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(10.dp))) {
-                                            DocumentTileArtwork(member, Modifier.fillMaxSize())
-                                        }
-                                    }
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize()
-                                        .padding(end = (layers.size * 5).dp, bottom = (layers.size * 5).dp)
-                                        .clip(RoundedCornerShape(10.dp)))
-                                } else {
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize())
-                                }
+                                DocumentTileArtwork(id, Modifier.fillMaxSize())
                                 if (motionEnabled) {
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
@@ -3775,11 +3740,6 @@ private fun DashboardDocumentGrid(
                                         .size(if (tileStyle == "small") 20.dp else 24.dp),
                                     colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
                                 )
-                                if (isStack) {
-                                    Text("▤ ${stackMembers.size}", Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-                                        color = Color.White, style = MaterialTheme.typography.labelSmall)
-                                }
                             }
                         }
                     }
