@@ -468,7 +468,8 @@ internal data class CredentialGraphicElement(
     val depthZ: Float = 0.5f,
     val reliefGain: Float = 1f,
     val borderWidth: Float = 2f,
-    val borderHeight: Float = 0.65f
+    val borderHeight: Float = 0.65f,
+    val borderRadius: Float = 0f
 )
 
 internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSettings): List<CredentialGraphicElement> =
@@ -487,7 +488,7 @@ private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElem
         put(JSONObject().put("id", e.id).put("assetId", e.assetId).put("caption", e.caption)
             .put("x", e.x).put("y", e.y).put("scale", e.scale).put("rotation", e.rotation)
             .put("captionScale", e.captionScale).put("captionPosition", e.captionPosition).put("visible", e.visible)
-            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment).put("depthZ", e.depthZ).put("reliefGain", e.reliefGain).put("borderWidth", e.borderWidth).put("borderHeight", e.borderHeight))
+            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment).put("depthZ", e.depthZ).put("reliefGain", e.reliefGain).put("borderWidth", e.borderWidth).put("borderHeight", e.borderHeight).put("borderRadius", e.borderRadius))
     } }.toString()
 
 private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphicElement> = runCatching {
@@ -505,7 +506,8 @@ private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphi
             e.optDouble("depthZ", 0.5).toFloat().coerceIn(0f, 1f),
             e.optDouble("reliefGain", 1.0).toFloat().coerceIn(0f, 2f),
             e.optDouble("borderWidth", 2.0).toFloat().coerceIn(0f, 8f),
-            e.optDouble("borderHeight", 0.65).toFloat().coerceIn(0f, 1f))
+            e.optDouble("borderHeight", 0.65).toFloat().coerceIn(0f, 1f),
+            e.optDouble("borderRadius", 0.0).toFloat().coerceIn(0f, 12f))
     }
 }.getOrDefault(emptyList())
 internal data class LegitimacyPreviewSettings(
@@ -1476,6 +1478,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                         Slider(element.borderWidth, { width -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderWidth = width) else it })) }, valueRange = 0f..8f)
                         Text("Wysokość reliefu ramki: ${(element.borderHeight * 100).toInt()}%")
                         Slider(element.borderHeight, { height -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderHeight = height) else it })) }, valueRange = 0f..1f)
+                        Text("Zaokrąglenie reliefu ramki: ${element.borderRadius.toInt()}")
+                        Slider(element.borderRadius, { radius -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderRadius = radius) else it })) }, valueRange = 0f..12f)
                         if (element.caption.isNotBlank()) {
                             Text("Rozmiar podpisu: ${"%.2f".format(element.captionScale)}")
                             Slider(element.captionScale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionScale = scale) else it })) }, valueRange = 0.5f..4f)
@@ -1846,7 +1850,7 @@ internal fun LegitimacyHeraldry(
                                     CredentialBumpMapLayer(worldLight = localLight, bitmap = bitmap,
                                         strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
                                         profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
-                                        borderWidth = element.borderWidth, borderHeight = element.borderHeight,
+                                        borderWidth = element.borderWidth, borderHeight = element.borderHeight, borderRadius = element.borderRadius,
                                         modifier = Modifier.fillMaxSize())
                                 }
                             }
@@ -1869,7 +1873,7 @@ internal fun LegitimacyHeraldry(
                                     CredentialBumpMapLayer(worldLight = localLight, bitmap = bitmap,
                                         strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
                                         profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
-                                        borderWidth = element.borderWidth, borderHeight = element.borderHeight,
+                                        borderWidth = element.borderWidth, borderHeight = element.borderHeight, borderRadius = element.borderRadius,
                                         modifier = Modifier.fillMaxSize())
                                 }
                             }
@@ -2984,6 +2988,13 @@ uniform float profile;
 uniform float bitDepth;
 uniform float borderWidth;
 uniform float borderHeight;
+uniform float borderRadius;
+float frameDistance(float2 p) {
+    float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
+    float r = min(borderRadius, min(resolution.x / mapStep.x, resolution.y / mapStep.y) * 0.5);
+    float2 q = float2(r) - edge;
+    return r - (length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0));
+}
 
 float rawHeightAt(float2 p) {
     half4 c = source.eval(p);
@@ -2994,7 +3005,7 @@ float rawHeightAt(float2 p) {
     float levels = exp2(clamp(bitDepth, 4.0, 8.0)) - 1.0;
     luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
     float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
-    float border = borderWidth > 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), min(edge.x, edge.y)) : 0.0;
+    float border = borderWidth > 0.0 && frameDistance(p) >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), frameDistance(p)) : 0.0;
     float height = max(alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78), border * borderHeight);
     return floor(height * levels + 0.5) / levels;
 }
@@ -3044,7 +3055,7 @@ half4 main(float2 p) {
 
     half4 center = source.eval(p);
     float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
-    float centerAlpha = max(float(center.a), (borderWidth > 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), min(edge.x, edge.y)) : 0.0) * borderHeight);
+    float centerAlpha = max(float(center.a), (borderWidth > 0.0 && frameDistance(p) >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), frameDistance(p)) : 0.0) * borderHeight);
     float3 centerRgb = float3(center.r, center.g, center.b) / max(centerAlpha, 0.001);
     float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
@@ -3084,6 +3095,7 @@ private fun CredentialBumpMapLayer(
     raylight: Boolean = true,
     borderWidth: Float = 2f,
     borderHeight: Float = 0.65f,
+    borderRadius: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     // RuntimeShader wymaga renderowania sprzętowego. W podglądach,
@@ -3097,12 +3109,12 @@ private fun CredentialBumpMapLayer(
     if (gpuShader != null) {
         CredentialGpuOpticalLayer(
             bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll, worldLight = worldLight,
-            profile = profile, bitDepth = bitDepth, columns = columns, raylight = raylight, borderWidth = borderWidth, borderHeight = borderHeight, modifier = modifier
+            profile = profile, bitDepth = bitDepth, columns = columns, raylight = raylight, borderWidth = borderWidth, borderHeight = borderHeight, borderRadius = borderRadius, modifier = modifier
         )
         return
     }
     // Zgodnościowy wariant Compose pozostaje dostępny dla Androida 8–12 i shaderów niedostępnych.
-    val opticalMaps = remember(bitmap, strength, columns, rows, bitDepth, borderWidth, borderHeight) {
+    val opticalMaps = remember(bitmap, strength, columns, rows, bitDepth, borderWidth, borderHeight, borderRadius) {
         val heights = FloatArray(columns * rows)
         val normals = FloatArray(columns * rows * 2)
         val gloss = FloatArray(columns * rows)
@@ -3124,8 +3136,13 @@ private fun CredentialBumpMapLayer(
                 val px = ((x + 0.5f) / columns * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
                 val py = ((y + 0.5f) / rows * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
                 val sample = y * columns + x
-                val edgeDistance = minOf(x, y, columns - 1 - x, rows - 1 - y).toFloat()
-                val edgeFraction = if (borderWidth > 0f) (1f - edgeDistance / borderWidth).coerceIn(0f, 1f) else 0f
+                val ex = minOf(x, columns - 1 - x).toFloat()
+                val ey = minOf(y, rows - 1 - y).toFloat()
+                val radius = borderRadius.coerceAtMost(minOf(columns, rows) * 0.5f)
+                val qx = radius - ex
+                val qy = radius - ey
+                val edgeDistance = radius - (kotlin.math.sqrt(maxOf(qx, 0f) * maxOf(qx, 0f) + maxOf(qy, 0f) * maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f))
+                val edgeFraction = if (borderWidth > 0f && edgeDistance >= 0f) (1f - edgeDistance / borderWidth).coerceIn(0f, 1f) else 0f
                 val border = edgeFraction * edgeFraction * (3f - 2f * edgeFraction) * borderHeight
                 heights[sample] = CredentialReliefMap.quantizeLuminance(maxOf(luminance(px, py), border), bitDepth)
                 // Mapa połysku jest osobnym kanałem i nie zależy od pochodnych wysokości.
@@ -3322,6 +3339,7 @@ private fun CredentialGpuOpticalLayer(
     raylight: Boolean,
     borderWidth: Float,
     borderHeight: Float,
+    borderRadius: Float,
     modifier: Modifier
 ) {
     val bitmapShader = remember(bitmap) {
@@ -3395,6 +3413,7 @@ private fun CredentialGpuOpticalLayer(
     shader.setFloatUniform("bitDepth", bitDepth.toFloat().coerceIn(4f, 8f))
         shader.setFloatUniform("borderWidth", borderWidth)
         shader.setFloatUniform("borderHeight", borderHeight)
+        shader.setFloatUniform("borderRadius", borderRadius)
         shader.setFloatUniform("profile", when (profile) {
             "matte" -> 0f
             "glossy" -> 2f
