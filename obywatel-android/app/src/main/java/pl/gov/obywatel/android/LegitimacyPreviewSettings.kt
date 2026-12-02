@@ -3422,6 +3422,13 @@ private fun CredentialBumpMapLayer(
         val hz = lz + 1f / viewLength
         val halfLength = kotlin.math.sqrt(hx * hx + hy * hy + hz * hz).coerceAtLeast(0.0001f)
         val shininess = when (profile) { "matte" -> 8.0; "glossy", "holographic" -> 48.0; else -> 24.0 }
+        val holographic = profile == "holographic"
+        val profileGain = when (profile) {
+            "matte" -> 0.45f
+            "glossy" -> 1.30f
+            "holographic" -> 1.55f
+            else -> 1f
+        }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
                 val sample = y * columns + x
@@ -3458,18 +3465,14 @@ private fun CredentialBumpMapLayer(
                 val grazing = 1f - viewDot
                 val grazingSquared = grazing * grazing
                 val fresnel = grazingSquared * grazingSquared * grazing
-                val diffractionPhase = (nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f)
-                val interference = (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
-                val profileGain = when (profile) {
-                    "matte" -> 0.45f
-                    "glossy" -> 1.30f
-                    "holographic" -> 1.55f
-                    else -> 1f
-                }
+                val interference = if (holographic) {
+                    val diffractionPhase = nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f
+                    (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
+                } else 0f
                 val alpha = ((diffuse * 0.025f + specular * 0.22f + fresnel * 0.17f) * profileGain * opticalMaps.gloss[sample])
                     .coerceIn(0f, 0.28f)
                 if (alpha > 0.008f) {
-                    val spectral = if (profile == "holographic") {
+                    val spectral = if (holographic) {
                         when ((x + y + (interference * 4f).toInt()) % 4) {
                             0 -> Color(0xFF8DE8FF)
                             1 -> Color(0xFFD7B8FF)
@@ -3478,7 +3481,7 @@ private fun CredentialBumpMapLayer(
                         }
                     } else Color(0xFFDAF4FF)
                     drawRect(
-                        color = spectral.copy(alpha = (alpha * (0.72f + interference * 0.28f)).coerceIn(0f, 0.30f)),
+                        color = spectral.copy(alpha = (alpha * if (holographic) (0.78f + interference * 0.22f) else 1f).coerceIn(0f, 0.30f)),
                         topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
                         size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
                     )
