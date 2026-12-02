@@ -3199,17 +3199,20 @@ half4 main(float2 p) {
     float grazingSquared = grazing * grazing;
     float fresnel = grazingSquared * grazingSquared * grazing;
     float phase = dot(p / resolution, float2(2.4, 1.7)) + time * 6.2831853;
-    float interference = 0.5 + 0.5 * sin(phase * 18.0 + (normal.x + normal.y) * 3.0);
+    float interference = profile > 2.5 ? 0.5 + 0.5 * sin(phase * 18.0 + (normal.x + normal.y) * 3.0) : 0.0;
 
     float gain = profile < 0.5 ? 0.45 : (profile > 2.5 ? 1.55 : (profile > 1.5 ? 1.30 : 1.0));
     float alpha = clamp((diffuse * 0.035 + specular * 0.18 + fresnel * 0.22) * gain, 0.0, 0.30);
     float3 neutral = float3(0.72, 0.88, 1.0);
-    float3 spectral = float3(
-        0.72 + 0.22 * sin(phase * 6.0),
-        0.78 + 0.18 * sin(phase * 6.0 + 2.1),
-        0.92 + 0.08 * sin(phase * 6.0 + 4.2)
-    );
-    float3 tint = profile > 2.5 ? mix(neutral, spectral, 0.35 + interference * 0.45) : neutral;
+    float3 tint = neutral;
+    if (profile > 2.5) {
+        float3 spectral = float3(
+            0.72 + 0.22 * sin(phase * 6.0),
+            0.78 + 0.18 * sin(phase * 6.0 + 2.1),
+            0.92 + 0.08 * sin(phase * 6.0 + 4.2)
+        );
+        tint = mix(neutral, spectral, 0.35 + interference * 0.45);
+    }
     float finalAlpha = alpha * centerAlpha * (profile > 2.5 ? (0.78 + interference * 0.22) : 1.0);
     // AGSL zwraca kolor z premultiplikowanym kanałem alfa, zgodnie z kompozycją Android Canvas.
     float shadowAlpha = occlusion * centerAlpha * 0.22;
