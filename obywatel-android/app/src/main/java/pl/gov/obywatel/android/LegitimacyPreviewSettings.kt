@@ -2997,7 +2997,7 @@ float frameDistance(float2 p) {
 }
 
 float contourAt(float2 p, float alpha) {
-    if (borderWidth <= 0.0) return 0.0;
+    if (borderWidth <= 0.0 || borderHeight <= 0.0 || alpha <= 0.0) return 0.0;
     float2 dx = float2(mapStep.x * borderWidth, 0.0);
     float2 dy = float2(0.0, mapStep.y * borderWidth);
     float neighbor = min(min(float(source.eval(p - dx).a), float(source.eval(p + dx).a)),
@@ -3050,13 +3050,14 @@ half4 main(float2 p) {
     float3 halfway = normalize(light + view);
     float diffuse = max(dot(normal, light), 0.0);
     float occlusion = 0.0;
-    float baseHeight = heightAt(p);
-    if (light.z > 0.05) {
+    if (light.z > 0.05 && strength > 0.0) {
+        float baseHeight = rawHeightAt(p);
         for (int i = 1; i <= 4; ++i) {
             float step = float(i);
             float2 q = p + light.xy * mapStep * step;
             float rayHeight = baseHeight + light.z * step / max(strength * 4.0, 0.1);
-            occlusion = max(occlusion, smoothstep(0.0, 0.12, heightAt(q) - rayHeight));
+            occlusion = max(occlusion, smoothstep(0.0, 0.12, rawHeightAt(q) - rayHeight));
+            if (occlusion >= 0.999) break;
         }
     }
     diffuse *= 1.0 - occlusion;
