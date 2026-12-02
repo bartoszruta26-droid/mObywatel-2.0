@@ -9,6 +9,32 @@ import org.junit.Test
 
 class LegitimacyPreviewSettingsTest {
     @Test
+    fun newCredentialReliefDefaultsToEightBitPrecision() {
+        val settings = LegitimacyPreviewSettings()
+        assertEquals(8, settings.bumpMapBitDepth)
+        assertTrue(settings.bumpMapStrength >= 0f)
+        assertTrue(settings.photoBumpStrength >= 0f)
+        assertTrue(settings.crestBumpStrength >= 0f)
+    }
+
+    @Test
+    fun perGraphicDepthAndBorderSettingsSurviveAppearanceExpansion() {
+        val original = CredentialGraphicElement(
+            id = "custom-relief", assetId = "graphic-asset",
+            depthZ = 0.81f, reliefGain = 1.65f,
+            borderWidth = 3.5f, borderHeight = 0.9f, borderRadius = 4f
+        )
+        val resolved = defaultCredentialGraphicElements(
+            LegitimacyPreviewSettings(graphicElements = listOf(original), graphicElementsConfigured = true)
+        ).single()
+        assertEquals(0.81f, resolved.depthZ)
+        assertEquals(1.65f, resolved.reliefGain)
+        assertEquals(3.5f, resolved.borderWidth)
+        assertEquals(0.9f, resolved.borderHeight)
+        assertEquals(4f, resolved.borderRadius)
+    }
+
+    @Test
     fun sharedCredentialGraphicsDefaultToFlagAndCaptionedEmblemSlots() {
         val elements = defaultCredentialGraphicElements(LegitimacyPreviewSettings())
         assertEquals(2, elements.size)
