@@ -3154,17 +3154,21 @@ float heightAt(float2 p) {
 half4 main(float2 p) {
     float2 dx = float2(mapStep.x, 0.0);
     float2 dy = float2(0.0, mapStep.y);
-    float h00 = heightAt(p - dx - dy);
-    float h10 = heightAt(p - dy);
-    float h20 = heightAt(p + dx - dy);
-    float h01 = heightAt(p - dx);
-    float h21 = heightAt(p + dx);
-    float h02 = heightAt(p - dx + dy);
-    float h12 = heightAt(p + dy);
-    float h22 = heightAt(p + dx + dy);
-
-    float gx = -h00 + h20 - 2.0 * h01 + 2.0 * h21 - h02 + h22;
-    float gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
+    float gx = 0.0;
+    float gy = 0.0;
+    if (strength > 0.0) {
+        float h00 = heightAt(p - dx - dy);
+        float h10 = heightAt(p - dy);
+        float h20 = heightAt(p + dx - dy);
+        float h01 = heightAt(p - dx);
+        float h21 = heightAt(p + dx);
+        float h02 = heightAt(p - dx + dy);
+        float h12 = heightAt(p + dy);
+        float h22 = heightAt(p + dx + dy);
+    
+        gx = -h00 + h20 - 2.0 * h01 + 2.0 * h21 - h02 + h22;
+        gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
+    }
     float2 slope = clamp(float2(-gx, -gy) * 1.8 * strength, float2(-1.4), float2(1.4));
     float3 normal = normalize(float3(slope, 1.0));
     float3 light = lightDir / max(length(lightDir), 0.0001);
