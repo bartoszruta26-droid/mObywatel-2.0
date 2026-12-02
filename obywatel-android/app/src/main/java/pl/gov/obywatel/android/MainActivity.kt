@@ -159,6 +159,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -3685,7 +3687,10 @@ private fun DashboardDocumentGrid(
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text(memberTitle, color = Color.White, style = when (tileStyle) { "list" -> MaterialTheme.typography.bodyMedium; "small" -> MaterialTheme.typography.labelSmall; else -> MaterialTheme.typography.bodySmall }, fontWeight = FontWeight.SemiBold, maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                            if (index == 0) TextButton(onClick = { openedStackId = id }) { Text("⋮", color = Color.White) }
+                                            if (index == 0) TextButton(
+                                                onClick = { openedStackId = id },
+                                                modifier = Modifier.semantics { contentDescription = "Zarządzaj stosem dokumentów" }
+                                            ) { Text("⋮", color = Color.White) }
                                         }
                                     }
                                 }
