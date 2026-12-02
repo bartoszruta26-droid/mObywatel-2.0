@@ -119,3 +119,5 @@ Scenariusz utraty potwierdzenia po zatwierdzeniu transakcji odtwarza żądanie
 na nowym połączeniu SQLite. Ten sam poprzednik nie może ponownie zatwierdzić
 tej samej operacji ani innego następcy. Odczyt wskazuje stan pierwszej
 zatwierdzonej transakcji. Test modeluje restart wywołującego po zapisie.
+
+Test izolacji SQLite utrzymuje otwartą transakcję pierwszego połączenia. Niezależny odczyt widzi poprzednika, a zapis przy zerowym czasie oczekiwania zwraca `SQLITE_BUSY`. Po zatwierdzeniu pierwszej transakcji ponowienie z pierwotną krotką aktualizuje zero wierszy. Scenariusz dotyczy lokalnej bazy testowej. Ochrona po odtworzeniu całej bazy wymaga niezależnej zaufanej kotwicy.

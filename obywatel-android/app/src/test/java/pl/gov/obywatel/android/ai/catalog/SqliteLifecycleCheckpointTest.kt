@@ -4,12 +4,14 @@ package pl.gov.obywatel.android.ai.catalog
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.sql.Connection
 import java.sql.DriverManager
+import java.sql.SQLException
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -75,6 +77,27 @@ class SqliteLifecycleCheckpointTest {
             assertEquals(encode(winner), read())
         } finally {
             workers.shutdownNow()
+        }
+    }
+
+    @Test fun competingConnectionCannotObserveOrReplaceAnUncommittedSuccessor() {
+        initialize()
+        val accepted = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))
+        val competing = initial.copy(transitionSequence = 2, transitionSha256 = "c".repeat(64))
+        open().use { writer ->
+            open().use { contender ->
+                contender.createStatement().use { it.execute("PRAGMA busy_timeout=0") }
+                writer.autoCommit = false
+                assertTrue(replace(writer, initial, accepted))
+                assertEquals(encode(initial), read())
+                val busy = assertThrows(SQLException::class.java) {
+                    replace(contender, initial, competing)
+                }
+                assertEquals(5, busy.errorCode) // SQLITE_BUSY
+                writer.commit()
+                assertFalse(replace(contender, initial, competing))
+                assertEquals(encode(accepted), read())
+            }
         }
     }
 
