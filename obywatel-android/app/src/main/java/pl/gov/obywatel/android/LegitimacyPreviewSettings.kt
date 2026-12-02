@@ -1797,6 +1797,12 @@ internal fun LegitimacyHeraldry(
                 val bitmap = remember(element.assetId, fallback, assetRevision) {
                     element.assetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) } ?: fallback
                 }
+                val localLight = opticalLight?.let { light ->
+                    val angle = element.rotation * kotlin.math.PI / 180.0
+                    val c = kotlin.math.cos(angle).toFloat()
+                    val sn = kotlin.math.sin(angle).toFloat()
+                    floatArrayOf(c * light[0] + sn * light[1], -sn * light[0] + c * light[1], light[2])
+                }
                 Row(
                     modifier = Modifier.offset(x = (element.x * geometryFactor).dp, y = (element.y * geometryFactor).dp).graphicsLayer {
                         rotationZ = element.rotation
@@ -1828,8 +1834,8 @@ internal fun LegitimacyHeraldry(
                                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                                     colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
                                         ?: if (element.id == "graphic-2") imageFilter else null)
-                                if (opticalLight != null && settings.crestBumpStrength > 0f) {
-                                    CredentialBumpMapLayer(worldLight = opticalLight, bitmap = bitmap,
+                                if (localLight != null && settings.crestBumpStrength * element.reliefGain > 0f) {
+                                    CredentialBumpMapLayer(worldLight = localLight, bitmap = bitmap,
                                         strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
                                         profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
                                         modifier = Modifier.fillMaxSize())
@@ -1850,8 +1856,8 @@ internal fun LegitimacyHeraldry(
                                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                                     colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
                                         ?: if (element.id == "graphic-2") imageFilter else null)
-                                if (opticalLight != null && settings.crestBumpStrength > 0f) {
-                                    CredentialBumpMapLayer(worldLight = opticalLight, bitmap = bitmap,
+                                if (localLight != null && settings.crestBumpStrength * element.reliefGain > 0f) {
+                                    CredentialBumpMapLayer(worldLight = localLight, bitmap = bitmap,
                                         strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
                                         profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
                                         modifier = Modifier.fillMaxSize())
