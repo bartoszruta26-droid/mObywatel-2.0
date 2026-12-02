@@ -1758,7 +1758,10 @@ internal fun LegitimacyHeraldry(
     vertical: Boolean = false,
     assetRevision: Int = 0,
     title: String = "DOKUMENT",
-    subtitle: String = ""
+    subtitle: String = "",
+    opticalLight: FloatArray? = null,
+    opticalPitch: Float = 0f,
+    opticalRoll: Float = 0f
 ) {
     val context = LocalContext.current
     val assignedCrest = remember(documentKey, assetRevision, title) {
@@ -1805,11 +1808,20 @@ internal fun LegitimacyHeraldry(
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                             }
-                            if (bitmap != null) Image(bitmap.asImageBitmap(),
-                                contentDescription = "Element graficzny legitymacji ${index + 1}",
-                                modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
-                                colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
-                                    ?: if (element.id == "graphic-2") imageFilter else null)
+                            if (bitmap != null) {
+                            Box(Modifier.size((46f * element.scale * geometryFactor).dp)) {
+                                Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                                    colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
+                                        ?: if (element.id == "graphic-2") imageFilter else null)
+                                if (opticalLight != null && settings.crestBumpStrength > 0f) {
+                                    CredentialBumpMapLayer(worldLight = opticalLight, bitmap = bitmap,
+                                        strength = settings.crestBumpStrength, pitch = opticalPitch, roll = opticalRoll,
+                                        profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
+                                        modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                        }
                             if (element.captionPosition == "Pod grafiką" && element.caption.isNotBlank()) {
                                 Text(element.caption, modifier = Modifier.fillMaxWidth(), fontSize = (10f * element.captionScale * geometryFactor).sp,
                                     lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
@@ -1818,11 +1830,20 @@ internal fun LegitimacyHeraldry(
                             }
                         }
                     } else {
-                        if (bitmap != null) Image(bitmap.asImageBitmap(),
-                            contentDescription = "Element graficzny legitymacji ${index + 1}",
-                            modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
-                            colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
-                                ?: if (element.id == "graphic-2") imageFilter else null)
+                        if (bitmap != null) {
+                            Box(Modifier.size((46f * element.scale * geometryFactor).dp)) {
+                                Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                                    colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
+                                        ?: if (element.id == "graphic-2") imageFilter else null)
+                                if (opticalLight != null && settings.crestBumpStrength > 0f) {
+                                    CredentialBumpMapLayer(worldLight = opticalLight, bitmap = bitmap,
+                                        strength = settings.crestBumpStrength, pitch = opticalPitch, roll = opticalRoll,
+                                        profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
+                                        modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                        }
                         if (element.captionPosition != "Po lewej" && element.caption.isNotBlank()) {
                             Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
                                 lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
@@ -2350,17 +2371,11 @@ internal fun UnifiedCredentialCard(
                                     documentKey = documentKey,
                                     vertical = !horizontal,
                                     assetRevision = assetRevision,
-                                    title = title
+                                    title = title,
+                                    opticalLight = if (animationEnabled) worldLight else null,
+                                    opticalPitch = sensorPitch,
+                                    opticalRoll = sensorRoll
                                 )
-                                if (animationEnabled && crestOpticalBitmap != null && settings.crestBumpStrength > 0f) {
-                                    CredentialBumpMapLayer(
-                                        worldLight = worldLight, bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
-                                                raylight = false,
-                                        pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
-                                        columns = opticalGrid.first, rows = opticalGrid.second,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
                             }
                         }
 
