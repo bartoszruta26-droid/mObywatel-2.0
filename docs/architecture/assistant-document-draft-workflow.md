@@ -145,3 +145,5 @@ przed analizą propozycji pól. Testy kontrolują również liczbę wywołań an
 Parser sprawdza zakres oceny pewności od 0 do 1 przed konwersją z Double do
 Float. Odrzuca np. 1.00000001 oraz −1e−50, nawet jeśli po konwersji mieszczą
 się na granicy dozwolonego zakresu.
+
+Parser odrzuca zbyt długi tekst przed alokacją bufora UTF-8 i sprawdza limit bajtów również dla znaków wielobajtowych. Przy błędnym JSON zwraca ogólną przyczynę użytkową. Wyjątek parsera JSON może zawierać treść proponowanych pól, dlatego pozostaje wewnątrz granicy parsowania.
