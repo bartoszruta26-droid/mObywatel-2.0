@@ -1328,6 +1328,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     fun openDocumentCard(documentId: String) {
+        if (documentId == "vat_group") { activeService = "Służba VAT"; return }
         ActivityHistoryStore.record(
             context = context,
             category = "Dokumenty",
@@ -1713,6 +1714,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Dane dzieci" -> FamilyHealthRecordsScreen(initialSection = "children", onBack = { activeService = null }, readOnly = true)
                     activeService == "eKarta Szczepień" -> FamilyHealthRecordsScreen(initialSection = "vaccines", onBack = { activeService = null }, readOnly = true)
                     activeService == "Dokumenty Rodowe" -> FamilyEntityDocumentsScreen(entityMode = false, readOnly = true, onBack = { activeService = null })
+                    activeService == "Służba VAT" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(onClick = { activeService = null }) { Text("Wstecz") }
+                        Text("Służba VAT", style = MaterialTheme.typography.headlineSmall)
+                        DashboardDocumentGrid(documentDisplayOptions.distinctBy { it.first }.filter { it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden" }, documentCardStyle, ::openDocumentCard)
+                    }
                     activeService != null -> ServiceDetailScreen(
                         title = activeService!!,
                         onBack = { activeService = null },
@@ -1854,7 +1860,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     Spacer(Modifier.height(12.dp))
                                     val dashboardDocuments = documentDisplayOptions.filter {
                                         !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "dashboard"
-                                    }
+                                    } + listOfNotNull(documentDisplayOptions.firstOrNull {
+                                        it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden"
+                                    }?.let { Triple("vat_group", "Służba VAT", it.third) })
                                     if (dashboardDocuments.isNotEmpty()) {
                                         Text("Dokumenty", color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -1868,7 +1876,6 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
-                                    VatDocumentGroupTile(documentPlacements, ::openDocumentCard)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "Zarządzaj",
@@ -3474,7 +3481,7 @@ private fun DashboardDocumentGrid(
                     )
                     Card(
                         modifier = Modifier.weight(1f)
-                            .height(when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp })
+                            .height((when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }) + (if (isStack) (stackMembers.size - 1) * 44 else 0).dp)
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -3571,7 +3578,7 @@ private fun DashboardDocumentGrid(
                                 indication = null
                             ) {
                                 if (draggedId == null) {
-                                    if (isStack) openedStackId = if (openedStackId == id) null else id else onOpen(id)
+                                    if (!isStack) onOpen(id)
                                 }
                             }
                             .testTag("dashboard-document-$id"),
@@ -3583,7 +3590,26 @@ private fun DashboardDocumentGrid(
                             if (dropTargetId == id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                         )
                     ) {
-                        if (tileStyle == "list") {
+                        if (isStack) {
+                            Column(Modifier.fillMaxSize()) {
+                                stackMembers.forEachIndexed { index, (memberId, memberTitle, _) ->
+                                    val last = index == stackMembers.lastIndex
+                                    Box(Modifier.fillMaxWidth()
+                                        .then(if (last) Modifier.weight(1f) else Modifier.height(44.dp))
+                                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                                        .clickable { onOpen(memberId) }
+                                        .testTag("stack-card-$memberId")) {
+                                        DocumentTileArtwork(memberId, Modifier.fillMaxSize())
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(memberTitle, color = Color.White, maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                            if (index == 0) TextButton(onClick = { openedStackId = id }) { Text("⋮", color = Color.White) }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (tileStyle == "list") {
                             Box(Modifier.fillMaxSize()) {
                                 if (isStack) {
                                     val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
