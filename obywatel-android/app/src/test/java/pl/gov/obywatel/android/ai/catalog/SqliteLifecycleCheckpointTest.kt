@@ -97,6 +97,23 @@ class SqliteLifecycleCheckpointTest {
         assertEquals(encode(accepted), read())
     }
 
+    @Test fun retryWithOriginalPredecessorCannotReplaceOrRepeatAnAlreadyCommittedAdvance() {
+        initialize()
+        val accepted = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))
+        open().use { db ->
+            db.autoCommit = false
+            assertTrue(replace(db, initial, accepted))
+            db.commit()
+        }
+        // A restarted caller has the old request but never observed its acknowledgement.
+        val competing = initial.copy(transitionSequence = 2, transitionSha256 = "f".repeat(64))
+        open().use { db ->
+            assertFalse(replace(db, initial, accepted))
+            assertFalse(replace(db, initial, competing))
+        }
+        assertEquals(encode(accepted), read())
+    }
+
     @Test fun reopeningAfterAnUncommittedWriteKeepsTheExactPredecessor() {
         initialize()
         val next = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))

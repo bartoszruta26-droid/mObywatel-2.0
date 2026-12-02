@@ -114,3 +114,8 @@ ją po zatwierdzeniu następcy. Dostawca lokalny odrzuca wtedy zapis oparty na
 nowszym poprzedniku, ale ponownie przyjmuje już raz wykonane przejście. To
 odtwarzalna granica lokalnego CAS. Wdrożenie wymaga trwałego porównania
 z kotwicą spoza domeny odtwarzania kopii.
+
+Scenariusz utraty potwierdzenia po zatwierdzeniu transakcji odtwarza żądanie
+na nowym połączeniu SQLite. Ten sam poprzednik nie może ponownie zatwierdzić
+tej samej operacji ani innego następcy. Odczyt wskazuje stan pierwszej
+zatwierdzonej transakcji. Test modeluje restart wywołującego po zapisie.
