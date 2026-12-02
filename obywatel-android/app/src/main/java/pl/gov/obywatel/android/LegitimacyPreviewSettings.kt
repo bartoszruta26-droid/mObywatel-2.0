@@ -3128,10 +3128,9 @@ private fun CredentialBumpMapLayer(
         val heights = FloatArray(columns * rows)
         val normals = FloatArray(columns * rows * 2)
         val gloss = FloatArray(columns * rows)
-        fun luminance(x: Int, y: Int): Float {
-            val px = x.coerceIn(0, bitmap.width - 1)
-            val py = y.coerceIn(0, bitmap.height - 1)
-            val pixel = bitmap.getPixel(px, py)
+        val dx = (bitmap.width.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
+        val dy = (bitmap.height.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
+        fun luminance(pixel: Int): Float {
             val red = android.graphics.Color.red(pixel) / 255f
             val green = android.graphics.Color.green(pixel) / 255f
             val blue = android.graphics.Color.blue(pixel) / 255f
@@ -3153,21 +3152,19 @@ private fun CredentialBumpMapLayer(
                 val qy = radius - ey
                 val edgeDistance = radius - (kotlin.math.sqrt(maxOf(qx, 0f) * maxOf(qx, 0f) + maxOf(qy, 0f) * maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f))
                 val edgeFraction = if (borderWidth > 0f && edgeDistance >= 0f) (1f - edgeDistance / borderWidth).coerceIn(0f, 1f) else 0f
-                val alphaCenter = android.graphics.Color.alpha(bitmap.getPixel(px, py)) / 255f
-                val dx = (bitmap.width.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
-                val dy = (bitmap.height.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
-                val adjacentAlpha = minOf(
+                val sourcePixel = bitmap.getPixel(px, py)
+                val alphaCenter = android.graphics.Color.alpha(sourcePixel) / 255f
+                val adjacentAlpha = if (borderWidth > 0f && borderHeight > 0f && alphaCenter > 0f) minOf(
                     android.graphics.Color.alpha(bitmap.getPixel((px - dx).coerceIn(0, bitmap.width - 1), py)),
                     android.graphics.Color.alpha(bitmap.getPixel((px + dx).coerceIn(0, bitmap.width - 1), py)),
                     android.graphics.Color.alpha(bitmap.getPixel(px, (py - dy).coerceIn(0, bitmap.height - 1))),
                     android.graphics.Color.alpha(bitmap.getPixel(px, (py + dy).coerceIn(0, bitmap.height - 1)))
-                ) / 255f
+                ) / 255f else alphaCenter
                 val contour = if (borderWidth > 0f) (alphaCenter - adjacentAlpha).coerceIn(0f, 1f) else 0f
                 val border = maxOf(contour, edgeFraction * edgeFraction * (3f - 2f * edgeFraction)) * borderHeight
-                heights[sample] = CredentialReliefMap.quantizeLuminance(maxOf(luminance(px, py), border), bitDepth)
+                heights[sample] = CredentialReliefMap.quantizeLuminance(maxOf(luminance(sourcePixel), border), bitDepth)
                 // Mapa połysku jest osobnym kanałem i nie zależy od pochodnych wysokości.
-                val sourcePixel = bitmap.getPixel(px, py)
-                val sourceAlpha = android.graphics.Color.alpha(sourcePixel) / 255f
+                val sourceAlpha = alphaCenter
                 val sourceLuma = (android.graphics.Color.red(sourcePixel) * 0.2126f +
                     android.graphics.Color.green(sourcePixel) * 0.7152f +
                     android.graphics.Color.blue(sourcePixel) * 0.0722f) / 255f
