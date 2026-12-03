@@ -61,4 +61,32 @@ class PreviewDisplayRotationInstrumentedTest {
             remap(PreviewDisplayRotation.QUARTER, tilted))
         assertArrayEquals(tilted, restored, 0.00001f)
     }
+    @Test fun nearVerticalQuaternionStaysFiniteInEveryDisplayRotation() {
+        val raw = floatArrayOf(0.72f, 0f, 0f, 0.72f, Float.NaN)
+        val normalised = FloatArray(4)
+        assertTrue(normalizePreviewRotationVector(raw, normalised))
+        val full = FloatArray(9)
+        SensorManager.getRotationMatrixFromVector(full, normalised)
+        for (rotation in PreviewDisplayRotation.entries) {
+            val adjusted = remap(rotation, full)
+            assertTrue(clampPreviewPitchSine(adjusted))
+            val angles = SensorManager.getOrientation(adjusted, FloatArray(3))
+            assertTrue(angles.all { it.isFinite() })
+        }
+        assertEquals(0.72f, raw[0], 0f)
+        assertEquals(0.72f, raw[3], 0f)
+        // The fifth component is accuracy metadata, not part of the quaternion.
+        assertTrue(raw[4].isNaN())
+    }
+
+    @Test fun nearVerticalPitchMatchesNormalisedReferenceInNaturalOrientation() {
+        val vector = FloatArray(4)
+        assertTrue(normalizePreviewRotationVector(floatArrayOf(0.72f, 0f, 0f, 0.72f), vector))
+        val matrix = FloatArray(9)
+        SensorManager.getRotationMatrixFromVector(matrix, vector)
+        val adjusted = remap(PreviewDisplayRotation.NATURAL, matrix)
+        assertTrue(clampPreviewPitchSine(adjusted))
+        val angles = SensorManager.getOrientation(adjusted, FloatArray(3))
+        assertEquals(-(Math.PI / 2).toFloat(), angles[1], 0.001f)
+    }
 }

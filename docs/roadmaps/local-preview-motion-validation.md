@@ -40,6 +40,12 @@ Zakres: podgląd wzoru na Androidzie, obsługa ustawień ograniczenia ruchu, cyk
 | 21 | Układ pionowy i poziomy podglądu | Oba układy dostępne, stałe oznaczenie lokalnego podglądu obecne | testy fikcyjnej próbki |
 | 22 | Motyw i okno | Zmiana motywu oraz rozmiaru okna bez utraty dostępności przycisku i oznaczenia wzoru | testy komponentów + rzeczywisty resize |
 
+### Próba graniczna: pochylenie bliskie pionu
+
+- W testach podstaw syntetyczną próbkę o normie bliskiej jedności i przejdź kolejno przez cztery mapowania ekranu. Po normalizacji i przeliczeniu kąty muszą być skończone. Nie wykorzystuj danych dokumentów ani nagrań z czujnika użytkownika.
+- W ręcznej próbie z fikcyjną kartą powoli przechyl telefon do prawie pionowej pozycji i wróć, osobno w pionowej i poziomej orientacji ekranu. Oceń ciągłość ruchu, brak zatrzymania na starej pozycji i czytelność stałego oznaczenia wzoru. Powtórz po przejściu aplikacji do tła oraz przy systemowym wyłączeniu animacji.
+- Wynik syntetycznej próby JVM nie zastępuje testu Androida. Nie oznaczaj akceptacji scenariusza urządzeniowego bez rzeczywistej obserwacji i zapisu modelu, wersji systemu oraz pełnego SHA. Test `PreviewDisplayRotationInstrumentedTest` używa funkcji Androida, ale nie odtwarza zachowania fizycznego czujnika.
+
 ## 3. Pomiary
 
 Na komputerze z zainstalowanymi Android Platform Tools, po podłączeniu autoryzowanego urządzenia testowego:
