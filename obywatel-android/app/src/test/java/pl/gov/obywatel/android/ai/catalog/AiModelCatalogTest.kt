@@ -212,4 +212,24 @@ class AiModelCatalogTest {
         assertTrue(store.remove(descriptor.id, descriptor.version, isActive = false))
         assertFalse(store.remove(descriptor.id, descriptor.version, isActive = false))
     }
+
+    @Test fun rejectsCoercedResourceLimitsIdentitiesAndAbiRestrictions() {
+        for (invalid in listOf(
+            modelJson().put("artifactSizeBytes", 1.5),
+            modelJson().put("minimumRamBytes", "4096"),
+            modelJson().put("id", 42),
+            modelJson().put("requiredAbis", "arm64-v8a"),
+            modelJson().put("languages", JSONArray().put(true))
+        )) {
+            assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(manifest(invalid)) }
+        }
+        for (invalidVersion in listOf<Any>("1", 1.5, 4_294_967_297L)) {
+            val invalid = JSONObject(manifest(modelJson())).put("schemaVersion", invalidVersion)
+            assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(invalid.toString()) }
+        }
+        val optional = modelJson().apply { remove("requiredAbis"); put("minimumRamBytes", JSONObject.NULL) }
+        val parsed = AiModelManifestParser.parse(manifest(optional)).models.single()
+        assertTrue(parsed.requiredAbis.isEmpty())
+        assertNull(parsed.minimumRamBytes)
+    }
 }

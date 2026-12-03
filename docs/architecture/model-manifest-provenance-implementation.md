@@ -43,3 +43,5 @@ Prywatny plik aplikacji, nawet z podpisem i atomowym zapisem, nie zapewnia ochro
 Implementacja pozostaje w module Android/Kotlin używającym Java 17 i `minSdk 26`; nie dodaje bibliotek natywnych ani zależności runtime.
 
 Testy obejmują odrzucenie nadmiernie długiego Base64 przed dekodowaniem, powiązanie dowodu z manifestem i dokładnym checkpointem, unieważnienie dowodu po rotacji pakietu, odmowę instalacji przy unieważnieniu klucza podczas pobierania oraz odmowę aktywacji już zainstalowanego artefaktu po unieważnieniu klucza.
+
+Wersja schematu, rewizja, rozmiar artefaktu i podany limit RAM wymagają liczb całkowitych mieszczących się w typie Long. Parser weryfikuje wersję przed zwężeniem typu. Podane ograniczenia ABI, języki i możliwości wymagają tablic tekstów. Pomyłka typu w `requiredAbis` odrzuca manifest, aby uszkodzone ograniczenie sprzętowe nie zostało potraktowane jako pusta lista. Brak opcjonalnej tablicy zachowuje dotychczasowe znaczenie.
