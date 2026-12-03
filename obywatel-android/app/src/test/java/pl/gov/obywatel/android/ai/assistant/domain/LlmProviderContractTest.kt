@@ -148,4 +148,21 @@ class LlmProviderContractTest {
         }
         assertTrue(LlmEvent.Completed("request-1", LlmFinishReason.STOP).requestId == "request-1")
     }
+
+    @Test
+    fun diagnosticStringsDoNotExposeConversationContentsOrToolArguments() {
+        val privateText = "FIKCYJNA-TRESC"
+        val plain = LlmContentPart.PlainText(privateText)
+        val excerpt = LlmContentPart.UntrustedDocumentExcerpt(privateText, privateText, privateText, 0, privateText.length)
+        val output = LlmContentPart.UntrustedToolOutput(privateText, privateText, privateText)
+        val message = LlmMessage(LlmMessageRole.USER, listOf(plain, excerpt))
+        val request = LlmRequest(privateText, modelId, listOf(message), stopSequences = listOf(privateText))
+        val proposal = LlmToolCallProposal(privateText, privateText, privateText)
+        for (value in listOf(plain, excerpt, output, message, request, proposal,
+            LlmEvent.TextDelta(privateText, privateText), LlmEvent.ToolCallProposed(privateText, proposal))) {
+            assertTrue(privateText !in value.toString())
+        }
+        assertEquals(privateText, plain.text)
+        assertEquals(privateText, proposal.argumentsJson)
+    }
 }
