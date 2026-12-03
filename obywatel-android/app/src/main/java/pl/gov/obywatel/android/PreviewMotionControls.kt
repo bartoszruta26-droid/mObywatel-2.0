@@ -20,6 +20,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+internal val previewMotionButtonBackground = Color(0xFF2167BA)
+internal val previewMotionButtonForeground = Color.White
+
 @Composable
 internal fun PreviewMotionControls(
     animationEnabled: Boolean,
@@ -40,7 +43,10 @@ internal fun PreviewMotionControls(
                 }
             },
             shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2879D8), contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = previewMotionButtonBackground,
+                contentColor = previewMotionButtonForeground
+            ),
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
         ) {
             Text(
