@@ -1,0 +1,50 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+
+# Kontrakt domenowy ASR — etap ASR-01A
+
+## Cel
+
+Zdefiniować niezależny od runtime'u kontrakt rozpoznawania mowy, tak aby można było wymieniać silnik i model bez zmiany UI dyktowania. Etap nie włącza mikrofonu, nie dodaje uprawnień Androida i nie pobiera modelu.
+
+## Format audio
+
+Kontrakt przyjmuje porcje PCM S16LE, mono, 16 kHz. Adapter mikrofonu odpowiada za resampling i przygotowanie ramek. Każda porcja ma monotoniczny znacznik czasu względem początku sesji. Obiekt kopiuje bajty wejściowe i udostępnia wyłącznie kopię, aby producent audio nie mógł zmienić danych już przekazanych do silnika.
+
+Porcja jest ograniczona do jednej sekundy audio. Dłuższe nagranie musi być przekazywane jako wiele porcji.
+
+## Rozdzielenie dyktowania i komend
+
+- `DICTATION` jest trybem domyślnym. Wynik trafia do edytowanego pola tekstowego i nigdy nie jest wykonywany jako komenda.
+- `COMMANDS` jest osobnym, jawnie wybranym trybem. Rozpoznany tekst może trafić wyłącznie do osobnego parsera intencji i allowlisty komend.
+- Zmiana trybu wymaga widocznego stanu UI. Nie wolno automatycznie przełączać dyktowania w tryb komend na podstawie treści wypowiedzi.
+- Działania wysokiego ryzyka wymagają osobnego potwierdzenia po rozpoznaniu intencji.
+
+## Prywatność i lokalność
+
+Domyślny tryb wykonania to `LOCAL_ONLY`. Provider zdalny może być użyty wyłącznie po jawnym zatwierdzeniu przetwarzania zdalnego przez warstwę aplikacji. Adapter nie może logować audio, transkrypcji, fragmentów rozpoznania ani danych medycznych. Brak mikrofonu, odmowa uprawnienia, brak modelu i blokada sieci są odrębnymi błędami.
+
+## Kontrakt
+
+- `AsrRequest` zawiera identyfikator sesji, język BCP-47, tryb dyktowania/komend, lokalność i limit czasu.
+- `AsrAudioChunk` zawiera niezmienne bajty PCM i znacznik czasu.
+- `AsrEvent` rozróżnia start, wynik częściowy, wynik końcowy, zakończenie i błąd.
+- Wynik końcowy może zawierać segmenty słów z przedziałami czasowymi i confidence.
+- Confidence jest opcjonalne; wartość nie jest prawdopodobieństwem klinicznym ani miarą prawdziwości wypowiedzi.
+- Strumień kończy się zdarzeniem `Completed` albo `Failed`. `cancel(sessionId)` jest bezpieczne dla nieznanej sesji.
+
+## Testy
+
+Testy JVM obejmują domyślny tryb polskiego dyktowania, jawne przełączenie na komendy, walidację języka i limitu czasu, niezmienność bajtów, granice ramek, timestampy, confidence, kolejność segmentów i zakres czasu wypowiedzi.
+
+## Poza zakresem
+
+- Android `RECORD_AUDIO`, AudioRecord/AudioTrack i obsługa lifecycle;
+- resampling i echo cancellation;
+- Sherpa-ONNX, Vosk, Whisper lub inny runtime;
+- pobieranie wag, licencje modelu i aktywacja;
+- parser komend, UI dyktowania i historia transkrypcji.
+
+## Następny etap
+
+Osobny adapter mikrofonu powinien uzyskać uprawnienie dopiero po akcji użytkownika, obsłużyć przerwanie sesji przez połączenie telefoniczne i utratę audio focus oraz przekazywać PCM bez zapisywania surowego audio. Wybór runtime'u ASR wymaga osobnego audytu licencji kodu, wag, fonetyzatora i testów polskiego korpusu.

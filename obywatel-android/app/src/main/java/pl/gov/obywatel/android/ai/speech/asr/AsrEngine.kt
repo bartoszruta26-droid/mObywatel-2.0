@@ -1,0 +1,206 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android.ai.speech.asr
+
+import kotlinx.coroutines.flow.Flow
+
+enum class AsrRecognitionMode {
+    /** Recognized text is edited as text and is never interpreted as an application command. */
+    DICTATION,
+
+    /** Recognized text may be parsed by a separate allowlisted command interpreter. */
+    COMMANDS
+}
+
+enum class AsrExecutionMode {
+    LOCAL_ONLY,
+    REMOTE_USER_APPROVED
+}
+
+enum class AsrAudioFormat { PCM_S16LE_MONO_16_KHZ }
+
+data class AsrRequest(
+    val sessionId: String,
+    val languageTag: String = "pl-PL",
+    val mode: AsrRecognitionMode = AsrRecognitionMode.DICTATION,
+    val executionMode: AsrExecutionMode = AsrExecutionMode.LOCAL_ONLY,
+    val maxDurationMs: Long = DEFAULT_MAX_DURATION_MS,
+    val emitPartialResults: Boolean = true
+) {
+    init {
+        require(SESSION_ID_PATTERN.matches(sessionId))
+        require(LANGUAGE_TAG_PATTERN.matches(languageTag))
+        require(maxDurationMs in MIN_DURATION_MS..MAX_DURATION_MS)
+    }
+
+    companion object {
+        const val MIN_DURATION_MS = 1_000L
+        const val DEFAULT_MAX_DURATION_MS = 60_000L
+        const val MAX_DURATION_MS = 120_000L
+        private val SESSION_ID_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+        private val LANGUAGE_TAG_PATTERN = Regex("^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+    }
+}
+
+/**
+ * Immutable audio chunk. Input bytes are copied and can only be read through another copy.
+ * The contract accepts mono signed 16-bit little-endian PCM at 16 kHz; adapters resample
+ * device microphone input before handing it to the recognition engine.
+ */
+class AsrAudioChunk(
+    pcmS16le: ByteArray,
+    val timestampMs: Long
+) {
+    private val samples = pcmS16le.copyOf()
+
+    val byteCount: Int get() = samples.size
+
+    init {
+        require(timestampMs >= 0)
+        require(samples.isNotEmpty() && samples.size <= MAX_CHUNK_BYTES)
+        require(samples.size % BYTES_PER_SAMPLE == 0) {
+            "PCM S16LE musi zawierać pełną liczbę próbek."
+        }
+    }
+
+    fun copySamples(): ByteArray = samples.copyOf()
+
+    companion object {
+        const val SAMPLE_RATE_HZ = 16_000
+        const val CHANNEL_COUNT = 1
+        const val BYTES_PER_SAMPLE = 2
+        const val MAX_CHUNK_BYTES = SAMPLE_RATE_HZ * BYTES_PER_SAMPLE
+    }
+}
+
+data class AsrWordSegment(
+    val text: String,
+    val startTimeMs: Long,
+    val endTimeMs: Long,
+    val confidence: Float?
+) {
+    init {
+        require(text.isNotBlank())
+        require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+        require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
+    }
+}
+
+data class AsrEngineCapabilities(
+    val executionLocation: AsrExecutionLocation,
+    val supportedLanguages: Set<String>,
+    val supportsPartialResults: Boolean,
+    val supportsWordTimestamps: Boolean,
+    val maxDurationMs: Long
+) {
+    init {
+        require(supportedLanguages.isNotEmpty())
+        require(supportedLanguages.all { LANGUAGE_TAG_PATTERN.matches(it) })
+        require(maxDurationMs in AsrRequest.MIN_DURATION_MS..AsrRequest.MAX_DURATION_MS)
+    }
+
+    companion object {
+        private val LANGUAGE_TAG_PATTERN = Regex("^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+    }
+}
+
+enum class AsrExecutionLocation { LOCAL, REMOTE }
+
+enum class AsrCompletionReason { END_OF_INPUT, DURATION_LIMIT, USER_STOPPED }
+
+enum class AsrFailureCode {
+    MODEL_UNAVAILABLE,
+    PERMISSION_DENIED,
+    AUDIO_SOURCE_UNAVAILABLE,
+    UNSUPPORTED_LANGUAGE,
+    RESOURCE_EXHAUSTED,
+    NETWORK_DISALLOWED,
+    INVALID_AUDIO,
+    RUNTIME_FAILURE,
+    CANCELLED
+}
+
+data class AsrFailure(
+    val code: AsrFailureCode,
+    val retryable: Boolean
+)
+
+sealed interface AsrEvent {
+    val sessionId: String
+
+    data class Started(override val sessionId: String) : AsrEvent {
+        init { require(SESSION_ID_PATTERN.matches(sessionId)) }
+    }
+
+    data class PartialResult(
+        override val sessionId: String,
+        val text: String,
+        val startTimeMs: Long,
+        val endTimeMs: Long,
+        val confidence: Float?
+    ) : AsrEvent {
+        init {
+            require(SESSION_ID_PATTERN.matches(sessionId))
+            require(text.isNotEmpty())
+            require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+            require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
+        }
+    }
+
+    data class FinalResult(
+        override val sessionId: String,
+        val text: String,
+        val segments: List<AsrWordSegment>,
+        val startTimeMs: Long,
+        val endTimeMs: Long,
+        val confidence: Float?
+    ) : AsrEvent {
+        init {
+            require(SESSION_ID_PATTERN.matches(sessionId))
+            require(text.isNotEmpty())
+            require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+            require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
+            require(segments.size <= MAX_SEGMENTS)
+            require(segments.zipWithNext().all { (left, right) -> left.startTimeMs <= right.startTimeMs })
+            require(segments.all { it.startTimeMs >= startTimeMs && it.endTimeMs <= endTimeMs })
+        }
+
+        companion object {
+            const val MAX_SEGMENTS = 4_096
+        }
+    }
+
+    data class Completed(
+        override val sessionId: String,
+        val reason: AsrCompletionReason
+    ) : AsrEvent {
+        init { require(SESSION_ID_PATTERN.matches(sessionId)) }
+    }
+
+    data class Failed(
+        override val sessionId: String,
+        val failure: AsrFailure
+    ) : AsrEvent {
+        init { require(SESSION_ID_PATTERN.matches(sessionId)) }
+    }
+
+    companion object {
+        private val SESSION_ID_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    }
+}
+
+/**
+ * Runtime-neutral ASR boundary. The provider consumes timestamped PCM chunks and emits
+ * partial/final text events. A session terminates with Completed or Failed; cancel() is
+ * safe for an unknown session ID. Implementations must not log audio or recognized text.
+ */
+interface AsrEngine {
+    val engineId: String
+    val capabilities: AsrEngineCapabilities
+
+    fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent>
+
+    suspend fun cancel(sessionId: String)
+
+    suspend fun release()
+}
