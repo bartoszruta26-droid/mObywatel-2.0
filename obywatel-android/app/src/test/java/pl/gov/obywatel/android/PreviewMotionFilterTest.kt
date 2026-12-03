@@ -74,6 +74,29 @@ class PreviewMotionFilterTest {
         val f=PreviewMotionFilter(); f.update(0f,0f,1); val p=f.update(20f,0f,100_000_001); check(f.update(0f,0f,200_000_001).pitch<p.pitch)
     }
 
+    @Test fun neutralPitchSettlesExactlyWithoutStoppingRoll() {
+        val filter = PreviewMotionFilter()
+        filter.update(0f, 0f, 1)
+        filter.update(18f, 10f, 80_000_001)
+        repeat(30) {
+            filter.update(0f, 10f, 80_000_001L + (it + 1) * 20_000_000L)
+        }
+        check(filter.current.pitch == 0f)
+        check(filter.current.roll > 9f)
+        val settled = filter.current.pitch
+        check(filter.update(0f, 10f, 700_000_001).pitch == settled)
+    }
+
+    @Test fun deliberateSmallNonNeutralTiltIsNotZeroed() {
+        val filter = PreviewMotionFilter()
+        filter.update(0f, 0f, 1)
+        repeat(20) {
+            filter.update(0.03f, 0f, 1L + (it + 1) * 20_000_000L)
+        }
+        check(filter.current.pitch in 0.02f..0.04f)
+        check(filter.current.roll == 0f)
+    }
+
     @Test fun newInstanceNeutral() {
         val f=PreviewMotionFilter(); f.update(0f,0f,1); f.update(20f,20f,100_000_001); close(PreviewMotionFilter().current.pitch,0f)
     }
