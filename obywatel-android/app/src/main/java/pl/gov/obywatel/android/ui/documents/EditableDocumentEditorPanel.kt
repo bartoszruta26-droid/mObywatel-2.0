@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ActivityHistoryStore
 import pl.gov.obywatel.android.documentprocessing.EditableDocument
+import pl.gov.obywatel.android.documentprocessing.BlockOrigin
+import pl.gov.obywatel.android.documentprocessing.BlockReviewState
 import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
 import pl.gov.obywatel.android.documentprocessing.DocxExportMode
 import pl.gov.obywatel.android.documentprocessing.ImageDocumentBlock
@@ -65,6 +67,50 @@ internal fun EditableDocumentEditorPanel(
         )
         DocumentEditorSection("OCR") {
             Text("Dokument źródłowy: ${current.pages.size} stron. Rozpoznawanie i import odbywają się na ekranie źródłowym.", style = MaterialTheme.typography.bodySmall)
+            val recognized = current.pages.flatMap { page ->
+                page.blocks.filter { it.provenance.origin == BlockOrigin.OCR }
+                    .sortedBy { it.readingOrder }.map { page.number to it }
+            }
+            Text("Bloki OCR: ${recognized.size}; sprawdzone: ${recognized.count { it.second.provenance.reviewState == BlockReviewState.APPROVED }}",
+                style = MaterialTheme.typography.bodySmall)
+            if (recognized.isEmpty()) {
+                Text("Brak bloków rozpoznanych przez OCR w tej kopii.", style = MaterialTheme.typography.bodySmall)
+            }
+            recognized.forEach { (pageNumber, block) ->
+                val state = block.provenance.reviewState
+                val reviewLabel = when (state) {
+                    BlockReviewState.UNREVIEWED -> "niesprawdzony"
+                    BlockReviewState.NEEDS_REVIEW -> "wymaga sprawdzenia"
+                    BlockReviewState.CORRECTED -> "po korekcie"
+                    BlockReviewState.APPROVED -> "sprawdzony"
+                }
+                val excerpt = when (block) {
+                    is TextDocumentBlock -> block.text
+                    is TableDocumentBlock -> block.rows.joinToString(" | ") { row -> row.joinToString(" · ") { it.text } }
+                    is ImageDocumentBlock -> block.asset.fileName
+                }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Strona $pageNumber", style = MaterialTheme.typography.labelLarge)
+                    Text("Status: $reviewLabel", style = MaterialTheme.typography.bodySmall)
+                    Text("Odczyt: ${excerpt.take(500)}", style = MaterialTheme.typography.bodySmall)
+                    block.provenance.originalText?.let { original ->
+                        Text("Przed korektą: ${original.take(500)}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    val confidence = block.provenance.confidence
+                    Text(if (confidence == null) "Pewność OCR: brak danych"
+                        else "Pewność OCR: ${(confidence * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(enabled = state != BlockReviewState.APPROVED, onClick = {
+                        current = EditableDocumentEditor.reviewOcrBlock(current, block.id, BlockReviewState.APPROVED)
+                        onDocumentChanged(current)
+                    }) { Text("Oznacz jako sprawdzony") }
+                    OutlinedButton(enabled = state != BlockReviewState.NEEDS_REVIEW, onClick = {
+                        current = EditableDocumentEditor.reviewOcrBlock(current, block.id, BlockReviewState.NEEDS_REVIEW)
+                        onDocumentChanged(current)
+                    }) { Text("Wymaga sprawdzenia") }
+                }
+            }
+
         }
         DocumentEditorSection("Wprowadzanie danych") {
         current.pages.forEach { page ->

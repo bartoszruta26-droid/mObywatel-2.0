@@ -175,4 +175,29 @@ class EditableDocumentEditorPanelTest {
         composeRule.onNodeWithText("Zastąp obraz").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(listOf("image-1"), requests) }
     }
+
+    @Test
+    fun ocrReviewCanApproveAndFlagRecognizedTextWithoutEditingSource() {
+        var changed: EditableDocument? = null
+        composeRule.setContent {
+            ObywatelTheme {
+                EditableDocumentEditorPanel(source, { changed = it }, { _, _ -> }, {})
+            }
+        }
+        composeRule.onNodeWithText("OCR").performScrollTo().performClick()
+        composeRule.onNodeWithText("Odczyt: Pierwotny odczyt").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Oznacz jako sprawdzony").performScrollTo().performClick()
+        composeRule.onNodeWithText("Status: sprawdzony").performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle {
+            assertEquals(BlockReviewState.APPROVED, changed!!.pages.single().blocks.single().provenance.reviewState)
+        }
+        composeRule.onNodeWithText("Wymaga sprawdzenia").performScrollTo().performClick()
+        composeRule.onNodeWithText("Status: wymaga sprawdzenia").performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle {
+            val block = changed!!.pages.single().blocks.single() as TextDocumentBlock
+            assertEquals(BlockReviewState.NEEDS_REVIEW, block.provenance.reviewState)
+            assertEquals("Pierwotny odczyt", block.text)
+            assertEquals(BlockReviewState.UNREVIEWED, source.pages.single().blocks.single().provenance.reviewState)
+        }
+    }
 }
