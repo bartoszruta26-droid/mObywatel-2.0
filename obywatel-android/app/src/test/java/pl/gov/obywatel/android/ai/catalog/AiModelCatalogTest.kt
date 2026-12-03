@@ -59,6 +59,22 @@ class AiModelCatalogTest {
     }
 
     @Test
+    fun rejectsNonIntegerOrOutOfRangeManifestRevision() {
+        val fractional = JSONObject(manifest(modelJson())).put("revision", 1.5).toString()
+        val stringValue = JSONObject(manifest(modelJson())).put("revision", "7").toString()
+        val overflow = manifest(modelJson()).replace(
+            "\"models\"",
+            "\"revision\":9223372036854775808,\"models\""
+        )
+        val zero = JSONObject(manifest(modelJson())).put("revision", 0).toString()
+
+        assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(fractional) }
+        assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(stringValue) }
+        assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(overflow) }
+        assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(zero) }
+    }
+
+    @Test
     fun rejectsUnsupportedSchemaAndDuplicateIdentity() {
         val unsupported = JSONObject(manifest(modelJson())).put("schemaVersion", 99).toString()
         assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(unsupported) }
@@ -195,5 +211,25 @@ class AiModelCatalogTest {
         store.install(descriptor, ByteArrayInputStream(artifact))
         assertTrue(store.remove(descriptor.id, descriptor.version, isActive = false))
         assertFalse(store.remove(descriptor.id, descriptor.version, isActive = false))
+    }
+
+    @Test fun rejectsCoercedResourceLimitsIdentitiesAndAbiRestrictions() {
+        for (invalid in listOf(
+            modelJson().put("artifactSizeBytes", 1.5),
+            modelJson().put("minimumRamBytes", "4096"),
+            modelJson().put("id", 42),
+            modelJson().put("requiredAbis", "arm64-v8a"),
+            modelJson().put("languages", JSONArray().put(true))
+        )) {
+            assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(manifest(invalid)) }
+        }
+        for (invalidVersion in listOf<Any>("1", 1.5, 4_294_967_297L)) {
+            val invalid = JSONObject(manifest(modelJson())).put("schemaVersion", invalidVersion)
+            assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(invalid.toString()) }
+        }
+        val optional = modelJson().apply { remove("requiredAbis"); put("minimumRamBytes", JSONObject.NULL) }
+        val parsed = AiModelManifestParser.parse(manifest(optional)).models.single()
+        assertTrue(parsed.requiredAbis.isEmpty())
+        assertNull(parsed.minimumRamBytes)
     }
 }

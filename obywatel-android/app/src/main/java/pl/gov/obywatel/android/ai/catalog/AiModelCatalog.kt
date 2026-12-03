@@ -33,7 +33,8 @@ data class AiModelDescriptor(
 
 data class AiModelManifest(
     val schemaVersion: Int,
-    val models: List<AiModelDescriptor>
+    val models: List<AiModelDescriptor>,
+    val revision: Long? = null
 )
 
 class ModelManifestException(message: String, cause: Throwable? = null) :
@@ -108,15 +109,20 @@ object AiModelManifestParser {
     const val MAX_ARTIFACT_BYTES = 20L * 1024 * 1024 * 1024
 
     fun parse(json: String): AiModelManifest {
-        if (json.toByteArray(Charsets.UTF_8).size > MAX_MANIFEST_BYTES) {
+        if (json.length > MAX_MANIFEST_BYTES || json.toByteArray(Charsets.UTF_8).size > MAX_MANIFEST_BYTES) {
             throw ModelManifestException("Manifest przekracza limit 2 MiB.")
         }
         try {
             val root = JSONObject(json)
-            val schemaVersion = root.getInt("schemaVersion")
-            if (schemaVersion != CURRENT_SCHEMA_VERSION) {
+            val schemaVersion = root.integer("schemaVersion")
+            if (schemaVersion != CURRENT_SCHEMA_VERSION.toLong()) {
                 throw ModelManifestException("Nieobsługiwana wersja manifestu: $schemaVersion.")
             }
+            val revision = if (root.has("revision")) {
+                root.integer("revision").also {
+                    if (it <= 0L) throw ModelManifestException("Rewizja manifestu musi być dodatnia.")
+                }
+            } else null
             val entries = root.getJSONArray("models")
             if (entries.length() > MAX_MODELS) {
                 throw ModelManifestException("Manifest zawiera zbyt wiele modeli.")
@@ -131,7 +137,7 @@ object AiModelManifestParser {
                 }
                 models += descriptor
             }
-            return AiModelManifest(schemaVersion, models)
+            return AiModelManifest(CURRENT_SCHEMA_VERSION, models, revision)
         } catch (failure: ModelManifestException) {
             throw failure
         } catch (failure: JSONException) {
@@ -147,12 +153,12 @@ object AiModelManifestParser {
         val task = runCatching {
             AiModelTask.valueOf(json.requiredString("task").uppercase(Locale.ROOT))
         }.getOrElse { throw ModelManifestException("Nieznane zadanie modelu.") }
-        val size = json.getLong("artifactSizeBytes")
+        val size = json.integer("artifactSizeBytes")
         if (size <= 0L || size > MAX_ARTIFACT_BYTES) {
             throw ModelManifestException("Nieprawidłowy rozmiar artefaktu.")
         }
         val ram = if (json.isNull("minimumRamBytes") || !json.has("minimumRamBytes")) null
-            else json.getLong("minimumRamBytes").also {
+            else json.integer("minimumRamBytes").also {
                 if (it <= 0L) throw ModelManifestException("minimumRamBytes musi być dodatnie.")
             }
         val sha = json.requiredString("sha256").lowercase(Locale.ROOT)
@@ -189,8 +195,12 @@ object AiModelManifestParser {
         )
     }
 
+    private fun JSONObject.integer(key: String): Long =
+        (opt(key) as? Number)?.toString()?.toLongOrNull()
+            ?: throw ModelManifestException("Pole '$key' wymaga całkowitej liczby JSON.")
+
     private fun JSONObject.requiredString(key: String): String {
-        val value = optString(key, "").trim()
+        val value = (opt(key) as? String)?.trim().orEmpty()
         if (value.isEmpty() || value.length > 512) {
             throw ModelManifestException("Pole '$key' jest puste lub przekracza limit.")
         }
@@ -198,11 +208,12 @@ object AiModelManifestParser {
     }
 
     private fun JSONObject.stringSet(key: String): Set<String> {
-        val array = optJSONArray(key) ?: JSONArray()
+        if (!has(key)) return emptySet()
+        val array = optJSONArray(key) ?: throw ModelManifestException("Pole '$key' wymaga tablicy.")
         if (array.length() > 128) throw ModelManifestException("Pole '$key' zawiera zbyt wiele elementów.")
         return buildSet {
             for (index in 0 until array.length()) {
-                val value = array.optString(index, "").trim()
+                val value = (array.opt(index) as? String)?.trim().orEmpty()
                 if (value.isEmpty() || value.length > 128) {
                     throw ModelManifestException("Nieprawidłowy element pola '$key'.")
                 }

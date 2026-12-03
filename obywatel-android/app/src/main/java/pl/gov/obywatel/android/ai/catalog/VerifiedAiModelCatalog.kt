@@ -5,6 +5,20 @@ package pl.gov.obywatel.android.ai.catalog
 import java.util.Collections
 import java.util.LinkedHashSet
 
+private fun requireCurrentFreshness(
+    current: VerifiedModelManifest,
+    checkpoint: ModelManifestCheckpoint
+) {
+    val revision = current.manifest.revision
+        ?: throw ModelManifestException("Manifest podpisany nie zawiera monotonicznej rewizji.")
+    if (checkpoint.revision != revision ||
+        checkpoint.manifestSha256 != current.provenance.manifestSha256) {
+        throw ModelManifestException(
+            "Manifest jest starszy, nieaktualny albo nie odpowiada checkpointowi zaufanej rewizji."
+        )
+    }
+}
+
 /**
  * A catalog that can be consumed by installation code only after its exact manifest
  * bytes have been verified by the current root-authenticated trust store.
@@ -17,6 +31,7 @@ class VerifiedAiModelCatalog private constructor(
     private val signatureBase64: String,
     private val signingKeyId: String,
     private val trustStore: ModelManifestTrustStore,
+    private val freshnessAnchor: ModelManifestFreshnessAnchor,
     manifest: AiModelManifest,
     val provenance: ModelManifestProvenance
 ) : AiModelCatalog {
@@ -31,12 +46,15 @@ class VerifiedAiModelCatalog private constructor(
 
     /** Fail closed if the signing key or any part of the trust checkpoint has changed. */
     fun assertCurrent() {
-        val current = trustStore.verifyManifestWithProvenance(
-            signedManifestBytes,
-            signatureBase64,
-            signingKeyId
-        )
-        requireSameProvenance(current)
+        freshnessAnchor.withCheckpoint { checkpoint ->
+            val current = trustStore.verifyManifestWithProvenance(
+                signedManifestBytes,
+                signatureBase64,
+                signingKeyId
+            )
+            requireCurrentFreshness(current, checkpoint)
+            requireSameProvenance(current)
+        }
     }
 
     /**
@@ -44,13 +62,16 @@ class VerifiedAiModelCatalog private constructor(
      * updates. Do not perform network or large-file I/O inside [action].
      */
     internal fun <T> withCurrentProof(action: () -> T): T =
-        trustStore.withVerifiedManifest(
-            signedManifestBytes,
-            signatureBase64,
-            signingKeyId
-        ) { current ->
-            requireSameProvenance(current)
-            action()
+        freshnessAnchor.withCheckpoint { checkpoint ->
+            trustStore.withVerifiedManifest(
+                signedManifestBytes,
+                signatureBase64,
+                signingKeyId
+            ) { current ->
+                requireCurrentFreshness(current, checkpoint)
+                requireSameProvenance(current)
+                action()
+            }
         }
 
     private fun immutableManifestCopy(source: AiModelManifest): AiModelManifest {
@@ -63,7 +84,8 @@ class VerifiedAiModelCatalog private constructor(
         }
         return AiModelManifest(
             schemaVersion = source.schemaVersion,
-            models = Collections.unmodifiableList(descriptors)
+            models = Collections.unmodifiableList(descriptors),
+            revision = source.revision
         )
     }
 
@@ -84,19 +106,23 @@ class VerifiedAiModelCatalog private constructor(
             manifestBytes: ByteArray,
             signatureBase64: String,
             signingKeyId: String,
-            trustStore: ModelManifestTrustStore
+            trustStore: ModelManifestTrustStore,
+            freshnessAnchor: ModelManifestFreshnessAnchor
         ): VerifiedAiModelCatalog {
             val immutableBytes = manifestBytes.copyOf()
-            val verified = trustStore.verifyManifestWithProvenance(
-                immutableBytes,
-                signatureBase64,
-                signingKeyId
-            )
+            val verified = freshnessAnchor.withCheckpoint { checkpoint ->
+                trustStore.verifyManifestWithProvenance(
+                    immutableBytes,
+                    signatureBase64,
+                    signingKeyId
+                ).also { requireCurrentFreshness(it, checkpoint) }
+            }
             return VerifiedAiModelCatalog(
                 manifestBytes = immutableBytes,
                 signatureBase64 = signatureBase64,
                 signingKeyId = signingKeyId,
                 trustStore = trustStore,
+                freshnessAnchor = freshnessAnchor,
                 manifest = verified.manifest,
                 provenance = verified.provenance
             )

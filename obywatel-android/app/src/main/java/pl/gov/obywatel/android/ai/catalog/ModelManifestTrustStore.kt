@@ -53,18 +53,46 @@ data class ModelSigningKey(
     val status: ModelSigningKeyStatus
 )
 
+/** Monotonic revision and digest of the exact signed catalog manifest. */
+data class ModelManifestCheckpoint(
+    val revision: Long,
+    val manifestSha256: String
+) {
+    init {
+        require(revision > 0L) { "Rewizja manifestu musi być dodatnia." }
+        require(Regex("^[0-9a-f]{64}$").matches(manifestSha256)) {
+            "Checkpoint manifestu musi zawierać kanoniczny SHA-256."
+        }
+    }
+}
+
+/**
+ * Supplies a checkpoint from an independent authenticated release authority.
+ * Production providers must be monotonic and bind revision to exact manifest bytes.
+ * A private app file or an initially empty local checkpoint is not sufficient.
+ * Updates must synchronize on this instance or override withCheckpoint.
+ */
+interface ModelManifestFreshnessAnchor {
+    fun readCheckpoint(): ModelManifestCheckpoint
+
+    fun <T> withCheckpoint(action: (ModelManifestCheckpoint) -> T): T =
+        synchronized(this) { action(readCheckpoint()) }
+}
+
 /** Cryptographic provenance captured from one verified manifest and trust checkpoint. */
 data class ModelManifestProvenance internal constructor(
     val manifestSha256: String,
     val signingKeyId: String,
     val trustBundleVersion: Long,
-    val trustBundleSha256: String
+    val trustBundleSha256: String,
+    val manifestRevision: Long? = null
 ) {
     init {
         require(Regex("^[0-9a-f]{64}$").matches(manifestSha256))
         require(signingKeyId.isNotBlank() && signingKeyId.length <= 64)
         require(trustBundleVersion > 0L)
         require(Regex("^[0-9a-f]{64}$").matches(trustBundleSha256))
+        require(manifestRevision == null || manifestRevision > 0L)
     }
 }
 
@@ -265,7 +293,8 @@ class ModelManifestTrustStore(
                 manifestSha256 = sha256(manifestBytes),
                 signingKeyId = keyId,
                 trustBundleVersion = state.version,
-                trustBundleSha256 = state.bundleSha256
+                trustBundleSha256 = state.bundleSha256,
+                manifestRevision = manifest.revision
             )
         )
     }
