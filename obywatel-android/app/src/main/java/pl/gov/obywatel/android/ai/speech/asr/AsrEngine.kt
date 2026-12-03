@@ -3,6 +3,13 @@
 package pl.gov.obywatel.android.ai.speech.asr
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 enum class AsrRecognitionMode {
     /** Recognized text is edited as text and is never interpreted as an application command. */
@@ -51,16 +58,17 @@ class AsrAudioChunk(
     pcmS16le: ByteArray,
     val timestampMs: Long
 ) {
-    private val samples = pcmS16le.copyOf()
+    private val samples: ByteArray
 
     val byteCount: Int get() = samples.size
 
     init {
         require(timestampMs >= 0)
-        require(samples.isNotEmpty() && samples.size <= MAX_CHUNK_BYTES)
-        require(samples.size % BYTES_PER_SAMPLE == 0) {
+        require(pcmS16le.size in 1..MAX_CHUNK_BYTES)
+        require(pcmS16le.size % BYTES_PER_SAMPLE == 0) {
             "PCM S16LE musi zawierać pełną liczbę próbek."
         }
+        samples = pcmS16le.copyOf()
     }
 
     fun copySamples(): ByteArray = samples.copyOf()
@@ -79,9 +87,11 @@ data class AsrWordSegment(
     val endTimeMs: Long,
     val confidence: Float?
 ) {
+    override fun toString(): String = "AsrWordSegment(startTimeMs=$startTimeMs, endTimeMs=$endTimeMs)"
+
     init {
         require(text.isNotBlank())
-        require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+        require(startTimeMs >= 0 && endTimeMs > startTimeMs && endTimeMs <= AsrRequest.MAX_DURATION_MS)
         require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
     }
 }
@@ -139,10 +149,12 @@ sealed interface AsrEvent {
         val endTimeMs: Long,
         val confidence: Float?
     ) : AsrEvent {
+        override fun toString(): String = "PartialResult(startTimeMs=$startTimeMs, endTimeMs=$endTimeMs)"
+
         init {
             require(SESSION_ID_PATTERN.matches(sessionId))
-            require(text.isNotEmpty())
-            require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+            require(text.isNotBlank())
+            require(startTimeMs >= 0 && endTimeMs > startTimeMs && endTimeMs <= AsrRequest.MAX_DURATION_MS)
             require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
         }
     }
@@ -155,10 +167,12 @@ sealed interface AsrEvent {
         val endTimeMs: Long,
         val confidence: Float?
     ) : AsrEvent {
+        override fun toString(): String = "FinalResult(startTimeMs=$startTimeMs, endTimeMs=$endTimeMs)"
+
         init {
             require(SESSION_ID_PATTERN.matches(sessionId))
-            require(text.isNotEmpty())
-            require(startTimeMs >= 0 && endTimeMs > startTimeMs)
+            require(text.isNotBlank())
+            require(startTimeMs >= 0 && endTimeMs > startTimeMs && endTimeMs <= AsrRequest.MAX_DURATION_MS)
             require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
             require(segments.size <= MAX_SEGMENTS)
             require(segments.zipWithNext().all { (left, right) -> left.startTimeMs <= right.startTimeMs })
@@ -203,4 +217,60 @@ interface AsrEngine {
     suspend fun cancel(sessionId: String)
 
     suspend fun release()
+}
+
+/** Checks execution location on collection before exposing the session audio to the provider. */
+class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by provider {
+    override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent> = flow {
+        val capabilities = provider.capabilities
+        if (request.executionMode == AsrExecutionMode.LOCAL_ONLY &&
+            capabilities.executionLocation != AsrExecutionLocation.LOCAL
+        ) {
+            emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.NETWORK_DISALLOWED, retryable = false)))
+            return@flow
+        }
+        if (capabilities.supportedLanguages.none { it.equals(request.languageTag, ignoreCase = true) }) {
+            emit(AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.UNSUPPORTED_LANGUAGE, retryable = false)))
+            return@flow
+        }
+        val effective = request.copy(
+            maxDurationMs = minOf(request.maxDurationMs, capabilities.maxDurationMs),
+            emitPartialResults = request.emitPartialResults && capabilities.supportsPartialResults
+        )
+        val validator = AsrAudioStreamValidator(effective.maxDurationMs)
+        val checkedAudio = audio.onEach { chunk ->
+            try {
+                validator.accept(chunk)
+            } catch (_: IllegalArgumentException) {
+                throw InvalidSessionAudio()
+            }
+        }
+        var receivedTerminal = false
+        emitAll(provider.transcribe(effective, checkedAudio).onEach { event ->
+            if (event.sessionId != request.sessionId) throw InvalidSessionEvent()
+            val endTimeMs = when (event) {
+                is AsrEvent.PartialResult -> event.endTimeMs
+                is AsrEvent.FinalResult -> event.endTimeMs
+                else -> null
+            }
+            if (endTimeMs != null && endTimeMs > effective.maxDurationMs) throw InvalidSessionEvent()
+        }.filterNot { it is AsrEvent.PartialResult && !effective.emitPartialResults }
+            .transformWhile { event ->
+                receivedTerminal = event is AsrEvent.Completed || event is AsrEvent.Failed
+                emit(event)
+                !receivedTerminal
+            }.onCompletion { cause ->
+                if (cause == null && !receivedTerminal) throw InvalidSessionEvent()
+            }.catch { error ->
+            val code = when (error) {
+                is InvalidSessionAudio -> AsrFailureCode.INVALID_AUDIO
+                is InvalidSessionEvent -> AsrFailureCode.RUNTIME_FAILURE
+                else -> throw error
+            }
+            emit(AsrEvent.Failed(request.sessionId, AsrFailure(code, retryable = false)))
+        })
+    }
+
+    private class InvalidSessionEvent : RuntimeException()
+    private class InvalidSessionAudio : RuntimeException()
 }
