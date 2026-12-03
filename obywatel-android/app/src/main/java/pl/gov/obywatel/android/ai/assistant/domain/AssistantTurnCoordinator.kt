@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.domain
 
+import java.util.Collections
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collect
@@ -34,6 +35,7 @@ sealed interface AssistantTurnResult {
 }
 
 enum class AssistantTurnFailure {
+    LOCAL_PROVIDER_REQUIRED,
     PROVIDER_FAILURE,
     PROVIDER_PROTOCOL_ERROR,
     TOOL_PROPOSALS_NOT_SUPPORTED,
@@ -65,50 +67,58 @@ class AssistantTurnCoordinator(
         policy: AssistantToolSessionPolicy,
         onEvent: suspend (AssistantTurnEvent) -> Unit = {}
     ): AssistantTurnResult {
-        val transcript = request.messages.toMutableList()
         val completeText = StringBuilder()
         val toolResults = mutableListOf<AssistantTurnToolResult>()
         val seenCallIds = mutableSetOf<String>()
         var toolRounds = 0
 
         try {
+            require(request.messages.size <= LlmRequest.MAX_MESSAGES)
+            require(request.stopSequences.size <= LlmRequest.MAX_STOP_SEQUENCES)
+            val stops = Collections.unmodifiableList(ArrayList(request.stopSequences))
+            val transcript = request.messages.mapTo(mutableListOf()) { message ->
+                require(message.content.size <= LlmMessage.MAX_CONTENT_PARTS)
+                message.copy(content = Collections.unmodifiableList(ArrayList(message.content)))
+            }
             while (true) {
+                if (request.executionMode == LlmExecutionMode.LOCAL_ONLY &&
+                    provider.capabilities.executionLocation != LlmExecutionLocation.LOCAL
+                ) {
+                    return AssistantTurnResult.Failed(AssistantTurnFailure.LOCAL_PROVIDER_REQUIRED)
+                }
                 val roundText = StringBuilder()
                 val proposals = mutableListOf<LlmToolCallProposal>()
                 var completion: LlmEvent.Completed? = null
                 var failure: LlmEvent.Failed? = null
 
-                provider.generate(request.copy(messages = transcript)).collect { event ->
+                provider.generate(request.copy(messages = transcript.toList(), stopSequences = stops)).collect { event ->
                     if (event.requestId != request.requestId) {
                         throw AssistantTurnProtocolException("Odpowiedź dostawcy ma inny identyfikator żądania.")
+                    }
+                    if (completion != null || failure != null) {
+                        throw AssistantTurnProtocolException("Zdarzenie dostawcy wystąpiło po zakończeniu rundy.")
                     }
                     when (event) {
                         is LlmEvent.Started -> Unit
                         is LlmEvent.TextDelta -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Zdarzenie tekstowe wystąpiło po zdarzeniu końcowym.")
+                            if (event.text.length > MAX_TURN_TEXT_UTF16 - completeText.length) {
+                                throw StreamLimitExceeded(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
                             }
                             roundText.append(event.text)
                             completeText.append(event.text)
                             onEvent(AssistantTurnEvent.TextDelta(event.text))
                         }
                         is LlmEvent.ToolCallProposed -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Propozycja narzędzia wystąpiła po zdarzeniu końcowym.")
+                            if (proposals.size >= maxToolCallsPerTurn - toolResults.size) {
+                                throw StreamLimitExceeded(AssistantTurnFailure.TOOL_CALL_LIMIT_REACHED)
                             }
                             proposals += event.proposal
                             onEvent(AssistantTurnEvent.ToolProposed(event.proposal))
                         }
                         is LlmEvent.Completed -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Dostawca zwrócił więcej niż jedno zdarzenie końcowe.")
-                            }
                             completion = event
                         }
                         is LlmEvent.Failed -> {
-                            if (completion != null || failure != null) {
-                                throw AssistantTurnProtocolException("Dostawca zwrócił więcej niż jedno zdarzenie końcowe.")
-                            }
                             failure = event
                         }
                         is LlmEvent.Usage -> Unit
@@ -140,8 +150,7 @@ class AssistantTurnCoordinator(
                 if (toolRounds >= maxToolRounds) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_ROUND_LIMIT_REACHED)
                 }
-                if (proposals.size > maxToolCallsPerTurn - toolResults.size ||
-                    proposals.map { it.callId }.toSet().size != proposals.size ||
+                if (proposals.map { it.callId }.toSet().size != proposals.size ||
                     proposals.any { it.callId in seenCallIds }
                 ) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.TOOL_CALL_LIMIT_REACHED)
@@ -159,7 +168,7 @@ class AssistantTurnCoordinator(
                         )
                     }
                 }
-                if (transcript.size + 1 + proposals.size * 2 > LlmRequest.MAX_MESSAGES) {
+                if (transcript.size + 1 + proposals.size > LlmRequest.MAX_MESSAGES) {
                     return AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
                 }
                 transcript += LlmMessage(LlmMessageRole.ASSISTANT, assistantParts)
@@ -184,11 +193,13 @@ class AssistantTurnCoordinator(
                 toolRounds++
             }
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) {
-                runCatching { provider.cancel(request.requestId) }
-            }
+            cancelGeneration(request.requestId)
             throw cancelled
+        } catch (limit: StreamLimitExceeded) {
+            cancelGeneration(request.requestId)
+            return AssistantTurnResult.Failed(limit.failure)
         } catch (_: AssistantTurnProtocolException) {
+            cancelGeneration(request.requestId)
             return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR)
         } catch (_: IllegalArgumentException) {
             return AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
@@ -197,18 +208,27 @@ class AssistantTurnCoordinator(
         }
     }
 
+    private suspend fun cancelGeneration(requestId: String) {
+        withContext(NonCancellable) {
+            runCatching { provider.cancel(requestId) }
+        }
+    }
+
     private fun AssistantToolDispatchResult.toUntrustedOutput(): String = when (this) {
         is AssistantToolDispatchResult.Executed -> when (val value = result) {
-            is AssistantToolResult.Success -> value.output
+            is AssistantToolResult.Success -> value.output.ifEmpty { "Narzędzie zakończyło działanie bez treści wyniku." }
             is AssistantToolResult.Failure -> "Narzędzie zakończyło się błędem: ${value.code.name}"
         }
         is AssistantToolDispatchResult.Rejected -> "Wywołanie narzędzia odrzucono: ${reason.name}"
         AssistantToolDispatchResult.ConfirmationDeclined -> "Użytkownik odmówił potwierdzenia działania."
     }
 
+    private class StreamLimitExceeded(val failure: AssistantTurnFailure) : RuntimeException()
+
     private class AssistantTurnProtocolException(message: String) : IllegalStateException(message)
 
     companion object {
+        const val MAX_TURN_TEXT_UTF16 = 262_144
         const val DEFAULT_MAX_TOOL_ROUNDS = 3
         const val MAX_ALLOWED_TOOL_ROUNDS = 8
         const val DEFAULT_MAX_TOOL_CALLS_PER_TURN = 8

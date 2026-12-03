@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.domain
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,10 +62,56 @@ class AssistantToolRegistryTest {
         requiresSelectedDocument: Boolean = true
     ) = AssistantToolDescriptor(id, "Odczyt dokumentu", risk, permission, requiresSelectedDocument)
 
+    private val allowAllExecutionAuthorization = AssistantToolExecutionAuthorization { _, _, _, action ->
+        AssistantToolExecutionAuthorizationResult.Executed(action())
+    }
+
+    private fun registry(
+        tools: Collection<AssistantTool>,
+        gateway: ToolConfirmationGateway,
+        maxCallsPerSession: Int = AssistantToolRegistry.DEFAULT_MAX_CALLS_PER_SESSION
+    ) = AssistantToolRegistry(tools, gateway, allowAllExecutionAuthorization, maxCallsPerSession)
+
+    @Test fun diagnosticsOmitEffectDetailsPrivateResultsAndDocumentIdentifiers() {
+        val privateValue = "FIKCYJNY-DOKUMENT-123"
+        val prompt = AssistantToolConfirmationPrompt(privateValue, privateValue, "letter.send",
+            AssistantToolRisk.EXTERNAL_ACTION, privateValue)
+        val session = policy(selected = setOf(privateValue), session = privateValue)
+        val scope = AssistantToolArgumentValidation.Valid(setOf(privateValue))
+        val success = AssistantToolResult.Success(privateValue)
+        val values = listOf(prompt, session, scope, success, AssistantToolDispatchResult.Executed(success),
+            AssistantToolExecutionAuthorizationResult.Executed(success))
+        for (value in values) assertTrue(privateValue !in value.toString())
+        assertEquals(privateValue, prompt.effectSummary)
+        assertEquals(privateValue, success.output)
+        assertEquals(setOf(privateValue), scope.referencedDocumentIds)
+    }
+
+    @Test(timeout = 5000)
+    fun rejectsDuplicateExternalCallWhileOriginalAwaitsConfirmationAndAfterCompletion() = runBlocking {
+        val tool = FakeTool(descriptor("letter.send", AssistantToolRisk.EXTERNAL_ACTION, "send", false))
+        val prompted = CompletableDeferred<Unit>()
+        val approval = CompletableDeferred<Boolean>()
+        val registry = registry(listOf(tool), ToolConfirmationGateway {
+            prompted.complete(Unit)
+            approval.await()
+        })
+        val session = policy(allowed = setOf("letter.send"), permissions = setOf("send"))
+        val call = proposal("letter.send")
+        val first = async { registry.dispatch(call, session) }
+        prompted.await()
+        val duplicate = AssistantToolDispatchResult.Rejected(AssistantToolRejection.DUPLICATE_EFFECT_CALL)
+        assertEquals(duplicate, registry.dispatch(call, session))
+        approval.complete(true)
+        assertTrue(first.await() is AssistantToolDispatchResult.Executed)
+        assertEquals(duplicate, registry.dispatch(call, session))
+        assertEquals(1, tool.executionCount)
+    }
+
     @Test
     fun rejectsUnknownAndNonAllowlistedToolsWithoutExecution() = runBlocking {
         val tool = FakeTool(descriptor())
-        val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { false })
+        val registry = registry(listOf(tool), ToolConfirmationGateway { false })
 
         assertEquals(
             AssistantToolDispatchResult.Rejected(AssistantToolRejection.NOT_ALLOWLISTED),
@@ -79,7 +127,7 @@ class AssistantToolRegistryTest {
     @Test
     fun checksRequiredPermissionBeforeExecution() = runBlocking {
         val tool = FakeTool(descriptor())
-        val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
+        val registry = registry(listOf(tool), ToolConfirmationGateway { true })
 
         val result = registry.dispatch(proposal("document.read"), policy(permissions = emptySet()))
 
@@ -103,7 +151,7 @@ class AssistantToolRegistryTest {
     @Test
     fun privateDocumentToolMustStayWithinTheUserSelectedSourceScope() = runBlocking {
         val tool = FakeTool(descriptor(), referencedDocuments = setOf("document-2"))
-        val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
+        val registry = registry(listOf(tool), ToolConfirmationGateway { true })
 
         val rejected = registry.dispatch(
             proposal("document.read"),
@@ -136,7 +184,7 @@ class AssistantToolRegistryTest {
             referencedDocuments = setOf("patient-record-1")
         )
         val declinedGateway = RecordingConfirmationGateway(approved = false)
-        val declinedRegistry = AssistantToolRegistry(listOf(declinedTool), declinedGateway)
+        val declinedRegistry = registry(listOf(declinedTool), declinedGateway)
         val medicalPolicy = policy(
             allowed = setOf("medical.read"),
             permissions = setOf("medical.read"),
@@ -161,7 +209,7 @@ class AssistantToolRegistryTest {
             referencedDocuments = setOf("patient-record-1")
         )
         val approvedGateway = RecordingConfirmationGateway(approved = true)
-        val approvedRegistry = AssistantToolRegistry(listOf(approvedTool), approvedGateway)
+        val approvedRegistry = registry(listOf(approvedTool), approvedGateway)
         assertTrue(approvedRegistry.dispatch(proposal("medical.read"), medicalPolicy) is AssistantToolDispatchResult.Executed)
         assertEquals(1, approvedGateway.calls)
         assertEquals(1, approvedTool.executionCount)
@@ -170,7 +218,7 @@ class AssistantToolRegistryTest {
     @Test
     fun selectedDocumentIsRequiredForPrivateReadTools() = runBlocking {
         val tool = FakeTool(descriptor(), referencedDocuments = emptySet())
-        val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
+        val registry = registry(listOf(tool), ToolConfirmationGateway { true })
 
         assertEquals(
             AssistantToolDispatchResult.Rejected(
@@ -193,7 +241,7 @@ class AssistantToolRegistryTest {
             summary = "Zapisz nowy szkic jako osobny dokument."
         )
         val declinedGateway = RecordingConfirmationGateway(approved = false)
-        val declinedRegistry = AssistantToolRegistry(listOf(tool), declinedGateway)
+        val declinedRegistry = registry(listOf(tool), declinedGateway)
         val actionPolicy = policy(
             allowed = setOf("document.save"),
             permissions = setOf("documents.write")
@@ -207,7 +255,7 @@ class AssistantToolRegistryTest {
         assertEquals("Zapisz nowy szkic jako osobny dokument.", declinedGateway.lastPrompt?.effectSummary)
 
         val approvedGateway = RecordingConfirmationGateway(approved = true)
-        val approvedRegistry = AssistantToolRegistry(listOf(tool), approvedGateway)
+        val approvedRegistry = registry(listOf(tool), approvedGateway)
         assertTrue(
             approvedRegistry.dispatch(proposal("document.save", "call-2"), actionPolicy)
                 is AssistantToolDispatchResult.Executed
@@ -226,7 +274,7 @@ class AssistantToolRegistryTest {
             )
         )
         val gateway = RecordingConfirmationGateway(approved = true)
-        val registry = AssistantToolRegistry(listOf(tool), gateway)
+        val registry = registry(listOf(tool), gateway)
 
         assertTrue(
             registry.dispatch(
@@ -251,7 +299,7 @@ class AssistantToolRegistryTest {
             )
         )
         val gateway = RecordingConfirmationGateway(approved = false)
-        val registry = AssistantToolRegistry(listOf(tool), gateway)
+        val registry = registry(listOf(tool), gateway)
 
         assertTrue(
             registry.dispatch(proposal("document.read"), policy()) is AssistantToolDispatchResult.Executed
@@ -263,7 +311,7 @@ class AssistantToolRegistryTest {
     @Test
     fun rejectsInvalidArgumentsAndMissingConfirmationSummary() = runBlocking {
         val invalid = FakeTool(descriptor(), validArguments = false)
-        val invalidRegistry = AssistantToolRegistry(listOf(invalid), ToolConfirmationGateway { true })
+        val invalidRegistry = registry(listOf(invalid), ToolConfirmationGateway { true })
         assertEquals(
             AssistantToolDispatchResult.Rejected(AssistantToolRejection.INVALID_ARGUMENTS),
             invalidRegistry.dispatch(proposal("document.read"), policy(selected = setOf("document-1")))
@@ -273,7 +321,7 @@ class AssistantToolRegistryTest {
             descriptor("document.save", AssistantToolRisk.WRITE_LOCAL, "documents.write", false),
             summary = null
         )
-        val writeRegistry = AssistantToolRegistry(listOf(write), ToolConfirmationGateway { true })
+        val writeRegistry = registry(listOf(write), ToolConfirmationGateway { true })
         assertEquals(
             AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.CONFIRMATION_SUMMARY_REQUIRED
@@ -291,7 +339,7 @@ class AssistantToolRegistryTest {
         val tool = FakeTool(
             descriptor(risk = AssistantToolRisk.READ_PUBLIC, permission = null, requiresSelectedDocument = false)
         )
-        val registry = AssistantToolRegistry(
+        val registry = registry(
             listOf(tool),
             ToolConfirmationGateway { true },
             maxCallsPerSession = 1
@@ -311,11 +359,172 @@ class AssistantToolRegistryTest {
         val first = FakeTool(descriptor())
         val second = FakeTool(descriptor())
         assertThrows(IllegalArgumentException::class.java) {
-            AssistantToolRegistry(listOf(first, second), ToolConfirmationGateway { true })
+            registry(listOf(first, second), ToolConfirmationGateway { true })
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AssistantToolRegistry(listOf(first), ToolConfirmationGateway { true }, maxCallsPerSession = 0)
+            registry(listOf(first), ToolConfirmationGateway { true }, maxCallsPerSession = 0)
         }
+    }
+
+    @Test
+    fun requiresExplicitPermissionsForPrivateSensitiveAndMutatingTools() {
+        val cases = listOf(
+            AssistantToolRisk.READ_PRIVATE to true,
+            AssistantToolRisk.READ_SENSITIVE to true,
+            AssistantToolRisk.WRITE_LOCAL to false,
+            AssistantToolRisk.EXTERNAL_ACTION to false
+        )
+        cases.forEachIndexed { index, (risk, requiresDocument) ->
+            assertThrows(IllegalArgumentException::class.java) {
+                AssistantToolDescriptor(
+                    id = "tool-$index",
+                    description = "Test",
+                    risk = risk,
+                    requiredPermission = null,
+                    requiresSelectedDocument = requiresDocument
+                )
+            }
+        }
+    }
+
+    @Test
+    fun registryUsesImmutableDescriptorSnapshotCapturedAtRegistration() = runBlocking {
+        val tool = object : AssistantTool {
+            var currentDescriptor = descriptor(
+                "document.save",
+                AssistantToolRisk.WRITE_LOCAL,
+                "documents.write",
+                false
+            )
+            var executionCount = 0
+            override val descriptor: AssistantToolDescriptor
+                get() = currentDescriptor
+            override fun validateArguments(argumentsJson: String) =
+                AssistantToolArgumentValidation.Valid()
+            override fun confirmationSummary(argumentsJson: String) = "Zapisz dokument."
+            override suspend fun execute(argumentsJson: String): AssistantToolResult {
+                executionCount++
+                return AssistantToolResult.Success("saved")
+            }
+        }
+        val gateway = RecordingConfirmationGateway(approved = true)
+        val registry = registry(listOf(tool), gateway)
+
+        // A mutable getter must not downgrade the registered WRITE_LOCAL risk.
+        tool.currentDescriptor = descriptor(
+            "document.save",
+            AssistantToolRisk.READ_PUBLIC,
+            null,
+            false
+        )
+        val result = registry.dispatch(
+            proposal("document.save"),
+            policy(allowed = setOf("document.save"), permissions = emptySet())
+        )
+
+        assertEquals(
+            AssistantToolDispatchResult.Rejected(AssistantToolRejection.PERMISSION_REQUIRED),
+            result
+        )
+        assertEquals(0, gateway.calls)
+        assertEquals(0, tool.executionCount)
+    }
+
+    @Test
+    fun liveAuthorizationCanRejectAWriteAfterTheUserHasConfirmedIt() = runBlocking {
+        val tool = FakeTool(
+            descriptor("document.save", AssistantToolRisk.WRITE_LOCAL, "documents.write", false)
+        )
+        var permissionStillGranted = true
+        val authorization = AssistantToolExecutionAuthorization { policy, descriptor, referenced, action ->
+            val stillAuthorized = permissionStillGranted &&
+                descriptor.requiredPermission != null &&
+                descriptor.requiredPermission in policy.grantedPermissions &&
+                descriptor.id in policy.allowedToolIds &&
+                policy.selectedDocumentIds.containsAll(referenced)
+            if (stillAuthorized) {
+                AssistantToolExecutionAuthorizationResult.Executed(action())
+            } else {
+                AssistantToolExecutionAuthorizationResult.Rejected
+            }
+        }
+        var confirmationCalls = 0
+        val gateway = ToolConfirmationGateway {
+            confirmationCalls++
+            permissionStillGranted = false
+            true
+        }
+        val guardedRegistry = AssistantToolRegistry(listOf(tool), gateway, authorization)
+
+        val result = guardedRegistry.dispatch(
+            proposal("document.save"),
+            policy(
+                allowed = setOf("document.save"),
+                permissions = setOf("documents.write")
+            )
+        )
+
+        assertEquals(
+            AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
+            ),
+            result
+        )
+        assertEquals(0, tool.executionCount)
+        assertEquals(1, confirmationCalls)
+    }
+
+    @Test
+    fun unavailableExecutionAuthorizationFailsClosedWithoutCallingTheTool() = runBlocking {
+        val tool = FakeTool(
+            descriptor(
+                risk = AssistantToolRisk.READ_PUBLIC,
+                permission = null,
+                requiresSelectedDocument = false
+            )
+        )
+        val authorization = AssistantToolExecutionAuthorization { _, _, _, _ ->
+            throw IllegalStateException("authorization provider unavailable")
+        }
+        val guardedRegistry = AssistantToolRegistry(
+            listOf(tool),
+            ToolConfirmationGateway { true },
+            authorization
+        )
+
+        val result = guardedRegistry.dispatch(proposal("document.read"), policy())
+
+        assertEquals(
+            AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
+            ),
+            result
+        )
+        assertEquals(0, tool.executionCount)
+    }
+
+    @Test
+    fun executionAuthorizationCancellationIsPropagated() {
+        val tool = FakeTool(
+            descriptor(
+                risk = AssistantToolRisk.READ_PUBLIC,
+                permission = null,
+                requiresSelectedDocument = false
+            )
+        )
+        val authorization = AssistantToolExecutionAuthorization { _, _, _, _ ->
+            throw kotlinx.coroutines.CancellationException("cancelled")
+        }
+        val guardedRegistry = AssistantToolRegistry(
+            listOf(tool),
+            ToolConfirmationGateway { true },
+            authorization
+        )
+
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            runBlocking { guardedRegistry.dispatch(proposal("document.read"), policy()) }
+        }
+        assertEquals(0, tool.executionCount)
     }
 
     @Test
@@ -333,11 +542,35 @@ class AssistantToolRegistryTest {
                     throw kotlinx.coroutines.CancellationException("cancelled")
                 }
             }
-            val registry = AssistantToolRegistry(listOf(tool), ToolConfirmationGateway { true })
+            val registry = registry(listOf(tool), ToolConfirmationGateway { true })
 
             assertThrows(kotlinx.coroutines.CancellationException::class.java) {
                 runBlocking { registry.dispatch(proposal("document.read"), policy()) }
             }
         }
+    }
+
+    @Test
+    fun authorizationRechecksTheValidatedDocumentEvenIfTheAdapterReusesItsSet() = runBlocking {
+        val targets = mutableSetOf("fictional-record")
+        val tool = FakeTool(descriptor(risk = AssistantToolRisk.READ_SENSITIVE), targets)
+        val currentSelection = targets.toMutableSet()
+        val gateway = ToolConfirmationGateway {
+            targets.clear()
+            currentSelection.clear()
+            true
+        }
+        val live = AssistantToolExecutionAuthorization { _, _, referenced, action ->
+            assertEquals(setOf("fictional-record"), referenced)
+            if (currentSelection.containsAll(referenced)) {
+                AssistantToolExecutionAuthorizationResult.Executed(action())
+            } else {
+                AssistantToolExecutionAuthorizationResult.Rejected
+            }
+        }
+        val registry = AssistantToolRegistry(listOf(tool), gateway, live)
+        val result = registry.dispatch(proposal("document.read"), policy(selected = targets.toSet()))
+        assertEquals(AssistantToolDispatchResult.Rejected(AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED), result)
+        assertEquals(0, tool.executionCount)
     }
 }

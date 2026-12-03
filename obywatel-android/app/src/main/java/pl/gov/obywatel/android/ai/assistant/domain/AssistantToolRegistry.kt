@@ -26,6 +26,13 @@ data class AssistantToolDescriptor(
         require(IDENTIFIER_PATTERN.matches(id))
         require(description.isNotBlank() && description.length <= 256)
         require(requiredPermission == null || IDENTIFIER_PATTERN.matches(requiredPermission))
+        val permissionRequired = risk == AssistantToolRisk.READ_PRIVATE ||
+            risk == AssistantToolRisk.READ_SENSITIVE ||
+            risk == AssistantToolRisk.WRITE_LOCAL ||
+            risk == AssistantToolRisk.EXTERNAL_ACTION
+        require(!permissionRequired || requiredPermission != null) {
+            "Odczyt prywatny, dane wrażliwe, zapis i działanie zewnętrzne wymagają jawnego uprawnienia."
+        }
         require(
             (risk != AssistantToolRisk.READ_PRIVATE && risk != AssistantToolRisk.READ_SENSITIVE) ||
                 requiresSelectedDocument
@@ -44,6 +51,8 @@ sealed interface AssistantToolArgumentValidation {
         /** IDs extracted by the tool-specific schema validator from its typed arguments. */
         val referencedDocumentIds: Set<String> = emptySet()
     ) : AssistantToolArgumentValidation {
+        override fun toString(): String = "Valid(documents=${referencedDocumentIds.size})"
+
         init {
             require(referencedDocumentIds.size <= AssistantToolSessionPolicy.MAX_SELECTED_DOCUMENTS)
             require(referencedDocumentIds.all { it.isNotBlank() && it.length <= 256 })
@@ -62,6 +71,8 @@ enum class AssistantToolArgumentError {
 
 sealed interface AssistantToolResult {
     data class Success(val output: String) : AssistantToolResult {
+        override fun toString(): String = "Success"
+
         init { require(output.length <= MAX_OUTPUT_LENGTH) }
     }
 
@@ -93,6 +104,8 @@ data class AssistantToolSessionPolicy(
     val grantedPermissions: Set<String>,
     val selectedDocumentIds: Set<String> = emptySet()
 ) {
+    override fun toString(): String = "AssistantToolSessionPolicy(tools=${allowedToolIds.size})"
+
     init {
         require(SESSION_ID_PATTERN.matches(sessionId))
         require(allowedToolIds.size <= MAX_SESSION_TOOL_IDS)
@@ -119,6 +132,8 @@ data class AssistantToolConfirmationPrompt(
     val risk: AssistantToolRisk,
     val effectSummary: String
 ) {
+    override fun toString(): String = "AssistantToolConfirmationPrompt(risk=$risk)"
+
     init {
         require(IDENTIFIER_PATTERN.matches(sessionId))
         require(IDENTIFIER_PATTERN.matches(callId))
@@ -137,6 +152,28 @@ fun interface ToolConfirmationGateway {
     suspend fun confirm(prompt: AssistantToolConfirmationPrompt): Boolean
 }
 
+/**
+ * Rechecks live session authorization and keeps it valid while the action runs.
+ *
+ * Implementations must consult current application state rather than merely echoing
+ * the immutable policy snapshot. They must serialize permission/session revocation
+ * with the supplied action, verify the current allowlist and selected-document scope,
+ * invoke action at most once, and never invoke it after rejection.
+ */
+fun interface AssistantToolExecutionAuthorization {
+    suspend fun executeIfAuthorized(
+        policy: AssistantToolSessionPolicy,
+        descriptor: AssistantToolDescriptor,
+        referencedDocumentIds: Set<String>,
+        action: suspend () -> AssistantToolResult
+    ): AssistantToolExecutionAuthorizationResult
+}
+
+sealed interface AssistantToolExecutionAuthorizationResult {
+    data class Executed(val result: AssistantToolResult) : AssistantToolExecutionAuthorizationResult
+    data object Rejected : AssistantToolExecutionAuthorizationResult
+}
+
 enum class AssistantToolRejection {
     UNKNOWN_TOOL,
     NOT_ALLOWLISTED,
@@ -145,8 +182,11 @@ enum class AssistantToolRejection {
     DOCUMENT_OUTSIDE_SELECTED_SCOPE,
     INVALID_ARGUMENTS,
     CALL_LIMIT_REACHED,
+    DUPLICATE_EFFECT_CALL,
     CONFIRMATION_SUMMARY_REQUIRED,
-    CONFIRMATION_UNAVAILABLE
+    CONFIRMATION_UNAVAILABLE,
+    EXECUTION_AUTHORIZATION_REVOKED,
+    EXECUTION_AUTHORIZATION_UNAVAILABLE
 }
 
 sealed interface AssistantToolDispatchResult {
@@ -165,17 +205,32 @@ sealed interface AssistantToolDispatchResult {
 class AssistantToolRegistry(
     tools: Collection<AssistantTool>,
     private val confirmationGateway: ToolConfirmationGateway,
+    private val executionAuthorization: AssistantToolExecutionAuthorization,
     private val maxCallsPerSession: Int = DEFAULT_MAX_CALLS_PER_SESSION
 ) {
-    private val toolsById: Map<String, AssistantTool>
-    private val sessionCallCounts = ConcurrentHashMap<String, AtomicInteger>()
+    private data class RegisteredTool(
+        val tool: AssistantTool,
+        val descriptor: AssistantToolDescriptor
+    )
+
+    private val toolsById: Map<String, RegisteredTool>
+    private class SessionCalls {
+        val attempts = AtomicInteger()
+        val effectIds = ConcurrentHashMap.newKeySet<String>()
+    }
+
+    private val sessionCalls = ConcurrentHashMap<String, SessionCalls>()
 
     init {
         require(maxCallsPerSession in 1..MAX_ALLOWED_CALLS_PER_SESSION)
         require(tools.size <= MAX_REGISTERED_TOOLS)
-        val indexed = LinkedHashMap<String, AssistantTool>()
+        val indexed = LinkedHashMap<String, RegisteredTool>()
         tools.forEach { tool ->
-            require(indexed.put(tool.descriptor.id, tool) == null) {
+            val descriptorSnapshot = tool.descriptor
+            require(indexed.put(
+                descriptorSnapshot.id,
+                RegisteredTool(tool, descriptorSnapshot)
+            ) == null) {
                 "Identyfikator narzędzia musi być unikalny."
             }
         }
@@ -186,17 +241,18 @@ class AssistantToolRegistry(
         proposal: LlmToolCallProposal,
         policy: AssistantToolSessionPolicy
     ): AssistantToolDispatchResult {
-        val calls = sessionCallCounts.computeIfAbsent(policy.sessionId) { AtomicInteger(0) }
-        if (calls.incrementAndGet() > maxCallsPerSession) {
+        val calls = sessionCalls.computeIfAbsent(policy.sessionId) { SessionCalls() }
+        if (calls.attempts.getAndUpdate { if (it < maxCallsPerSession) it + 1 else it } >= maxCallsPerSession) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.CALL_LIMIT_REACHED)
         }
 
         if (proposal.toolId !in policy.allowedToolIds) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.NOT_ALLOWLISTED)
         }
-        val tool = toolsById[proposal.toolId]
+        val registration = toolsById[proposal.toolId]
             ?: return AssistantToolDispatchResult.Rejected(AssistantToolRejection.UNKNOWN_TOOL)
-        val descriptor = tool.descriptor
+        val tool = registration.tool
+        val descriptor = registration.descriptor
 
         if (descriptor.requiredPermission != null &&
             descriptor.requiredPermission !in policy.grantedPermissions
@@ -214,10 +270,12 @@ class AssistantToolRegistry(
         if (validation !is AssistantToolArgumentValidation.Valid) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.INVALID_ARGUMENTS)
         }
-        if (descriptor.requiresSelectedDocument && validation.referencedDocumentIds.isEmpty()) {
+        // Keep the scope validated before the potentially suspending consent prompt.
+        val referencedDocumentIds = validation.referencedDocumentIds.toSet()
+        if (descriptor.requiresSelectedDocument && referencedDocumentIds.isEmpty()) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.SELECTED_DOCUMENT_REQUIRED)
         }
-        if (!policy.selectedDocumentIds.containsAll(validation.referencedDocumentIds)) {
+        if (!policy.selectedDocumentIds.containsAll(referencedDocumentIds)) {
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.DOCUMENT_OUTSIDE_SELECTED_SCOPE
             )
@@ -235,6 +293,11 @@ class AssistantToolRegistry(
             } ?: return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.CONFIRMATION_SUMMARY_REQUIRED
             )
+            val changesState = descriptor.risk == AssistantToolRisk.WRITE_LOCAL ||
+                descriptor.risk == AssistantToolRisk.EXTERNAL_ACTION
+            if (changesState && !calls.effectIds.add(proposal.callId)) {
+                return AssistantToolDispatchResult.Rejected(AssistantToolRejection.DUPLICATE_EFFECT_CALL)
+            }
             val approved = try {
                 confirmationGateway.confirm(
                     AssistantToolConfirmationPrompt(
@@ -255,20 +318,42 @@ class AssistantToolRegistry(
             if (!approved) return AssistantToolDispatchResult.ConfirmationDeclined
         }
 
-        val result = try {
-            tool.execute(proposal.argumentsJson)
+        val authorizationResult = try {
+            executionAuthorization.executeIfAuthorized(
+                policy = policy,
+                descriptor = descriptor,
+                referencedDocumentIds = referencedDocumentIds
+            ) {
+                try {
+                    tool.execute(proposal.argumentsJson)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+            return AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
+            )
         }
-        return AssistantToolDispatchResult.Executed(result)
+
+        return when (authorizationResult) {
+            is AssistantToolExecutionAuthorizationResult.Executed ->
+                AssistantToolDispatchResult.Executed(authorizationResult.result)
+            AssistantToolExecutionAuthorizationResult.Rejected ->
+                AssistantToolDispatchResult.Rejected(
+                    AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
+                )
+        }
     }
 
     /** Call when a conversation/session ends; it does not remove tools or persistent data. */
     fun clearSession(sessionId: String) {
         require(sessionId.matches(SESSION_ID_PATTERN))
-        sessionCallCounts.remove(sessionId)
+        sessionCalls.remove(sessionId)
     }
 
     companion object {
