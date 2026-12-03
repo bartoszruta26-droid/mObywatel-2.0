@@ -93,6 +93,18 @@ class TtsPolishTextNormalizerTest {
         }
     }
 
+    @Test fun groupedQuantitiesAreNeverInflectedFromJustTheirLastThreeDigits() {
+        for (space in listOf(" ", "\u00a0", "\u202f")) {
+            for (quantity in listOf("1${space}001", "12${space}002", "2${space}001,5")) {
+                val source = "🧪 " + quantity + space + "mg"
+                val result = TtsPolishTextNormalizer.normalize(source)
+                assertEquals(source, result.text)
+                assertEquals(3 until source.length, result.sourceRangeForOutput(3, source.length))
+            }
+        }
+        assertEquals("2 miligramy", TtsPolishTextNormalizer.normalize("2 mg").text)
+    }
+
     @Test fun expandsUnitsWithPolishNumeralInflection() {
         val source = "1 mg, 2 mg, 4 mg, 5 mg, 12 mg, 14 mg, 21 mg, 22 mg, 24 mg, 25 mg, 101 mg, 102 mg, 112 mg, 121 mg, 1,5 mg"
         assertEquals(

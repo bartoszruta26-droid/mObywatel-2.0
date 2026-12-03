@@ -725,7 +725,7 @@ object TtsPolishTextNormalizer {
             )
         }
         simpleMeasurements.forEach { match ->
-            if (match.range.first in rangeEndpoints) return@forEach
+            if (match.range.first in rangeEndpoints || match.range.first in groupedDigits) return@forEach
             val prefix = matchingText.substring(0, match.range.first)
             val suffix = matchingText.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||

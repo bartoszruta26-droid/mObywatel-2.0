@@ -216,3 +216,5 @@ Data kropkowana i godzina po jawnej etykiecie muszą kończyć się na granicy c
 ### Wielkość liter w symbolach jednostek
 
 Reguły rozróżniają m.in. `mg` i `Mg` oraz `mL` i `ML`. Dla obsługiwanych oznaczeń litra dopuszczają oba warianty, np. `mg/dL`, `mg/dl`, `ng/mL` i `ng/ml`. Przy niejednoznacznej pisowni pozostawiają całą liczbę, symbol jednostki oraz oryginalne pozycje UTF-16. Odstępy wokół ukośnika są dozwolone.
+
+Jednostka prosta po liczbie z grupami tysięcy zachowuje zapis źródłowy, np. `1 001 mg`. Ostatnia grupa cyfr nie wystarcza do doboru formy jednostki dla całej liczby. Test obejmuje również spację nierozdzielającą, wąską spację nierozdzielającą, część dziesiętną i zakres źródłowy po emoji.
