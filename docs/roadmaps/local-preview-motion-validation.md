@@ -53,6 +53,11 @@ Zakres: podgląd wzoru na Androidzie, obsługa ustawień ograniczenia ruchu, cyk
 - Na autoryzowanym urządzeniu, z aktywnym ruchem i fikcyjną próbką, przechyl telefon, przenieś aplikację do tła, obróć urządzenie w tle, ustabilizuj chwyt i wróć na ekran podglądu. Przy nieruchomym telefonie karta nie powinna wykonać skoku od położenia sprzed wznowienia; ruch ma reagować na kolejne rzeczywiste przechylenie. Powtórz w obu orientacjach. Zapisz SHA, urządzenie, wersję systemu i to, czy zaobserwowano skok.
 - Próba JVM z tysiącem wznowień sprawdza regułę przyjęcia próbek i kalibrację modelu. Nie jest pomiarem fizycznej kolejki czujnika, płynności ani opóźnienia na Androidzie.
 
+### Próba graniczna: zdublowane i nieprawidłowe ramki podczas ruchu
+
+- Filtr nie przekazuje do UI próbek o powtórzonym lub malejącym czasie ani nieskończonych kątach. Wystąpienie takiej próbki nie kalibruje ponownie podglądu i nie przesuwa zegara filtra. Prawidłowa zmiana orientacji ekranu nadal ustawia położenie neutralne.
+- Test JVM porównuje pozycję z uporządkowanym strumieniem 6 000 prawidłowych próbek przy wszystkich czterech mapowaniach ekranu. Do drugiego strumienia dodaje 18 000 próbek odrzuconych. Porównanie dotyczy wyników modelu dla każdej przyjętej próbki, nie czasu klatek, dostaw czujnika ani zachowania fizycznego telefonu.
+
 ## 3. Pomiary
 
 Na komputerze z zainstalowanymi Android Platform Tools, po podłączeniu autoryzowanego urządzenia testowego:

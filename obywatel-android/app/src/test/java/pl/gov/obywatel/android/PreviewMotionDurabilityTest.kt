@@ -82,4 +82,23 @@ class PreviewMotionDurabilityTest {
             session.stop {}
         }
     }
+    @Test fun outOfOrderStreamMatchesOrderedReferenceThroughScreenRotations() {
+        val reference = PreviewMotionSession()
+        val withRejectedFrames = PreviewMotionSession()
+        check(reference.start { true })
+        check(withRejectedFrames.start { true })
+        repeat(6_000) { i ->
+            val t = 20_000_000L * (i + 1)
+            val rotation = PreviewDisplayRotation.entries[(i / 500) % 4]
+            val pitch = (i % 70 - 35).toFloat()
+            val roll = (i % 100 - 50).toFloat()
+            val expected = checkNotNull(reference.sample(pitch, roll, t, rotation))
+            check(withRejectedFrames.sample(pitch, roll, t, rotation) == expected)
+            val alternate = PreviewDisplayRotation.entries[(rotation.ordinal + 1) % 4]
+            check(withRejectedFrames.sample(80f, 85f, t, alternate) == null)
+            check(withRejectedFrames.sample(-80f, -85f, t - 10_000_000L, alternate) == null)
+            // This later malformed delivery must not supersede the clock of the next valid frame.
+            check(withRejectedFrames.sample(Float.NaN, 0f, t + 50_000_000L, alternate) == null)
+        }
+    }
 }
