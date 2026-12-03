@@ -1905,6 +1905,13 @@ private fun credentialImageColorFilter(mode: String): ColorFilter? {
     return ColorFilter.colorMatrix(matrix)
 }
 
+private fun PreviewAxis.androidSensorAxis(): Int = when (this) {
+    PreviewAxis.X -> android.hardware.SensorManager.AXIS_X
+    PreviewAxis.Y -> android.hardware.SensorManager.AXIS_Y
+    PreviewAxis.MINUS_X -> android.hardware.SensorManager.AXIS_MINUS_X
+    PreviewAxis.MINUS_Y -> android.hardware.SensorManager.AXIS_MINUS_Y
+}
+
 @Composable
 internal fun UnifiedCredentialCard(
     documentKey: String,
@@ -1936,9 +1943,11 @@ internal fun UnifiedCredentialCard(
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
     }
+    val motionView = androidx.compose.ui.platform.LocalView.current
     if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
-        LifecycleResumeEffect(Triple(documentKey, rotationVectorSensor, sensorManager)) {
+        LifecycleResumeEffect(Triple(documentKey, rotationVectorSensor, sensorManager), motionView) {
             val rotationMatrix = FloatArray(9)
+            val screenMatrix = FloatArray(9)
             val orientation = FloatArray(3)
             val session = PreviewMotionSession()
             val listener = object : android.hardware.SensorEventListener {
@@ -1946,12 +1955,24 @@ internal fun UnifiedCredentialCard(
                     if (event.values.size < 3 || !event.values[0].isFinite() ||
                         !event.values[1].isFinite() || !event.values[2].isFinite()) return
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-                    android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
-                    // Przechylenie względem pozycji startowej, bez zależności od kierunku kompasu.
+                    val displayRotation = when (motionView.display?.rotation) {
+                        android.view.Surface.ROTATION_0 -> PreviewDisplayRotation.NATURAL
+                        android.view.Surface.ROTATION_90 -> PreviewDisplayRotation.QUARTER
+                        android.view.Surface.ROTATION_180 -> PreviewDisplayRotation.HALF
+                        android.view.Surface.ROTATION_270 -> PreviewDisplayRotation.THREE_QUARTERS
+                        else -> return
+                    }
+                    if (!android.hardware.SensorManager.remapCoordinateSystem(
+                            rotationMatrix, displayRotation.x.androidSensorAxis(),
+                            displayRotation.y.androidSensorAxis(), screenMatrix
+                        )) return
+                    android.hardware.SensorManager.getOrientation(screenMatrix, orientation)
+                    // Osie podglądu odpowiadają aktualnemu obrotowi ekranu.
                     val tilt = session.sample(
                         Math.toDegrees(orientation[1].toDouble()).toFloat(),
                         Math.toDegrees(orientation[2].toDouble()).toFloat(),
-                        event.timestamp
+                        event.timestamp,
+                        displayRotation
                     ) ?: return
                     sensorPitch = tilt.pitch
                     sensorRoll = tilt.roll

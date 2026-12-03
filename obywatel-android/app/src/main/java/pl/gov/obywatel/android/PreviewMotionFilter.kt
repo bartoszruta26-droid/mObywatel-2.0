@@ -10,13 +10,18 @@ internal data class PreviewTilt(val pitch: Float = 0f, val roll: Float = 0f)
 internal class PreviewMotionFilter {
     private var anchor = PreviewTilt()
     private var lastTimestamp = 0L
+    private var anchorRotation = PreviewDisplayRotation.NATURAL
     var current = PreviewTilt()
         private set
 
-    fun update(pitch: Float, roll: Float, timestampNanos: Long): PreviewTilt {
+    fun update(
+        pitch: Float, roll: Float, timestampNanos: Long,
+        displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL
+    ): PreviewTilt {
         if (!pitch.isFinite() || !roll.isFinite() || timestampNanos <= lastTimestamp) return current
         val elapsed = timestampNanos - lastTimestamp
-        if (lastTimestamp == 0L || elapsed > 500_000_000L) {
+        if (lastTimestamp == 0L || elapsed > 500_000_000L || displayRotation != anchorRotation) {
+            anchorRotation = displayRotation
             anchor = PreviewTilt(pitch, roll)
             lastTimestamp = timestampNanos
             current = PreviewTilt()

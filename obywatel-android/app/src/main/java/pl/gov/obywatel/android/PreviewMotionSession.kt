@@ -19,6 +19,8 @@ internal class PreviewMotionSession {
         unregister()
     }
 
-    fun sample(pitch: Float, roll: Float, time: Long): PreviewTilt? =
-        filter?.update(pitch, roll, time)
+    fun sample(
+        pitch: Float, roll: Float, time: Long,
+        displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL
+    ): PreviewTilt? = filter?.update(pitch, roll, time, displayRotation)
 }
