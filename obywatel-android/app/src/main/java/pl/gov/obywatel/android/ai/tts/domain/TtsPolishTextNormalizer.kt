@@ -637,12 +637,15 @@ object TtsPolishTextNormalizer {
             val yearText = match.groupValues[3]
             val month = dateMonthGenitiveByNumber.getOrNull(monthNumber) ?: return@forEach
             if (!isValidLabeledDate(day, month, yearText)) return@forEach
-            replacements += Replacement(
-                start = match.range.first,
-                end = match.range.last + 1,
-                tokenStart = match.range.first,
-                spoken = "${spellDateDayOrdinalGenitive(day)} $month $yearText"
-            )
+            val dayStart = match.range.first
+            val firstDot = dayStart + match.groupValues[1].length
+            val monthStart = firstDot + 1
+            val secondDot = monthStart + match.groupValues[2].length
+            replacements += Replacement(dayStart, firstDot, dayStart, spellDateDayOrdinalGenitive(day))
+            replacements += Replacement(firstDot, monthStart, firstDot, " ")
+            replacements += Replacement(monthStart, secondDot, monthStart, month)
+            replacements += Replacement(secondDot, secondDot + 1, secondDot, " ")
+            // The four year digits remain unchanged and retain one-to-one offsets.
         }
         standaloneIntegerPattern.findAll(matchingText).forEach { match ->
             val prefix = matchingText.substring(0, match.range.first)

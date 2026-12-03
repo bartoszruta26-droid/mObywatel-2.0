@@ -513,6 +513,14 @@ class TtsPolishTextNormalizerTest {
         val result = TtsPolishTextNormalizer.normalize(source)
         assertEquals("😀 Data: piątego marca 2026", result.text)
         val spokenStart = result.text.indexOf("piątego marca 2026")
+        val dayStart = source.indexOf("05")
+        val monthStart = source.indexOf("03")
+        val yearStart = source.indexOf("2026")
+        val monthOutput = result.text.indexOf("marca")
+        assertEquals(dayStart until dayStart + 2, result.sourceRangeForOutput(spokenStart, spokenStart + 1))
+        assertEquals(monthStart until monthStart + 2, result.sourceRangeForOutput(monthOutput + 1, monthOutput + 2))
+        assertEquals(monthStart - 1 until monthStart, result.sourceRangeForOutput(monthOutput - 1, monthOutput))
+        assertEquals(yearStart + 2 until yearStart + 3, result.sourceRangeForOutput(result.text.length - 2, result.text.length - 1))
         val mapped = result.sourceRangeForOutput(
             spokenStart, spokenStart + "piątego marca 2026".length
         )
