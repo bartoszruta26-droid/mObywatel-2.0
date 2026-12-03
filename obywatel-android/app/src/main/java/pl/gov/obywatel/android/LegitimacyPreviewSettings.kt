@@ -20,6 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.background
@@ -1931,8 +1932,9 @@ internal fun UnifiedCredentialCard(
     var showIdentityDetails by remember(documentKey) { mutableStateOf(false) }
     var showShortcuts by remember(documentKey) { mutableStateOf(false) }
     var animationRequested by remember(documentKey) { mutableStateOf(false) }
-    val motionAllowed = rememberPreviewMotionAllowed()
-    val animationEnabled = animationRequested && motionAllowed
+    val motionEnvironment = rememberPreviewMotionEnvironment()
+    val motionAllowed = motionEnvironment.allowed
+    val animationEnabled = motionEnvironment.isActive(animationRequested)
     LaunchedEffect(motionAllowed) {
         // Re-enabling the system setting must not unexpectedly restart movement.
         if (!motionAllowed) animationRequested = false
@@ -2011,7 +2013,7 @@ internal fun UnifiedCredentialCard(
     }
     val animationRotation by animateFloatAsState(
         targetValue = if (animationEnabled) 7f else 0f,
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = if (motionAllowed && motionEnvironment.resumed) tween(durationMillis = 650) else snap(),
         label = "credential-card-animation"
     )
     val imageFilter = remember(settings.imageFilter) { credentialImageColorFilter(settings.imageFilter) }
@@ -2149,7 +2151,8 @@ internal fun UnifiedCredentialCard(
     Card(
         modifier = Modifier.fillMaxWidth().graphicsLayer {
             // rotationVector łączy żyroskop, akcelerometr i magnetometr, jeśli są dostępne.
-            rotationY = if (animationEnabled) (sensorRoll * 0.72f + animationRotation) else animationRotation
+            rotationY = if (animationEnabled) (sensorRoll * 0.72f + animationRotation)
+                else if (motionAllowed && motionEnvironment.resumed) animationRotation else 0f
             rotationX = if (animationEnabled) -sensorPitch * 0.72f else 0f
             translationX = if (animationEnabled) sensorRoll * 0.35f * density else 0f
             translationY = if (animationEnabled) sensorPitch * 0.18f * density else 0f
@@ -2265,7 +2268,11 @@ internal fun UnifiedCredentialCard(
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                 }
                         ) {
-                            AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
+                            AnimatedHologram(
+                                assetId = settings.hologramAssetId,
+                                modifier = Modifier.fillMaxSize(),
+                                play = animationEnabled
+                            )
                             if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
                                 CredentialBumpMapLayer(
                                     bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
@@ -3498,7 +3505,7 @@ private fun CredentialCastShadowLayer(
 }
 
 @Composable
-private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
+private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier, play: Boolean) {
     val context = LocalContext.current
     val movie = remember(context, assetId) {
         runCatching {
@@ -3508,12 +3515,13 @@ private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
     }
     if (movie == null) return
     var frameNanos by remember(movie) { mutableLongStateOf(0L) }
-    LaunchedEffect(movie) {
-        while (true) withFrameNanos { frameNanos = it }
+    LaunchedEffect(movie, play) {
+        frameNanos = 0L
+        if (play) while (true) withFrameNanos { frameNanos = it }
     }
     ComposeCanvas(modifier) {
         val duration = movie.duration().coerceAtLeast(1)
-        movie.setTime(((frameNanos / 1_000_000L) % duration).toInt())
+        movie.setTime(if (play) ((frameNanos / 1_000_000L) % duration).toInt() else 0)
         val sourceWidth = movie.width().coerceAtLeast(1).toFloat()
         val sourceHeight = movie.height().coerceAtLeast(1).toFloat()
         val scale = minOf(size.width / sourceWidth, size.height / sourceHeight)

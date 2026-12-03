@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 
 private fun readPreviewMotionAllowed(context: Context): Boolean = try {
     isPreviewMotionAllowed(Settings.Global.getFloat(
@@ -26,14 +28,21 @@ private fun readPreviewMotionAllowed(context: Context): Boolean = try {
 
 /** Observe the system animation preference only while the host screen is resumed. */
 @Composable
-internal fun rememberPreviewMotionAllowed(): Boolean {
+internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
     val context = LocalContext.current
-    var allowed by remember(context) { mutableStateOf(readPreviewMotionAllowed(context)) }
-    LifecycleResumeEffect(context) {
+    val owner = LocalLifecycleOwner.current
+    var environment by remember(context, owner) {
+        mutableStateOf(PreviewMotionEnvironment(
+            allowed = readPreviewMotionAllowed(context),
+            resumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        ))
+    }
+    LifecycleResumeEffect(context, owner, lifecycleOwner = owner) {
+        var observing = true
         val resolver = context.contentResolver
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                allowed = readPreviewMotionAllowed(context)
+                if (observing) environment = environment.copy(allowed = readPreviewMotionAllowed(context))
             }
         }
         val registered = try {
@@ -44,10 +53,12 @@ internal fun rememberPreviewMotionAllowed(): Boolean {
         } catch (_: SecurityException) {
             false
         }
-        allowed = readPreviewMotionAllowed(context)
+        environment = PreviewMotionEnvironment(readPreviewMotionAllowed(context), resumed = true)
         onPauseOrDispose {
+            observing = false
+            environment = environment.copy(resumed = false)
             if (registered) resolver.unregisterContentObserver(observer)
         }
     }
-    return allowed
+    return environment
 }
