@@ -30,11 +30,11 @@ class PreviewDisplayRotationTest {
     }
 
     @Test fun invalidRotationChangeDoesNotRecenter() {
-        val s=PreviewMotionSession();s.start{true};s.sample(0f,0f,1);val p=s.sample(15f,15f,100_000_001);check(s.sample(Float.NaN,0f,200_000_001,PreviewDisplayRotation.QUARTER)==p);check(s.sample(15f,15f,300_000_001)!!.pitch>p!!.pitch)
+        val s=PreviewMotionSession();s.start{true};s.sample(0f,0f,1);val p=s.sample(15f,15f,100_000_001);check(s.sample(Float.NaN,0f,200_000_001,PreviewDisplayRotation.QUARTER)==null);check(s.sample(15f,15f,300_000_001)!!.pitch>p!!.pitch)
     }
 
     @Test fun oldRotationChangeDoesNotRecenter() {
-        val s=PreviewMotionSession();s.start{true};s.sample(0f,0f,1);val p=s.sample(15f,15f,100_000_001);check(s.sample(70f,-40f,90_000_001,PreviewDisplayRotation.QUARTER)==p)
+        val s=PreviewMotionSession();s.start{true};s.sample(0f,0f,1);val p=s.sample(15f,15f,100_000_001);check(s.sample(70f,-40f,90_000_001,PreviewDisplayRotation.QUARTER)==null);check(s.sample(15f,15f,125_000_001)!!.pitch>p!!.pitch)
     }
 
     @Test fun returnToOriginalRotationRecenters() {

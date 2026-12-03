@@ -70,4 +70,26 @@ class PreviewMotionSessionTest {
         check(session.start(notBeforeNanos = 200_000_000L) { error("duplicate registration") })
         check(session.sample(1f, 2f, 110_000_000L) == PreviewTilt())
     }
+    @Test fun nonIncreasingSamplesAreNotPublishedToThePreview() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 10_000_000L) == PreviewTilt())
+        val tilt = checkNotNull(session.sample(20f, -15f, 110_000_000L))
+        check(tilt != PreviewTilt())
+        // Even a claimed display rotation must not let an old frame through.
+        check(session.sample(-60f, 45f, 100_000_000L, PreviewDisplayRotation.QUARTER) == null)
+        check(session.sample(-60f, 45f, 110_000_000L) == null)
+        val next = checkNotNull(session.sample(20f, -15f, 130_000_000L))
+        check(next.pitch > tilt.pitch && next.roll < tilt.roll)
+    }
+
+    @Test fun malformedSamplesAreNotPublishedOrCountedAsElapsedTime() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(Float.NaN, 0f, 20_000_000L) == null)
+        check(session.sample(10f, 20f, 30_000_000L) == PreviewTilt())
+        check(session.sample(20f, Float.POSITIVE_INFINITY, 900_000_000L) == null)
+        val next = checkNotNull(session.sample(20f, 20f, 130_000_000L))
+        check(next.pitch > 0f && next.roll == 0f)
+    }
 }

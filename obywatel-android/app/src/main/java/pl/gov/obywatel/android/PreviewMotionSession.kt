@@ -26,6 +26,6 @@ internal class PreviewMotionSession {
         displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL
     ): PreviewTilt? {
         if (time < sampleFloorNanos) return null
-        return filter?.update(pitch, roll, time, displayRotation)
+        return filter?.updateOrNull(pitch, roll, time, displayRotation)
     }
 }

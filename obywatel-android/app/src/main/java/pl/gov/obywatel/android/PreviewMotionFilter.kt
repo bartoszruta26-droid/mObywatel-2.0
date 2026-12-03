@@ -18,8 +18,14 @@ internal class PreviewMotionFilter {
     fun update(
         pitch: Float, roll: Float, timestampNanos: Long,
         displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL
-    ): PreviewTilt {
-        if (!pitch.isFinite() || !roll.isFinite() || timestampNanos <= lastTimestamp) return current
+    ): PreviewTilt = updateOrNull(pitch, roll, timestampNanos, displayRotation) ?: current
+
+    /** Returns null for a rejected frame, so callers can skip publishing it. */
+    fun updateOrNull(
+        pitch: Float, roll: Float, timestampNanos: Long,
+        displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL
+    ): PreviewTilt? {
+        if (!pitch.isFinite() || !roll.isFinite() || timestampNanos <= lastTimestamp) return null
         val elapsed = timestampNanos - lastTimestamp
         if (lastTimestamp == 0L || elapsed > 500_000_000L || displayRotation != anchorRotation) {
             anchorRotation = displayRotation
