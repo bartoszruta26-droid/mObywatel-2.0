@@ -79,4 +79,8 @@ internal object CredentialReliefMap {
     fun reflectionAlpha(diffuse: Float, specular: Float, fresnel: Float, gain: Float, coverage: Float): Float =
         ((diffuse * 0.035f + specular * 0.18f + fresnel * 0.22f) * gain)
             .coerceIn(0f, 0.30f) * coverage.coerceIn(0f, 1f)
+
+    /** Size of one relief cell in canvas pixels, independent of bitmap resolution. */
+    fun sampleStep(extent: Float, cells: Int): Float =
+        (if (extent.isFinite()) extent.coerceAtLeast(1f) else 1f) / cells.coerceAtLeast(1)
 }

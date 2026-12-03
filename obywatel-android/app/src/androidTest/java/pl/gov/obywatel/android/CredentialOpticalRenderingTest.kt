@@ -35,11 +35,11 @@ class CredentialOpticalRenderingTest {
     val composeRule = createComposeRule()
 
     @Composable
-    private fun ShaderSample(tag: String, halfTransparent: Boolean, lightZ: Float, strength: Float = 0f) {
-        val bitmap = remember(halfTransparent) {
-            Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
+    private fun ShaderSample(tag: String, halfTransparent: Boolean, lightZ: Float, strength: Float = 0f, textureSize: Int = 8) {
+        val bitmap = remember(halfTransparent, textureSize) {
+            Bitmap.createBitmap(textureSize, textureSize, Bitmap.Config.ARGB_8888).apply {
                 for (y in 0 until height) for (x in 0 until width) {
-                    setPixel(x, y, if (halfTransparent && x >= 4) android.graphics.Color.TRANSPARENT else android.graphics.Color.WHITE)
+                    setPixel(x, y, if (halfTransparent && x >= textureSize / 2) android.graphics.Color.TRANSPARENT else android.graphics.Color.WHITE)
                 }
             }
         }
@@ -51,7 +51,7 @@ class CredentialOpticalRenderingTest {
             source.setLocalMatrix(Matrix().apply { setScale(size.width / bitmap.width, size.height / bitmap.height) })
             shader.setInputShader("source", source)
             shader.setFloatUniform("resolution", size.width, size.height)
-            shader.setFloatUniform("mapStep", size.width / bitmap.width, size.height / bitmap.height)
+            shader.setFloatUniform("mapStep", CredentialReliefMap.sampleStep(size.width, 8), CredentialReliefMap.sampleStep(size.height, 8))
             shader.setFloatUniform("lightDir", 0f, 0f, lightZ)
             shader.setFloatUniform("tilt", 0f, 0f)
             shader.setFloatUniform("time", 0f)
@@ -99,5 +99,24 @@ class CredentialOpticalRenderingTest {
         val pixels = composeRule.onNodeWithTag("raised-sample").captureToImage().toPixelMap()
         assertTrue(brightness(pixels[pixels.width / 8, pixels.height / 2]) > 0.05f)
         assertTrue(brightness(pixels[pixels.width * 7 / 8, pixels.height / 2]) < 0.02f)
+    }
+
+    @Test
+    fun sameNormalizedGraphicHasComparableReliefAcrossTextureResolutions() {
+        composeRule.setContent {
+            Row {
+                ShaderSample("small-texture", true, 1f, 1f, textureSize = 8)
+                ShaderSample("large-texture", true, 1f, 1f, textureSize = 64)
+            }
+        }
+        val small = composeRule.onNodeWithTag("small-texture").captureToImage().toPixelMap()
+        val large = composeRule.onNodeWithTag("large-texture").captureToImage().toPixelMap()
+        // Sample away from the single-pixel texture interpolation transition.
+        for (fraction in listOf(0.125f, 0.25f, 0.375f, 0.75f)) {
+            val a = brightness(small[(small.width * fraction).toInt(), small.height / 2])
+            val b = brightness(large[(large.width * fraction).toInt(), large.height / 2])
+            assertTrue("Unexpected source-resolution dependence at $fraction: $a vs $b",
+                kotlin.math.abs(a - b) < 0.12f)
+        }
     }
 }

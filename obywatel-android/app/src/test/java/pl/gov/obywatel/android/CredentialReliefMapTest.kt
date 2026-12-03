@@ -87,4 +87,13 @@ class CredentialReliefMapTest {
         assertEquals(0.15f, CredentialReliefMap.reflectionAlpha(1f, 1f, 1f, 1.55f, 0.5f), 0.000001f)
         assertEquals(0.09f, CredentialReliefMap.reflectionAlpha(0f, 0.5f, 0f, 1f, 1f), 0.000001f)
     }
+
+    @Test
+    fun reliefStepIsDefinedByCanvasAndGridRatherThanSourceTextureSize() {
+        assertEquals(6f, CredentialReliefMap.sampleStep(288f, 48), 0.000001f)
+        assertEquals(6f, CredentialReliefMap.sampleStep(432f, 72), 0.000001f)
+        assertEquals(3f, CredentialReliefMap.sampleStep(288f, 96), 0.000001f)
+        assertEquals(1f, CredentialReliefMap.sampleStep(0f, 0), 0.000001f)
+        assertEquals(0.125f, CredentialReliefMap.sampleStep(Float.NaN, 8), 0.000001f)
+    }
 }

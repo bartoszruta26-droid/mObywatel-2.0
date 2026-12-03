@@ -3276,7 +3276,7 @@ private fun CredentialBumpMapLayer(
     if (gpuShader != null) {
         CredentialGpuOpticalLayer(
             bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll, worldLight = worldLight,
-            profile = profile, bitDepth = bitDepth, columns = columns, raylight = raylight, borderWidth = borderWidth, borderHeight = borderHeight, borderRadius = borderRadius, modifier = modifier
+            profile = profile, bitDepth = bitDepth, columns = columns, rows = rows, raylight = raylight, borderWidth = borderWidth, borderHeight = borderHeight, borderRadius = borderRadius, modifier = modifier
         )
         return
     }
@@ -3516,6 +3516,7 @@ private fun CredentialGpuOpticalLayer(
     profile: String,
     bitDepth: Int,
     columns: Int,
+    rows: Int,
     raylight: Boolean,
     borderWidth: Float,
     borderHeight: Float,
@@ -3557,7 +3558,9 @@ private fun CredentialGpuOpticalLayer(
         bitmapShader.setLocalMatrix(matrix)
         shader.setInputShader("source", bitmapShader)
         shader.setFloatUniform("resolution", width, height)
-        shader.setFloatUniform("mapStep", width / bitmap.width.coerceAtLeast(1), height / bitmap.height.coerceAtLeast(1))
+        // Relief geometry is expressed in grid cells, not source bitmap pixels.
+        shader.setFloatUniform("mapStep", CredentialReliefMap.sampleStep(width, columns),
+            CredentialReliefMap.sampleStep(height, rows))
         shader.setFloatUniform("lightDir", worldLight[0], worldLight[1], worldLight[2])
         shader.setFloatUniform("tilt", pitch / 24f, roll / 24f)
         shader.setFloatUniform("time", phase)
