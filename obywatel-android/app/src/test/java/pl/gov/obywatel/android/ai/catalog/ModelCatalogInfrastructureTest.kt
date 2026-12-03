@@ -11,7 +11,9 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.PrivateKey
 import java.security.Signature
 import java.util.Base64
 
@@ -187,12 +189,118 @@ class ModelCatalogInfrastructureTest {
         )
     }
 
+    private class TestTrustVersionAnchor : ModelTrustVersionAnchor {
+        private var checkpoint = ModelTrustCheckpoint(0L, null)
+
+        @Synchronized
+        override fun readCheckpoint(): ModelTrustCheckpoint = checkpoint
+
+        @Synchronized
+        override fun advanceTo(checkpoint: ModelTrustCheckpoint) {
+            check(checkpoint.version >= this.checkpoint.version) { "Kotwica nie może się cofać." }
+            check(checkpoint.version != this.checkpoint.version || checkpoint == this.checkpoint) {
+                "Ta sama wersja kotwicy nie może wskazywać innego pakietu."
+            }
+            this.checkpoint = checkpoint
+        }
+    }
+
+    private data class VerifiedCatalogFixture(
+        val catalog: VerifiedAiModelCatalog,
+        val trustStore: ModelManifestTrustStore,
+        val rootKey: KeyPair,
+        val modelKey: KeyPair,
+        val manifestBytes: ByteArray,
+        val trustBundleBytes: ByteArray
+    )
+
+    private fun keyPair(): KeyPair =
+        KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+
+    private fun sign(bytes: ByteArray, privateKey: PrivateKey): String {
+        val signer = Signature.getInstance("SHA256withRSA")
+        signer.initSign(privateKey)
+        signer.update(bytes)
+        return Base64.getEncoder().encodeToString(signer.sign())
+    }
+
+    private fun trustBundle(
+        version: Long,
+        modelKey: KeyPair,
+        status: String = "ACTIVE",
+        keyId: String = "catalog-key"
+    ): ByteArray =
+        JSONObject()
+            .put("schemaVersion", ModelManifestTrustStore.SCHEMA_VERSION)
+            .put("version", version)
+            .put(
+                "keys",
+                JSONArray().put(
+                    JSONObject()
+                        .put("keyId", keyId)
+                        .put("publicKeyX509", Base64.getEncoder().encodeToString(modelKey.public.encoded))
+                        .put("status", status)
+                )
+            )
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+
+    private fun manifestBytes(model: AiModelDescriptor): ByteArray {
+        val descriptor = JSONObject()
+            .put("id", model.id)
+            .put("version", model.version)
+            .put("task", model.task.name)
+            .put("displayName", model.displayName)
+            .put("languages", JSONArray(model.languages.sorted()))
+            .put("runtimeId", model.runtimeId)
+            .put("artifactFormat", model.artifactFormat)
+            .put("artifactSizeBytes", model.artifactSizeBytes)
+            .put("sha256", model.sha256)
+            .put("minimumRamBytes", model.minimumRamBytes ?: JSONObject.NULL)
+            .put("requiredAbis", JSONArray(model.requiredAbis.sorted()))
+            .put("licenseId", model.licenseId)
+            .put("sourceUri", model.sourceUri)
+            .put("capabilities", JSONArray(model.capabilities.sorted()))
+        return JSONObject()
+            .put("schemaVersion", AiModelManifestParser.CURRENT_SCHEMA_VERSION)
+            .put("models", JSONArray().put(descriptor))
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun createVerifiedCatalog(model: AiModelDescriptor, suffix: String): VerifiedCatalogFixture {
+        val rootKey = keyPair()
+        val modelKey = keyPair()
+        val trustStore = ModelManifestTrustStore(
+            File(temporaryFolder.root, "trust-$suffix/trust.json"),
+            rootKey.public,
+            TestTrustVersionAnchor()
+        )
+        val trustBundleBytes = trustBundle(1L, modelKey)
+        trustStore.installSignedBundle(trustBundleBytes, sign(trustBundleBytes, rootKey.private))
+        val manifestBytes = manifestBytes(model)
+        val manifestSignature = sign(manifestBytes, modelKey.private)
+        val catalog = VerifiedAiModelCatalog.verify(
+            manifestBytes,
+            manifestSignature,
+            "catalog-key",
+            trustStore
+        )
+        return VerifiedCatalogFixture(
+            catalog, trustStore, rootKey, modelKey, manifestBytes, trustBundleBytes
+        )
+    }
+
     private fun createCoordinator(
         model: AiModelDescriptor,
         downloader: ModelArtifactDownloader,
-        suffix: String
+        suffix: String,
+        catalog: VerifiedAiModelCatalog = createVerifiedCatalog(model, suffix).catalog
     ) = ModelInstallationCoordinator(
-        catalog = ManifestBackedAiModelCatalog(AiModelManifest(1, listOf(model))),
+        catalog = catalog,
         downloader = downloader,
         artifactStore = FileModelArtifactStore(temporaryFolder.newFolder("models-$suffix")),
         registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-$suffix.json")),
@@ -209,7 +317,8 @@ class ModelCatalogInfrastructureTest {
     private class TestDownloader(
         private val workDirectory: File,
         private val bytes: ByteArray,
-        private val interrupt: Boolean
+        private val interrupt: Boolean,
+        private val afterDownload: (() -> Unit)? = null
     ) : ModelArtifactDownloader {
         val partial = File(workDirectory, "demo-model-1.0.part")
         val metadata = File(workDirectory, "demo-model-1.0.resume.json")
@@ -224,6 +333,7 @@ class ModelCatalogInfrastructureTest {
             }
             partial.writeBytes(bytes)
             metadata.writeText("validator")
+            afterDownload?.invoke()
             return partial
         }
 
@@ -232,6 +342,127 @@ class ModelCatalogInfrastructureTest {
             partial.delete()
             metadata.delete()
         }
+    }
+
+    @Test
+    fun signedManifestVerifierRejectsOversizedBase64InputsBeforeDecoding() {
+        val bytes = manifestBytes()
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val signer = Signature.getInstance("SHA256withRSA")
+        signer.initSign(pair.private)
+        signer.update(bytes)
+        val signature = Base64.getEncoder().encodeToString(signer.sign())
+        val publicKey = Base64.getEncoder().encodeToString(pair.public.encoded)
+
+        assertThrows(ModelManifestException::class.java) {
+            SignedModelManifestVerifier.verify(bytes, "A".repeat(4_096), publicKey)
+        }
+        assertThrows(ModelManifestException::class.java) {
+            SignedModelManifestVerifier.verify(bytes, signature, "A".repeat(32_000))
+        }
+    }
+
+    @Test
+    fun verifiedCatalogBindsManifestAndExactTrustCheckpoint() {
+        val model = descriptorFor("verified model".toByteArray())
+        val fixture = createVerifiedCatalog(model, "provenance")
+
+        assertEquals(sha256(fixture.manifestBytes), fixture.catalog.provenance.manifestSha256)
+        assertEquals("catalog-key", fixture.catalog.provenance.signingKeyId)
+        assertEquals(1L, fixture.catalog.provenance.trustBundleVersion)
+        assertEquals(sha256(fixture.trustBundleBytes), fixture.catalog.provenance.trustBundleSha256)
+        fixture.catalog.assertCurrent()
+
+        val rotatedBundle = trustBundle(2L, fixture.modelKey, status = "ACTIVE")
+        fixture.trustStore.installSignedBundle(
+            rotatedBundle,
+            sign(rotatedBundle, fixture.rootKey.private)
+        )
+        assertThrows(ModelManifestException::class.java) {
+            fixture.catalog.assertCurrent()
+        }
+    }
+
+    @Test
+    fun verifiedCatalogDoesNotExposeMutableDescriptorCollections() {
+        val model = descriptorFor("immutable metadata".toByteArray())
+        val fixture = createVerifiedCatalog(model, "immutable-metadata")
+        val descriptor = requireNotNull(fixture.catalog.find(model.id, model.version))
+
+        @Suppress("UNCHECKED_CAST")
+        val languages = descriptor.languages as MutableSet<String>
+        assertThrows(UnsupportedOperationException::class.java) {
+            languages.add("en")
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val listed = fixture.catalog.list() as MutableList<AiModelDescriptor>
+        assertThrows(UnsupportedOperationException::class.java) {
+            listed.clear()
+        }
+        assertNotNull(fixture.catalog.find(model.id, model.version))
+    }
+
+    @Test
+    fun coordinatorRejectsInstallIfTrustChangesDuringDownload() {
+        val bytes = "verified local model bytes".toByteArray()
+        val model = descriptorFor(bytes)
+        val fixture = createVerifiedCatalog(model, "revoked-during-download")
+        val revokedBundle = trustBundle(2L, fixture.modelKey, status = "REVOKED")
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("revoked-during-download-work"),
+            bytes,
+            interrupt = false,
+            afterDownload = {
+                fixture.trustStore.installSignedBundle(
+                    revokedBundle,
+                    sign(revokedBundle, fixture.rootKey.private)
+                )
+            }
+        )
+        val coordinator = createCoordinator(
+            model, downloader, "revoked-during-download", fixture.catalog
+        )
+
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.install(model.id, model.version)
+        }
+        assertTrue(
+            FileInstalledModelRegistry(
+                File(temporaryFolder.root, "registry-revoked-during-download.json")
+            ).list().isEmpty()
+        )
+        assertEquals(1, downloader.discardCalls)
+        assertFalse(
+            File(temporaryFolder.root, "models-revoked-during-download/demo-model/1.0/model.bin").exists()
+        )
+    }
+
+    @Test
+    fun coordinatorRejectsActivationAfterManifestSigningKeyIsRevoked() {
+        val bytes = "verified local model bytes".toByteArray()
+        val model = descriptorFor(bytes)
+        val fixture = createVerifiedCatalog(model, "revoked-activation")
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("revoked-activation-work"), bytes, interrupt = false
+        )
+        val coordinator = createCoordinator(model, downloader, "revoked-activation", fixture.catalog)
+        val installed = coordinator.install(model.id, model.version)
+
+        val revokedBundle = trustBundle(2L, fixture.modelKey, status = "REVOKED")
+        fixture.trustStore.installSignedBundle(
+            revokedBundle,
+            sign(revokedBundle, fixture.rootKey.private)
+        )
+
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.activate(model.id, model.version)
+        }
+        val persisted = FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-revoked-activation.json")
+        ).list().single()
+        assertEquals(installed.artifactPath, persisted.artifactPath)
+        assertFalse("Revoked catalog must not activate an installed artifact", persisted.active)
     }
 
     @Test
@@ -253,4 +484,71 @@ class ModelCatalogInfrastructureTest {
             SignedModelManifestVerifier.verify(bytes, Base64.getEncoder().encodeToString(byteArrayOf(1)), publicKey)
         }
     }
+    @Test
+    fun provenanceStoreRejectsReactivationOfRevokedSigningKey() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val anchor = TestTrustVersionAnchor()
+        val store = ModelManifestTrustStore(
+            File(temporaryFolder.root, "provenance-terminal-revocation/trust.json"),
+            root.public,
+            anchor
+        )
+        val active = trustBundle(1L, modelKey)
+        store.installSignedBundle(active, sign(active, root.private))
+        val revoked = trustBundle(2L, modelKey, status = "REVOKED")
+        store.installSignedBundle(revoked, sign(revoked, root.private))
+        val reactivated = trustBundle(3L, modelKey)
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(reactivated, sign(reactivated, root.private))
+        }
+        assertEquals(2L, store.currentVersion())
+        assertNull(store.trustedKey("catalog-key"))
+    }
+
+    @Test
+    fun provenanceStoreRequiresRevokedKeyTombstonesToRemainPresent() {
+        val root = keyPair()
+        val oldKey = keyPair()
+        val newKey = keyPair()
+        val store = ModelManifestTrustStore(
+            File(temporaryFolder.root, "provenance-revocation-tombstone/trust.json"),
+            root.public,
+            TestTrustVersionAnchor()
+        )
+        val active = trustBundle(1L, oldKey)
+        store.installSignedBundle(active, sign(active, root.private))
+        val revoked = trustBundle(2L, oldKey, status = "REVOKED")
+        store.installSignedBundle(revoked, sign(revoked, root.private))
+        val removed = trustBundle(3L, newKey, keyId = "catalog-new")
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(removed, sign(removed, root.private))
+        }
+        assertEquals(2L, store.currentVersion())
+        assertNull(store.trustedKey("catalog-key"))
+    }
+
+    @Test
+    fun provenanceStoreRejectsRebindingAnExistingKeyId() {
+        val root = keyPair()
+        val originalKey = keyPair()
+        val replacementKey = keyPair()
+        val store = ModelManifestTrustStore(
+            File(temporaryFolder.root, "provenance-key-id-rebinding/trust.json"),
+            root.public,
+            TestTrustVersionAnchor()
+        )
+        val initial = trustBundle(1L, originalKey)
+        store.installSignedBundle(initial, sign(initial, root.private))
+        val rebound = trustBundle(2L, replacementKey)
+
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(rebound, sign(rebound, root.private))
+        }
+        assertEquals(1L, store.currentVersion())
+        assertEquals(originalKey.public, store.trustedKey("catalog-key"))
+    }
+
 }
