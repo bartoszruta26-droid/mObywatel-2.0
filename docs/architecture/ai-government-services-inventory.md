@@ -92,3 +92,5 @@ Dodatkowa karta w zakładce otwiera `ui.services.PublicServicesScreen` poprzez `
 Powiązane usługi, ograniczenia ich integracji oraz lokalne zasady potwierdzania opisuje [moduł logowania](ai-government-login.md).
 
 Test interfejsu `OfficialFormPrefillTest` używa fikcyjnego rekordu Karty Dużej Rodziny. Sprawdza odrzucenie propozycji, osobne potwierdzenie pola i zatwierdzenie projektu. Dopiero ostatnia czynność zmienia lokalny edytor. Test porównuje także dane dokumentu źródłowego i wcześniej wypełnione pole.
+
+Zmiana formularza docelowego albo jego schematu pól zamyka rozpoczęty przegląd. Test przełącza formularz i przesuwa pole na inną pozycję już po potwierdzeniu wartości. Każdy nowy schemat wymaga ponownego wyboru źródła i zgody.

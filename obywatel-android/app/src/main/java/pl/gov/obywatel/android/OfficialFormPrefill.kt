@@ -26,8 +26,8 @@ internal fun OfficialFormPrefill(
     } ?: return
     val sources = remember(documentId, records) { officialDocTypes.filter { it.id != documentId && it.id in records } }
     if (sources.isEmpty()) return
-    var choosing by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf<DocumentDraft?>(null) }
+    var choosing by remember(target) { mutableStateOf(false) }
+    var draft by remember(target) { mutableStateOf<DocumentDraft?>(null) }
     val proposal = draft
     if (proposal == null) {
         Box {
