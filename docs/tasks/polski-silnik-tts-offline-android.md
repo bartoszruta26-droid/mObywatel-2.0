@@ -16,9 +16,11 @@ Dodać do aplikacji Android niezależny, całkowicie lokalny polski silnik synte
 
 - Praca **wyłącznie offline**: brak usług chmurowych, wysyłania tekstu i telemetrii modułu; brak zależności od sieci podczas syntezy.
 - Android, Kotlin oraz natywna warstwa inferencji/JNI, jeżeli wymaga jej wybrana biblioteka.
-- Proponowany silnik wykonawczy: **Sherpa-ONNX**.
-- Proponowany pierwszy format/model: **Piper VITS zgodny z aktualną wersją Sherpa-ONNX**, początkowo polski głos Gosia.
-- Głosy do porównania: Darkman i Justyna WG Głos, po potwierdzeniu dostępności, formatu i warunków licencyjnych.
+- Kandydaci do porównania: **Piper VITS**, **RHVoice** oraz **Sherpa-ONNX** jako możliwy runtime dla dokładnie zweryfikowanych modeli.
+- Nie zakładać zgodności dowolnego modelu Piper z Sherpa-ONNX bez testu konkretnego pliku, konfiguracji, fonetyzatora, ABI i minimalnego API.
+- Pierwsze głosy do audytu: polskie modele Piper (m.in. Gosia i Darkman) oraz polskie głosy RHVoice (licencja każdego głosu osobno).
+- Żaden silnik ani głos nie jest zatwierdzony do redystrybucji przed audytem licencji kodu, modelu i danych treningowych.
+- Porównanie ma obejmować jakość odsłuchu, API 26, ABI, opóźnienie, RAM, rozmiar i rzeczywiste działanie offline.
 - UI nie może zależeć bezpośrednio od klas Sherpa-ONNX. Całość ma korzystać z własnego kontraktu `TtsEngine`.
 - Porównać model bazowy w pakiecie z importem dodatkowych pakietów modeli offline.
 
@@ -65,8 +67,9 @@ Zabezpieczyć wywołania JNI, cykl życia obiektów natywnych, anulowanie corout
 
 - Normalizacja interpunkcji, białych znaków i podziału na zdania.
 - Kontekstowy odczyt liczb, dat, godzin, ułamków, jednostek i symboli.
-- Rozwijanie skrótów ogólnych i specjalistycznych.
+- Rozwijanie wyłącznie jawnych, jednoznacznych skrótów ogólnych i specjalistycznych.
 - Konfigurowalne słowniki wymowy: polski ogólny, medyczny, łaciński i farmakologiczny.
+- Nie budować pełnego analizatora polskiej gramatyki; niejednoznaczne liczby i przypadki pozostawiać w zapisie źródłowym.
 - Obsługa tekstów wielojęzycznych i fragmentów łacińskich bez bezwarunkowego spolszczania.
 - Testy homografów, odmiany liczebników i niejednoznaczności kontekstowej.
 - Nie zmieniać merytorycznej treści dokumentu.
@@ -156,8 +159,11 @@ Ostateczny układ Gradle należy dostosować do faktycznej struktury repozytoriu
 
 ## Źródła do weryfikacji
 
+- Audyt i plan porównania silników: ../audits/polish-tts-engine-benchmark.md
 - Sherpa-ONNX: https://github.com/k2-fsa/sherpa-onnx
-- Dokumentacja polskich modeli Sherpa-ONNX: https://k2-fsa.github.io/sherpa/onnx/tts/all/Polish/
+- Piper (utrzymywany upstream): https://github.com/OHF-Voice/piper1-gpl
+- RHVoice: https://github.com/RHVoice/RHVoice
+- Android Piper app (projekt referencyjny, nie zależność aplikacji): https://github.com/piper-tts-apps/piper-app-android
 - Piper: https://github.com/rhasspy/piper
 - eSpeak NG: https://github.com/espeak-ng/espeak-ng
 - Android AudioTrack: https://developer.android.com/reference/android/media/AudioTrack
