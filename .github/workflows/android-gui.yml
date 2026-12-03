@@ -9,7 +9,7 @@ on:
       - "obywatel-android/**"
       - ".github/workflows/android-gui.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feature/assistant-document-draft-input-guard]
     paths:
       - "obywatel-android/**"
       - ".github/workflows/android-gui.yml"
