@@ -182,9 +182,13 @@ class TtsPolishTextNormalizerTest {
         val source = "🧪 2 Mg, 5 ML, 1 MG / DL, 1,5 ML / H, 3 Mmol/L, 4 ng/ML"
         val result = TtsPolishTextNormalizer.normalize(source)
         assertEquals(source, result.text)
-        for (i in source.indices) {
-            assertEquals(i..i, result.sourceRangeForOutput(i, i + 1))
+        var offset = 0
+        while (offset < source.length) {
+            val end = source.offsetByCodePoints(offset, 1)
+            assertEquals(offset until end, result.sourceRangeForOutput(offset, end))
+            offset = end
         }
+        assertThrows(IllegalArgumentException::class.java) { result.sourceRangeForOutput(0, 1) }
         assertEquals("2 miligramy, 5 mililitrów, 3 milimole na litr",
             TtsPolishTextNormalizer.normalize("2 mg, 5 mL, 3 mmol/L").text)
     }
