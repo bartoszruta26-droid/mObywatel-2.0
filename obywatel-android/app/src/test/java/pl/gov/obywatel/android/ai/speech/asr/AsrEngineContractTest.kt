@@ -16,6 +16,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AsrEngineContractTest {
+    private fun engineEmitting(events: Flow<AsrEvent>): AsrEngine = object : AsrEngine {
+        override val engineId = "fixture"
+        override val capabilities = AsrEngineCapabilities(AsrExecutionLocation.LOCAL, setOf("pl-PL"), true, false, 60_000)
+        override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>) = events
+        override suspend fun cancel(sessionId: String) = Unit
+        override suspend fun release() = Unit
+    }
+
+    @Test fun terminalEventsStopCollectionAndNeverExposeTrailingSpeech() = runBlocking {
+        val request = AsrRequest("terminal")
+        for (terminal in listOf(
+            AsrEvent.Completed(request.sessionId, AsrCompletionReason.END_OF_INPUT),
+            AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.MODEL_UNAVAILABLE, false))
+        )) {
+            var released = false
+            val provider = engineEmitting(flow {
+                try {
+                    emit(terminal)
+                    error("A terminal event must stop the provider collection")
+                } finally {
+                    released = true
+                }
+            })
+            assertEquals(listOf(terminal), AsrExecutionPolicyEngine(provider).transcribe(request, flowOf()).toList())
+            assertTrue(released)
+        }
+    }
+
+    @Test fun missingTerminalProducesOneFailureForTheCurrentSession() = runBlocking {
+        val request = AsrRequest("unfinished")
+        val partial = AsrEvent.PartialResult(request.sessionId, "Próba", 0, 5, null)
+        for (prefix in listOf(emptyList(), listOf(partial))) {
+            val provider = engineEmitting(flow { prefix.forEach { emit(it) } })
+            val failure = AsrEvent.Failed(request.sessionId, AsrFailure(AsrFailureCode.RUNTIME_FAILURE, false))
+            assertEquals(prefix + failure, AsrExecutionPolicyEngine(provider).transcribe(request, flowOf()).toList())
+        }
+    }
+
     @Test fun dictationValidatesSyntheticAudioBeforeTheLocalProviderReceivesIt() = runBlocking {
         val accepted = mutableListOf<Long>()
         val provider = object : AsrEngine {

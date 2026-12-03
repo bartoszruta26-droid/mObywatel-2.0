@@ -79,3 +79,5 @@ Przy obcym identyfikatorze adapter zamyka strumień błędem bieżącej sesji.
 Odbiorca nie otrzymuje tekstu pochodzącego z innej sesji.
 
 Przed odczytem audio bramka sprawdza, czy dostawca deklaruje żądany tag językowy. Porównanie pomija wielkość liter i wymaga zgodności całego tagu. Sesję ogranicza krótszy z dwóch limitów czasu, użytkownika i silnika. Ten sam limit obowiązuje dla porcji PCM oraz czasów transkrypcji. Tekst częściowy trafia do odbiorcy tylko wtedy, gdy żądanie go dopuszcza i silnik deklaruje jego obsługę.
+
+Pierwsze zdarzenie `Completed` lub `Failed` kończy odbiór zdarzeń dostawcy i pozwala zwolnić jego zasoby. Zwykłe zamknięcie strumienia bez zdarzenia końcowego sygnalizuje `RUNTIME_FAILURE` bieżącej sesji. Dotyczy to także pustego strumienia i sesji zakończonej samym wynikiem częściowym.
