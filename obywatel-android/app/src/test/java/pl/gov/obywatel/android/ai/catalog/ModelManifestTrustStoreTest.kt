@@ -320,6 +320,61 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
+    fun revokedSigningKeyCannotBeReactivatedByALaterRootSignedBundle() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val file = File(temporaryFolder.root, "terminal-revocation/trust.json")
+        val store = trustStore(file, root.public)
+        val active = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
+        store.installSignedBundle(active, sign(active, root))
+        val revoked = bundle(2, JSONArray().put(entry("catalog-a", modelKey, "REVOKED")))
+        store.installSignedBundle(revoked, sign(revoked, root))
+
+        val reactivated = bundle(3, JSONArray().put(entry("catalog-a", modelKey, "ACTIVE")))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(reactivated, sign(reactivated, root))
+        }
+        assertEquals(2L, store.currentVersion())
+        assertNull(store.trustedKey("catalog-a"))
+    }
+
+    @Test
+    fun requiresRevokedKeyTombstonesToRemainInLaterBundles() {
+        val root = keyPair()
+        val oldKey = keyPair()
+        val newKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "revocation-tombstone/trust.json"), root.public)
+        val active = bundle(1, JSONArray().put(entry("catalog-old", oldKey)))
+        store.installSignedBundle(active, sign(active, root))
+        val revoked = bundle(2, JSONArray().put(entry("catalog-old", oldKey, "REVOKED")))
+        store.installSignedBundle(revoked, sign(revoked, root))
+
+        val droppedTombstone = bundle(3, JSONArray().put(entry("catalog-new", newKey)))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(droppedTombstone, sign(droppedTombstone, root))
+        }
+        assertEquals(2L, store.currentVersion())
+        assertNull(store.trustedKey("catalog-old"))
+    }
+
+    @Test
+    fun rejectsRebindingAnExistingKeyIdToDifferentPublicKeyMaterial() {
+        val root = keyPair()
+        val originalKey = keyPair()
+        val replacementKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "key-id-rebinding/trust.json"), root.public)
+        val initial = bundle(1, JSONArray().put(entry("catalog-a", originalKey)))
+        store.installSignedBundle(initial, sign(initial, root))
+
+        val rebound = bundle(2, JSONArray().put(entry("catalog-a", replacementKey)))
+        assertThrows(ModelManifestException::class.java) {
+            store.installSignedBundle(rebound, sign(rebound, root))
+        }
+        assertEquals(1L, store.currentVersion())
+        assertEquals(originalKey.public, store.trustedKey("catalog-a"))
+    }
+
+    @Test
     fun rejectsReplayOfTheExactSameSignedBundleVersion() {
         val root = keyPair()
         val modelKey = keyPair()
@@ -346,7 +401,9 @@ class ModelManifestTrustStoreTest {
         store.installSignedBundle(oldBundle, sign(oldBundle, root))
         val oldEnvelope = file.readBytes()
 
-        val currentBundle = bundle(2, JSONArray().put(entry("new", newKey)))
+        val currentBundle = bundle(2, JSONArray()
+            .put(entry("old", oldKey, "REVOKED"))
+            .put(entry("new", newKey)))
         store.installSignedBundle(currentBundle, sign(currentBundle, root))
         file.writeBytes(oldEnvelope)
 
