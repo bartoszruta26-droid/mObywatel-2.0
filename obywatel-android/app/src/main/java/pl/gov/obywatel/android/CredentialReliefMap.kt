@@ -74,4 +74,9 @@ internal object CredentialReliefMap {
         }
         return normals
     }
+
+    /** Same reflection coefficients and coverage order as CREDENTIAL_OPTICAL_AGSL. */
+    fun reflectionAlpha(diffuse: Float, specular: Float, fresnel: Float, gain: Float, coverage: Float): Float =
+        ((diffuse * 0.035f + specular * 0.18f + fresnel * 0.22f) * gain)
+            .coerceIn(0f, 0.30f) * coverage.coerceIn(0f, 1f)
 }

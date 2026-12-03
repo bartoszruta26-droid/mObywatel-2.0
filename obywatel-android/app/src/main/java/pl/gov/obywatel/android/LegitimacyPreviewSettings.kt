@@ -2972,6 +2972,7 @@ private fun CredentialWatermarkLayer(
 private data class CredentialOpticalMaps(
     val heights: FloatArray,
     val normals: FloatArray,
+    val coverage: FloatArray,
     val gloss: FloatArray
 )
 
@@ -3314,6 +3315,7 @@ private fun CredentialBumpMapLayer(
             sourcePixels[y.coerceIn(0, sourceHeight - 1) * sourceWidth +
                 x.coerceIn(0, sourceWidth - 1)]
         val heights = FloatArray(columns * rows)
+        val coverage = FloatArray(columns * rows)
         val gloss = FloatArray(columns * rows)
         val dx = (sourceWidth.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
         val dy = (sourceHeight.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
@@ -3355,13 +3357,14 @@ private fun CredentialBumpMapLayer(
                 val sourceLuma = (android.graphics.Color.red(sourcePixel) * 0.2126f +
                     android.graphics.Color.green(sourcePixel) * 0.7152f +
                     android.graphics.Color.blue(sourcePixel) * 0.0722f) / 255f
-                gloss[sample] = maxOf(sourceAlpha * (0.18f + sourceLuma * 0.82f), border).coerceIn(0f, 1f)
+                coverage[sample] = maxOf(sourceAlpha, border).coerceIn(0f, 1f)
+                gloss[sample] = coverage[sample] * (0.18f + sourceLuma * 0.82f)
             }
         }
         // Wygładzenie Gaussa usuwa schodki pikseli i stabilizuje cienie na krawędziach.
         val smoothedHeights = CredentialReliefMap.gaussianSmooth(heights, columns, rows)
         val normals = CredentialReliefMap.unitNormals(smoothedHeights, columns, rows, strength)
-        CredentialOpticalMaps(heights = smoothedHeights, normals = normals, gloss = gloss)
+        CredentialOpticalMaps(heights = heights, normals = normals, coverage = coverage, gloss = gloss)
     }
     // Matowy, zrównoważony i błyszczący relief reaguje na czujniki, lecz
     // nie wymaga osobnego odświeżania fazy w każdej klatce.
@@ -3439,9 +3442,10 @@ private fun CredentialBumpMapLayer(
         for (y in 0 until rows) {
             for (x in 0 until columns) {
                 val sample = y * columns + x
-                val gloss = opticalMaps.gloss[sample]
+                val coverage = opticalMaps.coverage[sample]
                 // A zero-coverage cell cannot contribute either shadow or reflection.
-                if (gloss <= 0f) continue
+                if (coverage <= 0f) continue
+                val gloss = opticalMaps.gloss[sample]
                 val index = sample * 3
                 val nx = opticalMaps.normals[index]
                 val ny = opticalMaps.normals[index + 1]
@@ -3460,13 +3464,6 @@ private fun CredentialBumpMapLayer(
                     }
                 }
                 val diffuse = (nx * lx + ny * ly + nz * lz).coerceAtLeast(0f) * (1f - occlusion)
-                if (occlusion > 0.008f) {
-                    drawRect(
-                        color = Color.Black.copy(alpha = occlusion * gloss * 0.22f),
-                        topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
-                        size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
-                    )
-                }
                 // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
                 val normalHalf = ((nx * hx + ny * hy + nz * hz) / halfLength).coerceIn(0f, 1f)
                 val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * gloss else 0f
@@ -3479,8 +3476,7 @@ private fun CredentialBumpMapLayer(
                     val diffractionPhase = (nx * 2.4f + ny * 1.7f) / nz + phase * 6.28318f + x * 0.11f + y * 0.07f
                     (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
                 } else 0f
-                val alpha = ((diffuse * 0.025f + specular * 0.22f + fresnel * 0.17f) * profileGain * gloss)
-                    .coerceIn(0f, 0.28f)
+                val alpha = CredentialReliefMap.reflectionAlpha(diffuse, specular, fresnel, profileGain, coverage)
                 if (alpha > 0.008f) {
                     val spectral = if (holographic) {
                         when ((x + y + (interference * 4f).toInt()) % 4) {
@@ -3492,6 +3488,14 @@ private fun CredentialBumpMapLayer(
                     } else Color(0xFFDAF4FF)
                     drawRect(
                         color = spectral.copy(alpha = (alpha * if (holographic) (0.78f + interference * 0.22f) else 1f).coerceIn(0f, 0.30f)),
+                        topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
+                        size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
+                    )
+                }
+                // AGSL composes the black shadow over the reflected light.
+                if (occlusion > 0.008f) {
+                    drawRect(
+                        color = Color.Black.copy(alpha = occlusion * coverage * 0.22f),
                         topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
                         size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
                     )

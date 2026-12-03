@@ -79,4 +79,12 @@ class CredentialReliefMapTest {
         assertEquals(slope / length, normals[center], 0.000001f)
         assertEquals(1f / length, normals[center + 2], 0.000001f)
     }
+
+    @Test
+    fun opticalReflectionUsesCoverageIndependentlyOfSpecularGloss() {
+        assertEquals(0.035f, CredentialReliefMap.reflectionAlpha(1f, 0f, 0f, 1f, 1f), 0.000001f)
+        assertEquals(0f, CredentialReliefMap.reflectionAlpha(1f, 0f, 0f, 1f, 0f), 0.000001f)
+        assertEquals(0.15f, CredentialReliefMap.reflectionAlpha(1f, 1f, 1f, 1.55f, 0.5f), 0.000001f)
+        assertEquals(0.09f, CredentialReliefMap.reflectionAlpha(0f, 0.5f, 0f, 1f, 1f), 0.000001f)
+    }
 }
