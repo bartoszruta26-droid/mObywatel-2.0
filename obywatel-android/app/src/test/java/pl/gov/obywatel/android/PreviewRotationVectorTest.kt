@@ -114,4 +114,28 @@ class PreviewRotationVectorTest {
         }
     }
 
+
+    @Test fun remappedPitchSineClampsBothRoundingEdges() {
+        for (sign in listOf(-1f, 1f)) {
+            val matrix = FloatArray(9)
+            matrix[7] = sign * 1.0000001f
+            matrix[6] = 0.125f
+            check(clampPreviewPitchSine(matrix))
+            check(matrix[7] == sign)
+            check(matrix[6] == 0.125f)
+            check(kotlin.math.asin(-matrix[7]).isFinite())
+        }
+    }
+
+    @Test fun aMateriallyInvalidPitchSineIsRejected() {
+        for (invalid in listOf(Float.NaN, Float.POSITIVE_INFINITY, -1.02f)) {
+            val matrix = FloatArray(9)
+            matrix[7] = invalid
+            val copy = matrix.copyOf()
+            check(!clampPreviewPitchSine(matrix))
+            check(matrix.contentEquals(copy))
+        }
+        check(!clampPreviewPitchSine(FloatArray(8)))
+    }
+
 }

@@ -37,3 +37,13 @@ private fun acceptedPreviewRotationNormSquared(values: FloatArray): Double {
     if (normSquared > 1.05 || (count == 4 && normSquared < 0.95)) return Double.NaN
     return normSquared
 }
+
+/** Clamp round-off only; Android's 3x3 orientation conversion applies asin(-matrix[7]). */
+internal fun clampPreviewPitchSine(matrix: FloatArray): Boolean {
+    if (matrix.size != 9) return false
+    val term = matrix[7]
+    // 2e-6 covers floating-point accumulation, not materially invalid input.
+    if (!term.isFinite() || term < -1.000002f || term > 1.000002f) return false
+    matrix[7] = term.coerceIn(-1f, 1f)
+    return true
+}

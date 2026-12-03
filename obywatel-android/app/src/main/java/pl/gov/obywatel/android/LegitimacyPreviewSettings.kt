@@ -1976,6 +1976,7 @@ internal fun UnifiedCredentialCard(
                             rotationMatrix, displayRotation.x.androidSensorAxis(),
                             displayRotation.y.androidSensorAxis(), screenMatrix
                         )) return
+                    if (!clampPreviewPitchSine(screenMatrix)) return
                     android.hardware.SensorManager.getOrientation(screenMatrix, orientation)
                     // Osie podglądu odpowiadają aktualnemu obrotowi ekranu.
                     val tilt = session.sample(
