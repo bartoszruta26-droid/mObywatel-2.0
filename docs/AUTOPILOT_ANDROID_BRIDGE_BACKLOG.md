@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
 SPDX-License-Identifier: EUPL-1.2
 -->
 
-# Super Apka — AutoPilot Android Bridge (AB-01–AB-24)
+# Super Apka — AutoPilot Android Bridge (AB-01–AB-36)
 
 Status: plan do realizacji, wszystkie zadania otwarte. Super Apka w istniejącym module `obywatel-android/app` ma być lokalnym mostem do autoryzowanych funkcji Androida i własnych aplikacji użytkownika. Nie tworzyć osobnej aplikacji towarzyszącej bez decyzji właściciela. Nie zmieniać zakresu PR #285 (animacje). Protokół 1.0; powiązanie z planowanym AutoPilot 0.40, portfolio, Watchdog, Recovery i Artifact Transfer. Nie zakładać, że host ChatGPT ma dostęp do LAN, localhost, Binder lub ADB.
 
@@ -47,3 +47,26 @@ Dokumentacja Android:
 - https://developer.android.com/privacy-and-security/security-tips
 - https://developer.android.com/develop/background-work/services/fgs/service-types
 - https://developer.android.com/training/package-visibility/automatic
+
+## E. Wbudowana przeglądarka i integracja AutoPilot — AB-25–AB-36 (nowe, otwarte)
+
+Cel: moduł przeglądarki wewnątrz Super Apki, z funkcjonalnością lekkiej Via Browser oraz autoryzowanym kanałem komunikacji AutoPilot. Nie tworzyć kopii oficjalnego mObywatela ani nie utożsamiać lokalnego podglądu z dokumentem urzędowym.
+
+Źródła: [tuyafeng/Via](https://github.com/tuyafeng/Via) — oficjalne repo lokalizacji, nie potwierdzono pełnego kodu/SDK ani licencji na integrację aplikacji; Via korzysta z Android WebView. [Lightning Browser](https://github.com/anthonycr/Lightning-Browser) — pełniejszy kandydat Kotlin, MPL-2.0, wymaga audytu konkretnych plików, zależności i zgodności licencji przed importem. Domyślna ścieżka: własny moduł AndroidX WebKit/WebView, bez kopiowania zastrzeżonego kodu, APK, znaków lub zasobów Via. Osobny wybór oryginalnego SDK wyłącznie po potwierdzeniu zgody/licencji.
+
+- [ ] AB-25 P0 — Audyt źródeł Via, alternatywy Lightning i AndroidX WebKit; przypiąć SHA, licencje, SBOM, minSdk/targetSdk i decyzję GO/NO-GO. Akceptacja: udokumentowane pochodzenie; brak licencji oznacza własną implementację.
+- [ ] AB-26 P1 — Moduł przeglądarki osadzony w Super Apce: osobny ekran/nawigacja, pasek adresu HTTPS, wstecz/dalej/odśwież/zatrzymaj, postęp, stan offline/błąd, dostępność. Akceptacja: test emulatora na publicznej stronie testowej.
+- [ ] AB-27 P1 — Karty, zakładki, historia opcjonalna, wyszukiwanie na stronie, motyw jasny/ciemny, orientacja i obsługa tabletu. Akceptacja: testy lokalne i Compose, czyszczenie danych.
+- [ ] AB-28 P0 — Izolacja przeglądarki od dokumentów, certyfikatów i danych aplikacji; blokada niebezpiecznych schematów/plików, brak dowolnego JS bridge, błędy TLS kończą nawigację, ograniczone uprawnienia witryn, aktualny WebView. Akceptacja: testy negatywne, brak dostępu do danych aplikacji.
+- [ ] AB-29 P1 — Kontrolowane pobieranie plików publicznych przez SAF/DownloadManager, potwierdzenie użytkownika, limity, MIME, hash, bez automatycznego uruchamiania. Akceptacja: plik testowy i kontrola integralności.
+- [ ] AB-30 P0 — Typowane capabilities browser.health, browser.openPublicUrl, browser.status, browser.cancel; ograniczona lista publicznych/testowych domen, jawne zgody per sesja, bez dowolnych skryptów, DOM prywatnych sesji i dostępu do ciasteczek. Zależność AB-02–08, AB-22, AB-28. Akceptacja: zgodność kontraktu z klientem AutoPilot.
+- [ ] AB-31 P1 — Panel połączenia AutoPilot w Super Apce: parowanie, zakres, status, historia operacji, rozłączenie i STOP; identyfikatory korelacji, receipt, błędy i odmowy. Zależność AB-18, AB-22, AB-30. Akceptacja: autoryzowana sesja i skuteczne odwołanie.
+- [ ] AB-32 P1 — Przekazywanie niesensytywnych wyników/plików testowych przez istniejący Artifact Transfer, z korelacją żądania i SHA-256; bez przesyłania historii prywatnej, danych logowania lub treści formularzy. Zależność AB-19/20, AB-29/30. Akceptacja: odczyt kontrolny i receipt.
+- [ ] AB-33 P0 — Model zagrożeń: niezaufana treść WWW nie staje się instrukcją, zakaz przechwytywania haseł/OTP, automatyzacji logowania i obchodzenia zabezpieczeń. Usługi publiczne z uwierzytelnieniem otwierać za pomocą bezpiecznego zewnętrznego mechanizmu systemowego, nie przejmować sesji. Akceptacja: testy przekierowań, prompt injection, odwołania zgód i izolacji.
+- [ ] AB-34 P1 — Testy wydajności i dostępności: API 26/30/34/35, mały ekran/tablet, TalkBack, pamięć, cykl życia kart, brak sieci. Akceptacja: raport rzeczywistych pomiarów, brak sprzętu = NOT_RUN.
+- [ ] AB-35 P1 — E2E AutoPilot → autoryzowany relay → Super Apka → browser.health → otwarcie publicznej testowej strony po zgodzie → status/receipt → anulowanie/rozłączenie. Akceptacja: rzeczywisty transport i emulator/urządzenie, test odmowy; bez transportu HANDOFF_READY.
+- [ ] AB-36 P1 — Integracja rejestrów i wydania: uzgodnić kolejkę AutoPilot PR #41 (AP-046 i nowe AP-069–072) z AB-25–35; aktualizować checkpoint obu repo po potwierdzonym dowodzie; bez samoczynnego scalania, publikacji lub włączania usługi. Akceptacja: wspólny kontrakt, CI i odczyt obu repozytoriów.
+
+Zależności: AB-25 i AB-28 przed importem/udostępnieniem przeglądarki; AB-26/27/29 przed pilotażem; AB-30–33 po bramkach bezpieczeństwa A/B oraz wspólnym kontrakcie AB-22; AB-34–36 przed wydaniem. Istniejące AB-01–24 pozostają bez zmian, nowe zadania nie są ukończone.
+
+Powiązane PR: #219 (blueprint AI), #236 (kontrakt LLM), #237/#272 (autoryzacja narzędzi), #254 (agent formularzy), #286 (asystent/dyktowanie). Zależności planistyczne, nie polecenie zmiany istniejących gałęzi kodu; PR #285/#288 zachowują zakres animacji i nie blokują modułu przeglądarki.
