@@ -1930,7 +1930,13 @@ internal fun UnifiedCredentialCard(
     var showInfo by remember(documentKey) { mutableStateOf(false) }
     var showIdentityDetails by remember(documentKey) { mutableStateOf(false) }
     var showShortcuts by remember(documentKey) { mutableStateOf(false) }
-    var animationEnabled by remember(documentKey) { mutableStateOf(false) }
+    var animationRequested by remember(documentKey) { mutableStateOf(false) }
+    val motionAllowed = rememberPreviewMotionAllowed()
+    val animationEnabled = animationRequested && motionAllowed
+    LaunchedEffect(motionAllowed) {
+        // Re-enabling the system setting must not unexpectedly restart movement.
+        if (!motionAllowed) animationRequested = false
+    }
     var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
     var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
     var motionSensorActive by remember(documentKey) { mutableStateOf(false) }
@@ -2528,8 +2534,9 @@ internal fun UnifiedCredentialCard(
         PreviewMotionControls(
             animationEnabled = animationEnabled,
             sensorActive = motionSensorActive,
-            onToggle = { animationEnabled = !animationEnabled },
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            onToggle = { if (motionAllowed) animationRequested = !animationRequested },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            motionAllowed = motionAllowed
         )
         Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),

@@ -25,24 +25,37 @@ internal fun PreviewMotionControls(
     animationEnabled: Boolean,
     sensorActive: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    motionAllowed: Boolean = true
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
             onClick = onToggle,
+            enabled = motionAllowed,
             modifier = Modifier.semantics {
-                stateDescription = if (animationEnabled) "Animacja włączona" else "Animacja wyłączona"
+                stateDescription = when {
+                    !motionAllowed -> "Animacja niedostępna"
+                    animationEnabled -> "Animacja włączona"
+                    else -> "Animacja wyłączona"
+                }
             },
             shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2879D8)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2879D8), contentColor = Color.White),
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
         ) {
             Text(
-                if (animationEnabled) "Wyłącz animację" else "Animuj",
-                color = Color.White, fontWeight = FontWeight.SemiBold
+                if (animationEnabled && motionAllowed) "Wyłącz animację" else "Animuj",
+                fontWeight = FontWeight.SemiBold
             )
         }
-        if (animationEnabled && !sensorActive) {
+        if (!motionAllowed) {
+            Text(
+                "Animacje wyłączone w ustawieniach systemu",
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if (animationEnabled && !sensorActive) {
             Text(
                 "Podgląd bez czujnika ruchu",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
