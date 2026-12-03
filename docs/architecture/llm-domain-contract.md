@@ -73,3 +73,5 @@ Testy JVM sprawdzają:
 Adapter llama.cpp należy wdrożyć osobno po audycie konkretnego wydania, licencji kodu i modelu, ABI (arm64-v8a/x86_64), zgodności Android API 26, ograniczeń pamięci, anulowania natywnego i testów na urządzeniu fizycznym. Qwen/GGUF pozostaje priorytetowym kandydatem do walidacji, a nie automatycznie zatwierdzonym zasobem do dystrybucji.
 
 Tekst diagnostyczny żądania, wiadomości, jej części, propozycji narzędzia i przyrostu odpowiedzi pomija treść rozmowy, argumenty, sekwencje zatrzymania oraz nazwy dokumentów. Kod wykonawczy odczytuje te wartości z typowanych pól. Ta ochrona dotyczy reprezentacji `toString()` i nie uprawnia do logowania samych pól.
+
+Zakres surowego cytatu dokumentu jest półotwarty, a różnica jego granic musi odpowiadać długości tekstu w jednostkach UTF-16. Konstruktor odrzuca cytat rozpoczynający się dolnym lub kończący się górnym surogatem. Dostawca cytatu nadal odpowiada za wskazanie właściwego dokumentu i zgodność tekstu ze źródłem.

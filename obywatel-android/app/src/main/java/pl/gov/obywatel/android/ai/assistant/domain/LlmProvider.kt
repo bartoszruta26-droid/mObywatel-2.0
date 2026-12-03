@@ -44,6 +44,12 @@ sealed interface LlmContentPart {
             require(sourceLabel.isNotBlank() && sourceLabel.length <= 256)
             require(text.isNotEmpty())
             require(sourceStartUtf16 >= 0 && sourceEndUtf16 > sourceStartUtf16)
+            require(sourceEndUtf16 - sourceStartUtf16 == text.length) {
+                "Zakres cytatu musi odpowiadać długości oryginalnego tekstu w jednostkach UTF-16."
+            }
+            require(!text.first().isLowSurrogate() && !text.last().isHighSurrogate()) {
+                "Granica cytatu nie może rozcinać pary surogatów UTF-16."
+            }
         }
     }
 

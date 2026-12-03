@@ -78,6 +78,20 @@ class LlmProviderContractTest {
     }
 
     @Test
+    fun excerptOffsetsCountUtf16UnitsAndCannotCutAnEmoji() {
+        val text = "🧪A"
+        val excerpt = LlmContentPart.UntrustedDocumentExcerpt("fixture", "Opis", text, 12, 15)
+        assertEquals(3, excerpt.sourceEndUtf16 - excerpt.sourceStartUtf16)
+        assertThrows(IllegalArgumentException::class.java) { excerpt.copy(sourceEndUtf16 = 14) }
+        assertThrows(IllegalArgumentException::class.java) {
+            excerpt.copy(text = text.substring(1), sourceStartUtf16 = 13)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            excerpt.copy(text = text.substring(0, 1), sourceEndUtf16 = 13)
+        }
+    }
+
+    @Test
     fun toolOutputRemainsUntrustedAndMustUseToolRole() {
         val output = LlmContentPart.UntrustedToolOutput(
             toolId = "document.read",
