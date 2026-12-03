@@ -71,4 +71,33 @@ class PreviewMotionControlsTest {
         composeRule.runOnIdle { active.value = PreviewSensorState.RECEIVING }
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
+    @Test fun pendingSensorShowsWaitingInsteadOfUnavailableBanner() {
+        val delivery = mutableStateOf(PreviewSensorState.AWAITING_SAMPLE)
+        composeRule.setContent {
+            MaterialTheme { PreviewMotionControls(true, delivery.value, {}) }
+        }
+
+        composeRule.onNodeWithText("Oczekiwanie na dane czujnika ruchu").assertIsDisplayed()
+        composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
+        composeRule.runOnIdle { delivery.value = PreviewSensorState.RECEIVING }
+        composeRule.onNodeWithText("Oczekiwanie na dane czujnika ruchu").assertDoesNotExist()
+        composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
+    }
+
+    @Test fun reducedMotionDoesNotShowAStaleWaitingMessage() {
+        composeRule.setContent {
+            MaterialTheme {
+                PreviewMotionControls(
+                    animationEnabled = false,
+                    sensorState = PreviewSensorState.AWAITING_SAMPLE,
+                    onToggle = {},
+                    motionAllowed = false
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Animacje wyłączone w ustawieniach systemu").assertIsDisplayed()
+        composeRule.onNodeWithText("Oczekiwanie na dane czujnika ruchu").assertDoesNotExist()
+        composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
+    }
 }

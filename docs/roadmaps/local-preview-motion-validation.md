@@ -58,6 +58,12 @@ Zakres: podgląd wzoru na Androidzie, obsługa ustawień ograniczenia ruchu, cyk
 - Filtr nie przekazuje do UI próbek o powtórzonym lub malejącym czasie ani nieskończonych kątach. Wystąpienie takiej próbki nie kalibruje ponownie podglądu i nie przesuwa zegara filtra. Prawidłowa zmiana orientacji ekranu nadal ustawia położenie neutralne.
 - Test JVM porównuje pozycję z uporządkowanym strumieniem 6 000 prawidłowych próbek przy wszystkich czterech mapowaniach ekranu. Do drugiego strumienia dodaje 18 000 próbek odrzuconych. Porównanie dotyczy wyników modelu dla każdej przyjętej próbki, nie czasu klatek, dostaw czujnika ani zachowania fizycznego telefonu.
 
+### Próba graniczna: rejestracja czujnika przed pierwszą dobrą próbką
+
+- [Android opisuje sukces rejestracji jako włączenie obsługi czujnika](https://developer.android.com/reference/android/hardware/SensorManager.html), a nie potwierdzenie, że podgląd dostał już świeże dane. Dla aktywowanego podglądu sprawdź trzy odrębne wyniki: brak obsługi daje „Podgląd bez czujnika ruchu”; udana rejestracja bez przyjętej próbki daje „Oczekiwanie na dane czujnika ruchu”; pierwsza przyjęta próbka usuwa komunikat oczekiwania, nawet jeśli jeszcze nie zmienia położenia podglądu.
+- Użyj wyłącznie powłoki z fikcyjną lokalną próbką. Test modułu obejmuje początek, błędną i spóźnioną próbkę, pierwszą prawidłową próbkę, duplikat startu, odmowę rejestracji oraz odnowienie po wznowieniu. Nie zakładaj, że ten test mówi, jak szybko rzeczywiste urządzenie zaczyna wysyłać zdarzenia.
+- W teście widoku sprawdź, że wyłączenie animacji w ustawieniach systemu ma pierwszeństwo i nie ujawnia starego stanu oczekiwania. Na uprawnionym urządzeniu sprawdź też z TalkBack, czy krótki stan oczekiwania nie przerywa komunikatu o naciśnięciu przycisku. Brak sprzętu oznacza niewykonane zadanie, nie zaliczenie.
+
 ## 3. Pomiary
 
 Na komputerze z zainstalowanymi Android Platform Tools, po podłączeniu autoryzowanego urządzenia testowego:
