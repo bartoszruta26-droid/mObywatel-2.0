@@ -159,6 +159,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -170,10 +175,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ui.theme.ObywatelTheme
 import pl.gov.obywatel.android.ui.identity.IdentityDocumentsScreen
 import pl.gov.obywatel.android.ui.documents.DocumentsScreen
+import pl.gov.obywatel.android.ui.documents.CredentialEditorLayout
 import pl.gov.obywatel.android.ui.services.PublicServicesScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -185,8 +192,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<String, String>, context: Context, saveMessage: (String) -> Unit) {
     var processing by remember { mutableStateOf(false) }
-    var recognizedText by remember { mutableStateOf(fields["${categoryId}OcrText"].orEmpty()) }
-    var mappedCount by remember { mutableIntStateOf(0) }
+    var recognizedText by remember(categoryId) { mutableStateOf(fields["${categoryId}OcrText"].orEmpty()) }
+    var mappedCount by remember(categoryId) { mutableIntStateOf(0) }
     var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
     val key = "${categoryId}OcrText"
 
@@ -200,8 +207,7 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
             if (value.isNotBlank() && fields[field].isNullOrBlank()) { fields[field] = value; applied++ }
         }
         mappedCount = applied
-        saveMessage(if (raw.isBlank()) "Nie wykryto tekstu w nagraniu. Nagraj dokument ponownie, prowadząc kamerę powoli i utrzymując ostrość."
-            else "Analiza filmu zakończona. Rozpoznano tekst z klatek nagrania i zaproponowano uzupełnienie $applied pustych pól. Sprawdź każdą wartość przed zapisaniem.")
+        saveMessage(DocumentOcrParser.resultMessage(raw, applied))
     }
 
     fun recognizeImage(uri: Uri) {
@@ -424,11 +430,14 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
                     photoPicker.launch("image/*")
                 }
             }
-            if (processing) Text("Analiza klatek filmu i uzupełnianie pól…", color = MaterialTheme.colorScheme.primary)
+            if (processing) Text("Rozpoznawanie tekstu dokumentu…", color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (mappedCount > 0) Text("Wstępnie uzupełniono $mappedCount pustych pól", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             if (recognizedText.isNotBlank()) {
-                Text("Tekst rozpoznany z nagrania — sprawdź", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                Text(recognizedText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("Rozpoznany tekst — do sprawdzenia", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                SelectionContainer {
+                    Text(recognizedText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
@@ -3369,7 +3378,7 @@ private fun DashboardDocumentGrid(
         val savedOrder = preferences.getString("document_order", "").orEmpty()
             .split("|").filter { it.isNotBlank() }
         val byId = documents.associateBy { it.first }
-        val restored = savedOrder.mapNotNull { byId[it] }
+        val restored = savedOrder.distinct().mapNotNull { byId[it] }
         mutableStateListOf<Triple<String, String, Int>>().apply {
             addAll(restored + documents.filterNot { item -> restored.any { it.first == item.first } })
         }
@@ -3381,6 +3390,11 @@ private fun DashboardDocumentGrid(
     var dropTargetId by remember { mutableStateOf<String?>(null) }
     var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var openedStackId by remember { mutableStateOf<String?>(null) }
+    var selectedMemberId by remember { mutableStateOf<String?>(null) }
+    var extractingMemberId by remember { mutableStateOf<String?>(null) }
+    var extractOffsetX by remember { mutableFloatStateOf(0f) }
+    var extractOffsetY by remember { mutableFloatStateOf(0f) }
+    var lastDragTime by remember { mutableStateOf(0L) }
     val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
     val stacks = remember(preferences, availableDocumentIds) {
         mutableStateMapOf<String, List<String>>().apply {
@@ -3408,7 +3422,7 @@ private fun DashboardDocumentGrid(
         val previous = preferences.getString("document_order", "").orEmpty()
             .split("|").filter { it.isNotBlank() }
         val currentIds = orderedDocuments.map { it.first }
-        val merged = currentIds + previous.filterNot { it in currentIds }
+        val merged = (currentIds + previous.filterNot { it in currentIds }).distinct()
         preferences.edit().putString("document_order", merged.joinToString("|")).apply()
     }
 
@@ -3428,7 +3442,7 @@ private fun DashboardDocumentGrid(
             val orientation = FloatArray(3)
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    if (event.sensor.type != rotationSensor.type) return
+                    if (event.sensor.type != rotationSensor.type || event.values.size < 3 || event.values.any { !it.isFinite() }) return
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     SensorManager.getOrientation(rotationMatrix, orientation)
                     val targetPitch = orientation[1].coerceIn(-0.20f, 0.20f)
@@ -3450,6 +3464,10 @@ private fun DashboardDocumentGrid(
     val targetRotationY = if (motionEnabled) (sensorRoll * 8.5f).coerceIn(-1.7f, 1.7f) else 0f
     val animatedRotationX by animateFloatAsState(targetRotationX, tween(180), label = "document-tile-pitch")
     val animatedRotationY by animateFloatAsState(targetRotationY, tween(180), label = "document-tile-roll")
+    val baseTileHeight = when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }
+    val tileHeights = visibleDocuments.map { (id, _, _) ->
+        baseTileHeight + ((stacks[id].orEmpty().count { it in availableDocumentIds } - 1).coerceAtLeast(0) * 44).dp
+    }
     val rows = visibleDocuments.chunked(columns)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
@@ -3462,26 +3480,30 @@ private fun DashboardDocumentGrid(
                     val previewTargetIndex = previewOrder.indexOf(id).takeIf { it >= 0 } ?: currentIndex
                     val previewProgress by animateFloatAsState(
                         targetValue = if (previewOrder.isNotEmpty() && !isDragged && previewTargetIndex != currentIndex) 1f else 0f,
-                        animationSpec = tween(durationMillis = 520),
+                        animationSpec = tween(durationMillis = if (motionEnabled) 520 else 0),
                         label = "document-tile-live-reorder"
                     )
                     val previewColumnDelta = (previewTargetIndex % columns - currentIndex % columns).toFloat()
-                    val previewRowDelta = (previewTargetIndex / columns - currentIndex / columns).toFloat()
+                    fun rowTop(index: Int): Dp = tileHeights.chunked(columns)
+                        .take(index / columns).fold(0.dp) { total, heights ->
+                            total + (heights.maxOrNull() ?: 0.dp) + 8.dp
+                        }
+                    val previewVerticalDelta = rowTop(previewTargetIndex) - rowTop(currentIndex)
                     val interactionSource = remember(id) { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
                         targetValue = if (dropTargetId == id) 1.075f else if (motionEnabled && pressed) 0.975f else if (isDragged) 1.035f else 1f,
-                        animationSpec = tween(durationMillis = 115),
+                        animationSpec = tween(durationMillis = if (motionEnabled) 115 else 0),
                         label = "document-tile-press-scale"
                     )
                     val elevation by animateDpAsState(
                         targetValue = if (isDragged) 10.dp else if (motionEnabled && !pressed) 3.dp else 1.dp,
-                        animationSpec = tween(durationMillis = 140),
+                        animationSpec = tween(durationMillis = if (motionEnabled) 140 else 0),
                         label = "document-tile-elevation"
                     )
                     Card(
                         modifier = Modifier.weight(1f)
-                            .height((when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }) + (if (isStack) (stackMembers.size - 1) * 44 else 0).dp)
+                            .height(tileHeights[currentIndex])
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -3490,39 +3512,39 @@ private fun DashboardDocumentGrid(
                                 cameraDistance = 28f * density
                                 shadowElevation = if (motionEnabled || isDragged) elevation.toPx() else 0f
                                 val cellWidth = size.width + 8.dp.toPx()
-                                val cellHeight = size.height + 8.dp.toPx()
                                 translationX = if (isDragged) dragOffsetX else previewColumnDelta * cellWidth * previewProgress
-                                translationY = if (isDragged) dragOffsetY else previewRowDelta * cellHeight * previewProgress
+                                translationY = if (isDragged) dragOffsetY else previewVerticalDelta.toPx() * previewProgress
                                 alpha = if (isDragged) 0.92f else 1f
                             }
-                            .pointerInput(id, columns, visibleDocuments.map { it.first }) {
+                            .pointerInput(id, columns, visibleDocuments.map { it.first }, tileHeights, selectedMemberId) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
+                                        if (!isStack || selectedMemberId == null) {
+                                        lastDragTime = android.os.SystemClock.uptimeMillis()
                                         draggedId = id
                                         dragStartIndex = visibleDocuments.indexOfFirst { it.first == id }
                                         dropTargetId = null
                                         previewOrder = emptyList()
                                         dragOffsetX = 0f
                                         dragOffsetY = 0f
+                                        }
                                     },
                                     onDrag = { change, dragAmount ->
                                         change.consume()
                                         if (draggedId == id && dragStartIndex >= 0) {
                                             dragOffsetX += dragAmount.x
                                             dragOffsetY += dragAmount.y
-                                            val cellWidth = size.width + 8.dp.toPx()
-                                            val cellHeight = size.height + 8.dp.toPx()
-                                            val columnDelta = (dragOffsetX / cellWidth).roundToInt()
-                                            val rowDelta = (dragOffsetY / cellHeight).roundToInt()
-                                            // Nie przycinaj indeksu do ostatniego dokumentu: upuszczenie
-                                            // poniżej siatki (np. na „Dodaj dokument”) nie jest celem dokumentu.
-                                            val targetIndex = DocumentTileStackState.targetIndex(
-                                                dragStartIndex, rowDelta, columnDelta, columns, visibleDocuments.size
+                                            val hit = DocumentTileStackState.hitVariableGrid(
+                                                dragStartIndex, dragOffsetX, dragOffsetY, columns,
+                                                size.width.toFloat(), tileHeights.map { it.toPx() }, 8.dp.toPx()
                                             )
+                                            val targetIndex = hit?.index
                                             val target = targetIndex?.let(visibleDocuments::getOrNull)
-                                            val localX = (dragOffsetX - columnDelta * cellWidth) / cellWidth
-                                            val localY = (dragOffsetY - rowDelta * cellHeight) / cellHeight
-                                            val inStackDropZone = abs(localX) < 0.38f && abs(localY) < 0.38f
+                                            val now = android.os.SystemClock.uptimeMillis()
+                                            val elapsed = (now - lastDragTime).coerceAtLeast(1L)
+                                            lastDragTime = now
+                                            val speed = dragAmount.getDistance() / density * 1000f / elapsed
+                                            val inStackDropZone = hit != null && target != null && abs(hit.centerFractionX) < 0.30f && abs(hit.centerFractionY) < 0.30f && (speed >= 650f || dropTargetId == target.first)
                                             dropTargetId = target?.first?.takeIf { it != id && inStackDropZone }
                                             previewOrder = if (target != null && target.first != id && !inStackDropZone) {
                                                 DocumentTileStackState.previewMove(
@@ -3594,39 +3616,93 @@ private fun DashboardDocumentGrid(
                             Column(Modifier.fillMaxSize()) {
                                 stackMembers.forEachIndexed { index, (memberId, memberTitle, _) ->
                                     val last = index == stackMembers.lastIndex
+                                    val selected = selectedMemberId == memberId
+                                    val reveal by animateDpAsState(if (selected) 12.dp else 0.dp, tween(if (motionEnabled) 220 else 0), label = "stack-card-reveal")
+                                    val extractGesture = if (selected) Modifier.pointerInput(memberId, id, columns, visibleDocuments.map { it.first }, tileHeights) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                extractingMemberId = memberId
+                                                extractOffsetX = 0f
+                                                extractOffsetY = 0f
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                if (extractingMemberId == memberId) {
+                                                    extractOffsetX += amount.x
+                                                    extractOffsetY += amount.y
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                if (extractingMemberId == memberId && DocumentTileStackState.shouldExtractMember(extractOffsetX, extractOffsetY, 24.dp.toPx())) {
+                                                    val tileWidth = size.width + reveal.toPx()
+                                                    val targetIndex = DocumentTileStackState.hitVariableGrid(
+                                                        currentIndex, extractOffsetX, extractOffsetY, columns,
+                                                        tileWidth, tileHeights.map { it.toPx() }, 8.dp.toPx(),
+                                                        sourceCenterX = tileWidth - size.width / 2f,
+                                                        sourceCenterY = index * 44.dp.toPx() + size.height / 2f
+                                                    )?.index
+                                                    val targetId = targetIndex?.let(visibleDocuments::getOrNull)?.first
+                                                    val updated = DocumentTileStackState.removeMember(stacks.toMap(), id, memberId)
+                                                    stacks.clear()
+                                                    stacks.putAll(updated)
+                                                    persistStacks()
+                                                    val member = orderedDocuments.firstOrNull { it.first == memberId }
+                                                    if (member != null) {
+                                                        val reordered = orderedDocuments.filterNot { it.first == memberId }.toMutableList()
+                                                        val destination = targetId?.let { target ->
+                                                            reordered.indexOfFirst { it.first == target }.takeIf { it >= 0 }
+                                                        } ?: reordered.size
+                                                        reordered.add(destination, member)
+                                                        orderedDocuments.clear()
+                                                        orderedDocuments.addAll(reordered)
+                                                        persistOrder()
+                                                    }
+                                                }
+                                                extractingMemberId = null
+                                                selectedMemberId = null
+                                                extractOffsetX = 0f
+                                                extractOffsetY = 0f
+                                            },
+                                            onDragCancel = {
+                                                extractingMemberId = null
+                                                extractOffsetX = 0f
+                                                extractOffsetY = 0f
+                                            }
+                                        )
+                                    } else Modifier
                                     Box(Modifier.fillMaxWidth()
                                         .then(if (last) Modifier.weight(1f) else Modifier.height(44.dp))
+                                        .padding(start = reveal)
+                                        .then(extractGesture)
+                                        .graphicsLayer {
+                                            if (extractingMemberId == memberId) {
+                                                translationX = extractOffsetX
+                                                translationY = extractOffsetY
+                                                shadowElevation = 8.dp.toPx()
+                                            }
+                                        }
                                         .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                                        .clickable { onOpen(memberId) }
+                                        .clickable {
+                                            if (selectedMemberId == memberId) { selectedMemberId = null; onOpen(memberId) }
+                                            else selectedMemberId = memberId
+                                        }
                                         .testTag("stack-card-$memberId")) {
                                         DocumentTileArtwork(memberId, Modifier.fillMaxSize())
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(memberTitle, color = Color.White, maxLines = 2,
+                                            Text(memberTitle, color = Color.White, style = when (tileStyle) { "list" -> MaterialTheme.typography.bodyMedium; "small" -> MaterialTheme.typography.labelSmall; else -> MaterialTheme.typography.bodySmall }, fontWeight = FontWeight.SemiBold, maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                            if (index == 0) TextButton(onClick = { openedStackId = id }) { Text("⋮", color = Color.White) }
+                                            if (index == 0) TextButton(
+                                                onClick = { openedStackId = id },
+                                                modifier = Modifier.semantics { contentDescription = "Zarządzaj stosem dokumentów" }
+                                            ) { Text("⋮", color = Color.White) }
                                         }
                                     }
                                 }
                             }
                         } else if (tileStyle == "list") {
                             Box(Modifier.fillMaxSize()) {
-                                if (isStack) {
-                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
-                                    layers.reversed().forEachIndexed { index, member ->
-                                        val inset = (layers.size - index) * 5
-                                        Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(10.dp))) {
-                                            DocumentTileArtwork(member, Modifier.fillMaxSize())
-                                        }
-                                    }
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize()
-                                        .padding(end = (layers.size * 5).dp, bottom = (layers.size * 5).dp)
-                                        .clip(RoundedCornerShape(10.dp)))
-                                } else {
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize())
-                                }
+                                DocumentTileArtwork(id, Modifier.fillMaxSize())
                                 if (motionEnabled) {
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
@@ -3645,35 +3721,15 @@ private fun DashboardDocumentGrid(
                                         modifier = Modifier.weight(1f).padding(end = 8.dp))
                                     Image(
                                         painter = painterResource(documentTileIconResource(context, id, iconRes)),
-                                        contentDescription = "Ikona wektorowa: " + title,
+                                        contentDescription = null,
                                         modifier = Modifier.size(22.dp),
                                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
                                     )
                                 }
-                                if (isStack) {
-                                    Text("▤ ${stackMembers.size}", Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-                                        color = Color.White, style = MaterialTheme.typography.labelSmall)
-                                }
                             }
                         } else {
                             Box(Modifier.fillMaxSize()) {
-                                if (isStack) {
-                                    val layers = stackMembers.map { it.first }.filterNot { it == id }.take(3)
-                                    layers.reversed().forEachIndexed { index, member ->
-                                        val inset = (layers.size - index) * 5
-                                        Box(Modifier.fillMaxSize().padding(start = inset.dp, top = inset.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(10.dp))) {
-                                            DocumentTileArtwork(member, Modifier.fillMaxSize())
-                                        }
-                                    }
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize()
-                                        .padding(end = (layers.size * 5).dp, bottom = (layers.size * 5).dp)
-                                        .clip(RoundedCornerShape(10.dp)))
-                                } else {
-                                    DocumentTileArtwork(id, Modifier.fillMaxSize())
-                                }
+                                DocumentTileArtwork(id, Modifier.fillMaxSize())
                                 if (motionEnabled) {
                                     Box(Modifier.fillMaxSize().background(
                                         Brush.radialGradient(
@@ -3689,16 +3745,11 @@ private fun DashboardDocumentGrid(
                                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(0.78f).padding(10.dp))
                                 Image(
                                     painter = painterResource(documentTileIconResource(context, id, iconRes)),
-                                    contentDescription = "Ikona wektorowa: " + title,
+                                    contentDescription = null,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
                                         .size(if (tileStyle == "small") 20.dp else 24.dp),
                                     colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
                                 )
-                                if (isStack) {
-                                    Text("▤ ${stackMembers.size}", Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-                                        color = Color.White, style = MaterialTheme.typography.labelSmall)
-                                }
                             }
                         }
                     }
@@ -4810,6 +4861,7 @@ private fun CredentialAppearanceEditorEntry(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    var ocrStatus by remember(documentKey) { mutableStateOf("") }
     val ocrStorageKey = "groupedOcr_${documentKey.hashCode().toUInt().toString(16)}"
     val ocrFields = remember(documentKey) {
         mutableStateMapOf<String, String>().apply {
@@ -4820,51 +4872,64 @@ private fun CredentialAppearanceEditorEntry(
             }
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        // OCR jest renderowany w jednym, stałym miejscu nad edytorem dokumentu.
-        // Formularz potomny nie może dodawać kolejnego panelu OCR do nagłówka.
-        if (showOcrStage) {
-            GeneralDocumentOcrEditor(documentKey, ocrFields, context) {
-                val snapshot = DemoIdentityStore.load(context).toMutableMap()
-                val savedOcr = JSONObject()
-                ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
-                snapshot[ocrStorageKey] = savedOcr.toString()
-                DemoIdentityStore.save(context, snapshot)
-            }
-            val suggestions = ocrFields.filterKeys { it != "${documentKey}OcrText" && it.isNotBlank() }
-            if (suggestions.isNotEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Propozycje odczytane przez OCR — do ręcznej weryfikacji",
-                            color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
-                        suggestions.forEach { (key, value) ->
-                            Text("${key}: ${value}", color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                style = MaterialTheme.typography.bodySmall)
+    CredentialEditorLayout(
+        header = if (showOcrStage || showOriginalAttachment) {
+            {
+                // OCR jest renderowany w jednym, stałym miejscu nad edytorem dokumentu.
+                // Formularz potomny nie może dodawać kolejnego panelu OCR do nagłówka.
+                if (showOcrStage) {
+                    GeneralDocumentOcrEditor(documentKey, ocrFields, context) { message ->
+                        ocrStatus = message
+                        val snapshot = DemoIdentityStore.load(context).toMutableMap()
+                        val savedOcr = JSONObject()
+                        ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
+                        snapshot[ocrStorageKey] = savedOcr.toString()
+                        DemoIdentityStore.save(context, snapshot)
+                    }
+                    if (ocrStatus.isNotBlank()) {
+                        Text(ocrStatus, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    val suggestions = ocrFields.filterKeys { it != "${documentKey}OcrText" && it.isNotBlank() }
+                    if (suggestions.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Propozycje odczytane przez OCR — do ręcznej weryfikacji",
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                                suggestions.forEach { (key, value) ->
+                                    Text("${key}: ${value}", color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                     }
                 }
+                if (showOriginalAttachment) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        DocumentOriginalAttachments(documentKey)
+                    }
+                }
             }
-        }
-        if (showOriginalAttachment) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                DocumentOriginalAttachments(documentKey)
-            }
-        }
-        CompositionLocalProvider(LocalDocumentOcrStageRendered provides showOcrStage) {
-            Box(Modifier.weight(1f)) { content() }
-        }
-        if (showAppearanceAction) {
+        } else null,
+        body = {
+            CompositionLocalProvider(LocalDocumentOcrStageRendered provides showOcrStage) { content() }
+        },
+        footer = if (showAppearanceAction) {
+            {
             OutlinedButton(
                 onClick = { onOpenAppearance(documentKey) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text("Edytuj wygląd graficzny")
             }
-        }
-    }
+            }
+        } else null
+    )
 }
 
 @Composable

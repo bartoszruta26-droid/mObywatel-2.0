@@ -32,14 +32,25 @@ internal object DocumentTileStackState {
 
     /** Preserve stacks belonging to other dashboard sections when saving this section. */
     fun mergeSection(encoded: String, sectionIds: Set<String>, current: Map<String, List<String>>): String {
-        val retained = encoded.split('|').filter { entry ->
-            entry.isNotBlank() && entry.split(',').none { it in sectionIds }
+        val retained = encoded.split('|').mapNotNull { entry ->
+            val remaining = entry.split(',').filter { it.isNotBlank() && it !in sectionIds }.distinct()
+            remaining.takeIf { it.size >= 2 }?.joinToString(",")
         }
         return (retained + encode(current).split('|').filter { it.isNotBlank() }).joinToString("|")
     }
 
     fun childIds(stacks: Map<String, List<String>>): Set<String> =
         stacks.flatMap { (root, members) -> members.filter { it != root } }.toSet()
+
+    /**
+     * Zapobiega przypadkowemu wyjęciu karty ze stosu po samym długim naciśnięciu.
+     * Przesunięcie musi przekroczyć próg w pikselach wyliczony przez warstwę UI z dp.
+     */
+    fun shouldExtractMember(deltaX: Float, deltaY: Float, thresholdPx: Float): Boolean =
+        deltaX.isFinite() && deltaY.isFinite() && thresholdPx.isFinite() &&
+            thresholdPx > 0f &&
+            (deltaX.toDouble() * deltaX.toDouble() + deltaY.toDouble() * deltaY.toDouble()) >=
+            thresholdPx.toDouble() * thresholdPx.toDouble()
 
     /**
      * Zwraca indeks wyłącznie wtedy, gdy przeciągnięcie kończy się w komórce
@@ -53,8 +64,56 @@ internal object DocumentTileStackState {
         itemCount: Int
     ): Int? {
         if (columns <= 0 || itemCount <= 0 || startIndex !in 0 until itemCount) return null
-        val target = startIndex + rowDelta * columns + columnDelta
-        return target.takeIf { it in 0 until itemCount }
+        val column = (startIndex % columns).toLong() + columnDelta
+        if (column !in 0L until columns.toLong()) return null
+        val row = (startIndex / columns).toLong() + rowDelta
+        if (row < 0L) return null
+        val target = row * columns.toLong() + column
+        return target.takeIf { it in 0L until itemCount.toLong() }?.toInt()
+    }
+
+    data class GridHit(val index: Int, val centerFractionX: Float, val centerFractionY: Float)
+
+    /** Locate the dragged card centre using the real heights of the grid rows. */
+    fun hitVariableGrid(
+        startIndex: Int,
+        deltaX: Float,
+        deltaY: Float,
+        columns: Int,
+        tileWidth: Float,
+        tileHeights: List<Float>,
+        gap: Float,
+        sourceCenterX: Float = tileWidth / 2f,
+        sourceCenterY: Float = tileHeights.getOrNull(startIndex)?.div(2f) ?: 0f
+    ): GridHit? {
+        if (columns <= 0 || startIndex !in tileHeights.indices || !tileWidth.isFinite() || tileWidth <= 0f ||
+            !gap.isFinite() || gap < 0f || !deltaX.isFinite() || !deltaY.isFinite() ||
+            !sourceCenterX.isFinite() || !sourceCenterY.isFinite() ||
+            tileHeights.any { !it.isFinite() || it <= 0f }) return null
+        val rowHeights = tileHeights.chunked(columns).map { it.maxOrNull()!! }
+        val startRow = startIndex / columns
+        val x = (startIndex % columns) * (tileWidth + gap) + sourceCenterX + deltaX
+        val y = rowHeights.take(startRow).sum() + startRow * gap + sourceCenterY + deltaY
+        if (!x.isFinite() || !y.isFinite() || x < 0f || y < 0f) return null
+        val col = (x / (tileWidth + gap)).toInt()
+        if (col !in 0 until columns) return null
+        val localX = x - col * (tileWidth + gap)
+        if (localX >= tileWidth) return null
+        var top = 0f
+        for ((row, rowHeight) in rowHeights.withIndex()) {
+            val bottom = top + rowHeight
+            if (y < bottom) {
+                val index = row * columns + col
+                if (index !in tileHeights.indices) return null
+                val localY = y - top
+                val height = tileHeights[index]
+                if (localY < 0f || localY >= height) return null
+                return GridHit(index, localX / tileWidth - 0.5f, localY / height - 0.5f)
+            }
+            top = bottom + gap
+            if (y < top) return null
+        }
+        return null
     }
 
     /** Tymczasowa kolejność do animowanego podglądu przeciągania; bez zapisu. */

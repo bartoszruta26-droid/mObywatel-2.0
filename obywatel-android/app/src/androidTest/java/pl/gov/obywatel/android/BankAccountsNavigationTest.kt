@@ -33,6 +33,8 @@ class BankAccountsNavigationTest {
             .edit().putBoolean("document_tile_motion_enabled", false).commit())
         context.getSharedPreferences("document_display_preferences", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        check(context.getSharedPreferences("dashboard_document_preferences", Context.MODE_PRIVATE)
+            .edit().clear().commit())
         composeRule.activityRule.scenario.recreate()
     }
 
@@ -215,6 +217,8 @@ class BankAccountsNavigationTest {
         // kontrolki skali, przesunięcia i obrotu, zamiast wiązać test ze starymi suwakami.
         composeRule.onNodeWithText("Elementy graficzne legitymacji")
             .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Elementy graficzne legitymacji").performClick()
+        composeRule.waitForIdle()
         listOf("Flaga", "Godło / herb").forEach { label ->
             // Wspólne nazwy występują także w edytorach map reliefu wyżej;
             // testujemy istnienie pozycji, a nie widoczność pierwszego dopasowania,
@@ -250,5 +254,90 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Miniikona kafelka").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Kolor gradientowego tła kafelka — paleta heraldyczna").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Lazur").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun openCertificateStudio() {
+        openSettingsMenu()
+        composeRule.onNodeWithText("Certyfikaty").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Generator certyfikatu PDF").assertIsDisplayed()
+    }
+
+    @Test
+    fun certificateAppearanceOpensAndReturnsThroughBothSettingsLevels() {
+        openCertificateStudio()
+        composeRule.onNodeWithTag("certificate-tab-appearance").performScrollTo().performClick()
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.onNodeWithText("Wygląd zaświadczenia").performScrollTo().performClick()
+        composeRule.onNodeWithText("Wspólny wygląd zaświadczenia").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Powrót do domyślnego wyglądu").performClick()
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Powrót do ustawień").performClick()
+        composeRule.onNodeWithText("Generator certyfikatu PDF").assertIsDisplayed()
+    }
+
+    @Test
+    fun certificateTabsRemainReachableThroughHorizontalScrolling() {
+        openCertificateStudio()
+        val tabs = listOf(
+            "resources" to "Baza zasobów",
+            "signatures" to "Podpisy do zaświadczeń",
+            "signature" to "Generator tekstu do wektorowego SVG",
+            "stamp" to "Generator własnej pieczęci graficznej",
+            "x509" to "Certyfikaty X.509 i klucze",
+            "generator" to "Generator certyfikatu PDF"
+        )
+        tabs.forEach { (id, heading) ->
+            composeRule.onNodeWithTag("certificate-tab-$id").performScrollTo().performClick()
+            composeRule.onNodeWithText(heading).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun savedStackCanBeSeparatedUsingAccessibleManagementAction() {
+        openSettingsMenu()
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollTo().performClick()
+        expandVisibilityGroup("Służba osobista")
+        composeRule.onNodeWithTag("document-placement-passport-dashboard").performScrollTo().performClick()
+        expandVisibilityGroup("Służba zawodowa")
+        composeRule.onNodeWithTag("document-placement-training-dashboard").performScrollTo().performClick()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("dashboard_document_preferences", Context.MODE_PRIVATE)
+        check(prefs.edit().putString("document_stacks", "passport,training").commit())
+
+        composeRule.onNodeWithText("‹  Powrót do ustawień").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do ekranu głównego").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Dokumenty").performClick()
+        composeRule.onNodeWithTag("stack-card-passport", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stack-card-training", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("dashboard-document-training").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Zarządzaj stosem dokumentów")
+            .performScrollTo().performClick()
+        composeRule.onNodeWithTag("expanded-document-stack").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Rozdziel stos").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-document-passport").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-document-training").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("expanded-document-stack").assertDoesNotExist()
+        composeRule.runOnIdle {
+            assertTrue(prefs.getString("document_stacks", "").orEmpty().isEmpty())
+        }
+    }
+
+    @Test
+    fun systemBackReturnsThroughCertificateAppearanceHierarchy() {
+        openCertificateStudio()
+        composeRule.onNodeWithTag("certificate-tab-appearance").performScrollTo().performClick()
+        composeRule.onNodeWithText("Wygląd zaświadczenia").performScrollTo().performClick()
+        composeRule.onNodeWithText("Wspólny wygląd zaświadczenia").assertIsDisplayed()
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.onNodeWithText("Wygląd legitymacji").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do wyglądu dokumentów").performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Generator certyfikatu PDF").assertIsDisplayed()
     }
 }

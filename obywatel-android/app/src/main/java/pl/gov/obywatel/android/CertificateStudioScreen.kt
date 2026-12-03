@@ -13,19 +13,24 @@ import android.os.ParcelFileDescriptor
 import java.io.ByteArrayOutputStream
 import java.io.File
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -200,7 +205,11 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         }
     }
     LaunchedEffect(context) { refreshAssets() }
-    var section by remember { mutableStateOf("generator") }
+    var section by rememberSaveable { mutableStateOf("generator") }
+    // Android system Back follows the same hierarchy as the visible Back controls.
+    BackHandler(enabled = section == "appearance" || section == "legitimacy" || section == "certificateAppearance") {
+        section = if (section == "appearance") "generator" else "appearance"
+    }
     var status by remember { mutableStateOf("") }
     var previewSvg by remember { mutableStateOf<String?>(null) }
     var previewTitle by remember { mutableStateOf("") }
@@ -338,22 +347,28 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         Text("Certyfikaty", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Pracownia certyfikatów, baza wzorów, podpisów graficznych i pieczęci.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
-                .forEachIndexed { index, item ->
-                    SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
-                        SegmentedButtonDefaults.itemShape(index, 7),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        icon = {}) {
-                        Text(item.second, maxLines = 1, softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelSmall)
+        val certificateTabs = listOf("generator" to "Generator", "resources" to "Baza", "signatures" to "Podpisy", "appearance" to "Wygląd", "signature" to "TXT → SVG", "stamp" to "Pieczęć", "x509" to "X.509")
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val minimumTabWidth = 112.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val rowWidth = maxOf(maxWidth, minimumTabWidth * certificateTabs.size)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                SingleChoiceSegmentedButtonRow(Modifier.width(rowWidth)) {
+                    certificateTabs.forEachIndexed { index, item ->
+                        SegmentedButton(section == item.first, { section = item.first; previewSvg = null },
+                            SegmentedButtonDefaults.itemShape(index, certificateTabs.size),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                .testTag("certificate-tab-${item.first}"),
+                            icon = {}) {
+                            Text(item.second, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
+            }
         }
         when (section) {
             "generator" -> {
                 Text("Generator certyfikatu PDF", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                pl.gov.obywatel.android.ui.documents.DocumentEditorSection("Wprowadzanie danych") {
                 Box {
                     OutlinedButton(onClick = { standardMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         val p = certificateProfiles.first { it.id == standardId }
@@ -399,6 +414,8 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                         }
                     }
                 }
+                }
+                pl.gov.obywatel.android.ui.documents.DocumentEditorSection("Podgląd") {
                 Button(onClick = { runCatching {
                     val profile = certificateProfiles.first { it.id == standardId }
                     val bytes = renderCertificatePdf(context, profile, issuer, recipient, course, scope,
@@ -410,6 +427,11 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     enabled = issuer.isNotBlank() && recipient.isNotBlank() && course.isNotBlank() &&
                         runCatching { LocalDate.parse(issueDate) }.isSuccess,
                     modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd certyfikatu PDF") }
+                if (previewPdfBitmap != null) Image(previewPdfBitmap!!.asImageBitmap(), contentDescription = "Podgląd certyfikatu PDF", modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp))
+                }
+                pl.gov.obywatel.android.ui.documents.DocumentEditorSection("Eksport") {
+                    Button(onClick = { pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf") }, enabled = previewPdfBytes != null, modifier = Modifier.fillMaxWidth()) { Text("Zapisz certyfikat PDF") }
+                }
                 OutlinedButton(onClick = onOpenDigitalCertificates, modifier = Modifier.fillMaxWidth()) {
                     Text("Certyfikaty cyfrowe i podpisy elektroniczne")
                 }
@@ -567,19 +589,6 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                     status = "Grafika wygenerowana. Sprawdź podgląd; zapis wymaga osobnego działania."
                 }.onFailure { status = it.message ?: "Nie udało się wygenerować pieczęci." } },
                     enabled = stampOrganization.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Generuj podgląd SVG") }
-            }
-        }
-        if (previewPdfBitmap != null && section == "generator") {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Podgląd wygenerowanego certyfikatu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Image(previewPdfBitmap!!.asImageBitmap(), contentDescription = "Podgląd certyfikatu PDF",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp))
-                    Button(onClick = { pdfPicker.launch("certyfikat-${number.ifBlank { "wzor" }}.pdf") },
-                        modifier = Modifier.fillMaxWidth()) { Text("Zapisz certyfikat PDF") }
-                    Text("Plik PDF zostanie zapisany dopiero po wybraniu przycisku. Zapisywana jest wersja widoczna w podglądzie.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             }
         }
         if (previewSvg != null && section in setOf("signature", "stamp")) {

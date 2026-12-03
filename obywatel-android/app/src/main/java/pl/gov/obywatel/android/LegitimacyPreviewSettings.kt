@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 // Visual parity: checkmark scan frame and horizontal gradient identity-card shortcut.
 internal data class CredentialFieldOption(val key: String, val label: String)
@@ -463,18 +464,23 @@ internal data class CredentialGraphicElement(
     val captionPosition: String = "Po prawej",
     val visible: Boolean = true,
     val tintColor: String = "",
-    val captionAlignment: String = "Środek"
+    val captionAlignment: String = "Środek",
+    val depthZ: Float = 0.5f,
+    val reliefGain: Float = 1f,
+    val borderWidth: Float = 2f,
+    val borderHeight: Float = 0.65f,
+    val borderRadius: Float = 0f
 )
 
 internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSettings): List<CredentialGraphicElement> =
     if (settings.graphicElementsConfigured || settings.graphicElements.isNotEmpty()) settings.graphicElements
     else listOf(
         CredentialGraphicElement("graphic-1", settings.flagAssetId, x = 0f, y = 0f,
-            scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag),
+            scale = 2f, rotation = settings.flagRotation, visible = settings.showFlag, depthZ = 0.35f),
         CredentialGraphicElement("graphic-2", settings.crestAssetId,
             caption = settings.crestCaption.ifBlank { "Rzeczpospolita\nPolska" },
             x = 0f, y = 96f, scale = 2f, rotation = settings.crestRotation,
-            captionScale = 1.5f, captionPosition = "Po prawej", visible = settings.showCrest)
+            captionScale = 1.5f, captionPosition = "Po prawej", visible = settings.showCrest, depthZ = 0.75f)
     )
 
 private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElement>): String =
@@ -482,7 +488,7 @@ private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElem
         put(JSONObject().put("id", e.id).put("assetId", e.assetId).put("caption", e.caption)
             .put("x", e.x).put("y", e.y).put("scale", e.scale).put("rotation", e.rotation)
             .put("captionScale", e.captionScale).put("captionPosition", e.captionPosition).put("visible", e.visible)
-            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment))
+            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment).put("depthZ", e.depthZ).put("reliefGain", e.reliefGain).put("borderWidth", e.borderWidth).put("borderHeight", e.borderHeight).put("borderRadius", e.borderRadius))
     } }.toString()
 
 private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphicElement> = runCatching {
@@ -496,7 +502,12 @@ private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphi
             e.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
             e.optDouble("captionScale", 1.0).toFloat().coerceIn(0.5f, 4f),
             e.optString("captionPosition", "Po prawej"), e.optBoolean("visible", true),
-            e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"))
+            e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"),
+            e.optDouble("depthZ", 0.5).toFloat().coerceIn(0f, 1f),
+            e.optDouble("reliefGain", 1.0).toFloat().coerceIn(0f, 2f),
+            e.optDouble("borderWidth", 2.0).toFloat().coerceIn(0f, 8f),
+            e.optDouble("borderHeight", 0.65).toFloat().coerceIn(0f, 1f),
+            e.optDouble("borderRadius", 0.0).toFloat().coerceIn(0f, 12f))
     }
 }.getOrDefault(emptyList())
 internal data class LegitimacyPreviewSettings(
@@ -1027,22 +1038,35 @@ internal fun rememberLegitimacyPreviewSettings(documentKey: String): MutableStat
 
 
 @Composable
+private fun CollapsibleGraphicSettings(title: String, content: @Composable () -> Unit) {
+    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { expanded.value = !expanded.value }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Text(if (expanded.value) "−" else "+")
+        }
+        if (expanded.value) content()
+    }
+}
+
+@Composable
 private fun OpticalMapEditor(
     title: String,
-    selectedId: String,
     strength: Float,
-    choices: List<Triple<String, String, Bitmap?>>,
-    onChange: (String, Float) -> Unit
+    onChange: (Float) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text("$title — mapa wysokości / normalnych", fontWeight = FontWeight.Medium)
-        GraphicAssetPreviewGrid(title = "Źródło SVG", selectedId = selectedId, choices = choices, onSelect = { onChange(it, strength) })
+    CollapsibleGraphicSettings("$title — proceduralny relief 8-bit") {
+        Text(
+            "Mapa wysokości 256 poziomów powstaje automatycznie z aktualnej grafiki i jej obramowania. " +
+                "Zmiana położenia urządzenia aktualizuje oświetlenie, bez wczytywania zewnętrznych map.",
+            style = MaterialTheme.typography.bodySmall
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Relief " + "%.2f".format(strength), modifier = Modifier.weight(1f))
-            TextButton(onClick = { onChange("", 0f) }) { Text("Wyłącz") }
-            TextButton(onClick = { onChange(selectedId, 1f) }) { Text("Reset") }
+            Text("Siła reliefu: " + "%.2f".format(strength), modifier = Modifier.weight(1f))
+            TextButton(onClick = { onChange(0f) }) { Text("Wyłącz") }
+            TextButton(onClick = { onChange(1f) }) { Text("Reset") }
         }
-        Slider(value = strength, onValueChange = { onChange(selectedId, it) }, valueRange = 0f..2.5f)
+        Slider(value = strength, onValueChange = onChange, valueRange = 0f..2.5f)
     }
 }
 @Composable
@@ -1300,6 +1324,12 @@ internal fun LegitimacyPreviewSettingsPanel(
                     Text(label, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            val animationExpanded = androidx.compose.runtime.saveable.rememberSaveable(documentKey) { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { animationExpanded.value = !animationExpanded.value }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Animacja i efekty optyczne", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text(if (animationExpanded.value) "−" else "+")
+            }
+            if (animationExpanded.value) {
             Text("Mapa wypukłości SVG", fontWeight = FontWeight.SemiBold)
             Text(
                 "Wybierz grafikę wektorową używaną jako źródło reliefu. Kształty i przezroczystość SVG zostaną zrasteryzowane do mapy wysokości. Możesz wskazać logo, godło, znak wodny albo hologram przypisany do tej legitymacji.",
@@ -1346,14 +1376,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             Text("Wielowarstwowy model optyczny", fontWeight = FontWeight.SemiBold)
             Text("Każda powierzchnia ma własną mapę wysokości, mapę normalnych wyliczaną z grafiki i siłę połysku. Efekty są dekoracyjne i nie stanowią zabezpieczeń urzędowych.", style = MaterialTheme.typography.bodySmall)
-            Text("Precyzja mapy reliefu", fontWeight = FontWeight.Medium)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(8 to "8-bit / 256 poziomów", 6 to "6-bit / 64 poziomy", 4 to "4-bit / 16 poziomów").forEach { (bits, label) ->
-                    FilterChip(selected = settings.bumpMapBitDepth == bits,
-                        onClick = { update(settings.copy(bumpMapBitDepth = bits, bumpMapConfigured = true)) },
-                        label = { Text(label) })
-                }
-            }
+            Text("Mapa reliefu: 8-bit / 256 poziomów — automatycznie z bieżącej grafiki",
+                style = MaterialTheme.typography.bodySmall)
             Text("Profil optyczny", fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("matte" to "Matowy", "balanced" to "Zrównoważony", "glossy" to "Błyszczący", "holographic" to "Iryzujący").forEach { (id, label) ->
@@ -1366,22 +1390,23 @@ internal fun LegitimacyPreviewSettingsPanel(
                     FilterChip(selected = settings.opticalQuality == id, onClick = { update(settings.copy(opticalQuality = id, opticalMapsConfigured = true)) }, label = { Text(label) })
                 }
             }
-            val opticalChoices = remember(documentKey, assets) {
-                listOf(Triple("", "Automatycznie — grafika elementu", null)) + assets.filter { asset ->
-                    asset.mimeType.startsWith("image/", true) ||
-                        asset.file.endsWith(".svg", true) || asset.file.endsWith(".svg.enc", true) ||
-                        (asset.file.startsWith("resource:") && asset.kind in setOf(
-                            "Ikona wektorowa", "Ikona wektorowa kafelka", "Tło wektorowe",
-                            "Grafika wektorowa tła kafelków", "Herb", "Godło", "Logo", "Flaga",
-                            "Fotografia", "Znak wodny", "Tło dokumentu", "Pieczęć"
-                        ))
-                }.distinctBy { it.id }.map { Triple(it.id, it.label, previewThumbnail(context, it.id)) }
+            OpticalMapEditor("Fotografia", settings.photoBumpStrength) { value ->
+                update(settings.copy(photoBumpMapAssetId = "", photoBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
             }
-            OpticalMapEditor("Fotografia", settings.photoBumpMapAssetId, settings.photoBumpStrength, opticalChoices) { id, value -> update(settings.copy(photoBumpMapAssetId = id, photoBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Godło / herb", settings.crestBumpMapAssetId, settings.crestBumpStrength, opticalChoices) { id, value -> update(settings.copy(crestBumpMapAssetId = id, crestBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Logo", settings.logoBumpMapAssetId, settings.logoBumpStrength, opticalChoices) { id, value -> update(settings.copy(logoBumpMapAssetId = id, logoBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Znaki wodne", settings.watermarkBumpMapAssetId, settings.watermarkBumpStrength, opticalChoices) { id, value -> update(settings.copy(watermarkBumpMapAssetId = id, watermarkBumpStrength = value, opticalMapsConfigured = true)) }
-            OpticalMapEditor("Hologram", settings.hologramBumpMapAssetId, settings.hologramBumpStrength, opticalChoices) { id, value -> update(settings.copy(hologramBumpMapAssetId = id, hologramBumpStrength = value, opticalMapsConfigured = true)) }
+            OpticalMapEditor("Godło / herb", settings.crestBumpStrength) { value ->
+                update(settings.copy(crestBumpMapAssetId = "", crestBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
+            OpticalMapEditor("Logo", settings.logoBumpStrength) { value ->
+                update(settings.copy(logoBumpMapAssetId = "", logoBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
+            OpticalMapEditor("Znaki wodne", settings.watermarkBumpStrength) { value ->
+                update(settings.copy(watermarkBumpMapAssetId = "", watermarkBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
+            OpticalMapEditor("Hologram", settings.hologramBumpStrength) { value ->
+                update(settings.copy(hologramBumpMapAssetId = "", hologramBumpStrength = value, bumpMapBitDepth = 8, opticalMapsConfigured = true))
+            }
+            }
+            CollapsibleGraphicSettings("Elementy graficzne legitymacji") {
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
             Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
             val editableGraphics = defaultCredentialGraphicElements(settings)
@@ -1459,6 +1484,23 @@ internal fun LegitimacyPreviewSettingsPanel(
                         Slider(element.y, { y -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(y = y) else it })) }, valueRange = -180f..240f)
                         Text("Obrót: ${element.rotation.toInt()}°")
                         Slider(element.rotation, { rotation -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(rotation = rotation) else it })) }, valueRange = -180f..180f)
+                        val elementAnimationExpanded = androidx.compose.runtime.saveable.rememberSaveable(element.id) { mutableStateOf(false) }
+                        Row(Modifier.fillMaxWidth().clickable { elementAnimationExpanded.value = !elementAnimationExpanded.value }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Animacja elementu", modifier = Modifier.weight(1f))
+                            Text(if (elementAnimationExpanded.value) "−" else "+")
+                        }
+                        if (elementAnimationExpanded.value) {
+                        Text("Wysokość Z: ${(element.depthZ * 100).toInt()}%")
+                        Slider(element.depthZ, { depth -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(depthZ = depth) else it })) }, valueRange = 0f..1f)
+                        Text("Intensywność reliefu: ${(element.reliefGain * 100).toInt()}%")
+                        Slider(element.reliefGain, { gain -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(reliefGain = gain) else it })) }, valueRange = 0f..2f)
+                        Text("Szerokość reliefu ramki: ${element.borderWidth.toInt()}")
+                        Slider(element.borderWidth, { width -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderWidth = width) else it })) }, valueRange = 0f..8f)
+                        Text("Wysokość reliefu ramki: ${(element.borderHeight * 100).toInt()}%")
+                        Slider(element.borderHeight, { height -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderHeight = height) else it })) }, valueRange = 0f..1f)
+                        Text("Zaokrąglenie reliefu ramki: ${element.borderRadius.toInt()}")
+                        Slider(element.borderRadius, { radius -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(borderRadius = radius) else it })) }, valueRange = 0f..12f)
+                        }
                         if (element.caption.isNotBlank()) {
                             Text("Rozmiar podpisu: ${"%.2f".format(element.captionScale)}")
                             Slider(element.captionScale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(captionScale = scale) else it })) }, valueRange = 0.5f..4f)
@@ -1482,6 +1524,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                 val id = "graphic-${java.util.UUID.randomUUID()}"
                 update(settings.copy(graphicElements = editableGraphics + CredentialGraphicElement(id = id)))
             }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size + 1})") }
+            }
             Text("Widoczność pól ustawiasz bezpośrednio przy odpowiednim polu danych.", style = MaterialTheme.typography.bodySmall)
             }
             if (true) {
@@ -1490,6 +1533,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                 else "Wybierz zasoby graficzne przypisane do tego dokumentu.",
                 style = MaterialTheme.typography.bodySmall
             )
+            CollapsibleGraphicSettings("Godło / herb — ustawienia zasobu") {
             GraphicAssetPreviewGrid(
                 title = "Herb / godło — wybierz podgląd",
                 selectedId = settings.crestAssetId,
@@ -1524,6 +1568,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                     }
                 }
             }
+            }
+            CollapsibleGraphicSettings("Flaga — ustawienia zasobu") {
             GraphicAssetPreviewGrid(
                 title = "Flaga — wybierz podgląd",
                 selectedId = settings.flagAssetId,
@@ -1536,6 +1582,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             OutlinedButton(onClick = { flagPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/svg+xml")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Wczytaj własną flagę")
             }
+            }
+            CollapsibleGraphicSettings("Logo — ustawienia zasobu") {
             GraphicAssetPreviewGrid(
                 title = "Logo wystawcy — wybierz podgląd",
                 selectedId = settings.logoAssetId,
@@ -1547,6 +1595,7 @@ internal fun LegitimacyPreviewSettingsPanel(
             )
             OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/svg+xml")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Wczytaj własne logo")
+            }
             }
             val backgroundChoices = remember(documentKey, assets) { listOf(Triple("", "Domyślne tło", null)) +
                 builtInCredentialBackgrounds.map { (resourceName, label) ->
@@ -1757,7 +1806,10 @@ internal fun LegitimacyHeraldry(
     vertical: Boolean = false,
     assetRevision: Int = 0,
     title: String = "DOKUMENT",
-    subtitle: String = ""
+    subtitle: String = "",
+    opticalLight: FloatArray? = null,
+    opticalPitch: Float = 0f,
+    opticalRoll: Float = 0f
 ) {
     val context = LocalContext.current
     val assignedCrest = remember(documentKey, assetRevision, title) {
@@ -1785,8 +1837,20 @@ internal fun LegitimacyHeraldry(
                 val bitmap = remember(element.assetId, fallback, assetRevision) {
                     element.assetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) } ?: fallback
                 }
+                val localLight = opticalLight?.let { light ->
+                    val angle = element.rotation * kotlin.math.PI / 180.0
+                    val c = kotlin.math.cos(angle).toFloat()
+                    val sn = kotlin.math.sin(angle).toFloat()
+                    floatArrayOf(c * light[0] + sn * light[1], -sn * light[0] + c * light[1], light[2])
+                }
                 Row(
-                    modifier = Modifier.offset(x = (element.x * geometryFactor).dp, y = (element.y * geometryFactor).dp).graphicsLayer { rotationZ = element.rotation },
+                    modifier = Modifier.offset(x = (element.x * geometryFactor).dp, y = (element.y * geometryFactor).dp).graphicsLayer {
+                        rotationZ = element.rotation
+                        if (opticalLight != null) {
+                            translationX = opticalRoll * element.depthZ * density * 0.35f
+                            translationY = -opticalPitch * element.depthZ * density * 0.35f
+                        }
+                    },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -1804,11 +1868,37 @@ internal fun LegitimacyHeraldry(
                                     textAlign = credentialCaptionTextAlign(element.captionAlignment),
                                     color = credentialFontColor(element.tintColor.ifBlank { settings.fontColor }))
                             }
-                            if (bitmap != null) Image(bitmap.asImageBitmap(),
-                                contentDescription = "Element graficzny legitymacji ${index + 1}",
-                                modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
-                                colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
-                                    ?: if (element.id == "graphic-2") imageFilter else null)
+                            if (bitmap != null) {
+                            val graphicSize = (46f * element.scale * geometryFactor).dp
+                            val aspect = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+                            Box(Modifier.size(
+                                width = graphicSize * aspect.coerceAtMost(1f),
+                                height = graphicSize / aspect.coerceAtLeast(1f)
+                            )) {
+                                // Cień o rzeczywistym konturze bitmapy powstaje wewnątrz
+                                // płaszczyzny konkretnej flagi, herbu lub własnej grafiki.
+                                if (localLight != null && element.depthZ > 0.1f) {
+                                    CredentialCastShadowLayer(
+                                        worldLight = localLight, pitch = opticalPitch, roll = opticalRoll,
+                                        depth = element.depthZ, receiverDepth = 0.1f,
+                                        centerX = 0.5f, centerY = 0.5f,
+                                        widthFraction = 1f, heightFraction = 1f,
+                                        silhouette = bitmap
+                                    )
+                                }
+                                Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
+                                    colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
+                                        ?: if (element.id == "graphic-2") imageFilter else null)
+                                if (localLight != null && settings.crestBumpStrength * element.reliefGain > 0f) {
+                                    CredentialBumpMapLayer(worldLight = localLight, bitmap = bitmap,
+                                        strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
+                                        profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
+                                        borderWidth = element.borderWidth, borderHeight = element.borderHeight, borderRadius = element.borderRadius,
+                                        modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                        }
                             if (element.captionPosition == "Pod grafiką" && element.caption.isNotBlank()) {
                                 Text(element.caption, modifier = Modifier.fillMaxWidth(), fontSize = (10f * element.captionScale * geometryFactor).sp,
                                     lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
@@ -1817,11 +1907,37 @@ internal fun LegitimacyHeraldry(
                             }
                         }
                     } else {
-                        if (bitmap != null) Image(bitmap.asImageBitmap(),
-                            contentDescription = "Element graficzny legitymacji ${index + 1}",
-                            modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
-                            colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
-                                ?: if (element.id == "graphic-2") imageFilter else null)
+                        if (bitmap != null) {
+                            val graphicSize = (46f * element.scale * geometryFactor).dp
+                            val aspect = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+                            Box(Modifier.size(
+                                width = graphicSize * aspect.coerceAtMost(1f),
+                                height = graphicSize / aspect.coerceAtLeast(1f)
+                            )) {
+                                // Cień o rzeczywistym konturze bitmapy powstaje wewnątrz
+                                // płaszczyzny konkretnej flagi, herbu lub własnej grafiki.
+                                if (localLight != null && element.depthZ > 0.1f) {
+                                    CredentialCastShadowLayer(
+                                        worldLight = localLight, pitch = opticalPitch, roll = opticalRoll,
+                                        depth = element.depthZ, receiverDepth = 0.1f,
+                                        centerX = 0.5f, centerY = 0.5f,
+                                        widthFraction = 1f, heightFraction = 1f,
+                                        silhouette = bitmap
+                                    )
+                                }
+                                Image(bitmap.asImageBitmap(), contentDescription = "Element graficzny legitymacji ${index + 1}",
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
+                                    colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
+                                        ?: if (element.id == "graphic-2") imageFilter else null)
+                                if (localLight != null && settings.crestBumpStrength * element.reliefGain > 0f) {
+                                    CredentialBumpMapLayer(worldLight = localLight, bitmap = bitmap,
+                                        strength = settings.crestBumpStrength * element.reliefGain, pitch = opticalPitch, roll = opticalRoll,
+                                        profile = settings.opticalProfileId, bitDepth = 8, raylight = false,
+                                        borderWidth = element.borderWidth, borderHeight = element.borderHeight, borderRadius = element.borderRadius,
+                                        modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                        }
                         if (element.captionPosition != "Po lewej" && element.caption.isNotBlank()) {
                             Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
                                 lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
@@ -1925,6 +2041,7 @@ internal fun UnifiedCredentialCard(
     var animationEnabled by remember(documentKey) { mutableStateOf(false) }
     var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
     var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
+    var worldLight by remember(documentKey) { mutableStateOf(floatArrayOf(0f, -0.5f, 0.8660254f)) }
     val rotationVectorSensor = remember(context) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
         // Preferowany jest pełny wektor orientacji (9 DOF); na urządzeniach bez
@@ -1938,18 +2055,30 @@ internal fun UnifiedCredentialCard(
     DisposableEffect(animationEnabled, rotationVectorSensor, sensorManager) {
         if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
             val rotationMatrix = FloatArray(9)
+            val displayMatrix = FloatArray(9)
             val orientation = FloatArray(3)
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    if (event.sensor.type != rotationVectorSensor.type || event.values.size < 3 || event.values.any { !it.isFinite() }) return
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-                    android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
-                    // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
+                    val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay?.rotation ?: android.view.Surface.ROTATION_0
+                    val (axisX, axisY) = when (rotation) {
+                        android.view.Surface.ROTATION_90 -> android.hardware.SensorManager.AXIS_Y to android.hardware.SensorManager.AXIS_MINUS_X
+                        android.view.Surface.ROTATION_180 -> android.hardware.SensorManager.AXIS_MINUS_X to android.hardware.SensorManager.AXIS_MINUS_Y
+                        android.view.Surface.ROTATION_270 -> android.hardware.SensorManager.AXIS_MINUS_Y to android.hardware.SensorManager.AXIS_X
+                        else -> android.hardware.SensorManager.AXIS_X to android.hardware.SensorManager.AXIS_Y
+                    }
+                    if (!android.hardware.SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, displayMatrix)) return
+                    android.hardware.SensorManager.getOrientation(displayMatrix, orientation)
+                    // Fixed north/up light, transformed into the current display coordinate system.
+                    worldLight = floatArrayOf(
+                        displayMatrix[3] * 0.5f + displayMatrix[6] * 0.8660254f,
+                        -(displayMatrix[4] * 0.5f + displayMatrix[7] * 0.8660254f),
+                        displayMatrix[5] * 0.5f + displayMatrix[8] * 0.8660254f
+                    )
+                    // Azimuth affects lighting, not the two-axis card parallax.
                     val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
-                    // Azymut (obrót tabletu w jego płaszczyźnie) współsteruje kierunkiem
-                    // światła; przechylenie pozostaje osobnym składnikiem ruchu karty.
-                    val inPlaneRotation = orientation[0] * 0.42f
-                    val nextRoll = Math.toDegrees((orientation[2] + inPlaneRotation).toDouble())
-                        .toFloat().coerceIn(-24f, 24f)
+                    val nextRoll = Math.toDegrees(orientation[2].toDouble()).toFloat().coerceIn(-24f, 24f)
                     sensorPitch = sensorPitch * 0.78f + nextPitch * 0.22f
                     sensorRoll = sensorRoll * 0.78f + nextRoll * 0.22f
                 }
@@ -1962,6 +2091,7 @@ internal fun UnifiedCredentialCard(
             )
             onDispose {
                 sensorManager.unregisterListener(listener)
+                worldLight = floatArrayOf(0f, -0.5f, 0.8660254f)
                 sensorPitch = 0f
                 sensorRoll = 0f
             }
@@ -1997,35 +2127,13 @@ internal fun UnifiedCredentialCard(
     }
     // Jeżeli użytkownik nie wskazał osobnego pliku mapy, relief jest tworzony
     // bezpośrednio z aktualnej grafiki danej warstwy — bez dodatkowych plików źródłowych.
-    val photoOpticalBitmap = remember(settings.photoBumpMapAssetId, photo, assetRevision) {
-        credentialBumpMapBitmap(context, settings.photoBumpMapAssetId, photo)
-    }
     val crestSourceBitmap = remember(settings.crestAssetId, documentKey, title, assetRevision) {
         settings.crestAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
             ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Herb")
             ?: defaultDocumentEmblem(context, title)
     }
-    val crestOpticalBitmap = remember(settings.crestBumpMapAssetId, crestSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.crestBumpMapAssetId, crestSourceBitmap)
-    }
-    val logoSourceBitmap = remember(settings.logoAssetId, documentKey, title, assetRevision) {
-        settings.logoAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
-            ?: DocumentBrandStore.imageForDocument(context, documentKey, title, "Logo")
-    }
-    val logoOpticalBitmap = remember(settings.logoBumpMapAssetId, logoSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.logoBumpMapAssetId, logoSourceBitmap)
-    }
-    val watermarkSourceBitmap = remember(documentKey, title) {
-        credentialTextReliefBitmap("WZÓR • ${title.uppercase()}")
-    }
-    val watermarkOpticalBitmap = remember(settings.watermarkBumpMapAssetId, watermarkSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.watermarkBumpMapAssetId, watermarkSourceBitmap)
-    }
     val hologramSourceBitmap = remember(settings.hologramAssetId, assetRevision) {
         settings.hologramAssetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
-    }
-    val hologramOpticalBitmap = remember(settings.hologramBumpMapAssetId, hologramSourceBitmap, assetRevision) {
-        credentialBumpMapBitmap(context, settings.hologramBumpMapAssetId, hologramSourceBitmap)
     }
     val opticalView = androidx.compose.ui.platform.LocalView.current
     val opticalGrid = remember(context, settings.opticalQuality, opticalView.isHardwareAccelerated) {
@@ -2147,71 +2255,84 @@ internal fun UnifiedCredentialCard(
                 ) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
                     if (settings.showBackground && background != null) {
-                        Image(
-                            background.asImageBitmap(),
-                            contentDescription = "Tło dokumentu",
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                // Najgłębsza warstwa: porusza się najmniej i skaluje,
-                                // aby przy wychyleniu nie odsłaniać krawędzi karty.
-                                translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
-                                translationY = if (animationEnabled) sensorPitch * 0.16f * density else 0f
-                                scaleX = if (animationEnabled) 1.045f else 1f
-                                scaleY = if (animationEnabled) 1.045f else 1f
-                            },
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            alpha = 0.88f
-                        )
-                    }
-                    if (animationEnabled && settings.showBackground && background != null) {
-                        // Relief jest liczony z jasności rzeczywistego obrazu tła.
-                        CredentialBumpMapLayer(
-                            bitmap = bumpMapBitmap ?: background,
-                            strength = settings.bumpMapStrength,
-                            pitch = sensorPitch,
-                            roll = sensorRoll,
-                            profile = settings.opticalProfileId,
-                                                bitDepth = settings.bumpMapBitDepth,
-                            columns = opticalGrid.first,
-                            rows = opticalGrid.second,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        // Przytnij obraz do proporcji karty, zamiast rozciągać grafikę i jej relief.
+                        val backgroundFrameRatio = cardWidth.value / bodyHeight.value.coerceAtLeast(1f)
+                        val fittedBackground = remember(background, backgroundFrameRatio) {
+                            val sourceRatio = background.width.toFloat() / background.height.coerceAtLeast(1)
+                            val cropWidth = if (sourceRatio > backgroundFrameRatio)
+                                (background.height * backgroundFrameRatio).toInt().coerceIn(1, background.width)
+                            else background.width
+                            val cropHeight = if (sourceRatio < backgroundFrameRatio)
+                                (background.width / backgroundFrameRatio).toInt().coerceIn(1, background.height)
+                            else background.height
+                            android.graphics.Bitmap.createBitmap(background,
+                                (background.width - cropWidth) / 2, (background.height - cropHeight) / 2,
+                                cropWidth, cropHeight)
+                        }
+                        // Obraz i jego relief współdzielą dokładnie tę samą transformację.
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
+                            translationY = if (animationEnabled) sensorPitch * 0.16f * density else 0f
+                            scaleX = if (animationEnabled) 1.045f else 1f
+                            scaleY = if (animationEnabled) 1.045f else 1f
+                        }) {
+                            Image(
+                                fittedBackground.asImageBitmap(),
+                                contentDescription = "Tło dokumentu",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                                alpha = 0.88f
+                            )
+                            if (animationEnabled) {
+                                CredentialBumpMapLayer(
+                                    worldLight = worldLight, bitmap = fittedBackground,
+                                    strength = settings.bumpMapStrength,
+                                    pitch = sensorPitch, roll = sensorRoll,
+                                    profile = settings.opticalProfileId,
+                                    bitDepth = 8,
+                                    columns = opticalGrid.first, rows = opticalGrid.second,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
                     }
                     if (animationEnabled) {
                         // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
                         CredentialWatermarkLayer(
+                            worldLight = worldLight, reliefStrength = settings.watermarkBumpStrength,
+                            opticalProfile = settings.opticalProfileId,
                             text = "WZÓR • ${title.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.18f,
                             phaseOffset = 0.0f, speedFactor = 0.68f,
                             opacity = 0.075f, textScale = 0.82f
                         )
                         CredentialWatermarkLayer(
+                            worldLight = worldLight, reliefStrength = settings.watermarkBumpStrength,
+                            opticalProfile = settings.opticalProfileId,
                             text = "OWD • ${documentKey.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.48f,
                             phaseOffset = 0.37f, speedFactor = 1.0f,
                             opacity = 0.095f, textScale = 1.0f
                         )
                         CredentialWatermarkLayer(
+                            worldLight = worldLight, reliefStrength = settings.watermarkBumpStrength,
+                            opticalProfile = settings.opticalProfileId,
                             text = "DOKUMENT • ${title.uppercase()}",
                             pitch = sensorPitch, roll = sensorRoll, depth = 0.78f,
                             phaseOffset = 0.71f, speedFactor = 1.32f,
                             opacity = 0.055f, textScale = 1.18f
                         )
-                        if (watermarkOpticalBitmap != null && settings.watermarkBumpStrength > 0f) {
-                            CredentialBumpMapLayer(
-                                bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
-                                                raylight = false,
-                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
-                                columns = opticalGrid.first, rows = opticalGrid.second,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+
                     }
                     if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
-                        // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
+                        // Umiejscowienie jest liczone z tych samych wymiarów co hologram.
+                        val hologramShadowSide = (cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp)
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
-                            centerX = 0.82f, centerY = 0.78f,
-                            widthFraction = 0.25f, heightFraction = 0.13f
+                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
+                            centerX = (1f - (hologramShadowSide / 2f - settings.hologramOffsetX.dp) / cardWidth),
+                            centerY = (1f - (hologramShadowSide / 2f - settings.hologramOffsetY.dp) / bodyHeight),
+                            widthFraction = hologramShadowSide / cardWidth,
+                            heightFraction = hologramShadowSide / bodyHeight, silhouette = hologramSourceBitmap
                         )
                     }
                     if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
@@ -2227,34 +2348,54 @@ internal fun UnifiedCredentialCard(
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                 }
                         ) {
-                            AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
-                            if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
-                                CredentialBumpMapLayer(
-                                    bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
-                                                raylight = false,
-                                    pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
-                                    columns = opticalGrid.first, rows = opticalGrid.second,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                            val animatedFrame = rememberHologramFrame(settings.hologramAssetId, animationEnabled)
+                            val visibleHologram = animatedFrame ?: hologramSourceBitmap
+                            if (visibleHologram != null) {
+                                val hologramAspect = visibleHologram.width.toFloat() / visibleHologram.height.coerceAtLeast(1)
+                                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    val fittedWidth = minOf(maxWidth, maxHeight * hologramAspect)
+                                    val fittedHeight = minOf(maxHeight, maxWidth / hologramAspect)
+                                    Box(Modifier.size(fittedWidth, fittedHeight)) {
+                                        Image(visibleHologram.asImageBitmap(),
+                                            contentDescription = "Hologram",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.FillBounds)
+                                        if (animationEnabled && settings.hologramBumpStrength > 0f) {
+                                            CredentialBumpMapLayer(
+                                                worldLight = worldLight, bitmap = visibleHologram,
+                                                strength = settings.hologramBumpStrength,
+                                                raylight = false, bitDepth = 8,
+                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                columns = opticalGrid.first, rows = opticalGrid.second,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                     if (animationEnabled) {
+                        // Współrzędne fotografii i logo wyprowadzamy z geometrii karty.
+                        val visualPhotoHeight = photoHeight.coerceAtMost(bodyHeight * 0.65f)
+                        val logoShadowSize = (cardWidth * 0.10f).coerceIn(26.dp, 38.dp)
+                        val logoShadowAspect = logo?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+                        val logoShadowWidth = logoShadowSize * logoShadowAspect.coerceAtMost(1f)
+                        val logoShadowHeight = logoShadowSize / logoShadowAspect.coerceAtLeast(1f)
                         // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
-                        CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
-                            centerX = 0.25f, centerY = 0.43f,
-                            widthFraction = 0.24f, heightFraction = 0.34f
+                        if (settings.showPhoto && photo != null) CredentialCastShadowLayer(
+                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
+                            centerX = (horizontalPadding + photoWidth / 2f) / cardWidth,
+                            centerY = (verticalPadding + visualPhotoHeight / 2f) / bodyHeight,
+                            widthFraction = photoWidth / cardWidth,
+                            heightFraction = visualPhotoHeight / bodyHeight, silhouette = photo
                         )
-                        CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
-                            centerX = 0.50f, centerY = 0.37f,
-                            widthFraction = 0.26f, heightFraction = 0.30f
-                        )
-                        CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
-                            centerX = 0.88f, centerY = 0.20f,
-                            widthFraction = 0.12f, heightFraction = 0.14f
+                        if (settings.showLogo && logo != null) CredentialCastShadowLayer(
+                            worldLight = worldLight, pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
+                            centerX = 1f - (horizontalPadding + logoShadowWidth / 2f) / cardWidth,
+                            centerY = (verticalPadding + logoShadowHeight / 2f) / bodyHeight,
+                            widthFraction = logoShadowWidth / cardWidth,
+                            heightFraction = logoShadowHeight / bodyHeight, silhouette = logo
                         )
                     }
                     Row(
@@ -2308,17 +2449,30 @@ internal fun UnifiedCredentialCard(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (photo != null) {
+                                        // Wspólny kadr dla obrazu i proceduralnej mapy wysokości.
+                                        val frameRatio = ((photoWidth.value - 6f).coerceAtLeast(1f) /
+                                            (photoHeight.value - 6f).coerceAtLeast(1f))
+                                        val croppedPhoto = remember(photo, frameRatio) {
+                                            val sourceRatio = photo.width.toFloat() / photo.height
+                                            val cropWidth = if (sourceRatio > frameRatio)
+                                                (photo.height * frameRatio).toInt().coerceIn(1, photo.width) else photo.width
+                                            val cropHeight = if (sourceRatio < frameRatio)
+                                                (photo.width / frameRatio).toInt().coerceIn(1, photo.height) else photo.height
+                                            android.graphics.Bitmap.createBitmap(photo,
+                                                (photo.width - cropWidth) / 2, (photo.height - cropHeight) / 2,
+                                                cropWidth, cropHeight)
+                                        }
                                         Image(
-                                            photo.asImageBitmap(),
+                                            croppedPhoto.asImageBitmap(),
                                             contentDescription = "Fotografia posiadacza",
                                             modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                                             colorFilter = imageFilter
                                         )
-                                        if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
+                                        if (animationEnabled && settings.photoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
-                                                bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
-                                                raylight = false,
+                                                worldLight = worldLight, bitmap = croppedPhoto, strength = settings.photoBumpStrength,
+                                                raylight = false, bitDepth = 8,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
@@ -2342,17 +2496,11 @@ internal fun UnifiedCredentialCard(
                                     documentKey = documentKey,
                                     vertical = !horizontal,
                                     assetRevision = assetRevision,
-                                    title = title
+                                    title = title,
+                                    opticalLight = if (animationEnabled) worldLight else null,
+                                    opticalPitch = sensorPitch,
+                                    opticalRoll = sensorRoll
                                 )
-                                if (animationEnabled && crestOpticalBitmap != null && settings.crestBumpStrength > 0f) {
-                                    CredentialBumpMapLayer(
-                                        bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
-                                                raylight = false,
-                                        pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
-                                        columns = opticalGrid.first, rows = opticalGrid.second,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
                             }
                         }
 
@@ -2362,7 +2510,12 @@ internal fun UnifiedCredentialCard(
                         ) {
                             if (settings.showLogo && logo != null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)).graphicsLayer {
+                                    val logoSize = (cardWidth * 0.10f).coerceIn(26.dp, 38.dp)
+                                    val logoAspect = logo.width.toFloat() / logo.height.coerceAtLeast(1)
+                                    Box(Modifier.size(
+                                        width = logoSize * logoAspect.coerceAtMost(1f),
+                                        height = logoSize / logoAspect.coerceAtLeast(1f)
+                                    ).graphicsLayer {
                                                 translationX = if (animationEnabled) sensorRoll * 0.48f * density else 0f
                                                 translationY = if (animationEnabled) -sensorPitch * 0.40f * density else 0f
                                                 rotationY = if (animationEnabled) sensorRoll * 0.12f else 0f
@@ -2373,12 +2526,12 @@ internal fun UnifiedCredentialCard(
                                             logo.asImageBitmap(),
                                             contentDescription = "Logo wystawcy",
                                             modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
                                         )
-                                        if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
+                                        if (animationEnabled && settings.logoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
-                                                bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
-                                                raylight = false,
+                                                worldLight = worldLight, bitmap = logo, strength = settings.logoBumpStrength,
+                                                raylight = false, bitDepth = 8,
                                                 pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
@@ -2734,6 +2887,9 @@ internal fun CredentialValidityTile(valid: Boolean?) {
 
 @Composable
 private fun CredentialWatermarkLayer(
+    worldLight: FloatArray,
+    reliefStrength: Float,
+    opticalProfile: String,
     text: String,
     pitch: Float,
     roll: Float,
@@ -2751,7 +2907,7 @@ private fun CredentialWatermarkLayer(
             }
         }
     }
-    ComposeCanvas(
+    Box(
         Modifier.fillMaxSize().graphicsLayer {
             // Każda płaszczyzna ma inną głębokość i własny kierunek paralaksy.
             translationX = roll * (0.12f + depth * 0.42f) * density
@@ -2764,36 +2920,59 @@ private fun CredentialWatermarkLayer(
             scaleY = 1.025f + depth * 0.012f
         }
     ) {
-        val canvas = drawContext.canvas.nativeCanvas
-        val save = canvas.save()
-        canvas.rotate(-24f + depth * 3f, size.width / 2f, size.height / 2f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            alpha = (opacity.coerceIn(0f, 0.18f) * 255f).toInt()
-            textSize = (size.width * 0.035f * textScale).coerceIn(8f, 19f)
-            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-        }
-        val stepX = (size.width * 0.62f).coerceAtLeast(120f)
-        val stepY = (size.height * 0.28f).coerceAtLeast(48f)
-        val drift = phase * stepX * speedFactor
-        var row = -2
-        var y = -size.height
-        while (y < size.height * 2f) {
-            var x = -stepX * 2f - drift + if (row % 2 == 0) 0f else stepX * 0.42f
-            while (x < size.width * 2f) {
-                canvas.drawText(text.take(72), x, y, paint)
-                x += stepX
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val ratio = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceIn(0.25f, 4f)
+            val pattern = remember(text, ratio, textScale) {
+                val w = 512
+                val h = (w / ratio).toInt().coerceIn(128, 1024)
+                android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+                    val canvas = android.graphics.Canvas(bitmap)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = w * 0.035f * textScale
+                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                    }
+                    val stepX = maxOf(w * 0.62f, paint.measureText(text.take(72)) + 16f)
+                    val stepY = h * 0.28f
+                    for (row in -2..6) {
+                        var x = -stepX + if (row % 2 == 0) 0f else stepX * 0.42f
+                        while (x < w) {
+                            canvas.drawText(text.take(72), x, row * stepY, paint)
+                            x += stepX
+                        }
+                    }
+                }
             }
-            y += stepY
-            row++
+            val angle = -24f + depth * 3f
+            val radians = angle * kotlin.math.PI / 180.0
+            val c = kotlin.math.cos(radians).toFloat()
+            val sn = kotlin.math.sin(radians).toFloat()
+            val localLight = floatArrayOf(c * worldLight[0] + sn * worldLight[1],
+                -sn * worldLight[0] + c * worldLight[1], worldLight[2])
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = opacity
+                rotationZ = angle
+                translationX = (phase - 0.5f) * size.width * 0.18f * speedFactor
+                scaleX = 1.35f
+                scaleY = 1.35f
+            }) {
+                Image(pattern.asImageBitmap(), contentDescription = null,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                if (reliefStrength > 0f) {
+                    CredentialBumpMapLayer(worldLight = localLight, bitmap = pattern,
+                        strength = reliefStrength, pitch = pitch, roll = roll,
+                        profile = opticalProfile, bitDepth = 8, raylight = false,
+                        borderWidth = 0f, modifier = Modifier.fillMaxSize())
+                }
+            }
         }
-        canvas.restoreToCount(save)
     }
 }
 
 private data class CredentialOpticalMaps(
     val heights: FloatArray,
     val normals: FloatArray,
+    val coverage: FloatArray,
     val gloss: FloatArray
 )
 
@@ -2919,17 +3098,34 @@ private fun CredentialEdgeRimLayer(
     }
 }
 
-private const val CREDENTIAL_OPTICAL_AGSL = """
+internal const val CREDENTIAL_OPTICAL_AGSL = """
 uniform shader source;
 uniform float2 resolution;
 uniform float2 mapStep;
-uniform float2 lightDir;
+uniform float3 lightDir;
 uniform float2 tilt;
 uniform float time;
 uniform float strength;
 uniform float profile;
 uniform float bitDepth;
+uniform float borderWidth;
+uniform float borderHeight;
+uniform float borderRadius;
+float frameDistance(float2 p) {
+    float2 edge = min(p, resolution - p) / max(mapStep, float2(0.001));
+    float r = min(borderRadius, min(resolution.x / mapStep.x, resolution.y / mapStep.y) * 0.5);
+    float2 q = float2(r) - edge;
+    return r - (length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0));
+}
 
+float contourAt(float2 p, float alpha) {
+    if (borderWidth <= 0.0 || borderHeight <= 0.0 || alpha <= 0.0) return 0.0;
+    float2 dx = float2(mapStep.x * borderWidth, 0.0);
+    float2 dy = float2(0.0, mapStep.y * borderWidth);
+    float neighbor = min(min(float(source.eval(p - dx).a), float(source.eval(p + dx).a)),
+                         min(float(source.eval(p - dy).a), float(source.eval(p + dy).a)));
+    return clamp(alpha - neighbor, 0.0, 1.0);
+}
 float rawHeightAt(float2 p) {
     half4 c = source.eval(p);
     float alpha = float(c.a);
@@ -2938,69 +3134,122 @@ float rawHeightAt(float2 p) {
     float luminance = dot(straightRgb, float3(0.2126, 0.7152, 0.0722));
     float levels = exp2(clamp(bitDepth, 4.0, 8.0)) - 1.0;
     luminance = floor(clamp(luminance, 0.0, 1.0) * levels + 0.5) / levels;
-    return alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78);
+    float distance = frameDistance(p);
+    float border = borderWidth > 0.0 && distance >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), distance) : 0.0;
+    float height = max(alpha * (0.22 + clamp(luminance, 0.0, 1.0) * 0.78), max(border, contourAt(p, alpha)) * borderHeight);
+    return floor(clamp(height, 0.0, 1.0) * levels + 0.5) / levels;
 }
 
-// Ten sam filtr Gaussa 3x3 co w ścieżce CPU: wygładza krawędzie
-// i zapobiega ostrym skokom wysokości pomiędzy sąsiednimi pikselami.
-float heightAt(float2 p) {
-    float2 dx = float2(mapStep.x, 0.0);
-    float2 dy = float2(0.0, mapStep.y);
-    return (
-        rawHeightAt(p - dx - dy) + 2.0 * rawHeightAt(p - dy) + rawHeightAt(p + dx - dy) +
-        2.0 * rawHeightAt(p - dx) + 4.0 * rawHeightAt(p) + 2.0 * rawHeightAt(p + dx) +
-        rawHeightAt(p - dx + dy) + 2.0 * rawHeightAt(p + dy) + rawHeightAt(p + dx + dy)
-    ) / 16.0;
-}
-
+// Combined Gaussian 3x3 and Sobel 3x3 convolution. Both gradients
+// share the same 24 non-central samples of a 5x5 neighborhood.
+// The integer weights are the separable kernels [1,4,6,4,1] and
+// [-1,-2,0,2,1], normalized by the original Gaussian factor of 16.
 half4 main(float2 p) {
+    half4 center = source.eval(p);
+    float distance = frameDistance(p);
+    float centerAlpha = max(float(center.a), (borderWidth > 0.0 && distance >= 0.0 ? 1.0 - smoothstep(0.0, max(borderWidth, 0.001), distance) : 0.0) * borderHeight);
+    centerAlpha = max(centerAlpha, contourAt(p, float(center.a)) * borderHeight);
+    float3 centerRgb = float3(center.r, center.g, center.b) / max(float(center.a), 0.001);
+    float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    centerAlpha = clamp(centerAlpha, 0.0, 1.0);
+    // Fully transparent pixels outside the relief border cannot contribute light or shadow.
+    if (centerAlpha <= 0.0) return half4(0.0);
     float2 dx = float2(mapStep.x, 0.0);
     float2 dy = float2(0.0, mapStep.y);
-    float h00 = heightAt(p - dx - dy);
-    float h10 = heightAt(p - dy);
-    float h20 = heightAt(p + dx - dy);
-    float h01 = heightAt(p - dx);
-    float h21 = heightAt(p + dx);
-    float h02 = heightAt(p - dx + dy);
-    float h12 = heightAt(p + dy);
-    float h22 = heightAt(p + dx + dy);
-
-    float gx = -h00 + h20 - 2.0 * h01 + 2.0 * h21 - h02 + h22;
-    float gy = -h00 - 2.0 * h10 - h20 + h02 + 2.0 * h12 + h22;
-    float3 normal = normalize(float3(-gx * 1.8 * strength, -gy * 1.8 * strength, 1.0));
-    float3 light = normalize(float3(lightDir.x, lightDir.y, 0.82));
+    float gx = 0.0;
+    float gy = 0.0;
+    if (strength > 0.0) {
+        float h00 = rawHeightAt(p + -2.0 * dx + -2.0 * dy);
+        float h10 = rawHeightAt(p + -1.0 * dx + -2.0 * dy);
+        float h20 = rawHeightAt(p + 0.0 * dx + -2.0 * dy);
+        float h30 = rawHeightAt(p + 1.0 * dx + -2.0 * dy);
+        float h40 = rawHeightAt(p + 2.0 * dx + -2.0 * dy);
+        float h01 = rawHeightAt(p + -2.0 * dx + -1.0 * dy);
+        float h11 = rawHeightAt(p + -1.0 * dx + -1.0 * dy);
+        float h21 = rawHeightAt(p + 0.0 * dx + -1.0 * dy);
+        float h31 = rawHeightAt(p + 1.0 * dx + -1.0 * dy);
+        float h41 = rawHeightAt(p + 2.0 * dx + -1.0 * dy);
+        float h02 = rawHeightAt(p + -2.0 * dx + 0.0 * dy);
+        float h12 = rawHeightAt(p + -1.0 * dx + 0.0 * dy);
+        float h32 = rawHeightAt(p + 1.0 * dx + 0.0 * dy);
+        float h42 = rawHeightAt(p + 2.0 * dx + 0.0 * dy);
+        float h03 = rawHeightAt(p + -2.0 * dx + 1.0 * dy);
+        float h13 = rawHeightAt(p + -1.0 * dx + 1.0 * dy);
+        float h23 = rawHeightAt(p + 0.0 * dx + 1.0 * dy);
+        float h33 = rawHeightAt(p + 1.0 * dx + 1.0 * dy);
+        float h43 = rawHeightAt(p + 2.0 * dx + 1.0 * dy);
+        float h04 = rawHeightAt(p + -2.0 * dx + 2.0 * dy);
+        float h14 = rawHeightAt(p + -1.0 * dx + 2.0 * dy);
+        float h24 = rawHeightAt(p + 0.0 * dx + 2.0 * dy);
+        float h34 = rawHeightAt(p + 1.0 * dx + 2.0 * dy);
+        float h44 = rawHeightAt(p + 2.0 * dx + 2.0 * dy);
+        gx = (
+            - h00 - 2.0 * h10 + 2.0 * h30 + h40
+            - 4.0 * h01 - 8.0 * h11 + 8.0 * h31 + 4.0 * h41
+            - 6.0 * h02 - 12.0 * h12 + 12.0 * h32 + 6.0 * h42
+            - 4.0 * h03 - 8.0 * h13 + 8.0 * h33 + 4.0 * h43
+            - h04 - 2.0 * h14 + 2.0 * h34 + h44
+        ) / 16.0;
+        gy = (
+            - h00 - 4.0 * h10 - 6.0 * h20 - 4.0 * h30
+            - h40 - 2.0 * h01 - 8.0 * h11 - 12.0 * h21
+            - 8.0 * h31 - 2.0 * h41 + 2.0 * h03 + 8.0 * h13
+            + 12.0 * h23 + 8.0 * h33 + 2.0 * h43 + h04
+            + 4.0 * h14 + 6.0 * h24 + 4.0 * h34 + h44
+        ) / 16.0;
+    }
+    float2 slope = clamp(float2(-gx, -gy) * 1.8 * strength, float2(-1.4), float2(1.4));
+    float3 normal = normalize(float3(slope, 1.0));
+    float3 light = lightDir / max(length(lightDir), 0.0001);
     float3 view = normalize(float3(tilt.y * 0.65, -tilt.x * 0.65, 1.0));
-    float3 halfway = normalize(light + view);
+    float3 halfVector = light + view;
+    float3 halfway = halfVector / max(length(halfVector), 0.0001);
     float diffuse = max(dot(normal, light), 0.0);
+    float occlusion = 0.0;
+    if (light.z > 0.05 && strength > 0.0) {
+        float baseHeight = rawHeightAt(p);
+        for (int i = 1; i <= 4; ++i) {
+            float step = float(i);
+            float2 q = p + light.xy * mapStep * step;
+            float rayHeight = baseHeight + light.z * step / max(strength * 4.0, 0.1);
+            if (rayHeight >= 1.0) break;
+            occlusion = max(occlusion, smoothstep(0.0, 0.12, rawHeightAt(q) - rayHeight));
+            if (occlusion >= 0.999) break;
+        }
+    }
+    diffuse *= 1.0 - occlusion;
 
-    half4 center = source.eval(p);
-    float centerAlpha = float(center.a);
-    float3 centerRgb = float3(center.r, center.g, center.b) / max(centerAlpha, 0.001);
-    float centerLuma = clamp(dot(centerRgb, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     float gloss = centerAlpha * (0.18 + centerLuma * 0.82);
     float shininess = profile < 0.5 ? 8.0 : (profile > 1.5 ? 48.0 : 24.0);
     float specular = diffuse > 0.0 ? pow(max(dot(normal, halfway), 0.0), shininess) * gloss : 0.0;
-    float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
+    float grazing = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+    float grazingSquared = grazing * grazing;
+    float fresnel = grazingSquared * grazingSquared * grazing;
     float phase = dot(p / resolution, float2(2.4, 1.7)) + time * 6.2831853;
-    float interference = 0.5 + 0.5 * sin(phase * 18.0 + (normal.x + normal.y) * 3.0);
+    float interference = profile > 2.5 ? 0.5 + 0.5 * sin(phase * 18.0 + (normal.x + normal.y) * 3.0) : 0.0;
 
     float gain = profile < 0.5 ? 0.45 : (profile > 2.5 ? 1.55 : (profile > 1.5 ? 1.30 : 1.0));
     float alpha = clamp((diffuse * 0.035 + specular * 0.18 + fresnel * 0.22) * gain, 0.0, 0.30);
     float3 neutral = float3(0.72, 0.88, 1.0);
-    float3 spectral = float3(
-        0.72 + 0.22 * sin(phase * 6.0),
-        0.78 + 0.18 * sin(phase * 6.0 + 2.1),
-        0.92 + 0.08 * sin(phase * 6.0 + 4.2)
-    );
-    float3 tint = profile > 2.5 ? mix(neutral, spectral, 0.35 + interference * 0.45) : neutral;
+    float3 tint = neutral;
+    if (profile > 2.5) {
+        float3 spectral = float3(
+            0.72 + 0.22 * sin(phase * 6.0),
+            0.78 + 0.18 * sin(phase * 6.0 + 2.1),
+            0.92 + 0.08 * sin(phase * 6.0 + 4.2)
+        );
+        tint = mix(neutral, spectral, 0.35 + interference * 0.45);
+    }
     float finalAlpha = alpha * centerAlpha * (profile > 2.5 ? (0.78 + interference * 0.22) : 1.0);
     // AGSL zwraca kolor z premultiplikowanym kanałem alfa, zgodnie z kompozycją Android Canvas.
-    return half4(half3(tint * finalAlpha), half(finalAlpha));
+    float shadowAlpha = occlusion * centerAlpha * 0.22;
+    return half4(half3(tint * finalAlpha * (1.0 - shadowAlpha)), half(finalAlpha * (1.0 - shadowAlpha) + shadowAlpha));
 }
 """;
 
 @Composable
 private fun CredentialBumpMapLayer(
+    worldLight: FloatArray,
     bitmap: android.graphics.Bitmap,
     strength: Float = 1f,
     pitch: Float,
@@ -3010,32 +3259,68 @@ private fun CredentialBumpMapLayer(
     columns: Int = 48,
     rows: Int = 72,
     raylight: Boolean = true,
+    borderWidth: Float = 2f,
+    borderHeight: Float = 0.65f,
+    borderRadius: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     // RuntimeShader wymaga renderowania sprzętowego. W podglądach,
     // testach i oknach używających software Canvas pozostaje ścieżka Compose.
     val hardwareAccelerated = androidx.compose.ui.platform.LocalView.current.isHardwareAccelerated
-    val gpuShader = remember(bitmap, hardwareAccelerated) {
+    // RuntimeShader is independent of bitmap frames: keep one shader instance per layer.
+    val gpuShader = remember(hardwareAccelerated) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hardwareAccelerated) {
             runCatching { android.graphics.RuntimeShader(CREDENTIAL_OPTICAL_AGSL) }.getOrNull()
         } else null
     }
     if (gpuShader != null) {
         CredentialGpuOpticalLayer(
-            bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll,
-            profile = profile, bitDepth = bitDepth, columns = columns, raylight = raylight, modifier = modifier
+            bitmap = bitmap, shader = gpuShader, strength = strength, pitch = pitch, roll = roll, worldLight = worldLight,
+            profile = profile, bitDepth = bitDepth, columns = columns, rows = rows, raylight = raylight, borderWidth = borderWidth, borderHeight = borderHeight, borderRadius = borderRadius, modifier = modifier
         )
         return
     }
     // Zgodnościowy wariant Compose pozostaje dostępny dla Androida 8–12 i shaderów niedostępnych.
-    val opticalMaps = remember(bitmap, strength, columns, rows, bitDepth) {
+    val opticalMaps = remember(bitmap, strength, columns, rows, bitDepth, borderWidth, borderHeight, borderRadius) {
+        // Próbkowanie ma ograniczony rozmiar, niezależny od rozdzielczości
+        // fotografii źródłowej; jedna operacja getPixels zastępuje tysiące wywołań getPixel.
+        val sampleLimit = (maxOf(columns, rows) * 3).coerceIn(256, 1024)
+        val scale = (sampleLimit.toFloat() / maxOf(bitmap.width, bitmap.height)).coerceAtMost(1f)
+        val sampleBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+            bitmap,
+            (bitmap.width * scale).toInt().coerceAtLeast(1),
+            (bitmap.height * scale).toInt().coerceAtLeast(1),
+            true
+        ) else bitmap
+        val readableBitmap = try {
+            if (Build.VERSION.SDK_INT >= 26 && sampleBitmap.config == android.graphics.Bitmap.Config.HARDWARE) {
+                checkNotNull(sampleBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)) {
+                    "Cannot allocate readable relief bitmap"
+                }
+            } else sampleBitmap
+        } catch (failure: Throwable) {
+            if (sampleBitmap !== bitmap) sampleBitmap.recycle()
+            throw failure
+        }
+        val sourceWidth = readableBitmap.width
+        val sourceHeight = readableBitmap.height
+        val sourcePixels = IntArray(sourceWidth * sourceHeight)
+        try {
+            readableBitmap.getPixels(sourcePixels, 0, sourceWidth, 0, 0, sourceWidth, sourceHeight)
+        } finally {
+            if (readableBitmap !== sampleBitmap) readableBitmap.recycle()
+            if (sampleBitmap !== bitmap) sampleBitmap.recycle()
+        }
+        fun pixelAt(x: Int, y: Int): Int =
+            sourcePixels[y.coerceIn(0, sourceHeight - 1) * sourceWidth +
+                x.coerceIn(0, sourceWidth - 1)]
         val heights = FloatArray(columns * rows)
-        val normals = FloatArray(columns * rows * 2)
+        val coverage = FloatArray(columns * rows)
         val gloss = FloatArray(columns * rows)
-        fun luminance(x: Int, y: Int): Float {
-            val px = x.coerceIn(0, bitmap.width - 1)
-            val py = y.coerceIn(0, bitmap.height - 1)
-            val pixel = bitmap.getPixel(px, py)
+        val dx = (sourceWidth.toFloat() / columns * borderWidth).roundToInt().coerceAtLeast(1)
+        val dy = (sourceHeight.toFloat() / rows * borderWidth).roundToInt().coerceAtLeast(1)
+        val radius = borderRadius.coerceAtMost(minOf(columns, rows) * 0.5f)
+        fun luminance(pixel: Int): Float {
             val red = android.graphics.Color.red(pixel) / 255f
             val green = android.graphics.Color.green(pixel) / 255f
             val blue = android.graphics.Color.blue(pixel) / 255f
@@ -3047,75 +3332,53 @@ private fun CredentialBumpMapLayer(
         }
         for (y in 0 until rows) {
             for (x in 0 until columns) {
-                val px = ((x + 0.5f) / columns * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
-                val py = ((y + 0.5f) / rows * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
+                val px = ((x + 0.5f) / columns * sourceWidth).toInt().coerceIn(0, sourceWidth - 1)
+                val py = ((y + 0.5f) / rows * sourceHeight).toInt().coerceIn(0, sourceHeight - 1)
                 val sample = y * columns + x
-                heights[sample] = luminance(px, py)
+                val ex = minOf(x, columns - 1 - x).toFloat()
+                val ey = minOf(y, rows - 1 - y).toFloat()
+                val qx = radius - ex
+                val qy = radius - ey
+                val edgeDistance = radius - (kotlin.math.sqrt(maxOf(qx, 0f) * maxOf(qx, 0f) + maxOf(qy, 0f) * maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f))
+                val edgeFraction = if (borderWidth > 0f && edgeDistance >= 0f) (1f - edgeDistance / borderWidth).coerceIn(0f, 1f) else 0f
+                val sourcePixel = pixelAt(px, py)
+                val alphaCenter = android.graphics.Color.alpha(sourcePixel) / 255f
+                val adjacentAlpha = if (borderWidth > 0f && borderHeight > 0f && alphaCenter > 0f) minOf(
+                    android.graphics.Color.alpha(pixelAt((px - dx).coerceIn(0, sourceWidth - 1), py)),
+                    android.graphics.Color.alpha(pixelAt((px + dx).coerceIn(0, sourceWidth - 1), py)),
+                    android.graphics.Color.alpha(pixelAt(px, (py - dy).coerceIn(0, sourceHeight - 1))),
+                    android.graphics.Color.alpha(pixelAt(px, (py + dy).coerceIn(0, sourceHeight - 1)))
+                ) / 255f else alphaCenter
+                val contour = if (borderWidth > 0f) (alphaCenter - adjacentAlpha).coerceIn(0f, 1f) else 0f
+                val border = maxOf(contour, edgeFraction * edgeFraction * (3f - 2f * edgeFraction)) * borderHeight
+                heights[sample] = CredentialReliefMap.quantizeLuminance(maxOf(luminance(sourcePixel), border), bitDepth)
                 // Mapa połysku jest osobnym kanałem i nie zależy od pochodnych wysokości.
-                val sourcePixel = bitmap.getPixel(px, py)
-                val sourceAlpha = android.graphics.Color.alpha(sourcePixel) / 255f
+                val sourceAlpha = alphaCenter
                 val sourceLuma = (android.graphics.Color.red(sourcePixel) * 0.2126f +
                     android.graphics.Color.green(sourcePixel) * 0.7152f +
                     android.graphics.Color.blue(sourcePixel) * 0.0722f) / 255f
-                gloss[sample] = (sourceAlpha * (0.18f + sourceLuma * 0.82f)).coerceIn(0f, 1f)
+                coverage[sample] = maxOf(sourceAlpha, border).coerceIn(0f, 1f)
+                gloss[sample] = coverage[sample] * (0.18f + sourceLuma * 0.82f)
             }
         }
         // Wygładzenie Gaussa usuwa schodki pikseli i stabilizuje cienie na krawędziach.
         val smoothedHeights = CredentialReliefMap.gaussianSmooth(heights, columns, rows)
-        fun heightAt(x: Int, y: Int): Float =
-            smoothedHeights[y.coerceIn(0, rows - 1) * columns + x.coerceIn(0, columns - 1)]
-        // Drugi przebieg Sobela pracuje już na niezależnej, pełnej siatce mapy wysokości.
-        for (y in 0 until rows) {
-            for (x in 0 until columns) {
-                val gx = -heightAt(x - 1, y - 1) + heightAt(x + 1, y - 1) -
-                    2f * heightAt(x - 1, y) + 2f * heightAt(x + 1, y) -
-                    heightAt(x - 1, y + 1) + heightAt(x + 1, y + 1)
-                val gy = -heightAt(x - 1, y - 1) - 2f * heightAt(x, y - 1) -
-                    heightAt(x + 1, y - 1) + heightAt(x - 1, y + 1) +
-                    2f * heightAt(x, y + 1) + heightAt(x + 1, y + 1)
-                val normalIndex = (y * columns + x) * 2
-                normals[normalIndex] = (-gx * 1.8f * strength).coerceIn(-1.4f, 1.4f)
-                normals[normalIndex + 1] = (-gy * 1.8f * strength).coerceIn(-1.4f, 1.4f)
-            }
-        }
-        CredentialOpticalMaps(heights = smoothedHeights, normals = normals, gloss = gloss)
+        val normals = CredentialReliefMap.unitNormals(smoothedHeights, columns, rows, strength)
+        CredentialOpticalMaps(heights = heights, normals = normals, coverage = coverage, gloss = gloss)
     }
+    // Matowy, zrównoważony i błyszczący relief reaguje na czujniki, lecz
+    // nie wymaga osobnego odświeżania fazy w każdej klatce.
+    val animateOptics = raylight || profile == "holographic"
     var phase by remember(bitmap, columns, rows) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
-        .coerceIn(30f, 120f)
-    LaunchedEffect(bitmap, columns, rows, displayRate) {
-        var lastUpdateNanos = 0L
-        var previousFrameNanos = 0L
-        var slowFrames = 0
-        var stableFrames = 0
-        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
-        val normalInterval = if (columns <= 24) maxOf(targetFrameNanos, 33_000_000L)
-            else targetFrameNanos
-        var adaptiveInterval = normalInterval
+        .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
+    LaunchedEffect(bitmap, columns, rows, displayRate, animateOptics) {
+        if (!animateOptics) return@LaunchedEffect
+        val pacer = AdaptiveOpticalFramePacer(displayRate, if (columns <= 24) 33_000_000L else 0L)
         while (true) {
-            withFrameNanos { frameTime ->
-                if (previousFrameNanos != 0L) {
-                    val frameCost = frameTime - previousFrameNanos
-                    if (frameCost > targetFrameNanos * 1.45f) {
-                        slowFrames++
-                        stableFrames = 0
-                    } else if (frameCost < targetFrameNanos * 1.18f) {
-                        stableFrames++
-                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
-                    }
-                    if (slowFrames >= 4) {
-                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
-                        slowFrames = 0
-                    }
-                    if (stableFrames >= 90) {
-                        adaptiveInterval = normalInterval
-                        stableFrames = 0
-                    }
-                }
-                previousFrameNanos = frameTime
-                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
-                    phase = (frameTime / 1_000_000_000f % 7f) / 7f
-                    lastUpdateNanos = frameTime
+            withFrameNanos { frame ->
+                if (pacer.onFrame(frame)) {
+                    phase = (frame % 7_000_000_000L).toFloat() / 7_000_000_000f
                 }
             }
         }
@@ -3126,11 +3389,10 @@ private fun CredentialBumpMapLayer(
         val cellWidth = size.width / columns
         val cellHeight = size.height / rows
         // Światło kierunkowe porusza się przeciwnie do pochylenia urządzenia.
-        val lightX = (0.42f - roll / 52f + kotlin.math.sin(phase * 6.28318f) * 0.12f)
-            .coerceIn(-0.8f, 0.8f)
-        val lightY = (0.62f + pitch / 52f).coerceIn(-0.8f, 0.8f)
-        val lightZ = 0.82f
-        val lightLength = kotlin.math.sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ)
+        val lightX = worldLight[0]
+        val lightY = worldLight[1]
+        val lightZ = worldLight[2]
+        val lightLength = kotlin.math.sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ).coerceAtLeast(0.0001f)
         val lx = lightX / lightLength
         val ly = lightY / lightLength
         val lz = lightZ / lightLength
@@ -3140,35 +3402,56 @@ private fun CredentialBumpMapLayer(
         val hx = lx + vx / viewLength
         val hy = ly + vy / viewLength
         val hz = lz + 1f / viewLength
-        val halfLength = kotlin.math.sqrt(hx * hx + hy * hy + hz * hz)
+        val halfLength = kotlin.math.sqrt(hx * hx + hy * hy + hz * hz).coerceAtLeast(0.0001f)
         val shininess = when (profile) { "matte" -> 8.0; "glossy", "holographic" -> 48.0; else -> 24.0 }
+        val holographic = profile == "holographic"
+        val profileGain = when (profile) {
+            "matte" -> 0.45f
+            "glossy" -> 1.30f
+            "holographic" -> 1.55f
+            else -> 1f
+        }
+        val rayHeightScale = lz / (strength * 4f).coerceAtLeast(0.1f)
         for (y in 0 until rows) {
             for (x in 0 until columns) {
                 val sample = y * columns + x
-                val index = sample * 2
+                val coverage = opticalMaps.coverage[sample]
+                // A zero-coverage cell cannot contribute either shadow or reflection.
+                if (coverage <= 0f) continue
+                val gloss = opticalMaps.gloss[sample]
+                val index = sample * 3
                 val nx = opticalMaps.normals[index]
                 val ny = opticalMaps.normals[index + 1]
-                val nz = 1f
-                val normalLength = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
-                val diffuse = ((nx * lx + ny * ly + nz * lz) / normalLength).coerceAtLeast(0f)
-                // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
-                val normalHalf = ((nx * hx + ny * hy + nz * hz) / (normalLength * halfLength)).coerceIn(0f, 1f)
-                val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * opticalMaps.gloss[sample] else 0f
-                // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
-                val viewDot = ((nx * vx + ny * vy + nz) / (normalLength * viewLength)).coerceIn(0f, 1f)
-                val fresnel = (1f - viewDot).coerceIn(0f, 1f).toDouble().pow(5.0).toFloat()
-                val diffractionPhase = (nx * 2.4f + ny * 1.7f + phase * 6.28318f + x * 0.11f + y * 0.07f)
-                val interference = (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
-                val profileGain = when (profile) {
-                    "matte" -> 0.45f
-                    "glossy" -> 1.30f
-                    "holographic" -> 1.55f
-                    else -> 1f
+                val nz = opticalMaps.normals[index + 2]
+                var occlusion = 0f
+                if (lz > 0.05f && strength > 0f) {
+                    val baseHeight = opticalMaps.heights[sample]
+                    for (step in 1..4) {
+                        val sx = (x + lx * step).roundToInt().coerceIn(0, columns - 1)
+                        val sy = (y + ly * step).roundToInt().coerceIn(0, rows - 1)
+                        val rayHeight = baseHeight + rayHeightScale * step
+                        if (rayHeight >= 1f) break
+                        val excess = ((opticalMaps.heights[sy * columns + sx] - rayHeight) / 0.12f).coerceIn(0f, 1f)
+                        occlusion = maxOf(occlusion, excess * excess * (3f - 2f * excess))
+                        if (occlusion >= 0.999f) break
+                    }
                 }
-                val alpha = ((diffuse * 0.025f + specular * 0.22f + fresnel * 0.17f) * profileGain * opticalMaps.gloss[sample])
-                    .coerceIn(0f, 0.28f)
+                val diffuse = (nx * lx + ny * ly + nz * lz).coerceAtLeast(0f) * (1f - occlusion)
+                // Składowa zwierciadlana podbija krawędzie reliefu jak na lakierowanej powierzchni.
+                val normalHalf = ((nx * hx + ny * hy + nz * hz) / halfLength).coerceIn(0f, 1f)
+                val specular = if (diffuse > 0f) normalHalf.toDouble().pow(shininess).toFloat() * gloss else 0f
+                // Fresnel: odbicie rośnie przy obserwacji powierzchni pod małym kątem.
+                val viewDot = ((nx * vx + ny * vy + nz) / viewLength).coerceIn(0f, 1f)
+                val grazing = 1f - viewDot
+                val grazingSquared = grazing * grazing
+                val fresnel = grazingSquared * grazingSquared * grazing
+                val interference = if (holographic) {
+                    val diffractionPhase = (nx * 2.4f + ny * 1.7f) / nz + phase * 6.28318f + x * 0.11f + y * 0.07f
+                    (0.5f + 0.5f * kotlin.math.sin(diffractionPhase * 3.2f)).coerceIn(0f, 1f)
+                } else 0f
+                val alpha = CredentialReliefMap.reflectionAlpha(diffuse, specular, fresnel, profileGain, coverage)
                 if (alpha > 0.008f) {
-                    val spectral = if (profile == "holographic") {
+                    val spectral = if (holographic) {
                         when ((x + y + (interference * 4f).toInt()) % 4) {
                             0 -> Color(0xFF8DE8FF)
                             1 -> Color(0xFFD7B8FF)
@@ -3177,7 +3460,15 @@ private fun CredentialBumpMapLayer(
                         }
                     } else Color(0xFFDAF4FF)
                     drawRect(
-                        color = spectral.copy(alpha = (alpha * (0.72f + interference * 0.28f)).coerceIn(0f, 0.30f)),
+                        color = spectral.copy(alpha = (alpha * if (holographic) (0.78f + interference * 0.22f) else 1f).coerceIn(0f, 0.30f)),
+                        topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
+                        size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
+                    )
+                }
+                // AGSL composes the black shadow over the reflected light.
+                if (occlusion > 0.008f) {
+                    drawRect(
+                        color = Color.Black.copy(alpha = occlusion * coverage * 0.22f),
                         topLeft = androidx.compose.ui.geometry.Offset(x * cellWidth, y * cellHeight),
                         size = androidx.compose.ui.geometry.Size(cellWidth + 0.7f, cellHeight + 0.7f)
                     )
@@ -3216,6 +3507,7 @@ private fun CredentialBumpMapLayer(
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun CredentialGpuOpticalLayer(
+    worldLight: FloatArray,
     bitmap: android.graphics.Bitmap,
     shader: android.graphics.RuntimeShader,
     strength: Float,
@@ -3224,7 +3516,11 @@ private fun CredentialGpuOpticalLayer(
     profile: String,
     bitDepth: Int,
     columns: Int,
+    rows: Int,
     raylight: Boolean,
+    borderWidth: Float,
+    borderHeight: Float,
+    borderRadius: Float,
     modifier: Modifier
 ) {
     val bitmapShader = remember(bitmap) {
@@ -3237,44 +3533,18 @@ private fun CredentialGpuOpticalLayer(
     val paint = remember(shader) {
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
     }
+    val matrix = remember(bitmapShader) { android.graphics.Matrix() }
+    val animateOptics = raylight || profile == "holographic"
     var phase by remember(shader) { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
-        .coerceIn(30f, 120f)
-    LaunchedEffect(shader, columns, displayRate) {
-        var lastUpdate = 0L
-        var previousFrame = 0L
-        var slowFrames = 0
-        var stableFrames = 0
-        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
-        val normalInterval = if (columns <= 24) maxOf(targetFrameNanos, 33_000_000L)
-            else targetFrameNanos
-        var adaptiveInterval = normalInterval
+        .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
+    LaunchedEffect(shader, columns, displayRate, animateOptics) {
+        if (!animateOptics) return@LaunchedEffect
+        val pacer = AdaptiveOpticalFramePacer(displayRate, if (columns <= 24) 33_000_000L else 0L)
         while (true) {
             withFrameNanos { frame ->
-                if (previousFrame != 0L) {
-                    val frameCost = frame - previousFrame
-                    if (frameCost > targetFrameNanos * 1.45f) {
-                        slowFrames++
-                        stableFrames = 0
-                    } else if (frameCost < targetFrameNanos * 1.18f) {
-                        stableFrames++
-                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
-                    }
-                    // Po kilku przeciążonych klatkach zmniejszamy częstotliwość zmian shadera.
-                    if (slowFrames >= 4) {
-                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
-                        slowFrames = 0
-                    }
-                    // Powrót do pełnej płynności następuje dopiero po dłuższym stabilnym okresie.
-                    if (stableFrames >= 90) {
-                        adaptiveInterval = normalInterval
-                        stableFrames = 0
-                    }
-                }
-                previousFrame = frame
-                if (lastUpdate == 0L || frame - lastUpdate >= adaptiveInterval) {
-                    phase = (frame / 1_000_000_000f % 7f) / 7f
-                    lastUpdate = frame
+                if (pacer.onFrame(frame)) {
+                    phase = (frame % 7_000_000_000L).toFloat() / 7_000_000_000f
                 }
             }
         }
@@ -3284,20 +3554,21 @@ private fun CredentialGpuOpticalLayer(
     ) {
         val width = size.width.coerceAtLeast(1f)
         val height = size.height.coerceAtLeast(1f)
-        val matrix = android.graphics.Matrix().apply {
-            setScale(bitmap.width / width, bitmap.height / height)
-        }
+        matrix.setScale(width / bitmap.width, height / bitmap.height)
         bitmapShader.setLocalMatrix(matrix)
         shader.setInputShader("source", bitmapShader)
         shader.setFloatUniform("resolution", width, height)
-        shader.setFloatUniform("mapStep", width / bitmap.width.coerceAtLeast(1), height / bitmap.height.coerceAtLeast(1))
-        val lightX = (0.42f - roll / 52f + kotlin.math.sin(phase * 6.28318f) * 0.12f).coerceIn(-0.8f, 0.8f)
-        val lightY = (0.62f + pitch / 52f).coerceIn(-0.8f, 0.8f)
-        shader.setFloatUniform("lightDir", lightX, lightY)
+        // Relief geometry is expressed in grid cells, not source bitmap pixels.
+        shader.setFloatUniform("mapStep", CredentialReliefMap.sampleStep(width, columns),
+            CredentialReliefMap.sampleStep(height, rows))
+        shader.setFloatUniform("lightDir", worldLight[0], worldLight[1], worldLight[2])
         shader.setFloatUniform("tilt", pitch / 24f, roll / 24f)
         shader.setFloatUniform("time", phase)
         shader.setFloatUniform("strength", strength.coerceIn(0f, 2.5f))
     shader.setFloatUniform("bitDepth", bitDepth.toFloat().coerceIn(4f, 8f))
+        shader.setFloatUniform("borderWidth", borderWidth)
+        shader.setFloatUniform("borderHeight", borderHeight)
+        shader.setFloatUniform("borderRadius", borderRadius)
         shader.setFloatUniform("profile", when (profile) {
             "matte" -> 0f
             "glossy" -> 2f
@@ -3326,39 +3597,13 @@ private fun CredentialSpecularLayer(
 ) {
     var sweep by remember { mutableFloatStateOf(0f) }
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
-        .coerceIn(30f, 120f)
+        .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
     LaunchedEffect(displayRate) {
-        var lastUpdateNanos = 0L
-        var previousFrameNanos = 0L
-        var slowFrames = 0
-        var stableFrames = 0
-        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
-        val normalInterval = maxOf(targetFrameNanos, 16_000_000L)
-        var adaptiveInterval = normalInterval
+        val pacer = AdaptiveOpticalFramePacer(displayRate, 16_000_000L)
         while (true) {
-            withFrameNanos { frameTime ->
-                if (previousFrameNanos != 0L) {
-                    val frameCost = frameTime - previousFrameNanos
-                    if (frameCost > targetFrameNanos * 1.45f) {
-                        slowFrames++
-                        stableFrames = 0
-                    } else if (frameCost < targetFrameNanos * 1.18f) {
-                        stableFrames++
-                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
-                    }
-                    if (slowFrames >= 4) {
-                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
-                        slowFrames = 0
-                    }
-                    if (stableFrames >= 90) {
-                        adaptiveInterval = normalInterval
-                        stableFrames = 0
-                    }
-                }
-                previousFrameNanos = frameTime
-                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
-                    sweep = ((frameTime / 1_000_000_000f) % 6f) / 6f
-                    lastUpdateNanos = frameTime
+            withFrameNanos { frame ->
+                if (pacer.onFrame(frame)) {
+                    sweep = (frame % 6_000_000_000L).toFloat() / 6_000_000_000f
                 }
             }
         }
@@ -3405,40 +3650,79 @@ private fun CredentialSpecularLayer(
 
 @Composable
 private fun CredentialCastShadowLayer(
+    worldLight: FloatArray,
     pitch: Float,
     roll: Float,
     depth: Float,
     centerX: Float,
     centerY: Float,
     widthFraction: Float,
-    heightFraction: Float
+    heightFraction: Float,
+    receiverDepth: Float = 0f,
+    silhouette: android.graphics.Bitmap? = null
 ) {
+    val shadowPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
+        }
+    }
+    val shadowBounds = remember { android.graphics.RectF() }
+    val separation = (depth - receiverDepth).coerceIn(0f, 1f)
+    if (!separation.isFinite() || separation <= 0f ||
+        worldLight.size < 3 || worldLight.any { !it.isFinite() } || worldLight[2] <= 0.05f ||
+        !widthFraction.isFinite() || !heightFraction.isFinite() ||
+        widthFraction <= 0f || heightFraction <= 0f ||
+        !centerX.isFinite() || !centerY.isFinite()) return
     ComposeCanvas(
         Modifier.fillMaxSize().graphicsLayer {
             // Cień ma własną płaszczyznę: jego przesunięcie jest większe
             // niż przesunięcie powierzchni, która go rzuca.
-            translationX = roll * depth * 0.30f * density
-            translationY = -pitch * depth * 0.26f * density
+            translationX = roll * receiverDepth * 0.30f * density
+            translationY = -pitch * receiverDepth * 0.26f * density
         }
     ) {
-        val tiltX = roll / 24f
-        val tiltY = pitch / 24f
+        val lightHeight = worldLight[2].coerceAtLeast(0.15f)
+        val tiltX = (-worldLight[0] / lightHeight).coerceIn(-4f, 4f)
+        val tiltY = (-worldLight[1] / lightHeight).coerceIn(-4f, 4f)
         val shadowWidth = size.width * widthFraction
         val shadowHeight = size.height * heightFraction
-        val castX = size.width * (0.018f + tiltX * 0.018f) * depth
-        val castY = size.height * (0.022f + tiltY * 0.020f) * depth
+        val castX = size.width * tiltX * 0.025f * separation
+        val castY = size.height * tiltY * 0.025f * separation
         val center = androidx.compose.ui.geometry.Offset(
             size.width * centerX + castX,
             size.height * centerY + castY
         )
-        val blurRadius = maxOf(shadowWidth, shadowHeight) * 0.72f
+        if (silhouette != null) {
+            val canvas = drawContext.canvas.nativeCanvas
+            val paint = shadowPaint
+            paint.alpha = (90f * separation).toInt().coerceIn(0, 255)
+            val ratio = silhouette.width.toFloat() / silhouette.height.coerceAtLeast(1)
+            val w = minOf(shadowWidth, shadowHeight * ratio)
+            val h = minOf(shadowHeight, shadowWidth / ratio)
+            // A bounded multi-tap penumbra works on hardware and software canvases.
+            val spread = maxOf(0.5f, minOf(w, h) * separation * 0.045f)
+            val opacity = paint.alpha
+            paint.alpha = (opacity * 0.12f).toInt()
+            for (dy in -1..1) for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                val x = center.x + dx * spread
+                val y = center.y + dy * spread
+                shadowBounds.set(x-w/2f, y-h/2f, x+w/2f, y+h/2f)
+                canvas.drawBitmap(silhouette, null, shadowBounds, paint)
+            }
+            paint.alpha = (opacity * 0.65f).toInt()
+            shadowBounds.set(center.x-w/2f, center.y-h/2f, center.x+w/2f, center.y+h/2f)
+            canvas.drawBitmap(silhouette, null, shadowBounds, paint)
+            return@ComposeCanvas
+        }
+        val blurRadius = (maxOf(shadowWidth, shadowHeight) * (0.42f + 0.30f * separation)).coerceAtLeast(0.5f)
         // Szeroki, miękki półcień oraz węższy cień kontaktowy dają wrażenie
         // uniesienia warstwy nad podłożem bez twardych, sztucznych krawędzi.
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.19f * depth),
-                    Color.Black.copy(alpha = 0.075f * depth),
+                    Color.Black.copy(alpha = 0.19f * separation),
+                    Color.Black.copy(alpha = 0.075f * separation),
                     Color.Transparent
                 ),
                 center = center,
@@ -3453,7 +3737,7 @@ private fun CredentialCastShadowLayer(
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.12f * depth),
+                    Color.Black.copy(alpha = 0.12f * separation),
                     Color.Transparent
                 ),
                 center = androidx.compose.ui.geometry.Offset(center.x, center.y + shadowHeight * 0.08f),
@@ -3469,34 +3753,41 @@ private fun CredentialCastShadowLayer(
 }
 
 @Composable
-private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
+private fun rememberHologramFrame(assetId: String, enabled: Boolean): android.graphics.Bitmap? {
     val context = LocalContext.current
-    val movie = remember(context, assetId) {
+    val movie = remember(context, assetId, enabled) {
+        if (!enabled) return@remember null
         runCatching {
             val bytes = DocumentBrandStore.fileBytes(context, assetId) ?: return@runCatching null
             Movie.decodeStream(java.io.ByteArrayInputStream(bytes))
         }.getOrNull()
     }
-    if (movie == null) return
-    var frameNanos by remember(movie) { mutableLongStateOf(0L) }
-    LaunchedEffect(movie) {
-        while (true) withFrameNanos { frameNanos = it }
+    var frame by remember(movie, enabled) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(movie, enabled) {
+        if (movie == null || !enabled) return@LaunchedEffect
+        val durationMillis = movie.duration()
+        if (durationMillis <= 0) return@LaunchedEffect
+        val scale = minOf(1f, 256f / maxOf(movie.width(), movie.height(), 1))
+        val width = (movie.width() * scale).toInt().coerceAtLeast(1)
+        val height = (movie.height() * scale).toInt().coerceAtLeast(1)
+        val framePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        var lastBucket = -1L
+        while (true) {
+            withFrameNanos { nanos ->
+                val bucket = nanos / 66_666_667L
+                if (bucket != lastBucket) {
+                    lastBucket = bucket
+                    movie.setTime(((nanos / 1_000_000L) % durationMillis).toInt())
+                    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(bitmap)
+                    canvas.scale(scale, scale)
+                    movie.draw(canvas, 0f, 0f, framePaint)
+                    frame = bitmap
+                }
+            }
+        }
     }
-    ComposeCanvas(modifier) {
-        val duration = movie.duration().coerceAtLeast(1)
-        movie.setTime(((frameNanos / 1_000_000L) % duration).toInt())
-        val sourceWidth = movie.width().coerceAtLeast(1).toFloat()
-        val sourceHeight = movie.height().coerceAtLeast(1).toFloat()
-        val scale = minOf(size.width / sourceWidth, size.height / sourceHeight)
-        val left = (size.width - sourceWidth * scale) / 2f
-        val top = (size.height - sourceHeight * scale) / 2f
-        val canvas = drawContext.canvas.nativeCanvas
-        val saveCount = canvas.save()
-        canvas.translate(left, top)
-        canvas.scale(scale, scale)
-        movie.draw(canvas, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        canvas.restoreToCount(saveCount)
-    }
+    return frame
 }
 
 internal fun formatIsoDateInput(input: String): String {

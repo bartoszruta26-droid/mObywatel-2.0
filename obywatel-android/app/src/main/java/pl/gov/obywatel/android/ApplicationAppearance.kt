@@ -444,7 +444,7 @@ internal fun ApplicationAppearanceSettingsScreen(
 
 @Composable
 private fun AppearanceSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable () -> Unit) {
-    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(title == "Rozmiar kafelków dokumentów i usług" || title == "Motyw i kolory" || title == "Animacja kafelków dokumentów") }
+    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(title == "Rozmiar kafelków dokumentów i usług" || title == "Motyw i kolory") }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().clickable { expanded.value = !expanded.value }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

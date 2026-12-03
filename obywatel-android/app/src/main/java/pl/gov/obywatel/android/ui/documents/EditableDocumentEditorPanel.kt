@@ -3,10 +3,13 @@
 
 package pl.gov.obywatel.android.ui.documents
 
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,10 +26,17 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ActivityHistoryStore
 import pl.gov.obywatel.android.documentprocessing.EditableDocument
+import pl.gov.obywatel.android.documentprocessing.BlockOrigin
+import pl.gov.obywatel.android.documentprocessing.BlockReviewState
 import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
 import pl.gov.obywatel.android.documentprocessing.DocxExportMode
 import pl.gov.obywatel.android.documentprocessing.ImageDocumentBlock
@@ -61,6 +71,54 @@ internal fun EditableDocumentEditorPanel(
             "Popraw tekst i komórki tabel, ustaw kolejność elementów oraz zastąp grafikę. Zmiany dotyczą kopii roboczej; oryginalny PDF pozostaje bez zmian.",
             style = MaterialTheme.typography.bodySmall
         )
+        DocumentEditorSection("OCR") {
+            Text("Dokument źródłowy: ${current.pages.size} stron. Rozpoznawanie i import odbywają się na ekranie źródłowym.", style = MaterialTheme.typography.bodySmall)
+            val recognized = current.pages.flatMap { page ->
+                page.blocks.filter { it.provenance.origin == BlockOrigin.OCR }
+                    .sortedBy { it.readingOrder }.map { page.number to it }
+            }
+            Text("Bloki OCR: ${recognized.size}; sprawdzone: ${recognized.count { it.second.provenance.reviewState == BlockReviewState.APPROVED }}",
+                style = MaterialTheme.typography.bodySmall)
+            if (recognized.isEmpty()) {
+                Text("Brak bloków rozpoznanych przez OCR w tej kopii.", style = MaterialTheme.typography.bodySmall)
+            }
+            recognized.forEach { (pageNumber, block) ->
+                val state = block.provenance.reviewState
+                val reviewLabel = when (state) {
+                    BlockReviewState.UNREVIEWED -> "niesprawdzony"
+                    BlockReviewState.NEEDS_REVIEW -> "wymaga sprawdzenia"
+                    BlockReviewState.CORRECTED -> "po korekcie"
+                    BlockReviewState.APPROVED -> "sprawdzony"
+                }
+                val excerpt = when (block) {
+                    is TextDocumentBlock -> block.text
+                    is TableDocumentBlock -> block.rows.joinToString(" | ") { row -> row.joinToString(" · ") { it.text } }
+                    is ImageDocumentBlock -> block.asset.fileName
+                }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Strona $pageNumber", style = MaterialTheme.typography.labelLarge)
+                    Text("Status: $reviewLabel", style = MaterialTheme.typography.bodySmall)
+                    Text("Odczyt: ${excerpt.take(500)}", style = MaterialTheme.typography.bodySmall)
+                    block.provenance.originalText?.let { original ->
+                        Text("Przed korektą: ${original.take(500)}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    val confidence = block.provenance.confidence
+                    Text(if (confidence == null) "Pewność OCR: brak danych"
+                        else "Pewność OCR: ${(confidence * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(enabled = state != BlockReviewState.APPROVED, onClick = {
+                        current = EditableDocumentEditor.reviewOcrBlock(current, block.id, BlockReviewState.APPROVED)
+                        onDocumentChanged(current)
+                    }) { Text("Oznacz jako sprawdzony") }
+                    OutlinedButton(enabled = state != BlockReviewState.NEEDS_REVIEW, onClick = {
+                        current = EditableDocumentEditor.reviewOcrBlock(current, block.id, BlockReviewState.NEEDS_REVIEW)
+                        onDocumentChanged(current)
+                    }) { Text("Wymaga sprawdzenia") }
+                }
+            }
+
+        }
+        DocumentEditorSection("Wprowadzanie danych") {
         current.pages.forEach { page ->
             Text("Strona ${page.number}", style = MaterialTheme.typography.titleMedium)
             page.blocks.sortedBy { it.readingOrder }.forEachIndexed { index, block ->
@@ -80,11 +138,11 @@ internal fun EditableDocumentEditorPanel(
                         )
                         OutlinedButton(
                             enabled = index > 0,
-                            onClick = { moveBlock(current, page.number, index, index - 1, onDocumentChanged); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
+                            onClick = { current = moveBlock(current, page.number, index, index - 1); onDocumentChanged(current); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
                         ) { Text("↑") }
                         OutlinedButton(
                             enabled = index < page.blocks.size - 1,
-                            onClick = { moveBlock(current, page.number, index, index + 1, onDocumentChanged); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
+                            onClick = { current = moveBlock(current, page.number, index, index + 1); onDocumentChanged(current); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
                         ) { Text("↓") }
                     }
                     when (block) {
@@ -144,6 +202,20 @@ internal fun EditableDocumentEditorPanel(
                 }
             }
         }
+        }
+        DocumentEditorSection("Podgląd") {
+            current.pages.forEach { page ->
+                Text("Strona ${page.number}", style = MaterialTheme.typography.titleMedium)
+                page.blocks.sortedBy { it.readingOrder }.forEach { block ->
+                    when (block) {
+                        is TextDocumentBlock -> Text(block.text)
+                        is TableDocumentBlock -> block.rows.forEach { row -> Text(row.joinToString(" | ") { it.text }) }
+                        is ImageDocumentBlock -> Text("Obraz: ${block.asset.fileName}")
+                    }
+                }
+            }
+        }
+        DocumentEditorSection("Eksport") {
         Text("Eksport DOCX", style = MaterialTheme.typography.titleMedium)
         Button(
             onClick = { onExport(current, DocxExportMode.FAITHFUL_LAYOUT) },
@@ -153,6 +225,28 @@ internal fun EditableDocumentEditorPanel(
             onClick = { onExport(current, DocxExportMode.FREE_EDITING) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Eksportuj — swobodna edycja") }
+        }
+    }
+}
+
+@Composable
+internal fun DocumentEditorSection(title: String, content: @Composable () -> Unit) {
+    var expanded by rememberSaveable(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Zwiń sekcję" else "Rozwiń sekcję"
+                ) { expanded = !expanded }
+                .semantics { stateDescription = if (expanded) "Rozwinięta" else "Zwinięta" }
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(if (expanded) "−" else "+", modifier = Modifier.clearAndSetSemantics { })
+        }
+        if (expanded) content()
     }
 }
 
@@ -160,12 +254,11 @@ private fun moveBlock(
     document: EditableDocument,
     pageNumber: Int,
     from: Int,
-    to: Int,
-    onChanged: (EditableDocument) -> Unit
-) {
+    to: Int
+): EditableDocument {
     val page = document.pages.first { it.number == pageNumber }
     val ids = page.blocks.sortedBy { it.readingOrder }.map { it.id }.toMutableList()
     val moved = ids.removeAt(from)
     ids.add(to, moved)
-    onChanged(EditableDocumentEditor.reorder(document, pageNumber, ids))
+    return EditableDocumentEditor.reorder(document, pageNumber, ids)
 }

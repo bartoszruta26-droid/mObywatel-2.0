@@ -80,6 +80,44 @@ class DocumentTileStackStateTest {
         org.junit.Assert.assertTrue(DocumentTileStackState.childIds(result).isEmpty())
     }
 
+    @Test
+    fun dragTargetsCannotWrapAcrossRowEdges() {
+        assertNull(DocumentTileStackState.targetIndex(2, 0, 1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(3, 0, -1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(0, -1, 0, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(4, 1, 1, 3, 8))
+        assertNull(DocumentTileStackState.targetIndex(0, Int.MAX_VALUE, 0, 3, 9))
+        assertEquals(7, DocumentTileStackState.targetIndex(3, 1, 1, 3, 9))
+    }
+
+    @Test
+    fun stackExtractionRequiresRealMovementBeyondThreshold() {
+        assertTrue(!DocumentTileStackState.shouldExtractMember(0f, 0f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(12f, 12f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(24f, 0f, 25f))
+        assertTrue(DocumentTileStackState.shouldExtractMember(24f, 0f, 24f))
+        assertTrue(DocumentTileStackState.shouldExtractMember(-18f, -18f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(Float.NaN, 30f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(Float.POSITIVE_INFINITY, 30f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(30f, 0f, 0f))
+    }
+
+    @Test
+    fun longPressExtractionKeepsRemainingCardsTogetherAndRestoresDraggedTile() {
+        val original = mapOf(
+            "identity" to listOf("identity", "passport", "medical", "training"),
+            "other" to listOf("other", "family")
+        )
+        val extracted = DocumentTileStackState.removeMember(original, "identity", "medical")
+        assertEquals(listOf("identity", "passport", "training"), extracted["identity"])
+        assertEquals(listOf("other", "family"), extracted["other"])
+        assertTrue("medical" !in DocumentTileStackState.childIds(extracted))
+        assertEquals(extracted, DocumentTileStackState.decode(
+            DocumentTileStackState.encode(extracted),
+            setOf("identity", "passport", "medical", "training", "other", "family")
+        ))
+    }
+
     @org.junit.Test
     fun extractingUnknownMemberLeavesStackUnchanged() {
         val stacks = mapOf("a" to listOf("a", "b", "c"))
@@ -96,5 +134,84 @@ class DocumentTileStackStateTest {
     @Test
     fun separatingSectionStackDoesNotEraseOtherSections() {
         assertEquals("x,y", DocumentTileStackState.mergeSection("a,b|x,y", setOf("a", "b"), emptyMap()))
+    }
+
+    @Test
+    fun mergingTwoExistingStacksPreservesBothOrdersAndUnrelatedStack() {
+        val original = linkedMapOf(
+            "a" to listOf("a", "b", "c"),
+            "d" to listOf("d", "e"),
+            "x" to listOf("x", "y")
+        )
+        val merged = DocumentTileStackState.merge(original, "a", "d")
+        assertEquals(listOf("d", "e", "a", "b", "c"), merged["d"])
+        assertEquals(listOf("x", "y"), merged["x"])
+        assertEquals(setOf("e", "a", "b", "c", "y"), DocumentTileStackState.childIds(merged))
+        assertEquals(merged, DocumentTileStackState.decode(
+            DocumentTileStackState.encode(merged), setOf("a", "b", "c", "d", "e", "x", "y")
+        ))
+    }
+
+    @Test
+    fun malformedPersistedStacksDoNotHideAValidRepresentativeTwice() {
+        val decoded = DocumentTileStackState.decode(
+            "||a,b,b,missing|b,c|missing,d|d,e|f|", setOf("a", "b", "c", "d", "e", "f")
+        )
+        assertEquals(mapOf("a" to listOf("a", "b"), "d" to listOf("d", "e")), decoded)
+        assertEquals(setOf("b", "e"), DocumentTileStackState.childIds(decoded))
+    }
+
+    @Test
+    fun singleColumnLayoutCannotWrapHorizontalDrag() {
+        assertNull(DocumentTileStackState.targetIndex(1, 0, 1, 1, 4))
+        assertNull(DocumentTileStackState.targetIndex(1, 0, -1, 1, 4))
+        assertEquals(2, DocumentTileStackState.targetIndex(1, 1, 0, 1, 4))
+        assertNull(DocumentTileStackState.targetIndex(3, 1, 0, 1, 4))
+    }
+
+    @Test
+    fun invalidPreviewDropLeavesCurrentOrderUnchanged() {
+        val documents = listOf("a", "b", "c")
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", -1))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", 3))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", 1))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "missing", 0))
+    }
+
+    @Test
+    fun savingSectionPreservesRemainingStackMembersOutsideIt() {
+        assertEquals("c,d|x,y", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), emptyMap()
+        ))
+        assertEquals("c,d|x,y|a,b", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), mapOf("a" to listOf("a", "b"))
+        ))
+        assertEquals("x,y", DocumentTileStackState.mergeSection(
+            "a,b,c|x,y", setOf("a", "b"), emptyMap()
+        ))
+    }
+
+    @Test
+    fun variableHeightGridTargetsActualRowRatherThanDraggedTileHeight() {
+        val heights = listOf(100f, 232f, 100f, 100f, 144f)
+        // Row 1 begins at 240, not 108. A centre at y=290 hits card 2.
+        assertEquals(2, DocumentTileStackState.hitVariableGrid(0, 0f, 240f, 2, 100f, heights, 8f)?.index)
+        // The tall stack in the first row is reachable near its lower edge.
+        assertEquals(1, DocumentTileStackState.hitVariableGrid(0, 108f, 160f, 2, 100f, heights, 8f)?.index)
+        // Space below the short card, a gutter and an empty final slot are not targets.
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, 110f, 2, 100f, heights, 8f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 54f, 0f, 2, 100f, heights, 8f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 108f, 340f, 2, 100f, heights, 8f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, Float.NaN, 2, 100f, heights, 8f))
+    }
+
+    @Test
+    fun variableGridHitReportsTargetCentreAndSupportsStackMemberOrigin() {
+        val heights = listOf(188f, 100f, 100f, 100f)
+        val hit = DocumentTileStackState.hitVariableGrid(0, 108f, 6f, 2, 100f, heights, 8f,
+            sourceCenterX = 50f, sourceCenterY = 44f)!!
+        assertEquals(1, hit.index)
+        assertEquals(0f, hit.centerFractionX, 0.000001f)
+        assertEquals(0f, hit.centerFractionY, 0.000001f)
     }
 }
