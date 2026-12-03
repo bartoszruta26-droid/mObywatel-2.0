@@ -32,8 +32,9 @@ internal object DocumentTileStackState {
 
     /** Preserve stacks belonging to other dashboard sections when saving this section. */
     fun mergeSection(encoded: String, sectionIds: Set<String>, current: Map<String, List<String>>): String {
-        val retained = encoded.split('|').filter { entry ->
-            entry.isNotBlank() && entry.split(',').none { it in sectionIds }
+        val retained = encoded.split('|').mapNotNull { entry ->
+            val remaining = entry.split(',').filter { it.isNotBlank() && it !in sectionIds }.distinct()
+            remaining.takeIf { it.size >= 2 }?.joinToString(",")
         }
         return (retained + encode(current).split('|').filter { it.isNotBlank() }).joinToString("|")
     }

@@ -177,4 +177,17 @@ class DocumentTileStackStateTest {
         assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", 1))
         assertEquals(documents, DocumentTileStackState.previewMove(documents, "missing", 0))
     }
+
+    @Test
+    fun savingSectionPreservesRemainingStackMembersOutsideIt() {
+        assertEquals("c,d|x,y", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), emptyMap()
+        ))
+        assertEquals("c,d|x,y|a,b", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), mapOf("a" to listOf("a", "b"))
+        ))
+        assertEquals("x,y", DocumentTileStackState.mergeSection(
+            "a,b,c|x,y", setOf("a", "b"), emptyMap()
+        ))
+    }
 }
