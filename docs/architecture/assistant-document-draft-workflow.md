@@ -102,10 +102,17 @@ Identyfikator dokumentu wskazany przez model jest kontrolowany względem zakresu
 Dodano `DocumentDraftAssistantWorkflow`, który:
 - buduje żądanie LLM z szablonu i wyłącznie jawnie wybranych fragmentów dokumentów;
 - przekazuje fragmenty jako `UntrustedDocumentExcerpt`, a nie instrukcje systemowe;
-- domyślnie wymaga dostawcy lokalnego; dostawca zdalny jest blokowany w trybie `LOCAL_ONLY`;
+- wymaga dostawcy lokalnego; tryb `REMOTE_USER_APPROVED` pozostaje zablokowany do czasu wdrożenia osobnej bramki zgody użytkownika;
+- przekazuje do modelu JSON z identyfikatorem szablonu, etykietami, wymaganymi polami i limitami długości;
+- ogranicza fragment do 2 KiB UTF-8, sumę fragmentów do 4 KiB UTF-8 i schemat szablonu do 4 KiB UTF-8;
+- sprawdza, czy zakres źródłowy UTF-16 ma dokładnie długość przekazanego fragmentu;
 - wymaga zwykłego zakończenia generacji, odrzuca propozycje narzędzi i niepełne wyjście;
 - ogranicza liczbę fragmentów, wielkość odpowiedzi i liczbę tokenów;
 - przekazuje pełny JSON do parsera schematu, dopiero potem tworzy projekt dokumentu;
 - anuluje generację przy przekroczeniu limitu i propaguje anulowanie żądania.
 
 Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu trafia wyłącznie zwalidowany projekt ze statusem `DRAFT`, wymagający ręcznej weryfikacji.
+
+Parser odrzuca zbyt długi tekst przed alokacją bufora UTF-8 i sprawdza limit bajtów również dla znaków wielobajtowych. Przy błędnym JSON zwraca ogólną przyczynę użytkową. Wyjątek parsera JSON może zawierać treść proponowanych pól, dlatego pozostaje wewnątrz granicy parsowania.
+
+Przy nakładaniu zatwierdzonego projektu wskazany identyfikator musi odpowiadać jednemu blokowi tekstowemu w całym dokumencie. Sprawdzenie wszystkich odwołań poprzedza utworzenie kopii. Test obejmuje dwie fikcyjne strony o powtarzającym się identyfikatorze bloku.

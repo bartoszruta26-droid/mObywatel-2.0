@@ -26,7 +26,7 @@ object DocumentDraftProposalParser {
         template: DocumentDraftTemplate,
         selectedSourceDocumentIds: Set<String>
     ): DocumentDraft {
-        if (json.toByteArray(Charsets.UTF_8).size > MAX_PROPOSAL_BYTES) {
+        if (json.length > MAX_PROPOSAL_BYTES || json.toByteArray(Charsets.UTF_8).size > MAX_PROPOSAL_BYTES) {
             throw DocumentDraftProposalException("Odpowiedź asystenta przekracza limit rozmiaru.")
         }
         if (selectedSourceDocumentIds.size > DocumentDraft.MAX_SOURCE_DOCUMENTS ||
@@ -91,10 +91,11 @@ object DocumentDraftProposalParser {
             )
         } catch (failure: DocumentDraftProposalException) {
             throw failure
-        } catch (failure: JSONException) {
-            throw DocumentDraftProposalException("Nieprawidłowy format odpowiedzi asystenta.", failure)
-        } catch (failure: IllegalArgumentException) {
-            throw DocumentDraftProposalException("Nieprawidłowa propozycja pól dokumentu.", failure)
+        } catch (_: JSONException) {
+            // JSON parser diagnostics may include the input and proposed field values.
+            throw DocumentDraftProposalException("Nieprawidłowy format odpowiedzi asystenta.")
+        } catch (_: IllegalArgumentException) {
+            throw DocumentDraftProposalException("Nieprawidłowa propozycja pól dokumentu.")
         }
     }
 

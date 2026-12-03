@@ -81,6 +81,20 @@ class AssistantDocumentDraftApplierTest {
     }
 
     @Test
+    fun rejectsADestinationIdRepeatedOnAnotherPageBeforeApplyingAnyField() {
+        val original = sourceDocument()
+        val page = original.pages.single()
+        val document = original.copy(pages = listOf(page, page.copy(number = 2)))
+        assertThrows(IllegalArgumentException::class.java) {
+            AssistantDocumentDraftApplier.apply(approvedDraft(), document,
+                mapOf("patient-name" to "patient-name-block"))
+        }
+        for (sourcePage in document.pages) {
+            assertEquals("Puste pole", (sourcePage.blocks.first() as TextDocumentBlock).text)
+        }
+    }
+
+    @Test
     fun refusesUnreviewedDraft() {
         val unreviewed = DocumentDraft(
             draftId = "draft-2",

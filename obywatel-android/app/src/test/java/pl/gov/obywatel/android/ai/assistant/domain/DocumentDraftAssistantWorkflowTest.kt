@@ -87,6 +87,9 @@ class DocumentDraftAssistantWorkflowTest {
         assertEquals(DocumentDraftStatus.DRAFT, draft.status)
         val userMessage = provider.lastRequest!!.messages.last()
         assertTrue(userMessage.content.any { it is LlmContentPart.UntrustedDocumentExcerpt })
+        val templatePrompt = (userMessage.content.first() as LlmContentPart.PlainText).text
+        assertTrue(templatePrompt.contains("\"fieldId\":\"patient-name\""))
+        assertTrue(templatePrompt.contains("\"fieldId\":\"diagnosis\""))
         assertEquals(LlmExecutionMode.LOCAL_ONLY, provider.lastRequest!!.executionMode)
     }
 
@@ -103,6 +106,106 @@ class DocumentDraftAssistantWorkflowTest {
 
         assertEquals(
             DocumentDraftGenerationFailure.LOCAL_RUNTIME_REQUIRED,
+            (result as DocumentDraftGenerationResult.Failure).reason
+        )
+        assertEquals(null, provider.lastRequest)
+    }
+
+    @Test
+    fun blocksRemoteExecutionModeUntilAConsentGatewayExists() = runBlocking {
+        val provider = FakeProvider(
+            events("""{"templateId":"medical-certificate","fields":[]}"""),
+            location = LlmExecutionLocation.REMOTE
+        )
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("remote-model"), template,
+            setOf("source-1"), listOf(excerpt),
+            executionMode = LlmExecutionMode.REMOTE_USER_APPROVED
+        )
+
+        assertEquals(
+            DocumentDraftGenerationFailure.REMOTE_CONSENT_REQUIRED,
+            (result as DocumentDraftGenerationResult.Failure).reason
+        )
+        assertEquals(null, provider.lastRequest)
+    }
+
+    @Test
+    fun rejectsOversizedUtf8ExcerptBeforeCallingProvider() = runBlocking {
+        val largeText = "ą".repeat(DocumentDraftAssistantWorkflow.MAX_SOURCE_EXCERPT_UTF8_BYTES / 2 + 1)
+        val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("qwen-local"), template,
+            setOf("source-1"),
+            listOf(excerpt.copy(text = largeText, sourceEndUtf16 = largeText.length))
+        )
+
+        assertEquals(
+            DocumentDraftGenerationFailure.SOURCE_EXCERPT_TOO_LARGE,
+            (result as DocumentDraftGenerationResult.Failure).reason
+        )
+        assertEquals(null, provider.lastRequest)
+    }
+
+    @Test
+    fun rejectsAggregateExcerptBytesBeforeCallingProvider() = runBlocking {
+        val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
+        val excerpts = listOf("source-1", "source-2", "source-3").map { sourceId ->
+            LlmContentPart.UntrustedDocumentExcerpt(
+                sourceId = sourceId,
+                sourceLabel = sourceId,
+                text = "x".repeat(1_500),
+                sourceStartUtf16 = 0,
+                sourceEndUtf16 = 1_500
+            )
+        }
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("qwen-local"), template,
+            setOf("source-1", "source-2", "source-3"), excerpts
+        )
+
+        assertEquals(
+            DocumentDraftGenerationFailure.SOURCE_EXCERPT_TOO_LARGE,
+            (result as DocumentDraftGenerationResult.Failure).reason
+        )
+        assertEquals(null, provider.lastRequest)
+    }
+
+    @Test
+    fun rejectsExcerptOffsetsThatDoNotMatchUtf16TextLength() = runBlocking {
+        val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
+        val invalidExcerpt = excerpt.copy(sourceEndUtf16 = excerpt.sourceEndUtf16 + 1)
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("qwen-local"), template,
+            setOf("source-1"), listOf(invalidExcerpt)
+        )
+
+        assertEquals(
+            DocumentDraftGenerationFailure.INVALID_SOURCE_SCOPE,
+            (result as DocumentDraftGenerationResult.Failure).reason
+        )
+        assertEquals(null, provider.lastRequest)
+    }
+
+    @Test
+    fun rejectsOversizedTemplateSchemaBeforeCallingProvider() = runBlocking {
+        val largeTemplate = DocumentDraftTemplate(
+            templateId = "large-template",
+            fields = (0 until 40).map { index ->
+                DocumentDraftTemplateField(
+                    fieldId = "field-$index",
+                    label = "L".repeat(DocumentDraftField.MAX_LABEL_LENGTH)
+                )
+            }
+        )
+        val provider = FakeProvider(events("""{"templateId":"large-template","fields":[]}"""))
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("qwen-local"), largeTemplate,
+            setOf("source-1"), listOf(excerpt)
+        )
+
+        assertEquals(
+            DocumentDraftGenerationFailure.TEMPLATE_SCHEMA_TOO_LARGE,
             (result as DocumentDraftGenerationResult.Failure).reason
         )
         assertEquals(null, provider.lastRequest)
