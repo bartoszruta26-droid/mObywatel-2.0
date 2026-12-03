@@ -45,3 +45,8 @@ Implementacja pozostaje w module Android/Kotlin używającym Java 17 i `minSdk 2
 Testy obejmują odrzucenie nadmiernie długiego Base64 przed dekodowaniem, powiązanie dowodu z manifestem i dokładnym checkpointem, unieważnienie dowodu po rotacji pakietu, odmowę instalacji przy unieważnieniu klucza podczas pobierania oraz odmowę aktywacji już zainstalowanego artefaktu po unieważnieniu klucza.
 
 Wersja schematu, rewizja, rozmiar artefaktu i podany limit RAM wymagają liczb całkowitych mieszczących się w typie Long. Parser weryfikuje wersję przed zwężeniem typu. Podane ograniczenia ABI, języki i możliwości wymagają tablic tekstów. Pomyłka typu w `requiredAbis` odrzuca manifest, aby uszkodzone ograniczenie sprzętowe nie zostało potraktowane jako pusta lista. Brak opcjonalnej tablicy zachowuje dotychczasowe znaczenie.
+
+
+## Niezmienność tożsamości kluczy
+
+W kolejnych pakietach root-signed każdy wcześniej znany `keyId` musi pozostać obecny z tym samym materiałem klucza publicznego. Status `REVOKED` jest terminalny; wpis pozostaje jako podpisany tombstone. Rotacja używa nowego identyfikatora. Reguła jest sprawdzana przy przejściu z poprzedniego zapisanego pakietu do kandydata, a testy obejmują reaktywację, usunięcie tombstone'u i ponowne przypisanie identyfikatora.
