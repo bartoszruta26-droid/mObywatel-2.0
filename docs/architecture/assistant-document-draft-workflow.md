@@ -113,4 +113,37 @@ Dodano `DocumentDraftAssistantWorkflow`, który:
 
 Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu trafia wyłącznie zwalidowany projekt ze statusem `DRAFT`, wymagający ręcznej weryfikacji.
 
+Identyfikator docelowego bloku musi wskazywać dokładnie jeden blok tekstowy w całym dokumencie. Jeśli dwie strony importowanego formularza używają tego samego identyfikatora docelowego, zastosowanie projektu kończy się przed utworzeniem zmienionej kopii.
+
+Metoda `approve` utrwala osobną kolekcję zatwierdzonych pól oraz identyfikatorów źródeł. Zmiany list i zbiorów należących do edytora po zatwierdzeniu nie zmieniają danych podglądu.
+
+Domyślny tekst diagnostyczny obiektów `DocumentDraft` i `DocumentDraftField`
+zawiera wyłącznie stan przeglądu lub zatwierdzenia oraz, dla projektu, liczbę
+pól. Wartości, etykiety, identyfikatory źródeł i formularza pozostają poza tym
+tekstem. Reguła dotyczy `toString()`; kod odczytujący pola nadal odpowiada za
+ochronę ich treści.
+
+Generowanie szkicu wiąże schemat pól i zbiór wybranych źródeł z konkretnym
+żądaniem. Walidacja odpowiedzi używa tej samej wersji schematu, którą opisano
+modelowi. Późniejsze zmiany kolekcji w edytorze dotyczą kolejnego żądania.
+
+Jeżeli edytor przed rozpoczęciem generowania usunął wszystkie pola lub
+powielił ich identyfikatory, użytkownik otrzymuje wynik domenowy
+`INVALID_TEMPLATE_SCHEMA`. Przekroczenie limitu pól zwraca
+`TEMPLATE_SCHEMA_TOO_LARGE`. W obu przypadkach żądanie kończy się
+przed wywołaniem dostawcy.
+
+Limit bajtów UTF-8 odpowiedzi obejmuje też znaki spoza BMP, których połówki
+UTF-16 przychodzą w osobnych porcjach. Przekroczenie budżetu przerywa
+generowanie przed analizą JSON. Duża porcja ASCII jest odrzucana już na
+podstawie długości, bez tworzenia dodatkowej tablicy bajtów tej porcji.
+
+Gdy lokalny silnik proponuje wywołanie narzędzia podczas wypełniania
+formularza albo miesza identyfikatory żądań, adapter przerywa własną generację
+przed analizą propozycji pól. Testy kontrolują również liczbę wywołań anulowania.
+
+Parser sprawdza zakres oceny pewności od 0 do 1 przed konwersją z Double do
+Float. Odrzuca np. 1.00000001 oraz −1e−50, nawet jeśli po konwersji mieszczą
+się na granicy dozwolonego zakresu.
+
 Parser odrzuca zbyt długi tekst przed alokacją bufora UTF-8 i sprawdza limit bajtów również dla znaków wielobajtowych. Przy błędnym JSON zwraca ogólną przyczynę użytkową. Wyjątek parsera JSON może zawierać treść proponowanych pól, dlatego pozostaje wewnątrz granicy parsowania.

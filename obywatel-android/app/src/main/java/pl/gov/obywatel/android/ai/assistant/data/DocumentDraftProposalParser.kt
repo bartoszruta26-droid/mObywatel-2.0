@@ -62,11 +62,11 @@ object DocumentDraftProposalParser {
                 if (sourceId != null && sourceId !in selectedSourceDocumentIds) {
                     throw DocumentDraftProposalException("Pole '$fieldId' wskazuje dokument spoza wybranego zakresu.")
                 }
-                val confidence = item.optionalNumber("confidence")?.toFloat()
-                if (confidence != null && (!confidence.isFinite() || confidence !in 0f..1f)) {
+                val confidence = item.optionalNumber("confidence")
+                if (confidence != null && (!confidence.isFinite() || confidence !in 0.0..1.0)) {
                     throw DocumentDraftProposalException("Nieprawidłowa wartość pewności dla pola '$fieldId'.")
                 }
-                if (proposed.put(fieldId, ProposedValue(value, sourceId, confidence)) != null) {
+                if (proposed.put(fieldId, ProposedValue(value, sourceId, confidence?.toFloat())) != null) {
                     throw DocumentDraftProposalException("Odpowiedź zawiera powtórzone pole '$fieldId'.")
                 }
             }

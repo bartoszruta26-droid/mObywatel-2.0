@@ -20,6 +20,7 @@ enum class DocumentDraftGenerationFailure {
     TOO_MANY_SOURCE_EXCERPTS,
     SOURCE_EXCERPT_TOO_LARGE,
     TEMPLATE_SCHEMA_TOO_LARGE,
+    INVALID_TEMPLATE_SCHEMA,
     PROVIDER_PROTOCOL_ERROR,
     PROVIDER_FAILURE,
     OUTPUT_TRUNCATED,
@@ -103,7 +104,16 @@ class DocumentDraftAssistantWorkflow(
             }
         }
 
-        val templatePrompt = buildTemplatePrompt(template)
+        val selectedSources = selectedSourceDocumentIds.toSet()
+        if (template.fields.size > DocumentDraft.MAX_FIELDS) {
+            return DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.TEMPLATE_SCHEMA_TOO_LARGE)
+        }
+        val selectedTemplate = try {
+            template.copy(fields = template.fields.toList())
+        } catch (_: IllegalArgumentException) {
+            return DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.INVALID_TEMPLATE_SCHEMA)
+        }
+        val templatePrompt = buildTemplatePrompt(selectedTemplate)
         if (templatePrompt.toByteArray(Charsets.UTF_8).size > MAX_TEMPLATE_PROMPT_UTF8_BYTES) {
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.TEMPLATE_SCHEMA_TOO_LARGE
@@ -145,10 +155,16 @@ class DocumentDraftAssistantWorkflow(
                 when (event) {
                     is LlmEvent.Started -> Unit
                     is LlmEvent.TextDelta -> {
-                        outputBytes += event.text.toByteArray(Charsets.UTF_8).size
-                        if (outputBytes > DocumentDraftProposalParser.MAX_PROPOSAL_BYTES) {
-                            throw DocumentDraftOutputTooLargeException()
-                        }
+                        val remaining = DocumentDraftProposalParser.MAX_PROPOSAL_BYTES - outputBytes
+                        if (event.text.length > remaining) throw DocumentDraftOutputTooLargeException()
+                        val chunkBytes = event.text.toByteArray(Charsets.UTF_8).size
+                        // Separately encoded surrogate halves use one replacement byte each.
+                        // Joining them produces one four-byte Unicode scalar instead.
+                        val joinsPair = output.lastOrNull()?.isHighSurrogate() == true &&
+                            event.text.first().isLowSurrogate()
+                        val addedBytes = chunkBytes + if (joinsPair) 2 else 0
+                        if (addedBytes > remaining) throw DocumentDraftOutputTooLargeException()
+                        outputBytes += addedBytes
                         output.append(event.text)
                     }
                     is LlmEvent.Completed -> terminal = event
@@ -182,23 +198,23 @@ class DocumentDraftAssistantWorkflow(
             val draft = proposalParser(
                 output.toString(),
                 requestId,
-                template,
-                selectedSourceDocumentIds
+                selectedTemplate,
+                selectedSources
             )
             return DocumentDraftGenerationResult.Success(draft)
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) {
-                runCatching { provider.cancel(requestId) }
-            }
+            cancelGeneration(requestId)
             throw cancelled
         } catch (_: DocumentDraftOutputTooLargeException) {
-            runCatching { provider.cancel(requestId) }
+            cancelGeneration(requestId)
             return DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.OUTPUT_TOO_LARGE)
         } catch (_: DocumentDraftUnexpectedToolException) {
+            cancelGeneration(requestId)
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.UNEXPECTED_TOOL_PROPOSAL
             )
         } catch (_: DocumentDraftWorkflowProtocolException) {
+            cancelGeneration(requestId)
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.PROVIDER_PROTOCOL_ERROR
             )
@@ -214,6 +230,12 @@ class DocumentDraftAssistantWorkflow(
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.PROVIDER_FAILURE
             )
+        }
+    }
+
+    private suspend fun cancelGeneration(requestId: String) {
+        withContext(NonCancellable) {
+            runCatching { provider.cancel(requestId) }
         }
     }
 

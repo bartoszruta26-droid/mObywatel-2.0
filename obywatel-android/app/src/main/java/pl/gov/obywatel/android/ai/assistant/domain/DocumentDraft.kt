@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.domain
 
+import java.util.Collections
+
 /**
  * Reviewable document-field proposal produced by an assistant workflow.
  *
@@ -35,6 +37,8 @@ data class DocumentDraftField(
     val confidence: Float? = null,
     val review: DocumentDraftFieldReview = DocumentDraftFieldReview.NEEDS_REVIEW
 ) {
+    override fun toString(): String = "DocumentDraftField(review=$review)"
+
     init {
         require(IDENTIFIER_PATTERN.matches(fieldId))
         require(label.isNotBlank() && label.length <= MAX_LABEL_LENGTH)
@@ -68,6 +72,8 @@ data class DocumentDraft(
     val status: DocumentDraftStatus = DocumentDraftStatus.DRAFT,
     val approvedAtEpochMillis: Long? = null
 ) {
+    override fun toString(): String = "DocumentDraft(status=$status, fieldCount=${fields.size})"
+
     init {
         require(IDENTIFIER_PATTERN.matches(draftId))
         require(IDENTIFIER_PATTERN.matches(templateId))
@@ -130,13 +136,20 @@ data class DocumentDraft(
     fun approve(nowEpochMillis: Long): DocumentDraft {
         check(status == DocumentDraftStatus.DRAFT) { "Projekt został już zatwierdzony." }
         require(nowEpochMillis >= 0L)
-        require(fields.all { it.review == DocumentDraftFieldReview.USER_CONFIRMED }) {
+        val confirmedFields = Collections.unmodifiableList(ArrayList(fields))
+        val confirmedSources = Collections.unmodifiableSet(LinkedHashSet(selectedSourceDocumentIds))
+        require(confirmedFields.all { it.review == DocumentDraftFieldReview.USER_CONFIRMED }) {
             "Każde pole wymaga osobnego przeglądu użytkownika."
         }
-        require(fields.filter { it.required }.all { it.value.isNotBlank() }) {
+        require(confirmedFields.filter { it.required }.all { it.value.isNotBlank() }) {
             "Nie wszystkie wymagane pola zostały uzupełnione."
         }
-        return copy(status = DocumentDraftStatus.APPROVED, approvedAtEpochMillis = nowEpochMillis)
+        return copy(
+            fields = confirmedFields,
+            selectedSourceDocumentIds = confirmedSources,
+            status = DocumentDraftStatus.APPROVED,
+            approvedAtEpochMillis = nowEpochMillis
+        )
     }
 
     companion object {

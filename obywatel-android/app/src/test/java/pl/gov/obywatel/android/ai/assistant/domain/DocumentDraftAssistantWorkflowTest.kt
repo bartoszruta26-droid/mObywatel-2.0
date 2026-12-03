@@ -94,6 +94,40 @@ class DocumentDraftAssistantWorkflowTest {
     }
 
     @Test
+    fun validatesTheResponseAgainstTheSchemaAndSourcesSelectedAtRequestTime() = runBlocking {
+        val fields = template.fields.toMutableList()
+        val sources = mutableSetOf("source-1")
+        val provider = FakeProvider(events(
+            """{"templateId":"medical-certificate","fields":[{"fieldId":"patient-name","value":"Test","sourceDocumentId":"source-1"}]}"""
+        ))
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("local-test"), template.copy(fields = fields), sources, listOf(excerpt)
+        ) { progress ->
+            if (progress == DocumentDraftGenerationProgress.GENERATING) {
+                fields.clear()
+                sources.clear()
+                sources.add("other-source")
+            }
+        }
+        val draft = (result as DocumentDraftGenerationResult.Success).draft
+        assertEquals(template.fields.map { it.fieldId }, draft.fields.map { it.fieldId })
+        assertEquals(setOf("source-1"), draft.selectedSourceDocumentIds)
+    }
+
+    @Test
+    fun rejectsTemplateInvalidatedByEditorBeforeGeneration() = runBlocking {
+        val fields = template.fields.toMutableList()
+        val editable = template.copy(fields = fields)
+        fields[1] = fields.first()
+        val provider = FakeProvider(emptyList())
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("local-test"), editable, emptySet(), emptyList()
+        )
+        assertEquals(DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.INVALID_TEMPLATE_SCHEMA), result)
+        assertEquals(null, provider.lastRequest)
+    }
+
+    @Test
     fun blocksRemoteProviderWhenLocalOnlyWasRequested() = runBlocking {
         val provider = FakeProvider(
             events("""{"templateId":"medical-certificate","fields":[]}"""),
@@ -247,6 +281,7 @@ class DocumentDraftAssistantWorkflowTest {
             DocumentDraftGenerationFailure.UNEXPECTED_TOOL_PROPOSAL,
             (result as DocumentDraftGenerationResult.Failure).reason
         )
+        assertEquals(1, provider.cancelCount)
     }
 
     @Test
@@ -288,6 +323,22 @@ class DocumentDraftAssistantWorkflowTest {
     }
 
     @Test
+    fun enforcesUtf8LimitWhenProviderSplitsASupplementaryCharacter() = runBlocking {
+        val symbol = "🧪"
+        val provider = FakeProvider(listOf(
+            LlmEvent.TextDelta("draft-request", "x".repeat(DocumentDraftProposalParser.MAX_PROPOSAL_BYTES - 3)),
+            LlmEvent.TextDelta("draft-request", symbol.substring(0, 1)),
+            LlmEvent.TextDelta("draft-request", symbol.substring(1)),
+            LlmEvent.Completed("draft-request", LlmFinishReason.STOP)
+        ))
+        val result = workflow(provider).generate(
+            "draft-request", LlmModelId("local-test"), template, emptySet(), emptyList()
+        )
+        assertEquals(DocumentDraftGenerationResult.Failure(DocumentDraftGenerationFailure.OUTPUT_TOO_LARGE), result)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
     fun rejectsMismatchedRequestId() = runBlocking {
         val provider = FakeProvider(
             listOf(
@@ -304,5 +355,6 @@ class DocumentDraftAssistantWorkflowTest {
             DocumentDraftGenerationFailure.PROVIDER_PROTOCOL_ERROR,
             (result as DocumentDraftGenerationResult.Failure).reason
         )
+        assertEquals(1, provider.cancelCount)
     }
 }
