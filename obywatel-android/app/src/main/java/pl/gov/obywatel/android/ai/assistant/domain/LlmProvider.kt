@@ -47,7 +47,22 @@ sealed interface LlmContentPart {
         }
     }
 
-    /** Tool output is data returned by an allowlisted tool, never a system instruction. */
+    data class ToolCallRequest(
+        val callId: String,
+        val toolId: String,
+        val argumentsJson: String
+    ) : LlmContentPart {
+        init {
+            require(IDENTIFIER_PATTERN.matches(callId))
+            require(IDENTIFIER_PATTERN.matches(toolId))
+            require(argumentsJson.isNotBlank() && argumentsJson.length <= 16_384)
+        }
+
+        private companion object {
+            val IDENTIFIER_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+        }
+    }
+
     data class UntrustedToolOutput(
         val toolId: String,
         val callId: String,
@@ -58,11 +73,10 @@ sealed interface LlmContentPart {
         init {
             require(IDENTIFIER_PATTERN.matches(toolId))
             require(IDENTIFIER_PATTERN.matches(callId))
-            require(text.isNotEmpty() && text.length <= MAX_TEXT_LENGTH)
+            require(text.isNotEmpty() && text.length <= 65_536)
         }
 
         private companion object {
-            const val MAX_TEXT_LENGTH = 65_536
             val IDENTIFIER_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
         }
     }
@@ -80,6 +94,11 @@ data class LlmMessage(
         if (role != LlmMessageRole.USER) {
             require(content.none { it is LlmContentPart.UntrustedDocumentExcerpt }) {
                 "Fragment dokumentu może występować wyłącznie jako niezaufana treść wiadomości użytkownika."
+            }
+        }
+        if (role != LlmMessageRole.ASSISTANT) {
+            require(content.none { it is LlmContentPart.ToolCallRequest }) {
+                "Propozycja wywołania narzędzia może występować wyłącznie w wiadomości asystenta."
             }
         }
         if (role != LlmMessageRole.TOOL) {

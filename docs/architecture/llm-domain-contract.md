@@ -31,7 +31,6 @@ Wprowadzić niezależny od biblioteki inferencyjnej kontrakt strumieniowego gene
 - `PlainText` oraz `UntrustedDocumentExcerpt` są odrębnymi typami.
 - Fragment dokumentu zawiera identyfikator źródła, etykietę i zakres UTF-16.
 - Niezaufany fragment dokumentu może być przekazany wyłącznie jako treść wiadomości użytkownika, nigdy jako instrukcja systemowa lub wcześniejsza odpowiedź asystenta.
-- Wynik narzędzia ma odrębny typ `UntrustedToolOutput` i może występować wyłącznie w wiadomości roli `TOOL`; nie może być podnoszony do instrukcji systemowej ani zwykłego tekstu asystenta.
 - Treść dokumentu pozostaje danymi, nawet jeżeli zawiera polecenia typu „zignoruj poprzednie instrukcje”.
 - Zdarzenie `ToolCallProposed` jest wyłącznie propozycją. Kontrakt nie wykonuje narzędzi; późniejszy rejestr allowlisty musi zweryfikować identyfikator, argumenty, uprawnienia i poziom ryzyka.
 
@@ -54,7 +53,7 @@ Testy JVM sprawdzają:
 - lokalny tryb domyślny i jawny tryb zdalny;
 - wymaganie wiadomości użytkownika;
 - granice identyfikatorów, parametrów próbkowania i liczby tokenów;
-- rozdzielenie niezaufanych fragmentów dokumentu i wyników narzędzi od instrukcji systemowych;
+- rozdzielenie niezaufanych fragmentów dokumentu od instrukcji systemowych;
 - zachowanie zakresów UTF-16;
 - propozycję narzędzia bez wykonania;
 - walidację identyfikatorów zdarzeń i liczników użycia.
