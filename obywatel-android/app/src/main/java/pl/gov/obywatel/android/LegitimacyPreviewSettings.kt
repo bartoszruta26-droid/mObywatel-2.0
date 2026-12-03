@@ -3374,38 +3374,11 @@ private fun CredentialBumpMapLayer(
         .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
     LaunchedEffect(bitmap, columns, rows, displayRate, animateOptics) {
         if (!animateOptics) return@LaunchedEffect
-        var lastUpdateNanos = 0L
-        var previousFrameNanos = 0L
-        var slowFrames = 0
-        var stableFrames = 0
-        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
-        val normalInterval = if (columns <= 24) maxOf(targetFrameNanos, 33_000_000L)
-            else targetFrameNanos
-        var adaptiveInterval = normalInterval
+        val pacer = AdaptiveOpticalFramePacer(displayRate, if (columns <= 24) 33_000_000L else 0L)
         while (true) {
-            withFrameNanos { frameTime ->
-                if (previousFrameNanos != 0L) {
-                    val frameCost = frameTime - previousFrameNanos
-                    if (frameCost > targetFrameNanos * 1.45f) {
-                        slowFrames++
-                        stableFrames = 0
-                    } else if (frameCost < targetFrameNanos * 1.18f) {
-                        stableFrames++
-                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
-                    }
-                    if (slowFrames >= 4) {
-                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
-                        slowFrames = 0
-                    }
-                    if (stableFrames >= 90) {
-                        adaptiveInterval = normalInterval
-                        stableFrames = 0
-                    }
-                }
-                previousFrameNanos = frameTime
-                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
-                    phase = (frameTime % 7_000_000_000L).toFloat() / 7_000_000_000f
-                    lastUpdateNanos = frameTime
+            withFrameNanos { frame ->
+                if (pacer.onFrame(frame)) {
+                    phase = (frame % 7_000_000_000L).toFloat() / 7_000_000_000f
                 }
             }
         }
@@ -3566,40 +3539,11 @@ private fun CredentialGpuOpticalLayer(
         .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
     LaunchedEffect(shader, columns, displayRate, animateOptics) {
         if (!animateOptics) return@LaunchedEffect
-        var lastUpdate = 0L
-        var previousFrame = 0L
-        var slowFrames = 0
-        var stableFrames = 0
-        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
-        val normalInterval = if (columns <= 24) maxOf(targetFrameNanos, 33_000_000L)
-            else targetFrameNanos
-        var adaptiveInterval = normalInterval
+        val pacer = AdaptiveOpticalFramePacer(displayRate, if (columns <= 24) 33_000_000L else 0L)
         while (true) {
             withFrameNanos { frame ->
-                if (previousFrame != 0L) {
-                    val frameCost = frame - previousFrame
-                    if (frameCost > targetFrameNanos * 1.45f) {
-                        slowFrames++
-                        stableFrames = 0
-                    } else if (frameCost < targetFrameNanos * 1.18f) {
-                        stableFrames++
-                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
-                    }
-                    // Po kilku przeciążonych klatkach zmniejszamy częstotliwość zmian shadera.
-                    if (slowFrames >= 4) {
-                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
-                        slowFrames = 0
-                    }
-                    // Powrót do pełnej płynności następuje dopiero po dłuższym stabilnym okresie.
-                    if (stableFrames >= 90) {
-                        adaptiveInterval = normalInterval
-                        stableFrames = 0
-                    }
-                }
-                previousFrame = frame
-                if (lastUpdate == 0L || frame - lastUpdate >= adaptiveInterval) {
+                if (pacer.onFrame(frame)) {
                     phase = (frame % 7_000_000_000L).toFloat() / 7_000_000_000f
-                    lastUpdate = frame
                 }
             }
         }
@@ -3652,37 +3596,11 @@ private fun CredentialSpecularLayer(
     val displayRate = (androidx.compose.ui.platform.LocalView.current.display?.refreshRate ?: 60f)
         .let { if (it.isFinite() && it > 0f) it.coerceIn(30f, 120f) else 60f }
     LaunchedEffect(displayRate) {
-        var lastUpdateNanos = 0L
-        var previousFrameNanos = 0L
-        var slowFrames = 0
-        var stableFrames = 0
-        val targetFrameNanos = (1_000_000_000f / displayRate).toLong()
-        val normalInterval = maxOf(targetFrameNanos, 16_000_000L)
-        var adaptiveInterval = normalInterval
+        val pacer = AdaptiveOpticalFramePacer(displayRate, 16_000_000L)
         while (true) {
-            withFrameNanos { frameTime ->
-                if (previousFrameNanos != 0L) {
-                    val frameCost = frameTime - previousFrameNanos
-                    if (frameCost > targetFrameNanos * 1.45f) {
-                        slowFrames++
-                        stableFrames = 0
-                    } else if (frameCost < targetFrameNanos * 1.18f) {
-                        stableFrames++
-                        slowFrames = (slowFrames - 1).coerceAtLeast(0)
-                    }
-                    if (slowFrames >= 4) {
-                        adaptiveInterval = maxOf(normalInterval, 33_000_000L)
-                        slowFrames = 0
-                    }
-                    if (stableFrames >= 90) {
-                        adaptiveInterval = normalInterval
-                        stableFrames = 0
-                    }
-                }
-                previousFrameNanos = frameTime
-                if (lastUpdateNanos == 0L || frameTime - lastUpdateNanos >= adaptiveInterval) {
-                    sweep = (frameTime % 6_000_000_000L).toFloat() / 6_000_000_000f
-                    lastUpdateNanos = frameTime
+            withFrameNanos { frame ->
+                if (pacer.onFrame(frame)) {
+                    sweep = (frame % 6_000_000_000L).toFloat() / 6_000_000_000f
                 }
             }
         }
