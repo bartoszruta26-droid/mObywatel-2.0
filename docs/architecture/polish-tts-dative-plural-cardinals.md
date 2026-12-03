@@ -63,3 +63,5 @@ Dodano testy dla:
 - Instytut Języka Polskiego PAN, „Fleksja”: https://gramsem.ijppan.pl/hasla/fleksja/
 
 Źródła opisują odmianę liczebników głównych i liczebników wielowyrazowych. Implementacja jest celowo węższa: obsługuje wyłącznie formy rzeczowników jawnie wymienione w słowniku i wartości do 999. Wymagana pozostaje recenzja językowa oraz odsłuch na docelowych silnikach TTS.
+
+Słownik obejmuje również wyniki, pomiary, narządy, stawy i mięśnie w tym przypadku. Przykład odczytu: „przyjrzano się dwudziestu dwóm wynikom”. Zakres odmiany liczb pozostaje ograniczony do obsługiwanych wartości.

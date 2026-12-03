@@ -83,7 +83,7 @@ Daty bez jawnej etykiety, lata poza rozpoznanym kontekstem daty, godziny bez jaw
 
 ## Ograniczony odczyt dat z nazwą miesiąca — etap TTS-01L
 
-Wyłącznie po jawnej etykiecie daty (np. „data urodzenia:”, „dnia”, „z dnia”, „termin wizyty:”) i dla kanonicznego dnia zapisanego jedną lub dwiema cyframi, normalizator może rozwinąć dzień do liczebnika porządkowego w dopełniaczu. Obsługiwane są daty z nazwą miesiąca („data: 5 maja 2026” → „data: piątego maja 2026”, „dnia 21 listopada 2026” → „dnia dwudziestego pierwszego listopada 2026”) oraz polski format liczbowy DD.MM.RRRR („data urodzenia: 05.03.2026” → „data urodzenia: piątego marca 2026”). W formacie liczbowym całe wyrażenie daty mapuje się do jego pełnego zakresu źródłowego UTF-16; w formacie z nazwą miesiąca rozwinięty dzień mapuje się do cyfr dnia, a miesiąc i rok pozostają bez zmian.
+Wyłącznie po jawnej etykiecie daty (np. „data urodzenia:”, „dnia”, „z dnia”, „termin wizyty:”) i dla kanonicznego dnia zapisanego jedną lub dwiema cyframi, normalizator może rozwinąć dzień do liczebnika porządkowego w dopełniaczu. Obsługiwane są daty z nazwą miesiąca („data: 5 maja 2026” → „data: piątego maja 2026”, „dnia 21 listopada 2026” → „dnia dwudziestego pierwszego listopada 2026”) oraz polski format liczbowy DD.MM.RRRR („data urodzenia: 05.03.2026” → „data urodzenia: piątego marca 2026”). W formacie liczbowym dzień i miesiąc wskazują własne cyfry, spacje wskazują odpowiednie kropki, a każda cyfra roku zachowuje własną pozycję UTF-16. Całe wyrażenie nadal wskazuje pełny zakres daty; w formacie z nazwą miesiąca rozwinięty dzień mapuje się do cyfr dnia, a miesiąc i rok pozostają bez zmian.
 
 Dzień musi mieścić się w zakresie kalendarzowym miesiąca. Jeżeli po miesiącu występuje rok, musi mieć dokładnie cztery cyfry i mieścić się w zakresie 0001–9999. Dla 29 lutego, gdy podano rok, stosowana jest reguła lat przestępnych kalendarza gregoriańskiego. Daty niepoprawne, daty bez jawnej etykiety, formaty liczbowe, godziny i nieobsługiwane zapisy pozostają bez zmian. Nie jest to pełny parser dat ani konwersja roku na liczebnik.
 
@@ -91,14 +91,14 @@ Rozwinięty dzień mapuje się do dokładnego zakresu źródłowych cyfr UTF-16;
 
 ## Ograniczony odczyt godzin cyfrowych — etap TTS-01M
 
-Normalizator rozwija zapis 24-godzinny wyłącznie po jawnej etykiecie `godzina`, `godz.`, `o godzinie` lub `o godz.`. Obsługiwane są godziny 01–23 i minuty 00–59 zapisane jako `HH:MM` (dopuszczalna jest także jednogłoskowa część godzinowa, np. `8:05`).
+Normalizator rozwija zapis 24-godzinny wyłącznie po jawnej etykiecie `godzina`, `godz.`, `o godzinie` lub `o godz.`. Obsługiwane są godziny 01–23 i minuty 00–59 zapisane jako `HH:MM` (dopuszczalna jest także jednocyfrowa część godzinowa, np. `8:05`).
 
 - `Godzina 08:30` → `Godzina ósma trzydzieści`
 - `godz. 9:05` → `godzina dziewiąta zero pięć`
 - `o godzinie 14:00` → `o godzinie czternastej`
 - `o godz. 21:45` → `o godzinie dwudziestej pierwszej czterdzieści pięć`
 
-Forma godziny zależy wyłącznie od jawnego kontekstu: mianownik po `godzina`/`godz.` oraz miejscownik po `o godzinie`/`o godz.`. Skróty `godz.` i `o godz.` są rozwijane odpowiednio do `godzina` i `o godzinie`, aby silnik syntezy otrzymał pełną formę leksykalną. Minuty 01–09 zachowują informację o zerze wiodącym („zero pięć”), a `00` minut nie jest wypowiadane. Godzina `00`, zapisy z sekundami, strefą czasową, niepoprawne wartości i godziny bez jawnej etykiety pozostają bez zmian. Cały wypowiedziany czas mapuje się do dokładnego zakresu źródłowego UTF-16. Reguła nie interpretuje stref czasowych, czasu letniego, dat ani znaczenia terminu wizyty i wymaga przeglądu językowego oraz odsłuchowego przed zastosowaniem klinicznym.
+Forma godziny zależy wyłącznie od jawnego kontekstu: mianownik po `godzina`/`godz.` oraz miejscownik po `o godzinie`/`o godz.`. Skróty `godz.` i `o godz.` są rozwijane odpowiednio do `godzina` i `o godzinie`, aby silnik syntezy otrzymał pełną formę leksykalną. Minuty 01–09 zachowują informację o zerze wiodącym („zero pięć”), a `00` minut nie jest wypowiadane. Godzina `00`, zapisy z sekundami, strefą czasową, niepoprawne wartości i godziny bez jawnej etykiety pozostają bez zmian. Godzina, dwukropek i minuty mają osobne zakresy UTF-16. W zapisie `08:05` słowo „zero” wskazuje pierwszą cyfrę minut, a „pięć” drugą. Dla pełnej godziny wypowiedziane słowo obejmuje również niewypowiadane `:00`. Reguła nie interpretuje stref czasowych, czasu letniego, dat ani znaczenia terminu wizyty i wymaga przeglądu językowego oraz odsłuchowego przed zastosowaniem klinicznym.
 
 ## Obsługiwane jednostki
 
@@ -176,3 +176,45 @@ Preferowany kandydat ONNX do prototypu ekspresji: polski Matcha-TTS-PL z tokenam
 Metoda `sourceRangeForOutput(startUtf16, endUtf16)` przyjmuje indeksy UTF-16 zgodne z `String.length`, `indexOf` i zakresami dopasowań Kotlin/JVM. Odrzuca jednak początek lub koniec zakresu umieszczony pomiędzy wysokim i niskim surogatem. Dzięki temu zaznaczenie nie może zwrócić połowy znaku spoza podstawowej płaszczyzny wielojęzycznej (np. emoji). Cały znak zajmuje dwie jednostki UTF-16 i jest mapowany jako niepodzielny zakres.
 
 Testy regresyjne obejmują obie niedozwolone granice oraz zachowanie dokładnego mapowania znaku uzupełniającego po wcześniejszej zamianie skrótu. Mapowanie źródłowe nadal używa indeksów UTF-16, a nie indeksów punktów kodowych ani bajtów UTF-8.
+
+## Identyfikatory i liczebniki w dokumentach
+
+- Samodzielny numer z zerami wiodącymi zachowuje wszystkie cyfry (np. numer sprawy `007`). Pojedyncze zero i dzień w oznaczonej dacie mają odrębne reguły.
+- Podkreślenie przed liczbą wiąże ją z identyfikatorem. Normalizator zachowuje m.in. `ID_5mg/kg` w całości.
+- W miejscowniku obsługiwane są formy „świadkach”, „pełnomocnikach” i „wnioskodawcach”, np. „o dwudziestu trzech pełnomocnikach”.
+- W narzędniku forma dwójki zależy od rzeczownika, np. „z dwiema pełnomocniczkami” oraz „z dwoma świadkami”.
+- Celownik obejmuje adresatów korespondencji, np. „doręczono dwóm świadkom”. Dla form spoza obsługiwanego zakresu normalizator zachowuje cyfrę.
+- Żeńskie formy „wnioskodawczyniach” i „pełnomocniczkach” również uruchamiają miejscownik, np. „o trzech wnioskodawczyniach”.
+- Skróty otoczone granicami wyrazu mogą być rozwijane. Podkreślenie chroni składniki nazw plików i identyfikatorów, np. `np._wersja`.
+- Samodzielne liczebniki są chronione także przy znaku minus U+2212. Zapisy `−5` i `7−2` zachowują cyfry.
+
+Po rozwinięciu skrótu „O godz.” zakres etykiety jest odrębny od zakresu godziny. W tekście „😀 O godz. 08:05” zaznaczenie słów „ósmej zero pięć” wskazuje dokładnie „08:05”, również przy kilku odstępach lub przy braku odstępu po kropce.
+
+W zakresach „od … do …” i „między … a …” liczba może bezpośrednio
+poprzedzać jednostkę. Normalizator zachowuje oba końce takiego zakresu,
+np. „od 2mg do 4mg” oraz „między 1,5mg/kg a 3mg/kg”.
+
+Poza zakresami rozwinięta nazwa jednostki jest oddzielona od liczby także
+przy zwartej pisowni źródła („2mg” → „2 miligramy”). Wstawiony odstęp
+i rozwinięcie wskazują źródłowy symbol jednostki, a cyfry zachowują własne
+pozycje UTF-16.
+
+Jeśli dolna granica zakresu zakończonego łącznikiem lub myślnikiem zawiera
+jednostkę, oba końce zachowują zapis źródłowy, także przy powtórzeniu
+jednostki („2mg–4mg”, „1,5 ml/h — 3 ml/h”).
+
+Odmiana jednostki przy całkowitej wartości korzysta z ostatnich dwóch cyfr
+i osobnego sprawdzenia wartości jeden. Dzięki temu nawet liczba przekraczająca
+zakres Long nie wymaga konwersji całego ciągu na liczbę wielkiej precyzji.
+
+## Odstępy w liczbach i jednostkach
+
+Spacja nierozdzielająca (U+00A0) i wąska spacja nierozdzielająca (U+202F) pozwalają rozpoznać jednostki tak samo jak zwykła spacja. Odstęp przed jednostką zachowuje oryginalny znak i pozycję UTF-16. W zapisie z grupami po trzy cyfry, takim jak `1 234 mg`, cały pomiar pozostaje w formie źródłowej. Dotyczy to również części dziesiętnej i jednostek złożonych.
+
+Data kropkowana i godzina po jawnej etykiecie muszą kończyć się na granicy całego tokenu. Formy takie jak `data: 05.03.2026_archiwum`, `data: 05.03.2026.2` i `godzina 08:05+01:00` zachowują zapis źródłowy. Kropka kończąca zdanie pozostaje poza mapowaniem rozwinięcia.
+
+### Wielkość liter w symbolach jednostek
+
+Reguły rozróżniają m.in. `mg` i `Mg` oraz `mL` i `ML`. Dla obsługiwanych oznaczeń litra dopuszczają oba warianty, np. `mg/dL`, `mg/dl`, `ng/mL` i `ng/ml`. Przy niejednoznacznej pisowni pozostawiają całą liczbę, symbol jednostki oraz oryginalne pozycje UTF-16. Odstępy wokół ukośnika są dozwolone.
+
+Jednostka prosta po liczbie z grupami tysięcy zachowuje zapis źródłowy, np. `1 001 mg`. Ostatnia grupa cyfr nie wystarcza do doboru formy jednostki dla całej liczby. Test obejmuje również spację nierozdzielającą, wąską spację nierozdzielającą, część dziesiętną i zakres źródłowy po emoji.

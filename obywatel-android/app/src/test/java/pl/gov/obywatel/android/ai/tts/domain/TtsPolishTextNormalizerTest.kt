@@ -7,6 +7,50 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class TtsPolishTextNormalizerTest {
+    @Test fun inflectsFeminineLaboratoryEquipmentAndKeepsUncertainCountsNumeric() {
+        val source = "🧪 W 3 kuwetach, z 22 pipetami i 21 pipetami. Przyjrzano się 2 probówkom."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("🧪 W trzech kuwetach, z dwudziestoma dwiema pipetami i 21 pipetami. Przyjrzano się dwóm probówkom.", result.text)
+        val numeral = "dwudziestoma dwiema"
+        val outputStart = result.text.indexOf(numeral)
+        val digits = source.indexOf("22")
+        assertEquals(digits until digits + 2, result.sourceRangeForOutput(outputStart, outputStart + numeral.length))
+    }
+
+    @Test fun inflectsDativeAndInstrumentalForClinicalMeasurementsAndStructures() {
+        val source = "😀 Przyjrzano się 22 wynikom i 3 stawom. Porównano z 2 pomiarami i 21 wynikami."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(
+            "😀 Przyjrzano się dwudziestu dwóm wynikom i trzem stawom. Porównano z dwoma pomiarami i 21 wynikami.",
+            result.text
+        )
+        val start = result.text.indexOf("dwudziestu")
+        val digits = source.indexOf("22")
+        assertEquals(digits until digits + 2, result.sourceRangeForOutput(start, start + "dwudziestu dwóm".length))
+    }
+
+    @Test fun mapsAbbreviatedLabelSeparatelyFromTimeIncludingAdjacentAndSpacedInput() {
+        for (gap in listOf("", " ", "   ")) {
+            val source = "😀 O godz.${gap}08:05"
+            val result = TtsPolishTextNormalizer.normalize(source)
+            assertEquals("😀 O godzinie ósmej zero pięć", result.text)
+            val labelStart = source.indexOf("O godz.")
+            assertEquals(labelStart until labelStart + "O godz.".length,
+                result.sourceRangeForOutput(result.text.indexOf("godzinie"), result.text.indexOf("godzinie") + "godzinie".length))
+            assertEquals(source.indexOf("08:05") until source.length,
+                result.sourceRangeForOutput(result.text.indexOf("ósmej"), result.text.length))
+        }
+    }
+
+    @Test fun inflectsClinicalMasculineLocativesAndMapsOnlyTheNumber() {
+        val source = "😀 W 22 wynikach, 3 pomiarach i 21 stawach."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("😀 W dwudziestu dwóch wynikach, trzech pomiarach i 21 stawach.", result.text)
+        val start = result.text.indexOf("dwudziestu")
+        val digits = source.indexOf("22")
+        assertEquals(digits until digits + 2, result.sourceRangeForOutput(start, start + "dwudziestu dwóch".length))
+    }
+
     @Test fun expandsOnlyExplicitlySupportedPolishAbbreviations() {
         val result = TtsPolishTextNormalizer.normalize(
             "Wyniki, m.in. ciśnienie, np. 120/80, tzn. wartości pomiaru itd."
@@ -23,6 +67,42 @@ class TtsPolishTextNormalizerTest {
             "dr n. med. Anna Kowalska, ul. Łąkowa 7, 12.05.2026, 5 miligramów.",
             TtsPolishTextNormalizer.normalize(source).text
         )
+    }
+
+    @Test fun recognizesNonBreakingSpacesWithoutMovingSourceOffsets() {
+        for (space in listOf("\u00a0", "\u202f")) {
+            val source = "😀 2${space}mg${space}/${space}kg"
+            val result = TtsPolishTextNormalizer.normalize(source)
+            assertEquals("😀 2${space}miligramy na kilogram", result.text)
+            val word = result.text.indexOf("miligramy")
+            assertEquals(source.indexOf("mg") until source.length, result.sourceRangeForOutput(word, result.text.length))
+            assertEquals(word - 1 until word, result.sourceRangeForOutput(word - 1, word))
+            val range = "2${space}mg${space}–${space}4${space}mg"
+            assertEquals(range, TtsPolishTextNormalizer.normalize(range).text)
+        }
+    }
+
+    @Test fun groupedMeasurementsKeepEveryDigitAndSeparator() {
+        for (space in listOf(" ", "\u00a0", "\u202f")) {
+            for (number in listOf("1${space}234", "12${space}345${space}678", "123${space}456,78")) {
+                val source = "😀 $number${space}mg/kg"
+                val result = TtsPolishTextNormalizer.normalize(source)
+                assertEquals(source, result.text)
+                assertEquals(3 until source.length, result.sourceRangeForOutput(3, source.length))
+            }
+        }
+    }
+
+    @Test fun groupedQuantitiesAreNeverInflectedFromJustTheirLastThreeDigits() {
+        for (space in listOf(" ", "\u00a0", "\u202f")) {
+            for (quantity in listOf("1${space}001", "12${space}002", "2${space}001,5")) {
+                val source = "🧪 " + quantity + space + "mg"
+                val result = TtsPolishTextNormalizer.normalize(source)
+                assertEquals(source, result.text)
+                assertEquals(3 until source.length, result.sourceRangeForOutput(3, source.length))
+            }
+        }
+        assertEquals("2 miligramy", TtsPolishTextNormalizer.normalize("2 mg").text)
     }
 
     @Test fun expandsUnitsWithPolishNumeralInflection() {
@@ -103,11 +183,26 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun expandsWhitelistedCompoundUnitsWithOptionalSlashSpacing() {
-        val source = "1 MG / DL; 2 mg / kg; 1,5 ML / H"
+        val source = "1 mg / dL; 2 mg / kg; 1,5 mL / h"
         assertEquals(
             "1 miligram na decylitr; 2 miligramy na kilogram; 1,5 mililitra na godzinę",
             TtsPolishTextNormalizer.normalize(source).text
         )
+    }
+
+    @Test fun ambiguousUnitCasePreservesNumbersAndEveryUtf16Offset() {
+        val source = "🧪 2 Mg, 5 ML, 1 MG / DL, 1,5 ML / H, 3 Mmol/L, 4 ng/ML"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(source, result.text)
+        var offset = 0
+        while (offset < source.length) {
+            val end = source.offsetByCodePoints(offset, 1)
+            assertEquals(offset until end, result.sourceRangeForOutput(offset, end))
+            offset = end
+        }
+        assertThrows(IllegalArgumentException::class.java) { result.sourceRangeForOutput(0, 1) }
+        assertEquals("2 miligramy, 5 mililitrów, 3 milimole na litr",
+            TtsPolishTextNormalizer.normalize("2 mg, 5 mL, 3 mmol/L").text)
     }
 
     @Test fun preservesUnlistedCompoundUnitsRatiosAndRanges() {
@@ -128,6 +223,43 @@ class TtsPolishTextNormalizerTest {
         val mapped = result.sourceRangeForOutput(spokenStart, result.text.length)
         assertEquals(source.indexOf("mg/kg/dobę"), mapped.first)
         assertEquals(source.length, mapped.last + 1)
+    }
+
+    @Test fun separatesAttachedExpandedUnitsAndMapsNumbersIndependently() {
+        val source = "🧪 2mg, 1,5ml/h"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals("🧪 2 miligramy, 1,5 mililitra na godzinę", result.text)
+        val digits = source.indexOf("1,5")
+        val outputDigits = result.text.indexOf("1,5")
+        assertEquals(digits until digits + 3, result.sourceRangeForOutput(outputDigits, outputDigits + 3))
+        assertEquals(source.indexOf("ml/h") until source.length,
+            result.sourceRangeForOutput(outputDigits + 3, result.text.length))
+    }
+
+    @Test fun choosesMeasurementAgreementFromDigitsWithoutIntegerOverflow() {
+        val prefix = "9".repeat(80)
+        for ((digits, spoken) in listOf(
+            "0001" to "miligram", "0011" to "miligramów",
+            prefix + "12" to "miligramów", prefix + "22" to "miligramy"
+        )) {
+            assertEquals("$digits $spoken", TtsPolishTextNormalizer.normalize("$digits mg").text)
+        }
+    }
+
+    @Test fun keepsDashedRangesWhenTheLowerBoundCarriesAUnit() {
+        val source = "🧪 2mg–4mg, 1,5 ml/h — 3 ml/h, 5 mg - 10"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(source, result.text)
+        val upper = source.indexOf("4mg")
+        assertEquals(upper until upper + 3, result.sourceRangeForOutput(upper, upper + 3))
+    }
+
+    @Test fun preservesBothEndpointsOfRangesWithAttachedUnits() {
+        val source = "🧪 od 2mg do 4mg, między 1,5mg/kg a 3mg/kg"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(source, result.text)
+        val start = source.lastIndexOf("3mg/kg")
+        assertEquals(start until source.length, result.sourceRangeForOutput(start, source.length))
     }
 
     @Test fun keepsTextualNumericRangesAndClinicalDoseUnitsUnchanged() {
@@ -195,7 +327,7 @@ class TtsPolishTextNormalizerTest {
     @Test fun inflectsExplicitMasculinePersonalNominativePluralAndInstrumentalForms() {
         val source = "2 pacjenci, 3 lekarze, 4 terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, 2 pacjentami, 3 lekarzach, 2 dzieci"
         assertEquals(
-            "dwaj pacjenci, trzej lekarze, czterej terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, dwoma pacjentami, 3 lekarzach, 2 dzieci",
+            "dwaj pacjenci, trzej lekarze, czterej terapeuci, 22 pacjenci, 23 lekarze, 24 terapeuci, 5 pacjenci, dwoma pacjentami, trzech lekarzach, 2 dzieci",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -252,7 +384,7 @@ class TtsPolishTextNormalizerTest {
     @Test fun inflectsSupportedGenitivePluralLowEndingsAndPreservesMismatchedCases() {
         val source = "21 godziny, 25 tabletki, 5 osoba, 22 osób, 22 godzin, 22 godzinom, 22 godzinami, 22 godzinach, 5 badania, 22 badań, 22 badaniu"
         assertEquals(
-            "21 godziny, 25 tabletki, 5 osoba, dwudziestu dwóch osób, dwudziestu dwóch godzin, dwudziestu dwóm godzinom, dwudziestoma dwiema godzinami, 22 godzinach, 5 badania, dwudziestu dwóch badań, 22 badaniu",
+            "21 godziny, 25 tabletki, 5 osoba, dwudziestu dwóch osób, dwudziestu dwóch godzin, dwudziestu dwóm godzinom, dwudziestoma dwiema godzinami, dwudziestu dwóch godzinach, 5 badania, dwudziestu dwóch badań, 22 badaniu",
             TtsPolishTextNormalizer.normalize(source).text
         )
     }
@@ -408,6 +540,14 @@ class TtsPolishTextNormalizerTest {
         val result = TtsPolishTextNormalizer.normalize(source)
         assertEquals("😀 Data: piątego marca 2026", result.text)
         val spokenStart = result.text.indexOf("piątego marca 2026")
+        val dayStart = source.indexOf("05")
+        val monthStart = source.indexOf("03")
+        val yearStart = source.indexOf("2026")
+        val monthOutput = result.text.indexOf("marca")
+        assertEquals(dayStart until dayStart + 2, result.sourceRangeForOutput(spokenStart, spokenStart + 1))
+        assertEquals(monthStart until monthStart + 2, result.sourceRangeForOutput(monthOutput + 1, monthOutput + 2))
+        assertEquals(monthStart - 1 until monthStart, result.sourceRangeForOutput(monthOutput - 1, monthOutput))
+        assertEquals(yearStart + 2 until yearStart + 3, result.sourceRangeForOutput(result.text.length - 2, result.text.length - 1))
         val mapped = result.sourceRangeForOutput(
             spokenStart, spokenStart + "piątego marca 2026".length
         )
@@ -626,7 +766,7 @@ class TtsPolishTextNormalizerTest {
     @Test fun preservesInstrumentalPluralFormsOutsideTheBoundedRangeAndCollectiveOrAmbiguousForms() {
         val source = "1 osobami, 21 osobami, 101 badaniami, 1000 pacjentami, 2 dziećmi, " +
             "2 położnymi, 2 pacjentowi, 2 osobach, 2 nerce, 2 wkłuciem"
-        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(source.replace("2 osobach", "dwóch osobach"), TtsPolishTextNormalizer.normalize(source).text)
     }
 
     @Test fun mapsCompoundInstrumentalPluralCardinalsToExactUtf16DigitsAfterEmoji() {
@@ -652,10 +792,58 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.indexOf("222 badaniami") + 3, secondRange.last + 1)
     }
 
+    @Test fun inflectsLocativePluralCardinalsForExplicitClinicalAndEverydayNouns() {
+        val source = "2 osobach, 3 kobietach, 4 godzinach, 5 tabletkach, " +
+            "11 badaniach, 12 stężeniach, 15 wkłuciach, 20 zaleceniach, " +
+            "22 pacjentach, 25 lekarzach, 32 nerkach, 33 tętnicach, " +
+            "34 komórkach, 104 badaniach, 115 wkłuciach, 200 urządzeniach, " +
+            "222 pacjentach, 999 powikłaniach, 2 przeszczepieniach"
+        assertEquals(
+            "dwóch osobach, trzech kobietach, czterech godzinach, pięciu tabletkach, " +
+                "jedenastu badaniach, dwunastu stężeniach, piętnastu wkłuciach, " +
+                "dwudziestu zaleceniach, dwudziestu dwóch pacjentach, " +
+                "dwudziestu pięciu lekarzach, trzydziestu dwóch nerkach, " +
+                "trzydziestu trzech tętnicach, trzydziestu czterech komórkach, " +
+                "stu czterech badaniach, stu piętnastu wkłuciach, " +
+                "dwustu urządzeniach, dwustu dwudziestu dwóch pacjentach, " +
+                "dziewięciuset dziewięćdziesięciu dziewięciu powikłaniach, dwóch przeszczepieniach",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesLocativePluralFormsOutsideTheBoundedRangeAndAmbiguousOrCollectiveForms() {
+        val source = "1 osobach, 21 osobach, 101 badaniach, 1000 pacjentach, " +
+            "2 dzieciach, 2 położnych, 2 pacjentowi, 2 nerce, 2 wkłuciem"
+        assertEquals(source.replace("2 położnych", "dwóch położnych"), TtsPolishTextNormalizer.normalize(source).text)
+    }
+
+    @Test fun mapsCompoundLocativePluralCardinalsToExactUtf16DigitsAfterEmoji() {
+        val source = "😀 122 nerkach; 😀 222 badaniach"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(
+            "😀 stu dwudziestu dwóch nerkach; 😀 dwustu dwudziestu dwóch badaniach",
+            result.text
+        )
+
+        val firstStart = result.text.indexOf("stu dwudziestu dwóch")
+        val firstRange = result.sourceRangeForOutput(
+            firstStart, firstStart + "stu dwudziestu dwóch".length
+        )
+        assertEquals(source.indexOf("122 nerkach"), firstRange.first)
+        assertEquals(source.indexOf("122 nerkach") + 3, firstRange.last + 1)
+
+        val secondStart = result.text.indexOf("dwustu dwudziestu dwóch")
+        val secondRange = result.sourceRangeForOutput(
+            secondStart, secondStart + "dwustu dwudziestu dwóch".length
+        )
+        assertEquals(source.indexOf("222 badaniach"), secondRange.first)
+        assertEquals(source.indexOf("222 badaniach") + 3, secondRange.last + 1)
+    }
+
     @Test fun preservesDativePluralFormsOutsideTheBoundedRangeAndCollectiveNumerals() {
         val source = "1 osobom, 21 osobom, 101 badaniom, 1000 pacjentom, 2 dzieciom, " +
             "2 pacjentowi, 2 osobach, 2 pacjentach, 2 dziećmi"
-        assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        assertEquals(source.replace("2 osobach", "dwóch osobach").replace("2 pacjentach", "dwóch pacjentach"), TtsPolishTextNormalizer.normalize(source).text)
     }
 
     @Test fun mapsCompoundDativePluralCardinalsToExactUtf16DigitsAfterEmoji() {
@@ -716,4 +904,114 @@ class TtsPolishTextNormalizerTest {
         assertEquals(source.indexOf("122 badań") + 3, neuterRange.last + 1)
     }
 
+
+    @Test fun preservesZeroPaddedIdentifiersOutsideLabelledDates() {
+        val source = "😀 Numer 007, 0000, 0, data: 05 marca 2026"
+        assertEquals(
+            "😀 Numer 007, 0000, zero, data: piątego marca 2026",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesUnitTokensInsideUnderscoreIdentifiers() {
+        val source = "ID_5mg, ID_5mg/kg, 5 mg"
+        assertEquals(
+            "ID_5mg, ID_5mg/kg, 5 miligramów",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsLocativeLegalParticipantsWithinBounds() {
+        val source = "O 2 świadkach, o 23 pełnomocnikach, o 21 wnioskodawcach"
+        assertEquals(
+            "O dwóch świadkach, o dwudziestu trzech pełnomocnikach, o 21 wnioskodawcach",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsInstrumentalLegalParticipantsByGender() {
+        val source = "Z 2 pełnomocniczkami, z 2 świadkami, z 21 wnioskodawcami"
+        assertEquals(
+            "Z dwiema pełnomocniczkami, z dwoma świadkami, z 21 wnioskodawcami",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsDativeLegalRecipientsWithinBounds() {
+        val source = "Doręczono 2 świadkom, 33 pełnomocniczkom, 1000 wnioskodawcom"
+        assertEquals(
+            "Doręczono dwóm świadkom, trzydziestu trzem pełnomocniczkom, 1000 wnioskodawcom",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsFeminineLegalLocativesAndKeepsUncertainValues() {
+        val source = "O 32 pełnomocniczkach, o 3 wnioskodawczyniach, o 1 pełnomocniczkach"
+        assertEquals(
+            "O trzydziestu dwóch pełnomocniczkach, o trzech wnioskodawczyniach, o 1 pełnomocniczkach",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesAbbreviationsAdjacentToIdentifierUnderscores() {
+        val source = "plik_np. oraz np._wersja, np. dokument"
+        assertEquals(
+            "plik_np. oraz np._wersja, na przykład dokument",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun preservesSignedNumbersAndSubtractionWrittenWithUnicodeMinus() {
+        val source = "Temperatura −5, różnica 7−2, wynik 5"
+        assertEquals(
+            "Temperatura −5, różnica 7−2, wynik pięć",
+            TtsPolishTextNormalizer.normalize(source).text
+        )
+    }
+
+    @Test fun inflectsListedClinicalLocativesAndPreservesUncertainPhrases() {
+        val source = "😀 w 122 kręgach, w 2 nerwach, w 3 więzadłach, w 4 ścięgnach, w 21 kręgach, przy 22 splotach"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val spoken = "stu dwudziestu dwóch"
+        assertEquals(
+            "😀 w $spoken kręgach, w dwóch nerwach, w trzech więzadłach, w czterech ścięgnach, w 21 kręgach, przy 22 splotach",
+            result.text
+        )
+        val outputStart = result.text.indexOf(spoken)
+        val sourceStart = source.indexOf("122")
+        assertEquals(sourceStart until sourceStart + 3, result.sourceRangeForOutput(outputStart, outputStart + spoken.length))
+    }
+
+    @Test fun labelledDateAndTimeMustEndAtACompleteToken() {
+        val identifiers = listOf(
+            "data: 05.03.2026_archiwum", "data: 05.03.2026.2", "data: 05.03.2026/03",
+            "godzina 08:05_A", "godzina 08:05.123", "godzina 08:05+01:00"
+        )
+        for (source in identifiers) {
+            assertEquals(source, TtsPolishTextNormalizer.normalize(source).text)
+        }
+        val source = "😀 data: 05.03.2026. Godzina 08:05."
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val time = "ósma zero pięć"
+        assertEquals("😀 data: piątego marca 2026. Godzina $time.", result.text)
+        val outputStart = result.text.indexOf(time)
+        val originalStart = source.indexOf("08:05")
+        assertEquals(originalStart until originalStart + 5, result.sourceRangeForOutput(outputStart, outputStart + time.length))
+    }
+
+    @Test fun mapsHourColonAndMinuteDigitsInLabelledTime() {
+        val source = "😀 o godzinie 21:05"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val hour = "dwudziestej pierwszej"
+        assertEquals("😀 o godzinie $hour zero pięć", result.text)
+        val start = result.text.indexOf(hour)
+        val digits = source.indexOf("21")
+        val colon = source.indexOf(':')
+        assertEquals(digits until colon, result.sourceRangeForOutput(start, start + hour.length))
+        assertEquals(colon..colon, result.sourceRangeForOutput(start + hour.length, start + hour.length + 1))
+        assertEquals(colon + 1..colon + 1, result.sourceRangeForOutput(result.text.indexOf("zero"), result.text.indexOf("zero") + 4))
+        assertEquals(source.lastIndex..source.lastIndex, result.sourceRangeForOutput(result.text.indexOf("pięć"), result.text.length))
+        val exact = TtsPolishTextNormalizer.normalize("godzina 8:00")
+        assertEquals(8 until 12, exact.sourceRangeForOutput(8, exact.text.length))
+    }
 }

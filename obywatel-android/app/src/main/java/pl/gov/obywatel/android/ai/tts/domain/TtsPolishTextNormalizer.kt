@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.tts.domain
 
-import java.math.BigInteger
 import java.util.Locale
 
 data class TtsTextSourceMapping(
@@ -94,27 +93,30 @@ object TtsPolishTextNormalizer {
         Rule("np.", "na przykład"), Rule("tj.", "to jest")
     )
     private val abbreviationPattern = Regex(
-        "(?iu)(?<![\\p{L}\\p{N}])(?:m\\.in\\.|tzn\\.|itd\\.|itp\\.|np\\.|tj\\.)(?![\\p{L}\\p{N}])"
+        "(?iu)(?<![\\p{L}\\p{N}_])(?:m\\.in\\.|tzn\\.|itd\\.|itp\\.|np\\.|tj\\.)(?![\\p{L}\\p{N}_])"
     )
     private val numericUnitPattern = Regex(
-        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}\\p{N}_])"
+        "(?iu)(?<![\\p{L}\\p{N}_])(\\d+(?:[,.]\\d+)?)(\\s*)(mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c)(?![\\p{L}\\p{N}_])"
     )
     // Exact whitelist only: unknown or longer slash-based units are left intact.
     private val numericCompoundUnitPattern = Regex(
-        "(?iu)(?<![\\p{L}\\p{N}])(\\d+(?:[,.]\\d+)?)(\\s*)(mg\\s*/\\s*kg\\s*/\\s*dobę|mg\\s*/\\s*kg|mg\\s*/\\s*dl|ml\\s*/\\s*h|mmol\\s*/\\s*l|(?:µmol|μmol|umol)\\s*/\\s*l|ng\\s*/\\s*ml|meq\\s*/\\s*l|iu\\s*/\\s*ml|u\\s*/\\s*l)(?![\\p{L}\\p{N}_/\\-])"
+        "(?iu)(?<![\\p{L}\\p{N}_])(\\d+(?:[,.]\\d+)?)(\\s*)(mg\\s*/\\s*kg\\s*/\\s*dobę|mg\\s*/\\s*kg|mg\\s*/\\s*dl|ml\\s*/\\s*h|mmol\\s*/\\s*l|(?:µmol|μmol|umol)\\s*/\\s*l|ng\\s*/\\s*ml|meq\\s*/\\s*l|iu\\s*/\\s*ml|u\\s*/\\s*l)(?![\\p{L}\\p{N}_/\\-])"
     )
+    private val groupedNumberPattern = Regex("""(?<![\p{L}\p{N}_.,])\d{1,3}(?: \d{3})+(?:[,.]\d+)?(?!\d)""")
+    private val digitGroupPattern = Regex("""\d+""")
     private val standaloneIntegerPattern = Regex(
-        "(?<![\\p{L}\\p{N}_.\\/:+-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+-]|,(?=\\d))"
+        "(?<![\\p{L}\\p{N}_.\\/:+−-])(\\d{1,4})(?![\\p{L}\\p{N}_.\\/:+−-]|,(?=\\d))"
     )
     private val ratioUnitContextPattern = Regex("""(?iu)\d{1,5}\s*/\s*$""")
     private val rangeUnitContextPattern = Regex("""(?iu)\d{1,5}\s*[-–—]\s*$""")
+    private val dashBeforeUpperBound = Regex("""\s*[-–—]\s*(?=\d)""")
     private val rangeAfterNumberPattern = Regex("""(?iu)^\s*[-–—]\s*\d""")
     private val textualRangeStartContextPattern = Regex("""(?iu)\b(?:od|między)\s*$""")
     private val textualRangeAfterStartPattern = Regex(
-        """(?iu)^\s+(?:do|a)\s+\d{1,5}(?:[,.]\d+)?(?![\p{L}\p{N}])"""
+        """(?iu)^\s+(?:do|a)\s+\d{1,5}(?:[,.]\d+)?(?!\d)"""
     )
     private val textualRangeContinuationContextPattern = Regex(
-        """(?iu)\b(?:od\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+do|między\s+\d{1,5}(?:[,.]\d+)?(?:\s+(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+a)\s*$"""
+        """(?iu)\b(?:od\s+\d{1,5}(?:[,.]\d+)?(?:\s*(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+do|między\s+\d{1,5}(?:[,.]\d+)?(?:\s*(?:(?:mg\s*/\s*kg\s*/\s*dobę|mg\s*/\s*kg|mg\s*/\s*dl|ml\s*/\s*h|mmol\s*/\s*l|(?:µmol|μmol|umol)\s*/\s*l|ng\s*/\s*ml|meq\s*/\s*l|iu\s*/\s*ml|u\s*/\s*l)|mmhg|µg|μg|mcg|mg|kg|ml|cm|mm|g|l|°c))?\s+a)\s*$"""
     )
     private val compoundUnitSuffixPattern = Regex("""(?iu)^\s*/\s*[\p{L}\p{N}µμ]+""")
     private val monthNameForms = setOf(
@@ -139,7 +141,7 @@ object TtsPolishTextNormalizer {
     )
     // Polish dotted dates are expanded only after an explicit date label.
     private val numericLabeledDatePattern = Regex(
-        """(?iu)(?<![\p{L}\p{N}])([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})(?![\p{L}\p{N}])"""
+        """(?iu)(?<![\p{L}\p{N}])([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})(?![\p{L}\p{M}\p{N}_/]|[.,:+−-][0-9])"""
     )
     private val dateMonthGenitiveByNumber = listOf(
         "", "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
@@ -179,7 +181,7 @@ object TtsPolishTextNormalizer {
     )
     // Expand only canonical 24-hour times after an explicit Polish hour label.
     private val numericLabeledTimePattern = Regex(
-        """(?iu)(?<![\p{L}\p{N}])((?:[01]?[0-9]|2[0-3])):([0-5][0-9])(?![\p{L}\p{N}:])"""
+        """(?iu)(?<![\p{L}\p{N}])((?:[01]?[0-9]|2[0-3])):([0-5][0-9])(?![\p{L}\p{M}\p{N}_:/]|[.,+−-][0-9])"""
     )
     private val labelledTimeNominativePrefixContextPattern = Regex(
         """(?iu)\b(?:godzina|godz\.?)\s*[:.]?\s*$"""
@@ -197,7 +199,8 @@ object TtsPolishTextNormalizer {
     // matches the explicit count-noun dictionary; compound units remain guarded
     // by the recognized unit-prefix checks.
     private val numberFollowedByTokenPattern = Regex(
-        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_-]{0,15})"""
+        // Long clinical compounds are still exact-matched against closed lexicons.
+        """^\s+([\p{L}\p{M}µμ°][\p{L}\p{M}\p{N}_-]{0,23})"""
     )
     private val addressContextPattern = Regex(
         """(?iu)\b(?:ul\.?|aleja|al\.?|pl\.?|os\.?|osiedle|rondo|rynek|szosa|droga)\s+(?:[\p{L}\p{M}][\p{L}\p{M}'’-]*\s+){0,4}$"""
@@ -323,6 +326,9 @@ object TtsPolishTextNormalizer {
     // Exact dative-plural surface forms. Collective numerals and uncertain forms
     // (notably values ending in 1 outside 11–19) remain numeric.
     private val dativePluralCountNouns = setOf(
+        "probówkom", "pipetom", "kuwetom",
+        "wynikom", "pomiarom", "narządom", "stawom", "mięśniom",
+        "wnioskodawcom", "pełnomocnikom", "świadkom", "wnioskodawczyniom", "pełnomocniczkom",
         "osobom", "kobietom", "godzinom", "minutom", "sekundom",
         "tabletkom", "kapsułkom", "dawkom", "kroplom", "łyżkom", "szklankom",
         "stronom", "grupom", "jednostkom", "pacjentkom", "lekarkom",
@@ -347,6 +353,8 @@ object TtsPolishTextNormalizer {
     // Exact feminine instrumental-plural forms. "Dwiema" is selected for feminine nouns;
     // ambiguous forms such as "położnymi" and irregular "dziećmi" remain numeric.
     private val feminineInstrumentalPluralCountNouns = setOf(
+        "probówkami", "pipetami", "kuwetami",
+        "wnioskodawczyniami", "pełnomocniczkami",
         "osobami", "kobietami", "godzinami", "minutami", "sekundami",
         "tabletkami", "kapsułkami", "dawkami", "kroplami", "łyżkami", "szklankami",
         "stronami", "grupami", "jednostkami", "pacjentkami", "lekarkami",
@@ -360,6 +368,8 @@ object TtsPolishTextNormalizer {
     // Exact instrumental-plural forms for neuter and masculine-personal nouns.
     // No suffix-based guessing is used.
     private val instrumentalPluralCountNouns = feminineInstrumentalPluralCountNouns + setOf(
+        "wynikami", "pomiarami", "narządami", "stawami", "mięśniami",
+        "wnioskodawcami", "pełnomocnikami", "świadkami",
         "badaniami", "miejscami", "oknami", "zaleceniami", "ćwiczeniami",
         "zdarzeniami", "rozpoznaniami", "świadczeniami", "pytaniami", "zadaniami",
         "urządzeniami", "stężeniami", "ciśnieniami", "złamaniami", "zakażeniami",
@@ -373,6 +383,43 @@ object TtsPolishTextNormalizer {
         "specjalistami", "konsultantami", "studentami", "wolontariuszami",
         "asystentami", "rehabilitantami"
     )
+    // Exact locative-plural forms grouped by grammatical gender/personhood.
+    // The surface form alone is not used to infer a noun class.
+    private val feminineLocativePluralCountNouns = setOf(
+        "probówkach", "pipetach", "kuwetach",
+        "wnioskodawczyniach", "pełnomocniczkach",
+        "osobach", "kobietach", "godzinach", "minutach", "sekundach",
+        "tabletkach", "kapsułkach", "dawkach", "kroplach", "łyżkach",
+        "szklankach", "stronach", "grupach", "jednostkach", "pacjentkach",
+        "lekarkach", "pielęgniarkach", "diagnostkach", "terapeutkach",
+        "fizjoterapeutkach", "nerkach", "wątrobach", "śledzionach",
+        "tętnicach", "żyłach", "komórkach", "tkankach", "kościach",
+        "kończynach", "ranach", "bliznach", "próbkach", "komorach",
+        "jamach", "chrząstkach", "płytkach", "błonach", "siatkówkach",
+        "macicach", "trzustkach", "rękach", "nogach", "stopach"
+    )
+    private val neuterLocativePluralCountNouns = setOf(
+        "więzadłach", "ścięgnach",
+        "badaniach", "miejscach", "oknach", "zaleceniach", "ćwiczeniach",
+        "zdarzeniach", "rozpoznaniach", "świadczeniach", "pytaniach",
+        "zadaniach", "urządzeniach", "stężeniach", "ciśnieniach",
+        "złamaniach", "zakażeniach", "zapaleniach", "uszkodzeniach",
+        "krwawieniach", "znieczuleniach", "podaniach", "wkłuciach",
+        "stłuczeniach", "przemieszczeniach", "powikłaniach", "zwężeniach",
+        "wstrzyknięciach", "przetoczeniach", "przeszczepieniach"
+    )
+    private val masculinePersonalLocativePluralCountNouns = setOf(
+        "wnioskodawcach", "pełnomocnikach", "świadkach",
+        "pacjentach", "lekarzach", "terapeutach", "fizjoterapeutach",
+        "ratownikach", "pielęgniarzach", "uczestnikach", "pracownikach",
+        "opiekunach", "chirurgach", "diagnostach", "farmaceutach",
+        "specjalistach", "konsultantach", "studentach", "wolontariuszach",
+        "asystentach", "rehabilitantach"
+    )
+    private val locativePrepositionPattern = Regex("""(?iu)\b(?:w|we|na|przy|o|po)\s+$""")
+    private val locativePluralCountNouns = feminineLocativePluralCountNouns +
+        neuterLocativePluralCountNouns + masculinePersonalLocativePluralCountNouns +
+        setOf("wynikach", "pomiarach", "narządach", "stawach", "mięśniach", "kręgach", "nerwach")
     private val unsupportedCaseCountNouns = setOf(
         "osobie", "osobą", "osobom", "osobami", "osobach",
         "kobiecie", "kobietą", "kobietom", "kobietami", "kobietach",
@@ -461,7 +508,17 @@ object TtsPolishTextNormalizer {
         masculinePersonalGenitivePluralCountNouns + feminineAccusativeSingularCountNouns +
         feminineGenitiveSingularCountNouns + neuterGenitiveSingularCountNouns +
         masculinePersonalGenitiveSingularCountNouns + dativePluralCountNouns +
-        instrumentalPluralCountNouns + unsupportedCaseCountNouns
+        instrumentalPluralCountNouns + locativePluralCountNouns + unsupportedCaseCountNouns
+    // A broad matcher reserves the digits even when the symbol has ambiguous casing.
+    private val simpleUnitSpellings = setOf(
+        "mg", "mcg", "µg", "μg", "g", "kg", "ml", "mL", "l", "L", "cm", "mm", "mmHg", "°C"
+    )
+    private val compoundUnitSpellings = setOf(
+        "mg/dl", "mg/dL", "mg/kg", "mg/kg/dobę", "ml/h", "mL/h", "mmol/l", "mmol/L",
+        "µmol/l", "µmol/L", "μmol/l", "μmol/L", "umol/l", "umol/L", "ng/ml", "ng/mL",
+        "mEq/l", "mEq/L", "IU/ml", "IU/mL", "U/l", "U/L"
+    )
+
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -545,61 +602,82 @@ object TtsPolishTextNormalizer {
         validateUtf16(source)
         if (source.isEmpty()) return TtsTextNormalizationResult("", 0, emptyList(), TtsProsodyPlan.EMPTY)
 
+        // Both non-breaking spaces occupy one UTF-16 code unit. Offsets still index the original text.
+        val matchingText = source.replace('\u00a0', ' ').replace('\u202f', ' ')
         val replacements = ArrayList<Replacement>()
-        abbreviationPattern.findAll(source).forEach { match ->
+        // A grouped integer has to stay one token even when individual groups look like cardinals.
+        val groupedDigits = groupedNumberPattern.findAll(matchingText)
+            .flatMap { match -> digitGroupPattern.findAll(match.value).map { match.range.first + it.range.first } }
+            .toHashSet()
+        abbreviationPattern.findAll(matchingText).forEach { match ->
             val original = match.value
             val rule = rules.first { it.token.equals(original, ignoreCase = true) }
             replacements += Replacement(match.range.first, match.range.last + 1,
                 match.range.first, applySourceCasing(original, rule.spoken))
         }
-        numericLabeledTimePattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
+        numericLabeledTimePattern.findAll(matchingText).forEach { match ->
+            val prefix = matchingText.substring(0, match.range.first)
             val locativeMatch = labelledTimeLocativePrefixContextPattern.find(prefix)
             val nominativeMatch = labelledTimeNominativePrefixContextPattern.find(prefix)
             val labelMatch = locativeMatch ?: nominativeMatch ?: return@forEach
             val locative = locativeMatch != null
-            val spokenTime = spellLabeledTime(
-                match.groupValues[1], match.groupValues[2], locative
-            ) ?: return@forEach
+            val hour = match.groupValues[1].toInt()
+            if (hour !in 1..23) return@forEach
+            val minute = match.groupValues[2].toInt()
+            val spokenHour = (if (locative) timeHourLocative else timeHourNominative)[hour]
             val labelText = labelMatch.value.trim()
             if (abbreviatedTimeLabelPattern.matches(labelText)) {
                 val spokenLabel = applySourceCasing(labelText, if (locative) "o godzinie" else "godzina")
-                replacements += Replacement(
-                    start = labelMatch.range.first,
-                    end = match.range.last + 1,
-                    tokenStart = labelMatch.range.first,
-                    spoken = spokenLabel + " " + spokenTime
-                )
+                val labelStart = labelMatch.range.first
+                val labelEnd = labelStart + labelText.length
+                val timeStart = match.range.first
+                val expansion = if (labelEnd == timeStart) "$spokenLabel " else spokenLabel
+                replacements += Replacement(labelStart, labelEnd, labelStart, expansion)
+                if (labelEnd < timeStart) {
+                    replacements += Replacement(labelEnd, timeStart, labelEnd, " ")
+                }
+            }
+            val start = match.range.first
+            val end = match.range.last + 1
+            if (minute == 0) {
+                replacements += Replacement(start, end, start, spokenHour)
             } else {
-                replacements += Replacement(
-                    start = match.range.first,
-                    end = match.range.last + 1,
-                    tokenStart = match.range.first,
-                    spoken = spokenTime
-                )
+                val colon = start + match.groupValues[1].length
+                replacements += Replacement(start, colon, start, spokenHour)
+                replacements += Replacement(colon, colon + 1, colon, " ")
+                val digits = colon + 1
+                if (minute < 10) {
+                    replacements += Replacement(digits, digits + 1, digits, "zero ")
+                }
+                val minuteStart = if (minute < 10) digits + 1 else digits
+                replacements += Replacement(minuteStart, end, minuteStart, spellCardinal(minute, null))
             }
         }
-        numericLabeledDatePattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
+        numericLabeledDatePattern.findAll(matchingText).forEach { match ->
+            if (match.range.first in groupedDigits) return@forEach
+            val prefix = matchingText.substring(0, match.range.first)
             if (!labelledDateOrdinalPrefixContextPattern.containsMatchIn(prefix)) return@forEach
             val day = match.groupValues[1].toIntOrNull() ?: return@forEach
             val monthNumber = match.groupValues[2].toIntOrNull() ?: return@forEach
             val yearText = match.groupValues[3]
             val month = dateMonthGenitiveByNumber.getOrNull(monthNumber) ?: return@forEach
             if (!isValidLabeledDate(day, month, yearText)) return@forEach
-            replacements += Replacement(
-                start = match.range.first,
-                end = match.range.last + 1,
-                tokenStart = match.range.first,
-                spoken = "${spellDateDayOrdinalGenitive(day)} $month $yearText"
-            )
+            val dayStart = match.range.first
+            val firstDot = dayStart + match.groupValues[1].length
+            val monthStart = firstDot + 1
+            val secondDot = monthStart + match.groupValues[2].length
+            replacements += Replacement(dayStart, firstDot, dayStart, spellDateDayOrdinalGenitive(day))
+            replacements += Replacement(firstDot, monthStart, firstDot, " ")
+            replacements += Replacement(monthStart, secondDot, monthStart, month)
+            replacements += Replacement(secondDot, secondDot + 1, secondDot, " ")
+            // The four year digits remain unchanged and retain one-to-one offsets.
         }
-        standaloneIntegerPattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
+        standaloneIntegerPattern.findAll(matchingText).forEach { match ->
+            val prefix = matchingText.substring(0, match.range.first)
             if (!labelledDateOrdinalPrefixContextPattern.containsMatchIn(prefix)) return@forEach
             val dayToken = match.groupValues[1]
             if (!dayToken.matches(Regex("""(?:0?[1-9]|[12][0-9]|3[01])"""))) return@forEach
-            val dateMatch = dateMonthAfterDayPattern.find(source.substring(match.range.last + 1))
+            val dateMatch = dateMonthAfterDayPattern.find(matchingText.substring(match.range.last + 1))
                 ?: return@forEach
             val day = dayToken.toIntOrNull() ?: return@forEach
             val month = dateMatch.groupValues[1].lowercase(Locale.ROOT)
@@ -612,9 +690,20 @@ object TtsPolishTextNormalizer {
                 spoken = spellDateDayOrdinalGenitive(day)
             )
         }
-        numericCompoundUnitPattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
-            val suffix = source.substring(match.range.last + 1)
+        val compoundMeasurements = numericCompoundUnitPattern.findAll(matchingText).toList()
+        val simpleMeasurements = numericUnitPattern.findAll(matchingText).toList()
+        val unitNumberStarts = mutableSetOf<Int>()
+        val rangeEndpoints = mutableSetOf<Int>()
+        for (measurement in compoundMeasurements.asSequence() + simpleMeasurements.asSequence()) {
+            unitNumberStarts += measurement.range.first
+            val dash = dashBeforeUpperBound.matchAt(matchingText, measurement.range.last + 1) ?: continue
+            rangeEndpoints += measurement.range.first
+            rangeEndpoints += dash.range.last + 1
+        }
+        compoundMeasurements.forEach { match ->
+            if (match.range.first in rangeEndpoints || match.range.first in groupedDigits) return@forEach
+            val prefix = matchingText.substring(0, match.range.first)
+            val suffix = matchingText.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||
                 rangeUnitContextPattern.containsMatchIn(prefix) ||
                 isTextualRangeContext(prefix, suffix) ||
@@ -624,8 +713,9 @@ object TtsPolishTextNormalizer {
             val number = match.groupValues[1]
             val unit = match.groupValues[3]
             val unitRange = match.groups[3]!!.range
-            val normalizedUnit = unit.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
-            val forms = compoundUnitForms[normalizedUnit] ?: return@forEach
+            val spelling = unit.filterNot { it.isWhitespace() }
+            if (spelling !in compoundUnitSpellings) return@forEach
+            val forms = compoundUnitForms.getValue(spelling.lowercase(Locale.ROOT))
             replacements += Replacement(
                 start = match.range.first,
                 end = match.range.last + 1,
@@ -634,9 +724,10 @@ object TtsPolishTextNormalizer {
                 unchangedPrefixEnd = unitRange.first
             )
         }
-        numericUnitPattern.findAll(source).forEach { match ->
-            val prefix = source.substring(0, match.range.first)
-            val suffix = source.substring(match.range.last + 1)
+        simpleMeasurements.forEach { match ->
+            if (match.range.first in rangeEndpoints || match.range.first in groupedDigits) return@forEach
+            val prefix = matchingText.substring(0, match.range.first)
+            val suffix = matchingText.substring(match.range.last + 1)
             if (ratioUnitContextPattern.containsMatchIn(prefix) ||
                 rangeUnitContextPattern.containsMatchIn(prefix) ||
                 isTextualRangeContext(prefix, suffix) ||
@@ -646,6 +737,7 @@ object TtsPolishTextNormalizer {
             val number = match.groupValues[1]
             val unit = match.groupValues[3]
             val unitRange = match.groups[3]!!.range
+            if (unit !in simpleUnitSpellings) return@forEach
             val forms = unitForms.getValue(unit.lowercase(Locale.ROOT))
             replacements += Replacement(
                 start = match.range.first,
@@ -655,16 +747,16 @@ object TtsPolishTextNormalizer {
                 unchangedPrefixEnd = unitRange.first
             )
         }
-        val unitNumberStarts = numericUnitPattern.findAll(source).map { it.range.first }.toMutableSet()
-        numericCompoundUnitPattern.findAll(source).forEach { unitNumberStarts += it.range.first }
-        standaloneIntegerPattern.findAll(source).forEach { match ->
-            if (shouldKeepIntegerAsNumeric(source, match, unitNumberStarts)) return@forEach
+        unitNumberStarts += rangeEndpoints
+        standaloneIntegerPattern.findAll(matchingText).forEach { match ->
+            if (match.range.first in groupedDigits) return@forEach
+            if (shouldKeepIntegerAsNumeric(matchingText, match, unitNumberStarts)) return@forEach
             val value = match.groupValues[1].toInt()
             replacements += Replacement(
                 start = match.range.first,
                 end = match.range.last + 1,
                 tokenStart = match.range.first,
-                spoken = spellCardinal(value, followingNoun(source, match))
+                spoken = spellCardinal(value, followingNoun(matchingText, match))
             )
         }
 
@@ -700,7 +792,10 @@ object TtsPolishTextNormalizer {
                     replacement.start, replacement.unchangedPrefixEnd, preservesOffsets = true
                 )
             }
-            appendMapped(replacement.spoken, replacement.tokenStart, replacement.end)
+            val needsUnitSpace = replacement.unchangedPrefixEnd > replacement.start &&
+                source[replacement.unchangedPrefixEnd - 1].isDigit()
+            val spoken = if (needsUnitSpace) " " + replacement.spoken else replacement.spoken
+            appendMapped(spoken, replacement.tokenStart, replacement.end)
             sourceCursor = replacement.end
         }
         if (sourceCursor < source.length) {
@@ -726,6 +821,7 @@ object TtsPolishTextNormalizer {
     ): Boolean {
         val start = match.range.first
         if (start in unitNumberStarts) return true
+        if (match.value.length > 1 && match.value.startsWith('0')) return true
         // The regex cannot start inside dotted decimals, but a comma is also a
         // Polish decimal separator and must protect its fractional digits.
         if (start >= 2 && source[start - 1] == ',' && source[start - 2].isDigit()) return true
@@ -747,6 +843,9 @@ object TtsPolishTextNormalizer {
             ?: return false
         val normalized = token.lowercase(Locale.ROOT)
         val numericValue = match.groupValues[1].toIntOrNull() ?: return true
+        if (normalized.endsWith("ach") && normalized !in locativePluralCountNouns &&
+            locativePrepositionPattern.containsMatchIn(prefix)
+        ) return true
         if (normalized in monthNameForms || normalized in yearSuffixForms) return true
         if ((normalized in countNounForms || isKnownMasculinePersonalForm(normalized)) &&
             !hasSupportedCountNounAgreement(numericValue, normalized)
@@ -760,25 +859,6 @@ object TtsPolishTextNormalizer {
         return normalized.length <= 3 &&
             normalized.all(Char::isLetter) &&
             normalized !in shortCountNouns
-    }
-
-    private fun spellLabeledTime(
-        hourToken: String,
-        minuteToken: String,
-        locative: Boolean
-    ): String? {
-        val hour = hourToken.toIntOrNull() ?: return null
-        val minute = minuteToken.toIntOrNull() ?: return null
-        if (hour !in 1..23 || minute !in 0..59) return null
-
-        val hourForms = if (locative) timeHourLocative else timeHourNominative
-        val hourForm = hourForms.getOrNull(hour) ?: return null
-        val minuteForm = when {
-            minute == 0 -> ""
-            minute < 10 -> "zero " + spellCardinal(minute, null)
-            else -> spellCardinal(minute, null)
-        }
-        return if (minuteForm.isEmpty()) hourForm else hourForm + " " + minuteForm
     }
 
     private fun spellDateDayOrdinalGenitive(day: Int): String {
@@ -821,6 +901,9 @@ object TtsPolishTextNormalizer {
     private fun hasInstrumentalPluralCardinal(value: Int): Boolean =
         value in 2..999 && (value % 10 != 1 || value % 100 in 11..19)
 
+    private fun hasLocativePluralCardinal(value: Int): Boolean =
+        value in 2..999 && (value % 10 != 1 || value % 100 in 11..19)
+
     private fun hasSupportedCountNounAgreement(value: Int, noun: String): Boolean {
         val lastTwoDigits = value % 100
         val takesNominativePlural = value % 10 in 2..4 && lastTwoDigits !in 12..14
@@ -851,6 +934,7 @@ object TtsPolishTextNormalizer {
             noun in feminineAccusativeSingularCountNouns -> value == 1
             noun in dativePluralCountNouns -> hasDativePluralCardinal(value)
             noun in instrumentalPluralCountNouns -> hasInstrumentalPluralCardinal(value)
+            noun in locativePluralCountNouns -> hasLocativePluralCardinal(value)
             noun in unsupportedCaseCountNouns -> false
             noun in feminineSingularCountNouns -> value == 1
             noun in femininePluralCountNouns ->
@@ -1037,6 +1121,10 @@ object TtsPolishTextNormalizer {
                 value, followingNoun in feminineInstrumentalPluralCountNouns
             )
         }
+        if (hasLocativePluralCardinal(value) && followingNoun in locativePluralCountNouns) {
+            // In this bounded range, locative cardinal forms match the genitive forms.
+            return spellGenitivePluralCardinal(value)
+        }
         if (followingNoun in masculinePersonalGenitivePluralCountNouns) {
             return spellGenitivePluralCardinal(value)
         }
@@ -1101,11 +1189,10 @@ object TtsPolishTextNormalizer {
 
     private fun inflectUnit(number: String, forms: UnitForms): String {
         if (number.contains(',') || number.contains('.')) return forms.genitiveSingular
-        val value = number.toBigIntegerOrNull() ?: return forms.genitivePlural
-        val lastTwo = value.mod(BigInteger.valueOf(100)).toInt()
-        val last = value.mod(BigInteger.TEN).toInt()
+        val last = number.last().digitToInt()
+        val lastTwo = if (number.length == 1) last else number[number.lastIndex - 1].digitToInt() * 10 + last
         return when {
-            value == BigInteger.ONE -> forms.singular
+            last == 1 && number.indexOfFirst { it != '0' } == number.lastIndex -> forms.singular
             lastTwo in 12..14 -> forms.genitivePlural
             last in 2..4 -> forms.plural
             else -> forms.genitivePlural
