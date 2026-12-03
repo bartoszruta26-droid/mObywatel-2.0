@@ -1935,23 +1935,25 @@ internal fun UnifiedCredentialCard(
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
     }
-    DisposableEffect(animationEnabled, rotationVectorSensor, sensorManager) {
+    DisposableEffect(documentKey, animationEnabled, rotationVectorSensor, sensorManager) {
         if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
             val rotationMatrix = FloatArray(9)
             val orientation = FloatArray(3)
+            val motionFilter = PreviewMotionFilter()
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    if (event.values.size < 3 || !event.values[0].isFinite() ||
+                        !event.values[1].isFinite() || !event.values[2].isFinite()) return
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
-                    // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
-                    val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
-                    // Azymut (obrót tabletu w jego płaszczyźnie) współsteruje kierunkiem
-                    // światła; przechylenie pozostaje osobnym składnikiem ruchu karty.
-                    val inPlaneRotation = orientation[0] * 0.42f
-                    val nextRoll = Math.toDegrees((orientation[2] + inPlaneRotation).toDouble())
-                        .toFloat().coerceIn(-24f, 24f)
-                    sensorPitch = sensorPitch * 0.78f + nextPitch * 0.22f
-                    sensorRoll = sensorRoll * 0.78f + nextRoll * 0.22f
+                    // Przechylenie względem pozycji startowej, bez zależności od kierunku kompasu.
+                    val tilt = motionFilter.update(
+                        Math.toDegrees(orientation[1].toDouble()).toFloat(),
+                        Math.toDegrees(orientation[2].toDouble()).toFloat(),
+                        event.timestamp
+                    )
+                    sensorPitch = tilt.pitch
+                    sensorRoll = tilt.roll
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
