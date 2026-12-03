@@ -1940,7 +1940,7 @@ internal fun UnifiedCredentialCard(
         if (!motionAllowed) animationRequested = false
     }
     val sensorTilt = remember(documentKey) { PreviewTiltState() }
-    var motionSensorActive by remember(documentKey) { mutableStateOf(false) }
+    var motionSensorState by remember(documentKey) { mutableStateOf(PreviewSensorState.INACTIVE) }
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
     }
@@ -1979,19 +1979,21 @@ internal fun UnifiedCredentialCard(
                     if (!clampPreviewPitchSine(screenMatrix)) return
                     android.hardware.SensorManager.getOrientation(screenMatrix, orientation)
                     // Osie podglądu odpowiadają aktualnemu obrotowi ekranu.
+                    val waiting = session.sensorState == PreviewSensorState.AWAITING_SAMPLE
                     val tilt = session.sample(
                         Math.toDegrees(orientation[1].toDouble()).toFloat(),
                         Math.toDegrees(orientation[2].toDouble()).toFloat(),
                         event.timestamp,
                         displayRotation
                     ) ?: return
+                    if (waiting) motionSensorState = session.sensorState
                     sensorTilt.update(tilt)
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
             // SensorEvent.timestamp uses the same clock as elapsedRealtimeNanos().
             // A queued sample from before this resume must not anchor the preview.
-            motionSensorActive = session.start(notBeforeNanos = android.os.SystemClock.elapsedRealtimeNanos()) {
+            session.start(notBeforeNanos = android.os.SystemClock.elapsedRealtimeNanos()) {
                 registeredSensor = registerPreviewSensor(motionSensors) { candidate ->
                     sensorManager.registerListener(
                         listener,
@@ -2001,12 +2003,13 @@ internal fun UnifiedCredentialCard(
                 }
                 registeredSensor != null
             }
+            motionSensorState = session.sensorState
             onPauseOrDispose {
                 try {
                     session.stop { sensorManager.unregisterListener(listener) }
                 } finally {
                     registeredSensor = null
-                    motionSensorActive = false
+                    motionSensorState = PreviewSensorState.INACTIVE
                     sensorTilt.reset()
                 }
             }
@@ -2549,7 +2552,7 @@ internal fun UnifiedCredentialCard(
         }
         PreviewMotionControls(
             animationEnabled = animationEnabled,
-            sensorActive = motionSensorActive,
+            sensorState = if (motionSensors.isEmpty()) PreviewSensorState.UNAVAILABLE else motionSensorState,
             onToggle = { if (motionAllowed) animationRequested = !animationRequested },
             modifier = Modifier.align(Alignment.CenterHorizontally),
             motionAllowed = motionAllowed

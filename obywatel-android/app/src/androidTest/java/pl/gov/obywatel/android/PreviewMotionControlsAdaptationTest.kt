@@ -34,7 +34,7 @@ class PreviewMotionControlsAdaptationTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
                     Box(Modifier.width(220.dp)) {
-                        PreviewMotionControls(enabled.value, false, { enabled.value = !enabled.value })
+                        PreviewMotionControls(enabled.value, PreviewSensorState.UNAVAILABLE, { enabled.value = !enabled.value })
                     }
                 }
             }
@@ -49,7 +49,7 @@ class PreviewMotionControlsAdaptationTest {
         composeRule.setContent {
             MaterialTheme {
                 Box(Modifier.width(180.dp)) {
-                    PreviewMotionControls(enabled.value, false, { enabled.value = !enabled.value })
+                    PreviewMotionControls(enabled.value, PreviewSensorState.UNAVAILABLE, { enabled.value = !enabled.value })
                 }
             }
         }
@@ -63,7 +63,7 @@ class PreviewMotionControlsAdaptationTest {
         val enabled = mutableStateOf(true)
         composeRule.setContent {
             MaterialTheme(colorScheme = if (dark.value) darkColorScheme() else lightColorScheme()) {
-                PreviewMotionControls(enabled.value, false, { enabled.value = !enabled.value })
+                PreviewMotionControls(enabled.value, PreviewSensorState.UNAVAILABLE, { enabled.value = !enabled.value })
             }
         }
         composeRule.runOnIdle { dark.value = true }
@@ -79,7 +79,7 @@ class PreviewMotionControlsAdaptationTest {
         val enabled = mutableStateOf(false)
         composeRule.setContent {
             MaterialTheme {
-                PreviewMotionControls(enabled.value, false, { enabled.value = !enabled.value })
+                PreviewMotionControls(enabled.value, PreviewSensorState.UNAVAILABLE, { enabled.value = !enabled.value })
             }
         }
         repeat(5) {
@@ -95,7 +95,7 @@ class PreviewMotionControlsAdaptationTest {
         composeRule.setContent {
             MaterialTheme {
                 Box(Modifier.width(if (wide.value) 300.dp else 180.dp)) {
-                    PreviewMotionControls(true, false, {})
+                    PreviewMotionControls(true, PreviewSensorState.UNAVAILABLE, {})
                 }
             }
         }

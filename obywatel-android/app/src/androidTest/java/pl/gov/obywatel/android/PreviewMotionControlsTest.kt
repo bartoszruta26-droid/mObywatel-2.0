@@ -18,57 +18,57 @@ import org.junit.Test
 class PreviewMotionControlsTest {
     @get:Rule val composeRule = createComposeRule()
 
-    private fun show(enabled: Boolean, sensorActive: Boolean) {
+    private fun show(enabled: Boolean, sensorState: PreviewSensorState) {
         val active = mutableStateOf(enabled)
         composeRule.setContent {
             MaterialTheme {
-                PreviewMotionControls(active.value, sensorActive, { active.value = !active.value })
+                PreviewMotionControls(active.value, sensorState, { active.value = !active.value })
             }
         }
     }
 
     @Test fun disabledMotionHasAccessibleState() {
-        show(false, false)
+        show(false, PreviewSensorState.UNAVAILABLE)
         composeRule.onNodeWithText("Animuj").assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Animacja wyłączona"))
     }
 
     @Test fun enabledMotionHasAccessibleState() {
-        show(true, true)
+        show(true, PreviewSensorState.RECEIVING)
         composeRule.onNodeWithText("Wyłącz animację").assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Animacja włączona"))
     }
 
     @Test fun toggleCanEnableAndDisableMotion() {
-        show(false, true)
+        show(false, PreviewSensorState.RECEIVING)
         composeRule.onNodeWithText("Animuj").performClick()
         composeRule.onNodeWithText("Wyłącz animację").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Animuj").assertIsDisplayed()
     }
 
     @Test fun sensorlessModeShowsAccessibleNotice() {
-        show(true, false)
+        show(true, PreviewSensorState.UNAVAILABLE)
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
     @Test fun noSensorNoticeWhenMotionDisabled() {
-        show(false, false)
+        show(false, PreviewSensorState.UNAVAILABLE)
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
 
     @Test fun noSensorNoticeWhenSensorIsAvailable() {
-        show(true, true)
+        show(true, PreviewSensorState.RECEIVING)
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
 
     @Test fun sensorAvailabilityChangeUpdatesNotice() {
-        val active = mutableStateOf(false)
+        val active = mutableStateOf(PreviewSensorState.UNAVAILABLE)
         composeRule.setContent {
             MaterialTheme { PreviewMotionControls(true, active.value, {}) }
         }
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertIsDisplayed()
-        composeRule.runOnIdle { active.value = true }
+        composeRule.runOnIdle { active.value = PreviewSensorState.RECEIVING }
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
 }

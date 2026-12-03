@@ -92,4 +92,45 @@ class PreviewMotionSessionTest {
         val next = checkNotNull(session.sample(20f, 20f, 130_000_000L))
         check(next.pitch > 0f && next.roll == 0f)
     }
+    @Test fun registrationDoesNotProveSensorDelivery() {
+        val session = PreviewMotionSession()
+        check(session.sensorState == PreviewSensorState.INACTIVE)
+        check(session.start(notBeforeNanos = 100_000_000L) { true })
+        check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
+        check(session.sample(18f, 4f, 99_999_999L) == null)
+        check(session.sample(Float.NaN, 4f, 100_000_000L) == null)
+        check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
+        check(session.sample(18f, 4f, 101_000_000L) == PreviewTilt())
+        check(session.sensorState == PreviewSensorState.RECEIVING)
+    }
+
+    @Test fun newRegistrationWaitsAgainAfterCleanup() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(10f, 20f, 1L) != null)
+        check(session.sensorState == PreviewSensorState.RECEIVING)
+        session.stop {
+            check(session.sensorState == PreviewSensorState.INACTIVE)
+            check(session.sample(30f, 40f, 2L) == null)
+        }
+        check(session.start(notBeforeNanos = 6_000_000L) { true })
+        check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
+    }
+
+    @Test fun declinedRegistrationIsNotDisplayedAsWaiting() {
+        val session = PreviewMotionSession()
+        check(!session.start { false })
+        check(session.sensorState == PreviewSensorState.UNAVAILABLE)
+        check(session.sample(10f, 20f, 1L) == null)
+        session.stop { error("no listener registered") }
+        check(session.sensorState == PreviewSensorState.INACTIVE)
+    }
+
+    @Test fun duplicateStartDoesNotResetDeliveryStatus() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 10L) != null)
+        check(session.start { error("duplicate listener") })
+        check(session.sensorState == PreviewSensorState.RECEIVING)
+    }
 }

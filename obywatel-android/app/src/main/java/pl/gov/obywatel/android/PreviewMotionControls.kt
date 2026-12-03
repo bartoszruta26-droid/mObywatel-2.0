@@ -26,7 +26,7 @@ internal val previewMotionButtonForeground = Color.White
 @Composable
 internal fun PreviewMotionControls(
     animationEnabled: Boolean,
-    sensorActive: Boolean,
+    sensorState: PreviewSensorState,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     motionAllowed: Boolean = true
@@ -61,10 +61,17 @@ internal fun PreviewMotionControls(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else if (animationEnabled && !sensorActive) {
+        } else if (animationEnabled && sensorState == PreviewSensorState.UNAVAILABLE) {
             Text(
                 "Podgląd bez czujnika ruchu",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if (animationEnabled && sensorState == PreviewSensorState.AWAITING_SAMPLE) {
+            // A short-lived startup state should not interrupt a screen reader.
+            Text(
+                "Oczekiwanie na dane czujnika ruchu",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

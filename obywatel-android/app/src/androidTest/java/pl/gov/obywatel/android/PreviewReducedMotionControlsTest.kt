@@ -20,7 +20,7 @@ class PreviewReducedMotionControlsTest {
 
     @Test fun systemDisabledMotionShowsDisabledControlAndExplanation() {
         composeRule.setContent {
-            MaterialTheme { PreviewMotionControls(false, false, {}, motionAllowed = false) }
+            MaterialTheme { PreviewMotionControls(false, PreviewSensorState.UNAVAILABLE, {}, motionAllowed = false) }
         }
         composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Animacja niedostępna"))
@@ -31,7 +31,7 @@ class PreviewReducedMotionControlsTest {
     @Test fun restoringPreferenceRestoresControlWithoutClaimingActiveMotion() {
         val allowed = mutableStateOf(false)
         composeRule.setContent {
-            MaterialTheme { PreviewMotionControls(false, false, {}, motionAllowed = allowed.value) }
+            MaterialTheme { PreviewMotionControls(false, PreviewSensorState.UNAVAILABLE, {}, motionAllowed = allowed.value) }
         }
         composeRule.runOnIdle { allowed.value = true }
         composeRule.onNodeWithText("Animuj").assertIsEnabled()
