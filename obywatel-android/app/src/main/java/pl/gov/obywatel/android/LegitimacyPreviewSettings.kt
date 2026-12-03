@@ -1955,8 +1955,7 @@ internal fun UnifiedCredentialCard(
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
                     if (event.sensor != registeredSensor) return
-                    if (event.values.size < 3 || !event.values[0].isFinite() ||
-                        !event.values[1].isFinite() || !event.values[2].isFinite()) return
+                    if (!isUsablePreviewRotationVector(event.values)) return
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     val displayRotation = when (motionView.display?.rotation) {
                         android.view.Surface.ROTATION_0 -> PreviewDisplayRotation.NATURAL
