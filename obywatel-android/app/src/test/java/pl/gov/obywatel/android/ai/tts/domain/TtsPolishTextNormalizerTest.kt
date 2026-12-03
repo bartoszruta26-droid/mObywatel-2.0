@@ -171,11 +171,22 @@ class TtsPolishTextNormalizerTest {
     }
 
     @Test fun expandsWhitelistedCompoundUnitsWithOptionalSlashSpacing() {
-        val source = "1 MG / DL; 2 mg / kg; 1,5 ML / H"
+        val source = "1 mg / dL; 2 mg / kg; 1,5 mL / h"
         assertEquals(
             "1 miligram na decylitr; 2 miligramy na kilogram; 1,5 mililitra na godzinę",
             TtsPolishTextNormalizer.normalize(source).text
         )
+    }
+
+    @Test fun ambiguousUnitCasePreservesNumbersAndEveryUtf16Offset() {
+        val source = "🧪 2 Mg, 5 ML, 1 MG / DL, 1,5 ML / H, 3 Mmol/L, 4 ng/ML"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(source, result.text)
+        for (i in source.indices) {
+            assertEquals(i..i, result.sourceRangeForOutput(i, i + 1))
+        }
+        assertEquals("2 miligramy, 5 mililitrów, 3 milimole na litr",
+            TtsPolishTextNormalizer.normalize("2 mg, 5 mL, 3 mmol/L").text)
     }
 
     @Test fun preservesUnlistedCompoundUnitsRatiosAndRanges() {

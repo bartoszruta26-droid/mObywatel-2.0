@@ -509,6 +509,16 @@ object TtsPolishTextNormalizer {
         feminineGenitiveSingularCountNouns + neuterGenitiveSingularCountNouns +
         masculinePersonalGenitiveSingularCountNouns + dativePluralCountNouns +
         instrumentalPluralCountNouns + locativePluralCountNouns + unsupportedCaseCountNouns
+    // A broad matcher reserves the digits even when the symbol has ambiguous casing.
+    private val simpleUnitSpellings = setOf(
+        "mg", "mcg", "µg", "μg", "g", "kg", "ml", "mL", "l", "L", "cm", "mm", "mmHg", "°C"
+    )
+    private val compoundUnitSpellings = setOf(
+        "mg/dl", "mg/dL", "mg/kg", "mg/kg/dobę", "ml/h", "mL/h", "mmol/l", "mmol/L",
+        "µmol/l", "µmol/L", "μmol/l", "μmol/L", "umol/l", "umol/L", "ng/ml", "ng/mL",
+        "mEq/l", "mEq/L", "IU/ml", "IU/mL", "U/l", "U/L"
+    )
+
     private val unitForms = mapOf(
         "mg" to UnitForms("miligram", "miligramy", "miligramów", "miligramu"),
         "mcg" to UnitForms("mikrogram", "mikrogramy", "mikrogramów", "mikrogramu"),
@@ -703,8 +713,9 @@ object TtsPolishTextNormalizer {
             val number = match.groupValues[1]
             val unit = match.groupValues[3]
             val unitRange = match.groups[3]!!.range
-            val normalizedUnit = unit.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
-            val forms = compoundUnitForms[normalizedUnit] ?: return@forEach
+            val spelling = unit.filterNot { it.isWhitespace() }
+            if (spelling !in compoundUnitSpellings) return@forEach
+            val forms = compoundUnitForms.getValue(spelling.lowercase(Locale.ROOT))
             replacements += Replacement(
                 start = match.range.first,
                 end = match.range.last + 1,
@@ -726,6 +737,7 @@ object TtsPolishTextNormalizer {
             val number = match.groupValues[1]
             val unit = match.groupValues[3]
             val unitRange = match.groups[3]!!.range
+            if (unit !in simpleUnitSpellings) return@forEach
             val forms = unitForms.getValue(unit.lowercase(Locale.ROOT))
             replacements += Replacement(
                 start = match.range.first,

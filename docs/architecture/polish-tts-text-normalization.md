@@ -212,3 +212,7 @@ zakres Long nie wymaga konwersji całego ciągu na liczbę wielkiej precyzji.
 Spacja nierozdzielająca (U+00A0) i wąska spacja nierozdzielająca (U+202F) pozwalają rozpoznać jednostki tak samo jak zwykła spacja. Odstęp przed jednostką zachowuje oryginalny znak i pozycję UTF-16. W zapisie z grupami po trzy cyfry, takim jak `1 234 mg`, cały pomiar pozostaje w formie źródłowej. Dotyczy to również części dziesiętnej i jednostek złożonych.
 
 Data kropkowana i godzina po jawnej etykiecie muszą kończyć się na granicy całego tokenu. Formy takie jak `data: 05.03.2026_archiwum`, `data: 05.03.2026.2` i `godzina 08:05+01:00` zachowują zapis źródłowy. Kropka kończąca zdanie pozostaje poza mapowaniem rozwinięcia.
+
+### Wielkość liter w symbolach jednostek
+
+Reguły rozróżniają m.in. `mg` i `Mg` oraz `mL` i `ML`. Dla obsługiwanych oznaczeń litra dopuszczają oba warianty, np. `mg/dL`, `mg/dl`, `ng/mL` i `ng/ml`. Przy niejednoznacznej pisowni pozostawiają całą liczbę, symbol jednostki oraz oryginalne pozycje UTF-16. Odstępy wokół ukośnika są dozwolone.
