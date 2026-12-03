@@ -91,14 +91,14 @@ Rozwinięty dzień mapuje się do dokładnego zakresu źródłowych cyfr UTF-16;
 
 ## Ograniczony odczyt godzin cyfrowych — etap TTS-01M
 
-Normalizator rozwija zapis 24-godzinny wyłącznie po jawnej etykiecie `godzina`, `godz.`, `o godzinie` lub `o godz.`. Obsługiwane są godziny 01–23 i minuty 00–59 zapisane jako `HH:MM` (dopuszczalna jest także jednogłoskowa część godzinowa, np. `8:05`).
+Normalizator rozwija zapis 24-godzinny wyłącznie po jawnej etykiecie `godzina`, `godz.`, `o godzinie` lub `o godz.`. Obsługiwane są godziny 01–23 i minuty 00–59 zapisane jako `HH:MM` (dopuszczalna jest także jednocyfrowa część godzinowa, np. `8:05`).
 
 - `Godzina 08:30` → `Godzina ósma trzydzieści`
 - `godz. 9:05` → `godzina dziewiąta zero pięć`
 - `o godzinie 14:00` → `o godzinie czternastej`
 - `o godz. 21:45` → `o godzinie dwudziestej pierwszej czterdzieści pięć`
 
-Forma godziny zależy wyłącznie od jawnego kontekstu: mianownik po `godzina`/`godz.` oraz miejscownik po `o godzinie`/`o godz.`. Skróty `godz.` i `o godz.` są rozwijane odpowiednio do `godzina` i `o godzinie`, aby silnik syntezy otrzymał pełną formę leksykalną. Minuty 01–09 zachowują informację o zerze wiodącym („zero pięć”), a `00` minut nie jest wypowiadane. Godzina `00`, zapisy z sekundami, strefą czasową, niepoprawne wartości i godziny bez jawnej etykiety pozostają bez zmian. Cały wypowiedziany czas mapuje się do dokładnego zakresu źródłowego UTF-16. Reguła nie interpretuje stref czasowych, czasu letniego, dat ani znaczenia terminu wizyty i wymaga przeglądu językowego oraz odsłuchowego przed zastosowaniem klinicznym.
+Forma godziny zależy wyłącznie od jawnego kontekstu: mianownik po `godzina`/`godz.` oraz miejscownik po `o godzinie`/`o godz.`. Skróty `godz.` i `o godz.` są rozwijane odpowiednio do `godzina` i `o godzinie`, aby silnik syntezy otrzymał pełną formę leksykalną. Minuty 01–09 zachowują informację o zerze wiodącym („zero pięć”), a `00` minut nie jest wypowiadane. Godzina `00`, zapisy z sekundami, strefą czasową, niepoprawne wartości i godziny bez jawnej etykiety pozostają bez zmian. Godzina, dwukropek i minuty mają osobne zakresy UTF-16. W zapisie `08:05` słowo „zero” wskazuje pierwszą cyfrę minut, a „pięć” drugą. Dla pełnej godziny wypowiedziane słowo obejmuje również niewypowiadane `:00`. Reguła nie interpretuje stref czasowych, czasu letniego, dat ani znaczenia terminu wizyty i wymaga przeglądu językowego oraz odsłuchowego przed zastosowaniem klinicznym.
 
 ## Obsługiwane jednostki
 

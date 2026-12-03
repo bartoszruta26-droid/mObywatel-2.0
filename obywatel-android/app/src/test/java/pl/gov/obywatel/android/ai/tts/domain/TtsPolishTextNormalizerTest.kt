@@ -971,4 +971,20 @@ class TtsPolishTextNormalizerTest {
         val originalStart = source.indexOf("08:05")
         assertEquals(originalStart until originalStart + 5, result.sourceRangeForOutput(outputStart, outputStart + time.length))
     }
+
+    @Test fun mapsHourColonAndMinuteDigitsInLabelledTime() {
+        val source = "😀 o godzinie 21:05"
+        val result = TtsPolishTextNormalizer.normalize(source)
+        val hour = "dwudziestej pierwszej"
+        assertEquals("😀 o godzinie $hour zero pięć", result.text)
+        val start = result.text.indexOf(hour)
+        val digits = source.indexOf("21")
+        val colon = source.indexOf(':')
+        assertEquals(digits until colon, result.sourceRangeForOutput(start, start + hour.length))
+        assertEquals(colon..colon, result.sourceRangeForOutput(start + hour.length, start + hour.length + 1))
+        assertEquals(colon + 1..colon + 1, result.sourceRangeForOutput(result.text.indexOf("zero"), result.text.indexOf("zero") + 4))
+        assertEquals(source.lastIndex..source.lastIndex, result.sourceRangeForOutput(result.text.indexOf("pięć"), result.text.length))
+        val exact = TtsPolishTextNormalizer.normalize("godzina 8:00")
+        assertEquals(8 until 12, exact.sourceRangeForOutput(8, exact.text.length))
+    }
 }

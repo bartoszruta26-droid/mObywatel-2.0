@@ -611,9 +611,10 @@ object TtsPolishTextNormalizer {
             val nominativeMatch = labelledTimeNominativePrefixContextPattern.find(prefix)
             val labelMatch = locativeMatch ?: nominativeMatch ?: return@forEach
             val locative = locativeMatch != null
-            val spokenTime = spellLabeledTime(
-                match.groupValues[1], match.groupValues[2], locative
-            ) ?: return@forEach
+            val hour = match.groupValues[1].toInt()
+            if (hour !in 1..23) return@forEach
+            val minute = match.groupValues[2].toInt()
+            val spokenHour = (if (locative) timeHourLocative else timeHourNominative)[hour]
             val labelText = labelMatch.value.trim()
             if (abbreviatedTimeLabelPattern.matches(labelText)) {
                 val spokenLabel = applySourceCasing(labelText, if (locative) "o godzinie" else "godzina")
@@ -626,7 +627,21 @@ object TtsPolishTextNormalizer {
                     replacements += Replacement(labelEnd, timeStart, labelEnd, " ")
                 }
             }
-            replacements += Replacement(match.range.first, match.range.last + 1, match.range.first, spokenTime)
+            val start = match.range.first
+            val end = match.range.last + 1
+            if (minute == 0) {
+                replacements += Replacement(start, end, start, spokenHour)
+            } else {
+                val colon = start + match.groupValues[1].length
+                replacements += Replacement(start, colon, start, spokenHour)
+                replacements += Replacement(colon, colon + 1, colon, " ")
+                val digits = colon + 1
+                if (minute < 10) {
+                    replacements += Replacement(digits, digits + 1, digits, "zero ")
+                }
+                val minuteStart = if (minute < 10) digits + 1 else digits
+                replacements += Replacement(minuteStart, end, minuteStart, spellCardinal(minute, null))
+            }
         }
         numericLabeledDatePattern.findAll(matchingText).forEach { match ->
             if (match.range.first in groupedDigits) return@forEach
@@ -832,25 +847,6 @@ object TtsPolishTextNormalizer {
         return normalized.length <= 3 &&
             normalized.all(Char::isLetter) &&
             normalized !in shortCountNouns
-    }
-
-    private fun spellLabeledTime(
-        hourToken: String,
-        minuteToken: String,
-        locative: Boolean
-    ): String? {
-        val hour = hourToken.toIntOrNull() ?: return null
-        val minute = minuteToken.toIntOrNull() ?: return null
-        if (hour !in 1..23 || minute !in 0..59) return null
-
-        val hourForms = if (locative) timeHourLocative else timeHourNominative
-        val hourForm = hourForms.getOrNull(hour) ?: return null
-        val minuteForm = when {
-            minute == 0 -> ""
-            minute < 10 -> "zero " + spellCardinal(minute, null)
-            else -> spellCardinal(minute, null)
-        }
-        return if (minuteForm.isEmpty()) hourForm else hourForm + " " + minuteForm
     }
 
     private fun spellDateDayOrdinalGenitive(day: Int): String {
