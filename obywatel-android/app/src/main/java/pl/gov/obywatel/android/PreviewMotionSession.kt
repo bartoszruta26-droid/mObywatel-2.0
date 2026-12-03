@@ -5,10 +5,12 @@ package pl.gov.obywatel.android
 /** Owns a single main-thread sensor registration and discards events after cleanup. */
 internal class PreviewMotionSession {
     private var filter: PreviewMotionFilter? = null
+    private var sampleFloorNanos = 0L
 
-    fun start(register: () -> Boolean): Boolean {
+    fun start(notBeforeNanos: Long = 0L, register: () -> Boolean): Boolean {
         if (filter != null) return true
         if (!register()) return false
+        sampleFloorNanos = notBeforeNanos
         filter = PreviewMotionFilter()
         return true
     }
@@ -22,5 +24,8 @@ internal class PreviewMotionSession {
     fun sample(
         pitch: Float, roll: Float, time: Long,
         displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL
-    ): PreviewTilt? = filter?.update(pitch, roll, time, displayRotation)
+    ): PreviewTilt? {
+        if (time < sampleFloorNanos) return null
+        return filter?.update(pitch, roll, time, displayRotation)
+    }
 }

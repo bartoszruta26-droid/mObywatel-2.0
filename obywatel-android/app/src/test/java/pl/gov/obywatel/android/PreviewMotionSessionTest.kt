@@ -44,4 +44,30 @@ class PreviewMotionSessionTest {
     @Test fun stopClosesSessionBeforeUnregister() {
         val s=PreviewMotionSession();s.start{true};s.stop{check(s.sample(0f,0f,1)==null)}
     }
+    @Test fun staleSampleDoesNotBecomeTheFirstAnchor() {
+        val session = PreviewMotionSession()
+        check(session.start(notBeforeNanos = 100_000_000L) { true })
+        check(session.sample(20f, -20f, 99_999_999L) == null)
+        check(session.sample(3f, 4f, 100_000_000L) == PreviewTilt())
+        check(session.sample(3f, 4f, 120_000_000L) == PreviewTilt())
+    }
+
+    @Test fun resumeRejectsAnOlderDeliveryBeforeAnchoring() {
+        val session = PreviewMotionSession()
+        check(session.start(notBeforeNanos = 100_000_000L) { true })
+        check(session.sample(12f, 16f, 120_000_000L) == PreviewTilt())
+        session.stop {}
+        check(session.start(notBeforeNanos = 300_000_000L) { true })
+        check(session.sample(-35f, 24f, 210_000_000L) == null)
+        check(session.sample(1f, 2f, 315_000_000L) == PreviewTilt())
+        val tilt = checkNotNull(session.sample(10f, 2f, 340_000_000L))
+        check(tilt.pitch > 0f && tilt.roll == 0f)
+    }
+
+    @Test fun duplicateStartDoesNotMoveTheSampleFloor() {
+        val session = PreviewMotionSession()
+        check(session.start(notBeforeNanos = 100_000_000L) { true })
+        check(session.start(notBeforeNanos = 200_000_000L) { error("duplicate registration") })
+        check(session.sample(1f, 2f, 110_000_000L) == PreviewTilt())
+    }
 }

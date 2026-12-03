@@ -1989,7 +1989,9 @@ internal fun UnifiedCredentialCard(
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
-            motionSensorActive = session.start {
+            // SensorEvent.timestamp uses the same clock as elapsedRealtimeNanos().
+            // A queued sample from before this resume must not anchor the preview.
+            motionSensorActive = session.start(notBeforeNanos = android.os.SystemClock.elapsedRealtimeNanos()) {
                 registeredSensor = registerPreviewSensor(motionSensors) { candidate ->
                     sensorManager.registerListener(
                         listener,
