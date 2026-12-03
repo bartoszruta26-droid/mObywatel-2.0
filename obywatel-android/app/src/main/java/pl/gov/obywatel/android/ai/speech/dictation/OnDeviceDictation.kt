@@ -36,16 +36,7 @@ internal suspend fun recognizeOnDevice(context: Context): String = withContext(D
 
                 override fun onError(error: Int) {
                     if (!continuation.isActive) return
-                    val message = when (error) {
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                            "Nie rozpoznano wypowiedzi. Proszę spróbować ponownie."
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Brak dostępu do mikrofonu."
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                            "Polski model rozpoznawania mowy jest niedostępny na urządzeniu."
-                        SpeechRecognizer.ERROR_AUDIO -> "Mikrofon jest niedostępny."
-                        else -> "Lokalne dyktowanie zostało przerwane."
-                    }
-                    continuation.resumeWithException(DictationFailure(message))
+                    continuation.resumeWithException(DictationFailure(dictationErrorMessage(error)))
                 }
 
                 override fun onReadyForSpeech(params: Bundle?) = Unit
@@ -65,4 +56,17 @@ internal suspend fun recognizeOnDevice(context: Context): String = withContext(D
     } finally {
         recognizer.destroy()
     }
+}
+
+internal fun dictationErrorMessage(error: Int): String = when (error) {
+    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+        "Nie rozpoznano wypowiedzi. Proszę spróbować ponownie."
+    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Brak dostępu do mikrofonu."
+    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+        "Polski model rozpoznawania mowy jest niedostępny na urządzeniu."
+    SpeechRecognizer.ERROR_AUDIO -> "Mikrofon jest niedostępny."
+    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Rozpoznawanie mowy jest zajęte. Spróbuj ponownie za chwilę."
+    SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> "Zbyt wiele prób dyktowania. Odczekaj chwilę przed kolejną."
+    SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Utracono połączenie z lokalną usługą mowy. Uruchom dyktowanie ponownie."
+    else -> "Lokalne dyktowanie zostało przerwane."
 }

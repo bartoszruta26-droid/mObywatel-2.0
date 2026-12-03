@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.speech.dictation
 
+import android.speech.SpeechRecognizer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.single
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertArrayEquals
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +78,30 @@ class DictationDraftEditorTest {
         field.performTextClearance()
         field.performTextInput("Tekst po korekcie")
         field.assertTextContains("Tekst po korekcie")
+    }
+
+    @Test fun serviceFailuresExplainAvailableRecoveryActions() {
+        val expected = mapOf(
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY to "Rozpoznawanie mowy jest zajęte. Spróbuj ponownie za chwilę.",
+            SpeechRecognizer.ERROR_TOO_MANY_REQUESTS to "Zbyt wiele prób dyktowania. Odczekaj chwilę przed kolejną.",
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED to "Utracono połączenie z lokalną usługą mowy. Uruchom dyktowanie ponownie.",
+            8_888 to "Lokalne dyktowanie zostało przerwane."
+        )
+        expected.forEach { (code, message) -> assertEquals(message, dictationErrorMessage(code)) }
+    }
+
+    @Test fun emptyRecognitionAndRetryLeaveTheTypedDraftIntact() {
+        var calls = 0
+        compose.setContent { DictationDraftEditor(unavailable = null) { if (++calls == 1) "  " else "Propozycja" } }
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("Tekst użytkownika")
+        compose.onNodeWithText("Dyktuj po polsku").performClick()
+        compose.onNodeWithText("Nie rozpoznano wypowiedzi. Proszę spróbować ponownie.").assertIsDisplayed()
+        compose.onNodeWithText("Wstaw tekst").assertDoesNotExist()
+        compose.onNodeWithText("Dyktuj po polsku").performClick()
+        compose.onNodeWithText("Odrzuć").performClick()
+        field.assertTextContains("Tekst użytkownika")
+        compose.onNodeWithText("Propozycja").assertDoesNotExist()
     }
 
     @Test fun lateFailureCannotInterruptTheNextRecording() {

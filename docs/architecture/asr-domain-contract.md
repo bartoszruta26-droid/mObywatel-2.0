@@ -89,3 +89,5 @@ Test instrumentacyjny `DictationDraftEditorTest` przeprowadza syntetyczne PCM pr
 Przed odczytem audio bramka sprawdza, czy dostawca deklaruje żądany tag językowy. Porównanie pomija wielkość liter i wymaga zgodności całego tagu. Sesję ogranicza krótszy z dwóch limitów czasu, użytkownika i silnika. Ten sam limit obowiązuje dla porcji PCM oraz czasów transkrypcji. Tekst częściowy trafia do odbiorcy tylko wtedy, gdy żądanie go dopuszcza i silnik deklaruje jego obsługę.
 
 Anulowanie dyktowania zwalnia przycisk nagrywania także wtedy, gdy adapter kończy poprzednie żądanie z opóźnieniem. Wynik ani błąd poprzedniej sesji nie może zmienić propozycji lub stanu kolejnego nagrania. Test Compose symuluje dwóch kolejnych odbiorców wyniku bez użycia mikrofonu.
+
+Edytor zachowuje treść po pustym rozpoznaniu i odrzuceniu propozycji. Stan nasłuchiwania i komunikaty o błędach są ogłaszane przez usługi dostępności. Przy zajętym silniku, ograniczeniu liczby żądań lub rozłączeniu lokalnej usługi użytkownik otrzymuje osobną wskazówkę i sam wybiera kolejną próbę.

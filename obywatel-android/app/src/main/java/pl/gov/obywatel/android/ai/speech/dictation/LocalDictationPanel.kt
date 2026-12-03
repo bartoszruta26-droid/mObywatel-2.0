@@ -25,6 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -133,7 +136,7 @@ internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () ->
                 }
             }
             recording != null -> {
-                Text("Nasłuchiwanie…")
+                Text("Nasłuchiwanie…", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 OutlinedButton(onClick = { cancelRecording() }) { Text("Anuluj dyktowanie") }
             }
             unavailable != null -> Text(unavailable)
@@ -144,8 +147,11 @@ internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () ->
                     try {
                         val result = withTimeoutOrNull(60_000L) { recognize() }
                         ensureActive()
-                        suggestion = result
-                        if (result == null) error = "Upłynął czas dyktowania."
+                        when {
+                            result == null -> error = "Upłynął czas dyktowania."
+                            result.isBlank() -> error = "Nie rozpoznano wypowiedzi. Proszę spróbować ponownie."
+                            else -> suggestion = result
+                        }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: DictationFailure) {
@@ -162,6 +168,6 @@ internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () ->
                 job.start()
             }) { Text("Dyktuj po polsku") }
         }
-        error?.let { Text(it) }
+        error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
     }
 }
