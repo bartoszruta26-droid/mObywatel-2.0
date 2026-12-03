@@ -77,4 +77,41 @@ class PreviewRotationVectorTest {
     @Test fun normalizedVector() {
         assertEquals(true, isUsablePreviewRotationVector(floatArrayOf(0.5f,0.5f,0.5f,0.5f)))
     }
+
+    @Test fun acceptedDriftCannotProduceANonFinitePitch() {
+        val output = FloatArray(4)
+        val raw = floatArrayOf(0.72f, 0f, 0f, 0.72f)
+        check(normalizePreviewRotationVector(raw, output))
+        check(kotlin.math.abs(output.sumOf { it.toDouble() * it } - 1.0) < 1e-6)
+        // Android's 3x3 rotation matrix contains 2*x*w for this sample.
+        val pitchTerm = 2f * output[0] * output[3]
+        check(kotlin.math.asin(pitchTerm).isFinite())
+    }
+
+    @Test fun implicitScalarIsReconstructedAndNearHalfTurnIsNormalized() {
+        val output = FloatArray(4)
+        check(normalizePreviewRotationVector(floatArrayOf(0f, 0.6f, 0f), output))
+        check(kotlin.math.abs(output[3] - 0.8f) < 1e-6)
+        check(normalizePreviewRotationVector(floatArrayOf(1.001f, 0f, 0f), output))
+        check(output.contentEquals(floatArrayOf(1f, 0f, 0f, 0f)))
+    }
+
+    @Test fun negativeScalarAndSourceArePreservedWithoutReadingAccuracy() {
+        val input = floatArrayOf(0.5f, 0.5f, 0.5f, -0.5f, Float.NaN)
+        val snapshot = input.copyOf()
+        val out = FloatArray(4)
+        check(normalizePreviewRotationVector(input, out))
+        check(out.contentEquals(floatArrayOf(0.5f, 0.5f, 0.5f, -0.5f)))
+        check(input.contentEquals(snapshot))
+    }
+
+    @Test fun rejectedInputDoesNotChangeDestination() {
+        val out = floatArrayOf(3f, 4f, 5f, 6f)
+        for (invalid in listOf(floatArrayOf(0f, 0f), floatArrayOf(0f, 0f, 0f, 0f),
+            floatArrayOf(Float.NaN, 0f, 0f, 1f), floatArrayOf(1f, 0f, 0f, 1f))) {
+            check(!normalizePreviewRotationVector(invalid, out))
+            check(out.contentEquals(floatArrayOf(3f, 4f, 5f, 6f)))
+        }
+    }
+
 }

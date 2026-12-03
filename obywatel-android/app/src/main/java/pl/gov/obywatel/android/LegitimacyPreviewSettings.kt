@@ -1954,6 +1954,7 @@ internal fun UnifiedCredentialCard(
     val motionView = androidx.compose.ui.platform.LocalView.current
     if (animationEnabled && motionSensors.isNotEmpty() && sensorManager != null) {
         LifecycleResumeEffect(Triple(documentKey, motionSensors, sensorManager), motionView) {
+            val normalizedRotation = FloatArray(4)
             val rotationMatrix = FloatArray(9)
             val screenMatrix = FloatArray(9)
             val orientation = FloatArray(3)
@@ -1962,8 +1963,8 @@ internal fun UnifiedCredentialCard(
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
                     if (event.sensor != registeredSensor) return
-                    if (!isUsablePreviewRotationVector(event.values)) return
-                    android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                    if (!normalizePreviewRotationVector(event.values, normalizedRotation)) return
+                    android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, normalizedRotation)
                     val displayRotation = when (motionView.display?.rotation) {
                         android.view.Surface.ROTATION_0 -> PreviewDisplayRotation.NATURAL
                         android.view.Surface.ROTATION_90 -> PreviewDisplayRotation.QUARTER
