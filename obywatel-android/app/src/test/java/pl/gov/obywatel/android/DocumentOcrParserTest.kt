@@ -43,4 +43,15 @@ class DocumentOcrParserTest {
  }
 
 
+
+ @Test fun ocrStatusAppliesToAllSupportedSources() {
+  val empty = DocumentOcrParser.resultMessage(" ", 0)
+  assertTrue(empty.contains("Nie wykryto tekstu"))
+  assertTrue(!empty.contains("nagraniu"))
+  val recognized = DocumentOcrParser.resultMessage("Tekst testowy", 3)
+  assertTrue(recognized.contains("3"))
+  assertTrue(recognized.contains("Sprawdź każdą wartość"))
+  assertTrue(!recognized.contains("filmu"))
+  assertTrue(DocumentOcrParser.resultMessage("Tekst", -1).contains("pól: 0"))
+ }
 }

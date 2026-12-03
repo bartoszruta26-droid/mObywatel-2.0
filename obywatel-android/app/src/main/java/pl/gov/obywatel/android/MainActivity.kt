@@ -160,6 +160,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -188,8 +191,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<String, String>, context: Context, saveMessage: (String) -> Unit) {
     var processing by remember { mutableStateOf(false) }
-    var recognizedText by remember { mutableStateOf(fields["${categoryId}OcrText"].orEmpty()) }
-    var mappedCount by remember { mutableIntStateOf(0) }
+    var recognizedText by remember(categoryId) { mutableStateOf(fields["${categoryId}OcrText"].orEmpty()) }
+    var mappedCount by remember(categoryId) { mutableIntStateOf(0) }
     var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
     val key = "${categoryId}OcrText"
 
@@ -203,8 +206,7 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
             if (value.isNotBlank() && fields[field].isNullOrBlank()) { fields[field] = value; applied++ }
         }
         mappedCount = applied
-        saveMessage(if (raw.isBlank()) "Nie wykryto tekstu w nagraniu. Nagraj dokument ponownie, prowadząc kamerę powoli i utrzymując ostrość."
-            else "Analiza filmu zakończona. Rozpoznano tekst z klatek nagrania i zaproponowano uzupełnienie $applied pustych pól. Sprawdź każdą wartość przed zapisaniem.")
+        saveMessage(DocumentOcrParser.resultMessage(raw, applied))
     }
 
     fun recognizeImage(uri: Uri) {
@@ -427,11 +429,14 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
                     photoPicker.launch("image/*")
                 }
             }
-            if (processing) Text("Analiza klatek filmu i uzupełnianie pól…", color = MaterialTheme.colorScheme.primary)
+            if (processing) Text("Rozpoznawanie tekstu dokumentu…", color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (mappedCount > 0) Text("Wstępnie uzupełniono $mappedCount pustych pól", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             if (recognizedText.isNotBlank()) {
-                Text("Tekst rozpoznany z nagrania — sprawdź", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                Text(recognizedText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("Rozpoznany tekst — do sprawdzenia", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                SelectionContainer {
+                    Text(recognizedText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
@@ -4857,6 +4862,7 @@ private fun CredentialAppearanceEditorEntry(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    var ocrStatus by remember(documentKey) { mutableStateOf("") }
     val ocrStorageKey = "groupedOcr_${documentKey.hashCode().toUInt().toString(16)}"
     val ocrFields = remember(documentKey) {
         mutableStateMapOf<String, String>().apply {
@@ -4873,12 +4879,19 @@ private fun CredentialAppearanceEditorEntry(
                 // OCR jest renderowany w jednym, stałym miejscu nad edytorem dokumentu.
                 // Formularz potomny nie może dodawać kolejnego panelu OCR do nagłówka.
                 if (showOcrStage) {
-                    GeneralDocumentOcrEditor(documentKey, ocrFields, context) {
+                    GeneralDocumentOcrEditor(documentKey, ocrFields, context) { message ->
+                        ocrStatus = message
                         val snapshot = DemoIdentityStore.load(context).toMutableMap()
                         val savedOcr = JSONObject()
                         ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
                         snapshot[ocrStorageKey] = savedOcr.toString()
                         DemoIdentityStore.save(context, snapshot)
+                    }
+                    if (ocrStatus.isNotBlank()) {
+                        Text(ocrStatus, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite })
                     }
                     val suggestions = ocrFields.filterKeys { it != "${documentKey}OcrText" && it.isNotBlank() }
                     if (suggestions.isNotEmpty()) {
