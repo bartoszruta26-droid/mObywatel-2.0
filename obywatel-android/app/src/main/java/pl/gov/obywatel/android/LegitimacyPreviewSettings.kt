@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1935,11 +1936,11 @@ internal fun UnifiedCredentialCard(
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
     }
-    DisposableEffect(documentKey, animationEnabled, rotationVectorSensor, sensorManager) {
-        if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
+    if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
+        LifecycleResumeEffect(Triple(documentKey, rotationVectorSensor, sensorManager)) {
             val rotationMatrix = FloatArray(9)
             val orientation = FloatArray(3)
-            val motionFilter = PreviewMotionFilter()
+            val session = PreviewMotionSession()
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
                     if (event.values.size < 3 || !event.values[0].isFinite() ||
@@ -1947,30 +1948,35 @@ internal fun UnifiedCredentialCard(
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
                     // Przechylenie względem pozycji startowej, bez zależności od kierunku kompasu.
-                    val tilt = motionFilter.update(
+                    val tilt = session.sample(
                         Math.toDegrees(orientation[1].toDouble()).toFloat(),
                         Math.toDegrees(orientation[2].toDouble()).toFloat(),
                         event.timestamp
-                    )
+                    ) ?: return
                     sensorPitch = tilt.pitch
                     sensorRoll = tilt.roll
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
-            sensorManager.registerListener(
-                listener,
-                rotationVectorSensor,
-                android.hardware.SensorManager.SENSOR_DELAY_GAME
-            )
-            onDispose {
-                sensorManager.unregisterListener(listener)
-                sensorPitch = 0f
-                sensorRoll = 0f
+            session.start {
+                try {
+                    sensorManager.registerListener(
+                        listener,
+                        rotationVectorSensor,
+                        android.hardware.SensorManager.SENSOR_DELAY_GAME
+                    )
+                } catch (_: SecurityException) {
+                    false
+                }
             }
-        } else {
-            sensorPitch = 0f
-            sensorRoll = 0f
-            onDispose { }
+            onPauseOrDispose {
+                try {
+                    session.stop { sensorManager.unregisterListener(listener) }
+                } finally {
+                    sensorPitch = 0f
+                    sensorRoll = 0f
+                }
+            }
         }
     }
     val animationRotation by animateFloatAsState(
