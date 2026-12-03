@@ -114,3 +114,5 @@ Dodano `DocumentDraftAssistantWorkflow`, który:
 Nie przekazuje strumieniowego, częściowego JSON do edytora. Do interfejsu trafia wyłącznie zwalidowany projekt ze statusem `DRAFT`, wymagający ręcznej weryfikacji.
 
 Parser odrzuca zbyt długi tekst przed alokacją bufora UTF-8 i sprawdza limit bajtów również dla znaków wielobajtowych. Przy błędnym JSON zwraca ogólną przyczynę użytkową. Wyjątek parsera JSON może zawierać treść proponowanych pól, dlatego pozostaje wewnątrz granicy parsowania.
+
+Przy nakładaniu zatwierdzonego projektu wskazany identyfikator musi odpowiadać jednemu blokowi tekstowemu w całym dokumencie. Sprawdzenie wszystkich odwołań poprzedza utworzenie kopii. Test obejmuje dwie fikcyjne strony o powtarzającym się identyfikatorze bloku.

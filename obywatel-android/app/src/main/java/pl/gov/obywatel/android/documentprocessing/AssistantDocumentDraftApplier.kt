@@ -29,16 +29,20 @@ object AssistantDocumentDraftApplier {
             "Dwa pola nie mogą nadpisywać tego samego bloku tekstowego."
         }
 
-        val allBlocks = document.pages.flatMap { it.blocks }.associateBy { it.id }
-        fieldToBlockId.values.forEach { blockId ->
-            require(allBlocks[blockId] is TextDocumentBlock) {
-                "Każde pole musi wskazywać istniejący blok tekstowy."
-            }
-        }
-
         val fieldsByBlockId = fieldToBlockId.entries.associate { (fieldId, blockId) ->
             blockId to fieldsById.getValue(fieldId)
         }
+        val matched = mutableSetOf<String>()
+        for (page in document.pages) {
+            for (block in page.blocks) {
+                if (block.id !in fieldsByBlockId) continue
+                require(block is TextDocumentBlock && matched.add(block.id)) {
+                    "Pole musi wskazywać dokładnie jeden blok tekstowy w całym dokumencie."
+                }
+            }
+        }
+        require(matched == fieldsByBlockId.keys) { "Nie znaleziono docelowego bloku tekstowego." }
+
         return document.copy(
             pages = document.pages.map { page ->
                 page.copy(
