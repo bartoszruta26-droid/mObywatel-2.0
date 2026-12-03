@@ -13,6 +13,7 @@ import android.os.ParcelFileDescriptor
 import java.io.ByteArrayOutputStream
 import java.io.File
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -205,6 +206,10 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
     }
     LaunchedEffect(context) { refreshAssets() }
     var section by rememberSaveable { mutableStateOf("generator") }
+    // Android system Back follows the same hierarchy as the visible Back controls.
+    BackHandler(enabled = section == "appearance" || section == "legitimacy" || section == "certificateAppearance") {
+        section = if (section == "appearance") "generator" else "appearance"
+    }
     var status by remember { mutableStateOf("") }
     var previewSvg by remember { mutableStateOf<String?>(null) }
     var previewTitle by remember { mutableStateOf("") }

@@ -323,4 +323,21 @@ class BankAccountsNavigationTest {
             assertTrue(prefs.getString("document_stacks", "").orEmpty().isEmpty())
         }
     }
+
+    @Test
+    fun systemBackReturnsThroughCertificateAppearanceHierarchy() {
+        openCertificateStudio()
+        composeRule.onNodeWithTag("certificate-tab-appearance").performScrollTo().performClick()
+        composeRule.onNodeWithText("Wygląd zaświadczenia").performScrollTo().performClick()
+        composeRule.onNodeWithText("Wspólny wygląd zaświadczenia").assertIsDisplayed()
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.onNodeWithText("Wygląd legitymacji").performScrollTo().performClick()
+        composeRule.onNodeWithText("‹  Powrót do wyglądu dokumentów").performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Domyślny wygląd dokumentów").assertIsDisplayed()
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Generator certyfikatu PDF").assertIsDisplayed()
+    }
 }
