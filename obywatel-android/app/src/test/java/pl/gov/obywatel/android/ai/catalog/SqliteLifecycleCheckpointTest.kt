@@ -47,14 +47,15 @@ class SqliteLifecycleCheckpointTest {
         }
     }
 
-    private fun read() = open().use { db ->
+    private fun read() = open().use { read(it) }
+
+    private fun read(db: Connection): String =
         db.createStatement().use { statement ->
             statement.executeQuery("SELECT tuple FROM anchor WHERE id=1").use { rows ->
                 check(rows.next())
                 rows.getString(1)
             }
         }
-    }
 
     @Test fun independentConnectionsCommitOnlyOneSuccessorOfTheSameTuple() {
         initialize()
@@ -98,6 +99,29 @@ class SqliteLifecycleCheckpointTest {
                 assertFalse(replace(contender, initial, competing))
                 assertEquals(encode(accepted), read())
             }
+        }
+    }
+
+    @Test fun staleWalReaderMustReleaseItsSnapshotBeforeRetrying() {
+        initialize()
+        val accepted = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))
+        val competing = initial.copy(transitionSequence = 2, transitionSha256 = "c".repeat(64))
+        open().use { reader ->
+            reader.createStatement().use { statement ->
+                statement.executeQuery("PRAGMA journal_mode=WAL").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals("wal", rows.getString(1))
+                }
+            }
+            reader.autoCommit = false
+            assertEquals(encode(initial), read(reader))
+            open().use { writer -> assertTrue(replace(writer, initial, accepted)) }
+            assertEquals(encode(initial), read(reader))
+            val failure = assertThrows(SQLException::class.java) { replace(reader, initial, competing) }
+            assertEquals(5, failure.errorCode and 0xff) // SQLITE_BUSY, including SQLITE_BUSY_SNAPSHOT
+            reader.rollback()
+            assertFalse(replace(reader, initial, competing))
+            assertEquals(encode(accepted), read(reader))
         }
     }
 
