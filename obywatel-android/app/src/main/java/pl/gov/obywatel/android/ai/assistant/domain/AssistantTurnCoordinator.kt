@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.domain
 
+import java.util.Collections
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collect
@@ -66,13 +67,19 @@ class AssistantTurnCoordinator(
         policy: AssistantToolSessionPolicy,
         onEvent: suspend (AssistantTurnEvent) -> Unit = {}
     ): AssistantTurnResult {
-        val transcript = request.messages.toMutableList()
         val completeText = StringBuilder()
         val toolResults = mutableListOf<AssistantTurnToolResult>()
         val seenCallIds = mutableSetOf<String>()
         var toolRounds = 0
 
         try {
+            require(request.messages.size <= LlmRequest.MAX_MESSAGES)
+            require(request.stopSequences.size <= LlmRequest.MAX_STOP_SEQUENCES)
+            val stops = Collections.unmodifiableList(ArrayList(request.stopSequences))
+            val transcript = request.messages.mapTo(mutableListOf()) { message ->
+                require(message.content.size <= LlmMessage.MAX_CONTENT_PARTS)
+                message.copy(content = Collections.unmodifiableList(ArrayList(message.content)))
+            }
             while (true) {
                 if (request.executionMode == LlmExecutionMode.LOCAL_ONLY &&
                     provider.capabilities.executionLocation != LlmExecutionLocation.LOCAL
@@ -84,7 +91,7 @@ class AssistantTurnCoordinator(
                 var completion: LlmEvent.Completed? = null
                 var failure: LlmEvent.Failed? = null
 
-                provider.generate(request.copy(messages = transcript.toList())).collect { event ->
+                provider.generate(request.copy(messages = transcript.toList(), stopSequences = stops)).collect { event ->
                     if (event.requestId != request.requestId) {
                         throw AssistantTurnProtocolException("Odpowiedź dostawcy ma inny identyfikator żądania.")
                     }

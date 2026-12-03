@@ -280,4 +280,34 @@ class AssistantTurnCoordinatorTest {
         assertEquals(LlmFailureCode.MODEL_UNAVAILABLE, result.providerFailure?.code)
         assertEquals(0, tool.executions)
     }
+
+    @Test fun callerEditsCannotChangeMessagePartsOrStopSequencesBetweenToolRounds() = runBlocking {
+        val original = LlmContentPart.PlainText("Fikcyjna treść zatwierdzona")
+        val parts = mutableListOf<LlmContentPart>(original)
+        val stops = mutableListOf("KONIEC")
+        val input = request().copy(messages = listOf(LlmMessage(LlmMessageRole.USER, parts)), stopSequences = stops)
+        val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(input, policy()) {
+            if (it is AssistantTurnEvent.ToolProposed) {
+                parts.clear()
+                stops.clear()
+            }
+        }
+        assertTrue(result is AssistantTurnResult.Completed)
+        assertEquals(2, provider.requests.size)
+        provider.requests.forEach { submitted ->
+            assertEquals(listOf(original), submitted.messages.first().content)
+            assertEquals(listOf("KONIEC"), submitted.stopSequences)
+        }
+    }
+
+    @Test fun invalidatedMessageIsRejectedBeforeTheProviderReceivesIt() = runBlocking {
+        val parts = mutableListOf<LlmContentPart>(LlmContentPart.PlainText("Próba"))
+        val input = request().copy(messages = listOf(LlmMessage(LlmMessageRole.USER, parts)))
+        parts.clear()
+        val provider = FakeProvider(mutableListOf(finalRound()))
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(input, policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED), result)
+        assertTrue(provider.requests.isEmpty())
+    }
 }
