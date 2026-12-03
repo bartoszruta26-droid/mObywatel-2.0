@@ -161,6 +161,30 @@ class SqliteLifecycleCheckpointTest {
         assertEquals(encode(accepted), read())
     }
 
+    @Test fun processDeathBeforeAndAfterCommitHasDifferentDurableOutcomes() {
+        initialize()
+        val accepted = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))
+        val classes = listOf(CheckpointCrashWriter::class.java, org.sqlite.JDBC::class.java,
+            Class.forName("org.slf4j.LoggerFactory"))
+        val classpath = classes.joinToString(java.io.File.pathSeparator) {
+            java.io.File(it.protectionDomain.codeSource.location.toURI()).absolutePath
+        }
+        for (stage in listOf("before-commit", "after-commit")) {
+            val diagnostic = folder.root.resolve("child-" + stage + ".txt")
+            val process = ProcessBuilder(java.io.File(System.getProperty("java.home"), "bin/java").path,
+                "-cp", classpath, CheckpointCrashWriter::class.java.name, folder.root.resolve("anchor.db").path,
+                encode(initial), encode(accepted), stage).redirectErrorStream(true).redirectOutput(diagnostic).start()
+            try {
+                assertTrue("Child process did not terminate", process.waitFor(20, TimeUnit.SECONDS))
+                assertEquals(diagnostic.readText(), 23, process.exitValue())
+            } finally {
+                process.destroyForcibly()
+            }
+            assertEquals(encode(if (stage == "before-commit") initial else accepted), read())
+        }
+        open().use { assertFalse(replace(it, initial, accepted)) }
+    }
+
     @Test fun reopeningAfterAnUncommittedWriteKeepsTheExactPredecessor() {
         initialize()
         val next = initial.copy(revocationSequence = 1, revocationSha256 = "e".repeat(64))

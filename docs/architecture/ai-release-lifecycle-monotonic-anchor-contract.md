@@ -123,3 +123,5 @@ zatwierdzonej transakcji. Test modeluje restart wywołującego po zapisie.
 Test izolacji SQLite utrzymuje otwartą transakcję pierwszego połączenia. Niezależny odczyt widzi poprzednika, a zapis przy zerowym czasie oczekiwania zwraca `SQLITE_BUSY`. Po zatwierdzeniu pierwszej transakcji ponowienie z pierwotną krotką aktualizuje zero wierszy. Scenariusz dotyczy lokalnej bazy testowej. Ochrona po odtworzeniu całej bazy wymaga niezależnej zaufanej kotwicy.
 
 W trybie WAL czytelnik może nadal widzieć starą krotkę po zatwierdzeniu następcy przez inną transakcję. Test SQLite utrzymuje taki odczyt, sprawdza odrzucenie próby zapisu, kończy starą transakcję i ponawia CAS z pierwotnym poprzednikiem. Oczekuje zera zmienionych wierszy i zachowania kompletnej krotki zwycięzcy.
+
+Test JDBC uruchamia osobną maszynę JVM nad tymczasową bazą i kończy ją natychmiast po zapisie warunkowym, przed lub po `commit()`. Nowe połączenie sprawdza dokładną krotkę i odrzucenie ponowienia ze starym poprzednikiem po zatwierdzeniu. Próba dotyczy śmierci procesu. Odporność na utratę zasilania i przywrócenie danych aplikacji wymaga odrębnej weryfikacji.
