@@ -1939,8 +1939,7 @@ internal fun UnifiedCredentialCard(
         // Re-enabling the system setting must not unexpectedly restart movement.
         if (!motionAllowed) animationRequested = false
     }
-    var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
-    var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
+    val sensorTilt = remember(documentKey) { PreviewTiltState() }
     var motionSensorActive by remember(documentKey) { mutableStateOf(false) }
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
@@ -1984,8 +1983,7 @@ internal fun UnifiedCredentialCard(
                         event.timestamp,
                         displayRotation
                     ) ?: return
-                    sensorPitch = tilt.pitch
-                    sensorRoll = tilt.roll
+                    sensorTilt.update(tilt)
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
@@ -2005,8 +2003,7 @@ internal fun UnifiedCredentialCard(
                 } finally {
                     registeredSensor = null
                     motionSensorActive = false
-                    sensorPitch = 0f
-                    sensorRoll = 0f
+                    sensorTilt.reset()
                 }
             }
         }
@@ -2151,11 +2148,11 @@ internal fun UnifiedCredentialCard(
     Card(
         modifier = Modifier.fillMaxWidth().graphicsLayer {
             // rotationVector łączy żyroskop, akcelerometr i magnetometr, jeśli są dostępne.
-            rotationY = if (animationEnabled) (sensorRoll * 0.72f + animationRotation)
+            rotationY = if (animationEnabled) (sensorTilt.value.roll * 0.72f + animationRotation)
                 else if (motionAllowed && motionEnvironment.resumed) animationRotation else 0f
-            rotationX = if (animationEnabled) -sensorPitch * 0.72f else 0f
-            translationX = if (animationEnabled) sensorRoll * 0.35f * density else 0f
-            translationY = if (animationEnabled) sensorPitch * 0.18f * density else 0f
+            rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.72f else 0f
+            translationX = if (animationEnabled) sensorTilt.value.roll * 0.35f * density else 0f
+            translationY = if (animationEnabled) sensorTilt.value.pitch * 0.18f * density else 0f
             cameraDistance = 28f * density
         },
         shape = cardShape,
@@ -2194,8 +2191,8 @@ internal fun UnifiedCredentialCard(
                             modifier = Modifier.fillMaxSize().graphicsLayer {
                                 // Najgłębsza warstwa: porusza się najmniej i skaluje,
                                 // aby przy wychyleniu nie odsłaniać krawędzi karty.
-                                translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
-                                translationY = if (animationEnabled) sensorPitch * 0.16f * density else 0f
+                                translationX = if (animationEnabled) -sensorTilt.value.roll * 0.20f * density else 0f
+                                translationY = if (animationEnabled) sensorTilt.value.pitch * 0.16f * density else 0f
                                 scaleX = if (animationEnabled) 1.045f else 1f
                                 scaleY = if (animationEnabled) 1.045f else 1f
                             },
@@ -2208,8 +2205,8 @@ internal fun UnifiedCredentialCard(
                         CredentialBumpMapLayer(
                             bitmap = bumpMapBitmap ?: background,
                             strength = settings.bumpMapStrength,
-                            pitch = sensorPitch,
-                            roll = sensorRoll,
+                            pitch = sensorTilt.value.pitch,
+                            roll = sensorTilt.value.roll,
                             profile = settings.opticalProfileId,
                                                 bitDepth = settings.bumpMapBitDepth,
                             columns = opticalGrid.first,
@@ -2221,19 +2218,19 @@ internal fun UnifiedCredentialCard(
                         // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
                         CredentialWatermarkLayer(
                             text = "WZÓR • ${title.uppercase()}",
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.18f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.18f,
                             phaseOffset = 0.0f, speedFactor = 0.68f,
                             opacity = 0.075f, textScale = 0.82f
                         )
                         CredentialWatermarkLayer(
                             text = "OWD • ${documentKey.uppercase()}",
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.48f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.48f,
                             phaseOffset = 0.37f, speedFactor = 1.0f,
                             opacity = 0.095f, textScale = 1.0f
                         )
                         CredentialWatermarkLayer(
                             text = "DOKUMENT • ${title.uppercase()}",
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.78f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.78f,
                             phaseOffset = 0.71f, speedFactor = 1.32f,
                             opacity = 0.055f, textScale = 1.18f
                         )
@@ -2241,7 +2238,7 @@ internal fun UnifiedCredentialCard(
                             CredentialBumpMapLayer(
                                 bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
                                                 raylight = false,
-                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -2250,7 +2247,7 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
                         // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.92f,
                             centerX = 0.82f, centerY = 0.78f,
                             widthFraction = 0.25f, heightFraction = 0.13f
                         )
@@ -2261,8 +2258,8 @@ internal fun UnifiedCredentialCard(
                                 .offset(x = settings.hologramOffsetX.dp, y = settings.hologramOffsetY.dp)
                                 .size((cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp))
                                 .graphicsLayer {
-                                    translationX = if (animationEnabled) sensorRoll * 0.72f * density else 0f
-                                    translationY = if (animationEnabled) -sensorPitch * 0.62f * density else 0f
+                                    translationX = if (animationEnabled) sensorTilt.value.roll * 0.72f * density else 0f
+                                    translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.62f * density else 0f
                                     scaleX = if (animationEnabled) 1.035f else 1f
                                     scaleY = if (animationEnabled) 1.035f else 1f
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
@@ -2277,7 +2274,7 @@ internal fun UnifiedCredentialCard(
                                 CredentialBumpMapLayer(
                                     bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
                                                 raylight = false,
-                                    pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                    pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                     columns = opticalGrid.first, rows = opticalGrid.second,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -2287,17 +2284,17 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled) {
                         // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.70f,
                             centerX = 0.25f, centerY = 0.43f,
                             widthFraction = 0.24f, heightFraction = 0.34f
                         )
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.58f,
                             centerX = 0.50f, centerY = 0.37f,
                             widthFraction = 0.26f, heightFraction = 0.30f
                         )
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.82f,
                             centerX = 0.88f, centerY = 0.20f,
                             widthFraction = 0.12f, heightFraction = 0.14f
                         )
@@ -2305,8 +2302,8 @@ internal fun UnifiedCredentialCard(
                     Row(
                         Modifier.fillMaxSize().graphicsLayer {
                             // Warstwa zdjęcia, godła, logo i danych ma średnią głębię.
-                            translationX = if (animationEnabled) sensorRoll * 0.42f * density else 0f
-                            translationY = if (animationEnabled) -sensorPitch * 0.36f * density else 0f
+                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.42f * density else 0f
+                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.36f * density else 0f
                         }.padding(
                             horizontal = horizontalPadding,
                             vertical = verticalPadding
@@ -2326,10 +2323,10 @@ internal fun UnifiedCredentialCard(
                                         .height(photoHeight.coerceAtMost(bodyHeight * 0.65f))
                                         .graphicsLayer {
                                             // Fotografia jest osobną, lekko wypukłą płaszczyzną.
-                                            translationX = if (animationEnabled) sensorRoll * 0.34f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.30f * density else 0f
-                                            rotationY = if (animationEnabled) sensorRoll * 0.10f else 0f
-                                            rotationX = if (animationEnabled) -sensorPitch * 0.10f else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.34f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.30f * density else 0f
+                                            rotationY = if (animationEnabled) sensorTilt.value.roll * 0.10f else 0f
+                                            rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.10f else 0f
                                             cameraDistance = 36f * density
                                             scaleX = if (animationEnabled) 1.012f else 1f
                                             scaleY = if (animationEnabled) 1.012f else 1f
@@ -2364,7 +2361,7 @@ internal fun UnifiedCredentialCard(
                                             CredentialBumpMapLayer(
                                                 bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
                                                 raylight = false,
-                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
                                             )
@@ -2376,10 +2373,10 @@ internal fun UnifiedCredentialCard(
                             }
                             Box(Modifier.graphicsLayer {
                                 // Godło i flaga tworzą płaszczyznę pośrednią.
-                                translationX = if (animationEnabled) sensorRoll * 0.27f * density else 0f
-                                translationY = if (animationEnabled) -sensorPitch * 0.24f * density else 0f
-                                rotationY = if (animationEnabled) sensorRoll * 0.075f else 0f
-                                rotationX = if (animationEnabled) -sensorPitch * 0.075f else 0f
+                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.27f * density else 0f
+                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.24f * density else 0f
+                                rotationY = if (animationEnabled) sensorTilt.value.roll * 0.075f else 0f
+                                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.075f else 0f
                                 cameraDistance = 40f * density
                             }) {
                                 LegitimacyHeraldry(
@@ -2393,7 +2390,7 @@ internal fun UnifiedCredentialCard(
                                     CredentialBumpMapLayer(
                                         bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
                                                 raylight = false,
-                                        pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                        pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                         columns = opticalGrid.first, rows = opticalGrid.second,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -2408,10 +2405,10 @@ internal fun UnifiedCredentialCard(
                             if (settings.showLogo && logo != null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)).graphicsLayer {
-                                                translationX = if (animationEnabled) sensorRoll * 0.48f * density else 0f
-                                                translationY = if (animationEnabled) -sensorPitch * 0.40f * density else 0f
-                                                rotationY = if (animationEnabled) sensorRoll * 0.12f else 0f
-                                                rotationX = if (animationEnabled) -sensorPitch * 0.12f else 0f
+                                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.48f * density else 0f
+                                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.40f * density else 0f
+                                                rotationY = if (animationEnabled) sensorTilt.value.roll * 0.12f else 0f
+                                                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.12f else 0f
                                                 cameraDistance = 32f * density
                                     }) {
                                         Image(
@@ -2424,7 +2421,7 @@ internal fun UnifiedCredentialCard(
                                             CredentialBumpMapLayer(
                                                 bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
                                                 raylight = false,
-                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
                                             )
@@ -2439,8 +2436,8 @@ internal fun UnifiedCredentialCard(
                                 ) {
                                     Column(
                                         Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
-                                            translationX = if (animationEnabled) sensorRoll * 0.19f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.17f * density else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.19f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.17f * density else 0f
                                             cameraDistance = 48f * density
                                         },
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -2451,8 +2448,8 @@ internal fun UnifiedCredentialCard(
                                     }
                                     Column(
                                         Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
-                                            translationX = if (animationEnabled) sensorRoll * 0.22f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.19f * density else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.22f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.19f * density else 0f
                                             cameraDistance = 48f * density
                                         },
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -2466,8 +2463,8 @@ internal fun UnifiedCredentialCard(
                                 Column(
                                     Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
                                         .graphicsLayer {
-                                            translationX = if (animationEnabled) sensorRoll * 0.20f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.18f * density else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.20f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.18f * density else 0f
                                             cameraDistance = 48f * density
                                         },
                                     verticalArrangement = Arrangement.spacedBy((cardWidth * 0.018f).coerceIn(4.dp, 8.dp))
@@ -2498,8 +2495,8 @@ internal fun UnifiedCredentialCard(
                         .height(footerHeight)
                         .graphicsLayer {
                             // Pasek statusu ma własną paralaksę, niezależną od treści.
-                            translationX = if (animationEnabled) sensorRoll * 0.16f * density else 0f
-                            translationY = if (animationEnabled) -sensorPitch * 0.12f * density else 0f
+                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.16f * density else 0f
+                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.12f * density else 0f
                         }
                         .background(Color(0xFF414047))
                         .padding(horizontal = horizontalPadding, vertical = 5.dp),
@@ -2526,13 +2523,13 @@ internal fun UnifiedCredentialCard(
                 }
                 if (animationEnabled) {
                     CredentialEdgeRimLayer(
-                        pitch = sensorPitch,
-                        roll = sensorRoll,
+                        pitch = sensorTilt.value.pitch,
+                        roll = sensorTilt.value.roll,
                         modifier = Modifier.fillMaxSize()
                     )
                     CredentialSpecularLayer(
-                        pitch = sensorPitch,
-                        roll = sensorRoll,
+                        pitch = sensorTilt.value.pitch,
+                        roll = sensorTilt.value.roll,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
