@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
@@ -74,6 +76,32 @@ class DictationDraftEditorTest {
         field.performTextClearance()
         field.performTextInput("Tekst po korekcie")
         field.assertTextContains("Tekst po korekcie")
+    }
+
+    @Test fun lateFailureCannotInterruptTheNextRecording() {
+        val finishOld = CompletableDeferred<Unit>()
+        val finishNew = CompletableDeferred<String>()
+        var attempts = 0
+        compose.setContent {
+            DictationDraftEditor(unavailable = null) {
+                if (++attempts == 1) {
+                    withContext(NonCancellable) {
+                        finishOld.await()
+                        throw DictationFailure("Nieaktualny błąd")
+                    }
+                } else {
+                    finishNew.await()
+                }
+            }
+        }
+        compose.onNodeWithText("Dyktuj po polsku").performClick()
+        compose.onNodeWithText("Anuluj dyktowanie").performClick()
+        compose.onNodeWithText("Dyktuj po polsku").performClick()
+        compose.runOnIdle { finishOld.complete(Unit) }
+        compose.onNodeWithText("Anuluj dyktowanie").assertIsDisplayed()
+        compose.onNodeWithText("Nieaktualny błąd").assertDoesNotExist()
+        compose.runOnIdle { finishNew.complete("Nowa propozycja") }
+        compose.onNodeWithText("Nowa propozycja").assertIsDisplayed()
     }
 
     @Test fun cancelledSessionCannotInsertLateTextIntoTheDraft() {

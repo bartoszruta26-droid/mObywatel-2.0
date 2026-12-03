@@ -33,6 +33,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -90,15 +92,20 @@ internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () ->
     var recording by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
+    fun cancelRecording() {
+        val pending = recording
+        recording = null
+        pending?.cancel()
+    }
     DisposableEffect(view) {
         val lifecycle = view.findViewTreeLifecycleOwner()?.lifecycle
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) recording?.cancel()
+            if (event == Lifecycle.Event.ON_STOP) cancelRecording()
         }
         lifecycle?.addObserver(observer)
         onDispose {
             lifecycle?.removeObserver(observer)
-            recording?.cancel()
+            cancelRecording()
         }
     }
 
@@ -127,27 +134,32 @@ internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () ->
             }
             recording != null -> {
                 Text("Nasłuchiwanie…")
-                OutlinedButton(onClick = { recording?.cancel() }) { Text("Anuluj dyktowanie") }
+                OutlinedButton(onClick = { cancelRecording() }) { Text("Anuluj dyktowanie") }
             }
             unavailable != null -> Text(unavailable)
             else -> Button(onClick = {
                 if (recording?.isActive == true) return@Button
                 error = null
-                val job = scope.launch {
+                val job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        suggestion = withTimeoutOrNull(60_000L) { recognize() }
-                        if (suggestion == null) error = "Upłynął czas dyktowania."
+                        val result = withTimeoutOrNull(60_000L) { recognize() }
+                        ensureActive()
+                        suggestion = result
+                        if (result == null) error = "Upłynął czas dyktowania."
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: DictationFailure) {
+                        ensureActive()
                         error = failure.message
                     } catch (_: RuntimeException) {
+                        ensureActive()
                         error = "Nie udało się uruchomić lokalnego dyktowania."
                     } finally {
-                        recording = null
+                        if (recording === coroutineContext[Job]) recording = null
                     }
                 }
-                recording = job.takeUnless { it.isCompleted }
+                recording = job
+                job.start()
             }) { Text("Dyktuj po polsku") }
         }
         error?.let { Text(it) }
