@@ -1905,7 +1905,7 @@ private fun credentialImageColorFilter(mode: String): ColorFilter? {
     return ColorFilter.colorMatrix(matrix)
 }
 
-private fun PreviewAxis.androidSensorAxis(): Int = when (this) {
+internal fun PreviewAxis.androidSensorAxis(): Int = when (this) {
     PreviewAxis.X -> android.hardware.SensorManager.AXIS_X
     PreviewAxis.Y -> android.hardware.SensorManager.AXIS_Y
     PreviewAxis.MINUS_X -> android.hardware.SensorManager.AXIS_MINUS_X
