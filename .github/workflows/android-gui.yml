@@ -9,7 +9,8 @@ on:
       - "obywatel-android/**"
       - ".github/workflows/android-gui.yml"
   pull_request:
-    branches: [main]
+    # Exercise the dictation UI while its ASR dependency is still under review.
+    branches: [main, 'feature/asr-audio-stream-validation']
     paths:
       - "obywatel-android/**"
       - ".github/workflows/android-gui.yml"

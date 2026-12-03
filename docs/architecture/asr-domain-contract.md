@@ -39,11 +39,11 @@ Testy JVM obejmują domyślny tryb polskiego dyktowania, jawne przełączenie na
 
 ## Poza zakresem
 
-- Android `RECORD_AUDIO`, AudioRecord/AudioTrack i obsługa lifecycle;
+- przechwytywanie surowych próbek przez AudioRecord/AudioTrack;
 - resampling i echo cancellation;
 - Sherpa-ONNX, Vosk, Whisper lub inny runtime;
 - pobieranie wag, licencje modelu i aktywacja;
-- parser komend, UI dyktowania i historia transkrypcji.
+- parser komend i historia transkrypcji.
 
 ## Walidacja strumienia audio
 
@@ -78,4 +78,14 @@ Zdarzenie dostawcy musi wskazywać sesję, która rozpoczęła dyktowanie.
 Przy obcym identyfikatorze adapter zamyka strumień błędem bieżącej sesji.
 Odbiorca nie otrzymuje tekstu pochodzącego z innej sesji.
 
+## Dyktowanie w polu roboczym asystenta
+
+Na ekranie głównym wybierz **Asystent**. Pole **Treść robocza** obsługuje zwykłą edycję tekstu. Na urządzeniu z Androidem 12 lub nowszym i dostępną systemową usługą rozpoznawania na urządzeniu można przyznać dostęp do mikrofonu i wybrać **Dyktuj po polsku**. Aplikacja używa `createOnDeviceSpeechRecognizer` z językiem `pl-PL`. Przy braku usługi lub polskiego modelu pozostaje ręczna edycja. [Dokumentacja Androida](https://developer.android.com/reference/android/speech/SpeechRecognizer#createOnDeviceSpeechRecognizer(android.content.Context))
+
+Po rozpoznaniu użytkownik może wstawić tekst w bieżącym zaznaczeniu albo odrzucić propozycję. Tekst pozostaje w pamięci otwartego ekranu. Anulowanie, opuszczenie ekranu, przejście aplikacji w tło lub upływ limitu 60 sekund zwalnia rozpoznawanie. Aplikacja nie uruchamia komend na podstawie treści propozycji.
+
+Test instrumentacyjny `DictationDraftEditorTest` przeprowadza syntetyczne PCM przez kontrolę sesji ASR i testowego dostawcę, następnie sprawdza akceptację, zastąpienie zaznaczenia oraz ręczną korektę w rzeczywistym komponencie Compose. Drugi przypadek sprawdza anulowanie i spóźniony wynik. Systemowy rozpoznawacz zarządza mikrofonem samodzielnie. Ocena jakości nagrań i dostępności języka polskiego wymaga próby na urządzeniu z zainstalowanym modelem.
+
 Przed odczytem audio bramka sprawdza, czy dostawca deklaruje żądany tag językowy. Porównanie pomija wielkość liter i wymaga zgodności całego tagu. Sesję ogranicza krótszy z dwóch limitów czasu, użytkownika i silnika. Ten sam limit obowiązuje dla porcji PCM oraz czasów transkrypcji. Tekst częściowy trafia do odbiorcy tylko wtedy, gdy żądanie go dopuszcza i silnik deklaruje jego obsługę.
+
+Anulowanie dyktowania zwalnia przycisk nagrywania także wtedy, gdy adapter kończy poprzednie żądanie z opóźnieniem. Wynik ani błąd poprzedniej sesji nie może zmienić propozycji lub stanu kolejnego nagrania. Test Compose symuluje dwóch kolejnych odbiorców wyniku bez użycia mikrofonu.
