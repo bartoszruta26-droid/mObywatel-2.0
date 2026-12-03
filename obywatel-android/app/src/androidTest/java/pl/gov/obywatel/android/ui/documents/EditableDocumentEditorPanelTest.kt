@@ -7,6 +7,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -224,5 +227,22 @@ class EditableDocumentEditorPanelTest {
             assertEquals(changed, exported)
             assertEquals(listOf("first", "second"), fixture.pages.single().blocks.map { it.id })
         }
+    }
+
+    @Test
+    fun editorSectionAnnouncesCollapsedAndExpandedState() {
+        composeRule.setContent {
+            ObywatelTheme {
+                DocumentEditorSection("Sekcja testowa") { Text("Treść testowa") }
+            }
+        }
+        val header = composeRule.onNodeWithText("Sekcja testowa")
+        header.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Zwinięta"))
+        header.performClick()
+        header.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Rozwinięta"))
+        composeRule.onNodeWithText("Treść testowa").assertIsDisplayed()
+        header.performClick()
+        header.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Zwinięta"))
+        composeRule.onNodeWithText("Treść testowa").assertDoesNotExist()
     }
 }
