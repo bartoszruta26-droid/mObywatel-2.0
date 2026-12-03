@@ -3,6 +3,14 @@
 package pl.gov.obywatel.android
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -44,5 +52,39 @@ class CertificateStudioAccessibilityTest {
         composeRule.onNodeWithText("Baza zasobów").performScrollTo().assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithText("Baza zasobów").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun certificatePreviewInsideScrollableSettingsShowsFooterWithoutNestedScrollCrash() {
+        composeRule.setContent {
+            ObywatelTheme {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    DocumentCertificatePreview(
+                        documentKey = "test-template", title = "Podgląd testowy",
+                        subtitle = "Przykładowy wystawca", holderName = "Osoba testowa",
+                        fields = List(12) { Triple("field-$it", "Pole $it", "Wartość $it") },
+                        appearanceOverride = CertificateAppearance(footer = "Stopka testowa")
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Stopka testowa").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun certificatePreviewInBoundedHostCanScrollToFooter() {
+        composeRule.setContent {
+            ObywatelTheme {
+                Box(Modifier.height(260.dp)) {
+                    DocumentCertificatePreview(
+                        documentKey = "test-template", title = "Podgląd testowy",
+                        subtitle = "Przykładowy wystawca", holderName = "Osoba testowa",
+                        fields = List(12) { Triple("field-$it", "Pole $it", "Wartość $it") },
+                        appearanceOverride = CertificateAppearance(footer = "Stopka testowa")
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Stopka testowa").performScrollTo().assertIsDisplayed()
     }
 }

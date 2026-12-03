@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -320,75 +321,80 @@ internal fun DocumentCertificatePreview(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFEFA)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = 420.dp).padding(horizontal = 22.dp, vertical = 20.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(Modifier.fillMaxWidth().height(5.dp).background(accent, RoundedCornerShape(4.dp)))
-            if (subtitle.isNotBlank()) {
-                Text(subtitle.uppercase(), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                    color = Color(0xFF555555), style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold)
-            }
-            Text(appearance.heading, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                color = accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(title, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                color = Color(0xFF252525), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text("Niniejszym potwierdza się, że", Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center, color = Color(0xFF555555),
-                style = MaterialTheme.typography.bodyMedium)
-            Text(holderName.ifBlank { "DANE OSOBY / PODMIOTU" }, Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center, color = Color(0xFF202020),
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha = 0.55f)))
-            fields.filter { it.third.isNotBlank() && it.third != "—" }.forEach { (_, label, value) ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(label, color = Color(0xFF666666), style = MaterialTheme.typography.labelSmall)
-                    Text(value, color = Color(0xFF202020), style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium)
+        // The settings screen and several document hosts already own vertical scrolling.
+        // An embedded preview must grow with its content rather than measure another
+        // scroll container with an infinite maximum height.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val scroll = rememberScrollState()
+            val previewModifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
+                .then(if (constraints.hasBoundedHeight) Modifier.verticalScroll(scroll) else Modifier)
+                .padding(horizontal = 22.dp, vertical = 20.dp)
+            Column(previewModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxWidth().height(5.dp).background(accent, RoundedCornerShape(4.dp)))
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle.uppercase(), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                        color = Color(0xFF555555), style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold)
                 }
-            }
-            if (validity != null) {
-                Text(if (validity) "Status: dane wskazują na ważność dokumentu" else "Status: dokument może być nieważny lub wymaga weryfikacji",
-                    color = if (validity) accent else Color(0xFF9B2C2C),
-                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-            }
-            if (appearance.showIssueDate) {
-                Text("Data wystawienia: " + (issueDate?.takeIf { it.isNotBlank() && it != "—" } ?: "……………………"),
-                    color = Color(0xFF444444), style = MaterialTheme.typography.bodySmall)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom) {
-                if (appearance.showSeal) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.height(48.dp).aspectRatio(1f).border(1.dp, accent.copy(alpha = 0.65f),
-                            RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                            Text("PIECZĘĆ", color = accent, style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center)
-                        }
+                Text(appearance.heading, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    color = accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(title, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    color = Color(0xFF252525), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text("Niniejszym potwierdza się, że", Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center, color = Color(0xFF555555),
+                    style = MaterialTheme.typography.bodyMedium)
+                Text(holderName.ifBlank { "DANE OSOBY / PODMIOTU" }, Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center, color = Color(0xFF202020),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha = 0.55f)))
+                fields.filter { it.third.isNotBlank() && it.third != "—" }.forEach { (_, label, value) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(label, color = Color(0xFF666666), style = MaterialTheme.typography.labelSmall)
+                        Text(value, color = Color(0xFF202020), style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium)
                     }
-                } else Spacer(Modifier.weight(1f))
-                if (appearance.showSignature) {
-                    Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (selectedSignatureId != null) {
-                            CertificateSignatureImage(Modifier.fillMaxWidth().height(42.dp))
-                        } else {
-                            Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.BottomCenter) {
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF777777)))
+                }
+                if (validity != null) {
+                    Text(if (validity) "Status: dane wskazują na ważność dokumentu" else "Status: dokument może być nieważny lub wymaga weryfikacji",
+                        color = if (validity) accent else Color(0xFF9B2C2C),
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                }
+                if (appearance.showIssueDate) {
+                    Text("Data wystawienia: " + (issueDate?.takeIf { it.isNotBlank() && it != "—" } ?: "……………………"),
+                        color = Color(0xFF444444), style = MaterialTheme.typography.bodySmall)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom) {
+                    if (appearance.showSeal) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.height(48.dp).aspectRatio(1f).border(1.dp, accent.copy(alpha = 0.65f),
+                                RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                                Text("PIECZĘĆ", color = accent, style = MaterialTheme.typography.labelSmall,
+                                    textAlign = TextAlign.Center)
                             }
                         }
-                        Text(appearance.issuerCaption, color = Color(0xFF555555),
-                            style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                    } else Spacer(Modifier.weight(1f))
+                    if (appearance.showSignature) {
+                        Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (selectedSignatureId != null) {
+                                CertificateSignatureImage(Modifier.fillMaxWidth().height(42.dp))
+                            } else {
+                                Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.BottomCenter) {
+                                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF777777)))
+                                }
+                            }
+                            Text(appearance.issuerCaption, color = Color(0xFF555555),
+                                style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        }
                     }
                 }
-            }
-            if (appearance.footer.isNotBlank()) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                Text(appearance.footer, Modifier.fillMaxWidth(), color = Color(0xFF777777),
-                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                if (appearance.footer.isNotBlank()) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                    Text(appearance.footer, Modifier.fillMaxWidth(), color = Color(0xFF777777),
+                        style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                }
             }
         }
     }
