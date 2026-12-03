@@ -29,21 +29,26 @@ internal suspend fun TtsEngine.renderWavePreview(
                 var bytes = 0
                 var sampleRate = 0
                 var channels = 0
-                var previous = -1L
-                synthesize(text, options).collect { chunk ->
-                    if (bytes == 0) {
-                        sampleRate = chunk.sampleRateHz
-                        channels = chunk.channelCount
-                    } else {
-                        require(chunk.sequence > previous && chunk.sequence - previous == 1L)
-                        require(chunk.sampleRateHz == sampleRate && chunk.channelCount == channels)
+                val segments = TtsTextSegmenter.segment(text)
+                require(segments.isNotEmpty()) { "Dokument nie zawiera tekstu do odczytu." }
+                for (segment in segments) {
+                    var previous: Long? = null
+                    synthesize(segment.text, options).collect { chunk ->
+                        val last = previous
+                        if (last != null) require(chunk.sequence > last && chunk.sequence - last == 1L)
+                        if (bytes == 0) {
+                            sampleRate = chunk.sampleRateHz
+                            channels = chunk.channelCount
+                        } else {
+                            require(chunk.sampleRateHz == sampleRate && chunk.channelCount == channels)
+                        }
+                        require(chunk.pcmS16Le.size <= maxPcmBytes - bytes)
+                        out.write(chunk.pcmS16Le)
+                        bytes += chunk.pcmS16Le.size
+                        previous = chunk.sequence
                     }
-                    require(chunk.pcmS16Le.size <= maxPcmBytes - bytes)
-                    out.write(chunk.pcmS16Le)
-                    bytes += chunk.pcmS16Le.size
-                    previous = chunk.sequence
+                    require(previous != null) { "Silnik nie zwrócił próbek audio dla fragmentu dokumentu." }
                 }
-                require(bytes > 0) { "Silnik nie zwrócił próbek audio." }
                 val frameBytes = channels * TtsPcmChunk.BYTES_PER_SAMPLE
                 val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
                     put("RIFF".toByteArray(Charsets.US_ASCII))

@@ -20,13 +20,17 @@ class TtsWaveExportTest {
 
     private val first = TtsPcmChunk(7, 16_000, 2, byteArrayOf(1, 2, 3, 4))
     private fun render(chunks: Flow<TtsPcmChunk>, budget: Int = 8): File = runBlocking {
+        renderDocument("Próba", budget) { chunks }
+    }
+
+    private suspend fun renderDocument(text: String, budget: Int, audio: (String) -> Flow<TtsPcmChunk>): File {
         val engine = object : TtsEngine {
             override val engineId = "synthetic"
             override suspend fun load(voice: TtsVoiceDescriptor): TtsLoadResult = error("unused")
-            override fun synthesize(text: String, options: TtsOptions) = chunks
+            override fun synthesize(text: String, options: TtsOptions) = audio(text)
             override suspend fun release() = Unit
         }
-        engine.renderWavePreview("Próba", TtsOptions(), folder.root, budget)
+        return engine.renderWavePreview(text, TtsOptions(), folder.root, budget)
     }
 
     @Test fun exactBudgetProducesAnInterleavedLittleEndianStereoWave() {
@@ -35,6 +39,31 @@ class TtsWaveExportTest {
             "803e000000fa00000400100064617461080000000102030405060708"
         assertArrayEquals(expected.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
             render(flowOf(first, second)).readBytes())
+    }
+
+    @Test fun joinsOrderedSegmentsIntoOneWaveAndRestartsSequencePerRequest() = runBlocking {
+        val paragraph = "ą".repeat(TtsTextSegmenter.DEFAULT_MAX_CODE_POINTS)
+        val requests = mutableListOf<String>()
+        val file = renderDocument(paragraph + "\n🧪 koniec", 8) { segment ->
+            requests += segment
+            flowOf(first.copy(pcmS16Le = ByteArray(4) { requests.size.toByte() }))
+        }
+        assertEquals(listOf(paragraph, "🧪 koniec"), requests)
+        assertEquals(52L, file.length())
+        assertArrayEquals(byteArrayOf(1, 1, 1, 1, 2, 2, 2, 2), file.readBytes().drop(44).toByteArray())
+    }
+
+    @Test fun rejectsIncompleteOrIncompatibleSecondSegmentAndRemovesThePreview() {
+        val paragraph = "a".repeat(TtsTextSegmenter.DEFAULT_MAX_CODE_POINTS)
+        for (invalid in listOf(flowOf<TtsPcmChunk>(), flowOf(first.copy(sampleRateHz = 8_000)),
+            flowOf(first, first.copy(sequence = 9)))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking {
+                    renderDocument(paragraph + " koniec", 16) { if (it == paragraph) flowOf(first) else invalid }
+                }
+            }
+            assertEquals(0, folder.root.listFiles()!!.size)
+        }
     }
 
     @Test fun invalidStreamsLeaveNoPartialPreviewAndPreserveExistingFiles() {
