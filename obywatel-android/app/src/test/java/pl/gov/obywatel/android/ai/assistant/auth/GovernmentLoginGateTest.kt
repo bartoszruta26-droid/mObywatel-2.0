@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.auth
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,5 +52,36 @@ class GovernmentLoginGateTest {
             now++
             assertFalse(gate.confirmFromUi(pending))
         }
+    }
+
+    @Test fun historyRecordsLocalTransitionsWithoutDuplicatingPollsOrLateCallbacks() {
+        val service = GovernmentService.IKP
+        val attempt = gate.begin(service)
+        val snapshot = gate.history()
+        now++
+        assertTrue(gate.confirmFromUi(attempt))
+        assertFalse(gate.confirmFromUi(attempt))
+        assertTrue(gate.isActive(service))
+        now += GovernmentLoginGate.IDLE_TIMEOUT_MS
+        assertFalse(gate.isActive(service))
+        gate.lock()
+        assertEquals(1, snapshot.size)
+        assertEquals(listOf(
+            GovernmentLoginGate.Event(service, GovernmentLoginGate.EventKind.REQUESTED, 100),
+            GovernmentLoginGate.Event(service, GovernmentLoginGate.EventKind.CONFIRMED, 101),
+            GovernmentLoginGate.Event(service, GovernmentLoginGate.EventKind.EXPIRED, now)
+        ), gate.history())
+    }
+
+    @Test fun historyDropsOldestEventsAtCapacity() {
+        repeat(GovernmentLoginGate.HISTORY_LIMIT) {
+            now++
+            gate.begin(GovernmentService.EZUS)
+            gate.lock()
+        }
+        val events = gate.history()
+        assertEquals(GovernmentLoginGate.HISTORY_LIMIT, events.size)
+        assertEquals(now - GovernmentLoginGate.HISTORY_LIMIT / 2 + 1, events.first().elapsedMs)
+        assertEquals(GovernmentLoginGate.EventKind.LOCKED, events.last().kind)
     }
 }

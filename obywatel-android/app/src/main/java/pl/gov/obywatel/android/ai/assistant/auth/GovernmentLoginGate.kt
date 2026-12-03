@@ -8,14 +8,19 @@ internal enum class GovernmentService { LOGIN_GOV_PL, EPUAP, MOBYWATEL, E_URZAD_
 internal class GovernmentLoginGate(private val elapsedMillis: () -> Long) {
     class Attempt internal constructor(val service: GovernmentService)
 
+    enum class EventKind { REQUESTED, CONFIRMED, LOCKED, EXPIRED }
+    data class Event(val service: GovernmentService, val kind: EventKind, val elapsedMs: Long)
+
+    private val events = ArrayDeque<Event>()
     private var pending: Attempt? = null
     private var active: GovernmentService? = null
     private var lastActivity = 0L
 
     @Synchronized
     fun begin(service: GovernmentService): Attempt {
-        lock()
         lastActivity = elapsedMillis()
+        close(EventKind.LOCKED, lastActivity)
+        record(service, EventKind.REQUESTED, lastActivity)
         return Attempt(service).also { pending = it }
     }
 
@@ -27,6 +32,7 @@ internal class GovernmentLoginGate(private val elapsedMillis: () -> Long) {
         if (!withinWindow(now)) return false
         pending = null
         active = attempt.service
+        record(attempt.service, EventKind.CONFIRMED, now)
         lastActivity = now
         return true
     }
@@ -46,18 +52,31 @@ internal class GovernmentLoginGate(private val elapsedMillis: () -> Long) {
         active == service && withinWindow(elapsedMillis())
 
     @Synchronized
-    fun lock() {
+    fun lock() = close(EventKind.LOCKED, elapsedMillis())
+
+    @Synchronized
+    fun history(): List<Event> = events.toList()
+
+    private fun record(service: GovernmentService, kind: EventKind, now: Long) {
+        if (events.size == HISTORY_LIMIT) events.removeFirst()
+        events.addLast(Event(service, kind, now))
+    }
+
+    private fun close(kind: EventKind, now: Long) {
+        val service = active ?: pending?.service ?: return
+        record(service, kind, now)
         pending = null
         active = null
     }
 
     private fun withinWindow(now: Long): Boolean {
         if (lastActivity >= 0 && now >= lastActivity && now - lastActivity < IDLE_TIMEOUT_MS) return true
-        lock()
+        close(EventKind.EXPIRED, now)
         return false
     }
 
     companion object {
+        const val HISTORY_LIMIT = 64
         const val IDLE_TIMEOUT_MS = 15 * 60 * 1_000L
     }
 }

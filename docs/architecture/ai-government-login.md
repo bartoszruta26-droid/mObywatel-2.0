@@ -25,3 +25,7 @@ Jest to polityka lokalna z testami JVM. Przyłączenie do portalu, systemowy mon
 - Portal przejmuje logowanie w przeglądarce systemowej. Hasło, token, plik cookie, treść SMS i kod OTP pozostają poza argumentami narzędzi LLM, wyjątkami, historią i telemetrią. Dozwolony schemat historii obejmuje rodzaj usługi, rodzaj zdarzenia i czas.
 - [SMS Retriever](https://developers.google.com/identity/sms-retriever/overview) wymaga wiadomości przeznaczonej dla danej aplikacji. Dla portali zewnętrznych kod podaje się w interfejsie dostawcy, z możliwością ręcznego wpisania. Bramka nie ma dostępu do skrzynki SMS.
 - Testy wykorzystują zegar fikcyjny, identyfikatory usług i lokalne obiekty prób. Kolejny etap wymaga testów systemowego potwierdzenia, anulowania, zmiany ekranu i utraty procesu przed udostępnieniem logowania użytkownikowi.
+
+### Historia lokalna
+
+Bramka zachowuje w pamięci 64 ostatnie zmiany stanu. Wpis zawiera wyłącznie rodzaj usługi, rodzaj zdarzenia i czas monotoniczny. Potwierdzenie oznacza zgodę lokalnego interfejsu. Sam odczyt stanu nie tworzy wpisu, a wygaśnięcie zostaje odnotowane raz przy jego wykryciu. Ponowne utworzenie bramki rozpoczyna pustą historię.
