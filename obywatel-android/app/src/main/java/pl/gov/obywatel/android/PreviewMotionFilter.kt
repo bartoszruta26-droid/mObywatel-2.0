@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package pl.gov.obywatel.android
 
+import kotlin.math.abs
 import kotlin.math.exp
 
 internal data class PreviewTilt(val pitch: Float = 0f, val roll: Float = 0f)
@@ -32,10 +33,17 @@ internal class PreviewMotionFilter {
         val targetPitch = relativeAngle(pitch, anchor.pitch).coerceIn(-24f, 24f)
         val targetRoll = relativeAngle(roll, anchor.roll).coerceIn(-24f, 24f)
         current = PreviewTilt(
-            current.pitch + alpha * (targetPitch - current.pitch),
-            current.roll + alpha * (targetRoll - current.roll)
+            settleAxis(current.pitch, targetPitch, alpha),
+            settleAxis(current.roll, targetRoll, alpha)
         )
         return current
+    }
+
+    private fun settleAxis(value: Float, target: Float, alpha: Float): Float {
+        val next = value + alpha * (target - value)
+        // Finish only a return to the exact neutral target. Small deliberate
+        // tilts stay responsive; the two axes settle independently.
+        return if (target == 0f && abs(next) < 0.05f) 0f else next
     }
 
     private fun relativeAngle(value: Float, origin: Float): Float {
