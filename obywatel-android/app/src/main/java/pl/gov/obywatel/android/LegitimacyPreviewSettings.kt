@@ -2525,26 +2525,12 @@ internal fun UnifiedCredentialCard(
                 }
             }
         }
-        Button(
-            onClick = { animationEnabled = !animationEnabled },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2879D8)),
-            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
-        ) {
-            Text(
-                if (animationEnabled) "Wyłącz animację" else "Animuj",
-                color = Color.White, fontWeight = FontWeight.SemiBold
-            )
-        }
-        if (animationEnabled && !motionSensorActive) {
-            Text(
-                "Podgląd bez czujnika ruchu",
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        PreviewMotionControls(
+            animationEnabled = animationEnabled,
+            sensorActive = motionSensorActive,
+            onToggle = { animationEnabled = !animationEnabled },
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
         Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
