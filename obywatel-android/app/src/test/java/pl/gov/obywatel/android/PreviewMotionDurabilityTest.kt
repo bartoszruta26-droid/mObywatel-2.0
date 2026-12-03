@@ -69,4 +69,17 @@ class PreviewMotionDurabilityTest {
         check(session.start { true })
         check(session.sample(-40f, 80f, 100_000_001L) == PreviewTilt())
     }
+    @Test fun queuedSamplesAcrossAThousandResumesDoNotReanchor() {
+        val session = PreviewMotionSession()
+        repeat(1_000) { cycle ->
+            val start = 1_000_000_000L + cycle * 1_000_000_000L
+            check(session.start(notBeforeNanos = start) { true })
+            repeat(8) { offset ->
+                check(session.sample(31f, -23f, start - 8L + offset) == null)
+            }
+            check(session.sample(-12f, 18f, start) == PreviewTilt())
+            check(session.sample(-12f, 18f, start + 20_000_000L) == PreviewTilt())
+            session.stop {}
+        }
+    }
 }

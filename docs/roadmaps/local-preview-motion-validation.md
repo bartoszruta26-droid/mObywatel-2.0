@@ -46,6 +46,13 @@ Zakres: podgląd wzoru na Androidzie, obsługa ustawień ograniczenia ruchu, cyk
 - W ręcznej próbie z fikcyjną kartą powoli przechyl telefon do prawie pionowej pozycji i wróć, osobno w pionowej i poziomej orientacji ekranu. Oceń ciągłość ruchu, brak zatrzymania na starej pozycji i czytelność stałego oznaczenia wzoru. Powtórz po przejściu aplikacji do tła oraz przy systemowym wyłączeniu animacji.
 - Wynik syntetycznej próby JVM nie zastępuje testu Androida. Nie oznaczaj akceptacji scenariusza urządzeniowego bez rzeczywistej obserwacji i zapisu modelu, wersji systemu oraz pełnego SHA. Test `PreviewDisplayRotationInstrumentedTest` używa funkcji Androida, ale nie odtwarza zachowania fizycznego czujnika.
 
+
+### Próba graniczna: nieaktualna próbka przy wznowieniu
+
+- Podgląd zaczyna nową kalibrację dopiero od próbki odczytanej w bieżącym wznowieniu. Porównanie czasu `SensorEvent.timestamp` z `elapsedRealtimeNanos()` ma wspólną podstawę zegara zgodnie z [dokumentacją Androida](https://developer.android.com/reference/android/hardware/SensorEvent#timestamp). W syntetycznej próbie prześlij najpierw znaczniki sprzed startu, potem poprawny znacznik na granicy i stabilne powtórzenie pozycji. Oczekuj odrzucenia starszych próbek i neutralnego pierwszego wyniku.
+- Na autoryzowanym urządzeniu, z aktywnym ruchem i fikcyjną próbką, przechyl telefon, przenieś aplikację do tła, obróć urządzenie w tle, ustabilizuj chwyt i wróć na ekran podglądu. Przy nieruchomym telefonie karta nie powinna wykonać skoku od położenia sprzed wznowienia; ruch ma reagować na kolejne rzeczywiste przechylenie. Powtórz w obu orientacjach. Zapisz SHA, urządzenie, wersję systemu i to, czy zaobserwowano skok.
+- Próba JVM z tysiącem wznowień sprawdza regułę przyjęcia próbek i kalibrację modelu. Nie jest pomiarem fizycznej kolejki czujnika, płynności ani opóźnienia na Androidzie.
+
 ## 3. Pomiary
 
 Na komputerze z zainstalowanymi Android Platform Tools, po podłączeniu autoryzowanego urządzenia testowego:
