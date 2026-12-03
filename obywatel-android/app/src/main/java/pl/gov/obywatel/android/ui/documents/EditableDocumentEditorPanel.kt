@@ -132,11 +132,11 @@ internal fun EditableDocumentEditorPanel(
                         )
                         OutlinedButton(
                             enabled = index > 0,
-                            onClick = { moveBlock(current, page.number, index, index - 1, onDocumentChanged); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
+                            onClick = { current = moveBlock(current, page.number, index, index - 1); onDocumentChanged(current); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
                         ) { Text("↑") }
                         OutlinedButton(
                             enabled = index < page.blocks.size - 1,
-                            onClick = { moveBlock(current, page.number, index, index + 1, onDocumentChanged); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
+                            onClick = { current = moveBlock(current, page.number, index, index + 1); onDocumentChanged(current); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
                         ) { Text("↓") }
                     }
                     when (block) {
@@ -239,12 +239,11 @@ private fun moveBlock(
     document: EditableDocument,
     pageNumber: Int,
     from: Int,
-    to: Int,
-    onChanged: (EditableDocument) -> Unit
-) {
+    to: Int
+): EditableDocument {
     val page = document.pages.first { it.number == pageNumber }
     val ids = page.blocks.sortedBy { it.readingOrder }.map { it.id }.toMutableList()
     val moved = ids.removeAt(from)
     ids.add(to, moved)
-    onChanged(EditableDocumentEditor.reorder(document, pageNumber, ids))
+    return EditableDocumentEditor.reorder(document, pageNumber, ids)
 }

@@ -200,4 +200,29 @@ class EditableDocumentEditorPanelTest {
             assertEquals(BlockReviewState.UNREVIEWED, source.pages.single().blocks.single().provenance.reviewState)
         }
     }
+
+    @Test
+    fun blockReorderReachesExportWithoutWaitingForHostToRecompose() {
+        val fixture = source.copy(pages = listOf(source.pages.single().copy(blocks = listOf(
+            TextDocumentBlock("first", "Pierwszy tekst", readingOrder = 0),
+            TextDocumentBlock("second", "Drugi tekst", readingOrder = 1)
+        ))))
+        var changed: EditableDocument? = null
+        var exported: EditableDocument? = null
+        composeRule.setContent {
+            ObywatelTheme {
+                EditableDocumentEditorPanel(fixture, { changed = it }, { document, _ -> exported = document }, {})
+            }
+        }
+        composeRule.onNodeWithText("Wprowadzanie danych").performScrollTo().performClick()
+        composeRule.onAllNodesWithText("↓")[0].performScrollTo().performClick()
+        composeRule.onNodeWithText("Wprowadzanie danych").performScrollTo().performClick()
+        composeRule.onNodeWithText("Eksport").performScrollTo().performClick()
+        composeRule.onNodeWithText("Eksportuj — swobodna edycja").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals(listOf("second", "first"), changed!!.pages.single().blocks.map { it.id })
+            assertEquals(changed, exported)
+            assertEquals(listOf("first", "second"), fixture.pages.single().blocks.map { it.id })
+        }
+    }
 }
