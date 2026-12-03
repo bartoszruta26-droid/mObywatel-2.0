@@ -1933,25 +1933,28 @@ internal fun UnifiedCredentialCard(
     var animationEnabled by remember(documentKey) { mutableStateOf(false) }
     var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
     var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
-    val rotationVectorSensor = remember(context) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
-        // Preferowany jest pełny wektor orientacji (9 DOF); na urządzeniach bez
-        // magnetometru używamy wektora obrotu bez odniesienia magnetycznego.
-        manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
-            ?: manager?.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)
-    }
+    var motionSensorActive by remember(documentKey) { mutableStateOf(false) }
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
     }
+    val motionSensors = remember(sensorManager) {
+        // Najpierw pełny wektor orientacji, następnie wariant bez magnetometru.
+        listOfNotNull(
+            sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR),
+            sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)
+        )
+    }
     val motionView = androidx.compose.ui.platform.LocalView.current
-    if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
-        LifecycleResumeEffect(Triple(documentKey, rotationVectorSensor, sensorManager), motionView) {
+    if (animationEnabled && motionSensors.isNotEmpty() && sensorManager != null) {
+        LifecycleResumeEffect(Triple(documentKey, motionSensors, sensorManager), motionView) {
             val rotationMatrix = FloatArray(9)
             val screenMatrix = FloatArray(9)
             val orientation = FloatArray(3)
             val session = PreviewMotionSession()
+            var registeredSensor: android.hardware.Sensor? = null
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    if (event.sensor != registeredSensor) return
                     if (event.values.size < 3 || !event.values[0].isFinite() ||
                         !event.values[1].isFinite() || !event.values[2].isFinite()) return
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
@@ -1979,21 +1982,22 @@ internal fun UnifiedCredentialCard(
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
-            session.start {
-                try {
+            motionSensorActive = session.start {
+                registeredSensor = registerPreviewSensor(motionSensors) { candidate ->
                     sensorManager.registerListener(
                         listener,
-                        rotationVectorSensor,
+                        candidate,
                         android.hardware.SensorManager.SENSOR_DELAY_GAME
                     )
-                } catch (_: SecurityException) {
-                    false
                 }
+                registeredSensor != null
             }
             onPauseOrDispose {
                 try {
                     session.stop { sensorManager.unregisterListener(listener) }
                 } finally {
+                    registeredSensor = null
+                    motionSensorActive = false
                     sensorPitch = 0f
                     sensorRoll = 0f
                 }
@@ -2530,12 +2534,16 @@ internal fun UnifiedCredentialCard(
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
         ) {
             Text(
-                when {
-                    animationEnabled && rotationVectorSensor == null -> "Wyłącz animację"
-                    animationEnabled -> "Wyłącz animację"
-                    else -> "Animuj"
-                },
+                if (animationEnabled) "Wyłącz animację" else "Animuj",
                 color = Color.White, fontWeight = FontWeight.SemiBold
+            )
+        }
+        if (animationEnabled && !motionSensorActive) {
+            Text(
+                "Podgląd bez czujnika ruchu",
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Row(
