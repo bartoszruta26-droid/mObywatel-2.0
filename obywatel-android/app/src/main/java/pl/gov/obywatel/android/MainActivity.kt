@@ -175,6 +175,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ui.theme.ObywatelTheme
 import pl.gov.obywatel.android.ui.identity.IdentityDocumentsScreen
@@ -3463,6 +3464,10 @@ private fun DashboardDocumentGrid(
     val targetRotationY = if (motionEnabled) (sensorRoll * 8.5f).coerceIn(-1.7f, 1.7f) else 0f
     val animatedRotationX by animateFloatAsState(targetRotationX, tween(180), label = "document-tile-pitch")
     val animatedRotationY by animateFloatAsState(targetRotationY, tween(180), label = "document-tile-roll")
+    val baseTileHeight = when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }
+    val tileHeights = visibleDocuments.map { (id, _, _) ->
+        baseTileHeight + ((stacks[id].orEmpty().count { it in availableDocumentIds } - 1).coerceAtLeast(0) * 44).dp
+    }
     val rows = visibleDocuments.chunked(columns)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
@@ -3479,7 +3484,11 @@ private fun DashboardDocumentGrid(
                         label = "document-tile-live-reorder"
                     )
                     val previewColumnDelta = (previewTargetIndex % columns - currentIndex % columns).toFloat()
-                    val previewRowDelta = (previewTargetIndex / columns - currentIndex / columns).toFloat()
+                    fun rowTop(index: Int): Dp = tileHeights.chunked(columns)
+                        .take(index / columns).fold(0.dp) { total, heights ->
+                            total + (heights.maxOrNull() ?: 0.dp) + 8.dp
+                        }
+                    val previewVerticalDelta = rowTop(previewTargetIndex) - rowTop(currentIndex)
                     val interactionSource = remember(id) { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
@@ -3494,7 +3503,7 @@ private fun DashboardDocumentGrid(
                     )
                     Card(
                         modifier = Modifier.weight(1f)
-                            .height((when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }) + (if (isStack) (stackMembers.size - 1) * 44 else 0).dp)
+                            .height(tileHeights[currentIndex])
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -3503,12 +3512,11 @@ private fun DashboardDocumentGrid(
                                 cameraDistance = 28f * density
                                 shadowElevation = if (motionEnabled || isDragged) elevation.toPx() else 0f
                                 val cellWidth = size.width + 8.dp.toPx()
-                                val cellHeight = size.height + 8.dp.toPx()
                                 translationX = if (isDragged) dragOffsetX else previewColumnDelta * cellWidth * previewProgress
-                                translationY = if (isDragged) dragOffsetY else previewRowDelta * cellHeight * previewProgress
+                                translationY = if (isDragged) dragOffsetY else previewVerticalDelta.toPx() * previewProgress
                                 alpha = if (isDragged) 0.92f else 1f
                             }
-                            .pointerInput(id, columns, visibleDocuments.map { it.first }, selectedMemberId) {
+                            .pointerInput(id, columns, visibleDocuments.map { it.first }, tileHeights, selectedMemberId) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         if (!isStack || selectedMemberId == null) {
@@ -3526,23 +3534,17 @@ private fun DashboardDocumentGrid(
                                         if (draggedId == id && dragStartIndex >= 0) {
                                             dragOffsetX += dragAmount.x
                                             dragOffsetY += dragAmount.y
-                                            val cellWidth = size.width + 8.dp.toPx()
-                                            val cellHeight = size.height + 8.dp.toPx()
-                                            val columnDelta = (dragOffsetX / cellWidth).roundToInt()
-                                            val rowDelta = (dragOffsetY / cellHeight).roundToInt()
-                                            // Nie przycinaj indeksu do ostatniego dokumentu: upuszczenie
-                                            // poniżej siatki (np. na „Dodaj dokument”) nie jest celem dokumentu.
-                                            val targetIndex = DocumentTileStackState.targetIndex(
-                                                dragStartIndex, rowDelta, columnDelta, columns, visibleDocuments.size
+                                            val hit = DocumentTileStackState.hitVariableGrid(
+                                                dragStartIndex, dragOffsetX, dragOffsetY, columns,
+                                                size.width.toFloat(), tileHeights.map { it.toPx() }, 8.dp.toPx()
                                             )
+                                            val targetIndex = hit?.index
                                             val target = targetIndex?.let(visibleDocuments::getOrNull)
-                                            val localX = (dragOffsetX - columnDelta * cellWidth) / cellWidth
-                                            val localY = (dragOffsetY - rowDelta * cellHeight) / cellHeight
                                             val now = android.os.SystemClock.uptimeMillis()
                                             val elapsed = (now - lastDragTime).coerceAtLeast(1L)
                                             lastDragTime = now
                                             val speed = dragAmount.getDistance() / density * 1000f / elapsed
-                                            val inStackDropZone = abs(localX) < 0.30f && abs(localY) < 0.30f && (speed >= 650f || dropTargetId == target?.first)
+                                            val inStackDropZone = hit != null && target != null && abs(hit.centerFractionX) < 0.30f && abs(hit.centerFractionY) < 0.30f && (speed >= 650f || dropTargetId == target.first)
                                             dropTargetId = target?.first?.takeIf { it != id && inStackDropZone }
                                             previewOrder = if (target != null && target.first != id && !inStackDropZone) {
                                                 DocumentTileStackState.previewMove(
@@ -3616,7 +3618,7 @@ private fun DashboardDocumentGrid(
                                     val last = index == stackMembers.lastIndex
                                     val selected = selectedMemberId == memberId
                                     val reveal by animateDpAsState(if (selected) 12.dp else 0.dp, tween(if (motionEnabled) 220 else 0), label = "stack-card-reveal")
-                                    val extractGesture = if (selected) Modifier.pointerInput(memberId, id, columns, visibleDocuments.map { it.first }) {
+                                    val extractGesture = if (selected) Modifier.pointerInput(memberId, id, columns, visibleDocuments.map { it.first }, tileHeights) {
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = {
                                                 extractingMemberId = memberId
@@ -3632,16 +3634,13 @@ private fun DashboardDocumentGrid(
                                             },
                                             onDragEnd = {
                                                 if (extractingMemberId == memberId && DocumentTileStackState.shouldExtractMember(extractOffsetX, extractOffsetY, 24.dp.toPx())) {
-                                                    val cellWidth = size.width + 8.dp.toPx()
-                                                    val cellHeight = (when (tileStyle) {
-                                                        "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp
-                                                    }).toPx() + 8.dp.toPx()
-                                                    val targetIndex = DocumentTileStackState.targetIndex(
-                                                        currentIndex,
-                                                        (extractOffsetY / cellHeight).roundToInt(),
-                                                        (extractOffsetX / cellWidth).roundToInt(),
-                                                        columns, visibleDocuments.size
-                                                    )
+                                                    val tileWidth = size.width + reveal.toPx()
+                                                    val targetIndex = DocumentTileStackState.hitVariableGrid(
+                                                        currentIndex, extractOffsetX, extractOffsetY, columns,
+                                                        tileWidth, tileHeights.map { it.toPx() }, 8.dp.toPx(),
+                                                        sourceCenterX = tileWidth - size.width / 2f,
+                                                        sourceCenterY = index * 44.dp.toPx() + size.height / 2f
+                                                    )?.index
                                                     val targetId = targetIndex?.let(visibleDocuments::getOrNull)?.first
                                                     val updated = DocumentTileStackState.removeMember(stacks.toMap(), id, memberId)
                                                     stacks.clear()

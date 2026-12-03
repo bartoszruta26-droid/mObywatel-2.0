@@ -72,6 +72,50 @@ internal object DocumentTileStackState {
         return target.takeIf { it in 0L until itemCount.toLong() }?.toInt()
     }
 
+    data class GridHit(val index: Int, val centerFractionX: Float, val centerFractionY: Float)
+
+    /** Locate the dragged card centre using the real heights of the grid rows. */
+    fun hitVariableGrid(
+        startIndex: Int,
+        deltaX: Float,
+        deltaY: Float,
+        columns: Int,
+        tileWidth: Float,
+        tileHeights: List<Float>,
+        gap: Float,
+        sourceCenterX: Float = tileWidth / 2f,
+        sourceCenterY: Float = tileHeights.getOrNull(startIndex)?.div(2f) ?: 0f
+    ): GridHit? {
+        if (columns <= 0 || startIndex !in tileHeights.indices || !tileWidth.isFinite() || tileWidth <= 0f ||
+            !gap.isFinite() || gap < 0f || !deltaX.isFinite() || !deltaY.isFinite() ||
+            !sourceCenterX.isFinite() || !sourceCenterY.isFinite() ||
+            tileHeights.any { !it.isFinite() || it <= 0f }) return null
+        val rowHeights = tileHeights.chunked(columns).map { it.maxOrNull()!! }
+        val startRow = startIndex / columns
+        val x = (startIndex % columns) * (tileWidth + gap) + sourceCenterX + deltaX
+        val y = rowHeights.take(startRow).sum() + startRow * gap + sourceCenterY + deltaY
+        if (!x.isFinite() || !y.isFinite() || x < 0f || y < 0f) return null
+        val col = (x / (tileWidth + gap)).toInt()
+        if (col !in 0 until columns) return null
+        val localX = x - col * (tileWidth + gap)
+        if (localX >= tileWidth) return null
+        var top = 0f
+        for ((row, rowHeight) in rowHeights.withIndex()) {
+            val bottom = top + rowHeight
+            if (y < bottom) {
+                val index = row * columns + col
+                if (index !in tileHeights.indices) return null
+                val localY = y - top
+                val height = tileHeights[index]
+                if (localY < 0f || localY >= height) return null
+                return GridHit(index, localX / tileWidth - 0.5f, localY / height - 0.5f)
+            }
+            top = bottom + gap
+            if (y < top) return null
+        }
+        return null
+    }
+
     /** Tymczasowa kolejność do animowanego podglądu przeciągania; bez zapisu. */
     fun previewMove(ids: List<String>, movingId: String, targetIndex: Int): List<String> {
         val from = ids.indexOf(movingId)

@@ -190,4 +190,28 @@ class DocumentTileStackStateTest {
             "a,b,c|x,y", setOf("a", "b"), emptyMap()
         ))
     }
+
+    @Test
+    fun variableHeightGridTargetsActualRowRatherThanDraggedTileHeight() {
+        val heights = listOf(100f, 232f, 100f, 100f, 144f)
+        // Row 1 begins at 240, not 108. A centre at y=290 hits card 2.
+        assertEquals(2, DocumentTileStackState.hitVariableGrid(0, 0f, 240f, 2, 100f, heights, 8f)?.index)
+        // The tall stack in the first row is reachable near its lower edge.
+        assertEquals(1, DocumentTileStackState.hitVariableGrid(0, 108f, 160f, 2, 100f, heights, 8f)?.index)
+        // Space below the short card, a gutter and an empty final slot are not targets.
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, 110f, 2, 100f, heights, 8f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 54f, 0f, 2, 100f, heights, 8f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 108f, 340f, 2, 100f, heights, 8f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, Float.NaN, 2, 100f, heights, 8f))
+    }
+
+    @Test
+    fun variableGridHitReportsTargetCentreAndSupportsStackMemberOrigin() {
+        val heights = listOf(188f, 100f, 100f, 100f)
+        val hit = DocumentTileStackState.hitVariableGrid(0, 108f, 6f, 2, 100f, heights, 8f,
+            sourceCenterX = 50f, sourceCenterY = 44f)!!
+        assertEquals(1, hit.index)
+        assertEquals(0f, hit.centerFractionX, 0.000001f)
+        assertEquals(0f, hit.centerFractionY, 0.000001f)
+    }
 }
