@@ -257,9 +257,7 @@ class BankAccountsNavigationTest {
     }
 
     private fun openCertificateStudio() {
-        enterDemoMode()
-        composeRule.onNodeWithContentDescription("Więcej").performClick()
-        composeRule.waitForIdle()
+        openSettingsMenu()
         composeRule.onNodeWithText("Certyfikaty").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Generator certyfikatu PDF").assertIsDisplayed()
