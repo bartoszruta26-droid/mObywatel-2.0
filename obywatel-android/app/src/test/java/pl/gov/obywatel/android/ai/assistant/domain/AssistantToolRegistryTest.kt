@@ -72,6 +72,21 @@ class AssistantToolRegistryTest {
         maxCallsPerSession: Int = AssistantToolRegistry.DEFAULT_MAX_CALLS_PER_SESSION
     ) = AssistantToolRegistry(tools, gateway, allowAllExecutionAuthorization, maxCallsPerSession)
 
+    @Test fun diagnosticsOmitEffectDetailsPrivateResultsAndDocumentIdentifiers() {
+        val privateValue = "FIKCYJNY-DOKUMENT-123"
+        val prompt = AssistantToolConfirmationPrompt(privateValue, privateValue, "letter.send",
+            AssistantToolRisk.EXTERNAL_ACTION, privateValue)
+        val session = policy(selected = setOf(privateValue), session = privateValue)
+        val scope = AssistantToolArgumentValidation.Valid(setOf(privateValue))
+        val success = AssistantToolResult.Success(privateValue)
+        val values = listOf(prompt, session, scope, success, AssistantToolDispatchResult.Executed(success),
+            AssistantToolExecutionAuthorizationResult.Executed(success))
+        for (value in values) assertTrue(privateValue !in value.toString())
+        assertEquals(privateValue, prompt.effectSummary)
+        assertEquals(privateValue, success.output)
+        assertEquals(setOf(privateValue), scope.referencedDocumentIds)
+    }
+
     @Test(timeout = 5000)
     fun rejectsDuplicateExternalCallWhileOriginalAwaitsConfirmationAndAfterCompletion() = runBlocking {
         val tool = FakeTool(descriptor("letter.send", AssistantToolRisk.EXTERNAL_ACTION, "send", false))

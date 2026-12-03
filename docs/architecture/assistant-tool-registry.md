@@ -112,3 +112,5 @@ działania nie kończy rozmowy błędem limitu kontekstu.
 Przed pokazaniem potwierdzenia rejestr kopiuje zbiór identyfikatorów dokumentów wyodrębniony z argumentów. Po potwierdzeniu dostawca uprawnień sprawdza aktualny dostęp do tych samych dokumentów. Ponowne użycie kolekcji przez adapter nie może usunąć dokumentu z tej kontroli.
 
 Przed pierwszą rundą koordynator kopiuje i ponownie waliduje części wiadomości oraz utrwala sekwencje zatrzymania. Zmiana list wywołującego po pokazaniu propozycji narzędzia nie zmienia treści udostępnionej dostawcy w następnej rundzie.
+
+Reprezentacja diagnostyczna wyniku, prośby o zgodę, zakresu dokumentów i zasad sesji pomija dane użytkownika. Dotyczy to również wyniku osadzonego w odpowiedzi rejestru. Interfejs użytkownika odczytuje opis skutku z pola `effectSummary`. Test z markerem fikcyjnego dokumentu sprawdza obie ścieżki.

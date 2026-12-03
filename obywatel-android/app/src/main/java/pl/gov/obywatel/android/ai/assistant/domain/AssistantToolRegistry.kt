@@ -51,6 +51,8 @@ sealed interface AssistantToolArgumentValidation {
         /** IDs extracted by the tool-specific schema validator from its typed arguments. */
         val referencedDocumentIds: Set<String> = emptySet()
     ) : AssistantToolArgumentValidation {
+        override fun toString(): String = "Valid(documents=${referencedDocumentIds.size})"
+
         init {
             require(referencedDocumentIds.size <= AssistantToolSessionPolicy.MAX_SELECTED_DOCUMENTS)
             require(referencedDocumentIds.all { it.isNotBlank() && it.length <= 256 })
@@ -69,6 +71,8 @@ enum class AssistantToolArgumentError {
 
 sealed interface AssistantToolResult {
     data class Success(val output: String) : AssistantToolResult {
+        override fun toString(): String = "Success"
+
         init { require(output.length <= MAX_OUTPUT_LENGTH) }
     }
 
@@ -100,6 +104,8 @@ data class AssistantToolSessionPolicy(
     val grantedPermissions: Set<String>,
     val selectedDocumentIds: Set<String> = emptySet()
 ) {
+    override fun toString(): String = "AssistantToolSessionPolicy(tools=${allowedToolIds.size})"
+
     init {
         require(SESSION_ID_PATTERN.matches(sessionId))
         require(allowedToolIds.size <= MAX_SESSION_TOOL_IDS)
@@ -126,6 +132,8 @@ data class AssistantToolConfirmationPrompt(
     val risk: AssistantToolRisk,
     val effectSummary: String
 ) {
+    override fun toString(): String = "AssistantToolConfirmationPrompt(risk=$risk)"
+
     init {
         require(IDENTIFIER_PATTERN.matches(sessionId))
         require(IDENTIFIER_PATTERN.matches(callId))
