@@ -41,7 +41,7 @@ internal fun AssistantDocumentDraftReviewPanel(
     ) {
         Text("Projekt dokumentu — weryfikacja pól", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Wartości zaproponowane przez AI wymagają osobnego sprawdzenia. Zatwierdzenie projektu nie zapisuje pliku.",
+            "Sprawdź każdą proponowaną wartość. Zatwierdzenie projektu nie zapisuje pliku.",
             style = MaterialTheme.typography.bodySmall
         )
         draft.fields.forEach { field ->
@@ -67,7 +67,7 @@ internal fun AssistantDocumentDraftReviewPanel(
                     when (field.origin) {
                         DocumentDraftValueOrigin.USER_INPUT -> "Pochodzenie: wpisane przez użytkownika"
                         DocumentDraftValueOrigin.SELECTED_DOCUMENT ->
-                            "Model wskazuje wybrany dokument: ${field.sourceDocumentId} (źródło wymaga weryfikacji)"
+                            "Wybrany dokument źródłowy: ${field.sourceDocumentId} (źródło wymaga weryfikacji)"
                         DocumentDraftValueOrigin.AI_SUGGESTION ->
                             "Pochodzenie: propozycja AI" +
                                 (field.confidence?.let { " · pewność modelu: ${(it * 100).toInt()}%" } ?: "")

@@ -51,4 +51,18 @@ class OfficialFormDraftAdapterTest {
             OfficialFormDraftAdapter.preview(template, emptyMap(), draft)
         }
     }
+
+    @Test fun prefillUsesOnlyUniqueSelectedNameFieldsAndSkipsExistingValues() {
+        val source = OfficialFormDraftAdapter.template("source", listOf("Imię", "Nazwisko", "Opis", "Imię i nazwisko", "Imię i nazwisko"))
+        val target = OfficialFormDraftAdapter.template("target", listOf("Opis", "Nazwisko", "Imię", "Imię i nazwisko"))
+        val values = mapOf("f0" to "Ala", "f1" to "Testowa", "f2" to "Testowy opis", "f3" to "A", "f4" to "B")
+        val existing = mapOf("f2" to "Anna")
+        val proposal = requireNotNull(OfficialFormDraftAdapter.proposeNames(source, values, target, existing))
+        assertEquals(listOf("field_1"), proposal.fields.map { it.fieldId })
+        assertEquals(setOf("source"), proposal.selectedSourceDocumentIds)
+        assertThrows(IllegalArgumentException::class.java) { OfficialFormDraftAdapter.preview(target, existing, proposal) }
+        val accepted = proposal.confirmField("field_1").approve(10L)
+        assertEquals(existing + ("f1" to "Testowa"), OfficialFormDraftAdapter.preview(target, existing, accepted))
+        assertEquals(null, OfficialFormDraftAdapter.proposeNames(target, values, target, emptyMap()))
+    }
 }
