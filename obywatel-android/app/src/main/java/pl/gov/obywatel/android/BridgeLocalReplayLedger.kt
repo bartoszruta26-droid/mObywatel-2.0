@@ -37,6 +37,11 @@ internal class BridgeLocalReplayLedger(
                         database.insertOrThrow(TABLE, null, ContentValues().apply {
                             put("operation_digest", key)
                         })
+                        // INSERT can be silently ignored (e.g. a trigger). Verify the row
+                        // inside this transaction before reporting a committed reservation.
+                        check(database.rawQuery(
+                            "SELECT 1 FROM bridge_local_replay_v1 WHERE operation_digest = ?", arrayOf(key)
+                        ).use { it.moveToFirst() })
                         BridgeReplayReservation.RESERVED
                     }
                 }

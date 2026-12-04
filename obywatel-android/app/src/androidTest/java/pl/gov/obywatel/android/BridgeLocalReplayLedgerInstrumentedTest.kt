@@ -193,4 +193,21 @@ class BridgeLocalReplayLedgerInstrumentedTest {
             assertEquals(BridgeReplayReservation.RESERVED, BridgeLocalReplayLedger(db).reserve(key))
         }
     }
+    @Test fun silentlyIgnoredInsertDoesNotReportReservation() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            val ledger = BridgeLocalReplayLedger(db, 2)
+            assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(other))
+            db.execSQL("CREATE TRIGGER ignore_fixture_insert BEFORE INSERT ON bridge_local_replay_v1 " +
+                "BEGIN SELECT RAISE(IGNORE); END")
+            assertEquals(BridgeReplayReservation.UNAVAILABLE, ledger.reserve(key))
+            assertFalse(db.inTransaction())
+            db.rawQuery("SELECT COUNT(*) FROM bridge_local_replay_v1", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(1L, c.getLong(0))
+            }
+            db.execSQL("DROP TRIGGER ignore_fixture_insert")
+            assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(key))
+        }
+    }
 }
