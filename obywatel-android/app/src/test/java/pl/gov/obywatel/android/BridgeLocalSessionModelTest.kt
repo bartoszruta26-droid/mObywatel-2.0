@@ -187,4 +187,34 @@ class BridgeLocalSessionModelTest {
         assertEquals(0, fresh.status(now).activeConfirmations)
         assertEquals("NONE", fresh.status(now).transport)
     }
+    @Test fun expiredConfirmationCannotBeRenewedEvenWithFreshRequest() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        assertEquals(BridgeResult.Health, call(model)?.result)
+        val time = 1_100_000L
+        assertEquals(0, model.status(time).activeConfirmations)
+        assertFalse(model.confirmLocally(caller, setOf("health"), time, time + 60_000))
+        val fresh = json.replace("1000000", "1100000").replace("1060000", "1160000")
+            .replace("request-1", "request-2").replace("operation-1", "operation-2")
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED), call(model, fresh, time)?.result)
+    }
+
+    @Test fun outOfRangeObservationClosesModelPermanently() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        assertEquals(BridgeLocalPhase.CLOSED, model.status(Long.MAX_VALUE).phase)
+        assertNull(call(model))
+        assertFalse(confirm(model))
+    }
+
+    @Test fun fullOperationLedgerDoesNotDiscloseNewReceiptOrEvictOldOne() {
+        val model = BridgeLocalSessionModel(maxOperations = 1)
+        assertTrue(confirm(model))
+        val original = requireNotNull(call(model))
+        val fresh = json.replace("request-1", "request-2").replace("operation-1", "operation-2")
+        assertEquals(BridgeResult.Failure(BridgeError.UNAVAILABLE), call(model, fresh, now + 1)?.result)
+        assertEquals(original, call(model, time = now + 2))
+        assertTrue(model.revoke(caller))
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED), call(model, time = now + 3)?.result)
+    }
 }

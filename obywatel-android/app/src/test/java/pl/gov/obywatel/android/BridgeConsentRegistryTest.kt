@@ -77,4 +77,33 @@ class BridgeConsentRegistryTest {
         commands.add("capabilities")
         assertFalse(store.lookup(caller)!!.permits(caller, request.copy(command = "capabilities"), 1100))
     }
+    @Test fun expiredSlotCannotBeReusedOrRenewed() {
+        val store = BridgeConsentRegistry(1)
+        assertTrue(record(store))
+        assertEquals(0, store.status(2000).activeConfirmations)
+        assertEquals(1, store.status(2000).inactiveSlots)
+        assertFalse(store.recordLocalConfirmation(caller, setOf("health"), 2000, 3000))
+        assertFalse(store.recordLocalConfirmation(other, setOf("health"), 2000, 3000))
+    }
+
+    @Test fun exactFifteenMinuteBoundaryIsAcceptedWithoutScopeExpansion() {
+        val store = BridgeConsentRegistry()
+        assertTrue(record(store, end = 901000))
+        assertEquals(1, store.status(900999).activeConfirmations)
+        assertEquals(0, store.status(901000).activeConfirmations)
+        assertFalse(store.lookup(caller)!!.permits(caller, request.copy(command = "capabilities"), 1100))
+    }
+
+    @Test fun diagnosticCountsDoNotExposeOrRemoveRevokedEntry() {
+        val store = BridgeConsentRegistry(2)
+        assertTrue(record(store))
+        assertTrue(record(store, other))
+        assertTrue(store.revoke(other))
+        val status = store.status(1100)
+        assertEquals(1, status.activeConfirmations)
+        assertEquals(2, status.occupiedSlots)
+        assertEquals(1, status.inactiveSlots)
+        assertNull(store.lookup(other))
+        assertFalse(record(store, other))
+    }
 }
