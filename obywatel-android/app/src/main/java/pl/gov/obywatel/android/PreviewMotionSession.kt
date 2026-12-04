@@ -45,13 +45,16 @@ internal class PreviewMotionSession {
         displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL,
         receivedAtNanos: Long = 0L
     ): PreviewTilt? {
-        if (time < sampleFloorNanos) return null
-        // The hardware event clock and elapsedRealtimeNanos share the same origin.
-        // Allow small skew, but don't let a bad timestamp hold back later valid frames.
-        if (receivedAtNanos > 0L && time > receivedAtNanos &&
-            time - receivedAtNanos > PREVIEW_MAX_FUTURE_SAMPLE_NANOS
-        ) return null
-        val tilt = filter?.updateOrNull(pitch, roll, time, displayRotation) ?: return null
+        // The sensor clock and elapsedRealtimeNanos share the same time base.
+        // Tolerate small skew without moving the filter clock past delivery.
+        val sampleTime = if (receivedAtNanos > 0L && time > receivedAtNanos) {
+            if (time - receivedAtNanos > PREVIEW_MAX_FUTURE_SAMPLE_NANOS) return null
+            receivedAtNanos
+        } else {
+            time
+        }
+        if (sampleTime < sampleFloorNanos) return null
+        val tilt = filter?.updateOrNull(pitch, roll, sampleTime, displayRotation) ?: return null
         if (sensorState == PreviewSensorState.AWAITING_SAMPLE || sensorState == PreviewSensorState.DELAYED) {
             sensorState = PreviewSensorState.RECEIVING
         }

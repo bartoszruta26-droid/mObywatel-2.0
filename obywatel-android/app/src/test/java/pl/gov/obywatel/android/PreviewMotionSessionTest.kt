@@ -192,6 +192,27 @@ class PreviewMotionSessionTest {
         check(next.pitch > moving.pitch && next.roll == 0f)
     }
 
+    @Test fun toleratedFutureStampCannotBlockNextValidFrame() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 1_000_000_000L, receivedAtNanos = 1_000_000_000L) == PreviewTilt())
+        val first = checkNotNull(session.sample(10f, 0f, 1_230_000_000L, receivedAtNanos = 1_030_000_000L))
+        val next = checkNotNull(session.sample(10f, 0f, 1_040_000_000L, receivedAtNanos = 1_045_000_000L))
+        check(first.pitch > 0f && next.pitch > first.pitch)
+    }
+
+    @Test fun toleranceBoundaryMatchesOnTimeReference() {
+        val expected = PreviewMotionSession()
+        val actual = PreviewMotionSession()
+        check(expected.start { true })
+        check(actual.start { true })
+        check(expected.sample(1f, 2f, 1_010_000_000L) == PreviewTilt())
+        check(actual.sample(1f, 2f, 1_260_000_000L, receivedAtNanos = 1_010_000_000L) == PreviewTilt())
+        check(actual.sample(-80f, 75f, 1_280_000_001L, receivedAtNanos = 1_030_000_000L) == null)
+        val next = checkNotNull(expected.sample(12f, -5f, 1_020_000_000L))
+        check(actual.sample(12f, -5f, 1_020_000_000L, receivedAtNanos = 1_030_000_000L) == next)
+    }
+
     @Test fun smallClockSkewAndOrdinaryDeliveryLatencyRemainUsable() {
         val session = PreviewMotionSession()
         check(session.start(notBeforeNanos = 1_000_000_000L) { true })
