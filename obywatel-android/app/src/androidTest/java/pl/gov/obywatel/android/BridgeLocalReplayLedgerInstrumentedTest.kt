@@ -9,6 +9,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class BridgeLocalReplayLedgerInstrumentedTest {
@@ -108,6 +111,86 @@ class BridgeLocalReplayLedgerInstrumentedTest {
             db.execSQL("DROP TRIGGER reject_fixture_insert")
             assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(other))
             assertEquals(BridgeReplayReservation.FULL, ledger.reserve(key))
+        }
+    }
+    private fun race(vararg actions: () -> BridgeReplayReservation): List<BridgeReplayReservation> {
+        val pool = Executors.newFixedThreadPool(actions.size)
+        val ready = CountDownLatch(actions.size)
+        val start = CountDownLatch(1)
+        try {
+            val tasks = actions.map { action ->
+                pool.submit<BridgeReplayReservation> {
+                    ready.countDown()
+                    check(start.await(10, TimeUnit.SECONDS))
+                    action()
+                }
+            }
+            assertTrue("Workers not ready", ready.await(10, TimeUnit.SECONDS))
+            start.countDown()
+            return tasks.map { it.get(20, TimeUnit.SECONDS) }
+        } finally {
+            start.countDown()
+            pool.shutdownNow()
+            check(pool.awaitTermination(25, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test fun concurrentSameKeyHasOnlyOneReservation() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            val first = BridgeLocalReplayLedger(db, 2)
+            val second = BridgeLocalReplayLedger(db, 2)
+            val results = race({ first.reserve(key) }, { second.reserve(key) })
+            assertEquals(1, results.count { it == BridgeReplayReservation.RESERVED })
+            assertEquals(1, results.count { it == BridgeReplayReservation.ALREADY_SEEN })
+            assertEquals(BridgeReplayReservation.ALREADY_SEEN, first.reserve(key))
+            assertEquals(BridgeReplayReservation.RESERVED, second.reserve(other))
+        }
+    }
+
+    @Test fun independentConnectionsRespectCapacity() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { firstDb ->
+            BridgeLocalReplayLedger.initializeEmpty(firstDb)
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { secondDb ->
+                val first = BridgeLocalReplayLedger(firstDb, 1)
+                val second = BridgeLocalReplayLedger(secondDb, 1)
+                val results = race({ first.reserve(key) }, { second.reserve(other) })
+                assertEquals(1, results.count { it == BridgeReplayReservation.RESERVED })
+                assertTrue(results.all { it in setOf(BridgeReplayReservation.RESERVED,
+                    BridgeReplayReservation.FULL, BridgeReplayReservation.UNAVAILABLE) })
+                // Reconcile after both transactions end, rather than assuming a failed contender won.
+                val winner = if (results[0] == BridgeReplayReservation.RESERVED) key else other
+                val loser = if (winner == key) other else key
+                assertEquals(BridgeReplayReservation.ALREADY_SEEN, second.reserve(winner))
+                assertEquals(BridgeReplayReservation.FULL, first.reserve(loser))
+            }
+        }
+    }
+
+    @Test fun repeatedInitializationCannotEraseExistingReservations() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            val ledger = BridgeLocalReplayLedger(db)
+            assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(key))
+            try {
+                BridgeLocalReplayLedger.initializeEmpty(db)
+                fail("Existing schema must not be recreated")
+            } catch (_: android.database.sqlite.SQLiteException) {
+                // Expected: initialization deliberately has no recovery or overwrite semantics.
+            }
+            assertEquals(BridgeReplayReservation.ALREADY_SEEN, ledger.reserve(key))
+        }
+    }
+
+    @Test fun readOnlyConnectionCannotReserveNewKey() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+        }
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            assertEquals(BridgeReplayReservation.UNAVAILABLE, BridgeLocalReplayLedger(db).reserve(key))
+        }
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            assertEquals(BridgeReplayReservation.RESERVED, BridgeLocalReplayLedger(db).reserve(key))
         }
     }
 }
