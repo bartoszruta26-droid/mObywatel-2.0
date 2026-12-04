@@ -32,4 +32,7 @@ internal data class BridgeReceipt(
             is BridgeResult.Failure -> true
         }
     }
+    /** Fresh correlation only; no proof of authenticity or success. */
+    fun matchesLive(request: BridgeRequest, nowMs: Long): Boolean =
+        request.isValidAt(nowMs) && matches(request, nowMs)
 }
