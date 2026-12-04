@@ -101,4 +101,31 @@ class PreviewMotionDurabilityTest {
             check(withRejectedFrames.sample(Float.NaN, 0f, t + 50_000_000L, alternate) == null)
         }
     }
+
+    @Test fun clockOutliersCannotChangeReferenceTrajectoryAcrossResumes() {
+        val reference = PreviewMotionSession()
+        val withClockOutliers = PreviewMotionSession()
+        repeat(200) { cycle ->
+            val start = 1_000_000_000L + cycle * 4_000_000_000L
+            check(reference.start(notBeforeNanos = start) { true })
+            check(withClockOutliers.start(notBeforeNanos = start) { true })
+            repeat(60) { frame ->
+                val t = start + frame * 20_000_000L
+                val rotation = PreviewDisplayRotation.entries[(cycle + frame / 15) % 4]
+                val stale = if (frame == 0) start - 1L else t - 20_000_000L
+                val wrongRotation = PreviewDisplayRotation.entries[(rotation.ordinal + 1) % 4]
+                check(withClockOutliers.sample(50f, -70f, stale, wrongRotation, receivedAtNanos = t + 3_000_000L) == null)
+                check(withClockOutliers.sample(-60f, 90f, t + 5_000_000_000L, wrongRotation, receivedAtNanos = t + 3_000_000L) == null)
+
+                val pitch = (frame % 23 - 11).toFloat()
+                val roll = (frame % 31 - 15).toFloat()
+                val expected = reference.sample(pitch, roll, t, rotation, receivedAtNanos = t + 3_000_000L)
+                val actual = withClockOutliers.sample(pitch, roll, t, rotation, receivedAtNanos = t + 3_000_000L)
+                check(expected != null && actual == expected)
+                check(withClockOutliers.sensorState == PreviewSensorState.RECEIVING)
+            }
+            reference.stop {}
+            withClockOutliers.stop {}
+        }
+    }
 }
