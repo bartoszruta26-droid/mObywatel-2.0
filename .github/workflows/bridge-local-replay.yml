@@ -51,7 +51,7 @@ jobs:
         run: |
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
 
-      - name: Run local replay ledger tests on Android
+      - name: Run local replay ledger and diagnostic panel tests on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -62,7 +62,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            gradle -p obywatel-android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.BridgeLocalReplayLedgerInstrumentedTest
+            gradle -p obywatel-android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.BridgeLocalReplayLedgerInstrumentedTest,pl.gov.obywatel.android.BridgeLocalDiagnosticPanelInstrumentedTest
 
       - name: Archive focused test results
         if: always()
