@@ -137,6 +137,20 @@ Zmiana na gałęzi roboczej: [`c9f9458b5c1edff7b90184dc42760441168787bd`](https:
 
 Lokalne porównanie: dwa testy zastępcze odtworzyły brak komunikatu na poprzednim SHA, po zmianie zaliczono 125 testów JVM i oba testy zastępcze. Test zastępczy uruchamia kod komponentu na uproszczonym modelu Compose, nie emulator Androida. Nie potwierdza węzła semantycznego, zachowania czytnika, wydajności lub animacji podczas realnego renderowania. Sesji czujników, progów czasowych, danych podglądu ani eksportu nie zmieniono.
 
+### Próba łączona: TalkBack, zmiana preferencji i powrót z tła
+
+Punkt odniesienia testu modelu: [`4f3675d`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/4f3675ddeee85598c2bf065df634346ddc1f827c). Na tym stanie 65 testów JVM przeszło, w tym 120 cykli połączenia ograniczenia ruchu z pauzą, wznowieniem i odrzuceniem starej próbki. Żaden z tych wyników nie potwierdza odczytu przez TalkBack. Na urządzeniu użyj wyłącznie neutralnej próbki QA i autoryzowanego środowiska; zapisz pełny SHA faktycznie uruchomionej wersji.
+
+Wykonaj dwa przebiegi w tej samej orientacji początkowej. W A pozostaw ustawienie ruchu bez zmian, w B włącz ograniczenie animacji w tle. W obu przypadkach dopiero po wejściu ponownie w widok przesuń fokus do kontrolki ruchu. Pozwala to odróżnić ogłoszenie automatyczne od odczytu przy przejściu fokusem. Następnie obróć ekran i ponownie odczytaj kontrolkę. Przywróć ustawienia urządzenia po próbie. Jeżeli nie da się bezpiecznie uzyskać danej kombinacji ustawień lub kolejności zdarzeń, wpisz „niewykonane”, nie „zaliczone”.
+
+| Punkt kontrolny | A: ustawienie bez zmian | B: ograniczenie włączone w tle |
+| --- | --- | --- |
+| Po powrocie, przed przesunięciem fokusu | Brak skoku do dawnej pozycji i nieuzasadnionego komunikatu o odzyskaniu sygnału. | Widok pozostaje statyczny; nie odczytuje komunikatu o aktywnym ruchu ze starej sesji. |
+| Po przejściu fokusem do kontrolki | Odczytany stan odpowiada rzeczywistej opcji. | Odczytany stan odpowiada nowemu ograniczeniu, nie temu sprzed pauzy. |
+| Po obrocie ekranu | Da się odnaleźć kontrolkę w zwykłej kolejności fokusu. | Kontrolka nadal dostępna, a sam obrót nie włącza animacji. |
+
+**Zapis:** oznacz każdy punkt oddzielnie: zaliczony, niezaliczony lub niewykonany. Dla niezgodności odnotuj, czy dotyczyła widocznego ruchu, spontanicznego ogłoszenia, odczytu po fokusie czy dostępności kontrolki. Brak automatycznej zapowiedzi nie stanowi sam w sobie błędu, jeżeli właściwy stan jest odczytywalny po fokusie i nie oczekiwano zapowiedzi. Nie zapisuj nagrań innych ekranów ani identyfikatorów urządzeń. Metodę rozdzielenia badań ręcznych i narzędziowych wspiera [dokumentacja testowania dostępności Androida](https://developer.android.com/guide/topics/ui/accessibility/testing).
+
 ## 5. Bramka końcowa
 
 Nie scalać kodu na podstawie samego kompilatora, zielonego lint lub symulacji czystej reguły. Wymagać aktualnego pełnego SHA, pomyślnych kroków JVM i emulatora, przeglądu diff oraz rzeczywistych pomiarów dla twierdzeń o wydajności na sprzęcie. Brak sprzętu oznacza otwarte zadanie, nie pomiar zerowy ani zaliczenie.
