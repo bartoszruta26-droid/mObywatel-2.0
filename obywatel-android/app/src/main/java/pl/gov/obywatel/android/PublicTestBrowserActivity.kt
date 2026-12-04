@@ -122,25 +122,7 @@ internal class PublicTestBrowserActivity : Activity() {
         }
         view.isSaveEnabled = false
         view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        view.settings.apply {
-            javaScriptEnabled = false
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
-            allowFileAccess = false
-            allowContentAccess = false
-            allowFileAccessFromFileURLs = false
-            allowUniversalAccessFromFileURLs = false
-            domStorageEnabled = false
-            databaseEnabled = false
-            saveFormData = false
-            setGeolocationEnabled(false)
-            blockNetworkLoads = true
-            loadsImagesAutomatically = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            cacheMode = WebSettings.LOAD_NO_CACHE
-            safeBrowsingEnabled = true
-            mediaPlaybackRequiresUserGesture = true
-        }
+        configurePublicTestOfflineSettings(view.settings)
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
