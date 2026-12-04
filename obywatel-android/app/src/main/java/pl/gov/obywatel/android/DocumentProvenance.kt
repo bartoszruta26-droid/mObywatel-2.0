@@ -20,6 +20,9 @@ internal object DocumentProvenance {
     const val IMPORT_NOTICE =
         "Plik importowany — aplikacja nie potwierdza wystawcy, autentyczności ani ważności."
 
+    const val LOCAL_PDF_NOTICE = "Dokument wygenerowany lokalnie — wystawca i umocowanie wymagają weryfikacji."
+    const val LOCAL_QR_NOTICE = "Kod QR jest identyfikatorem lokalnym, nie dowodem autentyczności."
+
     fun notice(origin: DocumentOrigin): String = when (origin) {
         DocumentOrigin.LOCAL_PRIVATE, DocumentOrigin.LOCAL_ORGANISATIONAL -> LOCAL_PREVIEW_NOTICE
         DocumentOrigin.IMPORTED_UNVERIFIED -> IMPORT_NOTICE
