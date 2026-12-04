@@ -62,8 +62,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            cd obywatel-android
-            gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.PublicTestBrowserBoundaryTest
+            gradle -p obywatel-android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.PublicTestBrowserBoundaryTest
 
       - name: Archive focused test results
         if: always()
