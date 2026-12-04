@@ -22,12 +22,13 @@ internal open class PublicTestOfflineClient : WebViewClient() {
 
     /** Main-thread native call only. An opaque, reserved non-routable origin is never trusted.
      * Every matching response is supplied locally; no network fallback is permitted. */
-    fun renderLocal(view: WebView, html: String) {
+    fun renderLocal(view: WebView, html: String): String {
         val bytes = html.toByteArray(Charsets.UTF_8)
         require(bytes.size <= 262144)
         val local = LocalPage("https://offline.invalid/" + UUID.randomUUID().toString(), bytes)
         page = local
         view.loadUrl(local.url)
+        return local.url
     }
 
     fun clearLocal() { page = null }

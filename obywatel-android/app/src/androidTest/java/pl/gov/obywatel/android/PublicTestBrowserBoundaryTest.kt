@@ -128,4 +128,68 @@ class PublicTestBrowserBoundaryTest {
             } finally { view.destroy() }
         }
     }
+    private fun localRequest(address: String, main: Boolean = true, verb: String = "GET",
+        redirect: Boolean = false) = object : WebResourceRequest {
+        override fun getUrl(): Uri = Uri.parse(address)
+        override fun isForMainFrame(): Boolean = main
+        override fun isRedirect(): Boolean = redirect
+        override fun hasGesture(): Boolean = false
+        override fun getMethod(): String = verb
+        override fun getRequestHeaders(): MutableMap<String, String> = mutableMapOf()
+    }
+
+    @Test fun preparedMainDocumentIsServedOnlyFromMemory() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val view = WebView(instrumentation.targetContext)
+            try {
+                configurePublicTestOfflineSettings(view.settings)
+                val client = PublicTestOfflineClient()
+                view.webViewClient = client
+                val html = "<html><title>Próba ł</title><body>Fixture</body></html>"
+                val url = client.renderLocal(view, html)
+                assertTrue(url.startsWith("https://offline.invalid/"))
+                val response = client.shouldInterceptRequest(view, localRequest(url))
+                assertEquals(200, response.statusCode)
+                assertEquals("UTF-8", response.encoding)
+                assertEquals("no-store", response.responseHeaders["Cache-Control"])
+                assertTrue(requireNotNull(response.responseHeaders["Content-Security-Policy"])
+                    .contains("script-src 'none'"))
+                assertEquals(html, response.data.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                for (request in listOf(localRequest(url, main = false),
+                    localRequest(url, verb = "POST"), localRequest(url, redirect = true),
+                    localRequest(url + "?changed=1"), localRequest("https://example.com/"))) {
+                    val denied = client.shouldInterceptRequest(view, request)
+                    assertEquals(403, denied.statusCode)
+                    denied.data.close()
+                }
+                assertTrue(client.shouldOverrideUrlLoading(view, localRequest(url)))
+            } finally { view.destroy() }
+        }
+    }
+
+    @Test fun replacedAndClearedLocalDocumentsAreNotServed() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val view = WebView(instrumentation.targetContext)
+            try {
+                configurePublicTestOfflineSettings(view.settings)
+                val client = PublicTestOfflineClient()
+                view.webViewClient = client
+                val first = client.renderLocal(view, "<html>First</html>")
+                val second = client.renderLocal(view, "<html>Second</html>")
+                assertNotEquals(first, second)
+                client.shouldInterceptRequest(view, localRequest(first)).let {
+                    assertEquals(403, it.statusCode); it.data.close()
+                }
+                client.shouldInterceptRequest(view, localRequest(second)).let {
+                    assertEquals(200, it.statusCode); it.data.close()
+                }
+                client.clearLocal()
+                client.shouldInterceptRequest(view, localRequest(second)).let {
+                    assertEquals(403, it.statusCode); it.data.close()
+                }
+            } finally { view.destroy() }
+        }
+    }
 }
