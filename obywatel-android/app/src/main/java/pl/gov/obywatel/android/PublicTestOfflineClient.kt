@@ -17,17 +17,24 @@ import java.util.UUID
  */
 @Suppress("DEPRECATION")
 internal open class PublicTestOfflineClient : WebViewClient() {
-    private data class LocalPage(val url: String, val bytes: ByteArray)
+    private data class LocalPage(val owner: WebView, val url: String, val bytes: ByteArray)
     @Volatile private var page: LocalPage? = null
 
     /** Main-thread native call only. An opaque, reserved non-routable origin is never trusted.
      * Every matching response is supplied locally; no network fallback is permitted. */
     fun renderLocal(view: WebView, html: String): String {
+        // Failed staging must never leave the old document eligible for a new request.
+        clearLocal()
         val bytes = html.toByteArray(Charsets.UTF_8)
         require(bytes.size <= 262144)
-        val local = LocalPage("https://offline.invalid/" + UUID.randomUUID().toString(), bytes)
+        val local = LocalPage(view, "https://offline.invalid/" + UUID.randomUUID().toString(), bytes)
         page = local
-        view.loadUrl(local.url)
+        try {
+            view.loadUrl(local.url)
+        } catch (failure: RuntimeException) {
+            clearLocal()
+            throw failure
+        }
         return local.url
     }
 
@@ -37,7 +44,7 @@ internal open class PublicTestOfflineClient : WebViewClient() {
     final override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
     final override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
         val local = page ?: return denied()
-        if (!request.isForMainFrame || request.isRedirect || request.method != "GET" ||
+        if (local.owner !== view || !request.isForMainFrame || request.isRedirect || request.method != "GET" ||
             request.url.toString() != local.url) return denied()
         return WebResourceResponse("text/html", "UTF-8", 200, "OK",
             mapOf("Cache-Control" to "no-store",

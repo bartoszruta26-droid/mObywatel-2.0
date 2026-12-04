@@ -192,4 +192,57 @@ class PublicTestBrowserBoundaryTest {
             } finally { view.destroy() }
         }
     }
+    @Test fun preparedDocumentIsBoundToExactRenderer() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val owner = WebView(instrumentation.targetContext)
+            val other = WebView(instrumentation.targetContext)
+            val client = PublicTestOfflineClient()
+            try {
+                configurePublicTestOfflineSettings(owner.settings)
+                configurePublicTestOfflineSettings(other.settings)
+                owner.webViewClient = client
+                other.webViewClient = client
+                val url = client.renderLocal(owner, "<html>Local fixture</html>")
+                client.shouldInterceptRequest(other, localRequest(url)).let {
+                    assertEquals(403, it.statusCode); it.data.close()
+                }
+                client.shouldInterceptRequest(owner, localRequest(url)).let {
+                    assertEquals(200, it.statusCode); it.data.close()
+                }
+            } finally {
+                client.clearLocal()
+                other.destroy()
+                owner.destroy()
+            }
+        }
+    }
+
+    @Test fun failedOversizedStagingInvalidatesPreviousDocument() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val view = WebView(instrumentation.targetContext)
+            val client = PublicTestOfflineClient()
+            try {
+                configurePublicTestOfflineSettings(view.settings)
+                view.webViewClient = client
+                val first = client.renderLocal(view, "<html>First</html>")
+                try {
+                    client.renderLocal(view, "a".repeat(262145))
+                    fail("Oversized document accepted")
+                } catch (_: IllegalArgumentException) { }
+                client.shouldInterceptRequest(view, localRequest(first)).let {
+                    assertEquals(403, it.statusCode); it.data.close()
+                }
+                val next = client.renderLocal(view, "<html>Next</html>")
+                assertNotEquals(first, next)
+                client.shouldInterceptRequest(view, localRequest(next)).let {
+                    assertEquals(200, it.statusCode); it.data.close()
+                }
+            } finally {
+                client.clearLocal()
+                view.destroy()
+            }
+        }
+    }
 }
