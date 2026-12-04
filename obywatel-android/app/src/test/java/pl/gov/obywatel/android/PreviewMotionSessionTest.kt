@@ -171,4 +171,31 @@ class PreviewMotionSessionTest {
         check(session.start { true })
         check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
     }
+
+    @Test fun futureFrameDoesNotStartDeliveryOrMoveCalibration() {
+        val session = PreviewMotionSession()
+        check(session.start(notBeforeNanos = 9_000_000_000L) { true })
+        check(session.sample(30f, -30f, Long.MAX_VALUE, receivedAtNanos = 9_100_000_000L) == null)
+        check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
+        check(session.sample(1f, 4f, 9_110_000_000L, receivedAtNanos = 9_130_000_000L) == PreviewTilt())
+        check(session.sensorState == PreviewSensorState.RECEIVING)
+    }
+
+    @Test fun futureFrameCannotFreezeAnAlreadyMovingPreview() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 1_000_000_000L, receivedAtNanos = 1_020_000_000L) == PreviewTilt())
+        val moving = checkNotNull(session.sample(10f, 0f, 1_100_000_000L, receivedAtNanos = 1_120_000_000L))
+        check(moving.pitch > 0f)
+        check(session.sample(-90f, -90f, 11_000_000_000L, receivedAtNanos = 1_130_000_000L) == null)
+        val next = checkNotNull(session.sample(10f, 0f, 1_140_000_000L, receivedAtNanos = 1_145_000_000L))
+        check(next.pitch > moving.pitch && next.roll == 0f)
+    }
+
+    @Test fun smallClockSkewAndOrdinaryDeliveryLatencyRemainUsable() {
+        val session = PreviewMotionSession()
+        check(session.start(notBeforeNanos = 1_000_000_000L) { true })
+        check(session.sample(3f, 4f, 1_110_000_000L, receivedAtNanos = 1_100_000_000L) == PreviewTilt())
+        check(session.sample(5f, 4f, 1_190_000_000L, receivedAtNanos = 1_290_000_000L) != null)
+    }
 }

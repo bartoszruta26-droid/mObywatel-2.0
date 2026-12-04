@@ -1988,7 +1988,8 @@ internal fun UnifiedCredentialCard(
                         Math.toDegrees(orientation[1].toDouble()).toFloat(),
                         Math.toDegrees(orientation[2].toDouble()).toFloat(),
                         event.timestamp,
-                        displayRotation
+                        displayRotation,
+                        receivedAtNanos = android.os.SystemClock.elapsedRealtimeNanos()
                     ) ?: return
                     if (session.sensorState != previousSensorState) {
                         sensorStartupHandler.removeCallbacks(sensorStartupTimeout)
