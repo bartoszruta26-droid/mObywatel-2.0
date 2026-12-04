@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: CC0-1.0
+package pl.gov.obywatel.android
+
+/** In-memory, local-only endpoint. No exported service, network or device actions. */
+internal class BridgeLocalEndpoint(
+    private val maxEntries: Int = 64,
+    private val grantLookup: (BridgeCaller) -> BridgeGrant?
+) {
+    init { require(maxEntries in 1..256) }
+    private data class Key(val caller: BridgeCaller, val operationKey: String)
+    private data class Record(val request: BridgeRequest, val receipt: BridgeReceipt)
+    private val records = mutableMapOf<Key, Record>()
+
+    /** Caller identity and clock must come from the trusted local caller, not wire data. */
+    @Synchronized
+    fun handle(bytes: ByteArray, caller: BridgeCaller, nowMs: Long): BridgeReceipt? {
+        val request = BridgeWireCodec.decodeRequest(bytes, nowMs) ?: return null
+        if (caller.sessionId != request.sessionId) return null
+        fun receipt(result: BridgeResult) = BridgeReceipt(request.protocolVersion, request.requestId,
+            request.sessionId, request.operationKey, request.target, request.command, nowMs, result)
+        val grant = try { grantLookup(caller) } catch (_: Exception) { null }
+        if (grant?.permits(caller, request, nowMs) != true) return receipt(BridgeResult.Failure(BridgeError.DENIED))
+        val key = Key(caller, request.operationKey)
+        records[key]?.let { previous ->
+            // Never disclose a cached receipt after revocation or for changed input.
+            if (previous.request == request && previous.receipt.matches(request, nowMs)) return previous.receipt
+            return receipt(BridgeResult.Failure(BridgeError.DENIED))
+        }
+        // Do not evict prior keys silently; a full session fails closed.
+        if (records.size >= maxEntries) return receipt(BridgeResult.Failure(BridgeError.UNAVAILABLE))
+        val result = when (request.command) {
+            "health" -> BridgeResult.Health
+            "capabilities" -> BridgeResult.Capabilities
+            else -> return receipt(BridgeResult.Failure(BridgeError.INVALID_REQUEST))
+        }
+        return receipt(result).also { records[key] = Record(request, it) }
+    }
+}
