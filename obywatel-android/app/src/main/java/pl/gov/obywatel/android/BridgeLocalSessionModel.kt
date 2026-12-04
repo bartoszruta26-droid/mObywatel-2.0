@@ -35,6 +35,11 @@ internal class BridgeLocalSessionModel(maxSessions: Int = 64, maxOperations: Int
     fun handle(bytes: ByteArray, caller: BridgeCaller, nowMs: Long): BridgeReceipt? =
         if (observe(nowMs)) endpoint?.handle(bytes, caller, nowMs) else null
 
+    /** A status observation shares the same clock guard as every other local action. */
+    @Synchronized
+    fun status(nowMs: Long): BridgeLocalStatus =
+        if (observe(nowMs)) consent.status(nowMs) else BridgeLocalStatus.closed()
+
     @Synchronized
     fun revoke(caller: BridgeCaller): Boolean = consent.revoke(caller)
 

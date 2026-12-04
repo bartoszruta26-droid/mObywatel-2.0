@@ -146,4 +146,45 @@ class BridgeLocalSessionModelTest {
             model.close()
         }
     }
+    @Test fun aggregateStatusDistinguishesActiveExpiredAndRevokedSlots() {
+        val model = BridgeLocalSessionModel(maxSessions = 3)
+        val second = caller.copy(sessionId = "session-2")
+        val third = caller.copy(sessionId = "session-3")
+        assertEquals(0, model.status(999_000).occupiedSlots)
+        assertTrue(model.confirmLocally(caller, setOf("health"), 999_000, 1_001_000))
+        assertTrue(model.confirmLocally(second, setOf("health"), 999_000, 1_010_000))
+        assertTrue(model.confirmLocally(third, setOf("capabilities"), 999_000, 1_010_000))
+        assertTrue(model.revoke(third))
+        val before = model.status(1_000_000)
+        assertEquals(2, before.activeConfirmations)
+        assertEquals(3, before.occupiedSlots)
+        val after = model.status(1_001_000)
+        assertEquals(1, after.activeConfirmations)
+        assertEquals(2, after.inactiveSlots)
+        assertEquals("NONE", after.transport)
+        assertEquals(0, model.status(1_010_000).activeConfirmations)
+        assertEquals(3, model.status(1_010_000).occupiedSlots)
+    }
+
+    @Test fun observingRegressedTimeClosesSessionAndClearsStatus() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        assertEquals(1, model.status(now).activeConfirmations)
+        assertEquals(BridgeLocalPhase.CLOSED, model.status(now - 1).phase)
+        assertEquals(0, model.status(now + 1).occupiedSlots)
+        assertNull(call(model, time = now + 1))
+        assertFalse(model.confirmLocally(caller.copy(sessionId = "session-next"), setOf("health"),
+            now + 2, 1_100_000))
+    }
+
+    @Test fun explicitCloseAndFreshModelHaveDistinctStatus() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        model.close()
+        assertEquals(BridgeLocalPhase.CLOSED, model.status(now).phase)
+        val fresh = BridgeLocalSessionModel()
+        assertEquals(BridgeLocalPhase.OPEN, fresh.status(now).phase)
+        assertEquals(0, fresh.status(now).activeConfirmations)
+        assertEquals("NONE", fresh.status(now).transport)
+    }
 }

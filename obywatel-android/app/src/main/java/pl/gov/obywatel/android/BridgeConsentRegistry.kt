@@ -39,6 +39,14 @@ internal class BridgeConsentRegistry(private val maxSessions: Int = 64) {
         return true
     }
 
+    /** Aggregate only; callers cannot reconstruct an individual grant from this view. */
+    @Synchronized
+    fun status(nowMs: Long): BridgeLocalStatus {
+        if (closed || nowMs !in 0..9_007_199_254_740_991L) return BridgeLocalStatus.closed()
+        val active = sessions.values.count { it.grant?.isActiveAt(nowMs) == true }
+        return BridgeLocalStatus.open(active, sessions.size)
+    }
+
     @Synchronized
     fun close() {
         closed = true

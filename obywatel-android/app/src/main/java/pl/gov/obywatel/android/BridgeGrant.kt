@@ -18,6 +18,13 @@ internal class BridgeGrant(
     private val allowedCommands = commands.toSet()
     private val validPrincipal = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,63}").matches(principalId)
 
+    /** Time-bounded grant observation for aggregate local diagnostics, not a permission check. */
+    fun isActiveAt(nowMs: Long): Boolean = !revoked && validPrincipal &&
+        target == "mobywatel" && allowedCommands.isNotEmpty() &&
+        setOf("health", "capabilities").containsAll(allowedCommands) &&
+        nowMs in 0..9_007_199_254_740_991L && notBeforeMs >= 0 &&
+        notBeforeMs <= nowMs && nowMs < expiresAtMs
+
     fun permits(caller: BridgeCaller, request: BridgeRequest, nowMs: Long): Boolean {
         if (revoked || !validPrincipal || !request.isValidAt(nowMs)) return false
         if (caller.principalId != principalId || caller.sessionId != sessionId || request.sessionId != sessionId) return false
