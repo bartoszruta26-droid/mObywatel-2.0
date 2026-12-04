@@ -23,6 +23,8 @@ internal class BridgeLocalReplayLedger(
     fun reserve(key: String): BridgeReplayReservation {
         if (!KEY.matches(key)) return BridgeReplayReservation.INVALID_KEY
         return try {
+            // A nested transaction cannot guarantee a durable reservation at return.
+            if (database.inTransaction()) return BridgeReplayReservation.UNAVAILABLE
             database.beginTransaction()
             try {
                 val exists = database.rawQuery(

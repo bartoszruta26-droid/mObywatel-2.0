@@ -81,4 +81,33 @@ class BridgeLocalReplayLedgerInstrumentedTest {
             }
         }
     }
+    @Test fun nestedTransactionCannotReportDurableReservation() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            val ledger = BridgeLocalReplayLedger(db)
+            db.beginTransaction()
+            try {
+                assertEquals(BridgeReplayReservation.UNAVAILABLE, ledger.reserve(key))
+            } finally { db.endTransaction() }
+            assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(key))
+        }
+    }
+
+    @Test fun failedInsertRollsBackAndDoesNotConsumeCapacity() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            val ledger = BridgeLocalReplayLedger(db, 1)
+            db.execSQL("CREATE TRIGGER reject_fixture_insert BEFORE INSERT ON bridge_local_replay_v1 " +
+                "BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
+            assertEquals(BridgeReplayReservation.UNAVAILABLE, ledger.reserve(key))
+            assertFalse(db.inTransaction())
+            db.rawQuery("SELECT COUNT(*) FROM bridge_local_replay_v1", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(0L, c.getLong(0))
+            }
+            db.execSQL("DROP TRIGGER reject_fixture_insert")
+            assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(other))
+            assertEquals(BridgeReplayReservation.FULL, ledger.reserve(key))
+        }
+    }
 }
