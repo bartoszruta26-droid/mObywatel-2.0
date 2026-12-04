@@ -363,13 +363,10 @@ internal fun splitCredentialFieldsForSides(
     return front to back
 }
 
-internal fun isCredentialValidByExpiry(rawExpiry: String): Boolean {
+/** Calendar dates only; invalid or descriptive input must remain unclassified. */
+internal fun parseCredentialExpiry(rawExpiry: String): java.time.LocalDate? {
     val value = rawExpiry.trim()
-    // Pusty termin lub opis tekstowy (np. „bezterminowo”, „do odwołania”)
-    // nie oznacza utraty ważności. Nieważność wynika wyłącznie z rozpoznanej,
-    // kalendarzowej daty, która już upłynęła.
-    if (value.isEmpty()) return true
-
+    if (value.isEmpty()) return null
     val polishLocale = java.util.Locale.forLanguageTag("pl-PL")
     val formats = listOf(
         java.time.format.DateTimeFormatter.ofPattern("d-M-uuuu"),
@@ -378,14 +375,28 @@ internal fun isCredentialValidByExpiry(rawExpiry: String): Boolean {
         java.time.format.DateTimeFormatter.ofPattern("d MMMM uuuu", polishLocale),
         java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
     )
-    val parsed = formats.firstNotNullOfOrNull { formatter ->
+    return formats.firstNotNullOfOrNull { formatter ->
         runCatching {
             java.time.LocalDate.parse(value, formatter.withResolverStyle(java.time.format.ResolverStyle.STRICT))
         }.getOrNull()
+    }?.takeIf { it.year in 1..9999 }
+}
+
+/** Legacy binary expiry filter: unknown text is not an explicit expiry. */
+internal fun isCredentialValidByExpiry(rawExpiry: String): Boolean =
+    parseCredentialExpiry(rawExpiry)?.let { !it.isBefore(java.time.LocalDate.now()) } ?: true
+
+internal enum class CredentialExpiryState { UNKNOWN, EXPIRED, DUE_TODAY, DUE_WITHIN_90_DAYS, LATER }
+
+internal fun credentialExpiryState(rawExpiry: String, today: java.time.LocalDate): CredentialExpiryState {
+    val date = parseCredentialExpiry(rawExpiry) ?: return CredentialExpiryState.UNKNOWN
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, date)
+    return when {
+        days < 0 -> CredentialExpiryState.EXPIRED
+        days == 0L -> CredentialExpiryState.DUE_TODAY
+        days <= 90 -> CredentialExpiryState.DUE_WITHIN_90_DAYS
+        else -> CredentialExpiryState.LATER
     }
-    // Nieznany format pozostaje wartością tekstową i zgodnie z regułą jest ważny.
-    // Dzień wskazany jako ostatni dzień ważności pozostaje ważny do końca tego dnia.
-    return parsed == null || !parsed.isBefore(java.time.LocalDate.now())
 }
 
 /** Resolves a document-specific status/expiry pair without treating missing data as proof of validity. */
