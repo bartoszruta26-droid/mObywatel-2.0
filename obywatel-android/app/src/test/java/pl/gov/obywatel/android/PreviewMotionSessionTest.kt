@@ -289,4 +289,33 @@ class PreviewMotionSessionTest {
         org.junit.Assert.assertEquals(PreviewSensorState.RECEIVING, session.sensorState)
         org.junit.Assert.assertEquals(2_000L, session.streamTimeoutDelayMillis(2_999_999_999L))
     }
+
+    @Test fun delayedFramesCannotKeepOldMotionAliveBeforeStreamDeadline() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 1_000_000_000L, receivedAtNanos = 1_000_000_000L) == PreviewTilt())
+        check(checkNotNull(session.sample(14f, 0f, 1_100_000_000L, receivedAtNanos = 1_100_000_000L)).pitch > 0f)
+
+        // These frames are ordered, but queued too long to represent current motion.
+        repeat(30) { i ->
+            org.junit.Assert.assertNull(session.sample(36f, 22f,
+                1_110_000_000L + i * 10_000_000L,
+                receivedAtNanos = 1_810_000_000L + i * 25_000_000L))
+        }
+        org.junit.Assert.assertEquals(1L, session.streamTimeoutDelayMillis(3_099_999_999L))
+        org.junit.Assert.assertTrue(session.noteStreamTimeout(3_100_000_000L))
+        org.junit.Assert.assertEquals(PreviewSensorState.INTERRUPTED, session.sensorState)
+        org.junit.Assert.assertEquals(PreviewTilt(),
+            session.sample(4f, -2f, 3_120_000_000L, receivedAtNanos = 3_135_000_000L))
+    }
+
+    @Test fun sampleAgeLimitAlsoAppliesBeforeStartupCalibration() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        org.junit.Assert.assertNull(session.sample(-23f, 6f, 1_000_000_000L, receivedAtNanos = 1_500_000_001L))
+        org.junit.Assert.assertEquals(PreviewSensorState.AWAITING_SAMPLE, session.sensorState)
+        org.junit.Assert.assertEquals(PreviewTilt(),
+            session.sample(15f, 12f, 1_015_000_000L, receivedAtNanos = 1_515_000_000L))
+        org.junit.Assert.assertEquals(PreviewSensorState.RECEIVING, session.sensorState)
+    }
 }

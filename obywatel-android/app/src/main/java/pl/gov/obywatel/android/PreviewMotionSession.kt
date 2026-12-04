@@ -7,6 +7,7 @@ internal enum class PreviewSensorState { INACTIVE, UNAVAILABLE, AWAITING_SAMPLE,
 internal const val PREVIEW_FIRST_SAMPLE_TIMEOUT_MILLIS = 2_000L
 internal const val PREVIEW_STREAM_TIMEOUT_MILLIS = 2_000L
 internal const val PREVIEW_MAX_FUTURE_SAMPLE_NANOS = 250_000_000L
+internal const val PREVIEW_MAX_SAMPLE_AGE_NANOS = 500_000_000L
 
 /** Owns a single main-thread sensor registration and discards events after cleanup. */
 internal class PreviewMotionSession {
@@ -84,7 +85,9 @@ internal class PreviewMotionSession {
         // A sensor message can be dispatched before an overdue main-thread timer.
         // Observe the same deadline here so queued samples cannot revive stale motion.
         if (receivedAtNanos > 0L) noteStreamTimeout(receivedAtNanos)
-        if (sampleTime < sampleFloorNanos) return null
+        if (sampleTime <= 0L || sampleTime < sampleFloorNanos) return null
+        // A long-queued reading is not fresh motion, even if its timestamp is ordered.
+        if (receivedAtNanos > 0L && receivedAtNanos - sampleTime > PREVIEW_MAX_SAMPLE_AGE_NANOS) return null
         val tilt = filter?.updateOrNull(pitch, roll, sampleTime, displayRotation) ?: return null
         lastSampleReceiptNanos = maxOf(lastSampleReceiptNanos, receivedAtNanos)
         sensorState = PreviewSensorState.RECEIVING
