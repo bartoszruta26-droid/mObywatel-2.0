@@ -17,6 +17,8 @@ internal class BridgeLocalDiagnosticPanel(
     private val model: BridgeLocalSessionModel,
     private val clock: () -> Long
 ) : LinearLayout(context) {
+    private var ready = false
+    private var terminal = false
     internal val summary = TextView(context)
     internal val refreshButton = Button(context).apply { text = "Odśwież stan lokalny" }
     internal val stopButton = Button(context).apply { text = "Zamknij model lokalny" }
@@ -31,10 +33,12 @@ internal class BridgeLocalDiagnosticPanel(
         addView(stopButton)
         refreshButton.setOnClickListener { refreshStatus() }
         stopButton.setOnClickListener { stopLocalModel() }
+        ready = true
         refreshStatus()
     }
 
     private fun refreshStatus() {
+        if (terminal) return
         val status = try { model.status(clock()) } catch (_: Exception) {
             model.close()
             BridgeLocalStatus.closed()
@@ -48,7 +52,9 @@ internal class BridgeLocalDiagnosticPanel(
             "Aktywne potwierdzenia: ${status.activeConfirmations}\n" +
             "Zajęte miejsca rejestru: ${status.occupiedSlots}\n" +
             "Nieaktywne miejsca: ${status.inactiveSlots}"
-        stopButton.isEnabled = status.phase == BridgeLocalPhase.OPEN
+        terminal = status.phase == BridgeLocalPhase.CLOSED
+        stopButton.isEnabled = !terminal
+        refreshButton.isEnabled = !terminal
     }
 
     private fun stopLocalModel() {
@@ -56,8 +62,14 @@ internal class BridgeLocalDiagnosticPanel(
         showStatus(BridgeLocalStatus.closed())
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        // Debug model is exclusively owned by this panel. Visibility loss is terminal.
+        if (ready && !isVisible) stopLocalModel()
+    }
+
     override fun onDetachedFromWindow() {
-        stopLocalModel()
+        if (ready) stopLocalModel()
         super.onDetachedFromWindow()
     }
 }

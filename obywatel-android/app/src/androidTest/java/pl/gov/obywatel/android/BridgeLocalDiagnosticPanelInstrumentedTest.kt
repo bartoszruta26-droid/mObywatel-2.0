@@ -58,4 +58,60 @@ class BridgeLocalDiagnosticPanelInstrumentedTest {
             assertTrue(panel.summary.text.toString().contains("Transport: brak"))
         }
     }
+    @Test fun visibilityLossClosesModelAndReappearanceCannotReopenIt() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val model = BridgeLocalSessionModel()
+            val caller = BridgeCaller("fixture", "session")
+            assertTrue(model.confirmLocally(caller, setOf("health"), 1000, 2000))
+            val panel = BridgeLocalDiagnosticPanel(instrumentation.targetContext, model) { 1100L }
+            // Direct lifecycle callback exercise; actual window attachment is a separate test.
+            panel.onVisibilityAggregated(false)
+            assertEquals(BridgeLocalPhase.CLOSED, model.status(1100).phase)
+            panel.onVisibilityAggregated(true)
+            assertFalse(panel.stopButton.isEnabled)
+            assertFalse(panel.refreshButton.isEnabled)
+            assertFalse(model.confirmLocally(caller, setOf("health"), 1100, 2000))
+        }
+    }
+
+    @Test fun stoppedPanelNeverReadsClockAgainEvenWithProgrammaticClicks() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val model = BridgeLocalSessionModel()
+            var reads = 0
+            val panel = BridgeLocalDiagnosticPanel(instrumentation.targetContext, model) {
+                reads++
+                1100L
+            }
+            assertEquals(1, reads)
+            panel.stopButton.performClick()
+            assertFalse(panel.refreshButton.isEnabled)
+            assertFalse(panel.stopButton.isEnabled)
+            panel.refreshButton.performClick()
+            panel.stopButton.performClick()
+            panel.onVisibilityAggregated(false)
+            assertEquals(1, reads)
+            assertEquals(BridgeLocalPhase.CLOSED, model.status(1100).phase)
+        }
+    }
+
+    @Test fun externalModelClosureIsObservedAndRefreshBecomesTerminal() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val model = BridgeLocalSessionModel()
+            var reads = 0
+            val panel = BridgeLocalDiagnosticPanel(instrumentation.targetContext, model) {
+                reads++
+                1100L
+            }
+            model.close()
+            panel.refreshButton.performClick()
+            assertEquals(2, reads)
+            assertFalse(panel.refreshButton.isEnabled)
+            assertFalse(panel.stopButton.isEnabled)
+            panel.refreshButton.performClick()
+            assertEquals(2, reads)
+        }
+    }
 }
