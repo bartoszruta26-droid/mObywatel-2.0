@@ -5,6 +5,9 @@ package pl.gov.obywatel.android
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class BridgeLocalSessionModelTest {
     private val fixture = JSONObject(requireNotNull(javaClass.getResourceAsStream("/bridge-v1.fixtures.json"))
@@ -80,5 +83,67 @@ class BridgeLocalSessionModelTest {
         assertTrue(confirm(model))
         val first = requireNotNull(call(model))
         assertEquals(first, call(model))
+    }
+    @Test fun restartedModelDoesNotRestoreConsentOrReceipts() {
+        val first = BridgeLocalSessionModel()
+        assertTrue(confirm(first))
+        assertEquals(BridgeResult.Health, call(first)?.result)
+        first.close()
+        val restarted = BridgeLocalSessionModel()
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED), call(restarted)?.result)
+        assertFalse(restarted.revoke(caller))
+        assertNull(call(first, time = now + 1))
+    }
+
+    @Test fun newSessionNeedsNewRequestAndExplicitConfirmation() {
+        val restarted = BridgeLocalSessionModel()
+        val next = caller.copy(sessionId = "session-2")
+        val body = json.replace("session-1", "session-2").toByteArray()
+        assertTrue(restarted.confirmLocally(next, setOf("health"), 999_000, 1_100_000))
+        assertNull(restarted.handle(json.toByteArray(), next, now))
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED), call(restarted)?.result)
+        assertEquals(BridgeResult.Health, restarted.handle(body, next, now)?.result)
+    }
+
+    @Test fun concurrentSameRequestReturnsOneCorrelatedLocalReceipt() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        val pool = Executors.newFixedThreadPool(2)
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        try {
+            val tasks = (1..2).map {
+                pool.submit<BridgeReceipt?> {
+                    ready.countDown()
+                    check(start.await(5, TimeUnit.SECONDS))
+                    call(model)
+                }
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            val first = requireNotNull(tasks[0].get(5, TimeUnit.SECONDS))
+            assertEquals(BridgeResult.Health, first.result)
+            assertEquals(first, tasks[1].get(5, TimeUnit.SECONDS))
+        } finally {
+            start.countDown()
+            pool.shutdownNow()
+            check(pool.awaitTermination(5, TimeUnit.SECONDS))
+            model.close()
+        }
+    }
+
+    @Test fun revocationCompletedOnAnotherThreadDeniesCachedReceipt() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        assertEquals(BridgeResult.Health, call(model)?.result)
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            assertTrue(worker.submit<Boolean> { model.revoke(caller) }.get(5, TimeUnit.SECONDS))
+            assertEquals(BridgeResult.Failure(BridgeError.DENIED), call(model, time = now + 1)?.result)
+        } finally {
+            worker.shutdownNow()
+            check(worker.awaitTermination(5, TimeUnit.SECONDS))
+            model.close()
+        }
     }
 }
