@@ -128,4 +128,31 @@ class PreviewMotionDurabilityTest {
             withClockOutliers.stop {}
         }
     }
+
+    @Test fun smallSkewDoesNotPauseMotionAcrossResumesOrScreenRotations() {
+        val reference = PreviewMotionSession()
+        val actual = PreviewMotionSession()
+        repeat(60) { cycle ->
+            val start = 1_000_000_000L + cycle * 4_000_000_000L
+            check(reference.start(notBeforeNanos = start) { true })
+            check(actual.start(notBeforeNanos = start) { true })
+            repeat(60) { frame ->
+                val t = start + frame * 20_000_000L
+                val rotation = PreviewDisplayRotation.entries[(cycle + frame / 15) % 4]
+                val pitch = (frame % 23 - 11).toFloat()
+                val roll = (frame % 31 - 15).toFloat()
+                val skewed = frame % 3 == 0
+                val eventTime = if (skewed) t + (frame + 1L) * 4_000_000L else t
+                val deliveryTime = if (skewed) t else t + 5_000_000L
+                val expected = checkNotNull(reference.sample(pitch, roll, t, rotation))
+                check(actual.sample(pitch, roll, eventTime, rotation, receivedAtNanos = deliveryTime) == expected)
+                // A queued frame from before the effective time cannot reset the anchor.
+                check(actual.sample(80f, -80f, t - 1L,
+                    PreviewDisplayRotation.entries[(rotation.ordinal + 1) % 4],
+                    receivedAtNanos = deliveryTime) == null)
+            }
+            reference.stop {}
+            actual.stop {}
+        }
+    }
 }
