@@ -446,20 +446,26 @@ internal fun credentialValidityForDocument(documentKey: String, values: Map<Stri
         "entity", "business", "registry", "organization_foundation", "organization_company", "organization_association" -> listOf("registryExpiryDate", "entityExpiryDate", "expiryDate")
         else -> listOf("expiryDate", "validUntil", "documentExpiryDate")
     }
-    val status = statusKeys.firstNotNullOfOrNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
-        ?: values.entries.firstOrNull { (key, value) -> key.endsWith("Status", true) && value.isNotBlank() }?.value.orEmpty()
-    val expiry = expiryKeys.firstNotNullOfOrNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
-        ?: values.entries.firstOrNull { (key, value) ->
-            value.isNotBlank() && (key.contains("Expiry", true) || key.endsWith("ValidUntil", true) ||
-                key.endsWith("Validity", true) || key.endsWith("ExpiryDate", true))
-        }?.value.orEmpty()
-    if (status.isBlank() && expiry.isBlank()) return null
-    val normalized = status.lowercase(java.util.Locale.forLanguageTag("pl-PL"))
-    val explicitlyInvalid = listOf(
+    val statuses = statusKeys.mapNotNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
+        .map { it.lowercase(java.util.Locale.forLanguageTag("pl-PL")) }
+    val expiries = expiryKeys.mapNotNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
+    // Never use another document's fields from a shared profile as fallback.
+    val invalidTokens = listOf(
         "nieważ", "unieważ", "utrac", "zwróc", "wygas", "zawies", "nieaktywn", "zablok", "zamknięt",
-        "expired", "invalid", "revoked", "cancelled"
-    ).any { token -> normalized.contains(token) }
-    return !explicitlyInvalid && isCredentialValidByExpiry(expiry)
+        "expired", "invalid", "revoked", "cancelled", "canceled", "inactive", "suspended"
+    )
+    if (statuses.any { status -> invalidTokens.any { status.contains(it) } }) return false
+    val dates = expiries.mapNotNull(::parseCredentialExpiry)
+    val today = java.time.LocalDate.now()
+    if (dates.any { it.isBefore(today) }) return false
+    val openEnded = setOf("bezterminowo", "bezterminowa", "bezterminowy", "do odwołania")
+    // Malformed dates or conflicting local data cannot establish even local validity.
+    if (expiries.any { parseCredentialExpiry(it) == null &&
+            it.lowercase(java.util.Locale.forLanguageTag("pl-PL")) !in openEnded }) return null
+    if (dates.distinct().size > 1) return null
+    val activeStatuses = setOf("aktywny", "aktywna", "aktywne", "ważny", "ważna", "ważne", "active", "valid")
+    if (statuses.any { it !in activeStatuses }) return null
+    return if (dates.isNotEmpty() || statuses.isNotEmpty()) true else null
 }
 
 internal data class CredentialGraphicElement(
