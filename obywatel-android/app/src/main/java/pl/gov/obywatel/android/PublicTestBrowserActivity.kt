@@ -5,7 +5,6 @@ package pl.gov.obywatel.android
 import android.app.Activity
 import android.app.Application
 import android.net.Uri
-import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -14,14 +13,10 @@ import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
-import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -33,7 +28,6 @@ import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -123,14 +117,7 @@ internal class PublicTestBrowserActivity : Activity() {
         view.isSaveEnabled = false
         view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         configurePublicTestOfflineSettings(view.settings)
-        view.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
-            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = emptyResponse()
-            override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse = emptyResponse()
-            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-                handler.cancel()
-            }
+        view.webViewClient = object : PublicTestOfflineClient() {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 cancelActive(null)
                 disposeRenderer()
@@ -151,8 +138,6 @@ internal class PublicTestBrowserActivity : Activity() {
         }
         view.setDownloadListener { _, _, _, _, _ -> status.text = "Pobieranie plików jest wyłączone w prototypie." }
     }
-
-    private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
 
     private fun updateHistoryButtons() {
         backButton.isEnabled = navigation.canBack

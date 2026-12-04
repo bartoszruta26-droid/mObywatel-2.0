@@ -3,6 +3,8 @@
 package pl.gov.obywatel.android
 
 import android.content.ComponentName
+import android.net.Uri
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -81,6 +83,49 @@ class PublicTestBrowserBoundaryTest {
             }
         } finally {
             instrumentation.runOnMainSync { renderer?.destroy() }
+        }
+    }
+    @Suppress("DEPRECATION")
+    @Test fun productionClientDeniesLegacyNavigationAndResources() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val view = WebView(instrumentation.targetContext)
+            try {
+                val client = PublicTestOfflineClient()
+                for (url in listOf("https://example.com/", "https://example.org/",
+                    "file:///synthetic-fixture", "content://fixture/public", "data:text/plain,fixture",
+                    "about:blank", "intent://fixture")) {
+                    assertTrue(client.shouldOverrideUrlLoading(view, url))
+                    val response = client.shouldInterceptRequest(view, url)
+                    assertEquals(403, response.statusCode)
+                    assertEquals("no-store", response.responseHeaders["Cache-Control"])
+                    response.data.use { assertEquals(-1, it.read()) }
+                }
+            } finally { view.destroy() }
+        }
+    }
+
+    @Test fun productionClientDeniesModernNavigationAndResources() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val view = WebView(instrumentation.targetContext)
+            try {
+                val client = PublicTestOfflineClient()
+                for (main in listOf(false, true)) for (verb in listOf("GET", "POST")) {
+                    val request = object : WebResourceRequest {
+                        override fun getUrl(): Uri = Uri.parse("https://example.com/")
+                        override fun isForMainFrame(): Boolean = main
+                        override fun isRedirect(): Boolean = false
+                        override fun hasGesture(): Boolean = true
+                        override fun getMethod(): String = verb
+                        override fun getRequestHeaders(): MutableMap<String, String> = mutableMapOf()
+                    }
+                    assertTrue(client.shouldOverrideUrlLoading(view, request))
+                    val response = client.shouldInterceptRequest(view, request)
+                    assertEquals(403, response.statusCode)
+                    response.data.use { assertEquals(-1, it.read()) }
+                }
+            } finally { view.destroy() }
         }
     }
 }
