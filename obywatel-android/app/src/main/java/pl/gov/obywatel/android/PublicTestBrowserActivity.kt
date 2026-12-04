@@ -183,12 +183,13 @@ internal class PublicTestBrowserActivity : Activity() {
             override fun onResponse(call: Call, response: Response) {
                 val html = try {
                     response.use { result ->
-                        require(result.code == 200 && result.request.url.toString() == canonical)
                         val body = requireNotNull(result.body)
                         val type = requireNotNull(body.contentType())
-                        require(type.type == "text" && type.subtype == "html")
-                        require(body.contentLength() <= PublicTestPageReader.MAX_BYTES)
-                        PublicTestPageReader.read(body.byteStream(), type.charset(Charsets.UTF_8)?.name() ?: "UTF-8")
+                        val charset = type.charset(Charsets.UTF_8)?.name() ?: "UTF-8"
+                        require(PublicTestResponsePolicy.accepts(canonical, result.request.url.toString(),
+                            result.request.method, result.code, result.priorResponse != null,
+                            type.type, type.subtype, body.contentLength(), charset))
+                        PublicTestPageReader.read(body.byteStream(), charset)
                     }
                 } catch (_: Exception) { null }
                 complete(token, html)
