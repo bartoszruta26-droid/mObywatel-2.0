@@ -4,6 +4,8 @@ package pl.gov.obywatel.android
 
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
+import android.view.WindowManager
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -12,6 +14,16 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityConfigurationTest {
+    @Test
+    fun mainWindowProtectsPersonalDataFromScreenCapture() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val flag = WindowManager.LayoutParams.FLAG_SECURE
+                assertEquals(flag, activity.window.attributes.flags and flag)
+            }
+        }
+    }
+
     @Test
     fun mainActivityHandlesTabletOrientationChangesWithoutRecreation() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
