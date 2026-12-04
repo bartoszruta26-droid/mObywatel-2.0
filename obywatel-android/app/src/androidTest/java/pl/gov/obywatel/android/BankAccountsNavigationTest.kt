@@ -55,15 +55,15 @@ class BankAccountsNavigationTest {
     }
 
     private fun enterDemoMode() {
-        // Plansza z godłem jest wyświetlana przez 1,5 s przed ekranem powitalnym.
+        // Poczekaj na ekran powitalny niezależnego prototypu.
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Zaloguj się", useUnmergedTree = true)
+            composeRule.onAllNodesWithText("Kontynuuj", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        // Przejście do lokalnego trybu demonstracyjnego prowadzi przez dwa ekrany logowania.
-        composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
+        // Tryb demonstracyjny nie wymaga hasła ani uwierzytelnienia.
+        composeRule.onNodeWithText("Kontynuuj", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("Kontynuuj", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
     }
 
