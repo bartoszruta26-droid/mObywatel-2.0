@@ -210,4 +210,41 @@ class BridgeLocalReplayLedgerInstrumentedTest {
             assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(key))
         }
     }
+    @Test fun reservationSurvivesFreshSessionModelWithoutRestoringConsent() = withFile { file ->
+        val caller = BridgeCaller("test-client", "test-session")
+        val request = """{"protocolVersion":"1.0","requestId":"request-1","sessionId":"test-session","operationKey":"test-op","target":"mobywatel","command":"health","issuedAtMs":1000000,"expiresAtMs":1060000,"arguments":{}}""".toByteArray()
+        val firstModel = BridgeLocalSessionModel()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            assertTrue(firstModel.confirmLocally(caller, setOf("health"), 999_000, 1_100_000))
+            // A reservation is tested separately; it never grants authority.
+            assertEquals(BridgeReplayReservation.RESERVED, BridgeLocalReplayLedger(db).reserve(key))
+            assertEquals(BridgeResult.Health, firstModel.handle(request, caller, 1_000_050)?.result)
+        }
+        firstModel.close()
+        val restarted = BridgeLocalSessionModel()
+        try {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                assertEquals(BridgeReplayReservation.ALREADY_SEEN, BridgeLocalReplayLedger(db).reserve(key))
+                assertEquals(BridgeResult.Failure(BridgeError.DENIED),
+                    restarted.handle(request, caller, 1_000_051)?.result)
+            }
+        } finally { restarted.close() }
+    }
+
+    @Test fun rollbackAfterReservationCannotBeInferredFromLaterDatabaseFailure() = withFile { file ->
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            assertEquals(BridgeReplayReservation.RESERVED, BridgeLocalReplayLedger(db).reserve(key))
+            db.execSQL("CREATE TRIGGER reject_later_fixture_insert BEFORE INSERT ON bridge_local_replay_v1 " +
+                "BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
+            assertEquals(BridgeReplayReservation.UNAVAILABLE, BridgeLocalReplayLedger(db).reserve(other))
+        }
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            val ledger = BridgeLocalReplayLedger(db)
+            assertEquals(BridgeReplayReservation.ALREADY_SEEN, ledger.reserve(key))
+            db.execSQL("DROP TRIGGER reject_later_fixture_insert")
+            assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(other))
+        }
+    }
 }
