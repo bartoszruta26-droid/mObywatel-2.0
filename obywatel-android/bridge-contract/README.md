@@ -16,3 +16,6 @@ Canonical fixture names and expectations must remain synchronized in github-auto
 
 ## Local consent and trust boundary
 The in-memory consent registry and serialized session model demonstrate selected scope, revocation, replay and clock rules only. See [trust boundary](TRUST_BOUNDARY.md) for design gates. No production authorization or durable security is claimed.
+
+## Local persistent replay reservation prototype (AB-05/10)
+The standalone Kotlin key helper and SQLite ledger are intended for synthetic local-model identifiers only. The ledger contains one scoped SHA-256 digest per reserved operation; hashing is not anonymity or authentication. A reservation is not a receipt, permission, persisted consent or proof of execution. Initialization is explicit for a deliberately new empty fixture. Reopening an existing initialized database does not permit the same key to be reserved again. A full, unavailable, closed, missing-schema or invalid-input store never authorizes an operation. There is no eviction, automatic recreation, recovery, remote endpoint or production wiring. The instrumented tests use ephemeral private cache files, never existing user stores. Production durable authority, lifecycle and recovery remain separate acceptance gates. The focused CI workflow runs six Android instrumented tests; check the actual run before asserting success.
