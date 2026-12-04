@@ -39,6 +39,7 @@ import java.util.concurrent.TimeUnit
 internal class PublicTestBrowserActivity : Activity() {
     private val navigation = PublicTestBrowserHistory()
     private var web: WebView? = null
+    private var offlineClient: PublicTestOfflineClient? = null
     private var client: OkHttpClient? = null
     private var activeCall: Call? = null
     private var generation = 0L
@@ -117,7 +118,7 @@ internal class PublicTestBrowserActivity : Activity() {
         view.isSaveEnabled = false
         view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         configurePublicTestOfflineSettings(view.settings)
-        view.webViewClient = object : PublicTestOfflineClient() {
+        val boundary = object : PublicTestOfflineClient() {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 cancelActive(null)
                 disposeRenderer()
@@ -125,6 +126,8 @@ internal class PublicTestBrowserActivity : Activity() {
                 return true
             }
         }
+        offlineClient = boundary
+        view.webViewClient = boundary
         view.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
@@ -152,7 +155,7 @@ internal class PublicTestBrowserActivity : Activity() {
         address.text = canonical
         status.text = "Pobieranie publicznego przykładu…"
         updateHistoryButtons()
-        renderer.loadDataWithBaseURL(null, "", "text/html", "UTF-8", null)
+        offlineClient?.renderLocal(renderer, "")
         val http = client ?: OkHttpClient.Builder()
             .followRedirects(false).followSslRedirects(false)
             .cookieJar(CookieJar.NO_COOKIES)
@@ -190,7 +193,7 @@ internal class PublicTestBrowserActivity : Activity() {
             if (html == null) {
                 status.text = "Nie udało się pobrać dozwolonej strony. Spróbuj ponownie."
             } else {
-                renderer.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                offlineClient?.renderLocal(renderer, html)
                 status.text = "Odebrano publiczną treść testową — odnośniki i formularze sieciowe są zablokowane."
             }
         }
@@ -222,6 +225,8 @@ internal class PublicTestBrowserActivity : Activity() {
     private fun disposeRenderer() {
         val view = web ?: return
         web = null
+        offlineClient?.clearLocal()
+        offlineClient = null
         (view.parent as? ViewGroup)?.removeView(view)
         view.destroy()
     }

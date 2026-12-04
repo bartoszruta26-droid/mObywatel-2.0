@@ -64,16 +64,17 @@ class PublicTestBrowserBoundaryTest {
                 val view = WebView(instrumentation.targetContext)
                 renderer = view
                 configurePublicTestOfflineSettings(view.settings)
-                view.webViewClient = object : PublicTestOfflineClient() {
+                val client = object : PublicTestOfflineClient() {
                     override fun onPageFinished(view: WebView, url: String?) {
-                        finished.countDown()
+                        if (url?.startsWith("https://offline.invalid/") == true) finished.countDown()
                     }
                 }
+                view.webViewClient = client
                 // Synthetic HTML only; no external resources, user data or network requests.
-                view.loadDataWithBaseURL(null,
+                client.renderLocal(view,
                     "<!doctype html><html><head><title>Offline fixture</title>" +
                         "<script>document.title='SCRIPT_EXECUTED';</script></head>" +
-                        "<body>Local example</body></html>", "text/html", "UTF-8", null)
+                        "<body>Local example</body></html>")
             }
             assertTrue("Offline page did not finish loading", finished.await(20, TimeUnit.SECONDS))
             instrumentation.runOnMainSync {
