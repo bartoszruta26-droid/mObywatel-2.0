@@ -121,4 +121,25 @@ class PreviewMotionControlsTest {
         }
         composeRule.onNodeWithText(notice).assertDoesNotExist()
     }
+
+    @Test fun interruptedSensorNoticeIsPoliteAndClearsAfterRecovery() {
+        val delivery = mutableStateOf(PreviewSensorState.RECEIVING)
+        val allowed = mutableStateOf(true)
+        composeRule.setContent {
+            MaterialTheme { PreviewMotionControls(true, delivery.value, {}, motionAllowed = allowed.value) }
+        }
+        val notice = "Dopływ danych z czujnika ruchu został przerwany"
+        composeRule.onNodeWithText(notice).assertDoesNotExist()
+        composeRule.runOnIdle { delivery.value = PreviewSensorState.INTERRUPTED }
+        composeRule.onNodeWithText(notice).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        composeRule.runOnIdle { delivery.value = PreviewSensorState.RECEIVING }
+        composeRule.onNodeWithText(notice).assertDoesNotExist()
+        composeRule.runOnIdle {
+            delivery.value = PreviewSensorState.INTERRUPTED
+            allowed.value = false
+        }
+        composeRule.onNodeWithText(notice).assertDoesNotExist()
+        composeRule.onNodeWithText("Animacje wyłączone w ustawieniach systemu").assertIsDisplayed()
+    }
 }

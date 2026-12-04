@@ -68,6 +68,13 @@ internal fun PreviewMotionControls(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        } else if (animationEnabled && sensorState == PreviewSensorState.INTERRUPTED) {
+            Text(
+                "Dopływ danych z czujnika ruchu został przerwany",
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         } else if (animationEnabled && sensorState == PreviewSensorState.DELAYED) {
             Text(
                 "Czujnik ruchu nie przesłał jeszcze danych",

@@ -219,4 +219,48 @@ class PreviewMotionSessionTest {
         check(session.sample(3f, 4f, 1_110_000_000L, receivedAtNanos = 1_100_000_000L) == PreviewTilt())
         check(session.sample(5f, 4f, 1_190_000_000L, receivedAtNanos = 1_290_000_000L) != null)
     }
+
+    @Test fun activeStreamTimesOutOnceThenFreshSampleReanchors() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 1_000_000_000L, receivedAtNanos = 1_000_000_000L) == PreviewTilt())
+        check(checkNotNull(session.sample(15f, 0f, 1_100_000_000L, receivedAtNanos = 1_100_000_000L)).pitch > 0f)
+        check(session.streamTimeoutDelayMillis(3_099_999_999L) == 1L)
+        check(!session.noteStreamTimeout(3_099_999_999L))
+        check(session.streamTimeoutDelayMillis(3_100_000_000L) == 0L)
+        check(session.noteStreamTimeout(3_100_000_000L))
+        check(session.sensorState == PreviewSensorState.INTERRUPTED)
+        check(!session.noteStreamTimeout(3_100_000_000L))
+        check(session.streamTimeoutDelayMillis(3_100_000_000L) == null)
+        check(session.sample(30f, 20f, 3_099_999_999L, receivedAtNanos = 3_120_000_000L) == null)
+        check(session.sample(12f, -8f, 3_120_000_000L, receivedAtNanos = 3_121_000_000L) == PreviewTilt())
+        check(session.sensorState == PreviewSensorState.RECEIVING)
+    }
+
+    @Test fun usableFramesExtendDeadlineButOutliersDoNot() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.streamTimeoutDelayMillis(100_000_000L) == null)
+        check(session.sample(0f, 0f, 1_000_000_000L, receivedAtNanos = 1_000_000_000L) == PreviewTilt())
+        check(session.sample(1f, 2f, 2_950_000_000L, receivedAtNanos = 2_960_000_000L) != null)
+        check(session.streamTimeoutDelayMillis(3_000_000_000L) == 1_960L)
+        check(session.sample(Float.NaN, 2f, 3_000_000_000L, receivedAtNanos = 3_100_000_000L) == null)
+        check(session.sample(1f, 2f, 20_000_000_000L, receivedAtNanos = 4_900_000_000L) == null)
+        check(session.noteStreamTimeout(4_960_000_000L))
+    }
+
+    @Test fun streamWatchDoesNotSurvivePauseOrMissingStartup() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.noteFirstSampleTimeout())
+        check(session.streamTimeoutDelayMillis(3_000_000_000L) == null)
+        check(!session.noteStreamTimeout(3_000_000_000L))
+        check(session.sample(0f, 0f, 3_100_000_000L, receivedAtNanos = 3_100_000_000L) == PreviewTilt())
+        session.stop {}
+        check(!session.noteStreamTimeout(6_000_000_000L))
+        check(session.streamTimeoutDelayMillis(6_000_000_000L) == null)
+        check(session.start(notBeforeNanos = 7_000_000_000L) { true })
+        check(!session.noteStreamTimeout(8_000_000_000L))
+        check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
+    }
 }

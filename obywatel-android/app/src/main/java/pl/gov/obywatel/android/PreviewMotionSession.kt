@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: CC0-1.0
 package pl.gov.obywatel.android
 
-internal enum class PreviewSensorState { INACTIVE, UNAVAILABLE, AWAITING_SAMPLE, DELAYED, RECEIVING }
+internal enum class PreviewSensorState { INACTIVE, UNAVAILABLE, AWAITING_SAMPLE, DELAYED, RECEIVING, INTERRUPTED }
 
 internal const val PREVIEW_FIRST_SAMPLE_TIMEOUT_MILLIS = 2_000L
+internal const val PREVIEW_STREAM_TIMEOUT_MILLIS = 2_000L
 internal const val PREVIEW_MAX_FUTURE_SAMPLE_NANOS = 250_000_000L
 
 /** Owns a single main-thread sensor registration and discards events after cleanup. */
 internal class PreviewMotionSession {
     private var filter: PreviewMotionFilter? = null
     private var sampleFloorNanos = 0L
+    private var lastSampleReceiptNanos = 0L
     var sensorState = PreviewSensorState.INACTIVE
         private set
 
@@ -21,6 +23,7 @@ internal class PreviewMotionSession {
             return false
         }
         sampleFloorNanos = notBeforeNanos
+        lastSampleReceiptNanos = 0L
         filter = PreviewMotionFilter()
         sensorState = PreviewSensorState.AWAITING_SAMPLE
         return true
@@ -33,8 +36,29 @@ internal class PreviewMotionSession {
         return true
     }
 
+    /** Null before delivery or after cleanup; round up to avoid an early timer firing. */
+    fun streamTimeoutDelayMillis(nowNanos: Long): Long? {
+        if (sensorState != PreviewSensorState.RECEIVING ||
+            lastSampleReceiptNanos == 0L || nowNanos < lastSampleReceiptNanos
+        ) return null
+        val remainingNanos = PREVIEW_STREAM_TIMEOUT_MILLIS * 1_000_000L -
+            (nowNanos - lastSampleReceiptNanos)
+        return if (remainingNanos <= 0L) 0L else (remainingNanos + 999_999L) / 1_000_000L
+    }
+
+    /** Reset calibration, not registration. Ignore samples queued before the timeout. */
+    fun noteStreamTimeout(nowNanos: Long): Boolean {
+        if (streamTimeoutDelayMillis(nowNanos) != 0L) return false
+        sampleFloorNanos = maxOf(sampleFloorNanos, nowNanos)
+        filter = PreviewMotionFilter()
+        lastSampleReceiptNanos = 0L
+        sensorState = PreviewSensorState.INTERRUPTED
+        return true
+    }
+
     fun stop(unregister: () -> Unit) {
         sensorState = PreviewSensorState.INACTIVE
+        lastSampleReceiptNanos = 0L
         if (filter == null) return
         filter = null
         unregister()
@@ -55,9 +79,8 @@ internal class PreviewMotionSession {
         }
         if (sampleTime < sampleFloorNanos) return null
         val tilt = filter?.updateOrNull(pitch, roll, sampleTime, displayRotation) ?: return null
-        if (sensorState == PreviewSensorState.AWAITING_SAMPLE || sensorState == PreviewSensorState.DELAYED) {
-            sensorState = PreviewSensorState.RECEIVING
-        }
+        lastSampleReceiptNanos = maxOf(lastSampleReceiptNanos, receivedAtNanos)
+        sensorState = PreviewSensorState.RECEIVING
         return tilt
     }
 }

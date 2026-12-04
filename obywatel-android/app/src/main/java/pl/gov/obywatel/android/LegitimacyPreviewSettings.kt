@@ -1959,9 +1959,23 @@ internal fun UnifiedCredentialCard(
             val screenMatrix = FloatArray(9)
             val orientation = FloatArray(3)
             val session = PreviewMotionSession()
-            val sensorStartupHandler = android.os.Handler(android.os.Looper.getMainLooper())
+            val sensorHandler = android.os.Handler(android.os.Looper.getMainLooper())
             val sensorStartupTimeout = Runnable {
                 if (session.noteFirstSampleTimeout()) motionSensorState = session.sensorState
+            }
+            var streamCheckPending = false
+            val streamCheck = object : Runnable {
+                override fun run() {
+                    streamCheckPending = false
+                    val now = android.os.SystemClock.elapsedRealtimeNanos()
+                    val delay = session.streamTimeoutDelayMillis(now) ?: return
+                    if (delay > 0L) {
+                        streamCheckPending = sensorHandler.postDelayed(this, delay)
+                    } else if (session.noteStreamTimeout(now)) {
+                        sensorTilt.reset()
+                        motionSensorState = session.sensorState
+                    }
+                }
             }
             var registeredSensor: android.hardware.Sensor? = null
             val listener = object : android.hardware.SensorEventListener {
@@ -1992,10 +2006,14 @@ internal fun UnifiedCredentialCard(
                         receivedAtNanos = android.os.SystemClock.elapsedRealtimeNanos()
                     ) ?: return
                     if (session.sensorState != previousSensorState) {
-                        sensorStartupHandler.removeCallbacks(sensorStartupTimeout)
+                        sensorHandler.removeCallbacks(sensorStartupTimeout)
                         motionSensorState = session.sensorState
                     }
                     sensorTilt.update(tilt)
+                    // Maintain at most one pending check; each valid sample moves the deadline.
+                    if (!streamCheckPending) {
+                        streamCheckPending = sensorHandler.postDelayed(streamCheck, PREVIEW_STREAM_TIMEOUT_MILLIS)
+                    }
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
@@ -2013,10 +2031,12 @@ internal fun UnifiedCredentialCard(
             }
             motionSensorState = session.sensorState
             if (session.sensorState == PreviewSensorState.AWAITING_SAMPLE) {
-                sensorStartupHandler.postDelayed(sensorStartupTimeout, PREVIEW_FIRST_SAMPLE_TIMEOUT_MILLIS)
+                sensorHandler.postDelayed(sensorStartupTimeout, PREVIEW_FIRST_SAMPLE_TIMEOUT_MILLIS)
             }
             onPauseOrDispose {
-                sensorStartupHandler.removeCallbacks(sensorStartupTimeout)
+                sensorHandler.removeCallbacks(sensorStartupTimeout)
+                sensorHandler.removeCallbacks(streamCheck)
+                streamCheckPending = false
                 try {
                     session.stop { sensorManager.unregisterListener(listener) }
                 } finally {
