@@ -4,6 +4,8 @@ package pl.gov.obywatel.android
 
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviewMotionFilterTest {
@@ -124,5 +126,29 @@ class PreviewMotionFilterTest {
         repeat(100) { sample(179f, -179f, 0f, 0f) }
         assertEquals(PreviewTilt(), wrapped.current)
         assertEquals(PreviewTilt(), centered.current)
+    }
+
+    @Test fun exactGapRetainsAnchorButOneNanosecondOverReanchors() {
+        fun afterGap(gap: Long): PreviewTilt {
+            val filter = PreviewMotionFilter()
+            filter.update(0f, 0f, 1)
+            filter.update(10f, -10f, 50_000_001)
+            return filter.update(12f, -12f, 50_000_001 + gap)
+        }
+        val exact = afterGap(500_000_000)
+        assertTrue(exact.pitch > 10f)
+        assertTrue(exact.roll < -10f)
+        assertEquals(PreviewTilt(), afterGap(500_000_001))
+    }
+
+    @Test fun rejectedFrameCannotPostponeAbsoluteGapReset() {
+        val filter = PreviewMotionFilter()
+        filter.update(0f, 0f, 1)
+        filter.update(10f, -10f, 50_000_001)
+        assertNull(filter.updateOrNull(Float.NaN, 0f, 450_000_001))
+        assertEquals(PreviewTilt(), filter.update(70f, -70f, 550_000_002))
+        val next = filter.update(72f, -72f, 600_000_002)
+        assertTrue(next.pitch in 0f..2f && next.pitch != 0f)
+        assertTrue(next.roll in -2f..0f && next.roll != 0f)
     }
 }
