@@ -155,4 +155,28 @@ class PreviewMotionDurabilityTest {
             actual.stop {}
         }
     }
+
+    @Test fun repeatedStreamInterruptionsReanchorWithoutReregistering() {
+        val session = PreviewMotionSession()
+        var registrations = 0
+        check(session.start { registrations++; true })
+        repeat(300) { cycle ->
+            val start = 1_000_000_000L + cycle * 4_000_000_000L
+            check(session.sample(25f, -20f, start, receivedAtNanos = start + 1L) == PreviewTilt())
+            val next = start + 20_000_000L
+            check(checkNotNull(session.sample(36f, -31f, next, receivedAtNanos = next + 1L)).pitch > 0f)
+            val deadline = next + 1L + PREVIEW_STREAM_TIMEOUT_MILLIS * 1_000_000L
+            check(session.streamTimeoutDelayMillis(deadline - 1L) == 1L)
+            check(session.noteStreamTimeout(deadline))
+            check(session.sensorState == PreviewSensorState.INTERRUPTED)
+            check(session.sample(90f, -90f, deadline - 1L, receivedAtNanos = deadline + 1L) == null)
+            check(!session.noteFirstSampleTimeout())
+            check(session.start { error("interrupted stream must stay registered") })
+        }
+        check(registrations == 1)
+        var unregistrations = 0
+        session.stop { unregistrations++ }
+        session.stop { unregistrations++ }
+        check(unregistrations == 1)
+    }
 }
