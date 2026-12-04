@@ -105,6 +105,21 @@ Dokumentacja narzędzi: [Android System Trace](https://developer.android.com/stu
 | Błędy, ANR, OOM | do weryfikacji |
 | Ostateczna decyzja | wstrzymana do uzyskania dowodów |
 
+
+
+### Dodatkowa próba na gałęzi odrębnej od PR #288: świeżość próbek
+
+Punkt odniesienia: [`a9ea4ebaaf138cd5fc09663106e0683a542d302c`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/a9ea4ebaaf138cd5fc09663106e0683a542d302c), gałąź `sync/autopilot-preview-neutral-settle`. PR #288 nie zawiera tych zmian. Próba dotyczy tylko lokalnego ruchu na fikcyjnej karcie; nie używać dokumentów osobistych, ich metadanych i oznaczeń instytucjonalnych.
+
+| Przypadek | Warunek akceptacji | Rodzaj dowodu |
+| --- | --- | --- |
+| Próbka nieaktualna przy starcie | Próbka starsza niż 500 ms nie rozpoczyna kalibracji; w granicy 500 ms poprawna próbka nie jest odrzucana tylko z powodu wieku | Test sesji na syntetycznych stemplach czasu |
+| Starsze próbki docierają w kolejności podczas ruchu | Nie publikują nowych wartości i nie przesuwają granicy 2 s od ostatniej zaakceptowanej próbki; nie wydłużają stanu pozornego ruchu | Test sesji i symulowana kolejka |
+| Po rzeczywistym zatrzymaniu dopływu i jego powrocie | Dla faktycznego przypadku sprawdzić, czy podgląd wraca do neutralnego stanu, a po świeżej próbce nie skacze do starej wartości. Słuchowo sprawdzić, czy komunikat o przerwie nie jest powtarzany po każdej próbce. | Wymaga urządzenia lub kontrolowanego symulatora; nie wywoływać sztucznego obciążenia na urządzeniu używanym do pracy |
+| Wyjście i powrót ze zmienionym ustawieniem dostępności | Ustalenie urządzenia o braku animacji zostaje zachowane; bez ruchu na ekranie w tle i bez przeniesienia poprzedniego przechyłu | Ręczny test na Androidzie, bez wprowadzania danych osobowych |
+
+Sprawdzono 119 testów reguł i sesji na JVM oraz 3 dodatkowe próby z zastępczą kolejką zdarzeń w warunkach lokalnych. Progi dotyczą wyłącznie sterowania podglądem. Nie zmierzono typowych opóźnień na urządzeniach, płynności rzeczywistej klatki ani jakości odczytu TalkBack. Na sprzęcie odnotuj najpierw rzeczywisty przypadek i widoczną reakcję, nie odtwarzaj dokładnych 500 ms ręcznie i nie myl sięgnięcia do ustawień z pomiarem czujnika. Wznowienie z tła i blokada ruchu powinny mieć własne, niezależne wyniki.
+
 ## 5. Bramka końcowa
 
 Nie scalać kodu na podstawie samego kompilatora, zielonego lint lub symulacji czystej reguły. Wymagać aktualnego pełnego SHA, pomyślnych kroków JVM i emulatora, przeglądu diff oraz rzeczywistych pomiarów dla twierdzeń o wydajności na sprzęcie. Brak sprzętu oznacza otwarte zadanie, nie pomiar zerowy ani zaliczenie.
