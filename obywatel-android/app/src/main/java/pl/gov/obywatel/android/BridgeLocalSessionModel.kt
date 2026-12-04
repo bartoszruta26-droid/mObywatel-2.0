@@ -11,14 +11,29 @@ internal class BridgeLocalSessionModel(maxSessions: Int = 64, maxOperations: Int
     private val consent = BridgeConsentRegistry(maxSessions)
     private var endpoint: BridgeLocalEndpoint? = BridgeLocalEndpoint(maxOperations, consent::lookup)
 
+    private var lastObservedMs: Long? = null
+
+    // Observed time is supplied by the trusted local harness, not by the request.
+    // A clock regression invalidates this entire in-memory model, including its grants.
+    private fun observe(nowMs: Long): Boolean {
+        if (endpoint == null) return false
+        if (nowMs !in 0..9_007_199_254_740_991L ||
+            lastObservedMs?.let { nowMs < it } == true) {
+            close()
+            return false
+        }
+        lastObservedMs = nowMs
+        return true
+    }
+
     @Synchronized
     fun confirmLocally(caller: BridgeCaller, commands: Set<String>, nowMs: Long,
         expiresAtMs: Long): Boolean =
-        endpoint != null && consent.recordLocalConfirmation(caller, commands, nowMs, expiresAtMs)
+        observe(nowMs) && consent.recordLocalConfirmation(caller, commands, nowMs, expiresAtMs)
 
     @Synchronized
     fun handle(bytes: ByteArray, caller: BridgeCaller, nowMs: Long): BridgeReceipt? =
-        endpoint?.handle(bytes, caller, nowMs)
+        if (observe(nowMs)) endpoint?.handle(bytes, caller, nowMs) else null
 
     @Synchronized
     fun revoke(caller: BridgeCaller): Boolean = consent.revoke(caller)

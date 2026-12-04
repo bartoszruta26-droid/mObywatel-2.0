@@ -61,4 +61,24 @@ class BridgeLocalSessionModelTest {
         assertFalse(confirm(model))
         assertFalse(model.revoke(caller))
     }
+    @Test fun clockRegressionClosesModelAndDoesNotReactivateGrant() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        assertEquals(BridgeResult.Health, call(model)?.result)
+        val new = json.replace("operation-1", "operation-2").replace("request-1", "request-2")
+        assertNull(call(model, new, now - 1))
+        assertNull(call(model, time = now + 1))
+        assertFalse(model.confirmLocally(caller.copy(sessionId = "session-2"), setOf("health"), now + 2, 1_100_000))
+    }
+    @Test fun invalidObservedClockClosesModel() {
+        val model = BridgeLocalSessionModel()
+        assertNull(call(model, time = -1))
+        assertFalse(confirm(model))
+    }
+    @Test fun equalObservedTimesRemainAllowed() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        val first = requireNotNull(call(model))
+        assertEquals(first, call(model))
+    }
 }
