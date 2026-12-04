@@ -10,6 +10,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +36,11 @@ internal fun PreviewMotionControls(
     modifier: Modifier = Modifier,
     motionAllowed: Boolean = true
 ) {
+    var lastNotice by remember { mutableStateOf(PreviewSensorNotice.NONE) }
+    val notice = nextPreviewSensorNotice(lastNotice, animationEnabled, sensorState, motionAllowed)
+    // Remember only a status presented by a successful composition. Never store sensor samples.
+    if (lastNotice != notice) SideEffect { lastNotice = notice }
+
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
             onClick = onToggle,
@@ -54,38 +64,16 @@ internal fun PreviewMotionControls(
                 fontWeight = FontWeight.SemiBold
             )
         }
-        if (!motionAllowed) {
+        val noticeText = notice.text
+        if (noticeText != null) {
+            // Keep warning and recovery at the same text position so the live region is updated.
             Text(
-                "Animacje wyłączone w ustawieniach systemu",
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (animationEnabled && sensorState == PreviewSensorState.UNAVAILABLE) {
-            Text(
-                "Podgląd bez czujnika ruchu",
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (animationEnabled && sensorState == PreviewSensorState.INTERRUPTED) {
-            Text(
-                "Dopływ danych z czujnika ruchu został przerwany",
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (animationEnabled && sensorState == PreviewSensorState.DELAYED) {
-            Text(
-                "Czujnik ruchu nie przesłał jeszcze danych",
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (animationEnabled && sensorState == PreviewSensorState.AWAITING_SAMPLE) {
-            // A short-lived startup state should not interrupt a screen reader.
-            Text(
-                "Oczekiwanie na dane czujnika ruchu",
+                noticeText,
+                modifier = if (notice.polite) {
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

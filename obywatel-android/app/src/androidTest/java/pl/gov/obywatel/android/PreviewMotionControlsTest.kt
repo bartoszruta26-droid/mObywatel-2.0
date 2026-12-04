@@ -82,6 +82,7 @@ class PreviewMotionControlsTest {
         composeRule.runOnIdle { delivery.value = PreviewSensorState.RECEIVING }
         composeRule.onNodeWithText("Oczekiwanie na dane czujnika ruchu").assertDoesNotExist()
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
+        composeRule.onNodeWithText("Czujnik ruchu przesyła dane").assertDoesNotExist()
     }
 
     @Test fun reducedMotionDoesNotShowAStaleWaitingMessage() {
@@ -101,7 +102,7 @@ class PreviewMotionControlsTest {
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
 
-    @Test fun delayedSensorNoticeIsAnnouncedAndClearsWhenDataArrives() {
+    @Test fun delayedSensorNoticeChangesToPoliteRecoveryWhenDataArrives() {
         val delivery = mutableStateOf(PreviewSensorState.AWAITING_SAMPLE)
         val requested = mutableStateOf(true)
         composeRule.setContent {
@@ -113,16 +114,21 @@ class PreviewMotionControlsTest {
         composeRule.onNodeWithText(notice).assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         composeRule.onNodeWithText("Oczekiwanie na dane czujnika ruchu").assertDoesNotExist()
+        val warningNodeId = composeRule.onNodeWithText(notice).fetchSemanticsNode().id
         composeRule.runOnIdle { delivery.value = PreviewSensorState.RECEIVING }
         composeRule.onNodeWithText(notice).assertDoesNotExist()
+        val recoveryNode = composeRule.onNodeWithText("Czujnik ruchu przesyła dane").assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        org.junit.Assert.assertEquals(warningNodeId, recoveryNode.fetchSemanticsNode().id)
         composeRule.runOnIdle {
             requested.value = false
             delivery.value = PreviewSensorState.DELAYED
         }
         composeRule.onNodeWithText(notice).assertDoesNotExist()
+        composeRule.onNodeWithText("Czujnik ruchu przesyła dane").assertDoesNotExist()
     }
 
-    @Test fun interruptedSensorNoticeIsPoliteAndClearsAfterRecovery() {
+    @Test fun interruptedSensorNoticeAndRecoveryUseTheSamePoliteRegion() {
         val delivery = mutableStateOf(PreviewSensorState.RECEIVING)
         val allowed = mutableStateOf(true)
         composeRule.setContent {
@@ -133,13 +139,23 @@ class PreviewMotionControlsTest {
         composeRule.runOnIdle { delivery.value = PreviewSensorState.INTERRUPTED }
         composeRule.onNodeWithText(notice).assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        val warningNodeId = composeRule.onNodeWithText(notice).fetchSemanticsNode().id
         composeRule.runOnIdle { delivery.value = PreviewSensorState.RECEIVING }
         composeRule.onNodeWithText(notice).assertDoesNotExist()
+        val recoveryNode = composeRule.onNodeWithText("Czujnik ruchu przesyła dane").assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        org.junit.Assert.assertEquals(warningNodeId, recoveryNode.fetchSemanticsNode().id)
         composeRule.runOnIdle {
             delivery.value = PreviewSensorState.INTERRUPTED
             allowed.value = false
         }
         composeRule.onNodeWithText(notice).assertDoesNotExist()
         composeRule.onNodeWithText("Animacje wyłączone w ustawieniach systemu").assertIsDisplayed()
+        composeRule.onNodeWithText("Czujnik ruchu przesyła dane").assertDoesNotExist()
+        composeRule.runOnIdle {
+            delivery.value = PreviewSensorState.RECEIVING
+            allowed.value = true
+        }
+        composeRule.onNodeWithText("Czujnik ruchu przesyła dane").assertDoesNotExist()
     }
 }
