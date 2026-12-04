@@ -5,10 +5,10 @@ SPDX-License-Identifier: EUPL-1.2
 
 # Super Apka — AutoPilot Android Bridge (AB-01–AB-36)
 
-Status: plan do realizacji, wszystkie zadania otwarte. Super Apka w istniejącym module `obywatel-android/app` ma być lokalnym mostem do autoryzowanych funkcji Androida i własnych aplikacji użytkownika. Nie tworzyć osobnej aplikacji towarzyszącej bez decyzji właściciela. Nie zmieniać zakresu PR #285 (animacje). Protokół 1.0; powiązanie z planowanym AutoPilot 0.40, portfolio, Watchdog, Recovery i Artifact Transfer. Nie zakładać, że host ChatGPT ma dostęp do LAN, localhost, Binder lub ADB.
+Status: plan do realizacji; bieżące dowody w sekcji postępu. Super Apka w istniejącym module `obywatel-android/app` ma być lokalnym mostem do autoryzowanych funkcji Androida i własnych aplikacji użytkownika. Nie tworzyć osobnej aplikacji towarzyszącej bez decyzji właściciela. Nie zmieniać zakresu PR #285 (animacje). Protokół 1.0; powiązanie z planowanym AutoPilot 0.40, portfolio, Watchdog, Recovery i Artifact Transfer. Nie zakładać, że host ChatGPT ma dostęp do LAN, localhost, Binder lub ADB.
 
 ## A. Kontrakt i bezpieczeństwo — P0
-- [ ] AB-01: Inwentaryzacja rzeczywistych modułów i funkcji Super Apki; mapa kodu i uprawnień, odczyt HEAD, minSdk 26 i targetSdk 35 zweryfikować ponownie. Akceptacja: mapa kodu z SHA.
+- [x] AB-01: Inwentaryzacja rzeczywistych modułów i funkcji Super Apki; mapa kodu i uprawnień, odczyt HEAD, minSdk 26 i targetSdk 35 zweryfikować ponownie. Akceptacja: mapa kodu z SHA.
 - [ ] AB-02: Wersjonowany manifest capabilities i schemat polecenia/odpowiedzi JSON; typowane argumenty, result/error, requestId, sessionId, operationKey, termin i wersja. Akceptacja: walidacja poprawnych i błędnych komunikatów oraz zgodność wersji.
 - [ ] AB-03: Parowanie z autoryzowanym klientem/serwerem za zgodą na urządzeniu, zaufane klucze w Android Keystore, wzajemne uwierzytelnienie i TLS; bez publicznego portu, bez sekretów w Git. Akceptacja: obcy klient odrzucony, odwołanie klucza działa.
 - [ ] AB-04: Lokalna polityka uprawnień per operacja, aplikacja, sesja i czas; deny-by-default; bez arbitralnych komend shell. Akceptacja: brak zgody, niezgodny zakres i wygasłe uprawnienie — odmowa.
@@ -54,7 +54,7 @@ Cel: moduł przeglądarki wewnątrz Super Apki, z funkcjonalnością lekkiej Via
 
 Źródła: [tuyafeng/Via](https://github.com/tuyafeng/Via) — oficjalne repo lokalizacji, nie potwierdzono pełnego kodu/SDK ani licencji na integrację aplikacji; Via korzysta z Android WebView. [Lightning Browser](https://github.com/anthonycr/Lightning-Browser) — pełniejszy kandydat Kotlin, MPL-2.0, wymaga audytu konkretnych plików, zależności i zgodności licencji przed importem. Domyślna ścieżka: własny moduł AndroidX WebKit/WebView, bez kopiowania zastrzeżonego kodu, APK, znaków lub zasobów Via. Osobny wybór oryginalnego SDK wyłącznie po potwierdzeniu zgody/licencji.
 
-- [ ] AB-25 P0 — Audyt źródeł Via, alternatywy Lightning i AndroidX WebKit; przypiąć SHA, licencje, SBOM, minSdk/targetSdk i decyzję GO/NO-GO. Akceptacja: udokumentowane pochodzenie; brak licencji oznacza własną implementację.
+- [x] AB-25 P0 — Audyt źródeł Via, alternatywy Lightning i AndroidX WebKit; przypiąć SHA, licencje, SBOM, minSdk/targetSdk i decyzję GO/NO-GO. Akceptacja: udokumentowane pochodzenie; brak licencji oznacza własną implementację.
 - [ ] AB-26 P1 — Moduł przeglądarki osadzony w Super Apce: osobny ekran/nawigacja, pasek adresu HTTPS, wstecz/dalej/odśwież/zatrzymaj, postęp, stan offline/błąd, dostępność. Akceptacja: test emulatora na publicznej stronie testowej.
 - [ ] AB-27 P1 — Karty, zakładki, historia opcjonalna, wyszukiwanie na stronie, motyw jasny/ciemny, orientacja i obsługa tabletu. Akceptacja: testy lokalne i Compose, czyszczenie danych.
 - [ ] AB-28 P0 — Izolacja przeglądarki od dokumentów, certyfikatów i danych aplikacji; blokada niebezpiecznych schematów/plików, brak dowolnego JS bridge, błędy TLS kończą nawigację, ograniczone uprawnienia witryn, aktualny WebView. Akceptacja: testy negatywne, brak dostępu do danych aplikacji.
@@ -70,3 +70,6 @@ Cel: moduł przeglądarki wewnątrz Super Apki, z funkcjonalnością lekkiej Via
 Zależności: AB-25 i AB-28 przed importem/udostępnieniem przeglądarki; AB-26/27/29 przed pilotażem; AB-30–33 po bramkach bezpieczeństwa A/B oraz wspólnym kontrakcie AB-22; AB-34–36 przed wydaniem. Istniejące AB-01–24 pozostają bez zmian, nowe zadania nie są ukończone.
 
 Powiązane PR: #219 (blueprint AI), #236 (kontrakt LLM), #237/#272 (autoryzacja narzędzi), #254 (agent formularzy), #286 (asystent/dyktowanie). Zależności planistyczne, nie polecenie zmiany istniejących gałęzi kodu; PR #285/#288 zachowują zakres animacji i nie blokują modułu przeglądarki.
+
+## Postęp 2026-12-04
+- AB-01 i AB-25: [mapa komponentów i decyzja silnika](AUTOPILOT_ANDROID_BRIDGE_AUDIT.md). Baza `c534132959d792bdec35960c1122ce509122b79c`. AB-25 nie autoryzuje importu zewnętrznego kodu; audyt nowych zależności nadal wymagany.
