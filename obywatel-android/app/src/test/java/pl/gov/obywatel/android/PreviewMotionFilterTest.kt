@@ -151,4 +151,24 @@ class PreviewMotionFilterTest {
         assertTrue(next.pitch in 0f..2f && next.pitch != 0f)
         assertTrue(next.roll in -2f..0f && next.roll != 0f)
     }
+    @Test fun finiteExtremeSamplesKeepBothAxesBounded() {
+        val filter = PreviewMotionFilter()
+        val extremes = listOf(
+            Float.MAX_VALUE to -Float.MAX_VALUE,
+            -Float.MAX_VALUE to Float.MAX_VALUE,
+            1.0e30f to -1.0e30f,
+            -1.0e30f to 1.0e30f
+        )
+        repeat(128) { step ->
+            val (pitch, roll) = extremes[step % extremes.size]
+            val sample = requireNotNull(filter.updateOrNull(pitch, roll, 1 + step * 20_000_000L))
+            check(sample.pitch.isFinite() && sample.pitch in -24f..24f)
+            check(sample.roll.isFinite() && sample.roll in -24f..24f)
+        }
+
+        // A later real sample can still reset the frame after a long gap.
+        check(filter.updateOrNull(12f, -8f, 4_000_000_001L) == PreviewTilt())
+        val motion = filter.update(22f, -18f, 4_080_000_001L)
+        check(motion.pitch > 0f && motion.roll < 0f)
+    }
 }
