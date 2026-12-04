@@ -427,6 +427,7 @@ private fun DocumentLayoutEditor(layout: DocumentLayout, onChange: (DocumentLayo
     LaunchedEffect(selected.id, selected.page) { selectedKey = "${selected.id}:${selected.page}" }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Projektant układu dokumentu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Górne 30 punktów strony jest zarezerwowane na stałą informację o pochodzeniu dokumentu.", style = MaterialTheme.typography.bodySmall)
         Text("Przeciągnij ramkę na podglądzie strony A4. Współrzędne i rozmiary są wyrażone w punktach PDF.", style = MaterialTheme.typography.bodySmall)
         SimpleChoice("Edytowana strona", currentPage.toString(), (1..layout.pageCount).map { it.toString() }) {
             currentPage = it.toInt()
@@ -754,14 +755,14 @@ private fun renderPdf(c:Context,title:String,number:String,recipient:String,body
         color = android.graphics.Color.WHITE
         style = Paint.Style.FILL
     }
-    canvas.drawRect(0f, 810f, 595f, 842f, disclosurePaint)
+    canvas.drawRect(0f, 0f, 595f, 30f, disclosurePaint)
     disclosurePaint.color = android.graphics.Color.BLACK
     disclosurePaint.typeface = Typeface.DEFAULT_BOLD
     disclosurePaint.textSize = 9f
     disclosurePaint.textAlign = Paint.Align.CENTER
-    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_PDF_NOTICE, 297.5f, 821f, disclosurePaint)
+    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_PDF_NOTICE, 297.5f, 11f, disclosurePaint)
     disclosurePaint.typeface = Typeface.DEFAULT
-    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_QR_NOTICE, 297.5f, 834f, disclosurePaint)
+    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_QR_NOTICE, 297.5f, 24f, disclosurePaint)
     pdf.finishPage(page)
     }
     val out=java.io.ByteArrayOutputStream();pdf.writeTo(out);pdf.close();return out.toByteArray()
