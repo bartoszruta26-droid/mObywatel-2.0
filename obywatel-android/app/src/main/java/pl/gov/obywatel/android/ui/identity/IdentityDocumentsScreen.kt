@@ -749,6 +749,19 @@ private fun renderPdf(c:Context,title:String,number:String,recipient:String,body
         canvas.drawText("Grafika pieczęci i wzór podpisu nie stanowią podpisu elektronicznego.",e.x,e.y+24f,p)
         canvas.drawText("Strona "+(pageNumber+1)+" z "+bodyPages.size,e.x+e.width-70f,e.y+10f,p)
     }
+    // Render after every configurable layer, even when the template footer is hidden.
+    val disclosurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.FILL
+    }
+    canvas.drawRect(0f, 810f, 595f, 842f, disclosurePaint)
+    disclosurePaint.color = android.graphics.Color.BLACK
+    disclosurePaint.typeface = Typeface.DEFAULT_BOLD
+    disclosurePaint.textSize = 9f
+    disclosurePaint.textAlign = Paint.Align.CENTER
+    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_PDF_NOTICE, 297.5f, 821f, disclosurePaint)
+    disclosurePaint.typeface = Typeface.DEFAULT
+    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_QR_NOTICE, 297.5f, 834f, disclosurePaint)
     pdf.finishPage(page)
     }
     val out=java.io.ByteArrayOutputStream();pdf.writeTo(out);pdf.close();return out.toByteArray()
