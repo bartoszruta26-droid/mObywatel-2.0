@@ -19,6 +19,7 @@ internal data class BridgeRequest(
         if (!bridgeId.matches(requestId) || !bridgeId.matches(sessionId) || !bridgeId.matches(operationKey)) return false
         if (command !in setOf("health", "capabilities") || arguments.isNotEmpty()) return false
         if (issuedAtMs < 0 || issuedAtMs > nowMs || expiresAtMs <= nowMs) return false
+        if (expiresAtMs > 9_007_199_254_740_991L) return false
         return expiresAtMs - issuedAtMs in 1..60_000L
     }
 }

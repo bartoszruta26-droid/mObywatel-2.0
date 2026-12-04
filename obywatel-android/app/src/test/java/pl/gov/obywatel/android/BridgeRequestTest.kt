@@ -26,4 +26,18 @@ class BridgeRequestTest {
     @Test fun negativeTimestampRejected() = assertFalse(base.copy(issuedAtMs = -1).isValidAt(now))
     @Test fun invertedIntervalRejected() = assertFalse(base.copy(expiresAtMs = now - 1).isValidAt(now))
     @Test fun extremeExpirationRejected() = assertFalse(base.copy(expiresAtMs = Long.MAX_VALUE).isValidAt(now))
+    @Test fun largestInteroperableTimestampAccepted() {
+        val max = 9_007_199_254_740_991L
+        assertTrue(base.copy(issuedAtMs = max - 1, expiresAtMs = max).isValidAt(max - 1))
+    }
+
+    @Test fun timestampOutsideInteroperableRangeRejected() {
+        val max = 9_007_199_254_740_991L
+        assertFalse(base.copy(issuedAtMs = max - 1, expiresAtMs = max + 1).isValidAt(max - 1))
+    }
+
+    @Test fun issuedTimestampOutsideInteroperableRangeRejected() {
+        val max = 9_007_199_254_740_991L
+        assertFalse(base.copy(issuedAtMs = max + 1, expiresAtMs = max + 2).isValidAt(max + 1))
+    }
 }
