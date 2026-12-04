@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: CC0-1.0
 package pl.gov.obywatel.android
 
-internal enum class PreviewSensorState { INACTIVE, UNAVAILABLE, AWAITING_SAMPLE, RECEIVING }
+internal enum class PreviewSensorState { INACTIVE, UNAVAILABLE, AWAITING_SAMPLE, DELAYED, RECEIVING }
+
+internal const val PREVIEW_FIRST_SAMPLE_TIMEOUT_MILLIS = 2_000L
 
 /** Owns a single main-thread sensor registration and discards events after cleanup. */
 internal class PreviewMotionSession {
@@ -23,6 +25,13 @@ internal class PreviewMotionSession {
         return true
     }
 
+    /** Surface a delay without unregistering: a late valid sample still starts motion. */
+    fun noteFirstSampleTimeout(): Boolean {
+        if (sensorState != PreviewSensorState.AWAITING_SAMPLE) return false
+        sensorState = PreviewSensorState.DELAYED
+        return true
+    }
+
     fun stop(unregister: () -> Unit) {
         sensorState = PreviewSensorState.INACTIVE
         if (filter == null) return
@@ -36,7 +45,7 @@ internal class PreviewMotionSession {
     ): PreviewTilt? {
         if (time < sampleFloorNanos) return null
         val tilt = filter?.updateOrNull(pitch, roll, time, displayRotation) ?: return null
-        if (sensorState == PreviewSensorState.AWAITING_SAMPLE) {
+        if (sensorState == PreviewSensorState.AWAITING_SAMPLE || sensorState == PreviewSensorState.DELAYED) {
             sensorState = PreviewSensorState.RECEIVING
         }
         return tilt

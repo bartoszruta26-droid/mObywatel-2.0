@@ -68,6 +68,13 @@ internal fun PreviewMotionControls(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        } else if (animationEnabled && sensorState == PreviewSensorState.DELAYED) {
+            Text(
+                "Czujnik ruchu nie przesłał jeszcze danych",
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         } else if (animationEnabled && sensorState == PreviewSensorState.AWAITING_SAMPLE) {
             // A short-lived startup state should not interrupt a screen reader.
             Text(

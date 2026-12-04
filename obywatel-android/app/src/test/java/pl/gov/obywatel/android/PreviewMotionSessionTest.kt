@@ -133,4 +133,42 @@ class PreviewMotionSessionTest {
         check(session.start { error("duplicate listener") })
         check(session.sensorState == PreviewSensorState.RECEIVING)
     }
+
+    @Test fun delayedFirstSampleKeepsTheRegistrationAndDoesNotAdvanceTheFloor() {
+        val session = PreviewMotionSession()
+        check(session.start(notBeforeNanos = 100_000_000L) { true })
+        check(session.noteFirstSampleTimeout())
+        check(session.sensorState == PreviewSensorState.DELAYED)
+        check(!session.noteFirstSampleTimeout())
+        check(session.start { error("delay must not re-register") })
+
+        check(session.sample(50f, 60f, 99_999_999L) == null)
+        check(session.sample(Float.NaN, 20f, 3_000_000_000L) == null)
+        check(session.sensorState == PreviewSensorState.DELAYED)
+        check(session.sample(-14f, 16f, 3_010_000_000L) == PreviewTilt())
+        check(session.sensorState == PreviewSensorState.RECEIVING)
+    }
+
+    @Test fun elapsedStartupWarningCannotOverrideReceivedSamples() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(1f, 2f, 100_000_001L) == PreviewTilt())
+        check(!session.noteFirstSampleTimeout())
+        check(session.sensorState == PreviewSensorState.RECEIVING)
+    }
+
+    @Test fun elapsedStartupWarningCannotReviveFailedOrStoppedSession() {
+        val session = PreviewMotionSession()
+        check(!session.noteFirstSampleTimeout())
+        check(!session.start { false })
+        check(!session.noteFirstSampleTimeout())
+        check(session.sensorState == PreviewSensorState.UNAVAILABLE)
+        check(session.start { true })
+        check(session.noteFirstSampleTimeout())
+        session.stop {}
+        check(!session.noteFirstSampleTimeout())
+        check(session.sensorState == PreviewSensorState.INACTIVE)
+        check(session.start { true })
+        check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
+    }
 }

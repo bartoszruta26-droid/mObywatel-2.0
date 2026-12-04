@@ -1959,6 +1959,10 @@ internal fun UnifiedCredentialCard(
             val screenMatrix = FloatArray(9)
             val orientation = FloatArray(3)
             val session = PreviewMotionSession()
+            val sensorStartupHandler = android.os.Handler(android.os.Looper.getMainLooper())
+            val sensorStartupTimeout = Runnable {
+                if (session.noteFirstSampleTimeout()) motionSensorState = session.sensorState
+            }
             var registeredSensor: android.hardware.Sensor? = null
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
@@ -1979,14 +1983,17 @@ internal fun UnifiedCredentialCard(
                     if (!clampPreviewPitchSine(screenMatrix)) return
                     android.hardware.SensorManager.getOrientation(screenMatrix, orientation)
                     // Osie podglądu odpowiadają aktualnemu obrotowi ekranu.
-                    val waiting = session.sensorState == PreviewSensorState.AWAITING_SAMPLE
+                    val previousSensorState = session.sensorState
                     val tilt = session.sample(
                         Math.toDegrees(orientation[1].toDouble()).toFloat(),
                         Math.toDegrees(orientation[2].toDouble()).toFloat(),
                         event.timestamp,
                         displayRotation
                     ) ?: return
-                    if (waiting) motionSensorState = session.sensorState
+                    if (session.sensorState != previousSensorState) {
+                        sensorStartupHandler.removeCallbacks(sensorStartupTimeout)
+                        motionSensorState = session.sensorState
+                    }
                     sensorTilt.update(tilt)
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
@@ -2004,7 +2011,11 @@ internal fun UnifiedCredentialCard(
                 registeredSensor != null
             }
             motionSensorState = session.sensorState
+            if (session.sensorState == PreviewSensorState.AWAITING_SAMPLE) {
+                sensorStartupHandler.postDelayed(sensorStartupTimeout, PREVIEW_FIRST_SAMPLE_TIMEOUT_MILLIS)
+            }
             onPauseOrDispose {
+                sensorStartupHandler.removeCallbacks(sensorStartupTimeout)
                 try {
                     session.stop { sensorManager.unregisterListener(listener) }
                 } finally {

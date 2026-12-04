@@ -100,4 +100,25 @@ class PreviewMotionControlsTest {
         composeRule.onNodeWithText("Oczekiwanie na dane czujnika ruchu").assertDoesNotExist()
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
+
+    @Test fun delayedSensorNoticeIsAnnouncedAndClearsWhenDataArrives() {
+        val delivery = mutableStateOf(PreviewSensorState.AWAITING_SAMPLE)
+        val requested = mutableStateOf(true)
+        composeRule.setContent {
+            MaterialTheme { PreviewMotionControls(requested.value, delivery.value, {}) }
+        }
+
+        composeRule.runOnIdle { delivery.value = PreviewSensorState.DELAYED }
+        val notice = "Czujnik ruchu nie przesłał jeszcze danych"
+        composeRule.onNodeWithText(notice).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        composeRule.onNodeWithText("Oczekiwanie na dane czujnika ruchu").assertDoesNotExist()
+        composeRule.runOnIdle { delivery.value = PreviewSensorState.RECEIVING }
+        composeRule.onNodeWithText(notice).assertDoesNotExist()
+        composeRule.runOnIdle {
+            requested.value = false
+            delivery.value = PreviewSensorState.DELAYED
+        }
+        composeRule.onNodeWithText(notice).assertDoesNotExist()
+    }
 }
