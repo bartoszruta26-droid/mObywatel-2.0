@@ -13,3 +13,6 @@ Canonical fixture names and expectations must remain synchronized in github-auto
 
 ## Local manifest (static metadata)
 `bridge-v1.local-manifest.json` declares only the fixed LOCAL_MODEL profile, transport NONE and two MODEL_ONLY operations. It is not a discovery result, authorization, remote capability or proof of execution. A device, endpoint, live transport, unknown operation or additional field is rejected. `bridge-v1.manifest-fixtures.json` preserves 12 shared cases; wire decoder and application validator are both required. Active response verification uses the separate live receipt helper; historical correlation remains available for audit.
+
+## Local consent and trust boundary
+The in-memory consent registry and serialized session model demonstrate selected scope, revocation, replay and clock rules only. See [trust boundary](TRUST_BOUNDARY.md) for design gates. No production authorization or durable security is claimed.
