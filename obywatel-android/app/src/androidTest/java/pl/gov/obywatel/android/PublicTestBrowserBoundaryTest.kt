@@ -7,7 +7,6 @@ import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -65,7 +64,7 @@ class PublicTestBrowserBoundaryTest {
                 val view = WebView(instrumentation.targetContext)
                 renderer = view
                 configurePublicTestOfflineSettings(view.settings)
-                view.webViewClient = object : WebViewClient() {
+                view.webViewClient = object : PublicTestOfflineClient() {
                     override fun onPageFinished(view: WebView, url: String?) {
                         finished.countDown()
                     }
