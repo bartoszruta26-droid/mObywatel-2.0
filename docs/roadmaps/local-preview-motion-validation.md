@@ -8,10 +8,19 @@ Zakres: podgląd wzoru na Androidzie, obsługa ustawień ograniczenia ruchu, cyk
 ## Stan odniesienia
 
 - PR: #288, gałąź `fix/credential-preview-motion-stability`.
-- Poprzedni potwierdzony zielony CI: `844ab8f4301be3199ea5b1aa29ae4afb25d4200f`.
+- Zweryfikowany wynik emulatora dla starszej kombinacji z PR #288: zob. macierz poniżej. Nie jest wynikiem bieżącej gałęzi roboczej.
 - Kod do pomiaru: aktualny, zapisany pełny SHA gałęzi po zielonym CI.
 - Identyfikator aplikacji testowej: `pl.gov.obywatel.android.prototype`.
 - Wyniki urządzenia fizycznego: **NIE WYKONANO**. Testy JVM i emulatora nie są pomiarami CPU/GPU na telefonie.
+
+### Odczyt wyników CI: zgłoszony HEAD a faktyczny checkout
+
+| Zakres | Powiązanie w GitHub Actions | Faktycznie zweryfikowane i granica dowodu |
+| --- | --- | --- |
+| Starszy PR #288 | Zgłoszony HEAD `c6805f8405928e8c610b846e78faf9f45a3e165f`; [log zadania 144548515500](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/47188839708/job/144548515500), próba 1 z 3 XII 2026 | Krok Checkout zwrócił testowy merge `abfb44048bf78f74cd139c9fd33091d8e8dd7556` z bazą `c534132959d792bdec35960c1122ce509122b79c`. Log Androida 14 pokazuje zakończenie 203 testów modułu aplikacji i powodzenie kroku emulatora. Osobny moduł z 4 testami nie został policzony do wyników aplikacji. Kontrole na sprzęcie i odsłuch TalkBack nie wynikają z tego zadania. |
+| Gałąź robocza po PR #288 | Testy JVM na pełnym SHA `1b9e0c3318d6383ec8f09ad19ddcb7dca25075c5`; dla tego SHA nie stwierdzono zadań GitHub Actions | 24 testy JVM filtra ruchu według raportu lokalnego. Brak przypisanego testu emulatora dla tej wersji, niezależnie od wyniku PR #288. |
+
+W przyszłych raportach zapisuj osobno pełny SHA zgłoszenia i pełny SHA z kroku Checkout. Do weryfikacji scenariusza potrzebny jest również wynik konkretnego kroku lub testu, nie tylko status zielonego przebiegu. Nie przypisuj bramki emulatora późniejszej zmianie na podstawie wspólnego przodka. Testy na fizycznym urządzeniu i odsłuch TalkBack mają osobne pola, również gdy emulator zaliczył testy UI.
 
 ## 1. Przygotowanie
 
