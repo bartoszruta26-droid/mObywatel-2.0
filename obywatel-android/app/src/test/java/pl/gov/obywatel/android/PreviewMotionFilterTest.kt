@@ -3,6 +3,7 @@
 package pl.gov.obywatel.android
 
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PreviewMotionFilterTest {
@@ -103,5 +104,25 @@ class PreviewMotionFilterTest {
 
     @Test fun invalidTimestamp() {
         val f=PreviewMotionFilter(); f.update(20f,20f,0); close(f.update(0f,0f,1).pitch,0f)
+    }
+
+    @Test fun equivalentAnglesAcrossWrapSettleLikeTheCenteredReference() {
+        val wrapped = PreviewMotionFilter()
+        val centered = PreviewMotionFilter()
+        var at = 1_000_000_000L
+        fun sample(wrappedPitch: Float, wrappedRoll: Float, pitch: Float, roll: Float) {
+            val a = wrapped.update(wrappedPitch, wrappedRoll, at)
+            val b = centered.update(pitch, roll, at)
+            close(a.pitch, b.pitch, 0.0001f)
+            close(a.roll, b.roll, 0.0001f)
+            at += 16_000_000L
+        }
+
+        sample(179f, -179f, 0f, 0f)
+        repeat(30) { sample(-179f, 178f, 2f, -3f) }
+        repeat(30) { sample(178f, -177f, -1f, 2f) }
+        repeat(100) { sample(179f, -179f, 0f, 0f) }
+        assertEquals(PreviewTilt(), wrapped.current)
+        assertEquals(PreviewTilt(), centered.current)
     }
 }
