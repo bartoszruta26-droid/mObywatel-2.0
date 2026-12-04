@@ -5,6 +5,9 @@ package pl.gov.obywatel.android
 import android.content.ComponentName
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -49,6 +52,35 @@ class PublicTestBrowserBoundaryTest {
             } finally {
                 view.destroy()
             }
+        }
+    }
+    @Test fun syntheticOfflinePageDoesNotExecuteEmbeddedScript() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val finished = CountDownLatch(1)
+        var renderer: WebView? = null
+        try {
+            instrumentation.runOnMainSync {
+                val view = WebView(instrumentation.targetContext)
+                renderer = view
+                configurePublicTestOfflineSettings(view.settings)
+                view.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        finished.countDown()
+                    }
+                }
+                // Synthetic HTML only; no external resources, user data or network requests.
+                view.loadDataWithBaseURL(null,
+                    "<!doctype html><html><head><title>Offline fixture</title>" +
+                        "<script>document.title='SCRIPT_EXECUTED';</script></head>" +
+                        "<body>Local example</body></html>", "text/html", "UTF-8", null)
+            }
+            assertTrue("Offline page did not finish loading", finished.await(20, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertEquals("Offline fixture", requireNotNull(renderer).title)
+                assertFalse(requireNotNull(renderer).settings.javaScriptEnabled)
+            }
+        } finally {
+            instrumentation.runOnMainSync { renderer?.destroy() }
         }
     }
 }
