@@ -596,6 +596,11 @@ private fun ApplicationEntryFlow(onAppearanceChange: (ApplicationAppearance) -> 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // All routes share this window and may render personal information.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(false)
+        }
         CommonsSvgRetryScheduler.ensureScheduled(this)
         lifecycleScope.launch(Dispatchers.IO) { reconcileCommonsDownloadState(applicationContext) }
         // Ten sam znak i tło są wyświetlane przez okno startowe oraz ekran powitalny.
