@@ -16,21 +16,21 @@ internal class BridgeGrant(
     private val revoked: Boolean
 ) {
     private val allowedCommands = commands.toSet()
-    private val validPrincipal = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,63}").matches(principalId)
+    private val id = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+    private val validIdentity = id.matches(principalId) && id.matches(sessionId)
 
     /** Time-bounded grant observation for aggregate local diagnostics, not a permission check. */
-    fun isActiveAt(nowMs: Long): Boolean = !revoked && validPrincipal &&
+    fun isActiveAt(nowMs: Long): Boolean = !revoked && validIdentity &&
         target == "mobywatel" && allowedCommands.isNotEmpty() &&
         setOf("health", "capabilities").containsAll(allowedCommands) &&
         nowMs in 0..9_007_199_254_740_991L && notBeforeMs >= 0 &&
-        notBeforeMs <= nowMs && nowMs < expiresAtMs
+        notBeforeMs <= nowMs && nowMs < expiresAtMs &&
+        expiresAtMs <= 9_007_199_254_740_991L && expiresAtMs - notBeforeMs in 1..900_000L
 
     fun permits(caller: BridgeCaller, request: BridgeRequest, nowMs: Long): Boolean {
-        if (revoked || !validPrincipal || !request.isValidAt(nowMs)) return false
+        if (!isActiveAt(nowMs) || !request.isValidAt(nowMs)) return false
         if (caller.principalId != principalId || caller.sessionId != sessionId || request.sessionId != sessionId) return false
-        if (target != "mobywatel" || request.target != target) return false
-        if (allowedCommands.isEmpty() || !setOf("health", "capabilities").containsAll(allowedCommands)) return false
-        if (notBeforeMs < 0 || notBeforeMs > nowMs || expiresAtMs <= nowMs) return false
+        if (request.target != target) return false
         if (request.issuedAtMs < notBeforeMs || request.expiresAtMs > expiresAtMs) return false
         return request.command in allowedCommands
     }

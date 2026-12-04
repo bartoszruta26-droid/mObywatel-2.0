@@ -38,4 +38,31 @@ class BridgeGrantTest {
         commands.add("health")
         assertFalse(immutable.permits(caller, request, now))
     }
+    @Test fun invalidSessionIsNotActive() {
+        assertFalse(grant(session = "bad id").isActiveAt(now))
+        assertFalse(grant(session = "").isActiveAt(now))
+        assertFalse(grant(session = "a".repeat(65)).isActiveAt(now))
+    }
+
+    @Test fun durationAndTimestampBoundApplyToDirectGrantAndStatus() {
+        for (until in listOf(1_899_001L, 9_007_199_254_740_992L, Long.MAX_VALUE)) {
+            val invalid = grant(until = until)
+            assertFalse(invalid.isActiveAt(now))
+            assertFalse(invalid.permits(caller, request, now))
+        }
+        val bounded = grant(until = 1_899_000L)
+        assertTrue(bounded.isActiveAt(now))
+        assertTrue(bounded.permits(caller, request, now))
+    }
+
+    @Test fun activeStatusAndPermissionAgreeOnTemporalAndScopeDenials() {
+        for (invalid in listOf(grant(until = now), grant(from = now + 1),
+            grant(revoked = true), grant(commands = emptySet()), grant(target = "other"),
+            grant(principal = ""))) {
+            assertFalse(invalid.isActiveAt(now))
+            assertFalse(invalid.permits(caller, request, now))
+        }
+        assertTrue(grant().isActiveAt(now))
+        assertTrue(grant().permits(caller, request, now))
+    }
 }
