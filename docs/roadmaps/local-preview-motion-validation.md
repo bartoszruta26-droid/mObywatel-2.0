@@ -120,6 +120,23 @@ Punkt odniesienia: [`a9ea4ebaaf138cd5fc09663106e0683a542d302c`](https://github.c
 
 Sprawdzono 119 testów reguł i sesji na JVM oraz 3 dodatkowe próby z zastępczą kolejką zdarzeń w warunkach lokalnych. Progi dotyczą wyłącznie sterowania podglądem. Nie zmierzono typowych opóźnień na urządzeniach, płynności rzeczywistej klatki ani jakości odczytu TalkBack. Na sprzęcie odnotuj najpierw rzeczywisty przypadek i widoczną reakcję, nie odtwarzaj dokładnych 500 ms ręcznie i nie myl sięgnięcia do ustawień z pomiarem czujnika. Wznowienie z tła i blokada ruchu powinny mieć własne, niezależne wyniki.
 
+
+### Dodatkowa próba: komunikat po powrocie danych czujnika
+
+Zmiana na gałęzi roboczej: [`c9f9458b5c1edff7b90184dc42760441168787bd`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/c9f9458b5c1edff7b90184dc42760441168787bd). Dotyczy wyłącznie warstwy tekstowej i dostępności neutralnego, lokalnego podglądu. Po wcześniej pokazanym opóźnieniu lub przerwie komunikat zmienia się na „Czujnik ruchu przesyła dane”. Przy zwykłym starcie krótki stan oczekiwania pozostaje bez automatycznego ogłaszania, a pierwsza świeża próbka po normalnym starcie nie wyświetla komunikatu o powrocie.
+
+| Próba na syntetycznym wejściu | Oczekiwanie w aplikacji | Weryfikacja |
+| --- | --- | --- |
+| Oczekiwanie → normalny dopływ | Brak komunikatu o odzyskaniu; brak wymuszonej zapowiedzi oczekiwania | Reguła JVM; na urządzeniu sprawdzić również TalkBack |
+| Opóźnienie pierwszej próbki → dopływ | Widoczne ostrzeżenie zostaje zastąpione komunikatem o dopływie, na tym samym węźle semantyki z trybem `Polite` | Zastępczy test warstwy sterowania i test instrumentacyjny zapisany, ale **nieuruchomiony** |
+| Przerwa → dopływ → wiele kolejnych odczytów | Jeden nowy komunikat, bez przełączania na każdej próbce. Powtórna przerwa ma nowy odczytywalny komunikat | JVM: 3000 powtórzeń dla każdej z dwóch dróg; test odsłuchu nadal potrzebny |
+| Wyłączenie ruchu albo systemowy zakaz po przerwie | Brak starego komunikatu; systemowe wyłączenie ma pierwszeństwo. Ponowne włączenie bez nowej przerwy nie uruchamia odziedziczonego ogłoszenia | Reguła JVM i zastępczy test warstwy sterowania |
+| Wyjście z podglądu lub odtworzenie od neutralnego stanu | Nowa lokalna sesja nie dziedziczy ostatniego ogłoszenia z poprzedniego widoku | Reguła JVM przy stanie nieaktywnym; faktyczne odtworzenie widoku do sprawdzenia na Androidzie |
+
+**Test docelowy:** na autoryzowanym urządzeniu lub emulatorze uruchom w pierwszej kolejności `PreviewMotionControlsTest`. Następnie włącz TalkBack i sprawdź brzmienie i kolejność w scenariuszu testowym bez prawdziwych dokumentów, zaczynając od cichego zwykłego startu. Po ostrzeżeniu sprawdź, czy po powrocie danych słychać pojedynczą aktualizację, czy może TalkBack jedynie odczytuje ją po przejściu fokusem. Odnotuj oba wyniki oddzielnie. Porównaj stan przy włączonym i wyłączonym ograniczeniu animacji, z większą czcionką i w obu orientacjach (bez zapisywania wyglądu dokumentu). Przed tą próbą ustawienia ruchu nie mogą być oceniane jako zaliczone; bez odtworzenia serii danych oznacz próbę jako nieprzeprowadzoną.
+
+Lokalne porównanie: dwa testy zastępcze odtworzyły brak komunikatu na poprzednim SHA, po zmianie zaliczono 125 testów JVM i oba testy zastępcze. Test zastępczy uruchamia kod komponentu na uproszczonym modelu Compose, nie emulator Androida. Nie potwierdza węzła semantycznego, zachowania czytnika, wydajności lub animacji podczas realnego renderowania. Sesji czujników, progów czasowych, danych podglądu ani eksportu nie zmieniono.
+
 ## 5. Bramka końcowa
 
 Nie scalać kodu na podstawie samego kompilatora, zielonego lint lub symulacji czystej reguły. Wymagać aktualnego pełnego SHA, pomyślnych kroków JVM i emulatora, przeglądu diff oraz rzeczywistych pomiarów dla twierdzeń o wydajności na sprzęcie. Brak sprzętu oznacza otwarte zadanie, nie pomiar zerowy ani zaliczenie.
