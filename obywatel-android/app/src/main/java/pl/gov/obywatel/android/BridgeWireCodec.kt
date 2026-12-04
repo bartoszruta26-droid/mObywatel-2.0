@@ -8,6 +8,15 @@ internal object BridgeWireCodec {
     private val requestFields = identity + setOf("issuedAtMs", "expiresAtMs", "arguments")
     private val receiptFields = identity + setOf("completedAtMs", "result")
 
+    /** Static protocol metadata only: it is not discovery of an installed or connected device. */
+    fun matchesLocalManifest(bytes: ByteArray): Boolean = invalidAsNull {
+        decode(bytes) == mapOf(
+            "protocolVersion" to "1.0", "target" to "mobywatel", "profile" to "LOCAL_MODEL",
+            "transport" to "NONE", "capabilities" to mapOf(
+                "health" to "MODEL_ONLY", "capabilities" to "MODEL_ONLY")
+        )
+    } ?: false
+
     fun decodeRequest(bytes: ByteArray, nowMs: Long): BridgeRequest? = invalidAsNull {
         val v = decode(bytes)
         require(v.keys == requestFields)
