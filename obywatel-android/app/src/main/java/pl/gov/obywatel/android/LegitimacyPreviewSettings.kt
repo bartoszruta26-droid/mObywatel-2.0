@@ -2004,11 +2004,17 @@ internal fun UnifiedCredentialCard(
                         event.timestamp,
                         displayRotation,
                         receivedAtNanos = android.os.SystemClock.elapsedRealtimeNanos()
-                    ) ?: return
+                    )
                     if (session.sensorState != previousSensorState) {
                         sensorHandler.removeCallbacks(sensorStartupTimeout)
+                        if (session.sensorState == PreviewSensorState.INTERRUPTED) {
+                            sensorHandler.removeCallbacks(streamCheck)
+                            streamCheckPending = false
+                            sensorTilt.reset()
+                        }
                         motionSensorState = session.sensorState
                     }
+                    if (tilt == null) return
                     sensorTilt.update(tilt)
                     // Maintain at most one pending check; each valid sample moves the deadline.
                     if (!streamCheckPending) {

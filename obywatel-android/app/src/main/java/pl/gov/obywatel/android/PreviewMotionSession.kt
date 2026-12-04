@@ -36,19 +36,23 @@ internal class PreviewMotionSession {
         return true
     }
 
+    /** Negative before delivery, after cleanup, or for a regressed receipt clock. */
+    private fun elapsedSinceReceipt(nowNanos: Long): Long =
+        if (sensorState == PreviewSensorState.RECEIVING &&
+            lastSampleReceiptNanos != 0L && nowNanos >= lastSampleReceiptNanos
+        ) nowNanos - lastSampleReceiptNanos else -1L
+
     /** Null before delivery or after cleanup; round up to avoid an early timer firing. */
     fun streamTimeoutDelayMillis(nowNanos: Long): Long? {
-        if (sensorState != PreviewSensorState.RECEIVING ||
-            lastSampleReceiptNanos == 0L || nowNanos < lastSampleReceiptNanos
-        ) return null
-        val remainingNanos = PREVIEW_STREAM_TIMEOUT_MILLIS * 1_000_000L -
-            (nowNanos - lastSampleReceiptNanos)
+        val elapsed = elapsedSinceReceipt(nowNanos)
+        if (elapsed < 0L) return null
+        val remainingNanos = PREVIEW_STREAM_TIMEOUT_MILLIS * 1_000_000L - elapsed
         return if (remainingNanos <= 0L) 0L else (remainingNanos + 999_999L) / 1_000_000L
     }
 
     /** Reset calibration, not registration. Ignore samples queued before the timeout. */
     fun noteStreamTimeout(nowNanos: Long): Boolean {
-        if (streamTimeoutDelayMillis(nowNanos) != 0L) return false
+        if (elapsedSinceReceipt(nowNanos) < PREVIEW_STREAM_TIMEOUT_MILLIS * 1_000_000L) return false
         sampleFloorNanos = maxOf(sampleFloorNanos, nowNanos)
         filter = PreviewMotionFilter()
         lastSampleReceiptNanos = 0L
@@ -77,6 +81,9 @@ internal class PreviewMotionSession {
         } else {
             time
         }
+        // A sensor message can be dispatched before an overdue main-thread timer.
+        // Observe the same deadline here so queued samples cannot revive stale motion.
+        if (receivedAtNanos > 0L) noteStreamTimeout(receivedAtNanos)
         if (sampleTime < sampleFloorNanos) return null
         val tilt = filter?.updateOrNull(pitch, roll, sampleTime, displayRotation) ?: return null
         lastSampleReceiptNanos = maxOf(lastSampleReceiptNanos, receivedAtNanos)

@@ -263,4 +263,30 @@ class PreviewMotionSessionTest {
         check(!session.noteStreamTimeout(8_000_000_000L))
         check(session.sensorState == PreviewSensorState.AWAITING_SAMPLE)
     }
+
+    @Test fun delayedTimerCannotLetBackloggedFrameExtendAnExpiredStream() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 1_000_000_000L, receivedAtNanos = 1_000_000_000L) == PreviewTilt())
+        check(checkNotNull(session.sample(15f, 0f, 1_100_000_000L, receivedAtNanos = 1_100_000_000L)).pitch > 0f)
+
+        // The main queue dispatches the sensor message before its timeout callback.
+        org.junit.Assert.assertNull(session.sample(32f, 12f, 1_140_000_000L, receivedAtNanos = 3_120_000_000L))
+        org.junit.Assert.assertEquals(PreviewSensorState.INTERRUPTED, session.sensorState)
+        org.junit.Assert.assertFalse(session.noteStreamTimeout(3_130_000_000L))
+        org.junit.Assert.assertNull(session.sample(40f, 40f, 3_119_999_999L, receivedAtNanos = 3_135_000_000L))
+        org.junit.Assert.assertEquals(PreviewTilt(),
+            session.sample(8f, -12f, 3_140_000_000L, receivedAtNanos = 3_145_000_000L))
+        org.junit.Assert.assertEquals(PreviewSensorState.RECEIVING, session.sensorState)
+    }
+
+    @Test fun sampleOneNanosecondBeforeStreamDeadlineIsNotInterrupted() {
+        val session = PreviewMotionSession()
+        check(session.start { true })
+        check(session.sample(0f, 0f, 1_000_000_000L, receivedAtNanos = 1_000_000_000L) == PreviewTilt())
+        org.junit.Assert.assertNotNull(
+            session.sample(1f, 1f, 2_990_000_000L, receivedAtNanos = 2_999_999_999L))
+        org.junit.Assert.assertEquals(PreviewSensorState.RECEIVING, session.sensorState)
+        org.junit.Assert.assertEquals(2_000L, session.streamTimeoutDelayMillis(2_999_999_999L))
+    }
 }
