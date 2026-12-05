@@ -97,4 +97,40 @@ class DocumentTileStackStateTest {
     fun separatingSectionStackDoesNotEraseOtherSections() {
         assertEquals("x,y", DocumentTileStackState.mergeSection("a,b|x,y", setOf("a", "b"), emptyMap()))
     }
+
+    @Test
+    fun dragCannotCrossRowBoundaryOrWrapOnIntegerOverflow() {
+        assertNull(DocumentTileStackState.targetIndex(2, 0, 1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(3, 0, -1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(0, Int.MIN_VALUE, 0, 2, 9))
+        assertEquals(7, DocumentTileStackState.targetIndex(3, 1, 1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(4, 1, 1, 3, 8))
+    }
+
+    @Test
+    fun sectionSavePreservesRemainingForeignStackMembers() {
+        assertEquals("c,d|x,y", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), emptyMap()
+        ))
+    }
+
+    @Test
+    fun sectionSaveCannotReassignForeignRootOrMember() {
+        assertEquals("x,y", DocumentTileStackState.mergeSection(
+            "x,y", setOf("a", "b"), mapOf("x" to listOf("x", "a"))
+        ))
+        assertEquals("x,y|a,b", DocumentTileStackState.mergeSection(
+            "x,y", setOf("a", "b"), mapOf("a" to listOf("a", "b", "x"))
+        ))
+    }
+
+    @Test
+    fun staleHiddenChildOrSelfDropLeavesStacksIntact() {
+        val original = mapOf("a" to listOf("a", "b", "c"), "x" to listOf("x", "y"))
+        assertEquals(original, DocumentTileStackState.merge(original, "b", "x"))
+        assertEquals(original, DocumentTileStackState.merge(original, "x", "b"))
+        assertEquals(original, DocumentTileStackState.merge(original, "a", "a"))
+        assertEquals(mapOf("x" to listOf("x", "y", "a", "b", "c")),
+            DocumentTileStackState.merge(original, "a", "x"))
+    }
 }
