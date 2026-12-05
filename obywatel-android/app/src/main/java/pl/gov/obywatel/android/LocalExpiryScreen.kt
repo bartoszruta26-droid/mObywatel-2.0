@@ -37,6 +37,11 @@ internal fun LocalExpiryScreen(onBack: () -> Unit) {
             runCatching { LocalExpiryCatalog.summarize(DemoIdentityStore.loadStrict(context), LocalDate.now()) }
         }
     }
+    LocalExpiryContent(result, onBack, onRefresh = { revision++ })
+}
+
+@Composable
+internal fun LocalExpiryContent(state: Result<LocalExpirySummary>?, onBack: () -> Unit, onRefresh: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -45,8 +50,7 @@ internal fun LocalExpiryScreen(onBack: () -> Unit) {
         Text("Terminy dokumentów", style = MaterialTheme.typography.headlineSmall)
         Text("Daty pochodzą z danych zapisanych lokalnie. Nie potwierdzają autentyczności ani ważności prawnej dokumentów.",
             style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { revision++ }) { Text("Odśwież terminy") }
-        val state = result
+        TextButton(onClick = onRefresh) { Text("Odśwież terminy") }
         when {
             state == null -> Text("Wczytywanie terminów…")
             state.isFailure -> Text("Nie można odczytać danych lokalnych.", color = MaterialTheme.colorScheme.error)
