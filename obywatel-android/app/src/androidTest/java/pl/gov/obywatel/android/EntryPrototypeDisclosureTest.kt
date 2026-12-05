@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -31,4 +32,18 @@ class EntryPrototypeDisclosureTest {
         composeRule.onNodeWithText("Nie jest aplikacją rządową ani usługą COI.").assertIsDisplayed()
         composeRule.onNodeWithText("Hasło", substring = false).assertDoesNotExist()
     }
+    @Test
+    fun recreatedActivityDoesNotRestoreUnlockedStage() {
+        val keyguard = composeRule.activity.getSystemService(KeyguardManager::class.java)
+        // The emulator has no PIN. Secure-device prompts are owned by Android
+        // and must be exercised separately without injecting credentials.
+        assumeFalse(keyguard == null || keyguard.isDeviceSecure)
+        composeRule.onNodeWithText("Kontynuuj").performClick()
+        composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
+        composeRule.onNodeWithText("Kontynuuj").performClick()
+        composeRule.onNodeWithText("Dostęp do aplikacji").assertDoesNotExist()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.onNodeWithText("Dzień dobry!").assertIsDisplayed()
+    }
+
 }
