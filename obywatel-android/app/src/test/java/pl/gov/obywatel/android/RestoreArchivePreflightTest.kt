@@ -93,4 +93,30 @@ class RestoreArchivePreflightTest {
             }
         }
     }
+    @Test
+    fun originalAttachmentPreflightRejectsBadIdsAndPayloads() {
+        val pdf = java.util.Base64.getEncoder().encodeToString("%PDF-1.7".toByteArray())
+        val dtd = java.util.Base64.getEncoder().encodeToString("<!DOCTYPE x><x/>".toByteArray())
+        val good = """{"documentId":"doc_1","id":"attachment-1","name":"test","mime":"application/pdf","dataBase64":"$pdf"}"""
+        RestoreArchivePreflight.validate(mapOf("originalAttachmentArchive" to
+            """{"version":1,"attachments":[$good]}"""))
+        val invalid = listOf(
+            """{"version":1,"attachments":[$good,$good]}""",
+            """{"version":1,"attachments":[${good.replace("doc_1", "../invalid")}]}""",
+            """{"version":1,"attachments":[${good.replace(pdf, "YQ==")}]}""",
+            """{"version":1,"attachments":[${good.replace("application/pdf", "application/xml").replace(pdf, dtd)}]}"""
+        )
+        invalid.forEach { raw ->
+            assertThrows(IllegalArgumentException::class.java) {
+                RestoreArchivePreflight.validate(mapOf("originalAttachmentArchive" to raw))
+            }
+        }
+    }
+
+    @Test
+    fun importedMimeNormalizationMatchesTheStore() {
+        RestoreArchivePreflight.validate(mapOf("importedAttachmentArchive" to
+            """{"version":1,"documents":[{"mimeType":" APPLICATION/PDF ","bytes":"YQ=="}]}"""))
+    }
+
 }
