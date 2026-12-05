@@ -3765,7 +3765,7 @@ internal fun CredentialTemplatePreview(
             settings = settings,
             photo = photo,
             assetRevision = assetRevision,
-            validity = values?.let { credentialValidityForDocument(documentKey, it) } ?: true
+            validity = values?.let { credentialValidityForDocument(documentKey, it) }
         )
         if (settings.showReverse && reverseFields.isNotEmpty()) {
             UnifiedCredentialCard(
@@ -3776,7 +3776,7 @@ internal fun CredentialTemplatePreview(
                 fields = reverseFields,
                 settings = settings.copy(showPhoto = false, showFlag = false, showCrest = false, showLogo = false, showHologram = false),
                 assetRevision = assetRevision,
-                validity = values?.let { credentialValidityForDocument(documentKey, it) } ?: true
+                validity = values?.let { credentialValidityForDocument(documentKey, it) }
             )
         }
     } else {
