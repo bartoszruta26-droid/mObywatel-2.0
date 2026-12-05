@@ -217,4 +217,31 @@ class BridgeLocalSessionModelTest {
         assertTrue(model.revoke(caller))
         assertEquals(BridgeResult.Failure(BridgeError.DENIED), call(model, time = now + 3)?.result)
     }
+
+    @Test fun deniedRequestDoesNotConsumeLocalOperationSlot() {
+        val model = BridgeLocalSessionModel(maxOperations = 1)
+        assertTrue(confirm(model))
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED),
+            call(model, json.replace("health", "capabilities"))?.result)
+        assertEquals(BridgeResult.Health, call(model)?.result)
+        model.close()
+    }
+
+    @Test fun identicalOperationKeysAreScopedToConfirmedSessions() {
+        val model = BridgeLocalSessionModel(maxOperations = 2)
+        val second = caller.copy(sessionId = "session-2")
+        assertTrue(confirm(model))
+        assertTrue(model.confirmLocally(second, setOf("health"), 999_000, 1_100_000))
+        val firstReceipt = requireNotNull(call(model))
+        val secondBody = json.replace("session-1", "session-2").toByteArray()
+        val secondReceipt = requireNotNull(model.handle(secondBody, second, now))
+        assertEquals(BridgeResult.Health, firstReceipt.result)
+        assertEquals(BridgeResult.Health, secondReceipt.result)
+        assertNotEquals(firstReceipt, secondReceipt)
+        assertTrue(model.revoke(caller))
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED),
+            call(model, time = now + 1)?.result)
+        assertEquals(secondReceipt, model.handle(secondBody, second, now + 1))
+        model.close()
+    }
 }
