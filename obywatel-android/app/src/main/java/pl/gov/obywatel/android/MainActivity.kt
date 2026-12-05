@@ -2075,19 +2075,26 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     }
                 },
                 title = { Text("Szyfrowana kopia danych") },
+                properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Archiwum może zawierać dane osobowe i zdrowotne. Zostanie zaszyfrowane przed wyborem miejsca zapisu. Użyj długiego, unikalnego hasła. Bez niego odzyskanie danych nie będzie możliwe.")
                         OutlinedTextField(
                             value = password, onValueChange = { password = it.take(1024) },
                             label = { Text("Hasło (co najmniej 12 znaków)") }, singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(), enabled = !exportBusy,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                            ), enabled = !exportBusy,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = confirmation, onValueChange = { confirmation = it.take(1024) },
                             label = { Text("Powtórz hasło") }, singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(), enabled = !exportBusy,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                            ), enabled = !exportBusy,
                             isError = confirmation.isNotEmpty() && password != confirmation,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -2146,13 +2153,17 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     }
                 },
                 title = { Text("Otwórz szyfrowane archiwum") },
+                properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Podaj hasło archiwum. Dane zostaną odczytane dopiero po sprawdzeniu integralności.")
                         OutlinedTextField(
                             value = password, onValueChange = { password = it.take(1024); passwordError = false },
                             label = { Text("Hasło archiwum") }, singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(), enabled = !importBusy,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                            ), enabled = !importBusy,
                             isError = passwordError, modifier = Modifier.fillMaxWidth()
                         )
                         if (passwordError) Text("Nieprawidłowe hasło, uszkodzony plik lub nieobsługiwana wersja.",
