@@ -1726,6 +1726,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         }
                     }
                     showCertificates -> CertificateStudioScreen(onBack = { showCertificates = false; showSettingsMenu = true }, onOpenDigitalCertificates = { settingsDocumentEditor = "signed_pdf" })
+                    activeService == "Powiadomienia" -> LocalExpiryRemindersScreen(onBack = { activeService = null })
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
@@ -1857,6 +1858,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onOpenSettings = { showSettingsMenu = true },
                         onOpenStudiaOnlineArchive = { showStudiaOnlineBulkDownload = true },
                         onOpenHelp = { activeService = "Pomoc i informacje" },
+                        onOpenNotifications = { activeService = "Powiadomienia" },
                         onOpenHistory = { activeService = "Historia działań" },
                         onOpenLegalInformation = { activeService = "Informacje prawne" }
                     )
@@ -2353,6 +2355,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
 private fun MoreMenuScreen(
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenLegalInformation: () -> Unit,
     onOpenStudiaOnlineArchive: () -> Unit
@@ -2365,7 +2368,7 @@ private fun MoreMenuScreen(
         Text("Więcej", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Informacje, bezpieczeństwo i ustawienia", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Historia działań", "Lista czynności w aplikacji", Icons.Filled.CalendarMonth, onOpenHistory)
-        ProfileActionCard("Powiadomienia", "Ustawienia powiadomień", Icons.Filled.NotificationsNone, onOpenHelp)
+        ProfileActionCard("Powiadomienia", "Terminy i przypomnienia lokalne", Icons.Filled.NotificationsNone, onOpenNotifications)
         ProfileActionCard(
             "Archiwum materiałów – pobierz moje pliki",
             "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
