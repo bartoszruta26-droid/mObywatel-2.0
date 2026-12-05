@@ -2291,6 +2291,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             RestoreArchivePreflight.validate(incoming)
                             val mergedProfile = current.toMutableMap().apply { putAll(profileValues) }
                             PersonalDataPropagation.apply(mergedProfile)
+                            require(profileValues.all { (key, value) -> mergedProfile[key] == value }) {
+                                "Archiwum zawiera niespójne pola profilu. Nie rozpoczęto zapisu."
+                            }
                             RestoreProgressJournal.begin(context)
                             DemoIdentityStore.save(context, mergedProfile)
                             RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.AUXILIARY_STORES)
@@ -2325,7 +2328,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             }
                             RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.VERIFICATION)
                             val persisted = DemoIdentityStore.loadStrict(context)
-                            require(profileValues.all { (key, value) -> persisted[key] == value }) {
+                            require(persisted == mergedProfile) {
                                 "Weryfikacja zapisu nie powiodła się. Dane profilu nie odpowiadają importowi."
                             }
                             val auxiliaryCount = incoming.keys.count {
