@@ -1668,7 +1668,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 importVCardLauncher.launch(arrayOf("application/octet-stream", "text/vcard", "text/x-vcard", "text/plain", "*/*"))
                             }
                         },
-                        importStatus = importStatus
+                        importStatus = listOfNotNull(RestoreProgressJournal.warning(context),
+                            importStatus.takeIf { it.isNotBlank() }).joinToString("\n\n")
                     )
                     selectedDocumentId == FOREIGN_PRESCRIPTION_ID -> ForeignPrescriptionEditorScreen(
                         onBack = { selectedDocumentId = null }
@@ -2219,8 +2220,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     val overwritten = incoming.keys.count { it in supportedProfileKeys && current.containsKey(it) }
                     val added = recognizedIncoming - overwritten
                     Text(
-                        "Plik zawiera ${incoming.size} pól. Nowe: ${added}; zastąpią istniejące: ${overwritten}. " +
-                            "Dane zostaną połączone z profilem. Po zapisie aplikacja sprawdzi zgodność zapisanych wartości."
+                        listOfNotNull(
+                            RestoreProgressJournal.warning(context),
+                            "Plik zawiera ${incoming.size} pól. Nowe: ${added}; zastąpią istniejące: ${overwritten}. " +
+                                "Dane zostaną połączone z profilem. Import kilku magazynów nie jest jedną transakcją; w razie błędu część danych może pozostać zmieniona."
+                        ).joinToString("\n\n")
                     )
                 },
                 confirmButton = {
@@ -2340,7 +2344,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             result.first.onSuccess { message ->
                                 result.second?.let { documentPlacements = it }
                                 importStatus = message
-                            }.onFailure { importStatus = "Błąd importu lub weryfikacji: ${it.message ?: "nieznany błąd"}" }
+                            }.onFailure {
+                                importStatus = if (RestoreProgressJournal.warning(context) != null)
+                                    "Import przerwany. Sprawdź ostrzeżenie o możliwym częściowym zapisie."
+                                else "Import nie został rozpoczęty. Sprawdź strukturę i zgodność archiwum."
+                            }
                             pendingImport = null
                             importBusy = false
                         }
