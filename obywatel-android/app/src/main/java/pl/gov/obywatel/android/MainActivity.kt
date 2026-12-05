@@ -2280,7 +2280,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             }
                             val mergedProfile = current.toMutableMap().apply { putAll(profileValues) }
                             PersonalDataPropagation.apply(mergedProfile)
+                            RestoreProgressJournal.begin(context)
                             DemoIdentityStore.save(context, mergedProfile)
+                            RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.AUXILIARY_STORES)
                             incoming["documentGroupConfiguration"]?.let { importDocumentGroupConfiguration(context, it) }
                             incoming["churchDocumentArchive"]?.let { ChurchDocumentStore.importArchive(context, it) }
                             incoming["familyEntityDocumentArchive"]?.let { FamilyEntityDocumentStore.importArchive(context, it) }
@@ -2295,6 +2297,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             incoming["identityDocumentsArchive"]?.let { pl.gov.obywatel.android.ui.identity.importIdentityDocumentsArchive(context, it) }
                             incoming["localRegistryArchive"]?.let { pl.gov.obywatel.android.ui.registry.importLocalRegistryArchive(context, it) }
                             incoming["activityHistoryArchive"]?.let { importActivityHistoryArchive(context, it) }
+                            RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.PRESENTATION)
                             LegitimacyPreviewSettingsStore.importAll(context, incoming)
                             if (importedPlacements.isNotEmpty()) {
                                 // Ustawienia z jawnie wskazanego archiwum mają pierwszeństwo
@@ -2309,6 +2312,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 }
                                 placementUpdate = verifiedPlacements
                             }
+                            RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.VERIFICATION)
                             val persisted = DemoIdentityStore.loadStrict(context)
                             require(profileValues.all { (key, value) -> persisted[key] == value }) {
                                 "Weryfikacja zapisu nie powiodła się. Dane profilu nie odpowiadają importowi."
@@ -2328,6 +2332,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 "Weryfikacja importu wykazała niezgodność części rozpoznanych pól lub ustawień."
                             }
                             val ignoredCount = incoming.size - recognizedCount
+                            RestoreProgressJournal.complete(context)
                             "Zaimportowano i zweryfikowano ${changed} rozpoznanych pól oraz ustawień. Pominięto ${ignoredCount.coerceAtLeast(0)} pól o nieaktualnych lub nieobsługiwanych nazwach. Łącznie zapisano ${persisted.size} pól profilu."
                                 }
                                 outcome to placementUpdate
