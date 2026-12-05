@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: CC0-1.0
+package pl.gov.obywatel.android
+
+/** Owns a single main-thread sensor registration and discards events after cleanup. */
+internal class PreviewMotionSession {
+    private var filter: PreviewMotionFilter? = null
+
+    fun start(register: () -> Boolean): Boolean {
+        if (filter != null) return true
+        if (!register()) return false
+        filter = PreviewMotionFilter()
+        return true
+    }
+
+    fun stop(unregister: () -> Unit) {
+        if (filter == null) return
+        filter = null
+        unregister()
+    }
+
+    fun sample(
+        pitch: Float, roll: Float, time: Long,
+        displayRotation: PreviewDisplayRotation = PreviewDisplayRotation.NATURAL
+    ): PreviewTilt? = filter?.update(pitch, roll, time, displayRotation)
+}
