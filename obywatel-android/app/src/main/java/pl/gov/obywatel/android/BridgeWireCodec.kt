@@ -28,6 +28,11 @@ internal object BridgeWireCodec {
         }
     }
 
+    /** Current local-model receipt; neither correlation nor freshness authenticates the peer. */
+    fun decodeLiveReceipt(bytes: ByteArray, request: BridgeRequest, nowMs: Long): BridgeReceipt? =
+        decodeReceipt(bytes, request, nowMs)?.takeIf { it.matchesLive(request, nowMs) }
+
+    /** Historical decoding for audit only. */
     fun decodeReceipt(bytes: ByteArray, request: BridgeRequest, nowMs: Long): BridgeReceipt? = invalidAsNull {
         val v = decode(bytes)
         require(v.keys == receiptFields)
