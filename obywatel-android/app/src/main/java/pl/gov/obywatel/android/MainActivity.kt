@@ -1571,7 +1571,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onExportAll = {
                             scope.launch {
                                 exportBusy = true
-                                importStatus = "Przygotowywanie archiwum vCard…"
+                                importStatus = "Przygotowywanie kopii zapasowej…"
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
                                         val groupConfiguration = loadDocumentGroupConfiguration(context)
@@ -1588,7 +1588,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         val allCatalogPlacements = documentDisplayOptions.distinctBy { it.first }.associate { (id, _, _) ->
                                             id to (placements[id] ?: if (id == "identity") "dashboard" else "hidden")
                                         }
-                                        val snapshot = DemoIdentityStore.load(context) +
+                                        val snapshot = DemoIdentityStore.loadStrict(context) +
                                             LegitimacyPreviewSettingsStore.exportAll(context) +
                                             allCatalogPlacements.mapKeys { "dp_${it.key}" } +
                                             mapOf(
@@ -1612,9 +1612,6 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                             )
                                         require(snapshot.isNotEmpty()) {
                                             "Brak danych do eksportu. Najpierw uzupełnij i zapisz dane w ustawieniach."
-                                        }
-                                        VCardCodec.encodeArchive(snapshot) { percent ->
-                                            scope.launch(Dispatchers.Main) { importStatus = "Przygotowywanie archiwum vCard: $percent%" }
                                         }
                                         snapshot
                                     }
@@ -2196,7 +2193,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         pendingImport?.let { incoming ->
             AlertDialog(
                 onDismissRequest = { pendingImport = null },
-                title = { Text("Import danych vCard") },
+                title = { Text("Potwierdź import danych") },
                 text = {
                     val current = remember { DemoIdentityStore.load(context) }
                     val supportedProfileKeys = current.keys + documentEditorImportableFieldKeys()
@@ -3068,8 +3065,8 @@ private fun SettingsMenuScreen(
         )
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Eksport obejmuje pola profilu i ewidencji, w tym załączone dane tekstowe. Plik może zawierać dane wrażliwe — przechowuj go bezpiecznie.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        ProfileActionCard("Eksportuj wszystkie dane", "Zapisz jedno archiwum .vcf", Icons.Filled.Description, onExportAll)
-        ProfileActionCard("Importuj dane z pliku vCard", "Wczytaj archiwum .vcf i zatwierdź zakres zmian", Icons.Filled.Description, onImportAll)
+        ProfileActionCard("Eksportuj wszystkie dane", "Zaszyfrowana kopia .owdb", Icons.Filled.Description, onExportAll)
+        ProfileActionCard("Importuj dane z pliku", "Wczytaj kopię .owdb lub starszy plik .vcf", Icons.Filled.Description, onImportAll)
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard(
             "Edytuj dane dokumentów",
