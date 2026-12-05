@@ -16,6 +16,18 @@ internal class BridgeLocalEndpoint(
     @Synchronized
     fun handle(bytes: ByteArray, caller: BridgeCaller, nowMs: Long): BridgeReceipt? {
         val request = BridgeWireCodec.decodeRequest(bytes, nowMs) ?: return null
+        return handleRequest(request, caller, nowMs)
+    }
+
+    /** Serialize only the current response of this local model; no transport is opened. */
+    @Synchronized
+    fun handleEncoded(bytes: ByteArray, caller: BridgeCaller, nowMs: Long): ByteArray? {
+        val request = BridgeWireCodec.decodeRequest(bytes, nowMs) ?: return null
+        val response = handleRequest(request, caller, nowMs) ?: return null
+        return BridgeWireEncoder.liveReceipt(response, request, nowMs)
+    }
+
+    private fun handleRequest(request: BridgeRequest, caller: BridgeCaller, nowMs: Long): BridgeReceipt? {
         if (caller.sessionId != request.sessionId) return null
         fun receipt(result: BridgeResult) = BridgeReceipt(request.protocolVersion, request.requestId,
             request.sessionId, request.operationKey, request.target, request.command, nowMs, result)

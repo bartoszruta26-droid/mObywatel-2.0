@@ -35,6 +35,11 @@ internal class BridgeLocalSessionModel(maxSessions: Int = 64, maxOperations: Int
     fun handle(bytes: ByteArray, caller: BridgeCaller, nowMs: Long): BridgeReceipt? =
         if (observe(nowMs)) endpoint?.handle(bytes, caller, nowMs) else null
 
+    /** Local wire round trip under the same serialized clock and consent boundary. */
+    @Synchronized
+    fun handleEncoded(bytes: ByteArray, caller: BridgeCaller, nowMs: Long): ByteArray? =
+        if (observe(nowMs)) endpoint?.handleEncoded(bytes, caller, nowMs) else null
+
     /** A status observation shares the same clock guard as every other local action. */
     @Synchronized
     fun status(nowMs: Long): BridgeLocalStatus =

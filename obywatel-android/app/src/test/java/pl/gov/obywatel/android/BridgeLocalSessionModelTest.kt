@@ -244,4 +244,36 @@ class BridgeLocalSessionModelTest {
         assertEquals(secondReceipt, model.handle(secondBody, second, now + 1))
         model.close()
     }
+
+    @Test fun encodedLocalResponseUsesSameConsentAndReplayBoundary() {
+        val model = BridgeLocalSessionModel()
+        val input = json.toByteArray()
+        val request = requireNotNull(BridgeWireCodec.decodeRequest(input, now))
+        val denied = requireNotNull(model.handleEncoded(input, caller, now))
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED),
+            BridgeWireCodec.decodeLiveReceipt(denied, request, now)?.result)
+        val fresh = BridgeLocalSessionModel()
+        assertTrue(confirm(fresh))
+        val first = requireNotNull(fresh.handleEncoded(input, caller, now))
+        assertEquals(BridgeResult.Health,
+            BridgeWireCodec.decodeLiveReceipt(first, request, now)?.result)
+        assertArrayEquals(first, fresh.handleEncoded(input, caller, now + 1))
+        assertTrue(fresh.revoke(caller))
+        val revoked = requireNotNull(fresh.handleEncoded(input, caller, now + 2))
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED),
+            BridgeWireCodec.decodeLiveReceipt(revoked, request, now + 2)?.result)
+        fresh.close()
+        model.close()
+    }
+
+    @Test fun encodedResponseRejectsWrongSessionMalformedInputAndExpiredRequest() {
+        val model = BridgeLocalSessionModel()
+        assertTrue(confirm(model))
+        assertNull(model.handleEncoded(json.toByteArray(), caller.copy(sessionId = "other"), now))
+        assertNull(model.handleEncoded("{}".toByteArray(), caller, now))
+        val request = requireNotNull(BridgeWireCodec.decodeRequest(json.toByteArray(), now))
+        assertNull(model.handleEncoded(json.toByteArray(), caller, request.expiresAtMs))
+        assertNull(model.handleEncoded(json.toByteArray(), caller, now))
+        assertEquals(BridgeLocalPhase.CLOSED, model.status(request.expiresAtMs).phase)
+    }
 }
