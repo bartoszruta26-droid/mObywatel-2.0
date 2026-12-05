@@ -12,6 +12,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -36,5 +38,22 @@ class PreviewReducedMotionControlsTest {
         composeRule.runOnIdle { allowed.value = true }
         composeRule.onNodeWithText("Animuj").assertIsEnabled()
         composeRule.onNodeWithText("Animacje wyłączone w ustawieniach systemu").assertDoesNotExist()
+    }
+
+    @Test fun restoredPreferenceRequiresExplicitActionAndDoesNotTriggerCallback() {
+        val allowed = mutableStateOf(false)
+        var calls = 0
+        composeRule.setContent {
+            MaterialTheme { PreviewMotionControls(false, false, { calls++ }, motionAllowed = allowed.value) }
+        }
+        composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
+        composeRule.runOnIdle { allowed.value = true }
+        composeRule.onNodeWithText("Animuj").assertIsEnabled()
+        composeRule.runOnIdle { assertEquals(0, calls) }
+        composeRule.onNodeWithText("Animuj").performClick()
+        composeRule.runOnIdle { assertEquals(1, calls) }
+        composeRule.runOnIdle { allowed.value = false }
+        composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
+        composeRule.runOnIdle { assertEquals(1, calls) }
     }
 }

@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+# SPDX-License-Identifier: CC0-1.0
+name: Local preview motion validation
+
+on:
+  pull_request:
+    branches:
+      - main
+      - fix/credential-preview-motion-stability
+    paths:
+      - "obywatel-android/app/src/**/Preview*.kt"
+      - "obywatel-android/app/src/main/AndroidManifest.xml"
+      - "obywatel-android/app/build.gradle.kts"
+      - ".github/workflows/preview-motion-local.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-motion-local-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Enable KVM access
+        run: |
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+
+      - name: Run local preview motion lifecycle and controls tests on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
+          script: |
+            gradle -p obywatel-android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.PreviewMotionEnvironmentInstrumentedTest,pl.gov.obywatel.android.PreviewReducedMotionControlsTest,pl.gov.obywatel.android.PreviewMotionControlsAdaptationTest,pl.gov.obywatel.android.PreviewMotionControlsTest
+
+      - name: Archive focused test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-motion-local
+          path: |
+            obywatel-android/app/build/reports/androidTests/connected/debug
+            obywatel-android/app/build/outputs/androidTest-results/connected/debug
+          if-no-files-found: warn
+          retention-days: 7
