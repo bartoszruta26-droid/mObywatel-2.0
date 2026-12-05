@@ -26,7 +26,10 @@ internal object RestoreProgressJournal {
     @Synchronized
     fun mark(context: Context, phase: Phase) {
         val preferences = prefs(context)
-        check(preferences.contains(KEY)) { "Brak znacznika rozpoczętego importu." }
+        val current = Phase.values().firstOrNull { it.name == preferences.getString(KEY, null) }
+        check(current != null && phase.ordinal == current.ordinal + 1) {
+            "Nieprawidłowa kolejność etapów importu."
+        }
         check(preferences.edit().putString(KEY, phase.name).commit()) {
             "Nie można zapisać znacznika etapu importu."
         }
@@ -34,7 +37,11 @@ internal object RestoreProgressJournal {
 
     @Synchronized
     fun complete(context: Context) {
-        check(prefs(context).edit().remove(KEY).commit()) {
+        val preferences = prefs(context)
+        check(preferences.getString(KEY, null) == Phase.VERIFICATION.name) {
+            "Import nie osiągnął etapu weryfikacji."
+        }
+        check(preferences.edit().remove(KEY).commit()) {
             "Nie można usunąć znacznika zakończonego importu."
         }
     }
