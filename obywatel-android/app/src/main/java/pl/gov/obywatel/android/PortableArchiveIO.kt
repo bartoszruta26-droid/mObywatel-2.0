@@ -68,7 +68,7 @@ internal object PortableArchiveIO {
                 "Kopia przekracza limit 64 MiB."
             }
             // Do not write a backup that cannot reproduce the source fields.
-            require(VCardCodec.decodeArchive(encoded) == fields) {
+            require(decodePayload(payload) == fields) {
                 "Weryfikacja treści kopii nie powiodła się."
             }
             EncryptedArchiveCodec.encrypt(payload, password)
@@ -80,14 +80,18 @@ internal object PortableArchiveIO {
     fun decodeProtected(envelope: ByteArray, password: CharArray): Map<String, String> {
         val payload = EncryptedArchiveCodec.decrypt(envelope, password)
         return try {
-            val raw = Charsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(payload)).toString()
-            VCardCodec.decodeArchive(raw)
+            decodePayload(payload)
         } finally {
             payload.fill(0)
         }
+    }
+
+    private fun decodePayload(payload: ByteArray): Map<String, String> {
+        val raw = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(payload)).toString()
+        return VCardCodec.decodeArchive(raw)
     }
 
     fun decodeLegacy(bytes: ByteArray, onProgress: (Int) -> Unit = {}): Map<String, String> {
