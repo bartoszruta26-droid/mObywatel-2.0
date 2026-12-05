@@ -159,7 +159,8 @@ internal fun EntryLoginScreen(
     availability: LocalCredentialAvailability,
     pending: Boolean,
     error: String?,
-    onDemo: () -> Unit,
+    onUnlock: () -> Unit,
+    onConfigureDeviceLock: () -> Unit,
     onBack: () -> Unit
 ) {
     val cream = Color(0xFFFFF1D1)
@@ -209,7 +210,7 @@ internal fun EntryLoginScreen(
             Spacer(Modifier.weight(1f))
             Button(
                 enabled = !pending && availability != LocalCredentialAvailability.UNAVAILABLE,
-                onClick = onDemo,
+                onClick = onUnlock,
                 modifier = Modifier.fillMaxWidth().height(64.dp),
                 shape = RoundedCornerShape(17.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
@@ -226,6 +227,11 @@ internal fun EntryLoginScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
+            }
+            if (availability == LocalCredentialAvailability.NOT_CONFIGURED) {
+                TextButton(onClick = onConfigureDeviceLock, enabled = !pending) {
+                    Text("Ustaw blokadę ekranu", color = cream)
+                }
             }
             TextButton(onClick = onBack, enabled = !pending) {
                 Text("Wróć", color = cream)
