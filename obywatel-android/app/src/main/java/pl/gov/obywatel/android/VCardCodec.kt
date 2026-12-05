@@ -142,11 +142,16 @@ internal object VCardCodec {
     fun decodeForImport(raw: String, onProgress: (Int) -> Unit = {}): Map<String, String> {
         onProgress(0)
         val normalized = normalizeLegacyExport(raw)
-        if (normalized.contains("X-OWD-ARCHIVE-VERSION:", ignoreCase = true)) {
-            runCatching { decodeArchive(normalized, onProgress) }.getOrNull()?.let {
-                onProgress(100)
-                return repairMojibake(it)
-            }
+        val declaresArchive = normalized.lineSequence().any { line ->
+            line.substringBefore(':').substringBefore(';').substringAfterLast('.')
+                .equals("X-OWD-ARCHIVE-VERSION", ignoreCase = true)
+        }
+        if (declaresArchive) {
+            // A damaged or unsupported application archive must not silently
+            // become a partial ordinary contact import.
+            val archive = decodeArchive(normalized, onProgress)
+            onProgress(100)
+            return repairMojibake(archive)
         }
         require(normalized.toByteArray(Charsets.UTF_8).size <= 256 * 1024 * 1024) {
             "Plik vCard przekracza limit 256 MB."
