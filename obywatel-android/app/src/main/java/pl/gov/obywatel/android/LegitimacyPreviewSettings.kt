@@ -2459,11 +2459,7 @@ internal fun UnifiedCredentialCard(
                     false -> Color(0xFFFF6B6B)
                     null -> Color(0xFFFFC857)
                 }
-                val statusLabel = when (validity) {
-                    true -> "Dokument ważny"
-                    false -> "Dokument nieważny"
-                    null -> "Ważność dokumentu nieustalona"
-                }
+                val statusLabel = DocumentProvenance.localValidityLabel(validity)
                 Row(
                     Modifier.align(Alignment.BottomStart)
                         .fillMaxWidth()
@@ -2713,11 +2709,7 @@ private fun CredentialRoundAction(
 
 @Composable
 internal fun CredentialValidityTile(valid: Boolean?) {
-    val label = when (valid) {
-        true -> "Dokument ważny"
-        false -> "Dokument nieważny"
-        null -> "Ważność dokumentu nieustalona"
-    }
+    val label = DocumentProvenance.localValidityLabel(valid)
     val tint = when (valid) {
         true -> Color(0xFF238548)
         false -> Color(0xFFB3261E)
