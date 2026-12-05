@@ -20,6 +20,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -93,20 +101,24 @@ private fun ApplicationBrandTitle(color: Color) {
 
 @Composable
 private fun EntryFooter(foreground: Color) {
+    val context = LocalContext.current
+    val version = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            "Nie jest aplikacją rządową ani usługą COI.",
+            "Dostęp lokalny",
             modifier = Modifier.weight(1f),
             color = foreground,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
         Text(
-            "Tryb lokalny",
+            version?.let { "wersja $it" } ?: "",
             color = foreground,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
@@ -117,6 +129,9 @@ private fun EntryFooter(foreground: Color) {
 @Composable
 internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
     val foreground = Color(0xFFFFF1D1)
+    val context = LocalContext.current
+    val hasLocalCredential = remember { runCatching { LocalAccessCredentialStore.mode(context) != null }.getOrDefault(false) }
+    val hasDeviceCredential = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
     Box(Modifier.fillMaxSize()) {
         EntryBackground()
         Column(
@@ -139,7 +154,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Przejdź do aplikacji",
+                if (hasLocalCredential || hasDeviceCredential) "Zaloguj się do aplikacji" else "Przejdź do aplikacji",
                 color = foreground,
                 style = MaterialTheme.typography.titleLarge
             )
@@ -153,7 +168,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text("Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(if (hasLocalCredential || hasDeviceCredential) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(foreground)
@@ -168,9 +183,15 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
     val keyguard = context.getSystemService(KeyguardManager::class.java)
     var pending by remember { mutableStateOf(false) }
     var accessError by remember { mutableStateOf(false) }
+    val localRecord = remember { runCatching { LocalAccessCredentialStore.mode(context) } }
+    val localMode = localRecord.getOrNull()
+    var secret by remember { mutableStateOf("") }
+    var localMessage by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         pending = false
-        if (result.resultCode == Activity.RESULT_OK) onDemo()
+        if (result.resultCode == Activity.RESULT_OK &&
+            runCatching { LocalAccessCredentialStore.mode(context) == null }.getOrDefault(false)) onDemo()
         else accessError = true
     }
     val secured = keyguard?.isDeviceSecure == true
@@ -189,35 +210,87 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(38.dp))
             Text(
-                "Dostęp do aplikacji",
+                when (localMode) {
+                    LocalAccessMode.PIN -> "Wpisz PIN"
+                    LocalAccessMode.PASSWORD -> "Wpisz hasło"
+                    null -> "Dostęp do aplikacji"
+                },
                 color = cream,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                "Dostęp lokalny",
+                if (localMode != null || secured) "Zaloguj się do aplikacji" else "Dostęp lokalny",
                 color = cream,
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(42.dp))
-            Text(
-                if (secured) "Potwierdź dostęp w systemowym oknie blokady Androida." else "Brak blokady urządzenia — dostęp nie jest uwierzytelniany.",
-                color = cream,
-                style = MaterialTheme.typography.bodyLarge
-            )
+            if (localRecord.isFailure) {
+                Text("Nie można odczytać blokady lokalnej.", color = cream)
+            } else if (localMode != null) {
+                OutlinedTextField(
+                    value = secret,
+                    onValueChange = { if (it.length <= 128) secret = it },
+                    enabled = !pending,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(if (localMode == LocalAccessMode.PIN) "PIN aplikacji" else "Hasło aplikacji") },
+                    keyboardOptions = KeyboardOptions(keyboardType = if (localMode == LocalAccessMode.PIN) KeyboardType.NumberPassword else KeyboardType.Password),
+                    visualTransformation = PasswordVisualTransformation(),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedLabelColor = cream, unfocusedLabelColor = cream,
+                        focusedBorderColor = cream, unfocusedBorderColor = cream, cursorColor = cream
+                    )
+                )
+                Text("Użyj wyłącznie PIN-u lub hasła skonfigurowanego w ustawieniach tej aplikacji.", color = cream)
+                if (localMessage.isNotBlank()) Text(localMessage, color = cream)
+            } else {
+                Text(
+                    if (secured) "Potwierdź dostęp w systemowym oknie blokady Androida." else "Brak blokady urządzenia — dostęp nie jest uwierzytelniany.",
+                    color = cream,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
             if (accessError) {
                 Text("Nie potwierdzono dostępu.", color = cream, style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.weight(1f))
             Button(
-                enabled = !pending,
+                enabled = !pending && localRecord.isSuccess && (localMode == null || secret.isNotEmpty()),
                 onClick = {
                     accessError = false
-                    if (keyguard == null) {
+                    if (localMode != null) {
+                        val candidate = secret.toCharArray()
+                        secret = ""
+                        pending = true
+                        localMessage = ""
+                        scope.launch {
+                            val result = try {
+                                withContext(Dispatchers.IO) {
+                                    LocalAccessCredentialStore.verify(context, candidate)
+                                }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
+                            } finally {
+                                candidate.fill('\u0000')
+                            }
+                            pending = false
+                            when (result) {
+                                LocalAccessResult.SUCCESS -> onDemo()
+                                LocalAccessResult.THROTTLED -> localMessage = "Zbyt wiele prób. Spróbuj później."
+                                LocalAccessResult.INVALID -> localMessage = "Niepoprawny PIN lub hasło."
+                                else -> localMessage = "Nie można potwierdzić dostępu."
+                            }
+                        }
+                    } else if (keyguard == null) {
                         accessError = true
                     } else if (!keyguard.isDeviceSecure) {
-                        onDemo()
+                        if (runCatching { LocalAccessCredentialStore.mode(context) == null }.getOrDefault(false)) onDemo()
+                        else accessError = true
                     } else {
                         @Suppress("DEPRECATION")
                         val intent = keyguard.createConfirmDeviceCredentialIntent(
@@ -247,7 +320,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text("Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(if (localMode != null || secured) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(cream)
