@@ -16,31 +16,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 private val ENTRY_BRAND_MARK_SIZE = 64.dp
@@ -89,7 +75,7 @@ private fun ApplicationBrandTitle(color: Color) {
             softWrap = false
         )
         Text(
-            "aplikacja",
+            "niezależny prototyp",
             color = color.copy(alpha = 0.92f),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
@@ -100,19 +86,19 @@ private fun ApplicationBrandTitle(color: Color) {
 @Composable
 private fun EntryFooter(foreground: Color) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(64.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            "Więcej o Krajowym Planie\nOdbudowy",
+            "Nie jest aplikacją rządową ani usługą COI.",
             modifier = Modifier.weight(1f),
             color = foreground,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
         Text(
-            "wersja\n4.93.1\n(6704)",
+            "Tryb lokalny",
             color = foreground,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
@@ -145,7 +131,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Zaloguj się do aplikacji",
+                "Lokalny prototyp — nie używaj danych logowania do usług publicznych.",
                 color = foreground,
                 style = MaterialTheme.typography.titleLarge
             )
@@ -159,7 +145,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text("Zaloguj się", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text("Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(foreground)
@@ -169,10 +155,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
 
 @Composable
 internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
     val cream = Color(0xFFFFF1D1)
-    val skyBlue = Color(0xFF9EDCFF)
     Box(Modifier.fillMaxSize()) {
         EntryBackground()
         Column(
@@ -188,65 +171,23 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(38.dp))
             Text(
-                "Wpisz hasło",
+                "Tryb demonstracyjny",
                 color = cream,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                "Zaloguj się do aplikacji",
+                "Lokalny prototyp — nie używaj danych logowania do usług publicznych.",
                 color = cream,
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(42.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0x665B555C))
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Hasło",
-                    color = cream,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None
-                        else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = null,
-                                tint = cream
-                            )
-                        }
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        cursorColor = cream,
-                        focusedBorderColor = cream,
-                        unfocusedBorderColor = cream,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent
-                    )
-                )
-                Text(
-                    "Nie pamiętasz hasła?",
-                    color = skyBlue,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                "Ten ekran nie uwierzytelnia użytkownika. Nie podawaj hasła, kodu PIN ani danych bankowych.",
+                color = cream,
+                style = MaterialTheme.typography.bodyLarge
+            )
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onDemo,
@@ -257,7 +198,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text("Zaloguj się", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text("Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(cream)
