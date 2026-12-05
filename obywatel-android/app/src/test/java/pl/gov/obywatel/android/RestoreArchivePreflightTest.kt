@@ -53,4 +53,44 @@ class RestoreArchivePreflightTest {
         }
         assertFalse(failure.message.orEmpty().contains("private-test-value"))
     }
+
+    @Test
+    fun rejectsInvalidPdfAndRegistryDigestBeforeAnyPersistentWrite() {
+        val pdf = java.util.Base64.getEncoder().encodeToString("%PDF-1.7".toByteArray())
+        val data = java.util.Base64.getEncoder().encodeToString("test".toByteArray())
+        val id = "1234567890abcdef"
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest("test".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        RestoreArchivePreflight.validate(mapOf(
+            "signedPdfArchive" to """{"version":1,"documents":[{"id":"$id","name":"test","pdf":"$pdf"}]}""",
+            "localRegistryArchive" to """{"version":1,"entries":[{"id":"$id","title":"test","bytes":"$data","sha256":"$hash"}]}"""
+        ))
+        assertThrows(IllegalArgumentException::class.java) {
+            RestoreArchivePreflight.validate(mapOf("signedPdfArchive" to
+                """{"version":1,"documents":[{"id":"$id","name":"test","pdf":"$data"}]}"""))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RestoreArchivePreflight.validate(mapOf("localRegistryArchive" to
+                """{"version":1,"entries":[{"id":"$id","title":"test","bytes":"$data","sha256":"wrong"}]}"""))
+        }
+    }
+
+    @Test
+    fun rejectsDuplicateIdsMalformedBinaryAndUnsupportedImportedMime() {
+        val id = "1234567890abcdef"
+        val pdf = java.util.Base64.getEncoder().encodeToString("%PDF-1.7".toByteArray())
+        val item = """{"id":"$id","name":"test","pdf":"$pdf"}"""
+        val invalid = listOf(
+            "signedPdfArchive" to """{"version":1,"documents":[$item,$item]}""",
+            "professionalQualificationArchive" to
+                """{"version":1,"files":[{"id":"$id","name":"test","mimeType":"application/pdf","bytes":"@@@"}]}""",
+            "importedAttachmentArchive" to
+                """{"version":1,"documents":[{"mimeType":"image/svg+xml","bytes":"YQ=="}]}"""
+        )
+        invalid.forEach { (key, raw) ->
+            assertThrows(IllegalArgumentException::class.java) {
+                RestoreArchivePreflight.validate(mapOf(key to raw))
+            }
+        }
+    }
 }
