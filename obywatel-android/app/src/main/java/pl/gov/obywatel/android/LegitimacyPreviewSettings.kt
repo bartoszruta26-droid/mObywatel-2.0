@@ -2459,11 +2459,7 @@ internal fun UnifiedCredentialCard(
                     false -> Color(0xFFFF6B6B)
                     null -> Color(0xFFFFC857)
                 }
-                val statusLabel = when (validity) {
-                    true -> "Dokument ważny"
-                    false -> "Dokument nieważny"
-                    null -> "Ważność dokumentu nieustalona"
-                }
+                val statusLabel = DocumentProvenance.localValidityLabel(validity)
                 Row(
                     Modifier.align(Alignment.BottomStart)
                         .fillMaxWidth()
@@ -2510,6 +2506,13 @@ internal fun UnifiedCredentialCard(
                 }
             }
         }
+        Text(
+            DocumentProvenance.LOCAL_PREVIEW_NOTICE,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
         Button(
             onClick = { animationEnabled = !animationEnabled },
             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -2713,11 +2716,7 @@ private fun CredentialRoundAction(
 
 @Composable
 internal fun CredentialValidityTile(valid: Boolean?) {
-    val label = when (valid) {
-        true -> "Dokument ważny"
-        false -> "Dokument nieważny"
-        null -> "Ważność dokumentu nieustalona"
-    }
+    val label = DocumentProvenance.localValidityLabel(valid)
     val tint = when (valid) {
         true -> Color(0xFF238548)
         false -> Color(0xFFB3261E)
@@ -3773,7 +3772,7 @@ internal fun CredentialTemplatePreview(
             settings = settings,
             photo = photo,
             assetRevision = assetRevision,
-            validity = values?.let { credentialValidityForDocument(documentKey, it) } ?: true
+            validity = values?.let { credentialValidityForDocument(documentKey, it) }
         )
         if (settings.showReverse && reverseFields.isNotEmpty()) {
             UnifiedCredentialCard(
@@ -3784,7 +3783,7 @@ internal fun CredentialTemplatePreview(
                 fields = reverseFields,
                 settings = settings.copy(showPhoto = false, showFlag = false, showCrest = false, showLogo = false, showHologram = false),
                 assetRevision = assetRevision,
-                validity = values?.let { credentialValidityForDocument(documentKey, it) } ?: true
+                validity = values?.let { credentialValidityForDocument(documentKey, it) }
             )
         }
     } else {

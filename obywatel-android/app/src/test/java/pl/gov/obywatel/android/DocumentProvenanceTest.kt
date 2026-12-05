@@ -26,4 +26,11 @@ class DocumentProvenanceTest {
     fun missingOriginRequiresVerification() {
         assertTrue(DocumentProvenance.notice(DocumentOrigin.UNKNOWN).contains("niezależnej weryfikacji"))
     }
+
+    @Test
+    fun localStatusLabelsDoNotClaimOfficialVerification() {
+        assertEquals("Status lokalny: aktywny", DocumentProvenance.localValidityLabel(true))
+        assertEquals("Status lokalny: nieważny", DocumentProvenance.localValidityLabel(false))
+        assertEquals("Status lokalny: nieustalony", DocumentProvenance.localValidityLabel(null))
+    }
 }
