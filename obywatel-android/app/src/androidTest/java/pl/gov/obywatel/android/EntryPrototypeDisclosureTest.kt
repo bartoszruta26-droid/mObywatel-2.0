@@ -14,12 +14,12 @@ class EntryPrototypeDisclosureTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun welcomeAndDemoExplainIndependentStatusAndDoNotRequestPasswords() {
+    fun welcomeAndLocalLoginIdentifyAppWithoutCollectingCredentials() {
         composeRule.onNodeWithText("niezależny prototyp").assertIsDisplayed()
         composeRule.onNodeWithText("Nie jest aplikacją rządową ani usługą COI.").assertIsDisplayed()
         composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Tryb demonstracyjny").assertIsDisplayed()
-        composeRule.onNodeWithText("Ten ekran nie uwierzytelnia użytkownika. Nie podawaj hasła, kodu PIN ani danych bankowych.").assertIsDisplayed()
+        composeRule.onNodeWithText("Logowanie lokalne").assertIsDisplayed()
+        composeRule.onNodeWithText("Wróć").assertIsDisplayed()
         composeRule.onNodeWithText("Hasło", substring = false).assertDoesNotExist()
     }
 }
