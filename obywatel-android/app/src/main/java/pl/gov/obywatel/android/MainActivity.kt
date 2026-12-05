@@ -2081,6 +2081,74 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                 }
             )
         }
+        pendingEncryptedImport?.let { envelope ->
+            var password by remember(envelope) { mutableStateOf("") }
+            var passwordError by remember(envelope) { mutableStateOf(false) }
+            AlertDialog(
+                onDismissRequest = {
+                    if (!importBusy) {
+                        password = ""
+                        envelope.fill(0)
+                        pendingEncryptedImport = null
+                    }
+                },
+                title = { Text("Odszyfruj archiwum") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Podaj hasło ustawione podczas tworzenia kopii. Odszyfrowanie nie zmienia jeszcze danych w aplikacji.")
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { if (it.length <= BackupArchiveIO.MAX_PASSWORD_LENGTH) password = it; passwordError = false },
+                            label = { Text("Hasło archiwum") },
+                            singleLine = true,
+                            enabled = !importBusy,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                            ),
+                            isError = passwordError,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (passwordError) Text("Nie udało się odszyfrować archiwum. Sprawdź hasło i format pliku.",
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !importBusy && password.isNotEmpty(), onClick = {
+                        val secret = password.toCharArray()
+                        password = ""
+                        importBusy = true
+                        scope.launch {
+                            val result = try {
+                                withContext(Dispatchers.IO) {
+                                    runCatching { BackupArchiveIO.decodeEncrypted(envelope, secret) }
+                                }
+                            } finally {
+                                secret.fill('\u0000')
+                                importBusy = false
+                            }
+                            result.onSuccess {
+                                envelope.fill(0)
+                                pendingEncryptedImport = null
+                                pendingImport = it
+                                importStatus = "Archiwum odszyfrowane i uwierzytelnione. Sprawdź zakres danych przed zapisem."
+                            }.onFailure {
+                                passwordError = true
+                                importStatus = "Nie udało się odszyfrować archiwum."
+                            }
+                        }
+                    }) { Text(if (importBusy) "Odszyfrowywanie…" else "Odszyfruj") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !importBusy, onClick = {
+                        password = ""
+                        envelope.fill(0)
+                        pendingEncryptedImport = null
+                        importStatus = "Import anulowany — dane lokalne pozostają bez zmian."
+                    }) { Text("Anuluj") }
+                }
+            )
+        }
         pendingImport?.let { incoming ->
             AlertDialog(
                 onDismissRequest = { pendingImport = null },
