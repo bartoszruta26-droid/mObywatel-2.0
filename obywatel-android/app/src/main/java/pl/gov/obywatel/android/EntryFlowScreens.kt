@@ -3,6 +3,10 @@
 
 package pl.gov.obywatel.android
 
+import android.app.Activity
+import android.app.KeyguardManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +24,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,7 +83,7 @@ private fun ApplicationBrandTitle(color: Color) {
             softWrap = false
         )
         Text(
-            "niezależny prototyp",
+            "aplikacja niezależna",
             color = color.copy(alpha = 0.92f),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
@@ -131,7 +139,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Lokalny prototyp — nie używaj danych logowania do usług publicznych.",
+                "Przejdź do aplikacji",
                 color = foreground,
                 style = MaterialTheme.typography.titleLarge
             )
@@ -156,6 +164,16 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
 @Composable
 internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
     val cream = Color(0xFFFFF1D1)
+    val context = LocalContext.current
+    val keyguard = context.getSystemService(KeyguardManager::class.java)
+    var pending by remember { mutableStateOf(false) }
+    var accessError by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        pending = false
+        if (result.resultCode == Activity.RESULT_OK) onDemo()
+        else accessError = true
+    }
+    val secured = keyguard?.isDeviceSecure == true
     Box(Modifier.fillMaxSize()) {
         EntryBackground()
         Column(
@@ -171,26 +189,57 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(38.dp))
             Text(
-                "Tryb demonstracyjny",
+                "Dostęp do aplikacji",
                 color = cream,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                "Lokalny prototyp — nie używaj danych logowania do usług publicznych.",
+                "Dostęp lokalny",
                 color = cream,
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(42.dp))
             Text(
-                "Ten ekran nie uwierzytelnia użytkownika. Nie podawaj hasła, kodu PIN ani danych bankowych.",
+                if (secured) "Potwierdź dostęp w systemowym oknie blokady Androida." else "Brak blokady urządzenia — dostęp nie jest uwierzytelniany.",
                 color = cream,
                 style = MaterialTheme.typography.bodyLarge
             )
+            if (accessError) {
+                Text("Nie potwierdzono dostępu.", color = cream, style = MaterialTheme.typography.bodyMedium)
+            }
             Spacer(Modifier.weight(1f))
             Button(
-                onClick = onDemo,
+                enabled = !pending,
+                onClick = {
+                    accessError = false
+                    if (keyguard == null) {
+                        accessError = true
+                    } else if (!keyguard.isDeviceSecure) {
+                        onDemo()
+                    } else {
+                        @Suppress("DEPRECATION")
+                        val intent = keyguard.createConfirmDeviceCredentialIntent(
+                            "mObywatelska 2.0 — aplikacja niezależna",
+                            "Potwierdzenie lokalnego dostępu na tym urządzeniu"
+                        )
+                        if (intent == null) {
+                            accessError = true
+                        } else {
+                            pending = true
+                            try {
+                                launcher.launch(intent)
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                pending = false
+                                accessError = true
+                            } catch (_: SecurityException) {
+                                pending = false
+                                accessError = true
+                            }
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth().height(64.dp),
                 shape = RoundedCornerShape(17.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
