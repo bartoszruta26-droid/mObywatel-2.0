@@ -581,6 +581,19 @@ private fun ApplicationEntryFlow(onAppearanceChange: (ApplicationAppearance) -> 
     var stage by remember { mutableIntStateOf(0) }
     var pending by remember { mutableStateOf(false) }
     var credentialError by remember { mutableStateOf<String?>(null) }
+    var availability by remember { mutableStateOf(LocalEntryCredential.availability(context)) }
+    val securitySettings = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        availability = LocalEntryCredential.availability(context)
+    }
+    LaunchedEffect(stage) {
+        if (stage == 1) availability = LocalEntryCredential.availability(context)
+    }
+    BackHandler(enabled = stage == 1 && !pending) {
+        credentialError = null
+        stage = 0
+    }
     val confirmation = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -601,13 +614,14 @@ private fun ApplicationEntryFlow(onAppearanceChange: (ApplicationAppearance) -> 
             onSkip = { credentialError = null; stage = 1 }
         )
         1 -> EntryLoginScreen(
-            availability = LocalEntryCredential.availability(context),
+            availability = availability,
             pending = pending,
             error = credentialError,
-            onDemo = {
+            onUnlock = {
                 if (!pending) {
                     credentialError = null
-                    when (LocalEntryCredential.availability(context)) {
+                    availability = LocalEntryCredential.availability(context)
+                    when (availability) {
                         LocalCredentialAvailability.NOT_CONFIGURED -> stage = 2
                         LocalCredentialAvailability.UNAVAILABLE ->
                             credentialError = "Nie można sprawdzić zabezpieczenia urządzenia."
@@ -625,6 +639,15 @@ private fun ApplicationEntryFlow(onAppearanceChange: (ApplicationAppearance) -> 
                                 }
                             }
                         }
+                    }
+                }
+            },
+            onConfigureDeviceLock = {
+                if (!pending) {
+                    try {
+                        securitySettings.launch(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                    } catch (_: Exception) {
+                        credentialError = "Nie można otworzyć ustawień zabezpieczeń Androida."
                     }
                 }
             },
