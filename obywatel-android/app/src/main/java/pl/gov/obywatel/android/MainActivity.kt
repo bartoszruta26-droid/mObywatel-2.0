@@ -5630,7 +5630,7 @@ internal object DemoIdentityStore {
         val iv = encrypted.copyOfRange(0, 12)
         val ciphertext = encrypted.copyOfRange(12, encrypted.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        cipher.init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(128, iv))
         val json = JSONObject(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
         val result = mutableMapOf<String, String>()
         val keys = json.keys()
@@ -5647,10 +5647,12 @@ internal object DemoIdentityStore {
     fun save(context: Context, values: Map<String, String>) {
         val json = JSONObject()
         values.forEach { (key, value) -> json.put(key, value) }
+        val file = File(context.noBackupFilesDir, FILE_NAME)
+        val hasProfile = file.exists() || File(file.path + ".bak").exists()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.init(Cipher.ENCRYPT_MODE, if (hasProfile) getExistingKey() else getOrCreateKey())
         val encrypted = cipher.iv + cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
-        val target = android.util.AtomicFile(File(context.noBackupFilesDir, FILE_NAME))
+        val target = android.util.AtomicFile(file)
         val stream = target.startWrite()
         try {
             stream.write(encrypted)
@@ -5662,6 +5664,12 @@ internal object DemoIdentityStore {
         check(target.readFully().contentEquals(encrypted)) {
             "Nie udało się potwierdzić atomowego zapisu profilu."
         }
+    }
+
+    private fun getExistingKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: error("Brak klucza szyfrowania istniejącego profilu. Nie nadpisano danych.")
     }
 
     private fun getOrCreateKey(): SecretKey {
