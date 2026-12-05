@@ -79,20 +79,20 @@ internal fun LocalAccessSettings() {
             secret = ""; confirm = ""; current = ""
             busy = true
             scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    try {
+                val result = try {
+                    withContext(Dispatchers.IO) {
                         if (!LocalAccessCredentialStore.validSecret(selected, next)) {
                             null
                         } else {
                             LocalAccessCredentialStore.configure(context, selected, next, old)
                         }
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        null
-                    } finally {
-                        next.fill('\u0000'); old.fill('\u0000')
                     }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    next.fill('\u0000'); old.fill('\u0000')
                 }
                 existing = runCatching { LocalAccessCredentialStore.mode(context) }
                 status = when (result) {
