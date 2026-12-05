@@ -602,6 +602,8 @@ class MainActivity : ComponentActivity() {
             setRecentsScreenshotEnabled(false)
         }
         CommonsSvgRetryScheduler.ensureScheduled(this)
+        // Recover the persisted opt-in schedule after process/device restart.
+        runCatching { LocalExpiryReminderScheduler.ensureScheduled(this) }
         lifecycleScope.launch(Dispatchers.IO) { reconcileCommonsDownloadState(applicationContext) }
         // Ten sam znak i tło są wyświetlane przez okno startowe oraz ekran powitalny.
         window.setBackgroundDrawableResource(R.drawable.splash_screen)
