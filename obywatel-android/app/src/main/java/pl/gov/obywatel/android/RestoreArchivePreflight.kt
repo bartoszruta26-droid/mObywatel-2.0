@@ -46,6 +46,7 @@ internal object RestoreArchivePreflight {
                     val seen = mutableSetOf<String>()
                     var totalBytes = 0L
                     if (section == "importedAttachmentArchive") require(items.length() <= 100)
+                    if (section == "originalAttachmentArchive") require(items.length() <= 200)
                     for (i in 0 until items.length()) {
                         val item = items.getJSONObject(i)
                         if (section == "signedPdfArchive") validateSignedPdf(item, seen)
@@ -62,11 +63,28 @@ internal object RestoreArchivePreflight {
                             }
                         }
                         if (section == "importedAttachmentArchive") {
-                            require(pl.gov.obywatel.android.data.isSupportedDocumentMimeType(item.getString("mimeType")))
+                            require(pl.gov.obywatel.android.data.isSupportedDocumentMimeType(item.getString("mimeType").trim().lowercase()))
                             val bytes = decodeBounded(item.getString("bytes"), 25 * 1024 * 1024)
                             try {
                                 totalBytes += bytes.size
                                 require(totalBytes <= 50L * 1024 * 1024)
+                            } finally {
+                                bytes.fill(0)
+                            }
+                        }
+                        if (section == "originalAttachmentArchive") {
+                            require(item.getString("documentId").matches(Regex("[A-Za-z0-9_.:-]{1,128}")))
+                            val archivedId = item.optString("id")
+                            if (archivedId.isNotBlank()) {
+                                require(archivedId.matches(Regex("[A-Za-z0-9-]{1,64}")) && seen.add(archivedId))
+                            }
+                            item.getString("name")
+                            val mime = item.getString("mime").substringBefore(';').trim().lowercase()
+                            val bytes = decodeOriginalAttachmentBase64(item.getString("dataBase64"), 25 * 1024 * 1024)
+                            try {
+                                totalBytes += bytes.size
+                                require(totalBytes <= 50L * 1024 * 1024)
+                                validateOriginalAttachmentPayload(mime, bytes)
                             } finally {
                                 bytes.fill(0)
                             }
