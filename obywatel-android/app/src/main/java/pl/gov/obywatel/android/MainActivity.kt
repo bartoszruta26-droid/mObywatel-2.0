@@ -576,17 +576,59 @@ private fun LoyaltyCardsEditor(
 
 @Composable
 private fun ApplicationEntryFlow(onAppearanceChange: (ApplicationAppearance) -> Unit) {
-    var stage by rememberSaveable { mutableIntStateOf(0) }
-    // The welcome screen is the first in-app screen; do not show a separate
-    // timed emblem-only intro before it.
+    val context = LocalContext.current
+    // A successful authentication is process-local, never restored from a saved Bundle.
+    var stage by remember { mutableIntStateOf(0) }
+    var pending by remember { mutableStateOf(false) }
+    var credentialError by remember { mutableStateOf<String?>(null) }
+    val confirmation = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val accepted = acceptLocalCredentialResult(
+            pending, stage == 1, result.resultCode == android.app.Activity.RESULT_OK
+        )
+        pending = false
+        if (accepted) {
+            credentialError = null
+            stage = 2
+        } else if (stage == 1) {
+            credentialError = "Nie potwierdzono odblokowania urządzenia."
+        }
+    }
     when (stage) {
         0 -> EntryWelcomeScreen(
-            onStart = { stage = 1 },
-            onSkip = { stage = 1 }
+            onStart = { credentialError = null; stage = 1 },
+            onSkip = { credentialError = null; stage = 1 }
         )
         1 -> EntryLoginScreen(
-            onDemo = { stage = 2 },
-            onBack = { stage = 0 }
+            availability = LocalEntryCredential.availability(context),
+            pending = pending,
+            error = credentialError,
+            onDemo = {
+                if (!pending) {
+                    credentialError = null
+                    when (LocalEntryCredential.availability(context)) {
+                        LocalCredentialAvailability.NOT_CONFIGURED -> stage = 2
+                        LocalCredentialAvailability.UNAVAILABLE ->
+                            credentialError = "Nie można sprawdzić zabezpieczenia urządzenia."
+                        LocalCredentialAvailability.REQUIRED -> {
+                            val intent = LocalEntryCredential.confirmationIntent(context)
+                            if (intent == null) {
+                                credentialError = "Nie można uruchomić potwierdzenia systemowego."
+                            } else {
+                                pending = true
+                                try {
+                                    confirmation.launch(intent)
+                                } catch (_: Exception) {
+                                    pending = false
+                                    credentialError = "Nie można uruchomić potwierdzenia systemowego."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            onBack = { if (!pending) { credentialError = null; stage = 0 } }
         )
         else -> HomeScreen(onAppearanceChange = onAppearanceChange)
     }
