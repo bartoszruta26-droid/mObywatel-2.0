@@ -2278,6 +2278,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             require(importedPlacements.values.all { it in setOf("dashboard", "other", "hidden") }) {
                                 "Archiwum zawiera nieprawidłowe ustawienie widoczności dokumentu."
                             }
+                            // Validate every known auxiliary section before the first persistent write.
+                            // Individual stores still perform content and device-specific validation.
+                            RestoreArchivePreflight.validate(incoming)
                             val mergedProfile = current.toMutableMap().apply { putAll(profileValues) }
                             PersonalDataPropagation.apply(mergedProfile)
                             DemoIdentityStore.save(context, mergedProfile)

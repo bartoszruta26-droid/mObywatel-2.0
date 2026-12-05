@@ -139,18 +139,7 @@ internal object ChurchDocumentStore {
     }
 
     fun importArchive(context: Context, raw: String) {
-        val root = org.json.JSONObject(raw)
-        val restored = linkedMapOf<String, Map<String, String>>()
-        root.keys().forEach { documentId ->
-            require(documentId.matches(Regex("[A-Za-z0-9_-]{1,96}"))) { "Nieprawidłowy identyfikator dokumentu." }
-            val item = root.getJSONObject(documentId)
-            val fields = linkedMapOf<String, String>()
-            item.keys().forEach { key ->
-                require(key.isNotBlank() && key.length <= 256) { "Nieprawidłowa nazwa pola dokumentu." }
-                fields[key] = item.getString(key)
-            }
-            restored[documentId] = fields
-        }
+        val restored = RestoreArchivePreflight.parseDocumentFields(raw)
         save(context, restored)
     }
 
