@@ -27,6 +27,10 @@ internal object EncryptedArchiveCodec {
     internal const val MAX_ENVELOPE_BYTES = MAX_PAYLOAD_BYTES + HEADER_BYTES + TAG_BYTES
     private val random = SecureRandom()
 
+    /** Recognize the format family even when the version byte is unsupported. */
+    fun hasEnvelopePrefix(bytes: ByteArray): Boolean =
+        bytes.size >= 4 && (0 until 4).all { bytes[it] == MAGIC[it] }
+
     fun encrypt(payload: ByteArray, password: CharArray): ByteArray {
         require(payload.isNotEmpty() && payload.size <= MAX_PAYLOAD_BYTES) { "Nieprawidłowy rozmiar archiwum." }
         checkPassword(password)
