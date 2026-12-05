@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
-SPDX-License-Identifier: CC0-1.0
+SPDX-License-Identifier: EUPL-1.2
 -->
 
 # Local entry credential — checkpoint (2026-12-05)
