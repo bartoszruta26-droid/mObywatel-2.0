@@ -247,4 +247,28 @@ class BridgeLocalReplayLedgerInstrumentedTest {
             assertEquals(BridgeReplayReservation.RESERVED, ledger.reserve(other))
         }
     }
+
+    @Test fun explicitLocalModelReservationRejectsPreviouslySeenDigestAfterReopen() = withFile { file ->
+        val caller = BridgeCaller("test-client", "test-session")
+        val request = """{"protocolVersion":"1.0","requestId":"request-1","sessionId":"test-session","operationKey":"test-op","target":"mobywatel","command":"health","issuedAtMs":1000000,"expiresAtMs":1060000,"arguments":{}}""".toByteArray()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            BridgeLocalReplayLedger.initializeEmpty(db)
+            val model = BridgeLocalSessionModel(reserveLocal = BridgeLocalReplayLedger(db)::reserve)
+            try {
+                assertTrue(model.confirmLocally(caller, setOf("health"), 999_000, 1_100_000))
+                val first = requireNotNull(model.handle(request, caller, 1_000_050))
+                assertEquals(BridgeResult.Health, first.result)
+                assertEquals(first, model.handle(request, caller, 1_000_051))
+            } finally { model.close() }
+        }
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            val model = BridgeLocalSessionModel(reserveLocal = BridgeLocalReplayLedger(db)::reserve)
+            try {
+                // Simulate accidental reuse of the synthetic session in a new local fixture.
+                assertTrue(model.confirmLocally(caller, setOf("health"), 999_000, 1_100_000))
+                assertEquals(BridgeResult.Failure(BridgeError.DENIED),
+                    model.handle(request, caller, 1_000_052)?.result)
+            } finally { model.close() }
+        }
+    }
 }

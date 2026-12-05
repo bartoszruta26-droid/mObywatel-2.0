@@ -23,4 +23,27 @@ class BridgeWireEncoderTest {
     @Test fun wrongSessionNotEncoded() = assertNull(BridgeWireEncoder.receipt(receipt.copy(sessionId = "bad"), request, now))
     @Test fun wrongResultNotEncoded() = assertNull(BridgeWireEncoder.receipt(receipt.copy(result = BridgeResult.Capabilities), request, now))
     @Test fun futureReceiptNotEncoded() = assertNull(BridgeWireEncoder.receipt(receipt.copy(completedAtMs = now + 1), request, now))
+
+    @Test fun currentEncodingAndDecodingRejectExpiredRequest() {
+        val last = request.expiresAtMs - 1
+        val bytes = requireNotNull(BridgeWireEncoder.liveReceipt(receipt, request, last))
+        assertEquals(receipt, BridgeWireCodec.decodeLiveReceipt(bytes, request, last))
+        assertNull(BridgeWireEncoder.liveReceipt(receipt, request, request.expiresAtMs))
+        assertNull(BridgeWireCodec.decodeLiveReceipt(bytes, request, request.expiresAtMs))
+        assertNotNull(BridgeWireEncoder.receipt(receipt, request, request.expiresAtMs))
+        assertEquals(receipt, BridgeWireCodec.decodeReceipt(bytes, request, request.expiresAtMs))
+    }
+
+    @Test fun currentEncodingAndDecodingRejectFutureAndMismatchedReceipt() {
+        val bytes = requireNotNull(BridgeWireEncoder.liveReceipt(receipt, request, now))
+        assertNull(BridgeWireEncoder.liveReceipt(receipt, request, receipt.completedAtMs - 1))
+        assertNull(BridgeWireCodec.decodeLiveReceipt(bytes, request, receipt.completedAtMs - 1))
+        assertNull(BridgeWireCodec.decodeLiveReceipt(bytes, request.copy(sessionId = "other"), now))
+    }
+
+    @Test fun currentDeniedReceiptRemainsFailure() {
+        val denied = receipt.copy(result = BridgeResult.Failure(BridgeError.DENIED))
+        val bytes = requireNotNull(BridgeWireEncoder.liveReceipt(denied, request, now))
+        assertEquals(denied, BridgeWireCodec.decodeLiveReceipt(bytes, request, now))
+    }
 }
