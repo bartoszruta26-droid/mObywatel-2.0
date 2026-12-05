@@ -5657,7 +5657,7 @@ internal object DemoIdentityStore {
         val keys = json.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            require(key.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Nieprawidłowa nazwa pola profilu." }
+            require(isValidProfileFieldKey(key)) { "Nieprawidłowa nazwa pola profilu." }
             require(!json.isNull(key)) { "Pole profilu zawiera wartość pustą typu null." }
             result[key] = json.getString(key)
         }
@@ -5666,6 +5666,7 @@ internal object DemoIdentityStore {
 
     @Synchronized
     fun save(context: Context, values: Map<String, String>) {
+        require(values.keys.all(::isValidProfileFieldKey)) { "Nieprawidłowa nazwa pola profilu." }
         val json = JSONObject()
         values.forEach { (key, value) -> json.put(key, value) }
         val file = File(context.noBackupFilesDir, FILE_NAME)
