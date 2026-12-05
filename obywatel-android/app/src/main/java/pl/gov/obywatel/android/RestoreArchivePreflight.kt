@@ -120,7 +120,9 @@ internal object RestoreArchivePreflight {
             val fields = linkedMapOf<String, String>()
             item.keys().forEach { key ->
                 require(key.isNotBlank() && key.length <= 256) { "Nieprawidłowa nazwa pola dokumentu." }
-                fields[key] = item.getString(key)
+                val value = item.get(key)
+                require(value is String) { "Nieprawidłowy typ pola dokumentu." }
+                fields[key] = value
             }
             restored[id] = fields
         }

@@ -47,6 +47,17 @@ class RestoreArchivePreflightTest {
     }
 
     @Test
+    fun rejectsNonStringDocumentFieldValuesWithoutCoercion() {
+        for (value in listOf("42", "true", "null", "{}", "[]")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                RestoreArchivePreflight.parseDocumentFields("""{"doc_1":{"title":$value}}""")
+            }
+        }
+        assertEquals(mapOf("doc_1" to mapOf("title" to "42")),
+            RestoreArchivePreflight.parseDocumentFields("""{"doc_1":{"title":"42"}}"""))
+    }
+
+    @Test
     fun errorMessageDoesNotIncludePrivatePayload() {
         val failure = assertThrows(IllegalArgumentException::class.java) {
             RestoreArchivePreflight.validate(mapOf("activityHistoryArchive" to "private-test-value"))
