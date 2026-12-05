@@ -2122,7 +2122,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     runCatching { PortableArchiveIO.decodeProtected(envelope, secret) }
                                 }
                             } finally {
-                                secret.fill('\\u0000')
+                                secret.fill(0.toChar())
                             }
                             result.onSuccess { fields ->
                                 pendingImport = fields
