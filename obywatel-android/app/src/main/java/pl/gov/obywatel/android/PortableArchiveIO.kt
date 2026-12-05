@@ -22,23 +22,27 @@ internal object PortableArchiveIO {
         require(limit > 0)
         val buffer = ByteArray(8192)
         val output = ByteArrayOutputStream()
-        var total = 0
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            if (count == 0) {
-                val byte = input.read()
-                if (byte < 0) break
-                require(total < limit) { "Plik przekracza dopuszczalny rozmiar." }
-                output.write(byte)
-                total++
-            } else {
-                require(count <= limit - total) { "Plik przekracza dopuszczalny rozmiar." }
-                output.write(buffer, 0, count)
-                total += count
+        try {
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count == 0) {
+                    val byte = input.read()
+                    if (byte < 0) break
+                    require(total < limit) { "Plik przekracza dopuszczalny rozmiar." }
+                    output.write(byte)
+                    total++
+                } else {
+                    require(count <= limit - total) { "Plik przekracza dopuszczalny rozmiar." }
+                    output.write(buffer, 0, count)
+                    total += count
+                }
             }
+            return output.toByteArray()
+        } finally {
+            buffer.fill(0)
         }
-        return output.toByteArray()
     }
 
     fun readForImport(input: InputStream): ByteArray {
