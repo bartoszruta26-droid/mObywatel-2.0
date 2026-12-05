@@ -450,4 +450,22 @@ END:VCARD
         assertEquals("Fundacja Przykład", ContactBusinessCardCodec.decode(encoded)["contactOrganization"])
     }
 
+
+    @Test
+    fun rejectsUnsupportedArchiveInsteadOfImportingContact() {
+        val raw = VCardCodec.encodeArchive(mapOf("firstNames" to "Jan"))
+            .replace("X-OWD-ARCHIVE-VERSION:2", "X-OWD-ARCHIVE-VERSION:999")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
+
+    @Test
+    fun rejectsDuplicateArchiveVersionInsteadOfImportingContact() {
+        val raw = VCardCodec.encodeArchive(mapOf("firstNames" to "Jan"))
+            .replace("X-OWD-ARCHIVE-VERSION:2", "X-OWD-ARCHIVE-VERSION:2\r\nX-OWD-ARCHIVE-VERSION:2")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
 }
