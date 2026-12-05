@@ -60,4 +60,21 @@ class PreviewMotionEnvironmentTest {
             assertFalse(disabled.copy(resumed = true).isActive(true))
         }
     }
+
+    @Test fun unavailablePreferenceObservationDisablesMotionEvenWhenResumed() {
+        val environment = observedPreviewMotionEnvironment(true, true, false)
+        assertFalse(environment.allowed)
+        assertFalse(environment.isActive(true))
+    }
+
+    @Test fun observedPreferenceAndLifecycleMustBothAllowMotion() {
+        for (allowed in listOf(false, true)) {
+            for (resumed in listOf(false, true)) {
+                for (observed in listOf(false, true)) {
+                    assertEquals(allowed && resumed && observed,
+                        observedPreviewMotionEnvironment(allowed, resumed, observed).isActive(true))
+                }
+            }
+        }
+    }
 }
