@@ -320,7 +320,14 @@ internal object VCardCodec {
             .mapKeys { entry ->
                 val storedName = entry.key.removePrefix("FIELD:")
                 val originalName = if (archiveVersion == "2") {
-                    String(java.util.Base64.getUrlDecoder().decode(storedName), Charsets.UTF_8)
+                    val bytes = java.util.Base64.getUrlDecoder().decode(storedName)
+                    require(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) == storedName) {
+                        "Niekanoniczna nazwa pola archiwum."
+                    }
+                    Charsets.UTF_8.newDecoder()
+                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                        .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
                 } else storedName
                 require(originalName.isNotBlank() && originalName.length <= 512) { "Nieprawidłowa nazwa pola archiwum." }
                 originalName
