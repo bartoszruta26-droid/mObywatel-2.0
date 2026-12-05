@@ -468,4 +468,22 @@ END:VCARD
             VCardCodec.decodeForImport(raw)
         }
     }
+
+    @Test
+    fun rejectsNonCanonicalBase64UrlArchiveFieldName() {
+        val raw = VCardCodec.encodeArchive(mapOf("f" to "test"))
+            .replace("X-OWD-NAME=Zg:", "X-OWD-NAME=Zh:")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
+
+    @Test
+    fun rejectsMalformedUtf8InArchiveFieldName() {
+        val raw = VCardCodec.encodeArchive(mapOf("f" to "test"))
+            .replace("X-OWD-NAME=Zg:", "X-OWD-NAME=_w:")
+        org.junit.Assert.assertThrows(java.nio.charset.CharacterCodingException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
 }
