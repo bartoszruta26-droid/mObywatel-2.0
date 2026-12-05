@@ -2330,14 +2330,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         "identityDocumentsArchive", "localRegistryArchive", "activityHistoryArchive"
                                     )
                             }
-                            val recognizedCount = profileValues.size + auxiliaryCount
-                            val changed = profileValues.keys.count { persisted[it] == profileValues[it] } + auxiliaryCount
-                            require(changed == recognizedCount) {
-                                "Weryfikacja importu wykazała niezgodność części rozpoznanych pól lub ustawień."
-                            }
-                            val ignoredCount = incoming.size - recognizedCount
+                            // Auxiliary sections are not independently read back here.
+                            // Count only profile values and placements actually checked above.
                             RestoreProgressJournal.complete(context)
-                            "Zaimportowano i zweryfikowano ${changed} rozpoznanych pól oraz ustawień. Pominięto ${ignoredCount.coerceAtLeast(0)} pól o nieaktualnych lub nieobsługiwanych nazwach. Łącznie zapisano ${persisted.size} pól profilu."
+                            "Potwierdzono ${profileValues.size} pól profilu oraz ${importedPlacements.size} ustawień widoczności. " +
+                                "Archiwum zawierało $auxiliaryCount pól pomocniczych; zakończono wywołania ich importu, ale nie wykonano pełnego niezależnego odczytu wszystkich magazynów. " +
+                                "Łącznie profil zawiera ${persisted.size} pól."
                                 }
                                 outcome to placementUpdate
                             }
