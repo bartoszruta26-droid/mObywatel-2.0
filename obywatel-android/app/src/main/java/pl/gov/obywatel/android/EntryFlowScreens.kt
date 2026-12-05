@@ -132,7 +132,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Lokalny prototyp — nie używaj danych logowania do usług publicznych.",
+                "Zaloguj się do aplikacji",
                 color = foreground,
                 style = MaterialTheme.typography.titleLarge
             )
@@ -185,7 +185,7 @@ internal fun EntryLoginScreen(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                "Lokalny prototyp — nie używaj danych logowania do usług publicznych.",
+                "Odblokuj lokalne dane aplikacji.",
                 color = cream,
                 style = MaterialTheme.typography.titleMedium
             )
