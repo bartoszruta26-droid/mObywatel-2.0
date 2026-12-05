@@ -23,11 +23,18 @@ class RestoreProgressJournalTest {
         }
         try {
             assertNull(RestoreProgressJournal.warning(isolated))
+            assertThrows(IllegalStateException::class.java) { RestoreProgressJournal.complete(isolated) }
             RestoreProgressJournal.begin(isolated)
             assertTrue(RestoreProgressJournal.warning(isolated).orEmpty().contains("profil"))
             RestoreProgressJournal.mark(isolated, RestoreProgressJournal.Phase.AUXILIARY_STORES)
             assertTrue(RestoreProgressJournal.warning(isolated).orEmpty().contains("magazyny dodatkowe"))
             assertTrue(RestoreProgressJournal.warning(isolated).orEmpty().contains("częściowo"))
+            assertThrows(IllegalStateException::class.java) { RestoreProgressJournal.complete(isolated) }
+            assertThrows(IllegalStateException::class.java) { RestoreProgressJournal.mark(isolated, RestoreProgressJournal.Phase.VERIFICATION) }
+            assertThrows(IllegalStateException::class.java) { RestoreProgressJournal.mark(isolated, RestoreProgressJournal.Phase.PROFILE) }
+            assertTrue(RestoreProgressJournal.warning(isolated).orEmpty().contains("magazyny dodatkowe"))
+            RestoreProgressJournal.mark(isolated, RestoreProgressJournal.Phase.PRESENTATION)
+            RestoreProgressJournal.mark(isolated, RestoreProgressJournal.Phase.VERIFICATION)
             RestoreProgressJournal.complete(isolated)
             assertNull(RestoreProgressJournal.warning(isolated))
         } finally {
