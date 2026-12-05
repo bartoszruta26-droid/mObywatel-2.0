@@ -2064,7 +2064,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         if (pendingExportPassword) {
             var password by remember { mutableStateOf("") }
             var confirmation by remember { mutableStateOf("") }
-            val validPassword = password.length >= PortableArchiveIO.MIN_NEW_PASSWORD_LENGTH && password == confirmation
+            val validPassword = password.length >= PortableArchiveIO.MIN_NEW_PASSWORD_LENGTH &&
+                password.any { !it.isWhitespace() } && password == confirmation
             AlertDialog(
                 onDismissRequest = {
                     if (!exportBusy) {
