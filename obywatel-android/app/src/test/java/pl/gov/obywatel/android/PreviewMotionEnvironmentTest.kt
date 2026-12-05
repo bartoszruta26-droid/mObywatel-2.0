@@ -37,4 +37,27 @@ class PreviewMotionEnvironmentTest {
         val paused = PreviewMotionEnvironment(allowed = true, resumed = false)
         assertFalse(paused.copy(resumed = true).isActive(false))
     }
+
+    @Test fun restoringSystemPreferenceWithoutNewRequestRemainsStatic() {
+        var requested = true
+        var state = PreviewMotionEnvironment(allowed = true, resumed = true)
+        assertTrue(state.isActive(requested))
+        state = state.copy(allowed = false)
+        requested = false
+        assertFalse(state.isActive(requested))
+        state = state.copy(resumed = false, allowed = true)
+        assertFalse(state.isActive(requested))
+        state = state.copy(resumed = true)
+        assertFalse(state.isActive(requested))
+        requested = true
+        assertTrue(state.isActive(requested))
+    }
+
+    @Test fun disabledSystemMotionCannotBeBypassedByLifecycleTransitions() {
+        val disabled = PreviewMotionEnvironment(allowed = false, resumed = false)
+        repeat(100) {
+            assertFalse(disabled.isActive(true))
+            assertFalse(disabled.copy(resumed = true).isActive(true))
+        }
+    }
 }
