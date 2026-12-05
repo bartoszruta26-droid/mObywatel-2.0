@@ -95,9 +95,10 @@ internal fun exportDocumentGroupConfiguration(context: Context): String {
     }.toString()
 }
 
-internal fun importDocumentGroupConfiguration(context: Context, raw: String) {
+internal fun parseDocumentGroupConfiguration(raw: String): DocumentGroupConfiguration {
     val root = JSONObject(raw)
-    require(root.optInt("schemaVersion", 1) == 1) { "Nieobsługiwana wersja konfiguracji grup dokumentów." }
+    val version = if (root.has("schemaVersion")) root.opt("schemaVersion")?.toString()?.toIntOrNull() else 1
+    require(version == 1) { "Nieobsługiwana wersja konfiguracji grup dokumentów." }
     val groupsArray = root.optJSONArray("groups") ?: error("Archiwum nie zawiera listy grup dokumentów.")
     val groups = buildList {
         for (index in 0 until groupsArray.length()) add(groupsArray.optString(index).trim())
@@ -120,10 +121,14 @@ internal fun importDocumentGroupConfiguration(context: Context, raw: String) {
             put(id, group)
         }
     }
-    val configuration = DocumentGroupConfiguration(groups, assignments)
+    return DocumentGroupConfiguration(groups, assignments)
+}
+
+internal fun importDocumentGroupConfiguration(context: Context, raw: String) {
+    val configuration = parseDocumentGroupConfiguration(raw)
     saveDocumentGroupConfiguration(context, configuration)
     val restored = loadDocumentGroupConfiguration(context)
-    require(restored.groups == groups && assignments.all { (id, group) -> restored.assignments[id] == group }) {
+    require(restored.groups == configuration.groups && configuration.assignments.all { (id, group) -> restored.assignments[id] == group }) {
         "Weryfikacja importu konfiguracji grup dokumentów nie powiodła się."
     }
 }

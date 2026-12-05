@@ -450,4 +450,40 @@ END:VCARD
         assertEquals("Fundacja Przykład", ContactBusinessCardCodec.decode(encoded)["contactOrganization"])
     }
 
+
+    @Test
+    fun rejectsUnsupportedArchiveInsteadOfImportingContact() {
+        val raw = VCardCodec.encodeArchive(mapOf("firstNames" to "Jan"))
+            .replace("X-OWD-ARCHIVE-VERSION:2", "X-OWD-ARCHIVE-VERSION:999")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
+
+    @Test
+    fun rejectsDuplicateArchiveVersionInsteadOfImportingContact() {
+        val raw = VCardCodec.encodeArchive(mapOf("firstNames" to "Jan"))
+            .replace("X-OWD-ARCHIVE-VERSION:2", "X-OWD-ARCHIVE-VERSION:2\r\nX-OWD-ARCHIVE-VERSION:2")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
+
+    @Test
+    fun rejectsNonCanonicalBase64UrlArchiveFieldName() {
+        val raw = VCardCodec.encodeArchive(mapOf("f" to "test"))
+            .replace("X-OWD-NAME=Zg:", "X-OWD-NAME=Zh:")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
+
+    @Test
+    fun rejectsMalformedUtf8InArchiveFieldName() {
+        val raw = VCardCodec.encodeArchive(mapOf("f" to "test"))
+            .replace("X-OWD-NAME=Zg:", "X-OWD-NAME=_w:")
+        org.junit.Assert.assertThrows(java.nio.charset.CharacterCodingException::class.java) {
+            VCardCodec.decodeForImport(raw)
+        }
+    }
 }

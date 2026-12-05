@@ -142,11 +142,16 @@ internal object VCardCodec {
     fun decodeForImport(raw: String, onProgress: (Int) -> Unit = {}): Map<String, String> {
         onProgress(0)
         val normalized = normalizeLegacyExport(raw)
-        if (normalized.contains("X-OWD-ARCHIVE-VERSION:", ignoreCase = true)) {
-            runCatching { decodeArchive(normalized, onProgress) }.getOrNull()?.let {
-                onProgress(100)
-                return repairMojibake(it)
-            }
+        val declaresArchive = normalized.lineSequence().any { line ->
+            line.substringBefore(':').substringBefore(';').substringAfterLast('.')
+                .equals("X-OWD-ARCHIVE-VERSION", ignoreCase = true)
+        }
+        if (declaresArchive) {
+            // A damaged or unsupported application archive must not silently
+            // become a partial ordinary contact import.
+            val archive = decodeArchive(normalized, onProgress)
+            onProgress(100)
+            return repairMojibake(archive)
         }
         require(normalized.toByteArray(Charsets.UTF_8).size <= 256 * 1024 * 1024) {
             "Plik vCard przekracza limit 256 MB."
@@ -315,7 +320,14 @@ internal object VCardCodec {
             .mapKeys { entry ->
                 val storedName = entry.key.removePrefix("FIELD:")
                 val originalName = if (archiveVersion == "2") {
-                    String(java.util.Base64.getUrlDecoder().decode(storedName), Charsets.UTF_8)
+                    val bytes = java.util.Base64.getUrlDecoder().decode(storedName)
+                    require(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) == storedName) {
+                        "Niekanoniczna nazwa pola archiwum."
+                    }
+                    Charsets.UTF_8.newDecoder()
+                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                        .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
                 } else storedName
                 require(originalName.isNotBlank() && originalName.length <= 512) { "Nieprawidłowa nazwa pola archiwum." }
                 originalName

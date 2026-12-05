@@ -1117,6 +1117,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             pendingExportUri = uri
             importStatus = "Wybrano miejsce zapisu. Potwierdź zapis archiwum; istniejący plik o tej nazwie może zostać zastąpiony."
         } else {
+            exportSnapshot = emptyMap()
             importStatus = "Eksport anulowany — plik nie został zapisany."
         }
     }
@@ -2034,10 +2035,15 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         }
         pendingExportUri?.let { destinationUri ->
             AlertDialog(
-                onDismissRequest = { pendingExportUri = null },
+                onDismissRequest = {
+                    if (!exportBusy) {
+                        pendingExportUri = null
+                        exportSnapshot = emptyMap()
+                    }
+                },
                 title = { Text("Potwierdzenie eksportu vCard") },
                 text = {
-                    Text("Zapiszesz ${exportSnapshot.size} pól oraz katalog dokumentów z ich grupami i ustawieniami widoczności. Jeżeli w wybranym miejscu istnieje plik o tej samej nazwie, jego zawartość zostanie zastąpiona. Czy kontynuować?")
+                    Text("Zapiszesz ${exportSnapshot.size} pól oraz katalog dokumentów z ich grupami i ustawieniami widoczności. To archiwum vCard NIE jest szyfrowane i może zawierać dane osobowe, zdrowotne i dokumenty dzieci. Wybierz prywatny magazyn, nie udostępniaj pliku osobom nieuprawnionym. Jeżeli plik o tej samej nazwie istnieje, jego zawartość zostanie zastąpiona. Czy kontynuować?")
                 },
                 confirmButton = {
                     TextButton(enabled = !exportBusy, onClick = {
@@ -2072,12 +2078,14 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 }
                             exportBusy = false
                             pendingExportUri = null
+                            exportSnapshot = emptyMap()
                         }
                     }) { Text(if (exportBusy) "Zapisywanie…" else "Potwierdź zapis") }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
+                    TextButton(enabled = !exportBusy, onClick = {
                         pendingExportUri = null
+                        exportSnapshot = emptyMap()
                         importStatus = "Eksport anulowany — plik docelowy nie został zmieniony."
                     }) { Text("Anuluj") }
                 }
@@ -2108,7 +2116,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 var placementUpdate: Map<String, String>? = null
                                 val outcome = runCatching {
                             val current = DemoIdentityStore.loadStrict(context)
-                            val importedSchemaVersion = incoming["documentEditorSchemaVersion"]?.toIntOrNull() ?: 1
+                            val importedSchemaVersion = incoming["documentEditorSchemaVersion"]?.let { raw ->
+                                raw.toIntOrNull() ?: error("Archiwum zawiera nieprawidłową wersję schematu dokumentów.")
+                            } ?: 1
                             require(importedSchemaVersion in 1..DOCUMENT_EDITOR_SCHEMA_VERSION.toInt()) {
                                 "Archiwum używa nieobsługiwanej wersji schematu dokumentów: $importedSchemaVersion."
                             }
@@ -2118,6 +2128,39 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 // są pomijane — nie tworzymy przez nie osieroconych wpisów.
                                 (it in current.keys || it in documentEditorImportableFieldKeys() || isSupportedDynamicDocumentField(it)) &&
                                     !it.startsWith("cs_") && !it.startsWith("dp_")
+                            }
+                            // Validate catalog and placements against the prospective configuration
+                            // before any profile, group or auxiliary store is modified.
+                            val prospectiveGroups = incoming["documentGroupConfiguration"]
+                                ?.let { parseDocumentGroupConfiguration(it).groups }
+                                ?: loadDocumentGroupConfiguration(context).groups
+                            val knownDocumentIds = documentDisplayOptions.map { it.first }.toSet()
+                            val importedCatalogIds = incoming["documentCatalogManifest"]?.let { rawManifest ->
+                                val manifest = org.json.JSONArray(rawManifest)
+                                buildSet {
+                                    for (index in 0 until manifest.length()) {
+                                        val item = manifest.optJSONObject(index)
+                                            ?: error("Nieprawidłowy wpis katalogu dokumentów w archiwum.")
+                                        val id = item.optString("id").trim()
+                                        val title = item.optString("title").trim()
+                                        val group = item.optString("group").trim()
+                                        require(
+                                            id.isNotBlank() && title.isNotBlank() &&
+                                                migrateDocumentGroupName(group) in prospectiveGroups
+                                        ) {
+                                            "Archiwum zawiera nieprawidłowy opis dokumentu: $id."
+                                        }
+                                        require(add(id)) { "Archiwum zawiera powtórzony identyfikator dokumentu: $id." }
+                                    }
+                                }
+                            } ?: knownDocumentIds
+                            val importedPlacements = incoming.filterKeys {
+                                it.startsWith("dp_") &&
+                                    it.removePrefix("dp_") in knownDocumentIds &&
+                                    it.removePrefix("dp_") in importedCatalogIds
+                            }.mapKeys { it.key.removePrefix("dp_") }
+                            require(importedPlacements.values.all { it in setOf("dashboard", "other", "hidden") }) {
+                                "Archiwum zawiera nieprawidłowe ustawienie widoczności dokumentu."
                             }
                             val mergedProfile = current.toMutableMap().apply { putAll(profileValues) }
                             PersonalDataPropagation.apply(mergedProfile)
@@ -2137,34 +2180,6 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             incoming["localRegistryArchive"]?.let { pl.gov.obywatel.android.ui.registry.importLocalRegistryArchive(context, it) }
                             incoming["activityHistoryArchive"]?.let { importActivityHistoryArchive(context, it) }
                             LegitimacyPreviewSettingsStore.importAll(context, incoming)
-                            val knownDocumentIds = documentDisplayOptions.map { it.first }.toSet()
-                            val importedCatalogIds = incoming["documentCatalogManifest"]?.let { rawManifest ->
-                                val manifest = org.json.JSONArray(rawManifest)
-                                buildSet {
-                                    for (index in 0 until manifest.length()) {
-                                        val item = manifest.optJSONObject(index)
-                                            ?: error("Nieprawidłowy wpis katalogu dokumentów w archiwum.")
-                                        val id = item.optString("id").trim()
-                                        val title = item.optString("title").trim()
-                                        val group = item.optString("group").trim()
-                                        require(
-                                            id.isNotBlank() && title.isNotBlank() &&
-                                                migrateDocumentGroupName(group) in loadDocumentGroupConfiguration(context).groups
-                                        ) {
-                                            "Archiwum zawiera nieprawidłowy opis dokumentu: $id."
-                                        }
-                                        require(add(id)) { "Archiwum zawiera powtórzony identyfikator dokumentu: $id." }
-                                    }
-                                }
-                            } ?: knownDocumentIds
-                            val importedPlacements = incoming.filterKeys {
-                                it.startsWith("dp_") &&
-                                    it.removePrefix("dp_") in knownDocumentIds &&
-                                    it.removePrefix("dp_") in importedCatalogIds
-                            }.mapKeys { it.key.removePrefix("dp_") }
-                            require(importedPlacements.values.all { it in setOf("dashboard", "other", "hidden") }) {
-                                "Archiwum zawiera nieprawidłowe ustawienie widoczności dokumentu."
-                            }
                             if (importedPlacements.isNotEmpty()) {
                                 // Ustawienia z jawnie wskazanego archiwum mają pierwszeństwo
                                 // przed wartościami lokalnymi, również dla służby zbrojnej.
