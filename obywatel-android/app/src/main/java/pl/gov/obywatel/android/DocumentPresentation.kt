@@ -403,6 +403,8 @@ internal fun DocumentCsvPreview(title: String, fields: List<Triple<String, Strin
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp))
+            Text(DocumentProvenance.LOCAL_PREVIEW_NOTICE, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 8.dp))
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp)) {
                 Text("Pole", Modifier.weight(0.9f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                 Text("Wartość", Modifier.weight(1.1f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
