@@ -58,4 +58,34 @@ class DocumentsScreenTest {
         composeRule.onNodeWithContentDescription("Wróć do poprzedniego ekranu").performClick()
         org.junit.Assert.assertEquals(1, backCount)
     }
+
+    @Test
+    fun importedDocumentDisclosurePersistsFromListToPreview() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = java.io.File(context.filesDir, "imported-documents").apply { mkdirs() }
+        val file = java.io.File(directory, "provenance-test-${java.util.UUID.randomUUID()}.pdf")
+        val prefs = context.getSharedPreferences("imported_documents", Context.MODE_PRIVATE)
+        try {
+            val pdf = android.graphics.pdf.PdfDocument()
+            try {
+                val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(100, 100, 1).create())
+                pdf.finishPage(page)
+                file.outputStream().use { pdf.writeTo(it) }
+            } finally {
+                pdf.close()
+            }
+            check(prefs.edit().putStringSet("document_uris", setOf(android.net.Uri.fromFile(file).toString())).commit())
+            composeRule.setContent { ObywatelTheme { DocumentsScreen(onBack = {}, readOnly = true) } }
+            val notice = pl.gov.obywatel.android.DocumentProvenance.IMPORT_NOTICE
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText(notice).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText(notice).assertIsDisplayed()
+            composeRule.onNodeWithText(file.name).performClick()
+            composeRule.onNodeWithText(notice).assertIsDisplayed()
+        } finally {
+            prefs.edit().remove("document_uris").commit()
+            file.delete()
+        }
+    }
 }

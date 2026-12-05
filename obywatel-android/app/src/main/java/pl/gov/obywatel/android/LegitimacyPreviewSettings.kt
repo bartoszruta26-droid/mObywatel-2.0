@@ -363,13 +363,10 @@ internal fun splitCredentialFieldsForSides(
     return front to back
 }
 
-internal fun isCredentialValidByExpiry(rawExpiry: String): Boolean {
+/** Calendar dates only; invalid or descriptive input must remain unclassified. */
+internal fun parseCredentialExpiry(rawExpiry: String): java.time.LocalDate? {
     val value = rawExpiry.trim()
-    // Pusty termin lub opis tekstowy (np. „bezterminowo”, „do odwołania”)
-    // nie oznacza utraty ważności. Nieważność wynika wyłącznie z rozpoznanej,
-    // kalendarzowej daty, która już upłynęła.
-    if (value.isEmpty()) return true
-
+    if (value.isEmpty()) return null
     val polishLocale = java.util.Locale.forLanguageTag("pl-PL")
     val formats = listOf(
         java.time.format.DateTimeFormatter.ofPattern("d-M-uuuu"),
@@ -378,14 +375,28 @@ internal fun isCredentialValidByExpiry(rawExpiry: String): Boolean {
         java.time.format.DateTimeFormatter.ofPattern("d MMMM uuuu", polishLocale),
         java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
     )
-    val parsed = formats.firstNotNullOfOrNull { formatter ->
+    return formats.firstNotNullOfOrNull { formatter ->
         runCatching {
             java.time.LocalDate.parse(value, formatter.withResolverStyle(java.time.format.ResolverStyle.STRICT))
         }.getOrNull()
+    }?.takeIf { it.year in 1..9999 }
+}
+
+/** Legacy binary expiry filter: unknown text is not an explicit expiry. */
+internal fun isCredentialValidByExpiry(rawExpiry: String): Boolean =
+    parseCredentialExpiry(rawExpiry)?.let { !it.isBefore(java.time.LocalDate.now()) } ?: true
+
+internal enum class CredentialExpiryState { UNKNOWN, EXPIRED, DUE_TODAY, DUE_WITHIN_90_DAYS, LATER }
+
+internal fun credentialExpiryState(rawExpiry: String, today: java.time.LocalDate): CredentialExpiryState {
+    val date = parseCredentialExpiry(rawExpiry) ?: return CredentialExpiryState.UNKNOWN
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, date)
+    return when {
+        days < 0 -> CredentialExpiryState.EXPIRED
+        days == 0L -> CredentialExpiryState.DUE_TODAY
+        days <= 90 -> CredentialExpiryState.DUE_WITHIN_90_DAYS
+        else -> CredentialExpiryState.LATER
     }
-    // Nieznany format pozostaje wartością tekstową i zgodnie z regułą jest ważny.
-    // Dzień wskazany jako ostatni dzień ważności pozostaje ważny do końca tego dnia.
-    return parsed == null || !parsed.isBefore(java.time.LocalDate.now())
 }
 
 /** Resolves a document-specific status/expiry pair without treating missing data as proof of validity. */
@@ -435,20 +446,26 @@ internal fun credentialValidityForDocument(documentKey: String, values: Map<Stri
         "entity", "business", "registry", "organization_foundation", "organization_company", "organization_association" -> listOf("registryExpiryDate", "entityExpiryDate", "expiryDate")
         else -> listOf("expiryDate", "validUntil", "documentExpiryDate")
     }
-    val status = statusKeys.firstNotNullOfOrNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
-        ?: values.entries.firstOrNull { (key, value) -> key.endsWith("Status", true) && value.isNotBlank() }?.value.orEmpty()
-    val expiry = expiryKeys.firstNotNullOfOrNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
-        ?: values.entries.firstOrNull { (key, value) ->
-            value.isNotBlank() && (key.contains("Expiry", true) || key.endsWith("ValidUntil", true) ||
-                key.endsWith("Validity", true) || key.endsWith("ExpiryDate", true))
-        }?.value.orEmpty()
-    if (status.isBlank() && expiry.isBlank()) return null
-    val normalized = status.lowercase(java.util.Locale.forLanguageTag("pl-PL"))
-    val explicitlyInvalid = listOf(
+    val statuses = statusKeys.mapNotNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
+        .map { it.lowercase(java.util.Locale.forLanguageTag("pl-PL")) }
+    val expiries = expiryKeys.mapNotNull { key -> values[key]?.trim()?.takeIf { it.isNotEmpty() } }
+    // Never use another document's fields from a shared profile as fallback.
+    val invalidTokens = listOf(
         "nieważ", "unieważ", "utrac", "zwróc", "wygas", "zawies", "nieaktywn", "zablok", "zamknięt",
-        "expired", "invalid", "revoked", "cancelled"
-    ).any { token -> normalized.contains(token) }
-    return !explicitlyInvalid && isCredentialValidByExpiry(expiry)
+        "expired", "invalid", "revoked", "cancelled", "canceled", "inactive", "suspended"
+    )
+    if (statuses.any { status -> invalidTokens.any { status.contains(it) } }) return false
+    val dates = expiries.mapNotNull(::parseCredentialExpiry)
+    val today = java.time.LocalDate.now()
+    if (dates.any { it.isBefore(today) }) return false
+    val openEnded = setOf("bezterminowo", "bezterminowa", "bezterminowy", "do odwołania")
+    // Malformed dates or conflicting local data cannot establish even local validity.
+    if (expiries.any { parseCredentialExpiry(it) == null &&
+            it.lowercase(java.util.Locale.forLanguageTag("pl-PL")) !in openEnded }) return null
+    if (dates.distinct().size > 1) return null
+    val activeStatuses = setOf("aktywny", "aktywna", "aktywne", "ważny", "ważna", "ważne", "active", "valid")
+    if (statuses.any { it !in activeStatuses }) return null
+    return if (dates.isNotEmpty() || statuses.isNotEmpty()) true else null
 }
 
 internal data class CredentialGraphicElement(

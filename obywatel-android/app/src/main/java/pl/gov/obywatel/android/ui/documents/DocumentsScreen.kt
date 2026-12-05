@@ -79,6 +79,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.gov.obywatel.android.DocumentProvenance
 import pl.gov.obywatel.android.data.ImportedDocument
 import pl.gov.obywatel.android.data.ImportedDocumentStore
 
@@ -163,6 +164,8 @@ fun DocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false) {
 
             if (readOnly && selected != null) {
                 val document = selected!!
+                Text(DocumentProvenance.IMPORT_NOTICE, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 8.dp))
                 when (document.mimeType) {
                     DOCX_MIME_TYPE -> DocxPreviewPane(document = document, modifier = Modifier.weight(1f).fillMaxWidth())
                     ODT_MIME_TYPE -> OdtPreviewPane(document = document, modifier = Modifier.weight(1f).fillMaxWidth())
@@ -218,6 +221,8 @@ fun DocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false) {
                                     }, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                         Text(document.title, fontWeight = FontWeight.SemiBold)
+                                        Text(DocumentProvenance.IMPORT_NOTICE, style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(when (document.mimeType) {
                                             "application/pdf" -> "PDF"
                                             DOCX_MIME_TYPE -> "Dokument Word (DOCX)"

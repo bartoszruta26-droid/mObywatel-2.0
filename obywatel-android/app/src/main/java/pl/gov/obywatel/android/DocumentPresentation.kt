@@ -326,6 +326,9 @@ internal fun DocumentCertificatePreview(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(Modifier.fillMaxWidth().height(5.dp).background(accent, RoundedCornerShape(4.dp)))
+            Text(DocumentProvenance.LOCAL_PREVIEW_NOTICE, Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center, color = Color(0xFF444444),
+                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             if (subtitle.isNotBlank()) {
                 Text(subtitle.uppercase(), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     color = Color(0xFF555555), style = MaterialTheme.typography.labelMedium,
@@ -351,7 +354,7 @@ internal fun DocumentCertificatePreview(
                 }
             }
             if (validity != null) {
-                Text(if (validity) "Status: dane wskazują na ważność dokumentu" else "Status: dokument może być nieważny lub wymaga weryfikacji",
+                Text(if (validity) "Daty i dane lokalne nie wskazują wygaśnięcia — autentyczność niepotwierdzona" else "Dane lokalne wskazują nieważność lub konieczność weryfikacji",
                     color = if (validity) accent else Color(0xFF9B2C2C),
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             }
