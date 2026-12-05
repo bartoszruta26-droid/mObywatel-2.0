@@ -2043,7 +2043,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                 },
                 title = { Text("Potwierdzenie eksportu vCard") },
                 text = {
-                    Text("Zapiszesz ${exportSnapshot.size} pól oraz katalog dokumentów z ich grupami i ustawieniami widoczności. Jeżeli w wybranym miejscu istnieje plik o tej samej nazwie, jego zawartość zostanie zastąpiona. Czy kontynuować?")
+                    Text("Zapiszesz ${exportSnapshot.size} pól oraz katalog dokumentów z ich grupami i ustawieniami widoczności. To archiwum vCard NIE jest szyfrowane i może zawierać dane osobowe, zdrowotne i dokumenty dzieci. Wybierz prywatny magazyn, nie udostępniaj pliku osobom nieuprawnionym. Jeżeli plik o tej samej nazwie istnieje, jego zawartość zostanie zastąpiona. Czy kontynuować?")
                 },
                 confirmButton = {
                     TextButton(enabled = !exportBusy, onClick = {
