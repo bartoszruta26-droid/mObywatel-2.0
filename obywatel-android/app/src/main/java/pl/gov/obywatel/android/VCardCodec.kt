@@ -390,30 +390,46 @@ internal object VCardCodec {
         return out.toString()
     }
 
-    private fun unfold(raw: String): List<String> =
-        raw.replace("\r\n", "\n").replace('\r', '\n').split('\n')
-            .filter { it.isNotEmpty() }
-            .fold(mutableListOf()) { acc, line ->
-                if ((line.startsWith(" ") || line.startsWith("\t")) && acc.isNotEmpty()) {
-                    acc[acc.lastIndex] = acc.last() + line.substring(1)
-                } else acc += line
-                acc
+    private fun unfold(raw: String): List<String> {
+        val result = mutableListOf<String>()
+        var current: StringBuilder? = null
+        for (line in raw.lineSequence()) {
+            if (line.isEmpty()) continue
+            val previous = current
+            if (previous != null && (line.startsWith(" ") || line.startsWith("\t"))) {
+                previous.append(line, 1, line.length)
+            } else {
+                if (previous != null) result.add(previous.toString())
+                current = StringBuilder(line)
             }
+        }
+        current?.let { result.add(it.toString()) }
+        return result
+    }
 
     private fun fold(lines: List<String>): List<String> {
         val result = mutableListOf<String>()
         lines.forEach { line ->
             var current = StringBuilder()
             var octets = 0
-            line.forEach { char ->
-                val count = char.toString().toByteArray(Charsets.UTF_8).size
+            var index = 0
+            while (index < line.length) {
+                val point = Character.codePointAt(line, index)
+                require(point !in 0xD800..0xDFFF) { "Nieprawidłowy znak Unicode w danych vCard." }
+                val count = when {
+                    point <= 0x7F -> 1
+                    point <= 0x7FF -> 2
+                    point <= 0xFFFF -> 3
+                    else -> 4
+                }
                 if (octets + count > 75) {
                     result += current.toString()
                     current = StringBuilder(" ")
                     octets = 1
                 }
-                current.append(char)
+                current.appendCodePoint(point)
                 octets += count
+                index += Character.charCount(point)
             }
             result += current.toString()
         }
