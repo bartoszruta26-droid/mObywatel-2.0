@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
 
 private fun readPreviewMotionAllowed(context: Context): Boolean = try {
     isPreviewMotionAllowed(Settings.Global.getFloat(
@@ -32,10 +31,7 @@ internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var environment by remember(context, owner) {
-        mutableStateOf(PreviewMotionEnvironment(
-            allowed = readPreviewMotionAllowed(context),
-            resumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        ))
+        mutableStateOf(PreviewMotionEnvironment(allowed = false, resumed = false))
     }
     LifecycleResumeEffect(context, owner, lifecycleOwner = owner) {
         var observing = true
@@ -53,10 +49,14 @@ internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
         } catch (_: SecurityException) {
             false
         }
-        environment = PreviewMotionEnvironment(readPreviewMotionAllowed(context), resumed = true)
+        environment = observedPreviewMotionEnvironment(
+            allowed = registered && readPreviewMotionAllowed(context),
+            resumed = true,
+            observationAvailable = registered
+        )
         onPauseOrDispose {
             observing = false
-            environment = environment.copy(resumed = false)
+            environment = PreviewMotionEnvironment(allowed = environment.allowed, resumed = false)
             if (registered) resolver.unregisterContentObserver(observer)
         }
     }

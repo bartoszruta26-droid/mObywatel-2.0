@@ -8,3 +8,8 @@ internal fun isPreviewMotionAllowed(durationScale: Float): Boolean =
 internal data class PreviewMotionEnvironment(val allowed: Boolean, val resumed: Boolean) {
     fun isActive(requested: Boolean): Boolean = requested && allowed && resumed
 }
+
+/** Unobservable system preference must not enable motion. */
+internal fun observedPreviewMotionEnvironment(
+    allowed: Boolean, resumed: Boolean, observationAvailable: Boolean
+): PreviewMotionEnvironment = PreviewMotionEnvironment(allowed && observationAvailable, resumed)
