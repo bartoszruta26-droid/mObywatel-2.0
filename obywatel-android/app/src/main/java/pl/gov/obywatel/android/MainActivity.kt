@@ -576,7 +576,10 @@ private fun LoyaltyCardsEditor(
 
 @Composable
 private fun ApplicationEntryFlow(onAppearanceChange: (ApplicationAppearance) -> Unit) {
-    var stage by rememberSaveable { mutableIntStateOf(0) }
+    // Never persist an unlocked stage in the saved-state Bundle. A newly created
+    // activity must re-enter the local access flow; handled configuration changes
+    // continue to preserve the existing composition.
+    var stage by remember { mutableIntStateOf(0) }
     // The welcome screen is the first in-app screen; do not show a separate
     // timed emblem-only intro before it.
     when (stage) {

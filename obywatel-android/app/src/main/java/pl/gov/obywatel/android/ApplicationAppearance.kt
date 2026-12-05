@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Image as ImageIcon
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -322,6 +323,9 @@ internal fun ApplicationAppearanceSettingsScreen(
         Text("Ustawienia aplikacji", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Wybierz motyw kolorystyczny i elementy identyfikacji wizualnej aplikacji. Zmiany są zapisywane na tym urządzeniu.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AppearanceSection("Hasło i PIN aplikacji", Icons.Filled.Settings) {
+            LocalAccessSettings()
+        }
         AppearanceSection("Motyw i kolory", Icons.Filled.Palette) {
             listOf(
                 "system" to "Systemowy",
