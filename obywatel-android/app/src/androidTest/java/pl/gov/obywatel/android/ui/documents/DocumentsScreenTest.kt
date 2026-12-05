@@ -66,10 +66,13 @@ class DocumentsScreenTest {
         val file = java.io.File(directory, "provenance-test-${java.util.UUID.randomUUID()}.pdf")
         val prefs = context.getSharedPreferences("imported_documents", Context.MODE_PRIVATE)
         try {
-            android.graphics.pdf.PdfDocument().use { pdf ->
+            val pdf = android.graphics.pdf.PdfDocument()
+            try {
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(100, 100, 1).create())
                 pdf.finishPage(page)
                 file.outputStream().use { pdf.writeTo(it) }
+            } finally {
+                pdf.close()
             }
             check(prefs.edit().putStringSet("document_uris", setOf(android.net.Uri.fromFile(file).toString())).commit())
             composeRule.setContent { ObywatelTheme { DocumentsScreen(onBack = {}, readOnly = true) } }
