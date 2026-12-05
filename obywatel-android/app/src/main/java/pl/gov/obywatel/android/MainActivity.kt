@@ -1606,7 +1606,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onEditReceipts = { showSettingsMenu = false; settingsDocumentEditor = "receipts" },
                         onEditOtherDocuments = { key -> settingsDocumentEditor = key; showSettingsMenu = false },
                         onExportAll = {
-                            scope.launch {
+                            if (!exportBusy && !importBusy && !pendingExportPassword && exportEnvelope == null && pendingEncryptedImport == null && pendingImport == null) scope.launch {
                                 exportBusy = true
                                 importStatus = "Przygotowywanie kopii danych…"
                                 val result = withContext(Dispatchers.IO) {
@@ -1663,7 +1663,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 exportBusy = false
                             }
                         },
-                        onImportAll = { importVCardLauncher.launch(arrayOf("text/vcard", "text/x-vcard", "text/plain", "*/*")) },
+                        onImportAll = {
+                            if (!exportBusy && !importBusy && !pendingExportPassword && exportEnvelope == null && pendingEncryptedImport == null && pendingImport == null) {
+                                importVCardLauncher.launch(arrayOf("application/octet-stream", "text/vcard", "text/x-vcard", "text/plain", "*/*"))
+                            }
+                        },
                         importStatus = importStatus
                     )
                     selectedDocumentId == FOREIGN_PRESCRIPTION_ID -> ForeignPrescriptionEditorScreen(
@@ -2193,7 +2197,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         }
         pendingImport?.let { incoming ->
             AlertDialog(
-                onDismissRequest = { pendingImport = null },
+                onDismissRequest = { if (!importBusy) pendingImport = null },
                 title = { Text("Potwierdzenie importu danych") },
                 text = {
                     val current = remember { DemoIdentityStore.load(context) }
@@ -2208,9 +2212,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    TextButton(enabled = !importBusy, onClick = {
+                        importBusy = true
                         scope.launch {
-                            importBusy = true
                             importStatus = "Zapisywanie i weryfikowanie zaimportowanych danych…"
                             val result = withContext(Dispatchers.IO) {
                                 var placementUpdate: Map<String, String>? = null
@@ -2325,7 +2329,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         }
                     }) { Text(if (importBusy) "Importowanie…" else "Importuj i zweryfikuj") }
                 },
-                dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Anuluj") } }
+                dismissButton = { TextButton(enabled = !importBusy, onClick = { pendingImport = null }) { Text("Anuluj") } }
             )
         }
     }
