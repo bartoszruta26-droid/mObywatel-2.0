@@ -1670,7 +1670,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 importVCardLauncher.launch(arrayOf("application/octet-stream", "text/vcard", "text/x-vcard", "text/plain", "*/*"))
                             }
                         },
-                        importStatus = importStatus
+                        importStatus = listOfNotNull(RestoreProgressJournal.warning(context),
+                            importStatus.takeIf { it.isNotBlank() }).joinToString("\n\n")
                     )
                     selectedDocumentId == FOREIGN_PRESCRIPTION_ID -> ForeignPrescriptionEditorScreen(
                         onBack = { selectedDocumentId = null }
@@ -2223,8 +2224,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     val overwritten = incoming.keys.count { it in supportedProfileKeys && current.containsKey(it) }
                     val added = recognizedIncoming - overwritten
                     Text(
-                        "Plik zawiera ${incoming.size} pól. Nowe: ${added}; zastąpią istniejące: ${overwritten}. " +
-                            "Dane zostaną połączone z profilem. Po zapisie aplikacja sprawdzi zgodność zapisanych wartości."
+                        listOfNotNull(
+                            RestoreProgressJournal.warning(context),
+                            "Plik zawiera ${incoming.size} pól. Nowe: ${added}; zastąpią istniejące: ${overwritten}. " +
+                                "Dane zostaną połączone z profilem. Import kilku magazynów nie jest jedną transakcją; w razie błędu część danych może pozostać zmieniona."
+                        ).joinToString("\n\n")
                     )
                 },
                 confirmButton = {
@@ -2287,7 +2291,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             RestoreArchivePreflight.validate(incoming)
                             val mergedProfile = current.toMutableMap().apply { putAll(profileValues) }
                             PersonalDataPropagation.apply(mergedProfile)
+                            RestoreProgressJournal.begin(context)
                             DemoIdentityStore.save(context, mergedProfile)
+                            RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.AUXILIARY_STORES)
                             incoming["documentGroupConfiguration"]?.let { importDocumentGroupConfiguration(context, it) }
                             incoming["churchDocumentArchive"]?.let { ChurchDocumentStore.importArchive(context, it) }
                             incoming["familyEntityDocumentArchive"]?.let { FamilyEntityDocumentStore.importArchive(context, it) }
@@ -2302,6 +2308,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             incoming["identityDocumentsArchive"]?.let { pl.gov.obywatel.android.ui.identity.importIdentityDocumentsArchive(context, it) }
                             incoming["localRegistryArchive"]?.let { pl.gov.obywatel.android.ui.registry.importLocalRegistryArchive(context, it) }
                             incoming["activityHistoryArchive"]?.let { importActivityHistoryArchive(context, it) }
+                            RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.PRESENTATION)
                             LegitimacyPreviewSettingsStore.importAll(context, incoming)
                             if (importedPlacements.isNotEmpty()) {
                                 // Ustawienia z jawnie wskazanego archiwum mają pierwszeństwo
@@ -2316,6 +2323,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 }
                                 placementUpdate = verifiedPlacements
                             }
+                            RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.VERIFICATION)
                             val persisted = DemoIdentityStore.loadStrict(context)
                             require(profileValues.all { (key, value) -> persisted[key] == value }) {
                                 "Weryfikacja zapisu nie powiodła się. Dane profilu nie odpowiadają importowi."
@@ -2329,20 +2337,23 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         "identityDocumentsArchive", "localRegistryArchive", "activityHistoryArchive"
                                     )
                             }
-                            val recognizedCount = profileValues.size + auxiliaryCount
-                            val changed = profileValues.keys.count { persisted[it] == profileValues[it] } + auxiliaryCount
-                            require(changed == recognizedCount) {
-                                "Weryfikacja importu wykazała niezgodność części rozpoznanych pól lub ustawień."
-                            }
-                            val ignoredCount = incoming.size - recognizedCount
-                            "Zaimportowano i zweryfikowano ${changed} rozpoznanych pól oraz ustawień. Pominięto ${ignoredCount.coerceAtLeast(0)} pól o nieaktualnych lub nieobsługiwanych nazwach. Łącznie zapisano ${persisted.size} pól profilu."
+                            // Auxiliary sections are not independently read back here.
+                            // Count only profile values and placements actually checked above.
+                            RestoreProgressJournal.complete(context)
+                            "Potwierdzono ${profileValues.size} pól profilu oraz ${importedPlacements.size} ustawień widoczności. " +
+                                "Archiwum zawierało $auxiliaryCount pól pomocniczych; zakończono wywołania ich importu, ale nie wykonano pełnego niezależnego odczytu wszystkich magazynów. " +
+                                "Łącznie profil zawiera ${persisted.size} pól."
                                 }
                                 outcome to placementUpdate
                             }
                             result.first.onSuccess { message ->
                                 result.second?.let { documentPlacements = it }
                                 importStatus = message
-                            }.onFailure { importStatus = "Błąd importu lub weryfikacji: ${it.message ?: "nieznany błąd"}" }
+                            }.onFailure {
+                                importStatus = if (RestoreProgressJournal.warning(context) != null)
+                                    "Import przerwany. Sprawdź ostrzeżenie o możliwym częściowym zapisie."
+                                else "Import nie został rozpoczęty. Sprawdź strukturę i zgodność archiwum."
+                            }
                             pendingImport = null
                             importBusy = false
                         }
