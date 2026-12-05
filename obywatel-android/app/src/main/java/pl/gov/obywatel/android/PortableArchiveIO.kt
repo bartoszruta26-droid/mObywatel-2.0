@@ -61,6 +61,13 @@ internal object PortableArchiveIO {
         require(password.size in MIN_NEW_PASSWORD_LENGTH..1024) {
             "Hasło nowego archiwum musi mieć od 12 do 1024 znaków."
         }
+        require(password.any { !it.isWhitespace() }) {
+            "Hasło nie może składać się wyłącznie z białych znaków."
+        }
+        val max = EncryptedArchiveCodec.MAX_PAYLOAD_BYTES
+        require(fields.entries.sumOf { (key, value) -> key.length.toLong() + value.length } <= max.toLong()) {
+            "Dane przekraczają limit 64 MiB kopii zapasowej."
+        }
         val encoded = VCardCodec.encodeArchive(fields)
         val payload = encoded.toByteArray(Charsets.UTF_8)
         return try {
