@@ -1,0 +1,72 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: CC0-1.0
+package pl.gov.obywatel.android
+
+import kotlin.math.sin
+import kotlin.math.cos
+import org.junit.Test
+
+class PreviewMotionDurabilityTest {
+    @Test fun thirtyMinuteStreamStaysFiniteAndBounded() {
+        val filter = PreviewMotionFilter()
+        filter.update(0f, 0f, 1L)
+        repeat(90_000) { i ->
+            val phase = i * 0.02
+            val tilt = filter.update((sin(phase) * 80).toFloat(), (cos(phase) * 170).toFloat(),
+                1L + (i + 1L) * 20_000_000L)
+            check(tilt.pitch.isFinite() && tilt.pitch in -24f..24f)
+            check(tilt.roll.isFinite() && tilt.roll in -24f..24f)
+        }
+    }
+
+    @Test fun repeatedLifecycleCyclesNeverRetainOldCalibration() {
+        val session = PreviewMotionSession()
+        var starts = 0
+        var stops = 0
+        repeat(1_000) { i ->
+            val time = 1L + i * 1_000_000_000L
+            check(session.start { starts++; true })
+            check(session.sample(30f, -45f, time) == PreviewTilt())
+            check(session.sample(50f, -25f, time + 100_000_000L) != PreviewTilt())
+            session.stop { stops++ }
+            check(session.sample(60f, 20f, time + 200_000_000L) == null)
+        }
+        check(starts == 1_000 && stops == 1_000)
+    }
+
+    @Test fun stationaryInputDoesNotDrift() {
+        val filter = PreviewMotionFilter()
+        filter.update(42f, -73f, 1L)
+        repeat(10_000) { i ->
+            check(filter.update(42f, -73f, 1L + (i + 1L) * 20_000_000L) == PreviewTilt())
+        }
+    }
+
+    @Test fun invalidBurstDoesNotCorruptCurrentState() {
+        val filter = PreviewMotionFilter()
+        filter.update(0f, 0f, 1L)
+        val before = filter.update(15f, -20f, 100_000_001L)
+        repeat(1_000) { i ->
+            check(filter.update(Float.NaN, 0f, 200_000_001L + i * 20_000_000L) == before)
+        }
+        check(filter.update(40f, 40f, 25_000_000_001L) == PreviewTilt())
+    }
+
+    @Test fun failedUnregistrationStillClosesSession() {
+        val session = PreviewMotionSession()
+        session.start { true }
+        session.sample(10f, 20f, 1L)
+        check(runCatching { session.stop { error("test failure") } }.isFailure)
+        check(session.sample(30f, 40f, 100_000_001L) == null)
+        check(session.start { true })
+        check(session.sample(45f, -45f, 200_000_001L) == PreviewTilt())
+    }
+
+    @Test fun rejectedStartDoesNotCreateCalibration() {
+        val session = PreviewMotionSession()
+        repeat(100) { check(!session.start { false }) }
+        check(session.sample(20f, 30f, 1L) == null)
+        check(session.start { true })
+        check(session.sample(-40f, 80f, 100_000_001L) == PreviewTilt())
+    }
+}
