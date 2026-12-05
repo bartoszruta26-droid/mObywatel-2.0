@@ -1117,6 +1117,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             pendingExportUri = uri
             importStatus = "Wybrano miejsce zapisu. Potwierdź zapis archiwum; istniejący plik o tej nazwie może zostać zastąpiony."
         } else {
+            exportSnapshot = emptyMap()
             importStatus = "Eksport anulowany — plik nie został zapisany."
         }
     }
@@ -2034,7 +2035,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         }
         pendingExportUri?.let { destinationUri ->
             AlertDialog(
-                onDismissRequest = { pendingExportUri = null },
+                onDismissRequest = {
+                    if (!exportBusy) {
+                        pendingExportUri = null
+                        exportSnapshot = emptyMap()
+                    }
+                },
                 title = { Text("Potwierdzenie eksportu vCard") },
                 text = {
                     Text("Zapiszesz ${exportSnapshot.size} pól oraz katalog dokumentów z ich grupami i ustawieniami widoczności. Jeżeli w wybranym miejscu istnieje plik o tej samej nazwie, jego zawartość zostanie zastąpiona. Czy kontynuować?")
@@ -2072,12 +2078,14 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 }
                             exportBusy = false
                             pendingExportUri = null
+                            exportSnapshot = emptyMap()
                         }
                     }) { Text(if (exportBusy) "Zapisywanie…" else "Potwierdź zapis") }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
+                    TextButton(enabled = !exportBusy, onClick = {
                         pendingExportUri = null
+                        exportSnapshot = emptyMap()
                         importStatus = "Eksport anulowany — plik docelowy nie został zmieniony."
                     }) { Text("Anuluj") }
                 }
