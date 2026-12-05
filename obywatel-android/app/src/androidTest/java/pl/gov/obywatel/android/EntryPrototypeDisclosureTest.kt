@@ -21,5 +21,8 @@ class EntryPrototypeDisclosureTest {
         composeRule.onNodeWithText("Logowanie lokalne").assertIsDisplayed()
         composeRule.onNodeWithText("Wróć").assertIsDisplayed()
         composeRule.onNodeWithText("Hasło", substring = false).assertDoesNotExist()
+        composeRule.onNodeWithText("Wróć").performClick()
+        composeRule.onNodeWithText("Dzień dobry!").assertIsDisplayed()
+        composeRule.onNodeWithText("Zaloguj się do aplikacji").assertIsDisplayed()
     }
 }
