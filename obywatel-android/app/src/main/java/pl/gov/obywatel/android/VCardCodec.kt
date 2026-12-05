@@ -390,15 +390,22 @@ internal object VCardCodec {
         return out.toString()
     }
 
-    private fun unfold(raw: String): List<String> =
-        raw.replace("\r\n", "\n").replace('\r', '\n').split('\n')
-            .filter { it.isNotEmpty() }
-            .fold(mutableListOf()) { acc, line ->
-                if ((line.startsWith(" ") || line.startsWith("\t")) && acc.isNotEmpty()) {
-                    acc[acc.lastIndex] = acc.last() + line.substring(1)
-                } else acc += line
-                acc
+    private fun unfold(raw: String): List<String> {
+        val result = mutableListOf<String>()
+        var current: StringBuilder? = null
+        for (line in raw.lineSequence()) {
+            if (line.isEmpty()) continue
+            val previous = current
+            if (previous != null && (line.startsWith(" ") || line.startsWith("\t"))) {
+                previous.append(line, 1, line.length)
+            } else {
+                if (previous != null) result.add(previous.toString())
+                current = StringBuilder(line)
             }
+        }
+        current?.let { result.add(it.toString()) }
+        return result
+    }
 
     private fun fold(lines: List<String>): List<String> {
         val result = mutableListOf<String>()
