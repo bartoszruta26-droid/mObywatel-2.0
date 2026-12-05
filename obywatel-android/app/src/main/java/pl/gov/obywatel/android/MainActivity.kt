@@ -2292,8 +2292,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             // Validate every known auxiliary section before the first persistent write.
                             // Individual stores still perform content and device-specific validation.
                             RestoreArchivePreflight.validate(incoming)
-                            val mergedProfile = current.toMutableMap().apply { putAll(profileValues) }
-                            PersonalDataPropagation.apply(mergedProfile)
+                            val mergedProfile = mergeProfileForRestore(current, profileValues)
                             RestoreProgressJournal.begin(context)
                             DemoIdentityStore.save(context, mergedProfile)
                             RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.AUXILIARY_STORES)
@@ -2328,7 +2327,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             }
                             RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.VERIFICATION)
                             val persisted = DemoIdentityStore.loadStrict(context)
-                            require(profileValues.all { (key, value) -> persisted[key] == value }) {
+                            require(persisted == mergedProfile) {
                                 "Weryfikacja zapisu nie powiodła się. Dane profilu nie odpowiadają importowi."
                             }
                             val auxiliaryCount = incoming.keys.count {
