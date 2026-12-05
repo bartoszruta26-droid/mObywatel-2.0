@@ -43,8 +43,11 @@ internal object RestoreArchivePreflight {
                     // malformed values that would otherwise be silently ignored.
                     val items = optionalArray(root, name)
                     require(section != "originalAttachmentArchive" || root.has(name))
+                    val seen = mutableSetOf<String>()
                     for (i in 0 until items.length()) {
                         val item = items.getJSONObject(i)
+                        if (section == "signedPdfArchive") validateSignedPdf(item, seen)
+                        if (section == "localRegistryArchive") validateRegistryFile(item, seen)
                         if (section == "familyHealthArchive") {
                             val vaccines = optionalArray(item, "vaccines")
                             for (j in 0 until vaccines.length()) vaccines.getJSONObject(j)
@@ -81,6 +84,48 @@ internal object RestoreArchivePreflight {
             restored[id] = fields
         }
         return restored
+    }
+
+    private fun validateSignedPdf(item: JSONObject, seen: MutableSet<String>) {
+        validateFileId(item, seen)
+        item.getString("name")
+        val pdf = decodeBounded(item.getString("pdf"), 50 * 1024 * 1024)
+        try {
+            require(pdf.size >= 6 && String(pdf, 0, 5, Charsets.US_ASCII) == "%PDF-")
+        } finally {
+            pdf.fill(0)
+        }
+        if (item.has("signature")) {
+            decodeBounded(item.getString("signature"), 10 * 1024 * 1024).fill(0)
+        }
+    }
+
+    private fun validateRegistryFile(item: JSONObject, seen: MutableSet<String>) {
+        validateFileId(item, seen)
+        item.getString("title")
+        val bytes = decodeBounded(item.getString("bytes"), 50 * 1024 * 1024)
+        try {
+            val actual = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString("") { "%02x".format(it) }
+            require(actual.equals(item.getString("sha256"), ignoreCase = true))
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    private fun validateFileId(item: JSONObject, seen: MutableSet<String>) {
+        val id = item.getString("id")
+        require(id.matches(Regex("[A-Fa-f0-9-]{16,64}")) && seen.add(id))
+    }
+
+    private fun decodeBounded(value: String, limit: Int): ByteArray {
+        require(value.isNotEmpty() && value.length.toLong() <= ((limit.toLong() + 2) / 3) * 4)
+        val decoded = java.util.Base64.getDecoder().decode(value)
+        if (decoded.isEmpty() || decoded.size > limit) {
+            decoded.fill(0)
+            throw IllegalArgumentException("Nieprawidłowy rozmiar danych załącznika.")
+        }
+        return decoded
     }
 
     private fun optionalArray(root: JSONObject, name: String): JSONArray =
