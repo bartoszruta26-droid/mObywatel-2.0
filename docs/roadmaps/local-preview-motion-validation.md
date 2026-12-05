@@ -1,0 +1,86 @@
+<!-- SPDX-FileCopyrightText: 2026 bartoszruta26-droid -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
+# Walidacja animacji lokalnego podglądu — urządzenia i dostępność
+
+Zakres: podgląd wzoru na Androidzie, obsługa ustawień ograniczenia ruchu, cyklu życia i kontrola wydajności UI. Nie jest to procedura potwierdzania autentyczności dokumentów. Używać wyłącznie fikcyjnych próbek bez danych osobowych, numerów dokumentów i znaków instytucjonalnych; nie eksportować ani nie udostępniać danych z rzeczywistych dokumentów.
+
+## Stan odniesienia
+
+- PR: #288, gałąź `fix/credential-preview-motion-stability`.
+- Poprzedni potwierdzony zielony CI: `844ab8f4301be3199ea5b1aa29ae4afb25d4200f`.
+- Kod do pomiaru: aktualny, zapisany pełny SHA gałęzi po zielonym CI.
+- Identyfikator aplikacji testowej: `pl.gov.obywatel.android.prototype`.
+- Wyniki urządzenia fizycznego: **NIE WYKONANO**. Testy JVM i emulatora nie są pomiarami CPU/GPU na telefonie.
+
+## 1. Przygotowanie
+
+1. Wybierz urządzenie testowe, a nie urządzenie zawierające wrażliwe dane.
+2. Zanotuj: SHA APK, rodzaj kompilacji, model, wersję Androida, RAM, częstotliwość odświeżania, stan zasilania i temperaturę, ustawienie animator_duration_scale.
+3. Wyłącz inne aplikacje zakłócające pomiar; nie zmieniaj ustawień urządzenia niezwiązanych z testem. Nie obniżaj zabezpieczeń urządzenia.
+4. Wybierz tę samą fikcyjną próbkę w całym eksperymencie. Sprawdź widoczność napisu WZÓR / podgląd lokalny.
+5. Oddziel pomiary czasu klatek od pomiarów debuggera. Rozgrzej aplikację 10 sekund przed każdą próbą; wykonaj trzy próby po 60 sekund dla każdego scenariusza.
+
+## 2. Scenariusze akceptacyjne
+
+| ID kolejki PR | Scenariusz | Warunek akceptacji | Dowód |
+| --- | --- | --- | --- |
+| 07 | Fizyczna zmiana obrotu urządzenia | Po obrocie ekran działa, a ustawienia podglądu pozostają dostępne; brak skoku do nieprawidłowej pozycji po ponownej kalibracji | ręczny test i opis urządzenia |
+| 08 | Czujnik dostępny / niedostępny | Czytelny stan sterowania, brak awarii i niezamierzonego ruchu | urządzenie z czujnikiem oraz wariant bez czujnika |
+| 11 | Ekran do tła i z powrotem | W tle brak aktywnej pętli ruchu; po powrocie stan zgodny z ustawieniami systemu | ślad System Trace + obserwacja UI |
+| 12 | Zmiana dwóch fikcyjnych próbek | Nowa próbka zaczyna w neutralnym stanie; brak przeniesienia poprzedniego pochylenia | 10 przełączeń i test UI |
+| 13 | Spójność pary osi | Testy Snapshot potwierdzają spójną aktualizację pary; ocena czasu klatki pozostaje osobnym pomiarem | testy instrumentalne |
+| 14 | Nieruchomy podgląd | Raport CPU, pamięci i klatek dla trybu statycznego i aktywnego bez poruszania urządzeniem | trzy pomiary na wariant |
+| 15 | Słabsze urządzenie | Brak awarii i OOM; zapis rzeczywistej płynności oraz obciążenia, bez deklarowania niezmierzonych FPS | Android Studio System Trace / Perfetto |
+| 16 | Długa sesja | 30 min testu UI z kontrolą błędów i pamięci; model 90 000 próbek jest jedynie uzupełnieniem | ślad i pomiary w 0, 10, 20, 30 min |
+| 17 | Rekompozycje | Porównać liczbę rekompozycji w trybie statycznym i aktywnym przy tej samej próbce; nie wyciągać z tego samego liczbowych wniosków o FPS | Layout Inspector, osobna sesja debug |
+| 18 | TalkBack | Przycisk ogłasza stan i akcję; komunikaty nie zagłuszają ciągłym powtarzaniem; oznaczenie WZÓR jest czytelne | ręczny odsłuch, test semantyki |
+| 19 | Wyłączenie animacji w systemie | Ruch i odtwarzanie GIF zatrzymane; przywrócenie ustawienia nie uruchamia ruchu samoczynnie | ręczna zmiana systemowa i testy |
+| 20 | Duża czcionka | Przycisk, status i oznaczenie wzoru czytelne przy 200% fontScale; brak przycięcia istotnego tekstu | test UI i urządzenie |
+| 21 | Układ pionowy i poziomy podglądu | Oba układy dostępne, stałe oznaczenie lokalnego podglądu obecne | testy fikcyjnej próbki |
+| 22 | Motyw i okno | Zmiana motywu oraz rozmiaru okna bez utraty dostępności przycisku i oznaczenia wzoru | testy komponentów + rzeczywisty resize |
+
+## 3. Pomiary
+
+Na komputerze z zainstalowanymi Android Platform Tools, po podłączeniu autoryzowanego urządzenia testowego:
+
+```sh
+PKG=pl.gov.obywatel.android.prototype
+adb devices
+adb shell getprop ro.build.version.release
+adb shell settings get global animator_duration_scale
+adb shell dumpsys gfxinfo "$PKG" reset
+# Wykonaj jeden scenariusz przez ustalony czas.
+adb shell dumpsys gfxinfo "$PKG" framestats > frames.txt
+adb shell dumpsys meminfo "$PKG" > memory.txt
+adb shell dumpsys cpuinfo > cpu-snapshot.txt
+```
+
+Powtórzyć dla każdej próby, zapisując osobny katalog wynikowy. Nie włączać śledzenia klawiatury, zrzutów prywatnych ekranów ani eksportu rzeczywistych dokumentów. Nie wysyłać pełnych logów zawierających dane osobowe do repozytorium.
+
+- Czas klatek: raportować liczbę klatek, percentyle p50/p90/p95/p99 i jank zgodnie z narzędziem; uwzględniać częstotliwość odświeżania. Nie interpretować liczby klatek nieruchomego UI jako FPS animacji.
+- CPU: pojedynczy wynik dumpsys cpuinfo jest migawką, nie średnią z całego testu. Do średnich i rozkładów użyć śladu System Trace/Perfetto, w identycznych warunkach.
+- GPU: użyć dostępnych na danym urządzeniu danych FrameTimeline, Android GPU Inspector lub liczników producenta. Jeżeli liczników nie ma, oznaczyć GPU jako **brak pomiaru**; nie wyliczać obciążenia GPU z czasu klatek.
+- Pamięć: porównać PSS w kolejnych punktach pomiaru; narastanie pamięci wymaga dalszego badania, samo w sobie nie dowodzi wycieku.
+- Rekompozycje: osobny przebieg z Layout Inspector; narzędzie wpływa na wydajność i nie może zastąpić pomiaru bez debuggera.
+
+Dokumentacja narzędzi: [Android System Trace](https://developer.android.com/studio/profile/system-trace), [Layout Inspector](https://developer.android.com/studio/debug/layout-inspector), [Perfetto](https://perfetto.dev/docs/).
+
+## 4. Szablon raportu — nieuzupełnione dane
+
+| Pole | Wynik |
+| --- | --- |
+| Pełny SHA / typ APK | do uzupełnienia |
+| Urządzenie / Android / odświeżanie | do uzupełnienia |
+| Scenariusz / próba / czas | do uzupełnienia |
+| p50/p95/p99 / jank | brak pomiaru |
+| CPU / GPU | brak pomiaru |
+| PSS na początku i końcu | brak pomiaru |
+| Rekompozycje | brak pomiaru |
+| TalkBack / duża czcionka / obrót | do weryfikacji |
+| Błędy, ANR, OOM | do weryfikacji |
+| Ostateczna decyzja | wstrzymana do uzyskania dowodów |
+
+## 5. Bramka końcowa
+
+Nie scalać kodu na podstawie samego kompilatora, zielonego lint lub symulacji czystej reguły. Wymagać aktualnego pełnego SHA, pomyślnych kroków JVM i emulatora, przeglądu diff oraz rzeczywistych pomiarów dla twierdzeń o wydajności na sprzęcie. Brak sprzętu oznacza otwarte zadanie, nie pomiar zerowy ani zaliczenie.
