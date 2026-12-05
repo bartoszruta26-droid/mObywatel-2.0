@@ -1121,46 +1121,41 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             importStatus = "Eksport anulowany — plik nie został zapisany."
         }
     }
+    var pendingEncryptedImport by remember { mutableStateOf<ByteArray?>(null) }
     val importVCardLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 importBusy = true
-                importStatus = "Odczytywanie i sprawdzanie pliku vCard…"
+                importStatus = "Odczytywanie archiwum…"
+                pendingImport = null
+                pendingEncryptedImport?.fill(0)
+                pendingEncryptedImport = null
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= 256 * 1024 * 1024) { "Plik vCard przekracza limit 256 MB." }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        } ?: error("Nie można otworzyć wybranego pliku.")
+                        val bytes = context.contentResolver.openInputStream(uri)?.use(PortableArchiveIO::readForImport)
+                            ?: error("Nie można otworzyć wybranego pliku.")
                         require(bytes.isNotEmpty()) { "Wybrany plik jest pusty." }
-                        val raw = runCatching {
-                            Charsets.UTF_8.newDecoder()
-                                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-                                .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
-                        }.getOrElse { String(bytes, java.nio.charset.Charset.forName("windows-1250")) }
-                        VCardCodec.decodeForImport(raw) { percent ->
-                            scope.launch(Dispatchers.Main) { importStatus = "Odczytywanie vCard: $percent%" }
-                        }.also {
-                            require(it.isNotEmpty()) { "Archiwum nie zawiera danych." }
+                        if (PortableArchiveIO.hasEncryptedMagic(bytes)) {
+                            bytes to null
+                        } else {
+                            val fields = try {
+                                PortableArchiveIO.decodeLegacy(bytes)
+                            } finally {
+                                bytes.fill(0)
+                            }
+                            require(fields.isNotEmpty()) { "Archiwum nie zawiera danych." }
+                            null to fields
                         }
                     }
                 }
-                result.onSuccess {
-                    pendingImport = it
-                    importStatus = "Plik odczytany i poprawny. Sprawdź zakres danych przed zatwierdzeniem."
+                result.onSuccess { (encrypted, fields) ->
+                    pendingEncryptedImport = encrypted
+                    pendingImport = fields
+                    importStatus = if (encrypted != null) "Archiwum chronione wymaga hasła."
+                        else "Plik odczytany. Sprawdź zakres danych przed zatwierdzeniem."
                 }.onFailure {
                     pendingImport = null
-                    importStatus = "Błąd importu: ${it.message ?: "nieprawidłowy plik"}"
+                    importStatus = "Błąd odczytu archiwum. Sprawdź format i rozmiar pliku."
                 }
                 importBusy = false
             }
@@ -2087,6 +2082,67 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         pendingExportUri = null
                         exportSnapshot = emptyMap()
                         importStatus = "Eksport anulowany — plik docelowy nie został zmieniony."
+                    }) { Text("Anuluj") }
+                }
+            )
+        }
+        pendingEncryptedImport?.let { envelope ->
+            var password by remember(envelope) { mutableStateOf("") }
+            var passwordError by remember(envelope) { mutableStateOf(false) }
+            AlertDialog(
+                onDismissRequest = {
+                    if (!importBusy) {
+                        password = ""
+                        envelope.fill(0)
+                        pendingEncryptedImport = null
+                    }
+                },
+                title = { Text("Otwórz szyfrowane archiwum") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Podaj hasło archiwum. Dane zostaną odczytane dopiero po sprawdzeniu integralności.")
+                        OutlinedTextField(
+                            value = password, onValueChange = { password = it.take(1024); passwordError = false },
+                            label = { Text("Hasło archiwum") }, singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(), enabled = !importBusy,
+                            isError = passwordError, modifier = Modifier.fillMaxWidth()
+                        )
+                        if (passwordError) Text("Nieprawidłowe hasło, uszkodzony plik lub nieobsługiwana wersja.",
+                            color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !importBusy && password.isNotEmpty(), onClick = {
+                        val secret = password.toCharArray()
+                        password = ""
+                        importBusy = true
+                        scope.launch {
+                            val result = try {
+                                withContext(Dispatchers.IO) {
+                                    runCatching { PortableArchiveIO.decodeProtected(envelope, secret) }
+                                }
+                            } finally {
+                                secret.fill('\\u0000')
+                            }
+                            result.onSuccess { fields ->
+                                pendingImport = fields
+                                envelope.fill(0)
+                                pendingEncryptedImport = null
+                                importStatus = "Archiwum odszyfrowane i uwierzytelnione. Sprawdź zakres importu."
+                            }.onFailure {
+                                passwordError = true
+                                importStatus = "Nie udało się otworzyć archiwum."
+                            }
+                            importBusy = false
+                        }
+                    }) { Text(if (importBusy) "Odszyfrowywanie…" else "Otwórz") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !importBusy, onClick = {
+                        password = ""
+                        envelope.fill(0)
+                        pendingEncryptedImport = null
+                        importStatus = "Import anulowany."
                     }) { Text("Anuluj") }
                 }
             )
