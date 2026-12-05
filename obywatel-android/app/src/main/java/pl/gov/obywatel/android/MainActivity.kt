@@ -2129,6 +2129,39 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 (it in current.keys || it in documentEditorImportableFieldKeys() || isSupportedDynamicDocumentField(it)) &&
                                     !it.startsWith("cs_") && !it.startsWith("dp_")
                             }
+                            // Validate catalog and placements against the prospective configuration
+                            // before any profile, group or auxiliary store is modified.
+                            val prospectiveGroups = incoming["documentGroupConfiguration"]
+                                ?.let { parseDocumentGroupConfiguration(it).groups }
+                                ?: loadDocumentGroupConfiguration(context).groups
+                            val knownDocumentIds = documentDisplayOptions.map { it.first }.toSet()
+                            val importedCatalogIds = incoming["documentCatalogManifest"]?.let { rawManifest ->
+                                val manifest = org.json.JSONArray(rawManifest)
+                                buildSet {
+                                    for (index in 0 until manifest.length()) {
+                                        val item = manifest.optJSONObject(index)
+                                            ?: error("Nieprawidłowy wpis katalogu dokumentów w archiwum.")
+                                        val id = item.optString("id").trim()
+                                        val title = item.optString("title").trim()
+                                        val group = item.optString("group").trim()
+                                        require(
+                                            id.isNotBlank() && title.isNotBlank() &&
+                                                migrateDocumentGroupName(group) in prospectiveGroups
+                                        ) {
+                                            "Archiwum zawiera nieprawidłowy opis dokumentu: $id."
+                                        }
+                                        require(add(id)) { "Archiwum zawiera powtórzony identyfikator dokumentu: $id." }
+                                    }
+                                }
+                            } ?: knownDocumentIds
+                            val importedPlacements = incoming.filterKeys {
+                                it.startsWith("dp_") &&
+                                    it.removePrefix("dp_") in knownDocumentIds &&
+                                    it.removePrefix("dp_") in importedCatalogIds
+                            }.mapKeys { it.key.removePrefix("dp_") }
+                            require(importedPlacements.values.all { it in setOf("dashboard", "other", "hidden") }) {
+                                "Archiwum zawiera nieprawidłowe ustawienie widoczności dokumentu."
+                            }
                             val mergedProfile = current.toMutableMap().apply { putAll(profileValues) }
                             PersonalDataPropagation.apply(mergedProfile)
                             DemoIdentityStore.save(context, mergedProfile)
@@ -2147,34 +2180,6 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             incoming["localRegistryArchive"]?.let { pl.gov.obywatel.android.ui.registry.importLocalRegistryArchive(context, it) }
                             incoming["activityHistoryArchive"]?.let { importActivityHistoryArchive(context, it) }
                             LegitimacyPreviewSettingsStore.importAll(context, incoming)
-                            val knownDocumentIds = documentDisplayOptions.map { it.first }.toSet()
-                            val importedCatalogIds = incoming["documentCatalogManifest"]?.let { rawManifest ->
-                                val manifest = org.json.JSONArray(rawManifest)
-                                buildSet {
-                                    for (index in 0 until manifest.length()) {
-                                        val item = manifest.optJSONObject(index)
-                                            ?: error("Nieprawidłowy wpis katalogu dokumentów w archiwum.")
-                                        val id = item.optString("id").trim()
-                                        val title = item.optString("title").trim()
-                                        val group = item.optString("group").trim()
-                                        require(
-                                            id.isNotBlank() && title.isNotBlank() &&
-                                                migrateDocumentGroupName(group) in loadDocumentGroupConfiguration(context).groups
-                                        ) {
-                                            "Archiwum zawiera nieprawidłowy opis dokumentu: $id."
-                                        }
-                                        require(add(id)) { "Archiwum zawiera powtórzony identyfikator dokumentu: $id." }
-                                    }
-                                }
-                            } ?: knownDocumentIds
-                            val importedPlacements = incoming.filterKeys {
-                                it.startsWith("dp_") &&
-                                    it.removePrefix("dp_") in knownDocumentIds &&
-                                    it.removePrefix("dp_") in importedCatalogIds
-                            }.mapKeys { it.key.removePrefix("dp_") }
-                            require(importedPlacements.values.all { it in setOf("dashboard", "other", "hidden") }) {
-                                "Archiwum zawiera nieprawidłowe ustawienie widoczności dokumentu."
-                            }
                             if (importedPlacements.isNotEmpty()) {
                                 // Ustawienia z jawnie wskazanego archiwum mają pierwszeństwo
                                 // przed wartościami lokalnymi, również dla służby zbrojnej.
