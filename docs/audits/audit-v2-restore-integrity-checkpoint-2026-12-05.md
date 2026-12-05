@@ -1,3 +1,7 @@
+<!--
+SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+SPDX-License-Identifier: EUPL-1.2
+-->
 # G-08 — restore integrity checkpoint, 2026-12-05
 
 Base: 85824cdb3714c0f264c3e6e14002a9607792b08b.
