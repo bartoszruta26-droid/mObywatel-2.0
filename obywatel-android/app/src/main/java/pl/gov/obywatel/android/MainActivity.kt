@@ -1108,17 +1108,49 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var pendingImport by remember { mutableStateOf<Map<String, String>?>(null) }
     var importStatus by remember { mutableStateOf("") }
     var exportSnapshot by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var pendingExportUri by remember { mutableStateOf<Uri?>(null) }
     var importBusy by remember { mutableStateOf(false) }
     var exportBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val exportVCardLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-vcard")) { uri ->
-        if (uri != null) {
-            pendingExportUri = uri
-            importStatus = "Wybrano miejsce zapisu. Potwierdź zapis archiwum; istniejący plik o tej nazwie może zostać zastąpiony."
+    var pendingExportPassword by remember { mutableStateOf(false) }
+    var exportEnvelope by remember { mutableStateOf<ByteArray?>(null) }
+    val exportVCardLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val envelope = exportEnvelope
+        exportEnvelope = null
+        if (uri == null) {
+            envelope?.fill(0)
+            importStatus = "Eksport anulowany — nie zapisano archiwum."
+        } else if (envelope == null) {
+            importStatus = "Brak przygotowanego archiwum. Rozpocznij eksport ponownie."
         } else {
-            exportSnapshot = emptyMap()
-            importStatus = "Eksport anulowany — plik nie został zapisany."
+            exportBusy = true
+            scope.launch {
+                val result = try {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val output = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: error("Nie można otworzyć strumienia zapisu.")
+                            output.use { it.write(envelope); it.flush() }
+                            val saved = context.contentResolver.openInputStream(uri)?.use {
+                                PortableArchiveIO.readBounded(it, envelope.size)
+                            } ?: error("Nie można odczytać zapisanego pliku.")
+                            try {
+                                require(saved.contentEquals(envelope)) { "Weryfikacja zapisu nie powiodła się." }
+                            } finally {
+                                saved.fill(0)
+                            }
+                            ActivityHistoryStore.record(context, "Import i eksport",
+                                "Zapisano szyfrowane archiwum", details = "Rozmiar: ${envelope.size} bajtów")
+                            "Zapisano i zweryfikowano szyfrowane archiwum (.owdb)."
+                        }
+                    }
+                } finally {
+                    envelope.fill(0)
+                }
+                result.onSuccess { importStatus = it }.onFailure {
+                    importStatus = "Błąd zapisu lub weryfikacji. Nie używaj niepełnego pliku."
+                }
+                exportBusy = false
+            }
         }
     }
     var pendingEncryptedImport by remember { mutableStateOf<ByteArray?>(null) }
@@ -1618,16 +1650,13 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         require(snapshot.isNotEmpty()) {
                                             "Brak danych do eksportu. Najpierw uzupełnij i zapisz dane w ustawieniach."
                                         }
-                                        VCardCodec.encodeArchive(snapshot) { percent ->
-                                            scope.launch(Dispatchers.Main) { importStatus = "Przygotowywanie archiwum vCard: $percent%" }
-                                        }
                                         snapshot
                                     }
                                 }
                                 result.onSuccess {
                                     exportSnapshot = it
-                                    importStatus = "Archiwum przygotowane. Wybierz miejsce zapisu."
-                                    exportVCardLauncher.launch("obywatel-archiwum.vcf")
+                                    importStatus = "Archiwum przygotowane. Ustaw hasło ochrony."
+                                    pendingExportPassword = true
                                 }.onFailure {
                                     importStatus = "Nie można przygotować eksportu: ${it.message ?: "nieznany błąd"}"
                                 }
@@ -2028,60 +2057,75 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                 }
             )
         }
-        pendingExportUri?.let { destinationUri ->
+        if (pendingExportPassword) {
+            var password by remember { mutableStateOf("") }
+            var confirmation by remember { mutableStateOf("") }
+            val validPassword = password.length >= PortableArchiveIO.MIN_NEW_PASSWORD_LENGTH && password == confirmation
             AlertDialog(
                 onDismissRequest = {
                     if (!exportBusy) {
-                        pendingExportUri = null
+                        password = ""
+                        confirmation = ""
+                        pendingExportPassword = false
                         exportSnapshot = emptyMap()
                     }
                 },
-                title = { Text("Potwierdzenie eksportu vCard") },
+                title = { Text("Szyfrowana kopia danych") },
                 text = {
-                    Text("Zapiszesz ${exportSnapshot.size} pól oraz katalog dokumentów z ich grupami i ustawieniami widoczności. To archiwum vCard NIE jest szyfrowane i może zawierać dane osobowe, zdrowotne i dokumenty dzieci. Wybierz prywatny magazyn, nie udostępniaj pliku osobom nieuprawnionym. Jeżeli plik o tej samej nazwie istnieje, jego zawartość zostanie zastąpiona. Czy kontynuować?")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Archiwum może zawierać dane osobowe i zdrowotne. Zostanie zaszyfrowane przed wyborem miejsca zapisu. Użyj długiego, unikalnego hasła. Bez niego odzyskanie danych nie będzie możliwe.")
+                        OutlinedTextField(
+                            value = password, onValueChange = { password = it.take(1024) },
+                            label = { Text("Hasło (co najmniej 12 znaków)") }, singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(), enabled = !exportBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = confirmation, onValueChange = { confirmation = it.take(1024) },
+                            label = { Text("Powtórz hasło") }, singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(), enabled = !exportBusy,
+                            isError = confirmation.isNotEmpty() && password != confirmation,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 },
                 confirmButton = {
-                    TextButton(enabled = !exportBusy, onClick = {
+                    TextButton(enabled = !exportBusy && validPassword, onClick = {
+                        val secret = password.toCharArray()
+                        password = ""
+                        confirmation = ""
+                        exportBusy = true
+                        val snapshot = exportSnapshot
                         scope.launch {
-                            exportBusy = true
-                            importStatus = "Zapisywanie i weryfikowanie archiwum vCard…"
-                            val snapshot = exportSnapshot.toMap()
-                            val result = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    require(snapshot.isNotEmpty()) { "Brak danych do eksportu." }
-                                    val bytes = VCardCodec.encodeArchive(snapshot).toByteArray(Charsets.UTF_8)
-                                    val output = context.contentResolver.openOutputStream(destinationUri, "wt")
-                                        ?: error("Android nie udostępnił strumienia zapisu dla wybranego pliku.")
-                                    output.use { it.write(bytes); it.flush() }
-                                    val savedBytes = context.contentResolver.openInputStream(destinationUri)?.use { it.readBytes() }
-                                        ?: error("Nie można ponownie odczytać zapisanego pliku vCard.")
-                                    require(savedBytes.isNotEmpty()) { "Zapisany plik vCard jest pusty." }
-                                    val verified = VCardCodec.decodeArchive(String(savedBytes, Charsets.UTF_8))
-                                    require(verified == snapshot) {
-                                        "Weryfikacja zapisu nie powiodła się: odczytane dane różnią się od eksportowanych."
-                                    }
-                                    ActivityHistoryStore.record(context, "Import i eksport",
-                                        "Wyeksportowano i zweryfikowano archiwum vCard",
-                                        details = "Liczba pól: ${snapshot.size}")
-                                    "Zapisano i zweryfikowano ${snapshot.size} pól oraz katalog dokumentów (${bytes.size} bajtów) w pliku vCard."
+                            importStatus = "Szyfrowanie i sprawdzanie archiwum…"
+                            val result = try {
+                                withContext(Dispatchers.IO) {
+                                    runCatching { PortableArchiveIO.encodeProtected(snapshot, secret) }
                                 }
+                            } finally {
+                                secret.fill(0.toChar())
                             }
-                            result.onSuccess { importStatus = it }
-                                .onFailure {
-                                    ActivityHistoryStore.record(context, "Import i eksport", "Eksport archiwum vCard", outcome = "Błąd")
-                                    importStatus = "Błąd eksportu: ${it.message ?: "nieznany błąd"}"
-                                }
                             exportBusy = false
-                            pendingExportUri = null
-                            exportSnapshot = emptyMap()
+                            result.onSuccess {
+                                exportSnapshot = emptyMap()
+                                pendingExportPassword = false
+                                exportEnvelope?.fill(0)
+                                exportEnvelope = it
+                                importStatus = "Wybierz miejsce zapisu zaszyfrowanego pliku."
+                                exportVCardLauncher.launch("obywatel-archiwum.owdb")
+                            }.onFailure {
+                                importStatus = "Nie można zaszyfrować archiwum. Sprawdź rozmiar danych i spróbuj ponownie."
+                            }
                         }
-                    }) { Text(if (exportBusy) "Zapisywanie…" else "Potwierdź zapis") }
+                    }) { Text(if (exportBusy) "Szyfrowanie…" else "Zaszyfruj i zapisz") }
                 },
                 dismissButton = {
                     TextButton(enabled = !exportBusy, onClick = {
-                        pendingExportUri = null
+                        password = ""
+                        confirmation = ""
+                        pendingExportPassword = false
                         exportSnapshot = emptyMap()
-                        importStatus = "Eksport anulowany — plik docelowy nie został zmieniony."
+                        importStatus = "Eksport anulowany."
                     }) { Text("Anuluj") }
                 }
             )
