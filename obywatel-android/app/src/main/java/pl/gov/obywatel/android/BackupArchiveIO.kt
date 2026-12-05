@@ -48,8 +48,13 @@ internal object BackupArchiveIO {
             "Hasło nowego archiwum musi mieć od 12 do 1024 znaków."
         }
         require(password.any { !it.isWhitespace() }) { "Hasło nie może składać się wyłącznie z białych znaków." }
+        val max = EncryptedArchiveCodec.MAX_PAYLOAD_BYTES
+        require(fields.entries.sumOf { (key, value) -> key.length.toLong() + value.length } <= max.toLong()) {
+            "Dane przekraczają limit 64 MiB kopii zapasowej."
+        }
         val payload = VCardCodec.encodeArchive(fields).toByteArray(Charsets.UTF_8)
         try {
+            require(payload.size <= max) { "Archiwum przekracza limit 64 MiB." }
             // Validate before writing: an archive must preserve its snapshot.
             require(VCardCodec.decodeArchive(strictUtf8(payload)) == fields) {
                 "Nie udało się potwierdzić zgodności danych archiwum."
