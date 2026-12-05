@@ -22,23 +22,27 @@ internal object PortableArchiveIO {
         require(limit > 0)
         val buffer = ByteArray(8192)
         val output = ByteArrayOutputStream()
-        var total = 0
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            if (count == 0) {
-                val byte = input.read()
-                if (byte < 0) break
-                require(total < limit) { "Plik przekracza dopuszczalny rozmiar." }
-                output.write(byte)
-                total++
-            } else {
-                require(count <= limit - total) { "Plik przekracza dopuszczalny rozmiar." }
-                output.write(buffer, 0, count)
-                total += count
+        try {
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count == 0) {
+                    val byte = input.read()
+                    if (byte < 0) break
+                    require(total < limit) { "Plik przekracza dopuszczalny rozmiar." }
+                    output.write(byte)
+                    total++
+                } else {
+                    require(count <= limit - total) { "Plik przekracza dopuszczalny rozmiar." }
+                    output.write(buffer, 0, count)
+                    total += count
+                }
             }
+            return output.toByteArray()
+        } finally {
+            buffer.fill(0)
         }
-        return output.toByteArray()
     }
 
     fun readForImport(input: InputStream): ByteArray {
@@ -60,6 +64,13 @@ internal object PortableArchiveIO {
     fun encodeProtected(fields: Map<String, String>, password: CharArray): ByteArray {
         require(password.size in MIN_NEW_PASSWORD_LENGTH..1024) {
             "Hasło nowego archiwum musi mieć od 12 do 1024 znaków."
+        }
+        require(password.any { !it.isWhitespace() }) {
+            "Hasło nie może składać się wyłącznie z białych znaków."
+        }
+        val max = EncryptedArchiveCodec.MAX_PAYLOAD_BYTES
+        require(fields.entries.sumOf { (key, value) -> key.length.toLong() + value.length } <= max.toLong()) {
+            "Dane przekraczają limit 64 MiB kopii zapasowej."
         }
         val encoded = VCardCodec.encodeArchive(fields)
         val payload = encoded.toByteArray(Charsets.UTF_8)

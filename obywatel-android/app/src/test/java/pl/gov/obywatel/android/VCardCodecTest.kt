@@ -486,4 +486,18 @@ END:VCARD
             VCardCodec.decodeForImport(raw)
         }
     }
+
+    @Test
+    fun archiveFoldingPreservesSupplementaryUnicodeAtPhysicalLineBoundaries() {
+        val fields = mapOf("notes" to ("żółć 😀 ".repeat(100)))
+        val encoded = VCardCodec.encodeArchive(fields)
+        assertTrue(encoded.lineSequence().all { it.toByteArray(Charsets.UTF_8).size <= 75 })
+        assertEquals(fields, VCardCodec.decodeArchive(encoded))
+    }
+
+    @Test
+    fun archiveUnfoldingPreservesLargeFoldedField() {
+        val fields = mapOf("notes" to "aą😀".repeat(150_000))
+        assertEquals(fields, VCardCodec.decodeArchive(VCardCodec.encodeArchive(fields)))
+    }
 }

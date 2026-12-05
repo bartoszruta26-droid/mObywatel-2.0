@@ -2064,7 +2064,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         if (pendingExportPassword) {
             var password by remember { mutableStateOf("") }
             var confirmation by remember { mutableStateOf("") }
-            val validPassword = password.length >= PortableArchiveIO.MIN_NEW_PASSWORD_LENGTH && password == confirmation
+            val validPassword = password.length >= PortableArchiveIO.MIN_NEW_PASSWORD_LENGTH &&
+                password.any { !it.isWhitespace() } && password == confirmation
             AlertDialog(
                 onDismissRequest = {
                     if (!exportBusy) {
@@ -5615,15 +5616,21 @@ internal object DemoIdentityStore {
 
     fun load(context: Context): Map<String, String> = runCatching { loadStrict(context) }.getOrElse { emptyMap() }
 
+    @Synchronized
     fun loadStrict(context: Context): Map<String, String> {
         val file = File(context.noBackupFilesDir, FILE_NAME)
-        if (!file.exists()) return emptyMap()
-        val encrypted = file.readBytes()
+        val atomic = android.util.AtomicFile(file)
+        val encrypted = try {
+            atomic.readFully()
+        } catch (missing: java.io.FileNotFoundException) {
+            if (file.exists() || File(file.path + ".bak").exists()) throw missing
+            return emptyMap()
+        }
         require(encrypted.size > 12) { "Nieprawidłowy zaszyfrowany plik profilu." }
         val iv = encrypted.copyOfRange(0, 12)
         val ciphertext = encrypted.copyOfRange(12, encrypted.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        cipher.init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(128, iv))
         val json = JSONObject(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
         val result = mutableMapOf<String, String>()
         val keys = json.keys()
@@ -5636,19 +5643,33 @@ internal object DemoIdentityStore {
         return result
     }
 
+    @Synchronized
     fun save(context: Context, values: Map<String, String>) {
         val json = JSONObject()
         values.forEach { (key, value) -> json.put(key, value) }
+        val file = File(context.noBackupFilesDir, FILE_NAME)
+        val hasProfile = file.exists() || File(file.path + ".bak").exists()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.init(Cipher.ENCRYPT_MODE, if (hasProfile) getExistingKey() else getOrCreateKey())
         val encrypted = cipher.iv + cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
-        val target = File(context.noBackupFilesDir, FILE_NAME)
-        val temporary = File(context.noBackupFilesDir, "$FILE_NAME.tmp")
-        temporary.writeBytes(encrypted)
-        if (!temporary.renameTo(target)) {
-            temporary.copyTo(target, overwrite = true)
-            temporary.delete()
+        val target = android.util.AtomicFile(file)
+        val stream = target.startWrite()
+        try {
+            stream.write(encrypted)
+            target.finishWrite(stream)
+        } catch (failure: Exception) {
+            target.failWrite(stream)
+            throw failure
         }
+        check(target.readFully().contentEquals(encrypted)) {
+            "Nie udało się potwierdzić atomowego zapisu profilu."
+        }
+    }
+
+    private fun getExistingKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: error("Brak klucza szyfrowania istniejącego profilu. Nie nadpisano danych.")
     }
 
     private fun getOrCreateKey(): SecretKey {

@@ -49,4 +49,29 @@ class PortableArchiveIOTest {
         assertEquals("Jan", fields["firstNames"])
         assertEquals("Kowalski", fields["lastName"])
     }
+
+    @Test
+    fun rejectsWhitespaceOnlyNewPasswordsButKeepsLegacyUnlockCompatible() {
+        val fields = mapOf("notes" to "test")
+        val blank = CharArray(12) { ' ' }
+        assertThrows(IllegalArgumentException::class.java) {
+            PortableArchiveIO.encodeProtected(fields, blank)
+        }
+        // Older envelopes may use a password accepted by the lower-level codec.
+        val payload = VCardCodec.encodeArchive(fields).toByteArray(Charsets.UTF_8)
+        val old = EncryptedArchiveCodec.encrypt(payload, blank)
+        assertEquals(fields, PortableArchiveIO.decodeProtected(old, blank))
+    }
+
+    @Test
+    fun boundedReaderHandlesZeroLengthReadsAndRetainsPrefix() {
+        val bytes = byteArrayOf(0x4f, 0x57, 0x44, 0x42, 0x01, 42)
+        val source = object : java.io.InputStream() {
+            private var index = 0
+            override fun read(): Int = if (index >= bytes.size) -1 else bytes[index++].toInt() and 0xff
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                if (index >= bytes.size) -1 else 0
+        }
+        assertArrayEquals(bytes, PortableArchiveIO.readForImport(source))
+    }
 }
