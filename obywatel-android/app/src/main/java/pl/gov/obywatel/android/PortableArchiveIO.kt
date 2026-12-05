@@ -41,6 +41,22 @@ internal object PortableArchiveIO {
         return output.toByteArray()
     }
 
+    fun readForImport(input: InputStream): ByteArray {
+        val stream = java.io.PushbackInputStream(input, 4)
+        val prefix = ByteArray(4)
+        var count = 0
+        while (count < prefix.size) {
+            val value = stream.read()
+            if (value < 0) break
+            prefix[count++] = value.toByte()
+        }
+        stream.unread(prefix, 0, count)
+        val limit = if (count == prefix.size && hasEncryptedMagic(prefix)) {
+            EncryptedArchiveCodec.MAX_ENVELOPE_BYTES
+        } else LEGACY_MAX_BYTES
+        return readBounded(stream, limit)
+    }
+
     fun encodeProtected(fields: Map<String, String>, password: CharArray): ByteArray {
         require(password.size in MIN_NEW_PASSWORD_LENGTH..1024) {
             "Hasło nowego archiwum musi mieć od 12 do 1024 znaków."
