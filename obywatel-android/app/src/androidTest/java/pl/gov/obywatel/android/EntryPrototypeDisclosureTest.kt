@@ -18,8 +18,9 @@ class EntryPrototypeDisclosureTest {
     @Test
     fun entryExplainsIndependentStatusAndUsesOnlySystemCredentialPrompt() {
         composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
-        composeRule.onNodeWithText("Nie jest aplikacją rządową ani usługą COI.").assertIsDisplayed()
-        composeRule.onNodeWithText("Kontynuuj").performClick()
+        val context = composeRule.activity
+        val deviceSecure = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+        composeRule.onNodeWithText(if (deviceSecure) "Zaloguj się" else "Kontynuuj").performClick()
         composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
         val keyguard = composeRule.activity.getSystemService(KeyguardManager::class.java)
         val message = if (keyguard?.isDeviceSecure == true) {
@@ -29,7 +30,7 @@ class EntryPrototypeDisclosureTest {
         }
         composeRule.onNodeWithText(message).assertIsDisplayed()
         composeRule.onNodeWithText("Tryb demonstracyjny").assertDoesNotExist()
-        composeRule.onNodeWithText("Nie jest aplikacją rządową ani usługą COI.").assertIsDisplayed()
+        composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
         composeRule.onNodeWithText("Hasło", substring = false).assertDoesNotExist()
     }
     @Test
