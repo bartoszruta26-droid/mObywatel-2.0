@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -154,7 +155,13 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
 }
 
 @Composable
-internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
+internal fun EntryLoginScreen(
+    availability: LocalCredentialAvailability,
+    pending: Boolean,
+    error: String?,
+    onDemo: () -> Unit,
+    onBack: () -> Unit
+) {
     val cream = Color(0xFFFFF1D1)
     Box(Modifier.fillMaxSize()) {
         EntryBackground()
@@ -171,7 +178,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(38.dp))
             Text(
-                "Tryb demonstracyjny",
+                "Logowanie lokalne",
                 color = cream,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
@@ -184,12 +191,24 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             )
             Spacer(Modifier.height(42.dp))
             Text(
-                "Ten ekran nie uwierzytelnia użytkownika. Nie podawaj hasła, kodu PIN ani danych bankowych.",
+                when (availability) {
+                    LocalCredentialAvailability.REQUIRED ->
+                        "Wpisz PIN, wzór lub hasło urządzenia w systemowym oknie Androida."
+                    LocalCredentialAvailability.NOT_CONFIGURED ->
+                        "Urządzenie nie ma ustawionej blokady ekranu. Kontynuowanie nie wymaga uwierzytelnienia."
+                    LocalCredentialAvailability.UNAVAILABLE ->
+                        "Nie można sprawdzić zabezpieczenia urządzenia."
+                },
                 color = cream,
                 style = MaterialTheme.typography.bodyLarge
             )
+            if (error != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(error, color = cream, style = MaterialTheme.typography.bodyMedium)
+            }
             Spacer(Modifier.weight(1f))
             Button(
+                enabled = !pending && availability != LocalCredentialAvailability.UNAVAILABLE,
                 onClick = onDemo,
                 modifier = Modifier.fillMaxWidth().height(64.dp),
                 shape = RoundedCornerShape(17.dp),
@@ -198,7 +217,18 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text("Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    when {
+                        pending -> "Potwierdzanie…"
+                        availability == LocalCredentialAvailability.REQUIRED -> "Zaloguj się"
+                        else -> "Kontynuuj"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            TextButton(onClick = onBack, enabled = !pending) {
+                Text("Wróć", color = cream)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(cream)
