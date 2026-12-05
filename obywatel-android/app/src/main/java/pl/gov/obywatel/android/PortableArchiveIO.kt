@@ -1,0 +1,80 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+
+/** Boundary between the SAF stream, portable encryption and the vCard payload. */
+internal object PortableArchiveIO {
+    const val MIN_NEW_PASSWORD_LENGTH = 12
+    const val LEGACY_MAX_BYTES = 256 * 1024 * 1024
+
+    // Recognize the family, not just version 1. Unknown versions must never
+    // be passed to the legacy contact decoder.
+    fun hasEncryptedMagic(bytes: ByteArray): Boolean =
+        bytes.size >= 4 && bytes[0] == 0x4f.toByte() && bytes[1] == 0x57.toByte() &&
+            bytes[2] == 0x44.toByte() && bytes[3] == 0x42.toByte()
+
+    fun readBounded(input: InputStream, limit: Int): ByteArray {
+        require(limit > 0)
+        val buffer = ByteArray(8192)
+        val output = ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count == 0) {
+                val byte = input.read()
+                if (byte < 0) break
+                require(total < limit) { "Plik przekracza dopuszczalny rozmiar." }
+                output.write(byte)
+                total++
+            } else {
+                require(count <= limit - total) { "Plik przekracza dopuszczalny rozmiar." }
+                output.write(buffer, 0, count)
+                total += count
+            }
+        }
+        return output.toByteArray()
+    }
+
+    fun encodeProtected(fields: Map<String, String>, password: CharArray): ByteArray {
+        require(password.size in MIN_NEW_PASSWORD_LENGTH..1024) {
+            "Hasło nowego archiwum musi mieć od 12 do 1024 znaków."
+        }
+        val payload = VCardCodec.encodeArchive(fields).toByteArray(Charsets.UTF_8)
+        return try {
+            EncryptedArchiveCodec.encrypt(payload, password)
+        } finally {
+            payload.fill(0)
+        }
+    }
+
+    fun decodeProtected(envelope: ByteArray, password: CharArray): Map<String, String> {
+        val payload = EncryptedArchiveCodec.decrypt(envelope, password)
+        return try {
+            val raw = Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(payload)).toString()
+            VCardCodec.decodeArchive(raw)
+        } finally {
+            payload.fill(0)
+        }
+    }
+
+    fun decodeLegacy(bytes: ByteArray, onProgress: (Int) -> Unit = {}): Map<String, String> {
+        require(!hasEncryptedMagic(bytes)) { "Archiwum chronione wymaga hasła." }
+        require(bytes.isNotEmpty() && bytes.size <= LEGACY_MAX_BYTES) { "Nieprawidłowy rozmiar vCard." }
+        val raw = runCatching {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes)).toString()
+        }.getOrElse { String(bytes, java.nio.charset.Charset.forName("windows-1250")) }
+        return VCardCodec.decodeForImport(raw, onProgress)
+    }
+}
