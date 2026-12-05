@@ -97,7 +97,8 @@ internal fun exportDocumentGroupConfiguration(context: Context): String {
 
 internal fun parseDocumentGroupConfiguration(raw: String): DocumentGroupConfiguration {
     val root = JSONObject(raw)
-    require(root.optInt("schemaVersion", 1) == 1) { "Nieobsługiwana wersja konfiguracji grup dokumentów." }
+    val version = if (root.has("schemaVersion")) root.opt("schemaVersion")?.toString()?.toIntOrNull() else 1
+    require(version == 1) { "Nieobsługiwana wersja konfiguracji grup dokumentów." }
     val groupsArray = root.optJSONArray("groups") ?: error("Archiwum nie zawiera listy grup dokumentów.")
     val groups = buildList {
         for (index in 0 until groupsArray.length()) add(groupsArray.optString(index).trim())
