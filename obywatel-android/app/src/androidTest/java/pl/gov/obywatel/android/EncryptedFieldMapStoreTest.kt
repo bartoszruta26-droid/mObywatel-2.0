@@ -63,6 +63,23 @@ class EncryptedFieldMapStoreTest {
     }
 
     @Test
+    fun legacyNonceCiphertextFormatCanBeReadWithoutMigration() = isolated { context, file, alias, store ->
+        val key = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
+            init(android.security.keystore.KeyGenParameterSpec.Builder(alias,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
+                    android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes("GCM").setEncryptionPaddings("NoPadding")
+                .setRandomizedEncryptionRequired(true).build())
+        }.generateKey()
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key)
+        file.writeBytes(cipher.iv + cipher.doFinal("""{"test":{"value":"legacy"}}""".toByteArray(Charsets.UTF_8)))
+        assertEquals(mapOf("test" to mapOf("value" to "legacy")), store.loadStrict(context))
+        store.save(context, mapOf("test" to mapOf("value" to "new")))
+        assertEquals(mapOf("test" to mapOf("value" to "new")), store.loadStrict(context))
+    }
+
+    @Test
     fun missingKeyDoesNotGenerateReplacementOrOverwriteCiphertext() = isolated { context, file, alias, store ->
         store.save(context, mapOf("test" to mapOf("value" to "old")))
         val encrypted = file.readBytes()
