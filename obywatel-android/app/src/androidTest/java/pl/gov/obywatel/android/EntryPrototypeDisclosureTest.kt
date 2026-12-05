@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
+import android.app.KeyguardManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -14,12 +15,20 @@ class EntryPrototypeDisclosureTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun welcomeAndDemoExplainIndependentStatusAndDoNotRequestPasswords() {
-        composeRule.onNodeWithText("niezależny prototyp").assertIsDisplayed()
+    fun entryExplainsIndependentStatusAndUsesOnlySystemCredentialPrompt() {
+        composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
         composeRule.onNodeWithText("Nie jest aplikacją rządową ani usługą COI.").assertIsDisplayed()
         composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Tryb demonstracyjny").assertIsDisplayed()
-        composeRule.onNodeWithText("Ten ekran nie uwierzytelnia użytkownika. Nie podawaj hasła, kodu PIN ani danych bankowych.").assertIsDisplayed()
+        composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
+        val keyguard = composeRule.activity.getSystemService(KeyguardManager::class.java)
+        val message = if (keyguard?.isDeviceSecure == true) {
+            "Potwierdź dostęp w systemowym oknie blokady Androida."
+        } else {
+            "Brak blokady urządzenia — dostęp nie jest uwierzytelniany."
+        }
+        composeRule.onNodeWithText(message).assertIsDisplayed()
+        composeRule.onNodeWithText("Tryb demonstracyjny").assertDoesNotExist()
+        composeRule.onNodeWithText("Nie jest aplikacją rządową ani usługą COI.").assertIsDisplayed()
         composeRule.onNodeWithText("Hasło", substring = false).assertDoesNotExist()
     }
 }
