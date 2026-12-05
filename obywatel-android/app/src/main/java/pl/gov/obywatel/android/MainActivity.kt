@@ -2026,6 +2026,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             val passwordReady = password.length >= BackupArchiveIO.MIN_NEW_PASSWORD_LENGTH &&
                 password.any { !it.isWhitespace() } && password == confirmation
             AlertDialog(
+                properties = androidx.compose.ui.window.DialogProperties(
+                    securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+                ),
                 onDismissRequest = {
                     if (!exportBusy) {
                         password = ""
@@ -2126,6 +2129,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             var password by remember(envelope) { mutableStateOf("") }
             var passwordError by remember(envelope) { mutableStateOf(false) }
             AlertDialog(
+                properties = androidx.compose.ui.window.DialogProperties(
+                    securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+                ),
                 onDismissRequest = {
                     if (!importBusy) {
                         password = ""
