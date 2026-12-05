@@ -1106,6 +1106,7 @@ private fun saveDocumentPlacements(context: Context, placements: Map<String, Str
 private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     val context = LocalContext.current
     var pendingImport by remember { mutableStateOf<Map<String, String>?>(null) }
+    var pendingEncryptedImport by remember { mutableStateOf<ByteArray?>(null) }
     var importStatus by remember { mutableStateOf("") }
     var exportSnapshot by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var pendingExportUri by remember { mutableStateOf<Uri?>(null) }
@@ -1125,39 +1126,28 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         if (uri != null) {
             scope.launch {
                 importBusy = true
-                importStatus = "Odczytywanie i sprawdzanie pliku vCard…"
+                importStatus = "Odczytywanie i sprawdzanie archiwum…"
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= 256 * 1024 * 1024) { "Plik vCard przekracza limit 256 MB." }
-                                output.write(buffer, 0, count)
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            BackupArchiveIO.read(input) { percent ->
+                                scope.launch(Dispatchers.Main) { importStatus = "Odczytywanie archiwum: $percent%" }
                             }
-                            output.toByteArray()
                         } ?: error("Nie można otworzyć wybranego pliku.")
-                        require(bytes.isNotEmpty()) { "Wybrany plik jest pusty." }
-                        val raw = runCatching {
-                            Charsets.UTF_8.newDecoder()
-                                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-                                .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
-                        }.getOrElse { String(bytes, java.nio.charset.Charset.forName("windows-1250")) }
-                        VCardCodec.decodeForImport(raw) { percent ->
-                            scope.launch(Dispatchers.Main) { importStatus = "Odczytywanie vCard: $percent%" }
-                        }.also {
-                            require(it.isNotEmpty()) { "Archiwum nie zawiera danych." }
-                        }
                     }
                 }
                 result.onSuccess {
-                    pendingImport = it
-                    importStatus = "Plik odczytany i poprawny. Sprawdź zakres danych przed zatwierdzeniem."
+                    when (it) {
+                        is BackupArchiveIO.ImportInput.Legacy -> {
+                            pendingImport = it.fields
+                            importStatus = "Wczytano nieszyfrowany plik. Sprawdź zakres danych przed zatwierdzeniem."
+                        }
+                        is BackupArchiveIO.ImportInput.Encrypted -> {
+                            pendingEncryptedImport?.fill(0)
+                            pendingEncryptedImport = it.envelope
+                            importStatus = "Wykryto zaszyfrowane archiwum. Podaj hasło kopii."
+                        }
+                    }
                 }.onFailure {
                     pendingImport = null
                     importStatus = "Błąd importu: ${it.message ?: "nieprawidłowy plik"}"
