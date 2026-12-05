@@ -5667,6 +5667,9 @@ internal object DemoIdentityStore {
 
     @Synchronized
     fun save(context: Context, values: Map<String, String>) {
+        require(values.keys.all { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }) {
+            "Nieprawidłowa nazwa pola profilu."
+        }
         val json = JSONObject()
         values.forEach { (key, value) -> json.put(key, value) }
         val file = File(context.noBackupFilesDir, FILE_NAME)
