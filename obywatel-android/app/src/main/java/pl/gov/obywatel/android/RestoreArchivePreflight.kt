@@ -44,10 +44,33 @@ internal object RestoreArchivePreflight {
                     val items = optionalArray(root, name)
                     require(section != "originalAttachmentArchive" || root.has(name))
                     val seen = mutableSetOf<String>()
+                    var totalBytes = 0L
+                    if (section == "importedAttachmentArchive") require(items.length() <= 100)
                     for (i in 0 until items.length()) {
                         val item = items.getJSONObject(i)
                         if (section == "signedPdfArchive") validateSignedPdf(item, seen)
                         if (section == "localRegistryArchive") validateRegistryFile(item, seen)
+                        if (section == "professionalQualificationArchive") {
+                            if (name == "professions") {
+                                require(seen.add(item.getString("id")))
+                                item.getString("profession")
+                            } else {
+                                validateFileId(item, seen)
+                                item.getString("name")
+                                item.getString("mimeType")
+                                decodeBounded(item.getString("bytes"), 25 * 1024 * 1024).fill(0)
+                            }
+                        }
+                        if (section == "importedAttachmentArchive") {
+                            require(pl.gov.obywatel.android.data.isSupportedDocumentMimeType(item.getString("mimeType")))
+                            val bytes = decodeBounded(item.getString("bytes"), 25 * 1024 * 1024)
+                            try {
+                                totalBytes += bytes.size
+                                require(totalBytes <= 50L * 1024 * 1024)
+                            } finally {
+                                bytes.fill(0)
+                            }
+                        }
                         if (section == "familyHealthArchive") {
                             val vaccines = optionalArray(item, "vaccines")
                             for (j in 0 until vaccines.length()) vaccines.getJSONObject(j)
