@@ -2108,7 +2108,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 var placementUpdate: Map<String, String>? = null
                                 val outcome = runCatching {
                             val current = DemoIdentityStore.loadStrict(context)
-                            val importedSchemaVersion = incoming["documentEditorSchemaVersion"]?.toIntOrNull() ?: 1
+                            val importedSchemaVersion = incoming["documentEditorSchemaVersion"]?.let { raw ->
+                                raw.toIntOrNull() ?: error("Archiwum zawiera nieprawidłową wersję schematu dokumentów.")
+                            } ?: 1
                             require(importedSchemaVersion in 1..DOCUMENT_EDITOR_SCHEMA_VERSION.toInt()) {
                                 "Archiwum używa nieobsługiwanej wersji schematu dokumentów: $importedSchemaVersion."
                             }
