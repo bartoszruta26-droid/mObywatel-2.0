@@ -5,6 +5,7 @@ package pl.gov.obywatel.android
 /** In-memory, local-only endpoint. No exported service, network or device actions. */
 internal class BridgeLocalEndpoint(
     private val maxEntries: Int = 64,
+    private val reserveLocal: ((String) -> BridgeReplayReservation)? = null,
     private val grantLookup: (BridgeCaller) -> BridgeGrant?
 ) {
     init { require(maxEntries in 1..256) }
@@ -41,6 +42,20 @@ internal class BridgeLocalEndpoint(
         }
         // Do not evict prior keys silently; a full session fails closed.
         if (records.size >= maxEntries) return receipt(BridgeResult.Failure(BridgeError.UNAVAILABLE))
+        // Optional caller-owned synthetic ledger. It receives only the scoped digest,
+        // never a grant or request body. It is not production authority or transport.
+        reserveLocal?.let { reserve ->
+            val digest = BridgeReplayKey.from(caller.principalId, caller.sessionId, request.operationKey)
+                ?: return receipt(BridgeResult.Failure(BridgeError.DENIED))
+            val reservation = try { reserve(digest) } catch (_: Exception) {
+                BridgeReplayReservation.UNAVAILABLE
+            }
+            when (reservation) {
+                BridgeReplayReservation.RESERVED -> Unit
+                BridgeReplayReservation.ALREADY_SEEN -> return receipt(BridgeResult.Failure(BridgeError.DENIED))
+                else -> return receipt(BridgeResult.Failure(BridgeError.UNAVAILABLE))
+            }
+        }
         val result = when (request.command) {
             "health" -> BridgeResult.Health
             "capabilities" -> BridgeResult.Capabilities

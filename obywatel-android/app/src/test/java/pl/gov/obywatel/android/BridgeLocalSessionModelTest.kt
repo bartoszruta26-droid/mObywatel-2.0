@@ -276,4 +276,41 @@ class BridgeLocalSessionModelTest {
         assertNull(model.handleEncoded(json.toByteArray(), caller, now))
         assertEquals(BridgeLocalPhase.CLOSED, model.status(request.expiresAtMs).phase)
     }
+
+    @Test fun optionalLocalReservationDoesNotGrantConsentOrRepeatCachedOperation() {
+        val reserved = mutableSetOf<String>()
+        var calls = 0
+        val model = BridgeLocalSessionModel(reserveLocal = { digest ->
+            calls++
+            if (reserved.add(digest)) BridgeReplayReservation.RESERVED
+            else BridgeReplayReservation.ALREADY_SEEN
+        })
+        assertEquals(BridgeResult.Failure(BridgeError.DENIED), call(model)?.result)
+        assertEquals(0, calls)
+        // The previous request advanced the observed clock; use fresh local confirmation.
+        assertTrue(model.confirmLocally(caller, setOf("health"), now, 1_100_000))
+        // Original request predates the grant, so use a new request within it.
+        val fresh = JSONObject(json).put("issuedAtMs", now).toString()
+        val first = requireNotNull(call(model, fresh))
+        assertEquals(BridgeResult.Health, first.result)
+        assertEquals(first, call(model, fresh, now + 1))
+        assertEquals(1, calls)
+        assertEquals(setOf(BridgeReplayKey.from(caller.principalId, caller.sessionId, "operation-1")), reserved)
+        model.close()
+    }
+
+    @Test fun failedOrPreviouslySeenLocalReservationNeverReturnsSuccess() {
+        for (reservation in BridgeReplayReservation.entries.filter { it != BridgeReplayReservation.RESERVED }) {
+            val model = BridgeLocalSessionModel(reserveLocal = { reservation })
+            assertTrue(confirm(model))
+            val expected = if (reservation == BridgeReplayReservation.ALREADY_SEEN)
+                BridgeError.DENIED else BridgeError.UNAVAILABLE
+            assertEquals(BridgeResult.Failure(expected), call(model)?.result)
+            model.close()
+        }
+        val unavailable = BridgeLocalSessionModel(reserveLocal = { error("fixture") })
+        assertTrue(confirm(unavailable))
+        assertEquals(BridgeResult.Failure(BridgeError.UNAVAILABLE), call(unavailable)?.result)
+        unavailable.close()
+    }
 }

@@ -7,9 +7,14 @@ package pl.gov.obywatel.android
  * local test harness; this class does not authenticate users or open a remote channel.
  * No grant snapshot escapes. A revocation completed before handle() denies the request.
  */
-internal class BridgeLocalSessionModel(maxSessions: Int = 64, maxOperations: Int = 64) {
+internal class BridgeLocalSessionModel(
+    maxSessions: Int = 64,
+    maxOperations: Int = 64,
+    // Optional non-reentrant, caller-owned local fixture reservation function.
+    reserveLocal: ((String) -> BridgeReplayReservation)? = null
+) {
     private val consent = BridgeConsentRegistry(maxSessions)
-    private var endpoint: BridgeLocalEndpoint? = BridgeLocalEndpoint(maxOperations, consent::lookup)
+    private var endpoint: BridgeLocalEndpoint? = BridgeLocalEndpoint(maxOperations, reserveLocal, consent::lookup)
 
     private var lastObservedMs: Long? = null
 
