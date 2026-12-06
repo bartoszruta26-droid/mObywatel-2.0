@@ -3,8 +3,6 @@
 package pl.gov.obywatel.android
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,12 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-import java.io.File
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 private data class ChurchDocType(val id: String, val section: String, val title: String, val fields: List<String>, val note: String)
 
@@ -101,36 +93,18 @@ internal fun churchGraphicDocumentFields(documentId: String): List<Pair<String, 
         .mapIndexed { index, label -> "churchField_$index" to label }
 
 internal object ChurchDocumentStore {
-    private const val ALIAS = "church_documents_aes"
-    private const val FILE = "church-documents.enc"
-    private fun key(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
-            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).build())
-        }.generateKey()
-    }
-    private fun crypt(bytes: ByteArray, encrypt: Boolean): ByteArray {
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        if (encrypt) { c.init(Cipher.ENCRYPT_MODE, key()); return c.iv + c.doFinal(bytes) }
-        require(bytes.size > 12); c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(0, 12))); return c.doFinal(bytes.copyOfRange(12, bytes.size))
-    }
-    fun load(context: Context): Map<String, Map<String, String>> = runCatching {
-        val f = File(context.noBackupFilesDir, FILE); if (!f.exists()) return emptyMap()
-        val root = JSONObject(String(crypt(f.readBytes(), false), Charsets.UTF_8))
-        buildMap { root.keys().forEach { id -> val item = root.getJSONObject(id); put(id, buildMap { item.keys().forEach { k -> put(k, item.optString(k)) } }) } }
-    }.getOrDefault(emptyMap())
-    fun save(context: Context, values: Map<String, Map<String, String>>) {
-        val root = JSONObject()
-        values.forEach { (id, fields) -> val item = JSONObject(); fields.forEach { (k, v) -> item.put(k, v) }; root.put(id, item) }
-        val target = File(context.noBackupFilesDir, FILE); val temp = File(target.parentFile, "${target.name}.tmp")
-        temp.writeBytes(crypt(root.toString().toByteArray(Charsets.UTF_8), true))
-        if (!temp.renameTo(target)) { temp.copyTo(target, true); temp.delete() }
-    }
-    
+    private val storage = EncryptedFieldMapStore("church_documents_aes", "church-documents.enc")
+
+    fun loadStrict(context: Context): Map<String, Map<String, String>> = storage.loadStrict(context)
+
+    fun load(context: Context): Map<String, Map<String, String>> =
+        runCatching { loadStrict(context) }.getOrDefault(emptyMap())
+
+    fun save(context: Context, values: Map<String, Map<String, String>>) = storage.save(context, values)
+
     fun exportArchive(context: Context): String {
         val root = org.json.JSONObject()
-        load(context).forEach { (documentId, fields) ->
+        loadStrict(context).forEach { (documentId, fields) ->
             val item = org.json.JSONObject()
             fields.forEach { (key, value) -> item.put(key, value) }
             root.put(documentId, item)

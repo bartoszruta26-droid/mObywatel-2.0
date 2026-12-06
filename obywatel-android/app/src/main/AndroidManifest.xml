@@ -19,6 +19,9 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ocr_file_paths" />
         </provider>
         <activity android:name=".MainActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".PublicTestBrowserActivity" android:exported="false"
+            android:process=":public_test_browser" android:label="Przeglądarka testowa"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity-alias
             android:name=".LauncherIconDefault"
             android:targetActivity=".MainActivity"

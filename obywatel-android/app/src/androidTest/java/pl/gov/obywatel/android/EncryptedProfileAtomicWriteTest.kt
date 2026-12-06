@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -25,6 +26,10 @@ class EncryptedProfileAtomicWriteTest {
         try {
             val first = mapOf("firstNames" to "Test", "notes" to "poprzedni zapis")
             DemoIdentityStore.save(isolated, first)
+            assertEquals(first, DemoIdentityStore.loadStrict(isolated))
+            assertThrows(IllegalArgumentException::class.java) {
+                DemoIdentityStore.save(isolated, first + ("invalid/key" to "test"))
+            }
             assertEquals(first, DemoIdentityStore.loadStrict(isolated))
             val atomic = AtomicFile(File(directory, "identity_profile.enc"))
             val interrupted = atomic.startWrite()
