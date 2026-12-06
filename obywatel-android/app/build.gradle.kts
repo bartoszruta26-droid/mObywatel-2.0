@@ -66,6 +66,7 @@ android {
     // Do APK trafiają wyłącznie dwa pełne tła dokumentu tożsamości/cywilnego.
     // Nie dołączamy całego katalogu full-webp, bo zawiera duplikaty zasobów aplikacji.
     sourceSets.getByName("main").res.srcDir(fullIdentityArtworkDir.get().asFile)
+    sourceSets.getByName("test").resources.srcDir(rootProject.file("bridge-contract"))
 
     // DSS/PDFBox dependencies contain duplicate informational Maven metadata.
     // DEPENDENCIES is not runtime code; exclude it from the APK merge.
@@ -132,6 +133,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     // PDF text-layer and embedded image extraction; raster OCR remains the fallback.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")

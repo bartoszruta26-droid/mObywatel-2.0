@@ -32,10 +32,12 @@ internal object DocumentTileStackState {
 
     /** Preserve stacks belonging to other dashboard sections when saving this section. */
     fun mergeSection(encoded: String, sectionIds: Set<String>, current: Map<String, List<String>>): String {
-        val retained = encoded.split('|').filter { entry ->
-            entry.isNotBlank() && entry.split(',').none { it in sectionIds }
+        val retained = encoded.split('|').mapNotNull { entry ->
+            val remaining = entry.split(',').filter { it.isNotBlank() && it !in sectionIds }.distinct()
+            remaining.takeIf { it.size >= 2 }?.joinToString(",")
         }
-        return (retained + encode(current).split('|').filter { it.isNotBlank() }).joinToString("|")
+        val scoped = decode(encode(current), sectionIds)
+        return (retained + encode(scoped).split('|').filter { it.isNotBlank() }).joinToString("|")
     }
 
     fun childIds(stacks: Map<String, List<String>>): Set<String> =
@@ -53,8 +55,12 @@ internal object DocumentTileStackState {
         itemCount: Int
     ): Int? {
         if (columns <= 0 || itemCount <= 0 || startIndex !in 0 until itemCount) return null
-        val target = startIndex + rowDelta * columns + columnDelta
-        return target.takeIf { it in 0 until itemCount }
+        val column = (startIndex % columns).toLong() + columnDelta
+        if (column !in 0L until columns.toLong()) return null
+        val row = (startIndex / columns).toLong() + rowDelta
+        if (row < 0L) return null
+        val target = row * columns.toLong() + column
+        return target.takeIf { it in 0L until itemCount.toLong() }?.toInt()
     }
 
     /** Tymczasowa kolejność do animowanego podglądu przeciągania; bez zapisu. */
@@ -72,7 +78,8 @@ internal object DocumentTileStackState {
         draggedId: String,
         targetId: String
     ): Map<String, List<String>> {
-        require(draggedId != targetId)
+        val hidden = childIds(stacks)
+        if (draggedId == targetId || draggedId in hidden || targetId in hidden) return stacks
         val source = stacks[draggedId].orEmpty().ifEmpty { listOf(draggedId) }
         val target = stacks[targetId].orEmpty().ifEmpty { listOf(targetId) }
         val merged = (target + source).distinct()
