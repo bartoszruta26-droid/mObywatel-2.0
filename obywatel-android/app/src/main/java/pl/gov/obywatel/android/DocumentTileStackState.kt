@@ -32,10 +32,12 @@ internal object DocumentTileStackState {
 
     /** Preserve stacks belonging to other dashboard sections when saving this section. */
     fun mergeSection(encoded: String, sectionIds: Set<String>, current: Map<String, List<String>>): String {
-        val retained = encoded.split('|').filter { entry ->
-            entry.isNotBlank() && entry.split(',').none { it in sectionIds }
+        val retained = encoded.split('|').mapNotNull { entry ->
+            val remaining = entry.split(',').filter { it.isNotBlank() && it !in sectionIds }.distinct()
+            remaining.takeIf { it.size >= 2 }?.joinToString(",")
         }
-        return (retained + encode(current).split('|').filter { it.isNotBlank() }).joinToString("|")
+        val scoped = decode(encode(current), sectionIds)
+        return (retained + encode(scoped).split('|').filter { it.isNotBlank() }).joinToString("|")
     }
 
     fun childIds(stacks: Map<String, List<String>>): Set<String> =
@@ -53,8 +55,91 @@ internal object DocumentTileStackState {
         itemCount: Int
     ): Int? {
         if (columns <= 0 || itemCount <= 0 || startIndex !in 0 until itemCount) return null
-        val target = startIndex + rowDelta * columns + columnDelta
-        return target.takeIf { it in 0 until itemCount }
+        val column = (startIndex % columns).toLong() + columnDelta
+        if (column !in 0L until columns.toLong()) return null
+        val row = (startIndex / columns).toLong() + rowDelta
+        if (row < 0L) return null
+        val target = row * columns.toLong() + column
+        return target.takeIf { it in 0L until itemCount.toLong() }?.toInt()
+    }
+
+    /** A long press alone must not count as extraction from a stack. */
+    fun shouldExtractMember(deltaX: Float, deltaY: Float, thresholdPx: Float): Boolean =
+        deltaX.isFinite() && deltaY.isFinite() && thresholdPx.isFinite() &&
+            thresholdPx > 0f &&
+            deltaX.toDouble() * deltaX.toDouble() + deltaY.toDouble() * deltaY.toDouble() >=
+            thresholdPx.toDouble() * thresholdPx.toDouble()
+
+    data class GridHit(val index: Int, val centerFractionX: Float, val centerFractionY: Float)
+
+    /** Pure hit testing for generic variable-height tiles; no layout or persistent state is changed. */
+    fun hitVariableGrid(
+        startIndex: Int,
+        deltaX: Float,
+        deltaY: Float,
+        columns: Int,
+        tileWidth: Float,
+        tileHeights: List<Float>,
+        gap: Float,
+        sourceCenterX: Float = tileWidth / 2f,
+        sourceCenterY: Float = tileHeights.getOrNull(startIndex)?.div(2f) ?: 0f
+    ): GridHit? {
+        if (columns <= 0 || startIndex !in tileHeights.indices || !tileWidth.isFinite() || tileWidth <= 0f ||
+            !gap.isFinite() || gap < 0f || !deltaX.isFinite() || !deltaY.isFinite() ||
+            !sourceCenterX.isFinite() || !sourceCenterY.isFinite() ||
+            sourceCenterX < 0f || sourceCenterX >= tileWidth ||
+            sourceCenterY < 0f || sourceCenterY >= tileHeights[startIndex] ||
+            tileHeights.any { !it.isFinite() || it <= 0f }) return null
+
+        val stride = tileWidth.toDouble() + gap.toDouble()
+        val x = (startIndex % columns) * stride + sourceCenterX.toDouble() + deltaX.toDouble()
+        if (x < 0.0) return null
+        val column = x / stride
+        if (column >= columns.toDouble()) return null
+        val col = column.toInt()
+        val localX = x - col * stride
+        if (localX < 0.0 || localX >= tileWidth.toDouble()) return null
+
+        // Compute row geometry in Double to prevent finite Float inputs from overflowing.
+        // No per-row list allocations are required.
+        fun rowEnd(start: Int): Int =
+            minOf(start.toLong() + columns.toLong(), tileHeights.size.toLong()).toInt()
+        fun rowHeight(start: Int, end: Int): Double {
+            var height = 0.0
+            for (i in start until end) height = maxOf(height, tileHeights[i].toDouble())
+            return height
+        }
+
+        val sourceRowStart = startIndex - startIndex % columns
+        var sourceTop = 0.0
+        var rowStart = 0
+        while (rowStart < sourceRowStart) {
+            val end = rowEnd(rowStart)
+            sourceTop += rowHeight(rowStart, end) + gap.toDouble()
+            rowStart = end
+        }
+        val y = sourceTop + sourceCenterY.toDouble() + deltaY.toDouble()
+        if (y < 0.0) return null
+
+        var top = 0.0
+        rowStart = 0
+        while (rowStart < tileHeights.size) {
+            val end = rowEnd(rowStart)
+            val bottom = top + rowHeight(rowStart, end)
+            if (y < bottom) {
+                val index = rowStart.toLong() + col.toLong()
+                if (index >= end.toLong()) return null
+                val height = tileHeights[index.toInt()].toDouble()
+                val localY = y - top
+                if (localY < 0.0 || localY >= height) return null
+                return GridHit(index.toInt(), (localX / tileWidth.toDouble() - 0.5).toFloat(),
+                    (localY / height - 0.5).toFloat())
+            }
+            top = bottom + gap.toDouble()
+            if (y < top) return null
+            rowStart = end
+        }
+        return null
     }
 
     /** Tymczasowa kolejność do animowanego podglądu przeciągania; bez zapisu. */
@@ -72,7 +157,8 @@ internal object DocumentTileStackState {
         draggedId: String,
         targetId: String
     ): Map<String, List<String>> {
-        require(draggedId != targetId)
+        val hidden = childIds(stacks)
+        if (draggedId == targetId || draggedId in hidden || targetId in hidden) return stacks
         val source = stacks[draggedId].orEmpty().ifEmpty { listOf(draggedId) }
         val target = stacks[targetId].orEmpty().ifEmpty { listOf(targetId) }
         val merged = (target + source).distinct()
