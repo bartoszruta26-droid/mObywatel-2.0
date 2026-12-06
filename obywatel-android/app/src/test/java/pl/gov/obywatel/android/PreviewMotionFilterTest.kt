@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+// SPDX-License-Identifier: CC0-1.0
+package pl.gov.obywatel.android
+
+import kotlin.math.abs
+import org.junit.Test
+
+class PreviewMotionFilterTest {
+    private fun close(a: Float, b: Float, tolerance: Float = 0.01f) {
+        check(abs(a-b) < tolerance) { "$a != $b" }
+    }
+
+    @Test fun neutralFirstSample() {
+        val f=PreviewMotionFilter(); val p=f.update(70f,-40f,1); close(p.pitch,0f); close(p.roll,0f)
+    }
+
+    @Test fun pitchResponse() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); check(f.update(15f,0f,100_000_001).pitch>0f)
+    }
+
+    @Test fun negativeRollResponse() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); check(f.update(0f,-15f,100_000_001).roll<0f)
+    }
+
+    @Test fun axisIndependence() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); close(f.update(15f,0f,100_000_001).roll,0f)
+    }
+
+    @Test fun positiveBound() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); repeat(30){ f.update(90f,90f,20_000_001L*(it+1)) }; check(f.current.pitch in 0f..24f && f.current.roll in 0f..24f)
+    }
+
+    @Test fun negativeBound() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); repeat(30){ f.update(-90f,-90f,20_000_001L*(it+1)) }; check(f.current.pitch in -24f..0f && f.current.roll in -24f..0f)
+    }
+
+    @Test fun positiveWrap() {
+        val f=PreviewMotionFilter(); f.update(0f,179f,1); check(f.update(0f,-179f,100_000_001).roll in 0f..2f)
+    }
+
+    @Test fun negativeWrap() {
+        val f=PreviewMotionFilter(); f.update(0f,-179f,1); check(f.update(0f,179f,100_000_001).roll in -2f..0f)
+    }
+
+    @Test fun nanRejected() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); val p=f.update(10f,0f,100_000_001); check(f.update(Float.NaN,0f,200_000_001)==p)
+    }
+
+    @Test fun infiniteRejected() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); val p=f.update(0f,10f,100_000_001); check(f.update(0f,Float.POSITIVE_INFINITY,200_000_001)==p)
+    }
+
+    @Test fun duplicateTimestamp() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); val p=f.update(10f,0f,100_000_001); check(f.update(24f,24f,100_000_001)==p)
+    }
+
+    @Test fun outOfOrderTimestamp() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); val p=f.update(10f,0f,100_000_001); check(f.update(24f,24f,90_000_001)==p)
+    }
+
+    @Test fun invalidInitialSample() {
+        val f=PreviewMotionFilter(); f.update(Float.NaN,0f,1); close(f.update(40f,40f,100_000_001).pitch,0f)
+    }
+
+    @Test fun gapRecalibration() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); f.update(10f,10f,100_000_001); val p=f.update(90f,90f,1_000_000_001); close(p.pitch,0f); close(p.roll,0f)
+    }
+
+    @Test fun sampleRateIndependence() {
+        fun measure(n:Int):Float { val f=PreviewMotionFilter(); f.update(0f,0f,1); repeat(n){f.update(20f,0f,1+200_000_000L*(it+1)/n)}; return f.current.pitch }; close(measure(5),measure(20))
+    }
+
+    @Test fun returnTowardsNeutral() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); val p=f.update(20f,0f,100_000_001); check(f.update(0f,0f,200_000_001).pitch<p.pitch)
+    }
+
+    @Test fun newInstanceNeutral() {
+        val f=PreviewMotionFilter(); f.update(0f,0f,1); f.update(20f,20f,100_000_001); close(PreviewMotionFilter().current.pitch,0f)
+    }
+
+    @Test fun invalidTimestamp() {
+        val f=PreviewMotionFilter(); f.update(20f,20f,0); close(f.update(0f,0f,1).pitch,0f)
+    }
+}
