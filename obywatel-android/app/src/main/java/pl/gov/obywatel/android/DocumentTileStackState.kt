@@ -63,6 +63,85 @@ internal object DocumentTileStackState {
         return target.takeIf { it in 0L until itemCount.toLong() }?.toInt()
     }
 
+    /** A long press alone must not count as extraction from a stack. */
+    fun shouldExtractMember(deltaX: Float, deltaY: Float, thresholdPx: Float): Boolean =
+        deltaX.isFinite() && deltaY.isFinite() && thresholdPx.isFinite() &&
+            thresholdPx > 0f &&
+            deltaX.toDouble() * deltaX.toDouble() + deltaY.toDouble() * deltaY.toDouble() >=
+            thresholdPx.toDouble() * thresholdPx.toDouble()
+
+    data class GridHit(val index: Int, val centerFractionX: Float, val centerFractionY: Float)
+
+    /** Pure hit testing for generic variable-height tiles; no layout or persistent state is changed. */
+    fun hitVariableGrid(
+        startIndex: Int,
+        deltaX: Float,
+        deltaY: Float,
+        columns: Int,
+        tileWidth: Float,
+        tileHeights: List<Float>,
+        gap: Float,
+        sourceCenterX: Float = tileWidth / 2f,
+        sourceCenterY: Float = tileHeights.getOrNull(startIndex)?.div(2f) ?: 0f
+    ): GridHit? {
+        if (columns <= 0 || startIndex !in tileHeights.indices || !tileWidth.isFinite() || tileWidth <= 0f ||
+            !gap.isFinite() || gap < 0f || !deltaX.isFinite() || !deltaY.isFinite() ||
+            !sourceCenterX.isFinite() || !sourceCenterY.isFinite() ||
+            sourceCenterX < 0f || sourceCenterX >= tileWidth ||
+            sourceCenterY < 0f || sourceCenterY >= tileHeights[startIndex] ||
+            tileHeights.any { !it.isFinite() || it <= 0f }) return null
+
+        val stride = tileWidth.toDouble() + gap.toDouble()
+        val x = (startIndex % columns) * stride + sourceCenterX.toDouble() + deltaX.toDouble()
+        if (x < 0.0) return null
+        val column = x / stride
+        if (column >= columns.toDouble()) return null
+        val col = column.toInt()
+        val localX = x - col * stride
+        if (localX < 0.0 || localX >= tileWidth.toDouble()) return null
+
+        // Compute row geometry in Double to prevent finite Float inputs from overflowing.
+        // No per-row list allocations are required.
+        fun rowEnd(start: Int): Int =
+            minOf(start.toLong() + columns.toLong(), tileHeights.size.toLong()).toInt()
+        fun rowHeight(start: Int, end: Int): Double {
+            var height = 0.0
+            for (i in start until end) height = maxOf(height, tileHeights[i].toDouble())
+            return height
+        }
+
+        val sourceRowStart = startIndex - startIndex % columns
+        var sourceTop = 0.0
+        var rowStart = 0
+        while (rowStart < sourceRowStart) {
+            val end = rowEnd(rowStart)
+            sourceTop += rowHeight(rowStart, end) + gap.toDouble()
+            rowStart = end
+        }
+        val y = sourceTop + sourceCenterY.toDouble() + deltaY.toDouble()
+        if (y < 0.0) return null
+
+        var top = 0.0
+        rowStart = 0
+        while (rowStart < tileHeights.size) {
+            val end = rowEnd(rowStart)
+            val bottom = top + rowHeight(rowStart, end)
+            if (y < bottom) {
+                val index = rowStart.toLong() + col.toLong()
+                if (index >= end.toLong()) return null
+                val height = tileHeights[index.toInt()].toDouble()
+                val localY = y - top
+                if (localY < 0.0 || localY >= height) return null
+                return GridHit(index.toInt(), (localX / tileWidth.toDouble() - 0.5).toFloat(),
+                    (localY / height - 0.5).toFloat())
+            }
+            top = bottom + gap.toDouble()
+            if (y < top) return null
+            rowStart = end
+        }
+        return null
+    }
+
     /** Tymczasowa kolejność do animowanego podglądu przeciągania; bez zapisu. */
     fun previewMove(ids: List<String>, movingId: String, targetIndex: Int): List<String> {
         val from = ids.indexOf(movingId)
