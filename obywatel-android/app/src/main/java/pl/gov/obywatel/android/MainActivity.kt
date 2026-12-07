@@ -2473,9 +2473,13 @@ private fun ServiceDetailScreen(title: String, onBack: () -> Unit, onOpenDocumen
             },
             description = "Ilustracja tematyczna modułu $title"
         )
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(descriptions[title] ?: "Moduł informacyjny.", color = MaterialTheme.colorScheme.onSurface)
+        if (title == "Asystent") {
+            pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel()
+        } else {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(descriptions[title] ?: "Moduł informacyjny.", color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
         if (title == "Bezpieczeństwo") {
