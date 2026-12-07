@@ -13,11 +13,17 @@ import java.net.URI
 import java.net.URL
 import java.security.KeyFactory
 import java.security.Signature
+import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
 /** Detached RSA/SHA-256 signature over the exact UTF-8 manifest bytes. */
 object SignedModelManifestVerifier {
+    const val MAX_PUBLIC_KEY_X509_BYTES = 16 * 1024
+    const val MIN_RSA_MODULUS_BITS = 2048
+    const val MAX_RSA_MODULUS_BITS = 8192
+    private const val MAX_PUBLIC_KEY_BASE64_CHARS = ((MAX_PUBLIC_KEY_X509_BYTES + 2) / 3) * 4
+
     fun verify(
         manifestBytes: ByteArray,
         signatureBase64: String,
@@ -26,22 +32,45 @@ object SignedModelManifestVerifier {
         require(manifestBytes.isNotEmpty() && manifestBytes.size <= AiModelManifestParser.MAX_MANIFEST_BYTES) {
             "Manifest jest pusty albo przekracza limit."
         }
-        val signatureBytes = runCatching { Base64.getDecoder().decode(signatureBase64) }
-            .getOrElse { throw ModelManifestException("Nieprawidłowy zapis podpisu manifestu.", it) }
+        // Verify and parse the same immutable snapshot.
+        val bytes = manifestBytes.copyOf()
+        if (trustedRsaPublicKeyX509Base64.isEmpty() ||
+            trustedRsaPublicKeyX509Base64.length > MAX_PUBLIC_KEY_BASE64_CHARS) {
+            throw ModelManifestException("Zapis klucza publicznego jest pusty albo przekracza limit.")
+        }
         val keyBytes = runCatching { Base64.getDecoder().decode(trustedRsaPublicKeyX509Base64) }
             .getOrElse { throw ModelManifestException("Nieprawidłowy zapis klucza publicznego.", it) }
-        val publicKey = runCatching {
-            KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(keyBytes))
+        if (keyBytes.isEmpty() || keyBytes.size > MAX_PUBLIC_KEY_X509_BYTES) {
+            throw ModelManifestException("Klucz publiczny przekracza limit rozmiaru.")
+        }
+        val rsaKey = runCatching {
+            KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(keyBytes)) as RSAPublicKey
         }.getOrElse { throw ModelManifestException("Nie można odczytać zaufanego klucza RSA.", it) }
-        val verifier = Signature.getInstance("SHA256withRSA")
-        verifier.initVerify(publicKey)
-        verifier.update(manifestBytes)
-        val signatureValid = runCatching { verifier.verify(signatureBytes) }
-            .getOrElse { throw ModelManifestException("Nie można zweryfikować podpisu manifestu.", it) }
+        val modulusBits = rsaKey.modulus.bitLength()
+        if (modulusBits !in MIN_RSA_MODULUS_BITS..MAX_RSA_MODULUS_BITS) {
+            throw ModelManifestException("Klucz RSA musi mieć od 2048 do 8192 bitów.")
+        }
+        val expectedSignatureBytes = (modulusBits + 7) / 8
+        val maximumSignatureBase64Chars = ((expectedSignatureBytes + 2) / 3) * 4
+        if (signatureBase64.isEmpty() || signatureBase64.length > maximumSignatureBase64Chars) {
+            throw ModelManifestException("Zapis podpisu jest pusty albo przekracza limit.")
+        }
+        val signatureBytes = runCatching { Base64.getDecoder().decode(signatureBase64) }
+            .getOrElse { throw ModelManifestException("Nieprawidłowy zapis podpisu manifestu.", it) }
+        if (signatureBytes.size != expectedSignatureBytes ||
+            Base64.getEncoder().encodeToString(signatureBytes) != signatureBase64) {
+            throw ModelManifestException("Podpis manifestu ma nieprawidłową długość lub zapis.")
+        }
+        val signatureValid = runCatching {
+            Signature.getInstance("SHA256withRSA").apply {
+                initVerify(rsaKey)
+                update(bytes)
+            }.verify(signatureBytes)
+        }.getOrElse { throw ModelManifestException("Nie można zweryfikować podpisu manifestu.", it) }
         if (!signatureValid) {
             throw ModelManifestException("Podpis manifestu jest nieprawidłowy.")
         }
-        return AiModelManifestParser.parse(manifestBytes.toString(Charsets.UTF_8))
+        return AiModelManifestParser.parse(bytes)
     }
 }
 
