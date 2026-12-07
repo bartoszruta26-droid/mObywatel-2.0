@@ -19,6 +19,7 @@ Dodać do aplikacji Android niezależny, całkowicie lokalny polski silnik synte
 - Kandydaci do porównania: **Piper VITS**, **RHVoice** oraz **Sherpa-ONNX 2.x** jako możliwy runtime. Nie przypinać automatycznie linii 1.x ani nie zakładać, że licencja repozytorium obejmuje wszystkie składniki binarne. Zweryfikować konkretny AAR, pliki modelu, fonetyzator, ABI i minimalne API.
 - Proponowany pierwszy kandydat do prototypu: model Piper VITS zgodny z aktualną wersją Sherpa-ONNX, początkowo polski głos Gosia. Jest to kandydat do testów, a nie docelowe ograniczenie architektury do jednego modelu lub rodziny.
 - Głosy do porównania: Gosia, Darkman, Justyna WG Głos oraz polskie głosy RHVoice, po potwierdzeniu dostępności, formatu i warunków licencyjnych każdego głosu. Żaden silnik ani głos nie jest zatwierdzony do redystrybucji przed audytem. Porównać jakość, API 26, ABI, opóźnienie, RAM, rozmiar i działanie offline.
+- Dodatkowy kandydat ekspresyjny z audytu #245: Matcha-TTS-PL ONNX (`hvsr-robotics/tts-pl-matcha-v2`); zweryfikować faktyczne wejścia i tokeny stylu. Kandydat lżejszy: Piper VITS ONNX (`hvsr-robotics/tts-pl-piper-v2`); RHVoice przez Android TTS API jako alternatywa. ONNX Runtime lub Sherpa-ONNX wybrać na podstawie zgodności grafu, operatorów, ABI i API 26. Nie zakładać zgodności ani prawa do użycia wag bez weryfikacji; prototyp kontraktu i testy bez wag nie muszą czekać na licencje modeli.
 - UI nie może zależeć bezpośrednio od klas Sherpa-ONNX. Całość ma korzystać z własnego kontraktu `TtsEngine`.
 - Porównać model bazowy w pakiecie z importem dodatkowych pakietów modeli offline.
 - Użytkownik musi móc wybierać, instalować, przełączać i usuwać zgodne modele/głosy TTS niezależnie od wersji aplikacji. Nie wiązać katalogu modeli z jednym silnikiem wykonawczym.
@@ -62,7 +63,7 @@ Zdefiniować stabilny interfejs obejmujący:
 
 Zabezpieczyć wywołania JNI, cykl życia obiektów natywnych, anulowanie coroutine i brak wycieków pamięci.
 
-### 5. Polski moduł normalizacji tekstu
+### 5. Polski moduł normalizacji tekstu i prozodii
 
 - Normalizacja interpunkcji, białych znaków i podziału na zdania.
 - Kontekstowy odczyt liczb, dat, godzin, ułamków, jednostek i symboli.
@@ -72,6 +73,11 @@ Zabezpieczyć wywołania JNI, cykl życia obiektów natywnych, anulowanie corout
 - Obsługa tekstów wielojęzycznych i fragmentów łacińskich bez bezwarunkowego spolszczania.
 - Testy homografów, odmiany liczebników i niejednoznaczności kontekstowej.
 - Nie zmieniać merytorycznej treści dokumentu.
+- Generować plan prozodii: granice fraz, pauzy, zmienne tempo, zakres wysokości głosu, styl neutralny/spokojny/wyraźny oraz ostrożne wskazówki akcentowania.
+- Zwolnić przy dawkach, jednostkach, liczbach medycznych, ostrzeżeniach i instrukcjach; neutralne, długie fragmenty przyspieszać nieznacznie.
+- Chronić przecinki dziesiętne, godziny, skróty i mapowanie UTF-16.
+- Pytania zamknięte i otwarte rozróżniać zachowawczo; nie nadawać automatycznie rosnącej intonacji każdemu pytaniu.
+- Nie udawać emocji, których checkpoint nie obsługuje. Pełna ekspresja emocjonalna wymaga odpowiednio wytrenowanego modelu.
 
 ### 6. Odtwarzacz i praca w tle
 
@@ -169,6 +175,10 @@ Ostateczny układ Gradle należy dostosować do faktycznej struktury repozytoriu
 9. Testy wydajności, bezpieczeństwa, regresji i dokumentacja.
 
 ## Źródła do weryfikacji
+
+- Kandydat Matcha-TTS-PL: https://huggingface.co/hvsr-robotics/tts-pl-matcha-v2
+- Kandydat Piper VITS: https://huggingface.co/hvsr-robotics/tts-pl-piper-v2
+- ONNX Runtime: https://onnxruntime.ai/
 
 - Audyt i plan porównania silników: ../audits/polish-tts-engine-benchmark.md
 - Piper (utrzymywany upstream): https://github.com/OHF-Voice/piper1-gpl
