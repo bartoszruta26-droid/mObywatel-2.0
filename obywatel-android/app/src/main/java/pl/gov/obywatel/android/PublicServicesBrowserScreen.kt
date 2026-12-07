@@ -149,6 +149,18 @@ internal fun PublicServicesBrowserScreen(onBack: () -> Unit) {
             }
             Icon(Icons.Default.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
         }
+        TextButton(
+            onClick = {
+                runCatching { context.startActivity(Intent(context, PublicTestBrowserActivity::class.java)) }
+                    .onFailure {
+                        android.widget.Toast.makeText(context, "Przeglądarka testowa jest niedostępna.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Public, contentDescription = null)
+            Text(" Otwórz wbudowany podgląd WWW (testowy)")
+        }
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(18.dp),
