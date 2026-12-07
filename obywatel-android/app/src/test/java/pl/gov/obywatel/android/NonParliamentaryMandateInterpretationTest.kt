@@ -3,51 +3,56 @@
 package pl.gov.obywatel.android
 
 import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NonParliamentaryMandateInterpretationTest {
-    private val legalJson: String by lazy {
+    private val legalTexts: JSONObject by lazy {
         val candidates = listOf(
             File("src/main/assets/content/legal_reference_texts.json"),
             File("obywatel-android/app/src/main/assets/content/legal_reference_texts.json")
         )
-        candidates.firstOrNull { it.isFile }?.readText(Charsets.UTF_8)
+        val source = candidates.firstOrNull { it.isFile }?.readText(Charsets.UTF_8)
             ?: error("Nie znaleziono legal_reference_texts.json")
+        JSONObject(source).getJSONObject("texts")
     }
+
+    private fun legalText(key: String): String = legalTexts.getString(key)
 
     @Test
     fun interpretationExplainsTheFullOrderOfAppointmentAndService() {
-        assertTrue(legalJson.contains("\"non_parliamentary_mandate\""))
-        assertTrue(legalJson.length > 12_000)
-        assertTrue(legalJson.contains("Powołanie do służby Narodowi"))
-        assertTrue(legalJson.contains("PUBLICZNE ŚLUBOWANIE"))
-        assertTrue(legalJson.contains("MANDAT NIEPARLAMENTARNY"))
-        assertTrue(legalJson.contains("Wybór do Sejmu"))
-        assertTrue(legalJson.contains("art. 4"))
-        assertTrue(legalJson.contains("art. 104"))
-        assertTrue(legalJson.contains("dobro wspólne"))
-        assertTrue(legalJson.contains("praw osób trzecich"))
+        val text = legalText("non_parliamentary_mandate")
+        assertTrue(text.length > 12_000)
+        assertTrue(text.contains("Powołanie do służby Narodowi"))
+        assertTrue(text.contains("PUBLICZNE ŚLUBOWANIE"))
+        assertTrue(text.contains("MANDAT NIEPARLAMENTARNY"))
+        assertTrue(text.contains("Wybór do Sejmu"))
+        assertTrue(text.contains("art. 4"))
+        assertTrue(text.contains("art. 104"))
+        assertTrue(text.contains("dobro wspólne"))
+        assertTrue(text.contains("praw osób trzecich"))
     }
 
     @Test
     fun publicAuthorityAndPfcInterpretationCoversAppointmentGoalAndFunding() {
-        assertTrue(legalJson.contains("\"public_authority_pfc\""))
-        assertTrue(legalJson.contains("piastuna organu"))
-        assertTrue(legalJson.contains("art. 9 pkt 1"))
-        assertTrue(legalJson.contains("państwowego funduszu celowego"))
-        assertTrue(legalJson.contains("Dyspozytora Celu"))
-        assertTrue(legalJson.contains("wniosek do ministra"))
-        assertTrue(legalJson.contains("obywateli"))
-        assertTrue(legalJson.contains("Ewidencja powinna oddzielać"))
-        assertTrue(legalJson.contains("art. 29"))
+        val text = legalText("public_authority_pfc")
+        assertTrue(text.length > 12_000)
+        assertTrue(text.contains("piastuna organu"))
+        assertTrue(text.contains("art. 9 pkt 1"))
+        assertTrue(text.contains("państwowego funduszu celowego"))
+        assertTrue(text.contains("Dyspozytora Celu"))
+        assertTrue(text.contains("wniosek do ministra"))
+        assertTrue(text.contains("obywateli"))
+        assertTrue(text.contains("Ewidencja powinna oddzielać"))
+        assertTrue(text.contains("art. 29"))
     }
 
     @Test
     fun interpretationHasOfficialLegalSourceReferences() {
-        assertTrue(legalJson.contains("\"non_parliamentary_mandate\""))
-        assertTrue(legalJson.contains("https://www.sejm.gov.pl/prawo/konst/polski/1.htm"))
-        assertTrue(legalJson.contains("https://www.prezydent.pl/prawo/konstytucja-rp/rozdzial-iv-sejm-i-senat"))
-        assertTrue(legalJson.contains("D20261282.pdf"))
+        val text = legalText("non_parliamentary_mandate")
+        assertTrue(text.contains("https://www.sejm.gov.pl/prawo/konst/polski/1.htm"))
+        assertTrue(text.contains("https://www.prezydent.pl/prawo/konstytucja-rp/rozdzial-iv-sejm-i-senat"))
+        assertTrue(text.contains("D20261282.pdf"))
     }
 }
