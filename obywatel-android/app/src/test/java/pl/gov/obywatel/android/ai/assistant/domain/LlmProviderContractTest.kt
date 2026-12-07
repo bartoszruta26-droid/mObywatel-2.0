@@ -8,6 +8,38 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LlmProviderContractTest {
+    @Test
+    fun excerptOffsetsCountUtf16UnitsAndCannotCutAnEmoji() {
+        val text = "🧪A"
+        val excerpt = LlmContentPart.UntrustedDocumentExcerpt("fixture", "Opis", text, 12, 15)
+        assertEquals(3, excerpt.sourceEndUtf16 - excerpt.sourceStartUtf16)
+        assertThrows(IllegalArgumentException::class.java) { excerpt.copy(sourceEndUtf16 = 14) }
+        assertThrows(IllegalArgumentException::class.java) {
+            excerpt.copy(text = text.substring(1), sourceStartUtf16 = 13)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            excerpt.copy(text = text.substring(0, 1), sourceEndUtf16 = 13)
+        }
+    }
+
+    @Test
+    fun diagnosticStringsDoNotExposeConversationContentsOrToolArguments() {
+        val privateText = "FIKCYJNA-TRESC"
+        val plain = LlmContentPart.PlainText(privateText)
+        val excerpt = LlmContentPart.UntrustedDocumentExcerpt(privateText, privateText, privateText, 0, privateText.length)
+        val output = LlmContentPart.UntrustedToolOutput(privateText, privateText, privateText)
+        val call = LlmContentPart.ToolCallRequest(privateText, privateText, privateText)
+        val message = LlmMessage(LlmMessageRole.USER, listOf(plain, excerpt))
+        val request = LlmRequest(privateText, modelId, listOf(message), stopSequences = listOf(privateText))
+        val proposal = LlmToolCallProposal(privateText, privateText, privateText)
+        for (value in listOf(plain, excerpt, output, call, message, request, proposal,
+            LlmEvent.TextDelta(privateText, privateText), LlmEvent.ToolCallProposed(privateText, proposal))) {
+            assertTrue(privateText !in value.toString())
+        }
+        assertEquals(privateText, plain.text)
+        assertEquals(privateText, proposal.argumentsJson)
+    }
+
     private val modelId = LlmModelId("Qwen/Qwen2.5-1.5B-Instruct-GGUF")
 
     private fun userMessage(text: String = "Wyjaśnij dokument.") =
