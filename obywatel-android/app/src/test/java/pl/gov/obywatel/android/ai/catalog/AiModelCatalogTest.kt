@@ -68,6 +68,34 @@ class AiModelCatalogTest {
     }
 
     @Test
+    fun rejectsCoercedTypesAndDuplicateJsonMembers() {
+        val invalid = listOf(
+            JSONObject(manifest(modelJson())).put("schemaVersion", "1").toString(),
+            manifest(modelJson().put("artifactSizeBytes", "10")),
+            manifest(modelJson().put("artifactSizeBytes", 1.5)),
+            manifest(modelJson().put("displayName", 123)),
+            manifest(modelJson().put("languages", "pl")),
+            manifest(modelJson().put("languages", JSONArray().put(123))),
+            """{"schemaVersion":1,"schemaVersion":1,"models":[]}"""
+        )
+        invalid.forEach { raw ->
+            assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(raw) }
+        }
+    }
+
+    @Test
+    fun acceptsPositiveRevisionAndRejectsInvalidRevision() {
+        val base = manifest(modelJson())
+        assertNull(AiModelManifestParser.parse(base).revision)
+        assertEquals(7L, AiModelManifestParser.parse(JSONObject(base).put("revision", 7).toString()).revision)
+        listOf(0, -1, "7", 1.5, JSONObject.NULL).forEach { value ->
+            assertThrows(ModelManifestException::class.java) {
+                AiModelManifestParser.parse(JSONObject(base).put("revision", value).toString())
+            }
+        }
+    }
+
+    @Test
     fun rejectsUnsafeIdsAndNonHttpsSources() {
         assertThrows(ModelManifestException::class.java) {
             AiModelManifestParser.parse(manifest(modelJson(id = "../escape")))

@@ -35,6 +35,38 @@ class ModelCatalogInfrastructureTest {
     }
 
     @Test
+    fun signedManifestRejectsWeakKeysOversizedInputsAndMalformedUtf8() {
+        val bytes = manifestBytes()
+        fun sign(data: ByteArray, pair: java.security.KeyPair): String =
+            Base64.getEncoder().encodeToString(Signature.getInstance("SHA256withRSA").apply {
+                initSign(pair.private)
+                update(data)
+            }.sign())
+        fun key(pair: java.security.KeyPair): String =
+            Base64.getEncoder().encodeToString(pair.public.encoded)
+        val weak = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }.generateKeyPair()
+        val strong = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        assertThrows(ModelManifestException::class.java) {
+            SignedModelManifestVerifier.verify(bytes, sign(bytes, weak), key(weak))
+        }
+        val valid = sign(bytes, strong)
+        assertEquals(1, SignedModelManifestVerifier.verify(bytes, valid, key(strong)).models.size)
+        assertThrows(ModelManifestException::class.java) {
+            SignedModelManifestVerifier.verify(bytes, "A".repeat(10_000), key(strong))
+        }
+        assertThrows(ModelManifestException::class.java) {
+            SignedModelManifestVerifier.verify(bytes, valid, "A".repeat(30_000))
+        }
+        assertThrows(ModelManifestException::class.java) {
+            SignedModelManifestVerifier.verify(bytes, valid.trimEnd('='), key(strong))
+        }
+        val malformed = bytes + byteArrayOf(0xc3.toByte(), 0x28)
+        assertThrows(ModelManifestException::class.java) {
+            SignedModelManifestVerifier.verify(malformed, sign(malformed, strong), key(strong))
+        }
+    }
+
+    @Test
     fun registryPersistsRecordsAcrossInstancesAndProtectsActiveModel() {
         val file = File(temporaryFolder.root, "registry/installed.json")
         val registry = FileInstalledModelRegistry(file)
