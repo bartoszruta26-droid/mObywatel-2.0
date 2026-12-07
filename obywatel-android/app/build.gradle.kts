@@ -120,6 +120,7 @@ configurations.configureEach {
 }
 
 dependencies {
+    testImplementation("org.xerial:sqlite-jdbc:3.46.1.0")
     implementation(project(":pades-android"))
     implementation(project(":ppocr-sdk"))
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
