@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.transformWhile
 
 enum class AsrRecognitionMode {
     /** Recognized text is edited as text and is never interpreted as an application command. */
@@ -219,6 +221,7 @@ interface AsrEngine {
 
 /** Checks execution location on collection before exposing the session audio to the provider. */
 class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by provider {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun transcribe(request: AsrRequest, audio: Flow<AsrAudioChunk>): Flow<AsrEvent> = flow {
         val capabilities = provider.capabilities
         if (request.executionMode == AsrExecutionMode.LOCAL_ONLY &&
@@ -243,6 +246,7 @@ class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by p
                 throw InvalidSessionAudio()
             }
         }
+        var receivedTerminal = false
         emitAll(provider.transcribe(effective, checkedAudio).onEach { event ->
             if (event.sessionId != request.sessionId) throw InvalidSessionEvent()
             val endTimeMs = when (event) {
@@ -251,7 +255,14 @@ class AsrExecutionPolicyEngine(private val provider: AsrEngine) : AsrEngine by p
                 else -> null
             }
             if (endTimeMs != null && endTimeMs > effective.maxDurationMs) throw InvalidSessionEvent()
-        }.filterNot { it is AsrEvent.PartialResult && !effective.emitPartialResults }.catch { error ->
+        }.filterNot { it is AsrEvent.PartialResult && !effective.emitPartialResults }
+            .transformWhile { event ->
+                receivedTerminal = event is AsrEvent.Completed || event is AsrEvent.Failed
+                emit(event)
+                !receivedTerminal
+            }.onCompletion { cause ->
+                if (cause == null && !receivedTerminal) throw InvalidSessionEvent()
+            }.catch { error ->
             val code = when (error) {
                 is InvalidSessionAudio -> AsrFailureCode.INVALID_AUDIO
                 is InvalidSessionEvent -> AsrFailureCode.RUNTIME_FAILURE

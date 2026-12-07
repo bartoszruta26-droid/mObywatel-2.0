@@ -91,3 +91,5 @@ Przed odczytem audio bramka sprawdza, czy dostawca deklaruje żądany tag język
 Anulowanie dyktowania zwalnia przycisk nagrywania także wtedy, gdy adapter kończy poprzednie żądanie z opóźnieniem. Wynik ani błąd poprzedniej sesji nie może zmienić propozycji lub stanu kolejnego nagrania. Test Compose symuluje dwóch kolejnych odbiorców wyniku bez użycia mikrofonu.
 
 Edytor zachowuje treść po pustym rozpoznaniu i odrzuceniu propozycji. Stan nasłuchiwania i komunikaty o błędach są ogłaszane przez usługi dostępności. Przy zajętym silniku, ograniczeniu liczby żądań lub rozłączeniu lokalnej usługi użytkownik otrzymuje osobną wskazówkę i sam wybiera kolejną próbę.
+
+Pierwsze zdarzenie `Completed` lub `Failed` kończy odbiór zdarzeń dostawcy i pozwala zwolnić jego zasoby. Zwykłe zamknięcie strumienia bez zdarzenia końcowego sygnalizuje `RUNTIME_FAILURE` bieżącej sesji, także przy pustym strumieniu lub samym wyniku częściowym. Anulowanie przez odbiorcę nadal propaguje anulowanie, bez generowania dodatkowego wyniku.
