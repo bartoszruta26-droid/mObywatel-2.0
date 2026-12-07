@@ -109,9 +109,18 @@ jobs:
           echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "configured=true" >> "$GITHUB_OUTPUT"
 
-      - name: Assemble Android debug APK
+      # The emulator step already assembled and tested the runner-signed APK.
+      # Only rebuild for a different signing key, from clean app outputs.
+      - name: Assemble Android debug APK with stable signing
+        if: steps.configure-stable-signing.outputs.configured == 'true'
         working-directory: obywatel-android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:clean :app:assembleDebug
+
+      - name: Verify APK exists and ZIP integrity
+        run: |
+          APK=obywatel-android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -tq "$APK"
 
       - name: Archive debug APK
         uses: actions/upload-artifact@v4
