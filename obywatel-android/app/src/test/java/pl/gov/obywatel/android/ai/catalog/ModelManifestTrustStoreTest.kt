@@ -90,6 +90,37 @@ class ModelManifestTrustStoreTest {
     }
 
     @Test
+    fun verifiedCatalogRejectsStaleRevisionDigestAndRevokedKey() {
+        val root = keyPair()
+        val modelKey = keyPair()
+        val store = trustStore(File(temporaryFolder.root, "verified-catalog.json"), root.public)
+        val keys = bundle(1, JSONArray().put(entry("catalog-a", modelKey)))
+        store.installSignedBundle(keys, sign(keys, root))
+        val bytes = JSONObject(manifestBytes().toString(Charsets.UTF_8))
+            .put("revision", 7).toString().toByteArray(Charsets.UTF_8)
+        val signature = sign(bytes, modelKey)
+        val original = ModelManifestCheckpoint(7L, sha256(bytes))
+        var current = original
+        val freshness = object : ModelManifestFreshnessAnchor {
+            override fun readCheckpoint() = current
+        }
+        val catalog = VerifiedAiModelCatalog.verify(bytes, signature, "catalog-a", store, freshness)
+        assertEquals(7L, catalog.provenance.manifestRevision)
+        assertEquals(sha256(bytes), catalog.provenance.manifestSha256)
+        assertEquals(1L, catalog.provenance.trustBundleVersion)
+        assertEquals("demo", catalog.find("demo", "1.0")?.id)
+        catalog.assertCurrent()
+        current = ModelManifestCheckpoint(8L, original.manifestSha256)
+        assertThrows(ModelManifestException::class.java) { catalog.assertCurrent() }
+        current = ModelManifestCheckpoint(7L, "b".repeat(64))
+        assertThrows(ModelManifestException::class.java) { catalog.withCurrentProof { error("must not run") } }
+        current = original
+        val revoked = bundle(2, JSONArray().put(entry("catalog-a", modelKey, "REVOKED")))
+        store.installSignedBundle(revoked, sign(revoked, root))
+        assertThrows(ModelManifestException::class.java) { catalog.assertCurrent() }
+    }
+
+    @Test
     fun acceptsRootSignedBundleAndPersistsTrustedKey() {
         val root = keyPair()
         val modelKey = keyPair()

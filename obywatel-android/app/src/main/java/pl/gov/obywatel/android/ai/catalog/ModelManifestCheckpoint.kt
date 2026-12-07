@@ -14,3 +14,16 @@ data class ModelManifestCheckpoint(
         }
     }
 }
+
+/**
+ * Supplies a checkpoint from an independent authenticated release authority.
+ * Production providers must be monotonic and bind revision to exact manifest bytes.
+ * A private app file or an initially empty local checkpoint is not sufficient.
+ * Updates must synchronize on this instance or override withCheckpoint.
+ */
+interface ModelManifestFreshnessAnchor {
+    fun readCheckpoint(): ModelManifestCheckpoint
+
+    fun <T> withCheckpoint(action: (ModelManifestCheckpoint) -> T): T =
+        synchronized(this) { action(readCheckpoint()) }
+}

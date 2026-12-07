@@ -92,6 +92,29 @@ data class AuthorizedAiReleaseKeyRevocationSignature internal constructor(
     val trustBundleSha256: String
 )
 
+/** Cryptographic provenance captured from one verified manifest and trust checkpoint. */
+data class ModelManifestProvenance internal constructor(
+    val manifestSha256: String,
+    val signingKeyId: String,
+    val trustBundleVersion: Long,
+    val trustBundleSha256: String,
+    val manifestRevision: Long? = null
+) {
+    init {
+        require(Regex("^[0-9a-f]{64}$").matches(manifestSha256))
+        require(signingKeyId.isNotBlank() && signingKeyId.length <= 64)
+        require(trustBundleVersion > 0L)
+        require(Regex("^[0-9a-f]{64}$").matches(trustBundleSha256))
+        require(manifestRevision == null || manifestRevision > 0L)
+    }
+}
+
+/** Result type is created only by ModelManifestTrustStore after signature verification. */
+data class VerifiedModelManifest internal constructor(
+    val manifest: AiModelManifest,
+    val provenance: ModelManifestProvenance
+)
+
 /**
  * A trust bundle is accepted only when its exact UTF-8 bytes are signed by the
  * application-pinned root key. The root key is deliberately injected: this
@@ -313,32 +336,40 @@ class ModelManifestTrustStore(
         )
     }
 
-    /** Verify model manifests only with a currently active key in this root-authenticated keyring. */
+    /** Verify against the same immutable, root-authenticated trust snapshot used for provenance. */
     fun verifyManifest(manifestBytes: ByteArray, signatureBase64: String, keyId: String): AiModelManifest =
-        synchronized(lock) {
-            // Weryfikacja podpisu i odczyt statusu klucza tworzą jedną sekcję krytyczną.
-            // Unieważnienie nie może nastąpić pomiędzy pobraniem klucza a sprawdzeniem manifestu.
-            val key = trustedKeyForUsage(keyId, ModelSigningKeyUsage.MANIFEST)?.publicKey
-                ?: throw ModelManifestException(
-                    "Klucz podpisujący nie istnieje, został unieważniony albo nie ma uprawnienia manifest."
-                )
-            val rsaKey = key as? RSAPublicKey
-                ?: throw ModelManifestException("Klucz podpisujący nie jest kluczem RSA.")
-            val expectedSignatureBytes = (rsaKey.modulus.bitLength() + 7) / 8
-            val maximumSignatureBase64Chars = ((expectedSignatureBytes + 2) / 3) * 4
-            if (signatureBase64.length > maximumSignatureBase64Chars) {
-                throw ModelManifestException("Podpis manifestu przekracza rozmiar wynikający z klucza RSA.")
-            }
-            val decodedSignature = decodeBase64(signatureBase64, "podpis manifestu")
-            if (decodedSignature.size != expectedSignatureBytes) {
-                throw ModelManifestException("Podpis manifestu ma nieprawidłową długość dla klucza RSA.")
-            }
-            SignedModelManifestVerifier.verify(
-                manifestBytes,
-                signatureBase64,
-                Base64.getEncoder().encodeToString(key.encoded)
-            )
+        verifyManifestWithProvenance(manifestBytes, signatureBase64, keyId).manifest
+
+    internal fun verifyManifestWithProvenance(
+        manifestBytes: ByteArray, signatureBase64: String, keyId: String
+    ): VerifiedModelManifest = synchronized(lock) {
+        require(manifestBytes.isNotEmpty() && manifestBytes.size <= AiModelManifestParser.MAX_MANIFEST_BYTES) {
+            "Manifest jest pusty albo przekracza limit."
         }
+        val bytes = manifestBytes.copyOf()
+        val state = readTrustedState()
+            ?: throw ModelManifestException("Magazyn nie zawiera zaufanego pakietu kluczy.")
+        val key = trustedKeyForUsage(state, keyId, ModelSigningKeyUsage.MANIFEST)?.publicKey
+            ?: throw ModelManifestException("Klucz podpisujący nie istnieje, został unieważniony albo nie ma uprawnienia manifest.")
+        val manifest = SignedModelManifestVerifier.verify(
+            bytes, signatureBase64, Base64.getEncoder().encodeToString(key.encoded)
+        )
+        VerifiedModelManifest(manifest, ModelManifestProvenance(
+            manifestSha256 = sha256(bytes),
+            signingKeyId = keyId,
+            trustBundleVersion = state.version,
+            trustBundleSha256 = state.bundleSha256,
+            manifestRevision = manifest.revision
+        ))
+    }
+
+    /** Short local commit under the same trust-store lock. Never perform network I/O here. */
+    internal fun <T> withVerifiedManifest(
+        manifestBytes: ByteArray, signatureBase64: String, keyId: String,
+        action: (VerifiedModelManifest) -> T
+    ): T = synchronized(lock) {
+        action(verifyManifestWithProvenance(manifestBytes, signatureBase64, keyId))
+    }
 
     /**
      * Key IDs are immutable identities. A key must remain present in subsequent
