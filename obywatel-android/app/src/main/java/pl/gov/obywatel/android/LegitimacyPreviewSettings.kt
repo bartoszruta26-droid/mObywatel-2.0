@@ -20,6 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1921,6 +1923,13 @@ private fun credentialImageColorFilter(mode: String): ColorFilter? {
     return ColorFilter.colorMatrix(matrix)
 }
 
+internal fun PreviewAxis.androidSensorAxis(): Int = when (this) {
+    PreviewAxis.X -> android.hardware.SensorManager.AXIS_X
+    PreviewAxis.Y -> android.hardware.SensorManager.AXIS_Y
+    PreviewAxis.MINUS_X -> android.hardware.SensorManager.AXIS_MINUS_X
+    PreviewAxis.MINUS_Y -> android.hardware.SensorManager.AXIS_MINUS_Y
+}
+
 @Composable
 internal fun UnifiedCredentialCard(
     documentKey: String,
@@ -1939,58 +1948,86 @@ internal fun UnifiedCredentialCard(
     var showInfo by remember(documentKey) { mutableStateOf(false) }
     var showIdentityDetails by remember(documentKey) { mutableStateOf(false) }
     var showShortcuts by remember(documentKey) { mutableStateOf(false) }
-    var animationEnabled by remember(documentKey) { mutableStateOf(false) }
-    var sensorPitch by remember(documentKey) { mutableFloatStateOf(0f) }
-    var sensorRoll by remember(documentKey) { mutableFloatStateOf(0f) }
-    val rotationVectorSensor = remember(context) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
-        // Preferowany jest pełny wektor orientacji (9 DOF); na urządzeniach bez
-        // magnetometru używamy wektora obrotu bez odniesienia magnetycznego.
-        manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
-            ?: manager?.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)
+    var animationRequested by remember(documentKey) { mutableStateOf(false) }
+    val motionEnvironment = rememberPreviewMotionEnvironment()
+    val motionAllowed = motionEnvironment.allowed
+    val animationEnabled = motionEnvironment.isActive(animationRequested)
+    LaunchedEffect(motionAllowed) {
+        // Re-enabling the system setting must not unexpectedly restart movement.
+        if (!motionAllowed) animationRequested = false
     }
+    val sensorTilt = remember(documentKey) { PreviewTiltState() }
+    var motionSensorActive by remember(documentKey) { mutableStateOf(false) }
     val sensorManager = remember(context) {
         context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
     }
-    DisposableEffect(animationEnabled, rotationVectorSensor, sensorManager) {
-        if (animationEnabled && rotationVectorSensor != null && sensorManager != null) {
+    val motionSensors = remember(sensorManager) {
+        // Najpierw pełny wektor orientacji, następnie wariant bez magnetometru.
+        listOfNotNull(
+            sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR),
+            sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)
+        )
+    }
+    val motionView = androidx.compose.ui.platform.LocalView.current
+    if (animationEnabled && motionSensors.isNotEmpty() && sensorManager != null) {
+        LifecycleResumeEffect(Triple(documentKey, motionSensors, sensorManager), motionView) {
             val rotationMatrix = FloatArray(9)
+            val screenMatrix = FloatArray(9)
             val orientation = FloatArray(3)
+            val session = PreviewMotionSession()
+            var registeredSensor: android.hardware.Sensor? = null
             val listener = object : android.hardware.SensorEventListener {
                 override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    if (event.sensor != registeredSensor) return
+                    if (!isUsablePreviewRotationVector(event.values)) return
                     android.hardware.SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-                    android.hardware.SensorManager.getOrientation(rotationMatrix, orientation)
-                    // Ograniczony, wygładzony zakres ruchu zapobiega gwałtownym wychyleniom karty.
-                    val nextPitch = Math.toDegrees(orientation[1].toDouble()).toFloat().coerceIn(-24f, 24f)
-                    // Azymut (obrót tabletu w jego płaszczyźnie) współsteruje kierunkiem
-                    // światła; przechylenie pozostaje osobnym składnikiem ruchu karty.
-                    val inPlaneRotation = orientation[0] * 0.42f
-                    val nextRoll = Math.toDegrees((orientation[2] + inPlaneRotation).toDouble())
-                        .toFloat().coerceIn(-24f, 24f)
-                    sensorPitch = sensorPitch * 0.78f + nextPitch * 0.22f
-                    sensorRoll = sensorRoll * 0.78f + nextRoll * 0.22f
+                    val displayRotation = when (motionView.display?.rotation) {
+                        android.view.Surface.ROTATION_0 -> PreviewDisplayRotation.NATURAL
+                        android.view.Surface.ROTATION_90 -> PreviewDisplayRotation.QUARTER
+                        android.view.Surface.ROTATION_180 -> PreviewDisplayRotation.HALF
+                        android.view.Surface.ROTATION_270 -> PreviewDisplayRotation.THREE_QUARTERS
+                        else -> return
+                    }
+                    if (!android.hardware.SensorManager.remapCoordinateSystem(
+                            rotationMatrix, displayRotation.x.androidSensorAxis(),
+                            displayRotation.y.androidSensorAxis(), screenMatrix
+                        )) return
+                    android.hardware.SensorManager.getOrientation(screenMatrix, orientation)
+                    // Osie podglądu odpowiadają aktualnemu obrotowi ekranu.
+                    val tilt = session.sample(
+                        Math.toDegrees(orientation[1].toDouble()).toFloat(),
+                        Math.toDegrees(orientation[2].toDouble()).toFloat(),
+                        event.timestamp,
+                        displayRotation
+                    ) ?: return
+                    sensorTilt.update(tilt)
                 }
                 override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
-            sensorManager.registerListener(
-                listener,
-                rotationVectorSensor,
-                android.hardware.SensorManager.SENSOR_DELAY_GAME
-            )
-            onDispose {
-                sensorManager.unregisterListener(listener)
-                sensorPitch = 0f
-                sensorRoll = 0f
+            motionSensorActive = session.start {
+                registeredSensor = registerPreviewSensor(motionSensors) { candidate ->
+                    sensorManager.registerListener(
+                        listener,
+                        candidate,
+                        android.hardware.SensorManager.SENSOR_DELAY_GAME
+                    )
+                }
+                registeredSensor != null
             }
-        } else {
-            sensorPitch = 0f
-            sensorRoll = 0f
-            onDispose { }
+            onPauseOrDispose {
+                try {
+                    session.stop { sensorManager.unregisterListener(listener) }
+                } finally {
+                    registeredSensor = null
+                    motionSensorActive = false
+                    sensorTilt.reset()
+                }
+            }
         }
     }
     val animationRotation by animateFloatAsState(
         targetValue = if (animationEnabled) 7f else 0f,
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = if (motionAllowed && motionEnvironment.resumed) tween(durationMillis = 650) else snap(),
         label = "credential-card-animation"
     )
     val imageFilter = remember(settings.imageFilter) { credentialImageColorFilter(settings.imageFilter) }
@@ -2128,16 +2165,25 @@ internal fun UnifiedCredentialCard(
     Card(
         modifier = Modifier.fillMaxWidth().graphicsLayer {
             // rotationVector łączy żyroskop, akcelerometr i magnetometr, jeśli są dostępne.
-            rotationY = if (animationEnabled) (sensorRoll * 0.72f + animationRotation) else animationRotation
-            rotationX = if (animationEnabled) -sensorPitch * 0.72f else 0f
-            translationX = if (animationEnabled) sensorRoll * 0.35f * density else 0f
-            translationY = if (animationEnabled) sensorPitch * 0.18f * density else 0f
+            rotationY = if (animationEnabled) (sensorTilt.value.roll * 0.72f + animationRotation)
+                else if (motionAllowed && motionEnvironment.resumed) animationRotation else 0f
+            rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.72f else 0f
+            translationX = if (animationEnabled) sensorTilt.value.roll * 0.35f * density else 0f
+            translationY = if (animationEnabled) sensorTilt.value.pitch * 0.18f * density else 0f
             cameraDistance = 28f * density
         },
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
+        // Oznaczenie lokalnego podglądu nie może znikać po wyłączeniu animacji.
+        Text(
+            text = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
         // Granica wzoru graficznego obejmuje kartę wraz z paskiem statusu ważności.
         // Przycisk animacji i trzy okrągłe skróty pozostają poza tą powierzchnią.
         BoxWithConstraints(
@@ -2170,8 +2216,8 @@ internal fun UnifiedCredentialCard(
                             modifier = Modifier.fillMaxSize().graphicsLayer {
                                 // Najgłębsza warstwa: porusza się najmniej i skaluje,
                                 // aby przy wychyleniu nie odsłaniać krawędzi karty.
-                                translationX = if (animationEnabled) -sensorRoll * 0.20f * density else 0f
-                                translationY = if (animationEnabled) sensorPitch * 0.16f * density else 0f
+                                translationX = if (animationEnabled) -sensorTilt.value.roll * 0.20f * density else 0f
+                                translationY = if (animationEnabled) sensorTilt.value.pitch * 0.16f * density else 0f
                                 scaleX = if (animationEnabled) 1.045f else 1f
                                 scaleY = if (animationEnabled) 1.045f else 1f
                             },
@@ -2184,8 +2230,8 @@ internal fun UnifiedCredentialCard(
                         CredentialBumpMapLayer(
                             bitmap = bumpMapBitmap ?: background,
                             strength = settings.bumpMapStrength,
-                            pitch = sensorPitch,
-                            roll = sensorRoll,
+                            pitch = sensorTilt.value.pitch,
+                            roll = sensorTilt.value.roll,
                             profile = settings.opticalProfileId,
                                                 bitDepth = settings.bumpMapBitDepth,
                             columns = opticalGrid.first,
@@ -2197,19 +2243,19 @@ internal fun UnifiedCredentialCard(
                         // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
                         CredentialWatermarkLayer(
                             text = "WZÓR • ${title.uppercase()}",
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.18f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.18f,
                             phaseOffset = 0.0f, speedFactor = 0.68f,
                             opacity = 0.075f, textScale = 0.82f
                         )
                         CredentialWatermarkLayer(
                             text = "OWD • ${documentKey.uppercase()}",
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.48f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.48f,
                             phaseOffset = 0.37f, speedFactor = 1.0f,
                             opacity = 0.095f, textScale = 1.0f
                         )
                         CredentialWatermarkLayer(
                             text = "DOKUMENT • ${title.uppercase()}",
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.78f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.78f,
                             phaseOffset = 0.71f, speedFactor = 1.32f,
                             opacity = 0.055f, textScale = 1.18f
                         )
@@ -2217,7 +2263,7 @@ internal fun UnifiedCredentialCard(
                             CredentialBumpMapLayer(
                                 bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
                                                 raylight = false,
-                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -2226,7 +2272,7 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
                         // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.92f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.92f,
                             centerX = 0.82f, centerY = 0.78f,
                             widthFraction = 0.25f, heightFraction = 0.13f
                         )
@@ -2237,19 +2283,23 @@ internal fun UnifiedCredentialCard(
                                 .offset(x = settings.hologramOffsetX.dp, y = settings.hologramOffsetY.dp)
                                 .size((cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp))
                                 .graphicsLayer {
-                                    translationX = if (animationEnabled) sensorRoll * 0.72f * density else 0f
-                                    translationY = if (animationEnabled) -sensorPitch * 0.62f * density else 0f
+                                    translationX = if (animationEnabled) sensorTilt.value.roll * 0.72f * density else 0f
+                                    translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.62f * density else 0f
                                     scaleX = if (animationEnabled) 1.035f else 1f
                                     scaleY = if (animationEnabled) 1.035f else 1f
                                     alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                 }
                         ) {
-                            AnimatedHologram(assetId = settings.hologramAssetId, modifier = Modifier.fillMaxSize())
+                            AnimatedHologram(
+                                assetId = settings.hologramAssetId,
+                                modifier = Modifier.fillMaxSize(),
+                                play = animationEnabled
+                            )
                             if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
                                 CredentialBumpMapLayer(
                                     bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
                                                 raylight = false,
-                                    pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                    pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                     columns = opticalGrid.first, rows = opticalGrid.second,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -2259,17 +2309,17 @@ internal fun UnifiedCredentialCard(
                     if (animationEnabled) {
                         // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.70f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.70f,
                             centerX = 0.25f, centerY = 0.43f,
                             widthFraction = 0.24f, heightFraction = 0.34f
                         )
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.58f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.58f,
                             centerX = 0.50f, centerY = 0.37f,
                             widthFraction = 0.26f, heightFraction = 0.30f
                         )
                         CredentialCastShadowLayer(
-                            pitch = sensorPitch, roll = sensorRoll, depth = 0.82f,
+                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.82f,
                             centerX = 0.88f, centerY = 0.20f,
                             widthFraction = 0.12f, heightFraction = 0.14f
                         )
@@ -2277,8 +2327,8 @@ internal fun UnifiedCredentialCard(
                     Row(
                         Modifier.fillMaxSize().graphicsLayer {
                             // Warstwa zdjęcia, godła, logo i danych ma średnią głębię.
-                            translationX = if (animationEnabled) sensorRoll * 0.42f * density else 0f
-                            translationY = if (animationEnabled) -sensorPitch * 0.36f * density else 0f
+                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.42f * density else 0f
+                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.36f * density else 0f
                         }.padding(
                             horizontal = horizontalPadding,
                             vertical = verticalPadding
@@ -2298,10 +2348,10 @@ internal fun UnifiedCredentialCard(
                                         .height(photoHeight.coerceAtMost(bodyHeight * 0.65f))
                                         .graphicsLayer {
                                             // Fotografia jest osobną, lekko wypukłą płaszczyzną.
-                                            translationX = if (animationEnabled) sensorRoll * 0.34f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.30f * density else 0f
-                                            rotationY = if (animationEnabled) sensorRoll * 0.10f else 0f
-                                            rotationX = if (animationEnabled) -sensorPitch * 0.10f else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.34f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.30f * density else 0f
+                                            rotationY = if (animationEnabled) sensorTilt.value.roll * 0.10f else 0f
+                                            rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.10f else 0f
                                             cameraDistance = 36f * density
                                             scaleX = if (animationEnabled) 1.012f else 1f
                                             scaleY = if (animationEnabled) 1.012f else 1f
@@ -2336,7 +2386,7 @@ internal fun UnifiedCredentialCard(
                                             CredentialBumpMapLayer(
                                                 bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
                                                 raylight = false,
-                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
                                             )
@@ -2348,10 +2398,10 @@ internal fun UnifiedCredentialCard(
                             }
                             Box(Modifier.graphicsLayer {
                                 // Godło i flaga tworzą płaszczyznę pośrednią.
-                                translationX = if (animationEnabled) sensorRoll * 0.27f * density else 0f
-                                translationY = if (animationEnabled) -sensorPitch * 0.24f * density else 0f
-                                rotationY = if (animationEnabled) sensorRoll * 0.075f else 0f
-                                rotationX = if (animationEnabled) -sensorPitch * 0.075f else 0f
+                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.27f * density else 0f
+                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.24f * density else 0f
+                                rotationY = if (animationEnabled) sensorTilt.value.roll * 0.075f else 0f
+                                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.075f else 0f
                                 cameraDistance = 40f * density
                             }) {
                                 LegitimacyHeraldry(
@@ -2365,7 +2415,7 @@ internal fun UnifiedCredentialCard(
                                     CredentialBumpMapLayer(
                                         bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
                                                 raylight = false,
-                                        pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                        pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                         columns = opticalGrid.first, rows = opticalGrid.second,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -2380,10 +2430,10 @@ internal fun UnifiedCredentialCard(
                             if (settings.showLogo && logo != null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)).graphicsLayer {
-                                                translationX = if (animationEnabled) sensorRoll * 0.48f * density else 0f
-                                                translationY = if (animationEnabled) -sensorPitch * 0.40f * density else 0f
-                                                rotationY = if (animationEnabled) sensorRoll * 0.12f else 0f
-                                                rotationX = if (animationEnabled) -sensorPitch * 0.12f else 0f
+                                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.48f * density else 0f
+                                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.40f * density else 0f
+                                                rotationY = if (animationEnabled) sensorTilt.value.roll * 0.12f else 0f
+                                                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.12f else 0f
                                                 cameraDistance = 32f * density
                                     }) {
                                         Image(
@@ -2396,7 +2446,7 @@ internal fun UnifiedCredentialCard(
                                             CredentialBumpMapLayer(
                                                 bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
                                                 raylight = false,
-                                                pitch = sensorPitch, roll = sensorRoll, profile = settings.opticalProfileId,
+                                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                                 columns = opticalGrid.first, rows = opticalGrid.second,
                                                 modifier = Modifier.fillMaxSize()
                                             )
@@ -2411,8 +2461,8 @@ internal fun UnifiedCredentialCard(
                                 ) {
                                     Column(
                                         Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
-                                            translationX = if (animationEnabled) sensorRoll * 0.19f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.17f * density else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.19f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.17f * density else 0f
                                             cameraDistance = 48f * density
                                         },
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -2423,8 +2473,8 @@ internal fun UnifiedCredentialCard(
                                     }
                                     Column(
                                         Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
-                                            translationX = if (animationEnabled) sensorRoll * 0.22f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.19f * density else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.22f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.19f * density else 0f
                                             cameraDistance = 48f * density
                                         },
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -2438,8 +2488,8 @@ internal fun UnifiedCredentialCard(
                                 Column(
                                     Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
                                         .graphicsLayer {
-                                            translationX = if (animationEnabled) sensorRoll * 0.20f * density else 0f
-                                            translationY = if (animationEnabled) -sensorPitch * 0.18f * density else 0f
+                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.20f * density else 0f
+                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.18f * density else 0f
                                             cameraDistance = 48f * density
                                         },
                                     verticalArrangement = Arrangement.spacedBy((cardWidth * 0.018f).coerceIn(4.dp, 8.dp))
@@ -2466,8 +2516,8 @@ internal fun UnifiedCredentialCard(
                         .height(footerHeight)
                         .graphicsLayer {
                             // Pasek statusu ma własną paralaksę, niezależną od treści.
-                            translationX = if (animationEnabled) sensorRoll * 0.16f * density else 0f
-                            translationY = if (animationEnabled) -sensorPitch * 0.12f * density else 0f
+                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.16f * density else 0f
+                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.12f * density else 0f
                         }
                         .background(Color(0xFF414047))
                         .padding(horizontal = horizontalPadding, vertical = 5.dp),
@@ -2494,13 +2544,13 @@ internal fun UnifiedCredentialCard(
                 }
                 if (animationEnabled) {
                     CredentialEdgeRimLayer(
-                        pitch = sensorPitch,
-                        roll = sensorRoll,
+                        pitch = sensorTilt.value.pitch,
+                        roll = sensorTilt.value.roll,
                         modifier = Modifier.fillMaxSize()
                     )
                     CredentialSpecularLayer(
-                        pitch = sensorPitch,
-                        roll = sensorRoll,
+                        pitch = sensorTilt.value.pitch,
+                        roll = sensorTilt.value.roll,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -2513,22 +2563,13 @@ internal fun UnifiedCredentialCard(
             style = MaterialTheme.typography.bodySmall,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-        Button(
-            onClick = { animationEnabled = !animationEnabled },
+        PreviewMotionControls(
+            animationEnabled = animationEnabled,
+            sensorActive = motionSensorActive,
+            onToggle = { if (motionAllowed) animationRequested = !animationRequested },
             modifier = Modifier.align(Alignment.CenterHorizontally),
-            shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2879D8)),
-            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
-        ) {
-            Text(
-                when {
-                    animationEnabled && rotationVectorSensor == null -> "Wyłącz animację"
-                    animationEnabled -> "Wyłącz animację"
-                    else -> "Animuj"
-                },
-                color = Color.White, fontWeight = FontWeight.SemiBold
-            )
-        }
+            motionAllowed = motionAllowed
+        )
         Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -3485,7 +3526,7 @@ private fun CredentialCastShadowLayer(
 }
 
 @Composable
-private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
+private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier, play: Boolean) {
     val context = LocalContext.current
     val movie = remember(context, assetId) {
         runCatching {
@@ -3495,12 +3536,13 @@ private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier) {
     }
     if (movie == null) return
     var frameNanos by remember(movie) { mutableLongStateOf(0L) }
-    LaunchedEffect(movie) {
-        while (true) withFrameNanos { frameNanos = it }
+    LaunchedEffect(movie, play) {
+        frameNanos = 0L
+        if (play) while (true) withFrameNanos { frameNanos = it }
     }
     ComposeCanvas(modifier) {
         val duration = movie.duration().coerceAtLeast(1)
-        movie.setTime(((frameNanos / 1_000_000L) % duration).toInt())
+        movie.setTime(if (play) ((frameNanos / 1_000_000L) % duration).toInt() else 0)
         val sourceWidth = movie.width().coerceAtLeast(1).toFloat()
         val sourceHeight = movie.height().coerceAtLeast(1).toFloat()
         val scale = minOf(size.width / sourceWidth, size.height / sourceHeight)
