@@ -97,4 +97,93 @@ class DocumentTileStackStateTest {
     fun separatingSectionStackDoesNotEraseOtherSections() {
         assertEquals("x,y", DocumentTileStackState.mergeSection("a,b|x,y", setOf("a", "b"), emptyMap()))
     }
+
+    @Test
+    fun dragCannotCrossRowBoundaryOrWrapOnIntegerOverflow() {
+        assertNull(DocumentTileStackState.targetIndex(2, 0, 1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(3, 0, -1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(0, Int.MIN_VALUE, 0, 2, 9))
+        assertEquals(7, DocumentTileStackState.targetIndex(3, 1, 1, 3, 9))
+        assertNull(DocumentTileStackState.targetIndex(4, 1, 1, 3, 8))
+    }
+
+    @Test
+    fun sectionSavePreservesRemainingForeignStackMembers() {
+        assertEquals("c,d|x,y", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), emptyMap()
+        ))
+    }
+
+    @Test
+    fun sectionSaveCannotReassignForeignRootOrMember() {
+        assertEquals("x,y", DocumentTileStackState.mergeSection(
+            "x,y", setOf("a", "b"), mapOf("x" to listOf("x", "a"))
+        ))
+        assertEquals("x,y|a,b", DocumentTileStackState.mergeSection(
+            "x,y", setOf("a", "b"), mapOf("a" to listOf("a", "b", "x"))
+        ))
+    }
+
+    @Test
+    fun staleHiddenChildOrSelfDropLeavesStacksIntact() {
+        val original = mapOf("a" to listOf("a", "b", "c"), "x" to listOf("x", "y"))
+        assertEquals(original, DocumentTileStackState.merge(original, "b", "x"))
+        assertEquals(original, DocumentTileStackState.merge(original, "x", "b"))
+        assertEquals(original, DocumentTileStackState.merge(original, "a", "a"))
+        assertEquals(mapOf("x" to listOf("x", "y", "a", "b", "c")),
+            DocumentTileStackState.merge(original, "a", "x"))
+    }
+
+    @Test
+    fun variableGridUsesActualRowHeightAndRejectsEmptySpace() {
+        val heights = listOf(100f, 232f, 100f, 100f, 144f)
+        fun hit(dx: Float, dy: Float) = DocumentTileStackState.hitVariableGrid(
+            0, dx, dy, 2, 100f, heights, 8f
+        )
+        assertEquals(2, hit(0f, 240f)?.index)
+        assertEquals(1, hit(108f, 160f)?.index)
+        assertNull(hit(0f, 110f))
+        assertNull(hit(54f, 0f))
+        assertNull(hit(0f, 186f))
+        assertNull(hit(108f, 340f))
+        assertNull(hit(0f, Float.NaN))
+    }
+
+    @Test
+    fun variableGridCenterAndBoundaryAreUnambiguous() {
+        val heights = listOf(188f, 100f, 100f, 100f)
+        val hit = requireNotNull(DocumentTileStackState.hitVariableGrid(
+            0, 108f, 6f, 2, 100f, heights, 8f, 50f, 44f
+        ))
+        assertEquals(1, hit.index)
+        assertEquals(0f, hit.centerFractionX, 0.000001f)
+        assertEquals(0f, hit.centerFractionY, 0.000001f)
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, 0f, 2, 100f, heights, 8f, 100f, 44f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, 0f, 2, 100f, heights, 8f, 50f, -1f))
+    }
+
+    @Test
+    fun variableGridLargeFiniteCoordinatesDoNotOverflowOrWrap() {
+        val width = Float.MAX_VALUE
+        val heights = listOf(width, width)
+        val hit = requireNotNull(DocumentTileStackState.hitVariableGrid(
+            1, 0f, 0f, 2, width, heights, width
+        ))
+        assertEquals(1, hit.index)
+        assertEquals(0f, hit.centerFractionX, 0.000001f)
+        assertEquals(0f, hit.centerFractionY, 0.000001f)
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, 0f, 0, width, heights, 0f))
+        assertNull(DocumentTileStackState.hitVariableGrid(0, 0f, 0f, 2, 100f, listOf(100f, Float.NaN), 0f))
+    }
+
+    @Test
+    fun extractionRequiresFiniteMovementAtOrBeyondThreshold() {
+        assertTrue(!DocumentTileStackState.shouldExtractMember(0f, 0f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(12f, 12f, 24f))
+        assertTrue(DocumentTileStackState.shouldExtractMember(24f, 0f, 24f))
+        assertTrue(DocumentTileStackState.shouldExtractMember(-18f, -18f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(Float.NaN, 30f, 24f))
+        assertTrue(!DocumentTileStackState.shouldExtractMember(30f, 0f, 0f))
+        assertTrue(DocumentTileStackState.shouldExtractMember(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE))
+    }
 }
