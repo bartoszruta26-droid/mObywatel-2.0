@@ -23,6 +23,7 @@ enum class LlmMessageRole { SYSTEM, USER, ASSISTANT, TOOL }
  */
 sealed interface LlmContentPart {
     data class PlainText(val text: String) : LlmContentPart {
+        override fun toString(): String = "PlainText"
         init {
             require(text.isNotEmpty()) { "Treść wiadomości nie może być pusta." }
         }
@@ -35,11 +36,18 @@ sealed interface LlmContentPart {
         val sourceStartUtf16: Int,
         val sourceEndUtf16: Int
     ) : LlmContentPart {
+        override fun toString(): String = "UntrustedDocumentExcerpt"
         init {
             require(sourceId.isNotBlank() && sourceId.length <= 256)
             require(sourceLabel.isNotBlank() && sourceLabel.length <= 256)
             require(text.isNotEmpty())
             require(sourceStartUtf16 >= 0 && sourceEndUtf16 > sourceStartUtf16)
+            require(sourceEndUtf16 - sourceStartUtf16 == text.length) {
+                "Zakres cytatu musi odpowiadać długości oryginalnego tekstu w jednostkach UTF-16."
+            }
+            require(!text.first().isLowSurrogate() && !text.last().isHighSurrogate()) {
+                "Granica cytatu nie może rozcinać pary surogatów UTF-16."
+            }
         }
     }
 
@@ -48,6 +56,7 @@ sealed interface LlmContentPart {
         val toolId: String,
         val argumentsJson: String
     ) : LlmContentPart {
+        override fun toString(): String = "ToolCallRequest"
         init {
             require(IDENTIFIER_PATTERN.matches(callId))
             require(IDENTIFIER_PATTERN.matches(toolId))
@@ -64,6 +73,7 @@ sealed interface LlmContentPart {
         val callId: String,
         val text: String
     ) : LlmContentPart {
+        override fun toString(): String = "UntrustedToolOutput"
         init {
             require(IDENTIFIER_PATTERN.matches(toolId))
             require(IDENTIFIER_PATTERN.matches(callId))
@@ -80,6 +90,7 @@ data class LlmMessage(
     val role: LlmMessageRole,
     val content: List<LlmContentPart>
 ) {
+    override fun toString(): String = "LlmMessage(role=$role, parts=${content.size})"
     init {
         require(content.isNotEmpty()) { "Wiadomość musi zawierać co najmniej jeden fragment." }
         require(content.size <= MAX_CONTENT_PARTS) { "Wiadomość zawiera zbyt wiele fragmentów." }
@@ -127,6 +138,7 @@ data class LlmRequest(
     val stopSequences: List<String> = emptyList(),
     val executionMode: LlmExecutionMode = LlmExecutionMode.LOCAL_ONLY
 ) {
+    override fun toString(): String = "LlmRequest(mode=$executionMode, messages=${messages.size})"
     init {
         require(REQUEST_ID_PATTERN.matches(requestId)) { "Nieprawidłowy identyfikator żądania LLM." }
         require(messages.isNotEmpty() && messages.size <= MAX_MESSAGES) {
@@ -175,6 +187,7 @@ data class LlmToolCallProposal(
     val toolId: String,
     val argumentsJson: String
 ) {
+    override fun toString(): String = "LlmToolCallProposal"
     init {
         require(callId.matches(IDENTIFIER_PATTERN))
         require(toolId.matches(IDENTIFIER_PATTERN))
@@ -214,6 +227,7 @@ sealed interface LlmEvent {
     }
 
     data class TextDelta(override val requestId: String, val text: String) : LlmEvent {
+        override fun toString(): String = "TextDelta"
         init {
             require(REQUEST_ID_PATTERN.matches(requestId))
             require(text.isNotEmpty())
@@ -225,6 +239,7 @@ sealed interface LlmEvent {
         override val requestId: String,
         val proposal: LlmToolCallProposal
     ) : LlmEvent {
+        override fun toString(): String = "ToolCallProposed"
         init { require(REQUEST_ID_PATTERN.matches(requestId)) }
     }
 
