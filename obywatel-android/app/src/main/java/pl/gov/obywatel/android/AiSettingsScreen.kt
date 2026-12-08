@@ -77,11 +77,17 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
     var mode by remember { mutableStateOf(AssistantPreferences.mode(context)) }
     var selected by remember { mutableStateOf(AssistantPreferences.preferredModel(context)) }
     var showInstalled by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var lightweightOnly by remember { mutableStateOf(true) }
     var showMode by remember { mutableStateOf(false) }
     var showDiscovery by remember { mutableStateOf(false) }
     var showQwen by remember { mutableStateOf(false) }
+    if (showHistory) {
+        androidx.activity.compose.BackHandler { showHistory = false }
+        AssistantConversationScreen(onBack = { showHistory = false }, settingsMode = true)
+        return
+    }
     if (showInstalled) {
         androidx.activity.compose.BackHandler { showInstalled = false }
         AiModelCatalogScreen(onBack = { showInstalled = false })
@@ -92,6 +98,9 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
         Text("‹  Powrót do ustawień", color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
         Text("Ustawienia AI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Rozmowy i historia") {
+            ProfileActionCard("Historia rozmów, projekty i rozmowa domyślna", "Utwórz, otwórz lub wybierz rozmowę domyślną", androidx.compose.material.icons.Icons.Filled.Description) { showHistory = true }
+        }
         ProfileActionCard("Tryb pracy", "Rozwiń ustawienia trybu pracy", androidx.compose.material.icons.Icons.Filled.Description) { showMode = !showMode }
         if (showMode) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,8 +118,10 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall)
             }
         }
-        ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
-            androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
+        CollapsibleGraphicSettingsSection("Instalacja i aktywacja modeli") {
+            ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
+                androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
+        }
         ProfileActionCard("Wyszukiwanie modeli", "Rozwiń wyszukiwanie modeli dla urządzenia", androidx.compose.material.icons.Icons.Filled.Description) { showDiscovery = !showDiscovery }
         if (showDiscovery) TabletModelDiscoveryPanel()
         HorizontalDivider()
