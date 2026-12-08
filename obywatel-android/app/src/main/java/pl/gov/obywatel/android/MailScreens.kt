@@ -29,7 +29,7 @@ internal data class MailAccountConfig(
         fun host(value: String) = value.trim().matches(Regex("[A-Za-z0-9.-]{1,253}")) && value.contains(".")
         require(address.trim().matches(Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))) { "Wpisz poprawny adres e-mail." }
         require(host(pop3Host) && host(smtpHost)) { "Wpisz nazwy serwerów POP3 i SMTP." }
-        require(pop3Port.toIntOrNull() in 1..65535 && smtpPort.toIntOrNull() in 1..65535) { "Nieprawidłowy port." }
+        require((pop3Port.toIntOrNull() ?: 0) in 1..65535 && (smtpPort.toIntOrNull() ?: 0) in 1..65535) { "Nieprawidłowy port." }
         return copy(address = address.trim(), login = login.trim().ifBlank { address.trim() },
             pop3Host = pop3Host.trim(), smtpHost = smtpHost.trim())
     }
