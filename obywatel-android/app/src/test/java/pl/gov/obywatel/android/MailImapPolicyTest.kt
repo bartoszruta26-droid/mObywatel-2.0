@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MailImapPolicyTest {
+    @Test fun folderRolesUseServerAttributesAndLocalizedNames() {
+        assertEquals("inbox", MailImapRepository.classifyFolder("INBOX", emptyList()))
+        assertEquals("trash", MailImapRepository.classifyFolder("INBOX/Kosz", emptyList()))
+        assertEquals("spam", MailImapRepository.classifyFolder("provider/other", listOf("\\Junk")))
+        assertEquals("archive", MailImapRepository.classifyFolder("Archiwum", emptyList()))
+        assertEquals("other", MailImapRepository.classifyFolder("INBOX/Projekty/2026", emptyList()))
+    }
+
+    @Test fun searchUsesCachedMetadataAndUidValidityScopesIdentity() {
+        val header = MailHeader("INBOX", 12L, 3L, "Projekt grudniowy", "Anna <anna@example.org>", "test@example.org", 0L, false)
+        assertTrue(header.matches(" ANNA projekt "))
+        assertTrue(header.matches("test@example.org"))
+        assertFalse(header.matches("faktura"))
+        assertNotEquals(header.key, header.copy(validity = 13L).key)
+        assertNotEquals(header.key, header.copy(folder = "Spam").key)
+    }
+
+    @Test fun credentialsAndCacheAreBoundToAccountAndEndpoint() {
+        val account = MailAccountConfig(address = "user@example.org", imapHost = "imap.example.org").validated()
+        assertEquals("993", account.imapPort)
+        assertEquals(account.address, account.login)
+        assertNotEquals(account.cacheIdentity(), account.copy(imapHost = "other.example.org").cacheIdentity())
+        assertNotEquals(account.cacheIdentity(), account.copy(login = "someone@example.org").cacheIdentity())
+        assertTrue(runCatching { account.copy(imapPort = "0").validated() }.isFailure)
+    }
+}
