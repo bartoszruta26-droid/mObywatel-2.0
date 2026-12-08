@@ -43,20 +43,23 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Odczytywanie lokalnej poczty…") }
 
-    suspend fun synchronize(config: MailAccountConfig, target: String?) {
+    suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false) {
         busy = true
-        status = "Synchronizacja nagłówków…"
+        status = if (everyFolder) "Synchronizacja wszystkich folderów…" else "Synchronizacja nagłówków…"
         try {
             val result = withContext(Dispatchers.IO) {
                 val password = MailAccountStore.password(context, config).orEmpty()
-                MailImapRepository.sync(context, config, password, target)
+                MailImapRepository.sync(context, config, password, target, everyFolder)
             }
             snapshot = result
             folder = target?.takeIf { id -> result.folders.any { it.path == id } }
                 ?: result.folders.firstOrNull { it.role == "inbox" }?.path ?: result.folders.firstOrNull()?.path
             status = "Zsynchronizowano: " + DateFormat.getDateTimeInstance().format(Date(result.updated))
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { status = "Nie udało się połączyć z IMAP. Sprawdź serwer, TLS i hasło aplikacji. Zachowano lokalną listę." }
+        catch (_: Exception) {
+            withContext(Dispatchers.IO) { runCatching { MailImapRepository.load(context, config) }.getOrNull() }?.let { snapshot = it }
+            status = "Synchronizacja niepełna. Sprawdź serwer, TLS i hasło aplikacji. Zachowano zapisaną listę."
+        }
         finally { busy = false }
     }
 
@@ -180,6 +183,12 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+        OutlinedButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder, everyFolder = true) } } },
+            enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Sync, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Synchronizuj wszystkie foldery")
         }
         OutlinedTextField(query, { query = it.take(256) }, singleLine = true,
             label = { Text("Szukaj wiadomości") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
