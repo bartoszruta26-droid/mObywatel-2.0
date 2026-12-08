@@ -210,7 +210,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                 when (localMode) {
                     LocalAccessMode.PIN -> "Wpisz PIN"
                     LocalAccessMode.PASSWORD -> "Wpisz hasło"
-                    null -> "Dostęp do aplikacji"
+                    null -> "Wpisz PIN"
                 },
                 color = cream,
                 style = MaterialTheme.typography.headlineMedium,
@@ -218,41 +218,39 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                if (localMode != null) "Zaloguj się do aplikacji" else "Dostęp lokalny",
+                "Zaloguj się do aplikacji",
                 color = cream,
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(42.dp))
             if (localRecord.isFailure) {
                 Text("Nie można odczytać blokady lokalnej.", color = cream)
-            } else if (localMode != null) {
+            } else {
                 OutlinedTextField(
                     value = secret,
                     onValueChange = {
-                        if (localMode == LocalAccessMode.PIN) {
-                            if (it.length <= 12 && it.all { ch -> ch in '0'..'9' }) secret = it
+                        if (localMode != LocalAccessMode.PASSWORD) {
+                            if (it.length <= 8 && it.all { ch -> ch in '0'..'9' }) secret = it
                         } else if (it.length <= 128) secret = it
                     },
                     enabled = !pending,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text(if (localMode == LocalAccessMode.PIN) "PIN aplikacji" else "Hasło aplikacji") },
-                    keyboardOptions = KeyboardOptions(keyboardType = if (localMode == LocalAccessMode.PIN) KeyboardType.NumberPassword else KeyboardType.Password),
+                    label = { Text(if (localMode == LocalAccessMode.PASSWORD) "Hasło aplikacji" else "PIN aplikacji") },
+                    shape = RoundedCornerShape(17.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (localMode == LocalAccessMode.PASSWORD) KeyboardType.Password else KeyboardType.NumberPassword),
                     visualTransformation = PasswordVisualTransformation(),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                         focusedLabelColor = cream, unfocusedLabelColor = cream,
-                        focusedBorderColor = cream, unfocusedBorderColor = cream, cursorColor = cream
+                        focusedBorderColor = cream, unfocusedBorderColor = cream.copy(alpha = 0.8f), cursorColor = cream,
+                        focusedContainerColor = Color.Black.copy(alpha = 0.28f), unfocusedContainerColor = Color.Black.copy(alpha = 0.20f)
                     )
                 )
-                Text("Użyj wyłącznie PIN-u lub hasła skonfigurowanego w ustawieniach tej aplikacji.", color = cream)
+                Spacer(Modifier.height(8.dp))
+                Text(if (localMode == null) "PIN nie jest ustawiony. Pozostaw pole puste i zaloguj się." else "Użyj PIN-u lub hasła aplikacji.",
+                    color = cream, style = MaterialTheme.typography.bodyMedium)
                 if (localMessage.isNotBlank()) Text(localMessage, color = cream)
-            } else {
-                Text(
-                    "Nie ustawiono PIN-u aplikacji. Możesz kontynuować bez PIN-u.",
-                    color = cream,
-                    style = MaterialTheme.typography.bodyLarge
-                )
             }
             if (accessError) {
                 Text("Nie potwierdzono dostępu.", color = cream, style = MaterialTheme.typography.bodyMedium)
@@ -299,7 +297,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text(if (localMode != null) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text("Zaloguj się", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(cream)
