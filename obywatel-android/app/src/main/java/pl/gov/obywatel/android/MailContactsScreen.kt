@@ -65,7 +65,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
         finally { busy = false }
     }
 
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) work {
             val text = requireNotNull(context.contentResolver.openInputStream(uri)).use {
                 String(readMailBytes(it, MailContactCodec.MAX_IMPORT_BYTES), Charsets.UTF_8)
@@ -104,7 +104,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
         OutlinedTextField(query, { query = it.take(200) }, label = { Text("Szukaj kontaktu lub grupy") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
         CollapsibleGraphicSettingsSection("Import, eksport i synchronizacja") {
-            OutlinedButton(onClick = { import.launch(arrayOf("text/vcard", "text/x-vcard", "text/plain", "application/octet-stream")) },
+            OutlinedButton(onClick = { importPicker.launch(arrayOf("text/vcard", "text/x-vcard", "text/plain", "application/octet-stream")) },
                 enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Importuj vCard") }
             Box {
                 OutlinedButton(onClick = { exportVersionMenu = true }, enabled = !busy && contacts.isNotEmpty(),
