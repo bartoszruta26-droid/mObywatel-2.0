@@ -2974,6 +2974,11 @@ private fun SettingsMenuScreen(
     recoveryRestored: Uri?,
     importStatus: String
 ) {
+    var showRecovery by remember { mutableStateOf(false) }
+    if (showRecovery) {
+        AutomaticRecoverySettingsScreen(onAutomaticRestore, recoveryRestored, onBack = { showRecovery = false })
+        return
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -3045,9 +3050,8 @@ private fun SettingsMenuScreen(
             Icons.Filled.Description,
             onManageDocumentBrandAssets
         )
-        var showRecovery by remember { mutableStateOf(false) }
-        ProfileActionCard("Automatyczna kopia zaszyfrowana", "Zarządzaj kopiami i odzyskiwaniem", Icons.Filled.Security) { showRecovery = !showRecovery }
-        if (showRecovery) AutomaticRecoveryPanel(onAutomaticRestore, recoveryRestored)
+        MoreResourceTile("Automatyczna kopia zaszyfrowana", "3 poddokumenty", R.drawable.lib_ic_lock,
+            "Otwórz  ›", modifier = Modifier.testTag("settings-automatic-recovery")) { showRecovery = true }
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Eksport obejmuje pola profilu i ewidencji, w tym załączone dane tekstowe. Plik może zawierać dane wrażliwe — przechowuj go bezpiecznie.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", Icons.Filled.Description, onExportAll)
