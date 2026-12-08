@@ -10,7 +10,7 @@ import jakarta.mail.internet.InternetAddress
 import java.util.Locale
 import java.util.UUID
 
-internal data class MailContact(val id: String, val vcard: String, val source: String = "local") {
+internal data class MailContact(val id: String, val vcard: String, val source: String = "local", val href: String = "", val etag: String = "") {
     private val card by lazy { requireNotNull(Ezvcard.parse(vcard).first()) }
     val name: String get() = card.formattedName?.value.orEmpty().ifBlank { emails.firstOrNull().orEmpty() }
     val emails: List<String> get() = card.emails.mapNotNull { validContactEmail(it.value) }.distinctBy { it.lowercase(Locale.ROOT) }
@@ -83,7 +83,7 @@ internal object MailContactStore {
     @Synchronized
     fun load(context: Context, account: MailAccountConfig): List<MailContact> =
         MailIndexStore.load(context, namespace(account)).values.filter { it["type"] == "contact" }.map {
-            MailContact(it.getValue("id"), it.getValue("vcard"), it.getValue("source"))
+            MailContact(it.getValue("id"), it.getValue("vcard"), it.getValue("source"), it["href"].orEmpty(), it["etag"].orEmpty())
         }.sortedBy { it.name.lowercase(Locale.ROOT) }
 
     @Synchronized
@@ -121,7 +121,7 @@ internal object MailContactStore {
         MailIndexStore.save(context, namespace, buildMap {
             put("meta", mapOf("account" to namespace))
             contacts.forEach { contact ->
-                put(contact.id, mapOf("type" to "contact", "id" to contact.id, "vcard" to contact.vcard, "source" to contact.source))
+                put(contact.id, mapOf("type" to "contact", "id" to contact.id, "vcard" to contact.vcard, "source" to contact.source, "href" to contact.href, "etag" to contact.etag))
             }
         })
     }
