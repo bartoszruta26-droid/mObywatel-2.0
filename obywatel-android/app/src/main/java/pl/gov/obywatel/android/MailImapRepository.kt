@@ -30,15 +30,13 @@ internal data class MailSnapshot(val folders: List<MailFolderEntry> = emptyList(
 internal data class MailBody(val text: String, val truncated: Boolean)
 
 internal object MailImapRepository {
-    private val cache = EncryptedFieldMapStore("owd.mail.index.v1", "mail-index.enc")
     private val bodies = EncryptedFieldMapStore("owd.mail.body.v1", "mail-bodies.enc")
     private const val WINDOW = 150
-    private const val MAX_HEADERS = 4000
     private const val MAX_BODY = 128 * 1024
 
     @Synchronized
     fun load(context: Context, account: MailAccountConfig): MailSnapshot {
-        val rows = cache.loadStrict(context)
+        val rows = MailIndexStore.load(context, account.cacheIdentity())
         val meta = rows["meta"] ?: return MailSnapshot()
         if (meta["account"] != account.cacheIdentity()) return MailSnapshot()
         val folders = rows.values.filter { it["type"] == "folder" }.map {
@@ -55,13 +53,13 @@ internal object MailImapRepository {
     private fun roleOrder(role: String) = listOf("inbox", "sent", "drafts", "archive", "spam", "trash", "other").indexOf(role).let { if (it < 0) 7 else it }
 
     private fun save(context: Context, account: MailAccountConfig, snapshot: MailSnapshot) {
-        cache.save(context, buildMap {
+        MailIndexStore.save(context, account.cacheIdentity(), buildMap {
             put("meta", mapOf("account" to account.cacheIdentity(), "updated" to snapshot.updated.toString()))
-            snapshot.folders.forEachIndexed { index, f ->
-                put("f$index", mapOf("type" to "folder", "path" to f.path, "label" to f.label, "role" to f.role, "syncedAt" to f.syncedAt.toString()))
+            snapshot.folders.forEach { f ->
+                put("f:${f.path}", mapOf("type" to "folder", "path" to f.path, "label" to f.label, "role" to f.role, "syncedAt" to f.syncedAt.toString()))
             }
-            snapshot.headers.sortedByDescending { it.date }.take(MAX_HEADERS).forEachIndexed { index, h ->
-                put("h$index", mapOf("type" to "header", "folder" to h.folder, "validity" to h.validity.toString(),
+            snapshot.headers.forEach { h ->
+                put("h:${h.key}", mapOf("type" to "header", "folder" to h.folder, "validity" to h.validity.toString(),
                     "uid" to h.uid.toString(), "subject" to h.subject, "sender" to h.sender, "recipient" to h.recipient,
                     "date" to h.date.toString(), "seen" to h.seen.toString(), "popUid" to h.popUid, "messageId" to h.messageId, "replyTo" to h.replyTo))
             }
@@ -104,7 +102,6 @@ internal object MailImapRepository {
     @Synchronized
     fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?, allFolders: Boolean = false, older: Boolean = false): MailSnapshot {
         val previous = load(context, account)
-        require(!older || previous.headers.size < MAX_HEADERS) { "Osiągnięto limit lokalnego indeksu 4000 wiadomości." }
         if (account.imapHost.isBlank()) return syncPop(context, account, password, previous, older)
         return connected(account, password) { store ->
             val folders = store.defaultFolder.list("*").asSequence()
@@ -113,7 +110,7 @@ internal object MailImapRepository {
                     val role = classifyFolder(f.fullName, (f as? IMAPFolder)?.attributes?.toList().orEmpty())
                     MailFolderEntry(f.fullName, f.fullName, role, previous.folders.firstOrNull { it.path == f.fullName }?.syncedAt ?: 0L)
                 }.distinctBy { it.path }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path })
-                .take(100).toList()
+                .toList()
             val target = selected?.takeIf { id -> folders.any { it.path == id } }
                 ?: folders.firstOrNull { it.role == "inbox" }?.path ?: folders.firstOrNull()?.path
             val targets = if (allFolders) folders.map { it.path } else listOfNotNull(target)
@@ -151,7 +148,7 @@ internal object MailImapRepository {
                 } finally { if (folder.isOpen) folder.close(false) }
                 val now = System.currentTimeMillis()
                 next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
-                    (next.headers.filter { it.folder != currentTarget || (it.validity == currentValidity && (older || it.uid < (refreshed.minOfOrNull { h -> h.uid } ?: Long.MIN_VALUE))) } + refreshed).distinctBy { it.key }.sortedByDescending { it.date }.take(MAX_HEADERS), now)
+                    (next.headers.filter { it.folder != currentTarget || (it.validity == currentValidity && (older || it.uid < (refreshed.minOfOrNull { h -> h.uid } ?: Long.MIN_VALUE))) } + refreshed).distinctBy { it.key }.sortedByDescending { it.date }, now)
                 save(context, account, next)
             }
             if (targets.isEmpty()) save(context, account, next.copy(updated = System.currentTimeMillis()))
@@ -227,7 +224,7 @@ internal object MailImapRepository {
                     msg.replyTo.orEmpty().joinToString(", ").take(1500))
             }
             val now = System.currentTimeMillis()
-            MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), (previous.headers + headers).distinctBy { it.key }.sortedByDescending { it.date }.take(MAX_HEADERS), now)
+            MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), (previous.headers + headers).distinctBy { it.key }.sortedByDescending { it.date }, now)
                 .also { save(context, account, it) }
         }
 
