@@ -34,8 +34,10 @@ class CollapsibleGraphicSettingsSectionTest {
             }
         }
         composeRule.onNodeWithText("Asystent, poczta, serwery i języki").assertIsDisplayed()
+        composeRule.onNodeWithText("Rozwiń ⌄").assertIsDisplayed()
         composeRule.onNodeWithText("Ukryta treść").assertDoesNotExist()
         composeRule.onNodeWithText(titles.first()).performClick()
+        composeRule.onNodeWithText("Zwiń ⌃").assertIsDisplayed()
         composeRule.onNodeWithText("Ukryta treść").assertIsDisplayed()
     }
 
