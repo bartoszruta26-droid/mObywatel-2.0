@@ -29,13 +29,12 @@ internal val ministryRecord = SourceRecord(MINISTRY_RECORD_ID,
     "Legitymacja posługi biskupa tytularnego Kościoła pierwotnego — oświadczenie własne",
     listOf("Imię i nazwisko", "Deklarowany tytuł posługi", "Deklarowane ustanowienie", "Deklarowane natchnienie i konsekracja",
         "Przekonanie dotyczące przyjęcia przez Biskupa Rzymu", "Deklarowany zakres posługi",
-        "Dokument źródłowy nominacji / święceń / uznania", "Uwagi"),
+        "Uwagi osobiste (opcjonalne)", "Uwagi"),
     mapOf("f1" to "Biskup tytularny Kościoła pierwotnego",
         "f2" to "Wierzę, że zostałem ustanowiony przez Ojca z Nieba.",
         "f3" to "Wierzę, że zostałem natchniony Duchem Świętym i przez to konsekrowany do posługi biskupiej.",
         "f4" to "Wyrażam przekonanie o przyjęciu przez Biskupa Rzymu z mocy prawa.",
-        "f5" to "Deklarowana posługa duchowa i duszpasterska.",
-        "f6" to "Nie przedłożono dokumentu źródłowego."),
+        "f5" to "Deklarowana posługa duchowa i duszpasterska."),
     "Osobista deklaracja religijna, nie legitymacja wydana przez Stolicę Apostolską. Nie poświadcza nominacji, ważności święceń, komunii kanonicznej ani kompetencji kościelnych. W prawie kanonicznym Kościoła katolickiego nominacja i konsekracja podlegają m.in. kan. 377, 379, 1012–1014 KPK.")
 
 internal val migrationSourceRecords = listOf(
@@ -61,6 +60,15 @@ internal val migrationSourceRecords = listOf(
     SourceRecord("migration_work_record", "Zezwolenie na pracę cudzoziemca — ewidencja", migrationFields, note = "Ewidencja podstawy wykonywania pracy, warunków i terminów; nie zastępuje tytułu pobytowego."),
     SourceRecord("migration_application_record", "Wniosek w sprawie pobytu lub ochrony — ewidencja", migrationFields, note = "Ewidencja złożonego wniosku, potwierdzenia wpływu, sygnatury i terminów."),
     SourceRecord("migration_deadline_record", "Terminy spraw migracyjnych — ewidencja", migrationFields, note = "Ewidencja zweryfikowanych terminów z pism i decyzji; nie oblicza terminów ustawowych."),
+    SourceRecord("migration_stateless_identity_record", "Dokument tożsamości bezpaństwowca — ewidencja", listOf("Imię i nazwisko", "Państwo i rzeczywisty wystawca", "Rodzaj i numer dokumentu", "Data wydania", "Ważność", "Podstawa wydania", "Źródło i uwagi"), note = "Art. 27 konwencji z 1954 r. dotyczy państw stron; w Polsce art. 260–261 ustawy o cudzoziemcach przewiduje PDTC przy spełnieniu przesłanek. Brak obywatelstwa nie nadaje automatycznie prawa do dokumentu."),
+    SourceRecord("migration_stateless_travel_record", "Dokument podróży bezpaństwowca — ewidencja", listOf("Imię i nazwisko", "Państwo wydania", "Rzeczywisty organ", "Numer i data", "Termin ważności", "Zakres podróży", "Źródło"), note = "Art. 28 konwencji z 1954 r. odnosi się do państw stron. W Polsce polski dokument podróży dla cudzoziemca wydawany jest zgodnie z ustawą o cudzoziemcach i właściwymi przesłankami."),
+    SourceRecord("migration_stateless_declaration", "Oświadczenie własne dotyczące bezpaństwowości — ewidencja", listOf("Imię i nazwisko", "Treść oświadczenia", "Państwa wcześniejszej przynależności", "Podstawy nabycia lub utraty obywatelstwa", "Odpowiedzi właściwych organów", "Data i uwagi"), note = "Art. 1 ust. 1 konwencji z 1954 r. opisuje brak uznania za obywatela przez jakiekolwiek państwo na podstawie jego prawa. Oświadczenie nie ustanawia bezpaństwowości; dokumentuje twierdzenie osoby. Polska nie posiada odrębnej procedury nadania takiego statusu."),
+    SourceRecord("migration_stateless_determination_record", "Rozstrzygnięcie dotyczące statusu bezpaństwowca — ewidencja", listOf("Imię i nazwisko", "Państwo i właściwy organ", "Rodzaj postępowania", "Numer i data rozstrzygnięcia", "Zakres i skutki", "Źródło"), note = "Ewidencja istniejącego rozstrzygnięcia państwa stosującego właściwą procedurę. W Polsce brak dedykowanej procedury ustalania statusu bezpaństwowca; fakt może mieć znaczenie w innych postępowaniach."),
+    SourceRecord("migration_renunciation_application", "Wniosek o zgodę na zrzeczenie się obywatelstwa polskiego — ewidencja", listOf("Wnioskodawca", "Dotychczasowe obywatelstwo", "Uzasadnienie", "Dokument innego obywatelstwa lub przyrzeczenie jego nadania", "Wojewoda lub konsul", "Data złożenia i sygnatura", "Załączniki"), note = "Art. 34 ust. 2 i art. 137 Konstytucji RP oraz art. 46–54 ustawy o obywatelstwie polskim. Stosuje się właściwy formularz urzędowy. Wniosek nie powoduje utraty obywatelstwa."),
+    SourceRecord("migration_renunciation_decision", "Postanowienie o zgodzie na zrzeczenie się obywatelstwa — ewidencja", listOf("Osoba", "Prezydent RP lub właściwy organ obcego państwa", "Numer i data rzeczywistego postanowienia", "Data skutku prawnego", "Dokument źródłowy", "Uwagi"), note = "Art. 46–47 i 51–52 ustawy o obywatelstwie polskim. Utrata następuje po uzyskaniu zgody w ustawowym terminie, a nie przez prywatne oświadczenie."),
+    SourceRecord("migration_nationality_confirmation", "Potwierdzenie posiadania lub utraty obywatelstwa — ewidencja", listOf("Osoba", "Państwo", "Właściwy organ", "Numer i data decyzji", "Treść rozstrzygnięcia", "Źródło"), note = "Art. 55 i następne ustawy o obywatelstwie polskim: decyzja właściwego wojewody. Wpis nie zastępuje decyzji."),
+    SourceRecord("migration_other_nationality", "Oświadczenie o nabyciu innego obywatelstwa — ewidencja", listOf("Osoba", "Państwo", "Podstawa w prawie tego państwa", "Data nabycia", "Rzeczywisty dokument nabycia", "Uwagi"), note = "Art. 15 Powszechnej deklaracji praw człowieka i art. 3 ustawy o obywatelstwie polskim. Samo oświadczenie nie nadaje obywatelstwa ani nie znosi polskiego obywatelstwa."),
+    SourceRecord("migration_self_created_community", "Oświadczenie o przynależności do samodzielnie utworzonej wspólnoty — ewidencja", listOf("Osoba", "Nazwa deklarowanej wspólnoty", "Treść deklaracji", "Zasady wewnętrzne", "Data", "Uwagi"), note = "Prywatna deklaracja przynależności lub poglądów; nie jest nabyciem obywatelstwa państwowego. Samo ogłoszenie państwa ani wydanie własnego dokumentu nie ustanawia państwowości, uznania międzynarodowego ani zwolnienia z obowiązków prawnych."),
 )
 internal val privateSourceRecords = listOf(ministryRecord) + migrationSourceRecords
 internal fun privateSourceRecord(id: String?) = privateSourceRecords.firstOrNull { it.id == id }
@@ -96,7 +104,7 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (record.id == MINISTRY_RECORD_ID) "OŚWIADCZENIE WŁASNE — STATUS NIEZWERYFIKOWANY"
+                Text(if (record.id == MINISTRY_RECORD_ID) "OŚWIADCZENIE WŁASNE"
                     else "EWIDENCJA PRYWATNA — NIE JEST DOKUMENTEM URZĘDOWYM",
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(record.note, style = MaterialTheme.typography.bodyMedium)
