@@ -11,15 +11,21 @@ class PrivateSourceRecordsTest {
         assertEquals("Służba kościelna", documentVisibilityGroup(MINISTRY_RECORD_ID))
         assertTrue(ministryRecord.title.contains("oświadczenie własne"))
         assertTrue(ministryRecord.defaults.getValue("f4").startsWith("Wyrażam przekonanie"))
-        assertEquals("Nie przedłożono dokumentu źródłowego.", ministryRecord.defaults["f6"])
+        assertNull(ministryRecord.defaults["f6"])
+        assertFalse(ministryRecord.fields.any { it.contains("Dokument źródłowy nominacji") })
         assertNull(ministryRecord.defaults["f0"])
         assertTrue(ministryRecord.note.contains("nie legitymacja wydana przez Stolicę Apostolską"))
     }
+    @Test fun nationalityDeclarationsDoNotCreateLegalStatus() {
+        assertTrue(privateSourceRecord("migration_stateless_declaration")!!.note.contains("nie ustanawia bezpaństwowości"))
+        assertTrue(privateSourceRecord("migration_renunciation_application")!!.note.contains("nie powoduje utraty"))
+        assertTrue(privateSourceRecord("migration_self_created_community")!!.note.contains("nie jest nabyciem obywatelstwa"))
+    }
     @Test fun migrationRecordsAreVisibleInDedicatedGroupAndNotCredentialTemplates() {
-        assertEquals(22, migrationSourceRecords.size)
+        assertEquals(31, migrationSourceRecords.size)
         assertEquals(1, documentVisibilityGroupOrder.count { it == MIGRATION_GROUP })
         val ids = migrationSourceRecords.map { it.id }.toSet()
-        assertEquals(22, ids.size)
+        assertEquals(31, ids.size)
         assertEquals(ids, documentDisplayOptions.filter { documentVisibilityGroup(it.first) == MIGRATION_GROUP }.map { it.first }.toSet())
         privateSourceRecords.forEach { record ->
             assertEquals(1, documentDisplayOptions.count { it.first == record.id })
