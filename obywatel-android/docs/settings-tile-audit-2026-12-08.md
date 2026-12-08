@@ -59,3 +59,13 @@ Status: zmiany oczekują na kompilację i weryfikację CI; bez deklaracji komple
 - Testy: dodano przypadek wielopoziomowego zwijania, ponownego otwarcia i zachowania danych roboczych przechowywanych ponad sekcjami; dostosowano testy nawigacji do aktualnej hierarchii i przycisku logowania.
 
 Ograniczenia: audyt dotyczy kodu. Nie jest potwierdzeniem działania każdego formularza, zachowania każdego lokalnego stanu po zwinięciu ani poprawnego renderowania na urządzeniu. Wymagane są zakończone CI, testy emulatora i sprawdzenie fizyczne. Poprzednie przebiegi CI były anulowane przy kolejnych zmianach. Nie scalać na podstawie wyników starszego SHA.
+
+
+## Aktualizacja bazy JSON z GitHub
+- Źródło: publiczne repozytorium bartoszruta26-droid/mObywatel-2.0, gałąź main, katalog app/src/main/assets/content/documents/official w module obywatel-android.
+- Zweryfikowano 255 plików dokumentów i indeks v5 na main oraz gałęzi PR, bez braków i duplikatów.
+- Ustawienia: kontrola ręczna, opcjonalny harmonogram WorkManager co 24 h, domyślnie sieć nielimitowana, przywracanie katalogu wbudowanego.
+- Źródło przypięte do SHA commitu; kontrola Git blob SHA-1, ograniczenia wielkości i ścisły parser JSON; zapis atomowy całego zgodnego zestawu. Jest to kontrola spójności plików po HTTPS, nie podpis kryptograficzny wydawcy.
+- Odczyt aktualizacji przez OfficialDocumentContentRepository: zgodne wartości domyślne i sugestie. Nie zmieniamy tytułów, kolejności pól, identyfikatorów, ostrzeżeń prawnych, tras ani mechanizmów podpisu. Nowe typy wymagają APK. Niezgodne wpisy zachowują poprzedni zgodny wariant. Dane osobowe, dokumenty użytkownika i własne szablony nie są wysyłane do GitHub.
+- Automatyczne aktualizacje są domyślnie wyłączone. Brak gwarancji dokładnej godziny wykonywania zadania na Androidzie.
+- Testy jednostkowe polityki dodano; potrzebna weryfikacja rzeczywistego pobrania i powrotu do poprzedniego katalogu na emulatorze. Nie deklarować pomyślnego CI przed uzyskaniem wyniku dla aktualnego SHA.
