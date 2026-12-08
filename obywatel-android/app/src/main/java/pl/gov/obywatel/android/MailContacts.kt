@@ -114,7 +114,7 @@ internal object MailContactStore {
     @Synchronized
     fun add(context: Context, account: MailAccountConfig, contacts: List<MailContact>) {
         val namespace = namespace(account)
-        val all = (load(context, account) + contacts).distinctBy { it.id }
+        val all = (load(context, account) + contacts).associateBy { it.id }.values.toList()
         save(context, namespace, all)
     }
 
