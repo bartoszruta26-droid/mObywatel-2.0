@@ -57,8 +57,7 @@ internal object MailImapRepository {
 
     private fun roleOrder(role: String) = listOf("inbox", "sent", "drafts", "archive", "spam", "trash", "other").indexOf(role).let { if (it < 0) 7 else it }
 
-    private fun save(context: Context, account: MailAccountConfig, snapshot: MailSnapshot) {
-        MailIndexStore.save(context, account.cacheIdentity(), buildMap {
+    private fun rowsFor(account: MailAccountConfig, snapshot: MailSnapshot): Map<String, Map<String, String>> = buildMap {
             put("meta", mapOf("account" to account.cacheIdentity(), "updated" to snapshot.updated.toString()))
             snapshot.folders.forEach { f ->
                 put("f:${f.path}", mapOf("type" to "folder", "path" to f.path, "label" to f.label, "role" to f.role, "syncedAt" to f.syncedAt.toString()))
@@ -68,7 +67,10 @@ internal object MailImapRepository {
                     "uid" to h.uid.toString(), "subject" to h.subject, "sender" to h.sender, "recipient" to h.recipient,
                     "date" to h.date.toString(), "seen" to h.seen.toString(), "popUid" to h.popUid, "messageId" to h.messageId, "replyTo" to h.replyTo))
             }
-        })
+        }
+
+    private fun save(context: Context, account: MailAccountConfig, snapshot: MailSnapshot, previous: MailSnapshot? = null) {
+        MailIndexStore.save(context, account.cacheIdentity(), rowsFor(account, snapshot), previous?.let { rowsFor(account, it) })
     }
 
     private fun <T> connected(account: MailAccountConfig, password: String, block: (Store) -> T): T {
@@ -124,6 +126,8 @@ internal object MailImapRepository {
             val targets = if (allFolders) folders.map { it.path } else listOfNotNull(target)
             val validPaths = folders.map { it.path }.toSet()
             var next = MailSnapshot(folders, previous.headers.filter { it.folder in validPaths }, previous.updated)
+            save(context, account, next)
+            var persisted = next
             for (currentTarget in targets) {
                 checkCancelled()
                 val folder = store.getFolder(currentTarget) as IMAPFolder
@@ -160,17 +164,20 @@ internal object MailImapRepository {
                         val now = System.currentTimeMillis()
                         next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
                             (next.headers.filter { it.folder != currentTarget } + known.values).sortedByDescending { it.date }, now)
-                        save(context, account, next)
+                        save(context, account, next, persisted)
+                        persisted = next
                         end = range.first - 1
                     } while (scanAll && end > 0)
                     val now = System.currentTimeMillis()
                     next = next.copy(folders = next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it }, updated = now)
-                    save(context, account, next)
+                    save(context, account, next, persisted)
+                        persisted = next
                 } finally { if (folder.isOpen) folder.close(false) }
             }
             if (targets.isEmpty()) {
                 next = next.copy(updated = System.currentTimeMillis())
-                save(context, account, next)
+                save(context, account, next, persisted)
+                        persisted = next
             }
             next
         }
@@ -251,6 +258,8 @@ internal object MailImapRepository {
                 (oldest?.messageNumber ?: count + 1) - 1
             } else count
             var next = previous
+            save(context, account, next)
+            var persisted = next
             do {
                 checkCancelled()
                 val range = mailPageRange(end, WINDOW) ?: break
@@ -267,12 +276,14 @@ internal object MailImapRepository {
                 }
                 val now = System.currentTimeMillis()
                 next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
-                save(context, account, next)
+                save(context, account, next, persisted)
+                        persisted = next
                 end = range.first - 1
             } while (fullHistory && end > 0)
             val now = System.currentTimeMillis()
             next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
-            save(context, account, next)
+            save(context, account, next, persisted)
+                        persisted = next
             next
         }
 
