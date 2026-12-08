@@ -21,6 +21,24 @@ import org.junit.Test
 class CollapsibleGraphicSettingsSectionTest {
     @get:Rule val composeRule = createComposeRule()
 
+    @Test fun sectionHeadersHaveDistinctTopicIconsAndDescriptions() {
+        val titles = listOf("Komunikacja i integracje", "Bezpieczeństwo i wygląd aplikacji",
+            "Wygląd i organizacja dokumentów", "Narzędzia i dokumenty",
+            "Kopie zapasowe i przenoszenie danych", "Edycja danych i rachunków")
+        val presentations = titles.map(::settingsSectionPresentation)
+        org.junit.Assert.assertEquals(titles.size, presentations.map { it.first }.distinct().size)
+        org.junit.Assert.assertTrue(presentations.all { it.second.isNotBlank() })
+        composeRule.setContent {
+            MaterialTheme {
+                CollapsibleGraphicSettingsSection(titles.first()) { Text("Ukryta treść") }
+            }
+        }
+        composeRule.onNodeWithText("Asystent, poczta, serwery i języki").assertIsDisplayed()
+        composeRule.onNodeWithText("Ukryta treść").assertDoesNotExist()
+        composeRule.onNodeWithText(titles.first()).performClick()
+        composeRule.onNodeWithText("Ukryta treść").assertIsDisplayed()
+    }
+
     @Test fun sectionsStartClosedAndExpandIndependently() {
         composeRule.setContent {
             MaterialTheme {

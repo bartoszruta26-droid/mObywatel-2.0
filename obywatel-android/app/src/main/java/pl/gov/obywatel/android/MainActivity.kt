@@ -3004,72 +3004,27 @@ private fun SettingsMenuScreen(
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
         CollapsibleGraphicSettingsSection("Komunikacja i integracje") {
-        ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
-        ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
-        ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
-        ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", Icons.Filled.Settings, onManageNextcloud)
+            ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
+            ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
+            ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
+            ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", Icons.Filled.Business, onManageNextcloud)
+            ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
+            ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
         }
         CollapsibleGraphicSettingsSection("Bezpieczeństwo i wygląd aplikacji") {
-        var showLocalPin by remember { mutableStateOf(false) }
-        ProfileActionCard("PIN aplikacji", "Ustaw, zmień lub wyłącz PIN (0–8 cyfr)", Icons.Filled.Security) {
-            showLocalPin = !showLocalPin
+            ProfileActionCard("Ustawienia aplikacji", "Motyw, tła ekranów, hasło i PIN oraz animacja kafelków", Icons.Filled.Settings, onManageApplicationAppearance)
         }
-        if (showLocalPin) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    LocalAccessSettings()
-                }
-            }
-        }
-        ProfileActionCard(
-            "Ustawienia aplikacji",
-            "Motyw kolorystyczny, godło oraz tła ekranów uruchamiania i logowania",
-            Icons.Filled.Settings,
-            onManageApplicationAppearance
-        )
-        ProfileActionCard(
-            "Klienci sieci Tor",
-            "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem",
-            Icons.Filled.Security,
-            onManageTorClients
-        )
-        ProfileActionCard(
-            "Języki i tłumaczenia",
-            "Zarządzaj modelami tłumaczeń, automatycznym pobieraniem i użyciem Wi-Fi",
-            Icons.Filled.Settings,
-            onManageTranslationLanguages
-        )
-        ProfileActionCard(
-            "Wspólny wygląd legitymacji",
-            "Jeden układ, rozmieszczenie, skala i typografia dla wszystkich legitymacji",
-            Icons.Filled.Badge,
-            onManageCredentialAppearance
-        )
+        CollapsibleGraphicSettingsSection("Wygląd i organizacja dokumentów") {
+            ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
+            ProfileActionCard("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", Icons.Filled.Visibility, onManageDocumentVisibility)
+            ProfileActionCard("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", Icons.Filled.ImageIcon, onManageDocumentBrandAssets)
         }
         CollapsibleGraphicSettingsSection("Narzędzia i dokumenty") {
-        ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
-        ProfileActionCard(
-            "Archiwum materiałów – pobierz moje pliki",
-            "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
-            Icons.Filled.Description,
-            onOpenStudiaOnlineArchive
-        )
-        ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
-        ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.Description, onOpenIdentityDesigner)
-        ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.Description, onOpenImportedDocuments)
-        ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
-        ProfileActionCard(
-            "Widoczność dokumentów",
-            "Wybierz: Dokumenty, Inne dokumenty albo Ukryj",
-            Icons.Filled.Security,
-            onManageDocumentVisibility
-        )
-        ProfileActionCard(
-            "Zasoby graficzne dokumentów",
-            "Dodawanie i przypisywanie teł, herbów, godła, logo, flag oraz fotografii",
-            Icons.Filled.Description,
-            onManageDocumentBrandAssets
-        )
+            ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
+            ProfileActionCard("Archiwum materiałów – pobierz moje pliki", "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu", Icons.Filled.Public, onOpenStudiaOnlineArchive)
+            ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
+            ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.PictureAsPdf, onOpenIdentityDesigner)
+            ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.ImageIcon, onOpenImportedDocuments)
         }
         CollapsibleGraphicSettingsSection("Kopie zapasowe i przenoszenie danych") {
         MoreResourceTile("Automatyczna kopia zaszyfrowana", "3 poddokumenty", R.drawable.lib_ic_lock,
@@ -3081,6 +3036,7 @@ private fun SettingsMenuScreen(
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Edycja danych i rachunków") {
+        ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
         ProfileActionCard(
             "Edytuj dane dokumentów",
             "Otwórz katalog wszystkich dokumentów, uporządkowany w rozwijane grupy. Każdy dokument ma osobny formularz edycji.",
