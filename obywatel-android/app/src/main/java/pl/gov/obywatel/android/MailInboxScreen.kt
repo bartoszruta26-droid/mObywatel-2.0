@@ -41,9 +41,32 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<MailHeader?>(null) }
     var body by remember { mutableStateOf<MailBody?>(null) }
     var draft by remember { mutableStateOf<MailDraft?>(null) }
-    var moveOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Odczytywanie lokalnej poczty…") }
+    var moveOpen by remember { mutableStateOf(false) }
+    var attachmentList by remember { mutableStateOf<List<MailAttachmentEntry>?>(null) }
+    var downloadTarget by remember { mutableStateOf<Pair<MailHeader, MailAttachmentEntry>?>(null) }
+    val saveAttachment = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val target = downloadTarget
+        downloadTarget = null
+        val config = account
+        if (uri != null && target != null && config != null) {
+            scope.launch {
+                busy = true
+                try {
+                    withContext(Dispatchers.IO) {
+                        MailImapRepository.downloadAttachment(context, config, MailAccountStore.password(context, config).orEmpty(),
+                            target.first, target.second.id, uri)
+                    }
+                    status = "Zapisano załącznik."
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { status = "Nie zapisano załącznika. Sprawdź połączenie i rozmiar pliku." }
+                finally { busy = false }
+            }
+        }
+    }
 
     suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false, older: Boolean = false) {
         busy = true
@@ -93,6 +116,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     fun openMessage(header: MailHeader) {
         val config = account ?: return
         selected = header
+        attachmentList = null
         body = null
         busy = true
         status = "Odczytywanie wiadomości…"
@@ -129,7 +153,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 try {
                     withContext(Dispatchers.IO) {
                         MailImapRepository.send(config, MailAccountStore.password(context, config).orEmpty(),
-                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId)
+                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId, outgoing.attachments)
                     }
                     draft = null
                     status = "Serwer SMTP zaakceptował wiadomość. Nie oznacza to potwierdzenia doręczenia."
@@ -203,6 +227,29 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                     Text("Do: " + message.recipient, style = MaterialTheme.typography.bodySmall)
                     if (message.date > 0) Text(DateFormat.getDateTimeInstance().format(Date(message.date)), style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
+                    OutlinedButton(enabled = !busy, onClick = {
+                        val config = account ?: return@OutlinedButton
+                        busy = true
+                        scope.launch {
+                            try {
+                                attachmentList = withContext(Dispatchers.IO) {
+                                    MailImapRepository.listAttachments(config, MailAccountStore.password(context, config).orEmpty(), message)
+                                }
+                                status = ""
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { status = "Nie udało się odczytać załączników." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Pokaż załączniki") }
+                    attachmentList?.let { files ->
+                        if (files.isEmpty()) Text("Brak dostępnych załączników.")
+                        files.forEach { attachment ->
+                            OutlinedButton(enabled = !busy, onClick = {
+                                downloadTarget = message to attachment
+                                saveAttachment.launch(attachment.name)
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz: " + attachment.name) }
+                        }
+                    }
                     body?.let {
                         if (it.truncated) Text("Podgląd ograniczony — wiadomość może zawierać dalszą treść.", style = MaterialTheme.typography.labelMedium)
                         Text(it.text, style = MaterialTheme.typography.bodyLarge)
