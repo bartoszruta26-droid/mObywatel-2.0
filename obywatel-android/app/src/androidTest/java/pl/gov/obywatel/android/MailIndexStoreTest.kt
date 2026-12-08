@@ -14,7 +14,7 @@ class MailIndexStoreTest {
         val account = MailAccountConfig(address = UUID.randomUUID().toString() + "@example.org", imapHost = "imap.example.org").validated()
         val payload = ByteArray(300_000) { (it % 251).toByte() }
         val draft = MailDraft(to = "test@example.org", subject = "Test", text = "Treść",
-            attachments = listOf(OutgoingMailAttachment("file.bin", payload)),
+            attachments = listOf(OutgoingMailAttachment("file.bin", payload, "application/pdf")),
             bcc = "hidden@example.org", receipts = MailReceiptOptions(true, true))
         try {
             MailDraftStore.save(context, account, draft)
@@ -22,6 +22,7 @@ class MailIndexStoreTest {
             val opened = MailDraftStore.open(context, account, draft.id)
             assertArrayEquals(payload, opened.attachments.single().bytes)
             assertEquals("file.bin", opened.attachments.single().name)
+            assertEquals("application/pdf", opened.attachments.single().mimeType)
             assertEquals(draft.bcc, opened.bcc)
             assertEquals(draft.receipts, opened.receipts)
             MailDraftStore.save(context, account, draft.copy(attachments = emptyList()))
