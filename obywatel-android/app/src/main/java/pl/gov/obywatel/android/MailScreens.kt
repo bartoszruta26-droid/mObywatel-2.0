@@ -64,12 +64,21 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf(MailAccountConfig()) }
     var secret by remember { mutableStateOf("") }
+    var background by remember { mutableStateOf(MailBackgroundPreferences()) }
+    val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { _ -> /* Synchronization is independent of notification permission. */ }
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         try {
-            config = withContext(Dispatchers.IO) { MailAccountStore.load(context) } ?: MailAccountConfig()
+            val loaded = withContext(Dispatchers.IO) {
+                val account = MailAccountStore.load(context)
+                account to (account?.let { MailBackgroundSettings.load(context, it) } ?: MailBackgroundPreferences())
+            }
+            config = loaded.first ?: MailAccountConfig()
+            background = loaded.second
             ready = true
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { status = "Nie można odczytać konfiguracji poczty." }
@@ -107,12 +116,36 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór korzysta z IMAP, a jeśli serwer IMAP jest pusty — z POP3. Wysyłanie wymaga skonfigurowanego SMTP. POP3 nie obsługuje zdalnych folderów.")
         }
+        CollapsibleGraphicSettingsSection("Synchronizacja w tle i powiadomienia") {
+            Row {
+                Checkbox(background.enabled, { enabled ->
+                    background = background.copy(enabled = enabled)
+                    if (enabled && android.os.Build.VERSION.SDK_INT >= 33 &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }, enabled = ready && !busy)
+                Text("Automatycznie synchronizuj skrzynkę odbiorczą")
+            }
+            OutlinedTextField(background.rules, { background = background.copy(rules = it.take(4000)) },
+                label = { Text("Powiadomienia od osób lub domen") },
+                placeholder = { Text("anna@example.org, @example.org") },
+                minLines = 2, modifier = Modifier.fillMaxWidth(), enabled = ready && !busy)
+            Text("Oddziel adresy przecinkiem lub nową linią. Domeny wpisuj z @. Puste pole = brak powiadomień. Android może opóźniać synchronizację (interwał 15 min). Powiadomienia wymagają zgody systemowej.",
+                style = MaterialTheme.typography.bodySmall)
+        }
         Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
+            val prefs = background
             busy = true
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { MailAccountStore.save(context, snapshot, secret) }
+                    withContext(Dispatchers.IO) {
+                        val validated = snapshot.validated()
+                        MailAccountStore.save(context, validated, secret)
+                        MailBackgroundSettings.save(context, validated, prefs)
+                    }
                     secret = ""
                     status = "Zapisano szyfrowaną konfigurację konta."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
