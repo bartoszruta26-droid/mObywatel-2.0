@@ -16,6 +16,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import android.view.WindowManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -39,9 +45,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun fileQrBitmap(payload: String): Bitmap {
-    val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 960, 960,
-        mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 4))
+private fun fileQrBitmap(payload: String, profile: QrFileProtocol.Profile): Bitmap {
+    val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 1, 1,
+        mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.valueOf(profile.correction), EncodeHintType.MARGIN to 4))
     val pixels = IntArray(matrix.width * matrix.height) { i ->
         if (matrix[i % matrix.width, i / matrix.width]) Color.BLACK else Color.WHITE
     }
@@ -52,7 +58,13 @@ private fun fileQrBitmap(payload: String): Bitmap {
 internal fun QrFileTransferScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var frames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var frames by remember { mutableStateOf<QrFileProtocol.Transmission?>(null, referentialEqualityPolicy()) }
+    var profile by remember { mutableStateOf(QrFileProtocol.Profile.BALANCED) }
+    var interval by remember { mutableIntStateOf(350) }
+    var source by remember { mutableStateOf<Triple<String, String, ByteArray>?>(null) }
+    var repaired by remember { mutableIntStateOf(0) }
+    var repeated by remember { mutableIntStateOf(0) }
+    var rejected by remember { mutableIntStateOf(0) }
     var index by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -86,7 +98,7 @@ internal fun QrFileTransferScreen() {
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            frames = emptyList(); bitmap = null; running = false; busy = true
+            frames = null; source = null; bitmap = null; running = false; busy = true
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) {
@@ -100,45 +112,94 @@ internal fun QrFileTransferScreen() {
                             while (true) {
                                 val n = input.read(chunk)
                                 if (n < 0) break
-                                require(buffer.size() + n <= QrFileProtocol.MAX_BYTES) { "Limit pliku: 64 KiB." }
+                                require(buffer.size() + n <= QrFileProtocol.MAX_BYTES) { "Limit pliku: 10 MiB." }
                                 buffer.write(chunk, 0, n)
                             }
                             buffer.toByteArray()
                         } ?: error("Brak dostępu do pliku.")
-                        QrFileProtocol.encode(name, mime, bytes)
+                        Triple(name, mime, bytes)
                     }
-                    index = 0; frames = result
-                    status = "Przygotowano ${result.size} kodów. Uruchom wyświetlanie."
+                    source = result
+                    status = "Wczytano ${result.third.size} bajtów. Wybierz profil."
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { status = "Nie można odczytać pliku. Limit: 64 KiB, plik nie może być pusty." }
+                catch (_: Exception) { status = "Nie można odczytać pliku. Limit: 10 MiB, plik nie może być pusty." }
                 finally { busy = false }
             }
         }
     }
-    LaunchedEffect(frames, index, running) {
-        bitmap = null
-        if (running && frames.isNotEmpty()) {
-            bitmap = withContext(Dispatchers.Default) { fileQrBitmap(frames[index]) }
-            if (frames.size > 1) {
-                delay(500)
-                index = (index + 1) % frames.size
-            }
+    LaunchedEffect(source, profile) {
+        frames = null; index = 0; running = false
+        val file = source
+        if (file != null) {
+            busy = true
+            try {
+                frames = withContext(Dispatchers.Default) { QrFileProtocol.encode(file.first, file.second, file.third, profile) }
+            } finally { busy = false }
         }
+    }
+    LaunchedEffect(frames?.meta?.id, running, interval) {
+        val transmission = frames
+        if (running && transmission != null) {
+            while (true) {
+                bitmap = withContext(Dispatchers.Default) { fileQrBitmap(transmission[index], transmission.meta.profile) }
+                if (transmission.size == 1) break
+                delay(interval.toLong())
+                index = (index + 1) % transmission.size
+            }
+        } else bitmap = null
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Transfer plików przez QR", style = MaterialTheme.typography.headlineSmall)
-        Text("Bez internetu. Plik 1–65 536 bajtów. PDF, PNG, DOC, DOCX i inne pliki są przekazywane w oryginalnej postaci.")
+        Text("Bez internetu. Plik do 10 MiB. PDF, PNG, DOC, DOCX i inne pliki są przekazywane w oryginalnej postaci.")
         Text("Kody nie są szyfrowane: każdy, kto je zeskanuje, może odtworzyć plik. Używaj tylko dla niesensytywnych danych. SHA-256 sprawdza kompletność, nie tożsamość nadawcy.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(enabled = !busy && !receiving, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Wybierz plik do wysłania") }
-        if (frames.isNotEmpty()) {
-            Button(enabled = !receiving, onClick = { running = !running }) {
-                Text(if (running) "Zatrzymaj wyświetlanie" else "Wyświetl kody QR")
+        if (source != null) {
+            Text("Profil transferu")
+            QrFileProtocol.Profile.entries.forEach { option ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = profile == option, enabled = !busy && !running && !receiving, onClick = { profile = option })
+                    Text(when (option) {
+                        QrFileProtocol.Profile.ROBUST -> "Odporny Q — 750 B"
+                        QrFileProtocol.Profile.BALANCED -> "Zrównoważony M — 1350 B"
+                        QrFileProtocol.Profile.DENSE -> "Gęsty L — 1800 B"
+                    })
+                }
             }
-            if (running) {
-                Text("Ramka ${index + 1} / ${frames.size}")
-                bitmap?.let { Image(it.asImageBitmap(), "Kod transferu pliku", Modifier.fillMaxWidth().aspectRatio(1f)) }
+        }
+        frames?.let { transmission ->
+            Text("${transmission.meta.count} ramek danych, ${transmission.size - transmission.meta.count} naprawczych")
+            Text("Interwał: $interval ms • cykl co najmniej ${transmission.size.toLong() * interval / 1000} s")
+            Slider(value = interval.toFloat(), onValueChange = { interval = it.toInt() }, valueRange = 150f..900f, enabled = !running)
+            Button(enabled = !receiving && !busy, onClick = { running = true }) { Text("Wyświetl kody QR na pełnym ekranie") }
+        }
+        if (running) {
+            Dialog(onDismissRequest = { running = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                val view = LocalView.current
+                DisposableEffect(view) {
+                    val window = (view.parent as? DialogWindowProvider)?.window
+                    window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    val old = window?.attributes?.screenBrightness
+                    if (window != null) window.attributes = window.attributes.apply { screenBrightness = 1f }
+                    onDispose {
+                        window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        if (old != null && window != null) window.attributes = window.attributes.apply { screenBrightness = old }
+                    }
+                }
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        Text("Ramka ${index + 1} / ${frames?.size ?: 0}")
+                        bitmap?.let { Image(it.asImageBitmap(), "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f), filterQuality = FilterQuality.None) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tempo: $interval ms")
+                            TextButton(onClick = { interval = (interval + 100).coerceAtMost(900) }) { Text("Wolniej") }
+                            TextButton(onClick = { interval = (interval - 50).coerceAtLeast(150) }) { Text("Szybciej") }
+                        }
+                        OutlinedButton(onClick = { running = false }) { Text("Zakończ wyświetlanie") }
+                    }
+                }
             }
         }
         HorizontalDivider()
@@ -154,22 +215,28 @@ internal fun QrFileTransferScreen() {
                         received = receiver.accept(raw)
                         progress = receiver.progress
                         count = receiver.meta?.count ?: 0
+                        repaired = receiver.recovered
+                        repeated = receiver.duplicates
                         if (received != null) {
                             receiving = false
                             status = "Odebrano wszystkie ramki. SHA-256 zgodny."
                         }
-                    } catch (_: Exception) { status = "Odrzucono nieprawidłową lub obcą ramkę. W razie potrzeby wyzeruj odbiór." }
+                    } catch (_: Exception) { rejected++; status = "Odrzucono ramkę. Pętla nada kolejne kopie." }
                 }
             }
             OutlinedButton(onClick = { receiving = false }) { Text("Zatrzymaj skanowanie") }
         }
-        if (count > 0) Text("Odebrano ${progress} / ${count} ramek")
+        if (count > 0) {
+            LinearProgressIndicator(progress = { progress.toFloat() / count }, modifier = Modifier.fillMaxWidth())
+            Text("Odebrano $progress / $count ramek danych • odzyskano: $repaired • duplikaty: $repeated • odrzucono: $rejected")
+            if (received == null) Text("Brakujące indeksy: " + receiver.missing().take(20).joinToString(", ") + if (count - progress > 20) "…" else "")
+        }
         received?.let { file ->
             Text("Plik: ${file.meta.name} • ${file.meta.size} B • ${file.meta.mime}")
             Button(enabled = !busy, onClick = { save.launch(file.meta.name) }) { Text("Zapisz odebrany plik") }
         }
         OutlinedButton(enabled = !busy, onClick = {
-            receiving = false; receiver.reset(); received = null; progress = 0; count = 0; status = "Odbiór wyzerowany."
+            receiving = false; receiver.reset(); received = null; progress = 0; count = 0; repaired = 0; repeated = 0; rejected = 0; status = "Odbiór wyzerowany."
         }) { Text("Wyzeruj odbiór") }
         if (status.isNotBlank()) Text(status)
     }
@@ -183,6 +250,8 @@ private fun ContinuousFileScanner(onCode: (String) -> Unit) {
     val scanner = remember(context) {
         DecoratedBarcodeView(context).apply {
             barcodeView.decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
+            barcodeView.cameraSettings.setAutoFocusEnabled(true)
+            barcodeView.cameraSettings.setContinuousFocusEnabled(true)
             setStatusText("Skieruj aparat na wyświetlane kody QR")
         }
     }
@@ -196,6 +265,7 @@ private fun ContinuousFileScanner(onCode: (String) -> Unit) {
             if (event == Lifecycle.Event.ON_PAUSE) scanner.pause()
         }
         lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) scanner.resume()
         onDispose { lifecycle.removeObserver(observer); scanner.pause() }
     }
     AndroidView(factory = { scanner }, modifier = Modifier.fillMaxWidth().height(300.dp))
