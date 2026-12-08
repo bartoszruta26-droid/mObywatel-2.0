@@ -81,6 +81,7 @@ internal object DownloadedOfficialCatalog {
         DocumentCatalogUpdateScheduler.schedule(context, replace = true)
     }
     private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, "official-catalog-update-v1.json"))
+    private var generation = 0L
     private var loaded = false
     private var snapshot: JSONObject? = null
 
@@ -109,6 +110,7 @@ internal object DownloadedOfficialCatalog {
         snapshot(context)?.optJSONObject("documents")?.optJSONObject(id)
     @Synchronized fun commit(context: Context): String? = snapshot(context)?.optString("commit")
     @Synchronized fun restoreBundled(context: Context) {
+        generation++
         check(prefs(context).edit().putBoolean("enabled", false).putString("status", "Przywrócono katalog z aplikacji.").commit())
         file(context).delete()
         snapshot = null
@@ -145,6 +147,7 @@ internal object DownloadedOfficialCatalog {
     private val updateLock = Any()
     fun update(context: Context, manual: Boolean): Boolean = synchronized(updateLock) {
         val p = prefs(context)
+        val startingGeneration = synchronized(this) { generation }
         if (!manual && !enabled(context)) return@synchronized true
         try {
             val policy = DocumentCatalogUpdatePolicy
@@ -153,7 +156,9 @@ internal object DownloadedOfficialCatalog {
             require(policy.shaPattern.matches(revision))
             val old = snapshot(context)
             if (old?.optString("commit") == revision) {
-                p.edit().putString("status", "Katalog jest aktualny.").putLong("checkedAt", System.currentTimeMillis()).apply()
+                synchronized(this) {
+                    if (startingGeneration == generation) p.edit().putString("status", "Katalog jest aktualny.").putLong("checkedAt", System.currentTimeMillis()).apply()
+                }
                 return@synchronized true
             }
             val listing = JSONArray(fetch("$api/contents/${policy.PATH}?ref=$revision", 2 * 1024 * 1024).toString(Charsets.UTF_8))
@@ -192,18 +197,22 @@ internal object DownloadedOfficialCatalog {
                     else -> StrictJsonObjectDecoder.decodeObject(raw(id), policy.MAX_FILE, "dokument JSON")
                 }
                 val checked = runCatching { policy.compatible(candidate, baseline) }.getOrElse {
-                    incompatible++; baseline
+                    incompatible++; old?.optJSONObject("documents")?.optJSONObject(id) ?: baseline
                 }
                 docs.put(id, checked)
                 // Do not cache rejected remote hashes as if their bytes were accepted.
-                blobs.put(id, if (checked === baseline) policy.gitBlobSha(bytes) else hash)
+                blobs.put(id, when {
+                    checked === baseline -> policy.gitBlobSha(bytes)
+                    checked !== candidate -> old?.optJSONObject("blobs")?.optString(id) ?: policy.gitBlobSha(bytes)
+                    else -> hash
+                })
             }
             val next = JSONObject().put("commit", revision).put("documents", docs).put("blobs", blobs)
             val data = next.toString().toByteArray(Charsets.UTF_8)
             require(data.size <= policy.MAX_SNAPSHOT)
             synchronized(this) {
                 // A user reset during download wins, even for an explicit refresh.
-                if (!manual && !enabled(context)) return@synchronized
+                if (startingGeneration != generation || (!manual && !enabled(context))) return@synchronized
                 val target = file(context)
                 val output = target.startWrite()
                 try { output.write(data); target.finishWrite(output) }
@@ -214,8 +223,10 @@ internal object DownloadedOfficialCatalog {
             }
             true
         } catch (_: Exception) {
-            p.edit().putString("status", "Aktualizacja nie powiodła się. Zachowano ostatni działający katalog.")
-                .putLong("checkedAt", System.currentTimeMillis()).apply()
+            synchronized(this) {
+                if (startingGeneration == generation) p.edit().putString("status", "Aktualizacja nie powiodła się. Zachowano ostatni działający katalog.")
+                    .putLong("checkedAt", System.currentTimeMillis()).apply()
+            }
             false
         }
     }
