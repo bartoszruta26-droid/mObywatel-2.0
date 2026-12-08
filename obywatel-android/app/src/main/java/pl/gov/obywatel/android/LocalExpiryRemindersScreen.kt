@@ -136,6 +136,12 @@ private fun NotificationInboxPanel() {
     var minutes by remember { mutableStateOf("60") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var notificationPermission by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
+    val requestInboxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationPermission = granted
+        status = if (granted) "Zezwolono na powiadomienia systemowe." else "Przypomnienia nadal będą dostępne w skrzynce."
+    }
 
     fun action(block: () -> Unit = {}) {
         if (busy) return
@@ -178,6 +184,10 @@ private fun NotificationInboxPanel() {
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Dodaj przypomnienie", fontWeight = FontWeight.Bold)
+            if (!notificationPermission && Build.VERSION.SDK_INT >= 33) {
+                OutlinedButton(onClick = { requestInboxPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    modifier = Modifier.fillMaxWidth()) { Text("Zezwól na powiadomienia systemowe") }
+            }
             OutlinedTextField(title, { if (it.length <= 120) title = it }, label = { Text("Treść przypomnienia") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(minutes, { if (it.length <= 6 && it.all { c -> c in '0'..'9' }) minutes = it },
                 label = { Text("Za ile minut (1–525600)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
