@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
+
+internal enum class AssistantWorkMode(val label: String, val local: Boolean, val autoPilot: Boolean) {
+    LLM_ONLY("Tylko LLM", true, false),
+    LLM_AUTOPILOT("LLM + AutoPilot ChatGPT", true, true),
+    AUTOPILOT_ONLY("Tylko AutoPilot ChatGPT", false, true);
+    companion object {
+        fun fromStored(value: String?): AssistantWorkMode = entries.firstOrNull { it.name == value } ?: LLM_ONLY
+    }
+}
+
+internal data class PublicQwenVariant(val family: String, val filename: String, val quantization: String, val approxMb: Int) {
+    val id: String get() = "$family/$filename"
+    val source: String get() = "https://huggingface.co/Qwen/$family/blob/main/$filename"
+    val download: String get() = "https://huggingface.co/Qwen/$family/resolve/main/$filename?download=true"
+}
+
+// Discovery only: these public links are not signed installation descriptors.
+internal val publicQwenVariants = listOf(
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q2_k.gguf", "Q2_K", 415),
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_0.gguf", "Q4_0", 429),
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q3_k_m.gguf", "Q3_K_M", 432),
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q5_0.gguf", "Q5_0", 490),
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_k_m.gguf", "Q4_K_M", 491),
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q5_k_m.gguf", "Q5_K_M", 522),
+    PublicQwenVariant("Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q8_0.gguf", "Q8_0", 639),
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q6_k.gguf", "Q6_K", 650),
+    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q8_0.gguf", "Q8_0", 676),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q2_k.gguf", "Q2_K", 753),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q3_k_m.gguf", "Q3_K_M", 924),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_0.gguf", "Q4_0", 1070),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_k_m.gguf", "Q4_K_M", 1120),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q5_0.gguf", "Q5_0", 1260),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q5_k_m.gguf", "Q5_K_M", 1290),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q6_k.gguf", "Q6_K", 1460),
+    PublicQwenVariant("Qwen3-1.7B-GGUF", "Qwen3-1.7B-Q8_0.gguf", "Q8_0", 1830),
+    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q8_0.gguf", "Q8_0", 1890),
+)
+
+internal object AssistantPreferences {
+    private fun prefs(context: Context) = context.getSharedPreferences("assistant_settings_v1", Context.MODE_PRIVATE)
+    fun mode(context: Context) = AssistantWorkMode.fromStored(prefs(context).getString("mode", null))
+    fun setMode(context: Context, mode: AssistantWorkMode) {
+        check(prefs(context).edit().putString("mode", mode.name).commit())
+    }
+    fun preferredModel(context: Context): String? =
+        prefs(context).getString("preferred_model", null)?.takeIf { id -> publicQwenVariants.any { it.id == id } }
+    fun setPreferredModel(context: Context, id: String) {
+        require(publicQwenVariants.any { it.id == id })
+        check(prefs(context).edit().putString("preferred_model", id).commit())
+    }
+}
+
+@Composable
+internal fun AiSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    var mode by remember { mutableStateOf(AssistantPreferences.mode(context)) }
+    var selected by remember { mutableStateOf(AssistantPreferences.preferredModel(context)) }
+    var showInstalled by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var lightweightOnly by remember { mutableStateOf(true) }
+    if (showInstalled) {
+        androidx.activity.compose.BackHandler { showInstalled = false }
+        AiModelCatalogScreen(onBack = { showInstalled = false })
+        return
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("‹  Powrót do ustawień", color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+        Text("Ustawienia AI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Tryb pracy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                AssistantWorkMode.entries.forEach { option ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        runCatching { AssistantPreferences.setMode(context, option) }
+                            .onSuccess { mode = option }.onFailure { message = "Nie zapisano trybu pracy." }
+                    }.testTag("ai-mode-${option.name}"), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = mode == option, onClick = null)
+                        Text(option.label)
+                    }
+                }
+                Text("Tryb zapisuje preferencję. Silnik LLM i bezpośredni transport AutoPilot nie są obecnie aktywne.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
+            androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
+        Text("Modele Qwen • GGUF", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Źródło: oficjalne repozytoria Qwen, licencja Apache-2.0. Rozmiary plików są przybliżone; wymagania RAM są wyższe od rozmiaru pliku. Wybór nie oznacza aktywacji.",
+            style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = lightweightOnly, onCheckedChange = { lightweightOnly = it })
+            Text("Tylko pliki do 1 GB")
+        }
+        publicQwenVariants.filter { !lightweightOnly || it.approxMb <= 1000 }.forEach { variant ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(variant.family.removeSuffix("-GGUF"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("${variant.quantization} • około ${variant.approxMb} MB", style = MaterialTheme.typography.bodySmall)
+                    if (variant.id == selected) Text("Wybrany do przyszłej aktywacji", color = MaterialTheme.colorScheme.primary)
+                    OutlinedButton(onClick = {
+                        runCatching { AssistantPreferences.setPreferredModel(context, variant.id) }
+                            .onSuccess { selected = variant.id }.onFailure { message = "Nie zapisano wyboru." }
+                    }, modifier = Modifier.fillMaxWidth(), enabled = selected != variant.id) { Text("Wybierz model") }
+                    OutlinedButton(onClick = {
+                        message = if (runCatching { uriHandler.openUri(variant.download) }.isSuccess)
+                            "Przekazano pobieranie przeglądarce. Plik nie jest jeszcze zainstalowany w aplikacji."
+                            else "Nie udało się otworzyć pobierania."
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Pobierz GGUF w przeglądarce") }
+                    TextButton(onClick = { runCatching { uriHandler.openUri(variant.source) }.onFailure { message = "Nie udało się otworzyć źródła." } }) { Text("Źródło i metadane") }
+                }
+            }
+        }
+        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+        Text("Instalacja i aktywacja wymagają podpisanego manifestu, sprawdzenia SHA-256 i dostępnego zgodnego silnika. Pobrany plik sam w sobie nie jest aktywnym modelem.",
+            style = MaterialTheme.typography.bodySmall)
+    }
+}
