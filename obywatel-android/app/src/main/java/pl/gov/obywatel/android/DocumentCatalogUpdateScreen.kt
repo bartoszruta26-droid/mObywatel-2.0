@@ -32,6 +32,7 @@ internal fun DocumentCatalogUpdateScreen(onBack: () -> Unit) {
     var error by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
+            try {
             val state = withContext(Dispatchers.IO) {
                 val manager = WorkManager.getInstance(context)
                 val manual = manager.getWorkInfosForUniqueWork(DocumentCatalogUpdateScheduler.MANUAL).get()
@@ -41,6 +42,8 @@ internal fun DocumentCatalogUpdateScreen(onBack: () -> Unit) {
             }
             status = state.first; commit = state.second; busy = state.third
             checkedAt = DownloadedOfficialCatalog.checkedAt(context)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { error = "Nie można odczytać stanu harmonogramu."; busy = false }
             delay(1500)
         }
     }
