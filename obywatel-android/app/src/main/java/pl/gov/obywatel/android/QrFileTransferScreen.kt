@@ -306,14 +306,18 @@ internal fun QrFileTransferScreen() {
                         if (channels == 1 || displayed.size == 1) {
                             displayed.firstOrNull()?.let { PixelAlignedQr(it, "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f)) }
                         } else {
-                            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                repeat(2) { row ->
-                                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        repeat(2) { col ->
-                                            val slot = row * 2 + col
-                                            val image = displayed.getOrNull(slot)
-                                            if (image != null) PixelAlignedQr(image, "Kod transferu ${slot + 1}", Modifier.weight(1f).fillMaxHeight())
-                                            else Spacer(Modifier.weight(1f).fillMaxHeight())
+                            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                // Keep the four QR symbols in a compact square in either orientation.
+                                val side = minOf(maxWidth, maxHeight)
+                                Column(Modifier.size(side), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    repeat(2) { row ->
+                                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            repeat(2) { col ->
+                                                val slot = row * 2 + col
+                                                val image = displayed.getOrNull(slot)
+                                                if (image != null) PixelAlignedQr(image, "Kod transferu ${slot + 1}", Modifier.weight(1f).fillMaxHeight())
+                                                else Spacer(Modifier.weight(1f).fillMaxHeight())
+                                            }
                                         }
                                     }
                                 }
