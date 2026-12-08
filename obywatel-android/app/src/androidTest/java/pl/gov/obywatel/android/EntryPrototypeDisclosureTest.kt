@@ -17,15 +17,15 @@ class EntryPrototypeDisclosureTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun entryExplainsIndependentStatusAndOptionalAppPin() {
+    fun entryUsesCompactBrandAndShowsOptionalAppPin() {
         assumeTrue(LocalAccessCredentialStore.mode(composeRule.activity) == null)
-        composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
+        composeRule.onNodeWithText("aplikacja niezależna").assertDoesNotExist()
         composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
-        composeRule.onNodeWithText("Nie ustawiono PIN-u aplikacji. Możesz kontynuować bez PIN-u.").assertIsDisplayed()
+        composeRule.onNodeWithText("Wpisz PIN").assertIsDisplayed()
+        composeRule.onNodeWithText("PIN nie jest ustawiony. Pozostaw pole puste i zaloguj się.").assertIsDisplayed()
         composeRule.onNodeWithText("Tryb demonstracyjny").assertDoesNotExist()
-        composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
-        composeRule.onNodeWithText("PIN aplikacji", substring = false).assertDoesNotExist()
+        composeRule.onNodeWithText("aplikacja niezależna").assertDoesNotExist()
+        composeRule.onNodeWithText("PIN aplikacji", substring = false).assertIsDisplayed()
         composeRule.onNodeWithText("Hasło aplikacji", substring = false).assertDoesNotExist()
     }
 
@@ -64,9 +64,9 @@ class EntryPrototypeDisclosureTest {
         check(!ApplicationAppearanceStore.load(context).documentTileMotionEnabled)
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
-        composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Dostęp do aplikacji").assertDoesNotExist()
+        composeRule.onNodeWithText("Wpisz PIN").assertIsDisplayed()
+        composeRule.onNodeWithText("Zaloguj się", substring = false).performClick()
+        composeRule.onNodeWithText("Wpisz PIN").assertDoesNotExist()
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("Dzień dobry!").assertIsDisplayed()
     }
