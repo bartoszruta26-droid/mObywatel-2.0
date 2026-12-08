@@ -30,6 +30,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -1159,7 +1162,11 @@ internal fun CollapsibleGraphicSettingsSection(title: String, content: @Composab
     var expanded by remember(title) { mutableStateOf(false) }
     MoreTileSurface {
         Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 14.dp, vertical = 13.dp),
+            Row(Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .semantics { stateDescription = if (expanded) "Rozwinięta" else "Zwinięta" }
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleSmall)
