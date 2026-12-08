@@ -140,6 +140,7 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
     implementation("com.sun.mail:jakarta.mail:2.0.1")
+    implementation("com.googlecode.ez-vcard:ez-vcard:0.12.2")
     implementation("info.guardianproject:tor-android:0.4.9.14")
     implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.camera:camera-camera2:1.4.2")
