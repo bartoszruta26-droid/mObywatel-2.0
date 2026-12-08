@@ -45,6 +45,15 @@ class MailImapPolicyTest {
         assertTrue(runCatching { readMailBytes(byteArrayOf(1, 2, 3).inputStream(), 2) }.isFailure)
     }
 
+    @Test fun attachmentMediaTypesAreSafeAndEmptyFilesFitExactBudget() {
+        assertEquals("application/pdf", safeMailMimeType("Application/PDF; name=invoice.pdf"))
+        assertEquals("image/png", safeMailMimeType("image/png"))
+        assertEquals("application/octet-stream", safeMailMimeType("image/png\r\nX-Injected: yes"))
+        assertEquals("application/octet-stream", safeMailMimeType(null))
+        assertArrayEquals(byteArrayOf(), readMailBytes(byteArrayOf().inputStream(), 0))
+        assertTrue(runCatching { readMailBytes(byteArrayOf(1).inputStream(), 0) }.isFailure)
+    }
+
     @Test fun popUidDistinguishesMessages() {
         val h = MailHeader("INBOX", 0L, 0L, "Test", "", "", 0L, true, "uid-1")
         assertNotEquals(h.key, h.copy(popUid = "uid-2").key)
