@@ -6,6 +6,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
+import android.provider.ContactsContract.Data
 import androidx.core.content.ContextCompat
 import ezvcard.Ezvcard
 import ezvcard.VCard
@@ -16,7 +17,6 @@ internal object MailAndroidContacts {
 
     fun read(context: Context): List<MailContact> {
         require(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
-        val data = ContactsContract.Data
         val names = ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE
         val emails = ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE
         val phones = ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE
@@ -25,9 +25,9 @@ internal object MailAndroidContacts {
             val phones: MutableSet<String> = linkedSetOf(), var company: String = "", var title: String = "")
         val records = linkedMapOf<String, Record>()
         val kinds = arrayOf(names, emails, phones, organizations)
-        requireNotNull(context.contentResolver.query(data.CONTENT_URI, arrayOf(data.CONTACT_ID, data.LOOKUP_KEY,
-            data.DISPLAY_NAME_PRIMARY, data.MIMETYPE, data.DATA1, data.DATA4),
-            data.MIMETYPE + " IN (?,?,?,?)", kinds, null)).use { cursor ->
+        requireNotNull(context.contentResolver.query(Data.CONTENT_URI, arrayOf(Data.CONTACT_ID, Data.LOOKUP_KEY,
+            Data.DISPLAY_NAME_PRIMARY, Data.MIMETYPE, Data.DATA1, Data.DATA4),
+            Data.MIMETYPE + " IN (?,?,?,?)", kinds, null)).use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getString(1)?.takeIf { it.isNotBlank() } ?: cursor.getString(0)
                 val display = cursor.getString(2).orEmpty().take(200)
