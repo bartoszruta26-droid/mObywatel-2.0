@@ -22,6 +22,10 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import kotlin.math.roundToInt
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
@@ -223,18 +227,83 @@ private fun QrSubscreenHeader(label: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun QrBrandingControls(branding: String, onBrandingChange: (String) -> Unit, logoLoaded: Boolean, onChooseLogo: () -> Unit, onClearLogo: () -> Unit) {
-    Text("Znak graficzny obok kodu QR", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-    listOf(QR_BRAND_STATE to "Godło państwowe", QR_BRAND_FILE to "Logo z pliku", QR_BRAND_NONE to "Bez znaku").forEach { (value, label) ->
+private fun QrBrandingControls(
+    branding: String, onBrandingChange: (String) -> Unit, logoLoaded: Boolean,
+    onChooseLogo: () -> Unit, onClearLogo: () -> Unit,
+    assetId: String, onAssetChange: (String) -> Unit,
+    logoPercent: Int, onLogoPercentChange: (Int) -> Unit
+) {
+    val context = LocalContext.current
+    var showAssets by remember { mutableStateOf(false) }
+    val assets = remember { DocumentBrandStore.list(context).filter { asset ->
+        asset.mimeType.startsWith("image/") || asset.kind in setOf(
+            "Herb", "Godło", "Logo", "Flaga", "Symbol", "Ikona", "Ikona wektorowa",
+            "Ikona wektorowa kafelka", "Fotografia", "Tło dokumentu", "Tło kafelka",
+            "Tło wektorowe", "Tło graficzne", "Znak wodny", "Animowany hologram",
+            "Grafika wektorowa tła kafelków"
+        )
+    }.distinctBy { it.id }.sortedBy { it.label } }
+    Text("Znak graficzny w kodzie QR", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+    listOf(QR_BRAND_STATE to "Godło / zasób graficzny aplikacji", QR_BRAND_FILE to "Logo z pliku", QR_BRAND_NONE to "Bez znaku").forEach { (value, label) ->
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onBrandingChange(value) }) {
             RadioButton(selected = branding == value, onClick = { onBrandingChange(value) })
             Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
         }
     }
+    if (branding == QR_BRAND_STATE) {
+        OutlinedButton(onClick = { showAssets = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Wybierz grafikę: " + (assets.firstOrNull { it.id == assetId }?.label ?: "Godło domyślne"))
+        }
+        if (showAssets) {
+            var query by remember { mutableStateOf("") }
+            val matches = remember(assets, query) {
+                assets.filter { query.isBlank() || listOf(it.label, it.owner, it.kind).any { value -> value.contains(query, ignoreCase = true) } }
+            }
+            AlertDialog(
+                onDismissRequest = { showAssets = false },
+                title = { Text("Wybierz zasób graficzny") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(query, { query = it }, label = { Text("Szukaj grafiki") },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        LazyColumn(Modifier.fillMaxWidth().height(320.dp)) {
+                            item {
+                                TextButton(onClick = { onAssetChange(""); showAssets = false }) { Text("Godło domyślne") }
+                            }
+                            items(matches, key = { it.id }) { asset ->
+                                val preview = remember(asset.id) { DocumentBrandStore.preview(context, asset.id, asset) }
+                                Row(Modifier.fillMaxWidth().clickable(enabled = preview != null) {
+                                    onAssetChange(asset.id); showAssets = false
+                                }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (preview != null) Image(preview.asImageBitmap(), contentDescription = null,
+                                        modifier = Modifier.size(42.dp), contentScale = ContentScale.Fit)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(asset.label, fontWeight = FontWeight.Medium)
+                                        Text(asset.kind, style = MaterialTheme.typography.bodySmall)
+                                        if (preview == null) Text("Brak dostępnej miniatury", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (asset.id == assetId) Text("Wybrano", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showAssets = false }) { Text("Zamknij") } }
+            )
+        }
+    }
     if (branding == QR_BRAND_FILE) {
         OutlinedButton(onClick = onChooseLogo, modifier = Modifier.fillMaxWidth()) { Text(if (logoLoaded) "Zmień załączone logo" else "Wybierz logo z pliku") }
         if (logoLoaded) OutlinedButton(onClick = onClearLogo, modifier = Modifier.fillMaxWidth()) { Text("Usuń załączone logo") }
-        Text("Logo jest wyświetlane poza kodem QR. Żaden jego fragment nie zasłania modułów kodu.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+    if (branding != QR_BRAND_NONE) {
+        Text("Rozmiar grafiki: $logoPercent% szerokości kodu QR", fontWeight = FontWeight.SemiBold)
+        Slider(value = logoPercent.toFloat(), onValueChange = { onLogoPercentChange(qrLogoPercent(it.roundToInt())) },
+            valueRange = QR_LOGO_MIN_PERCENT.toFloat()..QR_LOGO_MAX_PERCENT.toFloat(),
+            steps = QR_LOGO_MAX_PERCENT - QR_LOGO_MIN_PERCENT - 1, modifier = Modifier.fillMaxWidth())
+        Text("Jeśli kod nie przejdzie kontroli odczytu, zmniejsz znak. Sprawdź również skanowanie aparatem.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -509,6 +578,11 @@ private fun WebsiteQrScreen() {
     var address by remember { mutableStateOf("https://") }
     var branding by remember { mutableStateOf(QR_BRAND_NONE) }
     var uploadedLogo by remember { mutableStateOf<Bitmap?>(null) }
+    var assetId by rememberSaveable { mutableStateOf("") }
+    var logoPercent by rememberSaveable { mutableIntStateOf(QR_LOGO_DEFAULT_PERCENT) }
+    val libraryLogo = remember(assetId) {
+        assetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+    }
     var message by remember { mutableStateOf("Wpisz pełny adres strony internetowej.") }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching { loadQrLogo(context, uri) }
@@ -517,15 +591,20 @@ private fun WebsiteQrScreen() {
     }
     val normalized = address.trim()
     val validUrl = runCatching { val parsed = Uri.parse(normalized); (parsed.scheme == "https" || parsed.scheme == "http") && !parsed.host.isNullOrBlank() }.getOrDefault(false)
-    val qrBitmap = remember(normalized, branding, uploadedLogo) {
+    val qrResult = remember(normalized, branding, uploadedLogo, assetId, libraryLogo, logoPercent) {
         if (!validUrl || (branding == QR_BRAND_FILE && uploadedLogo == null)) null
-        else runCatching { generateBrandedQr(context, normalized, branding, uploadedLogo) }.getOrNull()
+        else runCatching {
+            require(branding != QR_BRAND_STATE || assetId.isBlank() || libraryLogo != null) { "Wybrana grafika jest niedostępna." }
+            generateBrandedQr(context, normalized, branding, uploadedLogo, libraryLogo, logoPercent)
+        }
     }
+    val qrBitmap = qrResult?.getOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Kod QR strony internetowej", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Kod zawiera adres strony. Zeskanowanie otworzy go w przeglądarce po zatwierdzeniu przez użytkownika.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Adres strony (URL)") }, placeholder = { Text("https://example.org") }, singleLine = true)
-        QrBrandingControls(branding, { branding = it }, uploadedLogo != null, { logoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) }, { uploadedLogo = null; message = "Usunięto logo." })
+        QrBrandingControls(branding, { branding = it }, uploadedLogo != null, { logoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) }, { uploadedLogo = null; message = "Usunięto logo." },
+            assetId, { assetId = it }, logoPercent, { logoPercent = it })
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         if (qrBitmap != null) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -536,8 +615,8 @@ private fun WebsiteQrScreen() {
                     SaveQrImageButton(qrBitmap, "adres-url-qr.png")
                 }
             }
-        } else Text(if (!validUrl) "Podaj poprawny adres rozpoczynający się od http:// lub https://." else "Wybierz logo z pliku albo ustaw opcję „Bez znaku”.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        Text("Godło lub logo jest wyświetlane obok kodu. Sam kod pozostaje czysty, bez nakładek. Przed publikacją sprawdź skanowanie na kilku urządzeniach.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        } else Text(if (!validUrl) "Podaj poprawny adres rozpoczynający się od http:// lub https://." else qrResult?.exceptionOrNull()?.message ?: "Wybierz logo z pliku albo ustaw opcję „Bez znaku”.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text("Grafika znajduje się w środku kodu QR. Przed publikacją sprawdź skanowanie na kilku urządzeniach.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 @Composable
@@ -568,6 +647,11 @@ private fun VCardQrScreen() {
     }
     var branding by remember { mutableStateOf(QR_BRAND_NONE) }
     var uploadedLogo by remember { mutableStateOf<Bitmap?>(null) }
+    var assetId by rememberSaveable { mutableStateOf("") }
+    var logoPercent by rememberSaveable { mutableIntStateOf(QR_LOGO_DEFAULT_PERCENT) }
+    val libraryLogo = remember(assetId) {
+        assetId.takeIf { it.isNotBlank() }?.let { DocumentBrandStore.preview(context, it) }
+    }
     var logoMessage by remember { mutableStateOf("Nie wybrano pliku logo.") }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching { loadQrLogo(context, uri) }
@@ -594,10 +678,14 @@ private fun VCardQrScreen() {
         if (displayName.isBlank()) ""
         else runCatching { buildVCardPayload(contactSnapshot) }.getOrDefault("")
     }
-    val qrBitmap = remember(payload, branding, uploadedLogo) {
+    val qrResult = remember(payload, branding, uploadedLogo, assetId, libraryLogo, logoPercent) {
         if (payload.isBlank() || (branding == QR_BRAND_FILE && uploadedLogo == null)) null
-        else runCatching { generateBrandedQr(context, payload, branding, uploadedLogo) }.getOrNull()
+        else runCatching {
+            require(branding != QR_BRAND_STATE || assetId.isBlank() || libraryLogo != null) { "Wybrana grafika jest niedostępna." }
+            generateBrandedQr(context, payload, branding, uploadedLogo, libraryLogo, logoPercent)
+        }
     }
+    val qrBitmap = qrResult?.getOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Kod QR", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Generator kodu kontaktowego", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -617,7 +705,9 @@ private fun VCardQrScreen() {
             onBrandingChange = { branding = it },
             logoLoaded = uploadedLogo != null,
             onChooseLogo = { logoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) },
-            onClearLogo = { uploadedLogo = null; logoMessage = "Usunięto logo." }
+            onClearLogo = { uploadedLogo = null; logoMessage = "Usunięto logo." },
+            assetId = assetId, onAssetChange = { assetId = it },
+            logoPercent = logoPercent, onLogoPercentChange = { logoPercent = it }
         )
         Text(logoMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text("Dane kontaktowe", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -657,7 +747,7 @@ private fun VCardQrScreen() {
             val hint = when {
                 displayName.isBlank() -> "Wpisz nazwę wyświetlaną (FN), aby wygenerować wizytówkę."
                 branding == QR_BRAND_FILE && uploadedLogo == null -> "Wybierz logo z pliku albo ustaw opcję „Bez znaku”."
-                else -> "Nie udało się przygotować kodu QR. Sprawdź dane kontaktowe i spróbuj ponownie."
+                else -> qrResult?.exceptionOrNull()?.message ?: "Nie udało się przygotować kodu QR. Sprawdź dane kontaktowe i spróbuj ponownie."
             }
             Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
