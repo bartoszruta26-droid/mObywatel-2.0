@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>) -> Unit, restored: Boolean) {
+internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Unit, restored: Uri?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(AutomaticRecoveryStore.enabled(context)) }
@@ -59,7 +59,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>) -> Unit, re
                         password = ""; busy = true
                         scope.launch {
                             try {
-                                withContext(Dispatchers.IO) { AutomaticRecoveryStore.enable(context, uri, key, restored) }
+                                withContext(Dispatchers.IO) { AutomaticRecoveryStore.enable(context, uri, key, restored == uri) }
                                 enabled = true; status = AutomaticRecoveryStore.status(context)
                             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                             catch (_: Exception) { status = "Nie włączono. Wybierz pusty folder lub najpierw odzyskaj istniejącą kopię." }
@@ -73,7 +73,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>) -> Unit, re
                         scope.launch {
                             try {
                                 val fields = withContext(Dispatchers.IO) { AutomaticRecoveryStore.recover(context, uri, key) }
-                                onRestore(fields); status = "Kopia odszyfrowana. Potwierdź odzyskiwanie."
+                                onRestore(fields, uri); status = "Kopia odszyfrowana. Potwierdź odzyskiwanie."
                             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                             catch (_: Exception) { status = "Nie można odzyskać najnowszej kopii. Sprawdź hasło i folder." }
                             finally { key.fill('\\u0000'); busy = false }

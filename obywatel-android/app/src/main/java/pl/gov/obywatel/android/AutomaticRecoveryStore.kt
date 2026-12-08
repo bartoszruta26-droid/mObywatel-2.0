@@ -67,7 +67,10 @@ internal object AutomaticRecoveryStore {
         passwordCheck(password)
         val dir = directory(context, uri)
         require(dir.canWrite())
-        if (!recovered) require(generations(dir).isEmpty()) { "W folderze istnieje kopia. Najpierw ją odzyskaj." }
+        if (generations(dir).isNotEmpty()) {
+            require(recovered) { "W folderze istnieje kopia. Najpierw ją odzyskaj." }
+            recover(context, uri, password) // Verify password against the existing generation before enabling.
+        }
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         secret.save(context, mapOf(CONFIG to mapOf("uri" to uri.toString(), "password" to String(password))))
         check(prefs(context).edit().putBoolean("enabled", true).remove("digest")
@@ -101,6 +104,8 @@ internal object AutomaticRecoveryStore {
         try {
             val dir = directory(context, Uri.parse(requireNotNull(config["uri"])))
             val fields = collectAutomaticRecoveryFields(context)
+            RestoreArchivePreflight.validate(fields)
+            check(RestoreProgressJournal.warning(context) == null)
             val payload = RecoverySnapshotCodec.payload(fields)
             try {
                 val digest = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -112,6 +117,7 @@ internal object AutomaticRecoveryStore {
                     val target = requireNotNull(dir.createFile("application/octet-stream", name))
                     try {
                         require(target.name == name) { "Dostawca zmienił nazwę pliku." }
+                        check(RestoreProgressJournal.warning(context) == null)
                         requireNotNull(context.contentResolver.openOutputStream(target.uri, "w")).use { it.write(encrypted); it.flush() }
                         val saved = requireNotNull(context.contentResolver.openInputStream(target.uri)).use {
                             PortableArchiveIO.readBounded(it, encrypted.size)

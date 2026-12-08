@@ -41,7 +41,8 @@ internal object OfficialDocumentStore {
         o.keys().forEach { id -> val item=o.getJSONObject(id); val m=mutableMapOf<String,String>(); item.keys().forEach { k->m[k]=item.getString(k) }; out[id]=m }
         return out
     }
-    fun save(context:Context, data:Map<String,Map<String,String>>) {
+    @Synchronized fun save(context:Context, data:Map<String,Map<String,String>>) {
+        if (file(context).exists()) loadStrict(context)
         val root=JSONObject(); data.forEach { (id,values)-> val item=JSONObject(); values.forEach { (k,v)->item.put(k,v) }; root.put(id,item) }
         val target=file(context); val tmp=File(target.parentFile,target.name+".tmp"); tmp.writeBytes(crypt(root.toString().toByteArray(Charsets.UTF_8),true))
         if(!tmp.renameTo(target)){tmp.copyTo(target,true);tmp.delete()}
@@ -53,7 +54,7 @@ internal object OfficialDocumentStore {
      * values, are never overwritten. The merged defaults are stored encrypted.
      */
     fun loadWithDefaults(context: Context): Map<String, Map<String, String>> {
-        val existing = load(context)
+        val existing = loadStrict(context)
         val merged = existing.toMutableMap()
         var changed = false
         officialDocTypes.forEach { type ->

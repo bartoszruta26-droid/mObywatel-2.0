@@ -1152,7 +1152,8 @@ private fun saveDocumentPlacements(context: Context, placements: Map<String, Str
 private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     val context = LocalContext.current
     var pendingImport by remember { mutableStateOf<Map<String, String>?>(null) }
-    var recoveryRestored by remember { mutableStateOf(false) }
+    var recoveryRestored by remember { mutableStateOf<Uri?>(null) }
+    var pendingRecoveryFolder by remember { mutableStateOf<Uri?>(null) }
     var importStatus by remember { mutableStateOf("") }
     var exportSnapshot by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var importBusy by remember { mutableStateOf(false) }
@@ -1679,11 +1680,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 exportBusy = false
                             }
                         },
-                        onAutomaticRestore = { fields -> if (!importBusy && !exportBusy && pendingImport == null && pendingEncryptedImport == null) pendingImport = fields },
+                        onAutomaticRestore = { fields, folder -> if (!importBusy && !exportBusy && pendingImport == null && pendingEncryptedImport == null) { pendingRecoveryFolder = folder; pendingImport = fields } },
                         recoveryRestored = recoveryRestored,
                         onImportAll = {
                             if (!exportBusy && !importBusy && !pendingExportPassword && exportEnvelope == null && pendingEncryptedImport == null && pendingImport == null) {
-                                importVCardLauncher.launch(arrayOf("application/octet-stream", "text/vcard", "text/x-vcard", "text/plain", "*/*"))
+                                pendingRecoveryFolder = null
+                        importVCardLauncher.launch(arrayOf("application/octet-stream", "text/vcard", "text/x-vcard", "text/plain", "*/*"))
                             }
                         },
                         importStatus = listOfNotNull(RestoreProgressJournal.warning(context),
@@ -2236,8 +2238,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         }
         pendingImport?.let { incoming ->
             AlertDialog(
-                onDismissRequest = { if (!importBusy) pendingImport = null },
-                title = { Text("Potwierdzenie importu danych") },
+                onDismissRequest = { if (!importBusy) { pendingImport = null; pendingRecoveryFolder = null } },
+                title = { Text(if (pendingRecoveryFolder != null) "Potwierdzenie odzyskiwania danych" else "Potwierdzenie importu danych") },
                 text = {
                     val current = remember { DemoIdentityStore.load(context) }
                     val supportedProfileKeys = current.keys + documentEditorImportableFieldKeys()
@@ -2372,7 +2374,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 outcome to placementUpdate
                             }
                             result.first.onSuccess { message ->
-                                if (incoming.containsKey("privateSourceRecordArchive") && incoming.containsKey("applicationAppearanceArchive")) recoveryRestored = true
+                                pendingRecoveryFolder?.let { recoveryRestored = it }
+                                pendingRecoveryFolder = null
                                 result.second?.let { documentPlacements = it }
                                 importStatus = message
                             }.onFailure {
@@ -2381,11 +2384,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 else "Import nie został rozpoczęty. Sprawdź strukturę i zgodność archiwum."
                             }
                             pendingImport = null
+                            pendingRecoveryFolder = null
                             importBusy = false
                         }
                     }) { Text(if (importBusy) "Importowanie…" else "Importuj i zweryfikuj") }
                 },
-                dismissButton = { TextButton(enabled = !importBusy, onClick = { pendingImport = null }) { Text("Anuluj") } }
+                dismissButton = { TextButton(enabled = !importBusy, onClick = { pendingImport = null; pendingRecoveryFolder = null }) { Text("Anuluj") } }
             )
         }
     }
@@ -3013,8 +3017,8 @@ private fun SettingsMenuScreen(
     onEditOtherDocuments: (String) -> Unit,
     onExportAll: () -> Unit,
     onImportAll: () -> Unit,
-    onAutomaticRestore: (Map<String, String>) -> Unit,
-    recoveryRestored: Boolean,
+    onAutomaticRestore: (Map<String, String>, Uri) -> Unit,
+    recoveryRestored: Uri?,
     importStatus: String
 ) {
     Column(
@@ -5749,7 +5753,10 @@ internal fun collectAutomaticRecoveryFields(context: Context): Map<String, Strin
     require(snapshot.isNotEmpty()) {
         "Brak danych do eksportu. Najpierw uzupełnij i zapisz dane w ustawieniach."
     }
-    return snapshot + mapOf(\n        "privateSourceRecordArchive" to PrivateSourceRecordStore.exportArchive(context),\n        "applicationAppearanceArchive" to RecoveryAppearanceCodec.encode(ApplicationAppearanceStore.load(context))\n    )
+    return snapshot + mapOf(
+        "privateSourceRecordArchive" to PrivateSourceRecordStore.exportArchive(context),
+        "applicationAppearanceArchive" to RecoveryAppearanceCodec.encode(ApplicationAppearanceStore.load(context))
+    )
 }
 
 internal object DemoIdentityStore {
