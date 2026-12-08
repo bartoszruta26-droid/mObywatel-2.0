@@ -274,7 +274,8 @@ internal object MailImapRepository {
 
     /** SMTP submission requires an explicit UI action. No automatic retries after uncertain delivery. */
     fun send(account: MailAccountConfig, password: String, to: String, subject: String, text: String,
-        replyToMessageId: String? = null, attachments: List<OutgoingMailAttachment> = emptyList()) {
+        replyToMessageId: String? = null, attachments: List<OutgoingMailAttachment> = emptyList(),
+        receipts: MailReceiptOptions = MailReceiptOptions()): MailSubmissionResult {
         require(account.smtpHost.isNotBlank() && password.isNotBlank()) { "Uzupełnij SMTP i hasło." }
         require(subject.length <= 1000 && '\r' !in subject && '\n' !in subject)
         require(text.length <= 128 * 1024)
@@ -293,7 +294,7 @@ internal object MailImapRepository {
             setProperty("mail.$protocol.writetimeout", "20000")
         }
         val session = Session.getInstance(props)
-        val message = jakarta.mail.internet.MimeMessage(session).apply {
+        val message = com.sun.mail.smtp.SMTPMessage(session).apply {
             setFrom(jakarta.mail.internet.InternetAddress(account.address, true))
             setRecipients(Message.RecipientType.TO, recipients)
             setSubject(subject, "UTF-8")
@@ -314,12 +315,15 @@ internal object MailImapRepository {
             replyToMessageId?.takeIf { it.length <= 998 && it.matches(Regex("<[^<>\\s]+>")) }?.let {
                 setHeader("In-Reply-To", it); setHeader("References", it)
             }
+            applyMailReceiptOptions(this, account.address, receipts)
             saveChanges()
         }
-        val transport = session.getTransport(protocol)
+        val transport = session.getTransport(protocol) as com.sun.mail.smtp.SMTPTransport
         try {
             transport.connect(account.smtpHost, account.smtpPort.toInt(), account.login, password)
+            val dsnSupported = transport.supportsExtension("DSN")
             transport.sendMessage(message, message.allRecipients)
+            return MailSubmissionResult(receipts.delivery && dsnSupported, receipts.delivery && !dsnSupported, receipts.read)
         } finally { runCatching { transport.close() } }
     }
 
