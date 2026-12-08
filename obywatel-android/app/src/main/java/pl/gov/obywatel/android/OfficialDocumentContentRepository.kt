@@ -42,19 +42,22 @@ internal object OfficialDocumentContentRepository {
         return root
     }
 
+    private fun documentEntry(context: Context, documentId: String): JSONObject? =
+        JsonDocumentCatalog.builtinEntry(context, documentId)
+            ?: readRoot(context).getJSONObject("documents").optJSONObject(documentId)
+
     fun title(context: Context, documentId: String, fallback: String): String = runCatching {
-        readRoot(context).getJSONObject("documents").optJSONObject(documentId)?.optString("title")?.takeIf { it.isNotBlank() } ?: fallback
+        documentEntry(context, documentId)?.optString("title")?.takeIf { it.isNotBlank() } ?: fallback
     }.getOrDefault(fallback)
 
     fun fields(context: Context, documentId: String, fallback: List<String>): List<String> = runCatching {
-        val array = readRoot(context).getJSONObject("documents").optJSONObject(documentId)?.optJSONArray("fields")
+        val array = documentEntry(context, documentId)?.optJSONArray("fields")
             ?: return fallback
         (0 until array.length()).map { array.getString(it) }.ifEmpty { fallback }
     }.getOrDefault(fallback)
 
     fun defaults(context: Context, documentId: String): Map<String, String> = runCatching {
-        val fields = readRoot(context).getJSONObject("documents")
-            .optJSONObject(documentId)?.optJSONObject("defaults") ?: return emptyMap()
+        val fields = documentEntry(context, documentId)?.optJSONObject("defaults") ?: return emptyMap()
         buildMap {
             val keys = fields.keys()
             while (keys.hasNext()) {
@@ -65,8 +68,7 @@ internal object OfficialDocumentContentRepository {
     }.getOrDefault(emptyMap())
 
     fun suggestions(context: Context, documentId: String, fieldKey: String): List<String> = runCatching {
-        val values = readRoot(context).getJSONObject("documents")
-            .optJSONObject(documentId)?.optJSONObject("suggestions")?.optJSONArray(fieldKey)
+        val values = documentEntry(context, documentId)?.optJSONObject("suggestions")?.optJSONArray(fieldKey)
             ?: return emptyList()
         (0 until values.length()).map { values.getString(it) }
     }.getOrDefault(emptyList())
