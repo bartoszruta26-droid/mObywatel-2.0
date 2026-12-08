@@ -126,6 +126,7 @@ Informacja ogólna, nie decyzja podatkowa. Przed transakcją należy zweryfikowa
                     }
                     val displayedText = if (selected.id in setOf("mandate_statute", "pfc_legal_framework_summary", "detailed_pfc_model"))
                         markdownToDisplayText(rawText) else rawText
+                    LegalPdfExportButton(selected, displayedText)
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)

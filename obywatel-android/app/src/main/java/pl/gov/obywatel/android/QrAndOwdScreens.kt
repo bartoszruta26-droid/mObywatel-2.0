@@ -206,11 +206,13 @@ internal fun QrToolsScreen() {
         "contact_business_card" -> Box(Modifier.fillMaxSize()) {
             ContactBusinessCardScreen(onBack = { activeGenerator = "owd" })
         }
+        "file_transfer" -> Column(Modifier.fillMaxSize()) { QrSubscreenHeader("Wróć do generatorów") { activeGenerator = "owd" }; Box(Modifier.weight(1f)) { QrFileTransferScreen() } }
         "url" -> Column(Modifier.fillMaxSize()) { QrSubscreenHeader("Wróć do generatorów") { activeGenerator = "owd" }; Box(Modifier.weight(1f)) { WebsiteQrScreen() } }
         else -> OwdHubScreen(
             onOpenVCard = { activeGenerator = "vcard" },
             onOpenWebsite = { activeGenerator = "url" },
-            onOpenContactBusinessCard = { activeGenerator = "contact_business_card" }
+            onOpenContactBusinessCard = { activeGenerator = "contact_business_card" },
+            onOpenFileTransfer = { activeGenerator = "file_transfer" }
         )
     }
 }
@@ -359,7 +361,7 @@ private fun QrActionTile(title: String, subtitle: String, icon: ImageVector, tag
 }
 
 @Composable
-private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onOpenContactBusinessCard: () -> Unit) {
+private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onOpenContactBusinessCard: () -> Unit, onOpenFileTransfer: () -> Unit) {
     val context = LocalContext.current
     var offerQr by remember { mutableStateOf<Bitmap?>(null) }
     var offerQrRemainingSeconds by remember { mutableIntStateOf(0) }
@@ -435,6 +437,8 @@ private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onO
                 setOrientationLocked(false)
             })
         }
+        QrActionTile("Transfer plików przez QR", "Wyślij lub odbierz mały plik przez jeden kod albo animowaną sekwencję.",
+            Icons.Filled.QrCode2, "qr-file-transfer", onOpenFileTransfer)
         QrActionTile("Generator QR z pliku vCard", "Wczytaj istniejący plik VCF lub użyj danych kontaktowych.",
             Icons.Filled.Badge, "qr-vcard-generator", onOpenVCard)
         QrActionTile("Kod QR strony internetowej", "Wprowadź adres URL i zapisz grafikę QR.",
