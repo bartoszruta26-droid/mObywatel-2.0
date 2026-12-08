@@ -4,6 +4,10 @@ package pl.gov.obywatel.android
 
 /** Conservative field suggestions from ML Kit OCR. Never treat suggestions as verified data. */
 internal object DocumentOcrParser {
+    fun resultMessage(text: String, suggestedCount: Int): String =
+        if (text.isBlank()) "Nie wykryto tekstu. Sprawdź czytelność źródła i ponów OCR."
+        else "Rozpoznano tekst. Liczba propozycji uzupełnienia pustych pól: ${suggestedCount.coerceAtLeast(0)}. Sprawdź każdą wartość przed zapisaniem."
+
     private data class Rule(val key:String,val labels:List<String>)
     private fun norm(s:String)=java.text.Normalizer.normalize(s.lowercase().replace('ł','l'),java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"),"").replace(Regex("[^a-z0-9 ]")," ").replace(Regex("\\s+")," ").trim()

@@ -203,8 +203,7 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
             if (value.isNotBlank() && fields[field].isNullOrBlank()) { fields[field] = value; applied++ }
         }
         mappedCount = applied
-        saveMessage(if (raw.isBlank()) "Nie wykryto tekstu w nagraniu. Nagraj dokument ponownie, prowadząc kamerę powoli i utrzymując ostrość."
-            else "Analiza filmu zakończona. Rozpoznano tekst z klatek nagrania i zaproponowano uzupełnienie $applied pustych pól. Sprawdź każdą wartość przed zapisaniem.")
+        saveMessage(DocumentOcrParser.resultMessage(raw, applied))
     }
 
     fun recognizeImage(uri: Uri) {
