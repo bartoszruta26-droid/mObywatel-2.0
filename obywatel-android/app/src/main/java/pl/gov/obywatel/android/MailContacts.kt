@@ -58,6 +58,31 @@ internal object MailContactCodec {
         return MailContact(UUID.randomUUID().toString(), Ezvcard.write(card).version(VCardVersion.V4_0).go())
     }
 
+    fun edit(contact: MailContact, name: String, emails: String, groups: String): MailContact {
+        val card = requireNotNull(Ezvcard.parse(contact.vcard).first())
+        val addresses = if (emails.isBlank()) emptyList() else emails.split(',').map {
+            requireNotNull(validContactEmail(it)) { "Nieprawidłowy adres e-mail." }
+        }.distinctBy { it.lowercase(Locale.ROOT) }
+        require(name.isNotBlank())
+        card.setFormattedName(name.trim().take(200))
+        // Preserve unchanged address properties, including their types/parameters.
+        if (addresses != contact.emails) {
+            val existing = card.removeProperties(ezvcard.property.Email::class.java)
+            addresses.forEach { address ->
+                val property = existing.firstOrNull { it.value.equals(address, true) }
+                if (property == null) card.addEmail(address) else card.addEmail(property)
+            }
+        }
+        val tags = groups.split(',').map { it.trim().take(100) }.filter { it.isNotBlank() }.distinct()
+        if (tags != contact.groups) {
+            card.removeProperties(ezvcard.property.Categories::class.java)
+            if (tags.isNotEmpty()) card.setCategories(*tags.toTypedArray())
+        }
+        val canonical = Ezvcard.write(card).version(VCardVersion.V4_0).go()
+        require(canonical.toByteArray(Charsets.UTF_8).size <= 256 * 1024)
+        return contact.copy(vcard = canonical)
+    }
+
     fun fromSender(raw: String): MailContact {
         val sender = InternetAddress.parse(raw, true).single()
         val email = requireNotNull(validContactEmail(sender.address))
