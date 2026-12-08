@@ -1158,6 +1158,11 @@ private fun previewThumbnail(context: Context, assetId: String): Bitmap? {
 }
 /** Descriptive, topic-specific icons for expandable settings tiles. */
 internal fun settingsSectionPresentation(title: String): Pair<Int, String> = when (title) {
+    "Rozmowy i historia" -> R.drawable.lib_ic_clock to "Zapisane rozmowy i projekty"
+    "Tryb pracy" -> R.drawable.lib_ic_settings to "Wybór lokalnego lub zewnętrznego asystenta"
+    "Instalacja i aktywacja modeli" -> R.drawable.lib_ic_download to "Zweryfikowany katalog i instalacje"
+    "Wyszukiwanie modeli" -> R.drawable.lib_ic_search to "Modele według możliwości urządzenia"
+    "Modele Qwen • GGUF" -> R.drawable.lib_ic_database to "Warianty lokalnych modeli językowych"
     "Komunikacja i integracje" -> R.drawable.lib_ic_cloud to "Asystent, poczta, serwery i języki"
     "Bezpieczeństwo i wygląd aplikacji" -> R.drawable.lib_ic_shield to "Motyw, dostęp i preferencje aplikacji"
     "Wygląd i organizacja dokumentów" -> R.drawable.lib_ic_wallet to "Widoczność, układ i zasoby"
