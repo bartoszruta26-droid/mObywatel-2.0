@@ -63,6 +63,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
         Text(if(readOnly) "Dokumenty urzędowe i ubezpieczeniowe" else "Formularze i ewidencja dokumentów", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
         Text("Wprowadzaj dane zgodnie z dokumentem źródłowym. Pliki i wpisy zachowują status nadany im przez właściwego wystawcę.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(selected==null) {
+            if (!readOnly) JsonDocumentCatalogPanel()
             officialDocTypes.forEach { type ->
                 val values=records[type.id].orEmpty()
                 val populated=values.values.any { it.isNotBlank() }
