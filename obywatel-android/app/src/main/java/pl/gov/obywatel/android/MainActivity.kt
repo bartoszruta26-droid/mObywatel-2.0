@@ -90,6 +90,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -949,32 +954,9 @@ private val armedServiceDocumentIds = setOf(
     "historical_reenactment", "reenactment_qualification", "reenactment_event"
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
-    id to when {
-        id in setOf(
-            "identity", "receipts", "foreign_prescription", "payment_transactions",
-            INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID,
-            "export_customs_import_evidence_holy_see",
-            "export_customs_import_evidence_vatican_city",
-            "export_customs_import_evidence_aria",
-            "export_delivery_declaration_holy_see",
-            "export_delivery_declaration_vatican_city",
-            "export_delivery_declaration_aria"
-        ) -> "dashboard"
-        id.startsWith("vat_") -> "other"
-        id.startsWith("migration_") -> "other"
-        id == "financial_service" -> "other"
-        // Donation ledger cards are available in the catalog but never shown by default.
-        id in setOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
-            DonationLedgerCatalog.ASSOCIATION, DonationLedgerCatalog.CHURCH) -> "hidden"
-        else -> "hidden"
-    }
+    id to if (id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions")) "dashboard" else "hidden"
 }
-private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "all_hidden_except_identity_v1"
-private const val INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY = "international_medical_certificate_dashboard_v1"
-private const val HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY = "humanitarian_export_evidence_dashboard_v1"
-private const val DONATION_LEDGER_VISIBILITY_MIGRATION_KEY = "donation_ledgers_hidden_by_default_v1"
-private const val ARMED_SERVICE_VISIBILITY_MIGRATION_KEY = "armed_service_group_visible_v1"
-private const val ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY = "armed_service_dashboard_cleanup_v1"
+private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "minimal_dashboard_visibility_v2"
 private const val DOCUMENT_CARD_STYLE_KEY = "document_card_style"
 private fun loadDocumentCardStyle(context: Context): String =
     context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE)
@@ -1060,81 +1042,14 @@ private fun resolveDocumentIconResource(
 private fun loadDocumentPlacements(context: Context): Map<String, String> {
     val prefs = context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE)
     if (!prefs.getBoolean(DOCUMENT_VISIBILITY_MIGRATION_KEY, false)) {
-        // Migracja uzupełnia wyłącznie brakujące wpisy. Nie nadpisuje wyborów
-        // użytkownika zapisanych we wcześniejszej wersji aplikacji.
+        // One-time reset of visibility only; stored document data is untouched.
+        // Subsequent manual visibility choices are preserved.
         val editor = prefs.edit()
-        documentDisplayOptions.forEach { (id, _, _) ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (!prefs.contains(key)) {
-                val legacy = if (id == "loyalty") prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + "loyalty_cards", null) else null
-                editor.putString(key, legacy ?: defaultDocumentPlacements[id] ?: "hidden")
-            }
+        defaultDocumentPlacements.forEach { (id, placement) ->
+            editor.putString(DOCUMENT_DISPLAY_KEY_PREFIX + id, placement)
         }
         editor.putBoolean(DOCUMENT_VISIBILITY_MIGRATION_KEY, true)
         check(editor.commit()) { "Nie udało się zastosować domyślnej widoczności dokumentów." }
-    }
-    if (!prefs.getBoolean(DONATION_LEDGER_VISIBILITY_MIGRATION_KEY, false)) {
-        // Ustaw domyślną widoczność czterech ewidencji na ukrytą.
-        // Pozostaw jawne, wcześniejsze wybory użytkownika bez zmian.
-        val editor = prefs.edit()
-        listOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
-            DonationLedgerCatalog.ASSOCIATION, DonationLedgerCatalog.CHURCH).forEach { id ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (!prefs.contains(key)) editor.putString(key, "hidden")
-        }
-        editor.putBoolean(DONATION_LEDGER_VISIBILITY_MIGRATION_KEY, true)
-        check(editor.commit()) { "Nie udało się zastosować domyślnej widoczności ewidencji darowizn." }
-    }
-    if (!prefs.getBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, false)) {
-        // Udostępnij sześć formularzy eksportu humanitarnego na pulpicie także
-        // w istniejących instalacjach. Wcześniejsza wersja katalogu zapisywała
-        // nowe dokumenty jako ukryte z ustawienia domyślnego; ta migracja
-        // przenosi je na pulpit jeden raz. Późniejsze wybory użytkownika są zachowane.
-        val humanitarianIds = setOf(
-            "export_customs_import_evidence_holy_see",
-            "export_customs_import_evidence_vatican_city",
-            "export_customs_import_evidence_aria",
-            "export_delivery_declaration_holy_see",
-            "export_delivery_declaration_vatican_city",
-            "export_delivery_declaration_aria"
-        )
-        val editor = prefs.edit()
-        humanitarianIds.forEach { id ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (prefs.getString(key, null) != "dashboard") editor.putString(key, "dashboard")
-        }
-        editor.putBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, true)
-        check(editor.commit()) { "Nie udało się udostępnić formularzy eksportu humanitarnego." }
-    }
-    if (!prefs.getBoolean(INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY, false)) {
-        // Udostępnij kafelek zaświadczenia medycznego również na istniejących instalacjach.
-        // Zachowaj jawny wybór użytkownika, np. przeniesienie dokumentu do sekcji „Inne”.
-        val key = DOCUMENT_DISPLAY_KEY_PREFIX + INTERNATIONAL_MEDICAL_CERTIFICATE_ID
-        val savedPlacement = prefs.getString(key, null)
-        if (savedPlacement == null || savedPlacement == "hidden") {
-            check(prefs.edit().putString(key, "dashboard").commit()) {
-                "Nie udało się udostępnić kafelka zaświadczenia medycznego."
-            }
-        }
-        check(prefs.edit().putBoolean(INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY, true).commit()) {
-            "Nie udało się zapisać migracji widoczności zaświadczenia medycznego."
-        }
-    }
-    if (!prefs.getBoolean(ARMED_SERVICE_VISIBILITY_MIGRATION_KEY, false)) {
-        // Dodanie grupy do katalogu nie oznacza zgody na publikację jej kafelków.
-        check(prefs.edit().putBoolean(ARMED_SERVICE_VISIBILITY_MIGRATION_KEY, true).commit()) {
-            "Nie udało się zapisać migracji widoczności służby zbrojnej."
-        }
-    }
-    if (!prefs.getBoolean(ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY, false)) {
-        // Cofnij automatyczne przypisanie do pulpitu z poprzedniej wersji.
-        val editor = prefs.edit()
-        armedServiceDocumentIds.forEach { id ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (prefs.getString(key, null) == "dashboard") editor.putString(key, "hidden")
-        }
-        editor.putBoolean(ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY, true)
-        check(editor.commit()) { "Nie udało się uporządkować widoczności służby zbrojnej." }
     }
     return documentDisplayOptions.associate { (id, _, _) ->
         val savedPlacement = prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + id, null)
@@ -3083,17 +2998,6 @@ private fun SettingsMenuScreen(
                 }
             }
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2EC)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Edycja tylko w Ustawieniach", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                Text("Portfel dokumentów i jego szczegóły są widokami do odczytu. Formularze edycji można otworzyć wyłącznie z tego menu.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-        }
         ProfileActionCard(
             "Ustawienia aplikacji",
             "Motyw kolorystyczny, godło oraz tła ekranów uruchamiania i logowania",
@@ -3141,7 +3045,9 @@ private fun SettingsMenuScreen(
             Icons.Filled.Description,
             onManageDocumentBrandAssets
         )
-        AutomaticRecoveryPanel(onAutomaticRestore, recoveryRestored)
+        var showRecovery by remember { mutableStateOf(false) }
+        ProfileActionCard("Automatyczna kopia zaszyfrowana", "Zarządzaj kopiami i odzyskiwaniem", Icons.Filled.Security) { showRecovery = !showRecovery }
+        if (showRecovery) AutomaticRecoveryPanel(onAutomaticRestore, recoveryRestored)
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Eksport obejmuje pola profilu i ewidencji, w tym załączone dane tekstowe. Plik może zawierać dane wrażliwe — przechowuj go bezpiecznie.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", Icons.Filled.Description, onExportAll)
@@ -3585,6 +3491,10 @@ private fun DashboardDocumentGrid(
     var dropTargetId by remember { mutableStateOf<String?>(null) }
     var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var openedStackId by remember { mutableStateOf<String?>(null) }
+    var gridOrigin by remember { mutableStateOf(Offset.Zero) }
+    var splitOrigin by remember { mutableStateOf(Offset.Zero) }
+    var splitSize by remember { mutableStateOf(IntSize.Zero) }
+    var splitPreview by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
     val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
     val stacks = remember(preferences, availableDocumentIds) {
         mutableStateMapOf<String, List<String>>().apply {
@@ -3637,6 +3547,7 @@ private fun DashboardDocumentGrid(
         draggedId = null
         dragStartIndex = -1
         splitIndex = 0
+        splitPreview = null
         splitTargetId = null
         splitAfterTarget = true
         dropTargetId = null
@@ -3688,6 +3599,7 @@ private fun DashboardDocumentGrid(
     val animatedRotationX by animateFloatAsState(targetRotationX, tween(180), label = "document-tile-pitch")
     val animatedRotationY by animateFloatAsState(targetRotationY, tween(180), label = "document-tile-roll")
     val rows = visibleDocuments.chunked(columns)
+    Box(Modifier.fillMaxWidth().onGloballyPositioned { gridOrigin = it.positionInRoot() }) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3705,6 +3617,7 @@ private fun DashboardDocumentGrid(
                     )
                     val previewColumnDelta = (previewTargetIndex % columns - currentIndex % columns).toFloat()
                     val previewRowDelta = (previewTargetIndex / columns - currentIndex / columns).toFloat()
+                    var tileOrigin by remember(id) { mutableStateOf(Offset.Zero) }
                     val interactionSource = remember(id) { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
@@ -3720,6 +3633,7 @@ private fun DashboardDocumentGrid(
                     Card(
                         modifier = Modifier.weight(1f)
                             .height(baseTileHeight + memberStripHeight * (if (isStack) stackMembers.size - 1 else 0))
+                            .onGloballyPositioned { tileOrigin = it.positionInRoot() }
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -3737,16 +3651,22 @@ private fun DashboardDocumentGrid(
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { touch ->
                                         resetDrag()
-                                        val selected = if (isStack) DocumentTileStackState.staggeredGeometry(
+                                        val geometry = if (isStack) DocumentTileStackState.staggeredGeometry(
                                             size.width.toFloat(), size.height.toFloat(), memberStripHeight.toPx(),
                                             preferredStackStepX.toPx(), stackMembers.size
-                                        )?.memberAt(touch.x, touch.y) else 0
+                                        ) else null
+                                        val selected = if (isStack) geometry?.memberAt(touch.x, touch.y) else 0
                                         if (selected != null) {
                                             draggedId = id
                                             dragStartIndex = visibleDocuments.indexOfFirst { it.first == id }
                                             splitIndex = selected
                                             dragTouchX = touch.x
                                             dragTouchY = touch.y
+                                            if (selected > 0 && geometry != null) {
+                                                splitOrigin = tileOrigin - gridOrigin + Offset(geometry.left(selected), geometry.top(selected))
+                                                splitSize = IntSize(geometry.cardWidth.roundToInt(), geometry.cardHeight.roundToInt())
+                                                splitPreview = stackMembers[selected]
+                                            }
                                         }
                                     },
                                     onDrag = { change, dragAmount ->
@@ -3855,9 +3775,7 @@ private fun DashboardDocumentGrid(
                                         .width(memberWidth).height(memberHeight)
                                         .graphicsLayer {
                                             if (isSplitting && index >= splitIndex) {
-                                                alpha = 0.78f
-                                                translationX = dragOffsetX.coerceIn(-8.dp.toPx(), 8.dp.toPx())
-                                                translationY = dragOffsetY.coerceIn(-6.dp.toPx(), 6.dp.toPx())
+                                                alpha = 0.15f
                                             }
                                         }
                                         .clip(RoundedCornerShape(12.dp))
@@ -3982,6 +3900,25 @@ private fun DashboardDocumentGrid(
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+    splitPreview?.let { (memberId, memberTitle, memberIcon) ->
+        val density = LocalDensity.current
+        Box(Modifier.zIndex(10f)
+            .absoluteOffset { IntOffset((splitOrigin.x + dragOffsetX).roundToInt(), (splitOrigin.y + dragOffsetY).roundToInt()) }
+            .width(with(density) { splitSize.width.toDp() })
+            .height(with(density) { splitSize.height.toDp() })
+            .clip(RoundedCornerShape(12.dp))
+            .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+            .testTag("dashboard-split-drag-preview")) {
+            DocumentTileArtwork(memberId, Modifier.fillMaxSize())
+            Text(memberTitle, color = Color.White, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(0.78f).padding(10.dp))
+            Image(painter = painterResource(documentTileIconResource(context, memberId, memberIcon)),
+                contentDescription = null, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+        }
+    }
     }
     val selectedStack = openedStackId?.let { stacks[it] }.orEmpty()
         .mapNotNull { memberId -> orderedDocuments.firstOrNull { it.first == memberId } }
