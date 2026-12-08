@@ -157,7 +157,7 @@ internal object DownloadedOfficialCatalog {
             val old = snapshot(context)
             if (old?.optString("commit") == revision) {
                 synchronized(this) {
-                    if (startingGeneration == generation) p.edit().putString("status", "Katalog jest aktualny.").putLong("checkedAt", System.currentTimeMillis()).apply()
+                    if (startingGeneration == generation) p.edit().putLong("checkedAt", System.currentTimeMillis()).apply()
                 }
                 return@synchronized true
             }
@@ -193,13 +193,14 @@ internal object DownloadedOfficialCatalog {
                 val hash = hashes.getValue(id)
                 val candidate = when {
                     policy.gitBlobSha(bytes) == hash -> baseline
-                    old?.optJSONObject("blobs")?.optString(id) == hash -> old.getJSONObject("documents").getJSONObject(id)
+                    old?.optJSONObject("blobs")?.optString(id) == hash -> requireNotNull(old).getJSONObject("documents").getJSONObject(id)
                     else -> StrictJsonObjectDecoder.decodeObject(raw(id), policy.MAX_FILE, "dokument JSON")
                 }
                 val checked = runCatching { policy.compatible(candidate, baseline) }.getOrElse {
                     incompatible++; old?.optJSONObject("documents")?.optJSONObject(id) ?: baseline
                 }
                 docs.put(id, checked)
+                require(docs.length() <= 1000)
                 // Do not cache rejected remote hashes as if their bytes were accepted.
                 blobs.put(id, when {
                     checked === baseline -> policy.gitBlobSha(bytes)
@@ -210,9 +211,9 @@ internal object DownloadedOfficialCatalog {
             val next = JSONObject().put("commit", revision).put("documents", docs).put("blobs", blobs)
             val data = next.toString().toByteArray(Charsets.UTF_8)
             require(data.size <= policy.MAX_SNAPSHOT)
-            synchronized(this) {
+            synchronized(this) publish@{
                 // A user reset during download wins, even for an explicit refresh.
-                if (startingGeneration != generation || (!manual && !enabled(context))) return@synchronized
+                if (startingGeneration != generation || (!manual && !enabled(context))) return@publish
                 val target = file(context)
                 val output = target.startWrite()
                 try { output.write(data); target.finishWrite(output) }
