@@ -40,6 +40,8 @@ import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import com.journeyapps.barcodescanner.DefaultDecoderFactory
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -66,6 +68,8 @@ internal fun QrFileTransferScreen() {
     var repeated by remember { mutableIntStateOf(0) }
     var rejected by remember { mutableIntStateOf(0) }
     var index by remember { mutableIntStateOf(0) }
+    var repairSelection by remember { mutableStateOf<List<Int>?>(null) }
+    var requestBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var running by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -75,6 +79,15 @@ internal fun QrFileTransferScreen() {
     var count by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("") }
     val receiver = remember { QrFileProtocol.Receiver() }
+    val repairScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val transmission = frames
+        val raw = result.contents
+        if (transmission != null && raw != null) {
+            runCatching { QrFileProtocol.repairIndices(transmission.meta, raw) }
+                .onSuccess { repairSelection = it; index = 0; status = "Przygotowano tylko brakujące bloki." }
+                .onFailure { status = "Nieprawidłowe żądanie naprawy lub inna sesja." }
+        }
+    }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         receiving = allowed
         if (!allowed) status = "Brak zgody na dostęp do aparatu."
@@ -128,7 +141,7 @@ internal fun QrFileTransferScreen() {
         }
     }
     LaunchedEffect(source, profile) {
-        frames = null; index = 0; running = false
+        frames = null; repairSelection = null; index = 0; running = false
         val file = source
         if (file != null) {
             busy = true
@@ -137,14 +150,17 @@ internal fun QrFileTransferScreen() {
             } finally { busy = false }
         }
     }
-    LaunchedEffect(frames?.meta?.id, running, interval) {
+    LaunchedEffect(frames?.meta?.id, running, interval, repairSelection) {
         val transmission = frames
         if (running && transmission != null) {
             while (true) {
-                bitmap = withContext(Dispatchers.Default) { fileQrBitmap(transmission[index], transmission.meta.profile) }
-                if (transmission.size == 1) break
+                val selection = repairSelection
+                val total = selection?.size ?: transmission.size
+                val frameIndex = selection?.get(index) ?: index
+                bitmap = withContext(Dispatchers.Default) { fileQrBitmap(transmission[frameIndex], transmission.meta.profile) }
+                if (total == 1) break
                 delay(interval.toLong())
-                index = (index + 1) % transmission.size
+                index = (index + 1) % total
             }
         } else bitmap = null
     }
@@ -170,7 +186,14 @@ internal fun QrFileTransferScreen() {
         }
         frames?.let { transmission ->
             Text("${transmission.meta.count} ramek danych, ${transmission.size - transmission.meta.count} naprawczych")
-            Text("Interwał: $interval ms • cykl co najmniej ${transmission.size.toLong() * interval / 1000} s")
+            Text("Interwał: $interval ms • cykl co najmniej ${(repairSelection?.size ?: transmission.size).toLong() * interval / 1000} s")
+            OutlinedButton(enabled = !receiving && !running && !busy, onClick = {
+                repairScanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Zeskanuj żądanie brakujących bloków"))
+            }) { Text("Skanuj żądanie naprawy od odbiorcy") }
+            repairSelection?.let { selection ->
+                Text("Ponawianie: ${selection.size} ramek")
+                TextButton(onClick = { repairSelection = null; index = 0 }, enabled = !running) { Text("Wróć do pełnej sekwencji") }
+            }
             Slider(value = interval.toFloat(), onValueChange = { interval = it.toInt() }, valueRange = 150f..900f, enabled = !running)
             Button(enabled = !receiving && !busy, onClick = { running = true }) { Text("Wyświetl kody QR na pełnym ekranie") }
         }
@@ -190,7 +213,7 @@ internal fun QrFileTransferScreen() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
-                        Text("Ramka ${index + 1} / ${frames?.size ?: 0}")
+                        Text("Ramka ${index + 1} / ${repairSelection?.size ?: frames?.size ?: 0}")
                         bitmap?.let { Image(it.asImageBitmap(), "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f), filterQuality = FilterQuality.None) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Tempo: $interval ms")
@@ -229,14 +252,33 @@ internal fun QrFileTransferScreen() {
         if (count > 0) {
             LinearProgressIndicator(progress = { progress.toFloat() / count }, modifier = Modifier.fillMaxWidth())
             Text("Odebrano $progress / $count ramek danych • odzyskano: $repaired • duplikaty: $repeated • odrzucono: $rejected")
-            if (received == null) Text("Brakujące indeksy: " + receiver.missing().take(20).joinToString(", ") + if (count - progress > 20) "…" else "")
+            if (received == null) {
+                Text("Brakujące indeksy: " + receiver.missing().take(20).joinToString(", ") + if (count - progress > 20) "…" else "")
+                OutlinedButton(enabled = progress < count, onClick = {
+                    receiving = false
+                    val m = receiver.meta
+                    if (m != null) requestBitmap = fileQrBitmap(QrFileProtocol.repairRequest(m, receiver.missing()), QrFileProtocol.Profile.ROBUST)
+                }) { Text("Pokaż żądanie brakujących bloków") }
+            }
+        }
+        requestBitmap?.let { request ->
+            Dialog(onDismissRequest = { requestBitmap = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Nadawca skanuje ten kod, aby ponowić brakujące bloki.")
+                        Image(request.asImageBitmap(), "Żądanie naprawy", Modifier.fillMaxWidth().weight(1f), filterQuality = FilterQuality.None)
+                        Button(onClick = { requestBitmap = null; receiving = true }) { Text("Wznów odbiór") }
+                        TextButton(onClick = { requestBitmap = null }) { Text("Zamknij") }
+                    }
+                }
+            }
         }
         received?.let { file ->
             Text("Plik: ${file.meta.name} • ${file.meta.size} B • ${file.meta.mime}")
             Button(enabled = !busy, onClick = { save.launch(file.meta.name) }) { Text("Zapisz odebrany plik") }
         }
         OutlinedButton(enabled = !busy, onClick = {
-            receiving = false; receiver.reset(); received = null; progress = 0; count = 0; repaired = 0; repeated = 0; rejected = 0; status = "Odbiór wyzerowany."
+            receiving = false; requestBitmap = null; receiver.reset(); received = null; progress = 0; count = 0; repaired = 0; repeated = 0; rejected = 0; status = "Odbiór wyzerowany."
         }) { Text("Wyzeruj odbiór") }
         if (status.isNotBlank()) Text(status)
     }
