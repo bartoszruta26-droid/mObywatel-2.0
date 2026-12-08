@@ -13,7 +13,9 @@ import java.io.ByteArrayInputStream
 
 /** Optical transfer, with two erasure-recovery frames per block. Not encryption/authentication. */
 internal object QrFileProtocol {
-    const val MAX_BYTES = 10 * 1024 * 1024
+    const val MAX_BYTES = 128 * 1024
+    const val MAX_WIRE_BYTES = 64 * 1024
+    const val MAX_SVG_BYTES = 32 * 1024
     const val GROUP = 12
     const val PREFIX = "OWDF2"
     enum class Profile(val chunk: Int, val correction: String) {
@@ -27,18 +29,84 @@ internal object QrFileProtocol {
     fun safeName(name: String): String {
         val leaf = name.substringAfterLast('/').substringAfterLast('\\')
             .filter { !it.isISOControl() && it !in "<>:\"|?*" }.trim()
+        val suffix = leaf.substringAfterLast('.', "").let { if (it.lowercase(java.util.Locale.ROOT) in setOf("txt", "md", "doc", "docx", "csv", "xml", "svg")) ".$it" else "" }
+        val stem = if (suffix.isEmpty()) leaf else leaf.dropLast(suffix.length)
         val out = StringBuilder()
-        var bytes = 0
-        for (c in leaf) {
+        var bytes = suffix.toByteArray(Charsets.UTF_8).size
+        for (c in stem) {
             if (c.isSurrogate()) continue
             val n = c.toString().toByteArray(Charsets.UTF_8).size
             if (bytes + n > 80) break
             out.append(c); bytes += n
         }
-        return out.toString().trim().takeUnless { it.isBlank() || it == "." || it == ".." } ?: "odebrany-plik"
+        return (out.toString().trim().takeUnless { it.isBlank() || it == "." || it == ".." } ?: "odebrany-plik") + suffix
     }
-    fun safeMime(mime: String): String = mime.takeIf { it.length <= 80 && it.matches(Regex("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+")) }
-        ?: "application/octet-stream"
+    private val allowed = mapOf(
+        "txt" to "text/plain", "md" to "text/markdown", "csv" to "text/csv",
+        "xml" to "application/xml", "svg" to "image/svg+xml",
+        "doc" to "application/msword",
+        "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+    val pickerTypes: Array<String> get() = (allowed.values + listOf("text/xml", "text/x-markdown", "application/octet-stream")).distinct().toTypedArray()
+    private fun extension(name: String) = name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
+    fun allowedMime(name: String): String = requireNotNull(allowed[extension(name)]) { "Dozwolone: TXT, MD, DOC, DOCX, CSV, XML, SVG." }
+    fun fileLimit(name: String): Int {
+        allowedMime(name)
+        return if (extension(name) == "svg") MAX_SVG_BYTES else MAX_BYTES
+    }
+    private fun validateMime(name: String, mime: String): String {
+        val expected = allowedMime(name)
+        val actual = mime.substringBefore(';').trim().lowercase(java.util.Locale.ROOT)
+        val aliases = when (extension(name)) {
+            "xml" -> setOf("text/xml", "text/plain")
+            "md" -> setOf("text/x-markdown", "text/plain")
+            "csv" -> setOf("text/plain", "application/csv", "application/vnd.ms-excel")
+            "svg" -> setOf("text/xml", "application/xml", "text/plain")
+            else -> emptySet()
+        }
+        require(actual == expected || actual == "application/octet-stream" || actual in aliases) { "Typ pliku nie odpowiada rozszerzeniu." }
+        return expected
+    }
+    private fun startsWith(bytes: ByteArray, signature: ByteArray) =
+        bytes.size >= signature.size && signature.indices.all { bytes[it] == signature[it] }
+    private fun validateContent(name: String, bytes: ByteArray) {
+        require(bytes.size in 1..fileLimit(name)) { "Plik jest pusty lub przekracza limit rozmiaru." }
+        when (extension(name)) {
+            "doc" -> require(startsWith(bytes, byteArrayOf(0xd0.toByte(), 0xcf.toByte(), 0x11, 0xe0.toByte(), 0xa1.toByte(), 0xb1.toByte(), 0x1a, 0xe1.toByte()))) { "DOC nie ma sygnatury OLE." }
+            "docx" -> {
+                require(startsWith(bytes, byteArrayOf(0x50, 0x4b, 0x03, 0x04))) { "DOCX nie ma sygnatury ZIP." }
+                var count = 0; var total = 0; var types = false; var document = false
+                java.util.zip.ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                    val buffer = ByteArray(4096)
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        require(++count <= 256) { "Za dużo elementów DOCX." }
+                        if (entry.name == "[Content_Types].xml") types = true
+                        if (entry.name == "word/document.xml") document = true
+                        while (true) {
+                            val n = zip.read(buffer)
+                            if (n < 0) break
+                            total += n
+                            require(total <= 8 * 1024 * 1024) { "Za duży rozpakowany DOCX." }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+                require(types && document) { "Brak wymaganych składników DOCX." }
+            }
+            else -> {
+                val charset = when {
+                    startsWith(bytes, byteArrayOf(0xff.toByte(), 0xfe.toByte())) -> Charsets.UTF_16LE
+                    startsWith(bytes, byteArrayOf(0xfe.toByte(), 0xff.toByte())) -> Charsets.UTF_16BE
+                    else -> Charsets.UTF_8
+                }
+                val text = charset.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
+                require(text.isNotBlank() && text.none { it.isISOControl() && it !in "\r\n\t" }) { "Plik nie zawiera dozwolonego tekstu." }
+                if (extension(name) in setOf("xml", "svg"))
+                    require(text.trimStart().startsWith("<")) { "Brak tekstu XML." }
+            }
+        }
+    }
     data class Metadata(val id: String, val name: String, val mime: String, val size: Int, val count: Int, val sha: String, val profile: Profile, val wireSize: Int, val compressed: Boolean) {
         val groups get() = (count + GROUP - 1) / GROUP
         val frameCount get() = count + if (count == 1) 0 else groups * 2
@@ -90,14 +158,17 @@ internal object QrFileProtocol {
     }
     fun encode(name: String, mime: String, bytes: ByteArray, profile: Profile = Profile.BALANCED,
                compress: Boolean = false): Transmission {
-        require(bytes.size in 1..MAX_BYTES) { "Limit: 10 MiB." }
+        val canonicalName = safeName(name)
+        val canonicalMime = validateMime(canonicalName, mime)
+        validateContent(canonicalName, bytes)
         val packed = if (compress) ByteArrayOutputStream().let { out ->
             DeflaterOutputStream(out).use { it.write(bytes) }; out.toByteArray()
         } else null
         val usePacked = packed != null && packed.size + 32 < bytes.size
         val wire = if (usePacked) requireNotNull(packed) else bytes.copyOf()
+        require(wire.size <= MAX_WIRE_BYTES) { "Dane po kompresji przekraczają 64 KiB." }
         val count = (wire.size + profile.chunk - 1) / profile.chunk
-        return Transmission(Metadata(UUID.randomUUID().toString().replace("-", ""), safeName(name), safeMime(mime),
+        return Transmission(Metadata(UUID.randomUUID().toString().replace("-", ""), canonicalName, canonicalMime,
             bytes.size, count, digest(bytes), profile, wire.size, usePacked), wire)
     }
     fun decode(raw: String): Frame {
@@ -108,11 +179,11 @@ internal object QrFileProtocol {
         val wireSize = fields[4].toInt(); require(fields[5] == "N" || fields[5] == "Z")
         val compressed = fields[5] == "Z"; val sha = fields[6]
         require(id.matches(Regex("[a-f0-9]{32}")) && sha.matches(Regex("[a-f0-9]{64}")) && size in 1..MAX_BYTES)
-        require(wireSize in 1..size && (if (compressed) wireSize < size else wireSize == size))
+        require(wireSize in 1..minOf(size, MAX_WIRE_BYTES) && (if (compressed) wireSize < size else wireSize == size))
         val count = (wireSize + profile.chunk - 1) / profile.chunk
         val name = decoder.decode(fields[7]).toString(Charsets.UTF_8)
         val mime = decoder.decode(fields[8]).toString(Charsets.UTF_8)
-        require(name == safeName(name) && mime == safeMime(mime))
+        require(name == safeName(name) && mime == allowedMime(name) && size <= fileLimit(name))
         val meta = Metadata(id, name, mime, size, count, sha, profile, wireSize, compressed)
         val kind = fields[9].toInt(); val index = fields[10].toInt()
         require(kind in 0..2 && if (kind == 0) index in 0 until count else count > 1 && index in 0 until meta.groups)
@@ -121,7 +192,7 @@ internal object QrFileProtocol {
         return Frame(meta, kind, index, data)
     }
     // Reverse QR: bitmap of missing groups, tied to the exact transmission session.
-    // Even the largest supported file needs only about 146 bytes of bitmap.
+    // A compact bitmap of missing groups, bounded by the 64 KiB wire limit.
     fun repairRequest(meta: Metadata, missing: List<Int>): String {
         require(missing.isNotEmpty() && missing.all { it in 0 until meta.count })
         val mask = ByteArray((meta.groups + 7) / 8)
@@ -214,6 +285,7 @@ internal object QrFileProtocol {
                 out
             } else wire
             require(digest(result) == f.meta.sha) { "Błąd SHA-256. Rozpocznij odbiór ponownie." }
+            validateContent(f.meta.name, result)
             return Received(f.meta, result)
         }
     }
