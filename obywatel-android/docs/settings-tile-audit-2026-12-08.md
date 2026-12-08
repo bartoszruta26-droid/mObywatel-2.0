@@ -44,3 +44,18 @@ Przejrzano również kod podpisanych PDF, importowanych plików, projektanta uk�
 Odczyt tabel przez OCS API v2, kolumn przez OCS API v2, wierszy przez API v1 z limit/offset po 50. Źródło kontraktów: nextcloud/tables, appinfo/routes.php i kontrolery ApiTablesController, ApiColumnsController, Api1Controller. Istniejące HTTPS, hasło aplikacyjne, zakaz przekierowań i limit odpowiedzi 2 MiB pozostają w mocy. Brak zapisu na serwerze i synchronizacji offline. Dane tabel pozostają w pamięci widoku, bez przekazywania do AI. Testy parsera dodane; wymagany odbiór na faktycznej instancji Tables.
 
 Status: zmiany oczekują na kompilację i weryfikację CI; bez deklaracji kompletnego odbioru wizualnego.
+
+
+## Kontynuacja audytu — drugi przebieg
+
+- Biblioteka podpisów: osobne sekcje importu, rysowania i zapisanych podpisów; stan roboczy utrzymany w nadrzędnym komponencie.
+- Projektant dokumentów: sekcje danych podmiotu i dokumentu, grafiki, projektowania układu, szablonów i eksportu. W projektancie rozdzielono dekoracje, właściwości elementu i zarządzanie stronami.
+- Archiwum materiałów: rozdzielono diagnostykę Tor, konto, trasę oraz zakres i katalog pobierania. Postęp i przyciski zatrzymania nie są ukrywane w sekcjach.
+- Rachunki: oddzielne dane rachunku, pozycje (każda osobno), osoba wystawiająca oraz zapisane PDF. Suma i akcja zapisu pozostają dostępne.
+- PDF i podpisy: zwijana sekcja objaśnienia walidacji; nie zmieniono mechanizmów walidacji ani statusu podpisów.
+- Załączniki oryginalne: zwijana sekcja.
+- Formularze ewidencyjne: zwijane dane w trybie edycji; zwykły odczyt zachowany.
+- Wspólny komponent: minimalny obszar dotyku 48 dp, semantyka przycisku i opis stanu dla technologii asystujących.
+- Testy: dodano przypadek wielopoziomowego zwijania, ponownego otwarcia i zachowania danych roboczych przechowywanych ponad sekcjami; dostosowano testy nawigacji do aktualnej hierarchii i przycisku logowania.
+
+Ograniczenia: audyt dotyczy kodu. Nie jest potwierdzeniem działania każdego formularza, zachowania każdego lokalnego stanu po zwinięciu ani poprawnego renderowania na urządzeniu. Wymagane są zakończone CI, testy emulatora i sprawdzenie fizyczne. Poprzednie przebiegi CI były anulowane przy kolejnych zmianach. Nie scalać na podstawie wyników starszego SHA.
