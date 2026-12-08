@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
@@ -68,22 +69,36 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         }
     }
 
-    suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false, older: Boolean = false) {
+    var historyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var historyMenu by remember { mutableStateOf(false) }
+
+    suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false, older: Boolean = false, fullHistory: Boolean = false) {
         busy = true
-        status = if (everyFolder) "Synchronizacja wszystkich folderów…" else "Synchronizacja nagłówków…"
+        status = if (fullHistory) "Pobieranie pełnej historii nagłówków — zapis po każdej partii…" else if (everyFolder) "Synchronizacja wszystkich folderów…" else "Synchronizacja nagłówków…"
         try {
             val result = withContext(Dispatchers.IO) {
+                val syncContext = kotlinx.coroutines.currentCoroutineContext()
                 val password = MailAccountStore.password(context, config).orEmpty()
-                MailImapRepository.sync(context, config, password, target, everyFolder, older)
+                MailImapRepository.sync(context, config, password, target, everyFolder, older, fullHistory) {
+                    syncContext.ensureActive()
+                }
             }
             snapshot = result
             folder = target?.takeIf { id -> result.folders.any { it.path == id } }
                 ?: result.folders.firstOrNull { it.role == "inbox" }?.path ?: result.folders.firstOrNull()?.path
             status = "Zsynchronizowano: " + DateFormat.getDateTimeInstance().format(Date(result.updated))
-        } catch (cancelled: CancellationException) { throw cancelled }
+        } catch (cancelled: CancellationException) {
+            if (fullHistory) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                    runCatching { MailImapRepository.load(context, config) }.getOrNull()
+                }?.let { snapshot = it }
+                status = "Przerwano pobieranie. Zapisane partie pozostają w archiwum."
+            }
+            throw cancelled
+        }
         catch (_: Exception) {
             withContext(Dispatchers.IO) { runCatching { MailImapRepository.load(context, config) }.getOrNull() }?.let { snapshot = it }
-            status = if (older && snapshot.headers.size >= 4000) "Osiągnięto limit 4000 nagłówków. Pełne archiwum wymaga większego magazynu." else "Synchronizacja niepełna. Sprawdź serwer, TLS i hasło aplikacji. Zachowano zapisaną listę."
+            status = "Synchronizacja niepełna. Sprawdź serwer, TLS, hasło i wolne miejsce. Zachowano zapisaną listę."
         }
         finally { busy = false }
     }
@@ -184,6 +199,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (historyJob?.isActive == true) OutlinedButton(onClick = { historyJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Przerwij pobieranie historii") }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,6 +311,21 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             Icon(Icons.Default.Sync, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Synchronizuj wszystkie foldery")
+        }
+        Box {
+            OutlinedButton(onClick = { historyMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Pobierz pełną historię nagłówków")
+            }
+            DropdownMenu(expanded = historyMenu, onDismissRequest = { historyMenu = false }) {
+                listOf(false to "Bieżący folder", true to "Wszystkie foldery").forEach { (every, label) ->
+                    DropdownMenuItem(text = { Text(label) }, onClick = {
+                        historyMenu = false
+                        account?.let { config ->
+                            historyJob = scope.launch { synchronize(config, folder, everyFolder = every, fullHistory = true) }
+                        }
+                    })
+                }
+            }
         }
         OutlinedTextField(query, { query = it.take(256) }, singleLine = true,
             label = { Text("Szukaj wiadomości") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
