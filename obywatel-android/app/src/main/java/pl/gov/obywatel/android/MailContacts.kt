@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+import ezvcard.Ezvcard
+import ezvcard.VCard
+import ezvcard.VCardVersion
+import jakarta.mail.internet.InternetAddress
+import java.util.Locale
+import java.util.UUID
+
+internal data class MailContact(val id: String, val vcard: String, val source: String = "local") {
+    private val card by lazy { requireNotNull(Ezvcard.parse(vcard).first()) }
+    val name: String get() = card.formattedName?.value.orEmpty().ifBlank { emails.firstOrNull().orEmpty() }
+    val emails: List<String> get() = card.emails.mapNotNull { validContactEmail(it.value) }.distinctBy { it.lowercase(Locale.ROOT) }
+    val groups: List<String> get() = card.categoriesList.flatMap { it.values }.distinct()
+    fun matches(query: String): Boolean =
+        (listOf(name) + emails + groups).joinToString(" ").contains(query.trim(), ignoreCase = true)
+}
+
+internal fun validContactEmail(raw: String): String? = runCatching {
+    val parsed = InternetAddress(raw.trim(), true)
+    parsed.validate()
+    require(!parsed.isGroup && parsed.address.contains('@') && parsed.address.none { it.isISOControl() })
+    parsed.address
+}.getOrNull()
+
+internal object MailContactCodec {
+    const val MAX_IMPORT_BYTES = 8 * 1024 * 1024
+    fun parse(raw: String, source: String = "local"): List<MailContact> {
+        require(raw.toByteArray(Charsets.UTF_8).size <= MAX_IMPORT_BYTES)
+        val cards = Ezvcard.parse(raw).all()
+        require(cards.isNotEmpty() && cards.size <= 10000) { "Brak wizytówek lub przekroczono limit importu." }
+        return cards.map { card ->
+            // The address book never imports OWD archive or identity-record extensions.
+            require(card.extendedProperties.none { it.propertyName.startsWith("X-OWD-", true) }) { "To nie jest zwykła wizytówka kontaktowa." }
+            if (card.formattedName?.value.isNullOrBlank()) {
+                card.setFormattedName(card.emails.firstOrNull()?.value ?: "Kontakt")
+            }
+            MailContact(UUID.randomUUID().toString(), Ezvcard.write(card).version(VCardVersion.V4_0).go(), source)
+        }
+    }
+
+    fun export(contacts: List<MailContact>, version: VCardVersion): String =
+        Ezvcard.write(contacts.map { requireNotNull(Ezvcard.parse(it.vcard).first()) }).version(version).go()
+
+    fun fromSender(raw: String): MailContact {
+        val sender = InternetAddress.parse(raw, true).single()
+        val email = requireNotNull(validContactEmail(sender.address))
+        val card = VCard()
+        card.setFormattedName(sender.personal?.takeIf { it.isNotBlank() } ?: email)
+        card.addEmail(email)
+        return MailContact(UUID.randomUUID().toString(), Ezvcard.write(card).version(VCardVersion.V4_0).go())
+    }
+
+    fun duplicatePairs(contacts: List<MailContact>): List<Pair<MailContact, MailContact>> {
+        val seen = mutableMapOf<String, MailContact>()
+        return buildList {
+            contacts.forEach { contact ->
+                contact.emails.forEach { email ->
+                    val old = seen.putIfAbsent(email.lowercase(Locale.ROOT), contact)
+                    if (old != null && old.id != contact.id) add(old to contact)
+                }
+            }
+        }.distinctBy { it.first.id to it.second.id }
+    }
+}
+
+internal object MailContactStore {
+    private fun namespace(account: MailAccountConfig) = "contacts:" + account.cacheIdentity()
+
+    @Synchronized
+    fun load(context: Context, account: MailAccountConfig): List<MailContact> =
+        MailIndexStore.load(context, namespace(account)).values.filter { it["type"] == "contact" }.map {
+            MailContact(it.getValue("id"), it.getValue("vcard"), it.getValue("source"))
+        }.sortedBy { it.name.lowercase(Locale.ROOT) }
+
+    @Synchronized
+    fun add(context: Context, account: MailAccountConfig, contacts: List<MailContact>) {
+        val namespace = namespace(account)
+        val all = (load(context, account) + contacts).distinctBy { it.id }
+        save(context, namespace, all)
+    }
+
+    @Synchronized
+    fun replaceSource(context: Context, account: MailAccountConfig, source: String, contacts: List<MailContact>) {
+        require(source != "local" && contacts.all { it.source == source })
+        save(context, namespace(account), load(context, account).filterNot { it.source == source } + contacts)
+    }
+
+    private fun save(context: Context, namespace: String, contacts: List<MailContact>) {
+        MailIndexStore.save(context, namespace, buildMap {
+            put("meta", mapOf("account" to namespace))
+            contacts.forEach { contact ->
+                put(contact.id, mapOf("type" to "contact", "id" to contact.id, "vcard" to contact.vcard, "source" to contact.source))
+            }
+        })
+    }
+}
