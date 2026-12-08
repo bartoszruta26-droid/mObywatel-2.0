@@ -70,7 +70,59 @@ internal data class NextcloudItem(val label: String, val detail: String)
 internal data class NextcloudUser(val uid: String)
 internal data class NextcloudTable(val id: Long, val title: String, val rowsCount: Int)
 internal data class NextcloudTableColumn(val id: Long, val title: String, val type: String, val subtype: String = "") {
-    val supportsNativeEdit: Boolean get() = type == "text" && subtype == "line"
+    val supportsNativeEdit: Boolean get() = when (type) {
+        "text" -> subtype == "line"
+        "number" -> subtype.isEmpty()
+        "datetime" -> subtype in setOf("", "date", "time")
+        "selection" -> subtype == "check"
+        else -> false
+    }
+    val inputHint: String get() = when (type) {
+        "number" -> "Liczba (kropka lub przecinek dziesiętny)"
+        "datetime" -> when (subtype) {
+            "date" -> "RRRR-MM-DD"
+            "time" -> "GG:MM"
+            else -> "RRRR-MM-DD GG:MM"
+        }
+        "selection" -> "true / false"
+        else -> "Tekst"
+    }
+    fun encodeInput(value: String): Any {
+        require(supportsNativeEdit && value.length <= 4000)
+        if (type == "text") return value
+        val input = value.trim()
+        if (input.isEmpty()) {
+            require(type == "number" || (type == "datetime" && subtype.isEmpty())) { "To pole wymaga wartości." }
+            return ""
+        }
+        return when (type) {
+            "number" -> {
+                require(input.matches(Regex("[+-]?[0-9]+([.,][0-9]+)?"))) { "Nieprawidłowa liczba." }
+                val decimal = input.replace(',', '.').toBigDecimal()
+                require(decimal.precision() <= 15 && decimal.scale() <= 12) { "Przekroczono bezpieczną precyzję liczby." }
+                decimal
+            }
+            "datetime" -> {
+                when (subtype) {
+                    "date" -> java.time.LocalDate.parse(input, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                    "time" -> java.time.LocalTime.parse(input, java.time.format.DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT))
+                    else -> java.time.LocalDateTime.parse(input, java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT))
+                }
+                require(input.matches(when (subtype) {
+                    "date" -> Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+                    "time" -> Regex("[0-9]{2}:[0-9]{2}")
+                    else -> Regex("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")
+                })) { "Nieprawidłowy format daty lub godziny." }
+                input
+            }
+            "selection" -> when (input.lowercase(java.util.Locale.ROOT)) {
+                "true" -> true
+                "false" -> false
+                else -> error("Wybierz prawda albo fałsz.")
+            }
+            else -> error("Nieobsługiwany typ kolumny.")
+        }
+    }
 }
 internal data class NextcloudTableRow(val id: Long, val cells: Map<Long, String>)
 internal const val NEXTCLOUD_TABLE_PAGE_SIZE = 50
@@ -111,11 +163,11 @@ internal object NextcloudTablesCodec {
     }
     fun textChanges(columns: List<NextcloudTableColumn>, changes: Map<Long, String>): String {
         require(changes.isNotEmpty() && changes.size <= 200)
-        val allowed = columns.filter { it.supportsNativeEdit }.map { it.id }.toSet()
+        val allowed = columns.filter { it.supportsNativeEdit }.associateBy { it.id }
         val data = JSONObject()
         changes.forEach { (id, value) ->
             require(id > 0 && id in allowed && value.length <= 4000)
-            data.put(id.toString(), value)
+            data.put(id.toString(), allowed.getValue(id).encodeInput(value))
         }
         // API v1 accepts a column-ID keyed map in the data parameter.
         return JSONObject().put("data", data).toString()
