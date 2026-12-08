@@ -271,7 +271,7 @@ internal object MailImapRepository {
                     if (uid !in known) known[uid] = MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
                         msg.from.orEmpty().joinToString(", ").take(1500),
                         msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
-                        (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, true, uid,
+                        (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, false, uid,
                         msg.getHeader("Message-ID")?.firstOrNull().orEmpty().take(998),
                         msg.replyTo.orEmpty().joinToString(", ").take(1500),
                         msg.getRecipients(Message.RecipientType.CC).orEmpty().joinToString(", ").take(1500))
