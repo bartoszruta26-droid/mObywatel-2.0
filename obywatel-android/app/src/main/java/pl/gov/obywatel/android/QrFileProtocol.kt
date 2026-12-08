@@ -107,6 +107,32 @@ internal object QrFileProtocol {
         require(data.size == if (kind == 0) meta.length(index) else profile.chunk)
         return Frame(meta, kind, index, data)
     }
+    // Reverse QR: bitmap of missing groups, tied to the exact transmission session.
+    // Even the largest supported file needs only about 146 bytes of bitmap.
+    fun repairRequest(meta: Metadata, missing: List<Int>): String {
+        require(missing.isNotEmpty() && missing.all { it in 0 until meta.count })
+        val mask = ByteArray((meta.groups + 7) / 8)
+        missing.forEach { index ->
+            val g = index / GROUP
+            mask[g / 8] = (mask[g / 8].toInt() or (1 shl (g % 8))).toByte()
+        }
+        val raw = "OWDR2.${meta.id}.${b64(mask)}"
+        return "$raw.${crc(raw)}"
+    }
+    fun repairIndices(meta: Metadata, raw: String): List<Int> {
+        require(raw.length <= 512)
+        val fields = raw.split('.')
+        require(fields.size == 4 && fields[0] == "OWDR2" && fields[1] == meta.id &&
+            crc(raw.substringBeforeLast('.')) == fields[3])
+        val mask = decoder.decode(fields[2])
+        require(mask.size == (meta.groups + 7) / 8)
+        require((meta.groups until mask.size * 8).none { g -> (mask[g / 8].toInt() and (1 shl (g % 8))) != 0 })
+        return (0 until meta.groups).filter { g -> (mask[g / 8].toInt() and (1 shl (g % 8))) != 0 }
+            .flatMap { g ->
+                val from = g * (GROUP + 2)
+                (from until minOf(from + GROUP + 2, meta.frameCount)).toList()
+            }.also { require(it.isNotEmpty()) }
+    }
     class Receiver {
         var meta: Metadata? = null
             private set
