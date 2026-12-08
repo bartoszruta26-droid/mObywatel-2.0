@@ -157,7 +157,7 @@ internal object MailImapRepository {
                 extractBody(msg, 0) ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
             } finally { if (folder.isOpen) folder.close(false) }
         }
-        val retained = if (same) existing.filterKeys { it != "meta" && it != header.key }.entries.takeLast(19) else emptyList()
+        val retained = if (same) existing.filterKeys { it != "meta" && it != header.key }.entries.toList().takeLast(19) else emptyList()
         bodies.save(context, buildMap {
             put("meta", mapOf("account" to account.cacheIdentity()))
             retained.forEach { put(it.key, it.value) }
