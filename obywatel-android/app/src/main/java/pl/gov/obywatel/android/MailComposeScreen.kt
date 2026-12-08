@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+internal data class MailDraft(val to: String = "", val subject: String = "", val text: String = "",
+    val replyToMessageId: String? = null, val attachments: List<OutgoingMailAttachment> = emptyList(), val receipts: MailReceiptOptions = MailReceiptOptions(),
+    val cc: String = "", val bcc: String = "", val id: String = java.util.UUID.randomUUID().toString())
+
+@Composable
+internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String,
+    onBack: () -> Unit, onSend: (MailDraft) -> Unit, account: MailAccountConfig? = null,
+    onSaveDraft: ((MailDraft) -> Unit)? = null) {
+    var draft by remember(initial) { mutableStateOf(initial) }
+    var confirm by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(false) }
+    var attachmentStatus by remember { mutableStateOf("") }
+    var contacts by remember { mutableStateOf<List<MailContact>>(emptyList()) }
+    LaunchedEffect(account) {
+        if (account != null) contacts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { MailContactStore.load(context, account) }.getOrDefault(emptyList())
+        }
+    }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && !loading && draft.attachments.size < 5) {
+            loading = true
+            val remaining = MAX_ATTACHMENT_BYTES - draft.attachments.sumOf { it.bytes.size }
+            scope.launch {
+                try {
+                    val selected = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                            if (it.moveToFirst()) it.getString(0) else null
+                        } ?: "zalacznik"
+                        val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { readMailBytes(it, remaining) }
+                        OutgoingMailAttachment(safeMailFileName(name), bytes, safeMailMimeType(context.contentResolver.getType(uri)))
+                    }
+                    draft = draft.copy(attachments = draft.attachments + selected)
+                    attachmentStatus = ""
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { attachmentStatus = "Nie można dołączyć pliku lub przekroczono limit." }
+                finally { loading = false }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
+        Text("Nowa wiadomość", style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(draft.to, { draft = draft.copy(to = it.take(4096)) }, label = { Text("Do") },
+            modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+        mailRecipientSuggestions(contacts, draft.to).forEach { suggestion ->
+            TextButton(onClick = { draft = draft.copy(to = mailApplySuggestion(draft.to, suggestion)) }, enabled = !busy) { Text(suggestion) }
+        }
+        CollapsibleGraphicSettingsSection("DW i UDW") {
+            OutlinedTextField(draft.cc, { draft = draft.copy(cc = it.take(4096)) }, label = { Text("DW — do wiadomości") },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+            mailRecipientSuggestions(contacts, draft.cc).forEach { suggestion ->
+                TextButton(onClick = { draft = draft.copy(cc = mailApplySuggestion(draft.cc, suggestion)) }, enabled = !busy) { Text(suggestion) }
+            }
+            OutlinedTextField(draft.bcc, { draft = draft.copy(bcc = it.take(4096)) }, label = { Text("UDW — ukryta kopia") },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+            mailRecipientSuggestions(contacts, draft.bcc).forEach { suggestion ->
+                TextButton(onClick = { draft = draft.copy(bcc = mailApplySuggestion(draft.bcc, suggestion)) }, enabled = !busy) { Text(suggestion) }
+            }
+        }
+        OutlinedTextField(draft.subject, { draft = draft.copy(subject = it.take(1000)) }, label = { Text("Temat") },
+            modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+        OutlinedTextField(draft.text, { draft = draft.copy(text = it.take(128 * 1024)) }, label = { Text("Treść") },
+            modifier = Modifier.fillMaxWidth(), minLines = 6, enabled = !busy)
+        draft.attachments.forEachIndexed { index, attachment ->
+            Row(Modifier.fillMaxWidth()) {
+                Text(attachment.name, modifier = Modifier.weight(1f))
+                TextButton(onClick = { draft = draft.copy(attachments = draft.attachments.filterIndexed { i, _ -> i != index }) }, enabled = !busy && !loading) { Text("Usuń") }
+            }
+        }
+        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && !loading && draft.attachments.size < 5) { Text("Dodaj załącznik") }
+        CollapsibleGraphicSettingsSection("Potwierdzenia wiadomości") {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = draft.receipts.delivery, onCheckedChange = {
+                    draft = draft.copy(receipts = draft.receipts.copy(delivery = it))
+                }, enabled = !busy)
+                Column(Modifier.weight(1f)) {
+                    Text("Automatyczne potwierdzenie dostarczenia")
+                    Text("Raport DSN od serwera pocztowego, jeśli jest obsługiwany.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = draft.receipts.read, onCheckedChange = {
+                    draft = draft.copy(receipts = draft.receipts.copy(read = it))
+                }, enabled = !busy)
+                Column(Modifier.weight(1f)) {
+                    Text("Ręczne potwierdzenie odczytania")
+                    Text("Prośba MDN do odbiorcy. Może odmówić lub nie otrzymać pytania.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
+        if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+        if (onSaveDraft != null) OutlinedButton(onClick = { onSaveDraft(draft) }, enabled = !busy && !loading,
+            modifier = Modifier.fillMaxWidth()) { Text("Zapisz szkic lokalnie") }
+        Button(onClick = { confirm = true }, enabled = !busy && !loading && listOf(draft.to, draft.cc, draft.bcc).any { it.isNotBlank() },
+            modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("Potwierdź wysłanie") }, text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Odbiorca: " + draft.to)
+            if (draft.cc.isNotBlank()) Text("DW: " + draft.cc)
+            if (draft.bcc.isNotBlank()) Text("UDW: " + draft.bcc)
+            if (draft.receipts.delivery) Text("Żądanie raportu dostarczenia (DSN)")
+            if (draft.receipts.read) Text("Prośba o potwierdzenie odczytania (MDN)")
+        } },
+        confirmButton = { TextButton(onClick = { confirm = false; onSend(draft) }) { Text("Wyślij wiadomość") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Anuluj") } })
+}

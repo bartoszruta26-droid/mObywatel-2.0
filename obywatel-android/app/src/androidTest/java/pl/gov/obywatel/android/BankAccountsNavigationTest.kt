@@ -56,7 +56,7 @@ class BankAccountsNavigationTest {
         }
         composeRule.onNodeWithText("Ustawienia").performScrollToWithClock().performClick()
         advanceAfterInteraction(1_000)
-        waitForText("Narzędzia i dokumenty")
+        waitForText("Narzędzia")
     }
 
     private fun openSettingsGroup(title: String) {
@@ -150,7 +150,7 @@ class BankAccountsNavigationTest {
     fun documentWalletOpensBankAccountsInReadOnlyMode() {
         // Włącz widoczność rachunków przez rzeczywisty ekran ustawień.
         openSettingsMenu()
-        openSettingsGroup("Wygląd i organizacja dokumentów")
+        openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba finansowa")
@@ -195,9 +195,25 @@ class BankAccountsNavigationTest {
     }
 
     @Test
+    fun settingsExposeRequestedFunctionalGroups() {
+        openSettingsMenu()
+        composeRule.onNodeWithTag("settings-edit-all-documents").assertDoesNotExist()
+        openSettingsGroup("Komunikacja i integracje")
+        composeRule.onNodeWithText("Klienci sieci Tor").performScrollToWithClock().assertIsDisplayed()
+        openSettingsGroup("Komunikacja i integracje")
+        openSettingsGroup("Wygląd aplikacji")
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithText("Rachunki", substring = false).performScrollToWithClock().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-edit-all-documents").assertDoesNotExist()
+        openSettingsGroup("Wygląd aplikacji")
+        openSettingsGroup("Narzędzia")
+        composeRule.onNodeWithTag("settings-edit-all-documents").performScrollToWithClock().assertIsDisplayed()
+    }
+
+    @Test
     fun settingsOpenDedicatedBankAccountEditorFromDocumentCatalog() {
         openSettingsMenu()
-        openSettingsGroup("Edycja danych i rachunków")
+        openSettingsGroup("Narzędzia")
         composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba finansowa")
@@ -215,7 +231,7 @@ class BankAccountsNavigationTest {
     @Test
     fun androidBackReturnsFromApplicationAppearanceToSettingsMenu() {
         openSettingsMenu()
-        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
+        openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Ustawienia aplikacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         composeRule.onNodeWithText("Motyw i kolory").assertIsDisplayed()
@@ -223,7 +239,7 @@ class BankAccountsNavigationTest {
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         advanceAfterInteraction()
 
-        openSettingsGroup("Wygląd i organizacja dokumentów")
+        openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Wspólny wygląd legitymacji")
             .performScrollToWithClock()
             .assertIsDisplayed()
@@ -232,7 +248,7 @@ class BankAccountsNavigationTest {
     @Test
     fun documentIconsCanBeSelectedGloballyAndPerDocument() {
         openSettingsMenu()
-        openSettingsGroup("Wygląd i organizacja dokumentów")
+        openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
@@ -277,7 +293,7 @@ class BankAccountsNavigationTest {
     @Test
     fun dashboardShowsDocumentsMarkedAsVisibleInBothPlacements() {
         openSettingsMenu()
-        openSettingsGroup("Wygląd i organizacja dokumentów")
+        openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
@@ -298,9 +314,44 @@ class BankAccountsNavigationTest {
     }
 
     @Test
+    fun identityTileIsInsideSelectedDocumentSectionAndCanBeHidden() {
+        openSettingsMenu()
+        openSettingsGroup("Wygląd aplikacji")
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        expandVisibilityGroup("Służba osobista")
+        composeRule.onNodeWithTag("document-placement-identity-other").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithContentDescription("Dokumenty").performClick()
+        waitForTag("dashboard-other-documents-heading")
+        composeRule.onNodeWithTag("dashboard-other-documents-heading").assertExists()
+        val cards = composeRule.onAllNodesWithTag("identity-dashboard-card-large").fetchSemanticsNodes() +
+            composeRule.onAllNodesWithTag("identity-dashboard-card-small").fetchSemanticsNodes() +
+            composeRule.onAllNodesWithTag("identity-dashboard-card-list").fetchSemanticsNodes()
+        org.junit.Assert.assertEquals(1, cards.size)
+        val heading = composeRule.onNodeWithTag("dashboard-other-documents-heading").fetchSemanticsNode()
+        org.junit.Assert.assertTrue(cards.single().positionInRoot.y >= heading.positionInRoot.y)
+        composeRule.onNodeWithText("Więcej").performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithText("Ustawienia").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        openSettingsGroup("Wygląd aplikacji")
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        expandVisibilityGroup("Służba osobista")
+        composeRule.onNodeWithTag("document-placement-identity-hidden").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithContentDescription("Dokumenty").performClick()
+        advanceAfterInteraction()
+        listOf("large", "small", "list").forEach { style ->
+            composeRule.onNodeWithTag("identity-dashboard-card-$style").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun applicationTileSizeSettingAlsoResizesIdentityDashboardCard() {
         openSettingsMenu()
-        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
+        openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Ustawienia aplikacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Rozmiar kafelków dokumentów i usług")
@@ -319,7 +370,7 @@ class BankAccountsNavigationTest {
     @Test
     fun sharedCredentialAppearanceExposesIndependentlyEditableGraphicElements() {
         openSettingsMenu()
-        openSettingsGroup("Wygląd i organizacja dokumentów")
+        openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Wspólny wygląd legitymacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Warstwy i rozmieszczenie grafik")
@@ -338,7 +389,7 @@ class BankAccountsNavigationTest {
         }
         // Elementy są domyślnie zwinięte; rozwiń pierwszy, aby sprawdzić
         // rzeczywiste kontrolki geometrii zamiast oczekiwać ich poza edytorem.
-        composeRule.onAllNodesWithText("Edytuj", substring = false).get(0)
+        composeRule.onAllNodesWithText("Rozwiń", substring = false).get(0)
             .performScrollToWithClock().performClick()
         advanceAfterInteraction()
         listOf("Rozmiar grafiki:", "Przesunięcie poziome:", "Obrót:").forEach { label ->
@@ -350,7 +401,7 @@ class BankAccountsNavigationTest {
     @Test
     fun individualCredentialEditorExposesBackgroundSelectors() {
         openSettingsMenu()
-        openSettingsGroup("Edycja danych i rachunków")
+        openSettingsGroup("Narzędzia")
         composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba zawodowa")

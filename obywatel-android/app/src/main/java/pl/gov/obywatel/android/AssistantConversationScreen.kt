@@ -30,7 +30,7 @@ internal fun localAssistantHelp(input: String): String {
         "autopilot" in question || "chatgpt" in question ->
             "Otwórz ChatGPT i wybierz wtyczkę AutoPilot. Bezpośredni kanał komunikacji nie jest jeszcze dostępny; nie wysłano żadnych danych."
         "pin" in question || "logow" in question || "hasło" in question ->
-            "Otwórz Więcej → Ustawienia → Bezpieczeństwo i wygląd aplikacji → Ustawienia aplikacji → Hasło i PIN aplikacji. Ustaw 1–8 cyfr lub pozostaw puste pola, aby korzystać bez PIN-u. Zmiana aktywnej blokady wymaga dotychczasowego sekretu."
+            "Otwórz Więcej → Ustawienia → Bezpieczeństwo. Ustaw 1–8 cyfr lub pozostaw puste pola, aby korzystać bez PIN-u. Zmiana aktywnej blokady wymaga dotychczasowego sekretu."
         "qr" in question || "vcard" in question ->
             "W zakładce QR możesz przygotować wizytówkę kontaktową lub kod strony internetowej oraz ofertę sesji OWD. Oferta OWD nie zawiera danych osobowych."
         "dokument" in question || "kafel" in question ->

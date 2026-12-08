@@ -22,9 +22,9 @@ class CollapsibleGraphicSettingsSectionTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test fun sectionHeadersHaveDistinctTopicIconsAndDescriptions() {
-        val titles = listOf("Komunikacja i integracje", "Bezpieczeństwo i wygląd aplikacji",
-            "Wygląd i organizacja dokumentów", "Narzędzia i dokumenty",
-            "Kopie zapasowe i przenoszenie danych", "Edycja danych i rachunków")
+        val titles = listOf("Komunikacja i integracje", "Bezpieczeństwo",
+            "Wygląd aplikacji", "Narzędzia",
+            "Kopie zapasowe i przenoszenie danych", "Finanse")
         val presentations = titles.map(::settingsSectionPresentation)
         org.junit.Assert.assertEquals(titles.size, presentations.map { it.first }.distinct().size)
         org.junit.Assert.assertTrue(presentations.all { it.second.isNotBlank() })

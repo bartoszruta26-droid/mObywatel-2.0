@@ -29,7 +29,11 @@ private fun palette(primary: Color, primaryContainer: Color, secondary: Color): 
         primary = primary, onPrimary = Color.White,
         primaryContainer = primaryContainer, onPrimaryContainer = Color(0xFF172B3D),
         secondary = secondary, onSecondary = Color.White,
-        background = Color(0xFFF5F6F8), onBackground = Color(0xFF172B3D),
+        secondaryContainer = primaryContainer, onSecondaryContainer = secondary,
+        tertiary = secondary, onTertiary = Color.White,
+        tertiaryContainer = primaryContainer, onTertiaryContainer = secondary,
+        surfaceTint = primary,
+        background = androidx.compose.ui.graphics.lerp(Color(0xFFF5F6F8), primaryContainer, 0.30f), onBackground = Color(0xFF172B3D),
         surface = Color.White, onSurface = Color(0xFF172B3D),
         surfaceVariant = primaryContainer, onSurfaceVariant = Color(0xFF526273),
         outline = Color(0xFFD8DEE6)
@@ -46,21 +50,23 @@ private fun darkPalette(
     onPrimaryContainer = Color(0xFFE8EEF5),
     secondary = secondary,
     onSecondary = Color(0xFF15202B),
-    background = Color(0xFF101418),
+    secondaryContainer = primaryContainer, onSecondaryContainer = Color(0xFFE8EEF5),
+    tertiary = secondary, onTertiary = Color(0xFF15202B),
+    tertiaryContainer = primaryContainer, onTertiaryContainer = Color(0xFFE8EEF5),
+    surfaceTint = primary,
+    background = androidx.compose.ui.graphics.lerp(Color(0xFF101418), primaryContainer, 0.15f),
     onBackground = Color(0xFFE7EDF3),
     surface = Color(0xFF171D23),
     onSurface = Color(0xFFE7EDF3),
-    surfaceVariant = Color(0xFF28323C),
+    surfaceVariant = primaryContainer,
     onSurfaceVariant = Color(0xFFBEC8D2),
     outline = Color(0xFF56616D),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005)
 )
 
-@Composable
-fun ObywatelTheme(themeMode: String = "system", content: @Composable () -> Unit) {
-    val systemDark = isSystemInDarkTheme()
-    val colors = when (themeMode) {
+internal fun obywatelColorScheme(themeMode: String, systemDark: Boolean): androidx.compose.material3.ColorScheme =
+    when (themeMode) {
         "dark" -> DarkColors
         "light" -> LightColors
         "blue" -> if (systemDark) darkPalette(Color(0xFF8AB4E8), Color(0xFF183D5D), Color(0xFFB7CCE3))
@@ -75,5 +81,8 @@ fun ObywatelTheme(themeMode: String = "system", content: @Composable () -> Unit)
             else palette(Color(0xFF46515C), Color(0xFFE5E9ED), Color(0xFF303943))
         else -> if (systemDark) DarkColors else LightColors
     }
-    MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography, content = content)
+@Composable
+fun ObywatelTheme(themeMode: String = "system", content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = obywatelColorScheme(themeMode, isSystemInDarkTheme()),
+        typography = MaterialTheme.typography, content = content)
 }

@@ -1164,12 +1164,13 @@ internal fun settingsSectionPresentation(title: String): Pair<Int, String> = whe
     "Wyszukiwanie modeli" -> R.drawable.lib_ic_search to "Modele według możliwości urządzenia"
     "Modele Qwen • GGUF" -> R.drawable.lib_ic_database to "Warianty lokalnych modeli językowych"
     "Komunikacja i integracje" -> R.drawable.lib_ic_cloud to "Asystent, poczta, serwery i języki"
-    "Bezpieczeństwo i wygląd aplikacji" -> R.drawable.lib_ic_shield to "Motyw, dostęp i preferencje aplikacji"
-    "Wygląd i organizacja dokumentów" -> R.drawable.lib_ic_wallet to "Widoczność, układ i zasoby"
-    "Narzędzia i dokumenty" -> R.drawable.lib_ic_folder to "Pliki, katalog i narzędzia"
+    "Bezpieczeństwo" -> R.drawable.lib_ic_shield to "Hasło i PIN aplikacji"
+    "Wygląd aplikacji" -> R.drawable.lib_ic_image to "Motywy, widoczność, układ i wzory"
+    "Narzędzia" -> R.drawable.lib_ic_folder to "Edycja danych, pliki i katalog dokumentów"
     "Kopie zapasowe i przenoszenie danych" -> R.drawable.lib_ic_sync to "Odzyskiwanie, import i eksport"
-    "Edycja danych i rachunków" -> R.drawable.lib_ic_edit to "Formularze i ewidencje"
+    "Finanse" -> R.drawable.lib_ic_wallet to "Rachunki płatnicze i ewidencje"
     "Wygląd kafelków w oknie Dokumenty" -> R.drawable.lib_ic_image to "Rozmiar i układ kafelków"
+    "Odczyt dokumentu przez OCR" -> R.drawable.lib_ic_camera to "Zdjęcia, PDF, rozpoznany tekst i propozycje pól"
     "Źródło dokumentu" -> R.drawable.lib_ic_upload to "Pochodzenie i załączniki"
     "Dane osoby i dokumentu" -> R.drawable.lib_ic_account to "Pola informacyjne"
     "Ustalony stopień i okres" -> R.drawable.lib_ic_calendar to "Zakres i daty"
@@ -1975,12 +1976,7 @@ private fun CredentialFieldValue(
     valueFontSize: androidx.compose.ui.unit.TextUnit,
     settings: LegitimacyPreviewSettings
 ) {
-    val family = when (settings.fontFamily) {
-        "serif" -> FontFamily.Serif
-        "mono" -> FontFamily.Monospace
-        "cursive" -> FontFamily.Cursive
-        else -> FontFamily.SansSerif
-    }
+    val family = sharedDocumentPreviewFontFamily(settings.fontFamily)
     val reservedGap = (
         4f +
             kotlin.math.abs(settings.valueOffsetY - settings.labelOffsetY) +
@@ -2332,7 +2328,7 @@ internal fun UnifiedCredentialCard(
         // Przycisk animacji i trzy okrągłe skróty pozostają poza tą powierzchnią.
         BoxWithConstraints(
             Modifier.fillMaxWidth()
-                .aspectRatio(if (horizontal) 1.586f else 0.68f)
+                .aspectRatio(sharedDocumentPreviewAspectRatio(settings.orientation))
                 .clip(cardShape)
         ) {
             val cardWidth = maxWidth
@@ -3762,7 +3758,6 @@ internal fun DocumentFieldEditor(
         fieldKey, settings.visibleFieldsConfigured, settings.visibleFields, settings.fieldSides
     )
     val context = LocalContext.current
-    val compactLayout = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
 
     fun updateSide(target: String) {
         val current = settingsState.value
@@ -3776,82 +3771,52 @@ internal fun DocumentFieldEditor(
         settingsState.value = updated
     }
 
-    @Composable
-    fun SideSelector() {
-        Row(
-            modifier = if (compactLayout) Modifier.fillMaxWidth()
-                else Modifier.widthIn(min = 216.dp, max = 246.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            listOf(
-                CREDENTIAL_FIELD_HIDDEN to "Brak",
-                CREDENTIAL_FIELD_FRONT to "Awers",
-                CREDENTIAL_FIELD_BACK to "Rewers"
-            ).forEach { (target, caption) ->
-                Row(
-                    modifier = Modifier.weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { updateSide(target) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    androidx.compose.material3.RadioButton(
-                        selected = selectedSide == target,
-                        onClick = { updateSide(target) },
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Text(
-                        caption,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { updated ->
+                onValueChange(if (isIsoDateField(fieldKey, label, placeholder)) formatIsoDateInput(updated) else updated)
+            },
+            label = { Text(label) },
+            placeholder = { Text(if (isIsoDateField(fieldKey, label, placeholder)) isoDateInputPlaceholder(placeholder) else placeholder) },
+            modifier = Modifier.weight(1f),
+            minLines = minLines,
+            maxLines = maxLines
+        )
+        DocumentFieldSideSelector(selectedSide, ::updateSide)
+    }
+}
+
+/** Compact selector keeps the field editable even on narrow screens. */
+@Composable
+internal fun DocumentFieldSideSelector(selectedSide: String, onChange: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val choices = listOf(
+        CREDENTIAL_FIELD_HIDDEN to "Brak",
+        CREDENTIAL_FIELD_FRONT to "Awers",
+        CREDENTIAL_FIELD_BACK to "Rewers"
+    )
+    Box {
+        OutlinedButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+            Text(choices.firstOrNull { it.first == selectedSide }?.second ?: "Awers",
+                style = MaterialTheme.typography.labelMedium)
+            Text(" ⌄", style = MaterialTheme.typography.labelMedium)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { (target, caption) ->
+                DropdownMenuItem(text = { Text(caption) }, onClick = {
+                    expanded = false
+                    onChange(target)
+                })
             }
         }
     }
-
-    if (compactLayout) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { updated ->
-                    onValueChange(if (isIsoDateField(fieldKey, label, placeholder)) formatIsoDateInput(updated) else updated)
-                },
-                label = { Text(label) },
-                placeholder = { Text(if (isIsoDateField(fieldKey, label, placeholder)) isoDateInputPlaceholder(placeholder) else placeholder) },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = minLines,
-                maxLines = maxLines
-            )
-            SideSelector()
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { updated ->
-                    onValueChange(if (isIsoDateField(fieldKey, label, placeholder)) formatIsoDateInput(updated) else updated)
-                },
-                label = { Text(label) },
-                placeholder = { Text(if (isIsoDateField(fieldKey, label, placeholder)) isoDateInputPlaceholder(placeholder) else placeholder) },
-                modifier = Modifier.weight(1f),
-                minLines = minLines,
-                maxLines = maxLines
-            )
-            SideSelector()
-        }
-    }
 }
+
 @Composable
 internal fun CredentialCardSides(
     documentKey: String,

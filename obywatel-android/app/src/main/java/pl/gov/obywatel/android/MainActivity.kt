@@ -195,7 +195,19 @@ import kotlinx.coroutines.withContext
 
 
 @Composable
-internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<String, String>, context: Context, saveMessage: (String) -> Unit) {
+internal fun GeneralDocumentOcrEditor(
+    categoryId: String, fields: MutableMap<String, String>, context: Context,
+    saveMessage: (String) -> Unit
+) {
+    GeneralDocumentOcrEditor(categoryId, fields, context, extraContent = {}, saveMessage = saveMessage)
+}
+
+@Composable
+internal fun GeneralDocumentOcrEditor(
+    categoryId: String, fields: MutableMap<String, String>, context: Context,
+    extraContent: @Composable () -> Unit,
+    saveMessage: (String) -> Unit
+) {
     var processing by remember { mutableStateOf(false) }
     var recognizedText by remember { mutableStateOf(fields["${categoryId}OcrText"].orEmpty()) }
     var mappedCount by remember { mutableIntStateOf(0) }
@@ -405,9 +417,9 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
         }
     }
 
+    CollapsibleGraphicSettingsSection("Odczyt dokumentu przez OCR") {
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Odczyt dokumentu przez OCR", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             Text("Możesz rozpoznać tekst ze zdjęcia, fotografii wykonanej aparatem, pliku PDF, pliku tekstowego albo filmu. OCR proponuje uzupełnienie pasujących pól; sprawdź każdą wartość. Odczyt PDF obejmuje maksymalnie 10 pierwszych stron. OCR nie potwierdza autentyczności dokumentu.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Row(
@@ -442,6 +454,8 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
                 Text(recognizedText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+        extraContent()
     }
 }
 @Composable
@@ -1298,7 +1312,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
-            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON") -> { activeService = null; showSettingsMenu = true }
+            AiToolEntry.fromRoute(activeService) != null || activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON") -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1567,6 +1581,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
+                        onOpenAiTool = { tool -> showSettingsMenu = false; activeService = tool.route },
                         onManageMail = { showSettingsMenu = false; activeService = "Ustawienia poczty" },
                         onManageNotifications = { showSettingsMenu = false; activeService = "Ustawienia powiadomień" },
                         onManageNextcloud = { showSettingsMenu = false; activeService = "Nextcloud" },
@@ -1688,6 +1703,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     )
                     activeService == "Asystent" -> AssistantConversationScreen(onBack = { activeService = null })
                     activeService == "Ustawienia AI" -> AiSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    AiToolEntry.fromRoute(activeService) != null -> AiToolScreen(requireNotNull(AiToolEntry.fromRoute(activeService)), onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Nextcloud" -> NextcloudSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Pomoc i informacje" -> AppHelpScreen(onBack = { activeService = null })
                     activeService == "Informacje prawne" -> LegalInformationScreen(
@@ -1836,45 +1852,38 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             ) {
                                 Spacer(Modifier.height(18.dp))
                                 if (selectedTab == 0) {
-                                    if (documentCardStyle == "small") {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            IdentityDashboardCard(
-                                                onOpen = { openDocumentCard("identity") },
-                                                tileStyle = documentCardStyle,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Spacer(Modifier.weight(1f))
-                                            Spacer(Modifier.weight(1f))
-                                        }
-                                    } else {
-                                        IdentityDashboardCard(
-                                            onOpen = { openDocumentCard("identity") },
-                                            tileStyle = documentCardStyle
-                                        )
-                                    }
-                                    Spacer(Modifier.height(12.dp))
                                     val dashboardDocuments = documentDisplayOptions.filter {
                                         !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "dashboard"
                                     } + listOfNotNull(documentDisplayOptions.firstOrNull {
                                         it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden"
                                     }?.let { Triple("vat_group", "Służba VAT", it.third) })
-                                    if (dashboardDocuments.isNotEmpty()) {
+                                    if (dashboardDocuments.isNotEmpty() || documentPlacements["identity"] == "dashboard") {
                                         Text("Dokumenty", color = MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        DashboardDocumentGrid(dashboardDocuments, documentCardStyle, ::openDocumentCard)
+                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.testTag("dashboard-documents-heading"))
+                                        if (documentPlacements["identity"] == "dashboard") {
+                                            DashboardIdentityPlacementCard(documentCardStyle) { openDocumentCard("identity") }
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                        if (dashboardDocuments.isNotEmpty()) DashboardDocumentGrid(dashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
                                     val otherDashboardDocuments = documentDisplayOptions.filter {
-                                        !it.first.startsWith("vat_") && documentPlacements[it.first] == "other"
+                                        !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "other"
                                     }
-                                    if (otherDashboardDocuments.isNotEmpty()) {
+                                    if (otherDashboardDocuments.isNotEmpty() || documentPlacements["identity"] == "other") {
                                         Text("Inne dokumenty", color = MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
+                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.testTag("dashboard-other-documents-heading"))
+                                        if (documentPlacements["identity"] == "other") {
+                                            DashboardIdentityPlacementCard(documentCardStyle) { openDocumentCard("identity") }
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                        if (otherDashboardDocuments.isNotEmpty()) DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "Zarządzaj",
-                                        color = Color(0xFF83DFFF),
+                                        color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.clickable { showDemoDocuments = true }
@@ -1886,12 +1895,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         shape = RoundedCornerShape(18.dp),
                                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF91D9F8),
-                                            contentColor = Color(0xFF102D5D)
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     ) {
                                         Icon(painter = painterResource(R.drawable.lib_ic_plus),
-                                            contentDescription = null, tint = Color(0xFF102D5D),
+                                            contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(24.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Text("Dodaj dokument", style = MaterialTheme.typography.titleMedium,
@@ -2498,6 +2507,15 @@ internal fun BrandMark() {
 
 
 
+internal fun documentSearchMatches(query: String, id: String, title: String, group: String): Boolean {
+    fun normalize(value: String): String = java.text.Normalizer.normalize(
+        value.lowercase(java.util.Locale.ROOT).replace('ł', 'l'),
+        java.text.Normalizer.Form.NFD
+    ).replace(Regex("\\p{M}+"), "")
+    val searchable = normalize("$title $group " + id.replace('_', ' '))
+    return normalize(query).trim().split(Regex("\\s+")).all { it in searchable }
+}
+
 @Composable
 private fun DocumentVisibilitySettingsScreen(
     documentPlacements: Map<String, String>,
@@ -2512,7 +2530,10 @@ private fun DocumentVisibilitySettingsScreen(
 ) {
     var defaultIconMenu by remember { mutableStateOf(false) }
     var expandedDocumentIcon by remember { mutableStateOf<String?>(null) }
-    var expandedVisibilityGroups by remember { mutableStateOf(emptySet<String>()) }
+    var documentQuery by rememberSaveable { mutableStateOf("") }
+    var expandedVisibilityGroups by remember(documentQuery) {
+        mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -2524,6 +2545,14 @@ private fun DocumentVisibilitySettingsScreen(
             fontWeight = FontWeight.Bold)
         Text("Dla każdego dokumentu wybierz miejsce wyświetlania. Ukrycie dokumentu nie usuwa jego danych ani załączników.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        OutlinedTextField(
+            value = documentQuery, onValueChange = { documentQuery = it },
+            label = { Text("Szukaj dokumentu") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("visibility-document-search"),
+            trailingIcon = {
+                if (documentQuery.isNotEmpty()) TextButton(onClick = { documentQuery = "" }) { Text("Wyczyść") }
+            }
+        )
         CollapsibleGraphicSettingsSection("Wygląd kafelków w oknie Dokumenty") {
         Text("Wybierz sposób prezentacji dokumentów.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text("Domyślna ikona dokumentów", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
@@ -2560,7 +2589,12 @@ private fun DocumentVisibilitySettingsScreen(
         }
         val groupedVisibilityDocuments = documentDisplayOptions
             .distinctBy { it.first }
+            .filter { (id, title, _) -> documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
             .groupBy { (id, _, _) -> documentVisibilityGroup(id) }
+        if (groupedVisibilityDocuments.isEmpty()) {
+            Text("Nie znaleziono dokumentów. Zmień wyszukiwaną frazę.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         val visibilityGroupOrder = documentVisibilityGroupOrder
         visibilityGroupOrder.forEach { groupTitle ->
             val groupDocuments = groupedVisibilityDocuments[groupTitle].orEmpty()
@@ -2919,8 +2953,12 @@ private fun DocumentEditorCatalogScreen(
     onOpenDocument: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    var expandedGroups by remember { mutableStateOf(emptySet<String>()) }
+    var documentQuery by rememberSaveable { mutableStateOf("") }
+    var expandedGroups by remember(documentQuery) {
+        mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
+    }
     val documents = documentDisplayOptions.distinctBy { it.first }
+        .filter { (id, title, _) -> documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -2932,6 +2970,16 @@ private fun DocumentEditorCatalogScreen(
             color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Dokumenty są uporządkowane według ich przeznaczenia. Każdy dokument ma przypisaną stałą grupę.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = documentQuery, onValueChange = { documentQuery = it },
+            label = { Text("Szukaj dokumentu") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("editor-document-search"),
+            trailingIcon = {
+                if (documentQuery.isNotEmpty()) TextButton(onClick = { documentQuery = "" }) { Text("Wyczyść") }
+            }
+        )
+        if (documents.isEmpty()) Text("Nie znaleziono dokumentów. Zmień wyszukiwaną frazę.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         documentVisibilityGroupOrder.forEach { group ->
             val entries = documents.filter { documentVisibilityGroup(it.first) == group }
                 .sortedBy { it.second.lowercase(java.util.Locale("pl", "PL")) }
@@ -2962,6 +3010,7 @@ private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
     onManageAi: () -> Unit,
+    onOpenAiTool: (AiToolEntry) -> Unit,
     onManageMail: () -> Unit,
     onManageNotifications: () -> Unit,
     onManageNextcloud: () -> Unit,
@@ -3015,15 +3064,24 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
             ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
         }
-        CollapsibleGraphicSettingsSection("Bezpieczeństwo i wygląd aplikacji") {
-            ProfileActionCard("Ustawienia aplikacji", "Motyw, tła ekranów, hasło i PIN oraz animacja kafelków", Icons.Filled.Settings, onManageApplicationAppearance)
+        CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
+            LocalAccessSettings()
         }
-        CollapsibleGraphicSettingsSection("Wygląd i organizacja dokumentów") {
-            ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
+        CollapsibleGraphicSettingsSection("Wygląd aplikacji") {
+            ProfileActionCard("Ustawienia aplikacji", "Motyw, tła ekranów, ikony i animacja kafelków", Icons.Filled.Settings, onManageApplicationAppearance)
             ProfileActionCard("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", Icons.Filled.Visibility, onManageDocumentVisibility)
+            ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
             ProfileActionCard("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", Icons.Filled.ImageIcon, onManageDocumentBrandAssets)
+            ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
         }
-        CollapsibleGraphicSettingsSection("Narzędzia i dokumenty") {
+        CollapsibleGraphicSettingsSection("Narzędzia") {
+            AiToolEntry.entries.forEach { tool ->
+                MoreResourceTile(tool.title, tool.description, tool.icon, "Otwórz  ›",
+                    modifier = Modifier.testTag("settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}")) { onOpenAiTool(tool) }
+            }
+            MoreResourceTile("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów",
+                R.drawable.lib_ic_edit, "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
+                onClick = onManageDocumentEditing)
             ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
             ProfileActionCard("Archiwum materiałów – pobierz moje pliki", "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu", Icons.Filled.Public, onOpenStudiaOnlineArchive)
             ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
@@ -3039,15 +3097,8 @@ private fun SettingsMenuScreen(
         ProfileActionCard("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", Icons.Filled.Description, onImportAll)
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
-        CollapsibleGraphicSettingsSection("Edycja danych i rachunków") {
+        CollapsibleGraphicSettingsSection("Finanse") {
         ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
-        ProfileActionCard(
-            "Edytuj dane dokumentów",
-            "Otwórz katalog wszystkich dokumentów, uporządkowany w rozwijane grupy. Każdy dokument ma osobny formularz edycji.",
-            Icons.Filled.Description,
-            onManageDocumentEditing
-        )
-        ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
         }
         Text("Dane możesz uzupełniać własnym oświadczeniem, wskazując ich źródło, podstawę i zakres odpowiedzialności.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -3449,6 +3500,27 @@ private fun VatDocumentGroupTile(
 }
 
 @Composable
+private fun DashboardIdentityPlacementCard(documentCardStyle: String, onOpen: () -> Unit) {
+        if (documentCardStyle == "small") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IdentityDashboardCard(
+                    onOpen = onOpen,
+                    tileStyle = documentCardStyle,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
+            }
+        } else {
+            IdentityDashboardCard(
+                onOpen = onOpen,
+                tileStyle = documentCardStyle
+            )
+        }
+
+}
+
+@Composable
 private fun DashboardDocumentGrid(
     documents: List<Triple<String, String, Int>>,
     tileStyle: String,
@@ -3484,7 +3556,6 @@ private fun DashboardDocumentGrid(
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var dropTargetId by remember { mutableStateOf<String?>(null) }
     var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
-    var openedStackId by remember { mutableStateOf<String?>(null) }
     var gridOrigin by remember { mutableStateOf(Offset.Zero) }
     var splitOrigin by remember { mutableStateOf(Offset.Zero) }
     var splitSize by remember { mutableStateOf(IntSize.Zero) }
@@ -3716,7 +3787,6 @@ private fun DashboardDocumentGrid(
                                             stacks.putAll(nextStacks)
                                             persistStacks()
                                             persistVisibleOrder(nextOrder)
-                                            openedStackId = null
                                         } else if (draggedId == id) {
                                             val targetId = dropTargetId
                                             if (targetId != null && targetId != id) {
@@ -3783,16 +3853,9 @@ private fun DashboardDocumentGrid(
                                                 style = if (tileStyle == "small") MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                            if (index == 0) {
-                                                Box(Modifier.size(28.dp).clickable { openedStackId = id },
-                                                    contentAlignment = Alignment.Center) {
-                                                    Text("⋮", color = Color.White, fontWeight = FontWeight.Bold)
-                                                }
-                                            } else {
-                                                Image(painter = painterResource(documentTileIconResource(context, memberId, memberIcon)),
-                                                    contentDescription = null, modifier = Modifier.size(18.dp),
-                                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
-                                            }
+                                            Image(painter = painterResource(documentTileIconResource(context, memberId, memberIcon)),
+                                                contentDescription = null, modifier = Modifier.size(18.dp),
+                                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
                                         }
                                     }
                                 }
@@ -3914,44 +3977,7 @@ private fun DashboardDocumentGrid(
         }
     }
     }
-    val selectedStack = openedStackId?.let { stacks[it] }.orEmpty()
-        .mapNotNull { memberId -> orderedDocuments.firstOrNull { it.first == memberId } }
-    if (openedStackId != null && selectedStack.isNotEmpty()) {
-        Card(Modifier.fillMaxWidth().then(if (motionEnabled) Modifier.animateContentSize() else Modifier).testTag("expanded-document-stack")) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Stos dokumentów", fontWeight = FontWeight.Bold)
-                selectedStack.forEach { (memberId, memberTitle, _) ->
-                    Card(Modifier.fillMaxWidth().clickable { openedStackId = null; onOpen(memberId) }) {
-                        Box(Modifier.fillMaxWidth().height(64.dp)) {
-                            DocumentTileArtwork(memberId, Modifier.fillMaxSize())
-                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(memberTitle, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                TextButton(onClick = {
-                                    val root = openedStackId ?: return@TextButton
-                                    val remaining = selectedStack.map { it.first }.filterNot { it == memberId }
-                                    val updated = DocumentTileStackState.removeMember(stacks.toMap(), root, memberId)
-                                    stacks.clear()
-                                    stacks.putAll(updated)
-                                    persistStacks()
-                                    openedStackId = remaining.firstOrNull()?.takeIf { remaining.size >= 2 }
-                                }) { Text("Wyjmij", color = Color.White) }
-                            }
-                        }
-                    }
-                }
-                Row {
-                    TextButton(onClick = {
-                        val separated = DocumentTileStackState.separate(stacks.toMap(), selectedStack.first().first)
-                        stacks.clear()
-                        stacks.putAll(separated)
-                        persistStacks()
-                        openedStackId = null
-                    }) { Text("Rozdziel stos") }
-                    TextButton(onClick = { openedStackId = null }) { Text("Zwiń") }
-                }
-            }
-        }
-    }
+
 }
 private fun documentTileIconResource(context: Context, documentKey: String, fallback: Int): Int {
     val selected = context.getSharedPreferences("legitimacy_preview_preferences", Context.MODE_PRIVATE)
@@ -5034,14 +5060,7 @@ private fun CredentialAppearanceEditorEntry(
                 // OCR jest renderowany w jednym, stałym miejscu nad edytorem dokumentu.
                 // Formularz potomny nie może dodawać kolejnego panelu OCR do nagłówka.
                 if (showOcrStage) {
-                    GeneralDocumentOcrEditor(documentKey, ocrFields, context) { message ->
-                        ocrStatus = message
-                        val snapshot = DemoIdentityStore.load(context).toMutableMap()
-                        val savedOcr = JSONObject()
-                        ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
-                        snapshot[ocrStorageKey] = savedOcr.toString()
-                        DemoIdentityStore.save(context, snapshot)
-                    }
+                    GeneralDocumentOcrEditor(documentKey, ocrFields, context, extraContent = {
                     if (ocrStatus.isNotBlank()) {
                         Text(ocrStatus, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
@@ -5064,6 +5083,15 @@ private fun CredentialAppearanceEditorEntry(
                             }
                         }
                     }
+                    }) { message ->
+                        ocrStatus = message
+                        val snapshot = DemoIdentityStore.load(context).toMutableMap()
+                        val savedOcr = JSONObject()
+                        ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
+                        snapshot[ocrStorageKey] = savedOcr.toString()
+                        DemoIdentityStore.save(context, snapshot)
+                    }
+
                 }
                 if (showOriginalAttachment) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -5155,41 +5183,16 @@ private fun CredentialAppearanceSettingsScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        listOf(
-                            CREDENTIAL_FIELD_HIDDEN to "Brak",
-                            CREDENTIAL_FIELD_FRONT to "Awers",
-                            CREDENTIAL_FIELD_BACK to "Rewers"
-                        ).forEach { (target, caption) ->
-                            Row(
-                                Modifier.width(58.dp).clip(RoundedCornerShape(6.dp)).clickable {
-                                    val updated = state.value.copy(
-                                        fieldSides = state.value.fieldSides + (key to target),
-                                        visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) state.value.visibleFields - key
-                                            else state.value.visibleFields + key,
-                                        visibleFieldsConfigured = true
-                                    )
-                                    LegitimacyPreviewSettingsStore.save(context, documentKey, updated)
-                                    state.value = updated
-                                },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(1.dp)
-                            ) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = side == target,
-                                    onClick = {
-                                        val updated = state.value.copy(
-                                            fieldSides = state.value.fieldSides + (key to target),
-                                            visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) state.value.visibleFields - key
-                                                else state.value.visibleFields + key,
-                                            visibleFieldsConfigured = true
-                                        )
-                                        LegitimacyPreviewSettingsStore.save(context, documentKey, updated)
-                                        state.value = updated
-                                    },
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Text(caption, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                            }
+                        DocumentFieldSideSelector(side) { target ->
+                            val current = state.value
+                            val updated = current.copy(
+                                fieldSides = current.fieldSides + (key to target),
+                                visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) current.visibleFields - key
+                                    else current.visibleFields + key,
+                                visibleFieldsConfigured = true
+                            )
+                            LegitimacyPreviewSettingsStore.save(context, documentKey, updated)
+                            state.value = updated
                         }
                     }
                 }
@@ -5635,61 +5638,28 @@ private fun DemoDataField(
         credentialFieldSide(key, it.visibleFieldsConfigured, it.visibleFields, it.fieldSides)
     } ?: CREDENTIAL_FIELD_FRONT
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = fields[storageKey] ?: "",
             onValueChange = { updated ->
                 fields[storageKey] = if (isIsoDateField(key, label, placeholder)) formatIsoDateInput(updated) else updated
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             label = { Text(label) },
             placeholder = { Text(if (isIsoDateField(key, label, placeholder)) isoDateInputPlaceholder(placeholder) else placeholder) },
             singleLine = true
         )
         if (binding != null && binding.documentKey.isNotBlank() && key in selectableKeys) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                listOf(
-                    CREDENTIAL_FIELD_HIDDEN to "Brak",
-                    CREDENTIAL_FIELD_FRONT to "Awers",
-                    CREDENTIAL_FIELD_BACK to "Rewers"
-                ).forEach { (target, caption) ->
-                    Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable {
-                            val currentSettings = binding.settings.value
-                            val updated = currentSettings.copy(
-                                fieldSides = currentSettings.fieldSides + (key to target),
-                                visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) currentSettings.visibleFields - key
-                                    else currentSettings.visibleFields + key,
-                                visibleFieldsConfigured = true
-                            )
-                            LegitimacyPreviewSettingsStore.save(context, binding.documentKey, updated)
-                            binding.settings.value = updated
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        androidx.compose.material3.RadioButton(
-                            selected = side == target,
-                            onClick = {
-                                val currentSettings = binding.settings.value
-                                val updated = currentSettings.copy(
-                                    fieldSides = currentSettings.fieldSides + (key to target),
-                                    visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) currentSettings.visibleFields - key
-                                        else currentSettings.visibleFields + key,
-                                    visibleFieldsConfigured = true
-                                )
-                                LegitimacyPreviewSettingsStore.save(context, binding.documentKey, updated)
-                                binding.settings.value = updated
-                            },
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(caption, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                    }
-                }
+            DocumentFieldSideSelector(side) { target ->
+                val current = binding.settings.value
+                val updated = current.copy(
+                    fieldSides = current.fieldSides + (key to target),
+                    visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) current.visibleFields - key else current.visibleFields + key,
+                    visibleFieldsConfigured = true
+                )
+                LegitimacyPreviewSettingsStore.save(context, binding.documentKey, updated)
+                binding.settings.value = updated
             }
         }
     }
