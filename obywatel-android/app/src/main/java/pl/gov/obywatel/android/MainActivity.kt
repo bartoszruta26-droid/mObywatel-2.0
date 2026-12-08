@@ -1161,8 +1161,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     val scope = rememberCoroutineScope()
     var pendingExportPassword by remember { mutableStateOf(false) }
     var exportEnvelope by remember { mutableStateOf<ByteArray?>(null) }
+    var exportPlainVcard by remember { mutableStateOf(false) }
     val exportVCardLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val envelope = exportEnvelope
+        val plainVcard = exportPlainVcard
+        exportPlainVcard = false
         exportEnvelope = null
         if (uri == null) {
             envelope?.fill(0)
@@ -1187,8 +1190,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 saved.fill(0)
                             }
                             ActivityHistoryStore.record(context, "Import i eksport",
-                                "Zapisano szyfrowane archiwum", details = "Rozmiar: ${envelope.size} bajtów")
-                            "Zapisano i zweryfikowano szyfrowane archiwum (.owdb)."
+                                if (plainVcard) "Zapisano jawne archiwum vCard" else "Zapisano szyfrowane archiwum", details = "Rozmiar: ${envelope.size} bajtów")
+                            if (plainVcard) "Zapisano jawne archiwum vCard (.vcf). Chroń plik — zawiera dane i PIN." else "Zapisano i zweryfikowano szyfrowane archiwum (.owdb)."
                         }
                     }
                 } finally {
@@ -2093,6 +2096,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         if (pendingExportPassword) {
             var password by remember { mutableStateOf("") }
             var confirmation by remember { mutableStateOf("") }
+            var allowPlainVcard by remember { mutableStateOf(false) }
             val validPassword = password.length >= PortableArchiveIO.MIN_NEW_PASSWORD_LENGTH &&
                 password.any { !it.isWhitespace() } && password == confirmation
             AlertDialog(
@@ -2108,7 +2112,20 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                 properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
                 text = {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Archiwum może zawierać dane osobowe i zdrowotne. Zostanie zaszyfrowane przed wyborem miejsca zapisu. Użyj długiego, unikalnego hasła. Bez niego odzyskanie danych nie będzie możliwe.")
+                        Text("Archiwum obejmuje dane osobowe, zdrowotne i dosłowną wartość PIN-u aplikacji. Domyślnie jest szyfrowane. Jawny vCard ujawnia te dane każdemu, kto odczyta plik.")
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = allowPlainVcard, onCheckedChange = { allowPlainVcard = it }, enabled = !exportBusy)
+                            Text("Akceptuję ryzyko zapisu jawnego vCard wraz z PIN-em")
+                        }
+                        if (allowPlainVcard) OutlinedButton(enabled = !exportBusy, onClick = {
+                            val result = runCatching { VCardCodec.encodeArchive(exportSnapshot).toByteArray(Charsets.UTF_8) }
+                            result.onSuccess { bytes ->
+                                exportSnapshot = emptyMap(); pendingExportPassword = false
+                                exportEnvelope?.fill(0); exportEnvelope = bytes; exportPlainVcard = true
+                                importStatus = "Wybierz miejsce zapisu jawnego vCard."
+                                exportVCardLauncher.launch("obywatel-archiwum.vcf")
+                            }.onFailure { importStatus = "Nie przygotowano jawnego vCard." }
+                        }) { Text("Zapisz jawny vCard z PIN-em") }
                         OutlinedTextField(
                             value = password, onValueChange = { password = it.take(1024) },
                             label = { Text("Hasło (co najmniej 12 znaków)") }, singleLine = true,
@@ -2251,7 +2268,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         listOfNotNull(
                             RestoreProgressJournal.warning(context),
                             "Plik zawiera ${incoming.size} pól. Nowe: ${added}; zastąpią istniejące: ${overwritten}. " +
-                                "Dane zostaną połączone z profilem. Import kilku magazynów nie jest jedną transakcją; w razie błędu część danych może pozostać zmieniona."
+                                "Dane zostaną połączone z profilem. Import kilku magazynów nie jest jedną transakcją; w razie błędu część danych może pozostać zmieniona." +
+                                if (incoming.containsKey(LocalAccessCredentialStore.ARCHIVE_PIN)) " Archiwum zawiera PIN. Przywróci blokadę na czystej instalacji; istniejący PIN musi być zgodny." else ""
                         ).joinToString("\n\n")
                     )
                 },
@@ -2320,6 +2338,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             // Validate every known auxiliary section before the first persistent write.
                             // Individual stores still perform content and device-specific validation.
                             RestoreArchivePreflight.validate(incoming)
+                            incoming[LocalAccessCredentialStore.ARCHIVE_PIN]?.let { LocalAccessCredentialStore.preflightArchivePin(context, it) }
                             incoming["privateSourceRecordArchive"]?.let { RestoreArchivePreflight.parseDocumentFields(it) }
                             val restoredAppearance = incoming["applicationAppearanceArchive"]?.let(RecoveryAppearanceCodec::decode)
                             val mergedProfile = mergeProfileForRestore(current, profileValues)
@@ -2380,6 +2399,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             }
                             // Auxiliary sections are not independently read back here.
                             // Count only profile values and placements actually checked above.
+                            incoming[LocalAccessCredentialStore.ARCHIVE_PIN]?.let { LocalAccessCredentialStore.restoreArchivePin(context, it) }
                             RestoreProgressJournal.complete(context)
                             "Potwierdzono ${profileValues.size} pól profilu oraz ${importedPlacements.size} ustawień widoczności. " +
                                 "Archiwum zawierało $auxiliaryCount pól pomocniczych; zakończono wywołania ich importu, ale nie wykonano pełnego niezależnego odczytu wszystkich magazynów. " +
@@ -5768,7 +5788,9 @@ internal fun collectAutomaticRecoveryFields(context: Context): Map<String, Strin
     require(snapshot.isNotEmpty()) {
         "Brak danych do eksportu. Najpierw uzupełnij i zapisz dane w ustawieniach."
     }
+    val pin = requireNotNull(LocalAccessCredentialStore.archivePin(context)) { "Potwierdź aktualny PIN w aplikacji (1–8 cyfr)." }
     return snapshot + mapOf(
+        LocalAccessCredentialStore.ARCHIVE_PIN to pin,
         "recoveryProfileArchive" to org.json.JSONObject(profile).toString(),
         "privateSourceRecordArchive" to PrivateSourceRecordStore.exportArchive(context),
         "applicationAppearanceArchive" to RecoveryAppearanceCodec.encode(ApplicationAppearanceStore.load(context))

@@ -29,7 +29,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Automatyczna kopia zaszyfrowana", style = MaterialTheme.typography.titleMedium)
-            Text("Wybierz osobny folder w Dokumentach (nie Android/data). Pliki pozostają po odinstalowaniu. Hasło odzyskiwania jest niezależne od PIN-u. Zachowaj je poza telefonem. Nie zapisywać hasła w tym samym folderze.", style = MaterialTheme.typography.bodySmall)
+            Text("Wybierz osobny folder w Dokumentach (nie Android/data). Pliki pozostają po odinstalowaniu. Przy aktywnym PIN-ie użyj tego samego PIN-u (1–8 cyfr). Bez PIN-u wymagany jest osobny sekret min. 12 znaków. Krótki PIN można odgadnąć offline. Nie zapisuj sekretu obok kopii.", style = MaterialTheme.typography.bodySmall)
             Text(status)
             if (enabled) {
                 OutlinedButton(enabled = !busy, onClick = {
@@ -51,9 +51,9 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
                 OutlinedButton(enabled = !busy, onClick = { picker.launch(null) }) { Text(if (folder == null) "Wybierz folder" else "Zmień folder") }
                 if (folder != null) {
                     OutlinedTextField(password, { if (it.length <= 1024) password = it },
-                        label = { Text("Hasło odzyskiwania (min. 12 znaków)") }, visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("PIN aplikacji / sekret odzyskiwania") }, visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-                    Button(enabled = !busy && password.length >= 12, onClick = {
+                    Button(enabled = !busy && AutomaticRecoveryStore.validRecoverySecret(password.toCharArray()), onClick = {
                         val uri = requireNotNull(folder)
                         val key = password.toCharArray()
                         password = ""; busy = true
@@ -66,7 +66,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
                             finally { key.fill('\\u0000'); busy = false }
                         }
                     }) { Text("Włącz automatyczną kopię") }
-                    OutlinedButton(enabled = !busy && password.length >= 12, onClick = {
+                    OutlinedButton(enabled = !busy && AutomaticRecoveryStore.validRecoverySecret(password.toCharArray()), onClick = {
                         val uri = requireNotNull(folder)
                         val key = password.toCharArray()
                         password = ""; busy = true
@@ -81,7 +81,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
                     }) { Text("Odzyskaj dane z folderu") }
                 }
             }
-            Text("Kopie powstają po obsługiwanych zapisach i okresowo w tle. Zachowujemy kolejne wersje; sprawdzaj wolne miejsce. PIN, hasła usług i klucze podpisu nie są kopiowane.", style = MaterialTheme.typography.bodySmall)
+            Text("Kopie powstają po obsługiwanych zapisach i okresowo w tle. Zachowujemy kolejne wersje; sprawdzaj wolne miejsce. PIN jest zapisany wewnątrz zaszyfrowanej kopii. Hasła usług i klucze podpisu nie są kopiowane. Po zmianie PIN-u sprawdź nową kopię; starsze wersje wymagają starego sekretu. Po wyłączeniu PIN-u skonfiguruj kopię z osobnym sekretem.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

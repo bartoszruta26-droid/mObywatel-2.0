@@ -13,7 +13,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** JSON snapshot, authenticated with a recovery password independent of the app PIN. */
+/** JSON snapshot authenticated with the local PIN, or a strong recovery secret if PIN is off. */
 internal object RecoverySnapshotCodec {
     fun payload(fields: Map<String, String>): ByteArray {
         require(fields.isNotEmpty())
@@ -58,13 +58,24 @@ internal object AutomaticRecoveryStore {
     private fun generations(dir: DocumentFile) = dir.listFiles().filter {
         it.isFile && it.name?.let(namePattern::matches) == true
     }.sortedByDescending { it.name }
-    private fun passwordCheck(password: CharArray) {
-        require(password.size in 12..1024 && password.any { !it.isWhitespace() })
-    }
+    internal fun validRecoverySecret(password: CharArray): Boolean =
+        (password.size in 1..8 && password.all { it in '0'..'9' }) ||
+            (password.size in 12..1024 && password.any { !it.isWhitespace() })
+    private fun passwordCheck(password: CharArray) { require(validRecoverySecret(password)) }
+
+    private fun strongRecoverySecret(password: CharArray): Boolean =
+        password.size in 12..1024 && password.any { !it.isWhitespace() }
 
     /** Configure only an empty recovery folder; never supersede a prior installation silently. */
     @Synchronized fun enable(context: Context, uri: Uri, password: CharArray, recovered: Boolean = false) {
         passwordCheck(password)
+        val mode = LocalAccessCredentialStore.mode(context)
+        if (mode == LocalAccessMode.PIN) {
+            require(LocalAccessCredentialStore.verify(context, password) == LocalAccessResult.SUCCESS)
+            require(LocalAccessCredentialStore.archivePin(context) == String(password))
+        } else {
+            require(mode == null && strongRecoverySecret(password)) { "Bez PIN-u wymagany jest osobny sekret odzyskiwania." }
+        }
         val dir = directory(context, uri)
         require(dir.canWrite())
         if (generations(dir).isNotEmpty()) {
@@ -72,7 +83,10 @@ internal object AutomaticRecoveryStore {
             recover(context, uri, password) // Verify password against the existing generation before enabling.
         }
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        secret.save(context, mapOf(CONFIG to mapOf("uri" to uri.toString(), "password" to String(password))))
+        secret.save(context, mapOf(CONFIG to buildMap {
+            put("uri", uri.toString())
+            if (mode == null) put("password", String(password))
+        }))
         check(prefs(context).edit().putBoolean("enabled", true).remove("digest")
             .putString("message", "Kopia włączona — oczekuje na pierwszy zweryfikowany zapis.").commit())
         schedule(context)
@@ -100,10 +114,18 @@ internal object AutomaticRecoveryStore {
         if (!enabled(context)) return
         check(RestoreProgressJournal.warning(context) == null) { "Przerwane odzyskiwanie." }
         val config = config(context)
-        val password = requireNotNull(config["password"]).toCharArray()
+        val mode = LocalAccessCredentialStore.mode(context)
+        val pin = LocalAccessCredentialStore.archivePin(context)
+        val password = when (mode) {
+            LocalAccessMode.PIN -> requireNotNull(pin) { "Potwierdź aktualny PIN przy logowaniu." }.toCharArray()
+            null -> requireNotNull(config["password"]) { "PIN wyłączony: ustaw osobny sekret odzyskiwania." }.toCharArray()
+            else -> error("Zmień starsze hasło aplikacji na PIN.")
+        }
+        if (mode == null) require(strongRecoverySecret(password))
         try {
             val dir = directory(context, Uri.parse(requireNotNull(config["uri"])))
             val fields = collectAutomaticRecoveryFields(context)
+            require(fields[LocalAccessCredentialStore.ARCHIVE_PIN] == pin) { "PIN zmienił się podczas zapisu." }
             RestoreArchivePreflight.validate(fields)
             check(RestoreProgressJournal.warning(context) == null)
             val payload = RecoverySnapshotCodec.payload(fields)

@@ -1022,7 +1022,7 @@ private val legacyDocumentEditorFieldKeys = setOf(
 internal fun documentArchiveImportKeys(): Set<String> = setOf(
     "documentCatalogManifest", "documentCatalogGroupOrder", "documentEditorSchemaVersion",
     "churchDocumentArchive", "familyEntityDocumentArchive", "officialDocumentArchive", "documentGroupConfiguration",
-    "privateSourceRecordArchive", "applicationAppearanceArchive", "recoveryProfileArchive",
+    "privateSourceRecordArchive", "applicationAppearanceArchive", "recoveryProfileArchive", LocalAccessCredentialStore.ARCHIVE_PIN,
     "signedPdfArchive", "brandAssetArchive", "professionalQualificationArchive",
     "familyHealthArchive", "medicalHistoryArchive", "importedAttachmentArchive", "originalAttachmentArchive",
     "identityDocumentsArchive", "localRegistryArchive", "activityHistoryArchive"
