@@ -558,6 +558,47 @@ class ModelCatalogInfrastructureTest {
     }
 
     @Test
+    fun verifiedCatalogBindsManifestAndExactTrustCheckpoint() {
+        val model = descriptorFor("verified model".toByteArray())
+        val fixture = createVerifiedCatalog(model, "provenance")
+
+        assertEquals(sha256(fixture.manifestBytes), fixture.catalog.provenance.manifestSha256)
+        assertEquals("catalog-key", fixture.catalog.provenance.signingKeyId)
+        assertEquals(1L, fixture.catalog.provenance.trustBundleVersion)
+        assertEquals(sha256(fixture.trustBundleBytes), fixture.catalog.provenance.trustBundleSha256)
+        fixture.catalog.assertCurrent()
+
+        val rotatedBundle = trustBundle(2L, fixture.modelKey, status = "ACTIVE")
+        fixture.trustStore.installSignedBundle(
+            rotatedBundle,
+            sign(rotatedBundle, fixture.rootKey.private)
+        )
+        assertThrows(ModelManifestException::class.java) {
+            fixture.catalog.assertCurrent()
+        }
+    }
+
+    @Test
+    fun verifiedCatalogDoesNotExposeMutableDescriptorCollections() {
+        val model = descriptorFor("immutable metadata".toByteArray())
+        val fixture = createVerifiedCatalog(model, "immutable-metadata")
+        val descriptor = requireNotNull(fixture.catalog.find(model.id, model.version))
+
+        @Suppress("UNCHECKED_CAST")
+        val languages = descriptor.languages as MutableSet<String>
+        assertThrows(UnsupportedOperationException::class.java) {
+            languages.add("en")
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val listed = fixture.catalog.list() as MutableList<AiModelDescriptor>
+        assertThrows(UnsupportedOperationException::class.java) {
+            listed.clear()
+        }
+        assertNotNull(fixture.catalog.find(model.id, model.version))
+    }
+
+    @Test
     fun signedManifestVerifierAcceptsTrustedSignatureAndRejectsTampering() {
         val bytes = manifestBytes()
         val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
