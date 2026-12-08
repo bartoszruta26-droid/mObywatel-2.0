@@ -40,16 +40,18 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var allFolders by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<MailHeader?>(null) }
     var body by remember { mutableStateOf<MailBody?>(null) }
+    var draft by remember { mutableStateOf<MailDraft?>(null) }
+    var moveOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Odczytywanie lokalnej poczty…") }
 
-    suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false) {
+    suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false, older: Boolean = false) {
         busy = true
         status = if (everyFolder) "Synchronizacja wszystkich folderów…" else "Synchronizacja nagłówków…"
         try {
             val result = withContext(Dispatchers.IO) {
                 val password = MailAccountStore.password(context, config).orEmpty()
-                MailImapRepository.sync(context, config, password, target, everyFolder)
+                MailImapRepository.sync(context, config, password, target, everyFolder, older)
             }
             snapshot = result
             folder = target?.takeIf { id -> result.folders.any { it.path == id } }
@@ -78,11 +80,11 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             val config = account
             status = when {
                 config == null -> "Skonfiguruj konto pocztowe."
-                config.imapHost.isBlank() -> "Uzupełnij serwer IMAP w ustawieniach konta."
+                config.imapHost.isBlank() && config.pop3Host.isBlank() -> "Uzupełnij serwer IMAP lub POP3 w ustawieniach konta."
                 snapshot.updated > 0 -> "Pamięć lokalna: " + DateFormat.getDateTimeInstance().format(Date(snapshot.updated))
                 else -> "Brak lokalnej listy wiadomości."
             }
-            if (config != null && config.imapHost.isNotBlank() && snapshot.updated == 0L) synchronize(config, null)
+            if (config != null && (config.imapHost.isNotBlank() || config.pop3Host.isNotBlank()) && snapshot.updated == 0L) synchronize(config, null)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { status = "Nie można odczytać lokalnej konfiguracji lub pamięci poczty." }
         finally { busy = false }
@@ -106,14 +108,36 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = settings || selected != null || busy) {
+    BackHandler(enabled = settings || selected != null || draft != null || busy) {
         if (!busy) {
             if (settings) settings = false
+            else if (draft != null) draft = null
             else { selected = null; body = null; status = "" }
         }
     }
     if (settings) {
         MailSettingsScreen(onBack = { settings = false })
+        return
+    }
+
+    draft?.let { current ->
+        MailComposeScreen(current, busy, status, onBack = { draft = null; status = "" }, onSend = { outgoing ->
+            val config = account ?: return@MailComposeScreen
+            busy = true
+            status = "Wysyłanie wiadomości…"
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        MailImapRepository.send(config, MailAccountStore.password(context, config).orEmpty(),
+                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId)
+                    }
+                    draft = null
+                    status = "Serwer SMTP zaakceptował wiadomość. Nie oznacza to potwierdzenia doręczenia."
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { status = "Nie potwierdzono wysłania. Sprawdź SMTP; przed ponowieniem sprawdź folder Wysłane." }
+                finally { busy = false }
+            }
+        })
         return
     }
 
@@ -128,6 +152,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 Text(account?.address.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (message == null) {
+                IconButton(onClick = { draft = MailDraft(); status = "" }, enabled = !busy && account != null) { Icon(Icons.Default.Edit, contentDescription = "Napisz wiadomość") }
                 IconButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder) } } }, enabled = !busy && account != null) {
                     Icon(Icons.Default.Refresh, contentDescription = "Synchronizuj")
                 }
@@ -137,6 +162,40 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !busy, onClick = {
+                    draft = MailDraft(message.replyTo.ifBlank { message.sender },
+                        if (message.subject.startsWith("Re:", true)) message.subject else "Re: " + message.subject,
+                        "", message.messageId)
+                    status = ""
+                }) { Text("Odpowiedz") }
+                if (message.popUid.isEmpty()) OutlinedButton(enabled = !busy, onClick = { moveOpen = true }) { Text("Przenieś") }
+            }
+            if (moveOpen) {
+                AlertDialog(onDismissRequest = { moveOpen = false }, title = { Text("Przenieś wiadomość") },
+                    text = {
+                        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                            snapshot.folders.filter { it.path != message.folder }.forEach { destination ->
+                                TextButton(onClick = {
+                                    moveOpen = false
+                                    val config = account ?: return@TextButton
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) {
+                                                MailImapRepository.move(config, MailAccountStore.password(context, config).orEmpty(), message, destination.path)
+                                            }
+                                            selected = null; body = null
+                                            synchronize(config, message.folder)
+                                        } catch (cancelled: CancellationException) { throw cancelled }
+                                        catch (_: Exception) { status = "Nie potwierdzono przeniesienia. Serwer musi obsługiwać IMAP MOVE." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text(mailFolderLabel(destination) + " • " + destination.path) }
+                            }
+                        }
+                    }, confirmButton = { TextButton(onClick = { moveOpen = false }) { Text("Anuluj") } })
+            }
             ElevatedCard(Modifier.fillMaxWidth().weight(1f)) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(message.subject.ifBlank { "(Bez tematu)" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -201,9 +260,13 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         val visible = remember(snapshot, folder, query, allFolders) {
             snapshot.headers.filter { (allFolders || it.folder == folder) && it.matches(query) }
         }
-        Text("${visible.size} zapisanych wiadomości • najnowsze 150 na folder", style = MaterialTheme.typography.labelMedium)
+        Text("${visible.size} zapisanych wiadomości • strony po 150", style = MaterialTheme.typography.labelMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (visible.isEmpty()) item { Text("Brak wiadomości w pamięci lokalnej lub brak wyników. Użyj synchronizacji.", style = MaterialTheme.typography.bodyMedium) }
+            item {
+                OutlinedButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder, older = true) } } },
+                    enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pobierz starsze wiadomości") }
+            }
             items(visible, key = { it.key }) { header ->
                 Card(Modifier.fillMaxWidth().clickable(enabled = !busy) { openMessage(header) },
                     colors = CardDefaults.cardColors(containerColor = if (header.seen) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer)) {
