@@ -82,7 +82,7 @@ internal fun QrFileTransferScreen() {
     val scope = rememberCoroutineScope()
     var frames by remember { mutableStateOf<QrFileProtocol.Transmission?>(null, referentialEqualityPolicy()) }
     var profile by remember { mutableStateOf(QrFileProtocol.Profile.BALANCED) }
-    var interval by remember { mutableIntStateOf(350) }
+    var interval by remember { mutableIntStateOf(250) }
     var source by remember { mutableStateOf<Triple<String, String, ByteArray>?>(null) }
     var repaired by remember { mutableIntStateOf(0) }
     var repeated by remember { mutableIntStateOf(0) }
@@ -139,13 +139,14 @@ internal fun QrFileTransferScreen() {
                         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "plik"
                         val mime = resolver.getType(uri) ?: "application/octet-stream"
+                        val limit = QrFileProtocol.fileLimit(name)
                         val bytes = resolver.openInputStream(uri)?.use { input ->
                             val buffer = java.io.ByteArrayOutputStream()
                             val chunk = ByteArray(4096)
                             while (true) {
                                 val n = input.read(chunk)
                                 if (n < 0) break
-                                require(buffer.size() + n <= QrFileProtocol.MAX_BYTES) { "Limit pliku: 10 MiB." }
+                                require(buffer.size() + n <= limit) { "Przekroczono limit pliku." }
                                 buffer.write(chunk, 0, n)
                             }
                             buffer.toByteArray()
@@ -155,7 +156,7 @@ internal fun QrFileTransferScreen() {
                     source = result
                     status = "Wczytano ${result.third.size} bajtów. Wybierz profil."
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { status = "Nie można odczytać pliku. Limit: 10 MiB, plik nie może być pusty." }
+                catch (e: Exception) { status = "Nie można wczytać pliku: ${e.message ?: "błąd odczytu"}" }
                 finally { busy = false }
             }
         }
@@ -167,7 +168,10 @@ internal fun QrFileTransferScreen() {
             busy = true
             try {
                 frames = withContext(Dispatchers.Default) { QrFileProtocol.encode(file.first, file.second, file.third, profile, compress = true) }
-            } finally { busy = false }
+                status = "Plik gotowy do transferu."
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { status = "Nie można przygotować pliku: ${e.message ?: "błąd danych"}" }
+            finally { busy = false }
         }
     }
     LaunchedEffect(frames?.meta?.id, running, interval, repairSelection) {
@@ -187,10 +191,10 @@ internal fun QrFileTransferScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Transfer plików przez QR", style = MaterialTheme.typography.headlineSmall)
-        Text("Bez internetu. Plik do 10 MiB. PDF, PNG, DOC, DOCX i inne pliki są przekazywane w oryginalnej postaci.")
+        Text("Bez internetu. TXT, MD, DOC, DOCX, CSV, XML do 128 KiB, SVG do 32 KiB. Po kompresji maksymalnie 64 KiB. Inne formaty nie są obsługiwane.")
         Text("Kody nie są szyfrowane: każdy, kto je zeskanuje, może odtworzyć plik. Używaj tylko dla niesensytywnych danych. SHA-256 sprawdza kompletność, nie tożsamość nadawcy.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(enabled = !busy && !receiving, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Wybierz plik do wysłania") }
+        Button(enabled = !busy && !receiving, onClick = { pick.launch(QrFileProtocol.pickerTypes) }) { Text("Wybierz plik do wysłania") }
         if (source != null) {
             Text("Profil transferu")
             QrFileProtocol.Profile.entries.forEach { option ->
@@ -265,7 +269,13 @@ internal fun QrFileTransferScreen() {
                             receiving = false
                             status = "Odebrano wszystkie ramki. SHA-256 zgodny."
                         }
-                    } catch (_: Exception) { rejected++; status = "Odrzucono ramkę. Pętla nada kolejne kopie." }
+                    } catch (_: Exception) {
+                        rejected++
+                        if (receiver.meta?.let { receiver.progress == it.count } == true) {
+                            receiving = false; receiver.reset(); progress = 0; count = 0; repaired = 0; repeated = 0
+                            status = "Plik nie przeszedł końcowej walidacji. Rozpocznij odbiór ponownie."
+                        } else status = "Odrzucono ramkę. Pętla nada kolejne kopie."
+                    }
                 }
             }
             OutlinedButton(onClick = { receiving = false }) { Text("Zatrzymaj skanowanie") }
