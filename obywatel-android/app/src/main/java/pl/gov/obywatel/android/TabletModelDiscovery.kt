@@ -120,11 +120,7 @@ internal fun TabletModelDiscoveryPanel() {
                 OutlinedButton(onClick = {
                     runCatching { TabletModelPreferences.select(context, entry) }
                         .onSuccess { selected = entry.id }.onFailure { message = "Nie zapisano wyboru." }
-                }, modifier = Modifier.fillMaxWidth(), enabled = selected != entry.id) { Text("Wybierz model") }
-                OutlinedButton(onClick = {
-                    runCatching { uriHandler.openUri(entry.files) }
-                        .onFailure { message = "Nie udało się otworzyć plików." }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Otwórz pliki do pobrania") }
+                }, modifier = Modifier.fillMaxWidth(), enabled = selected != entry.id) { Text("Zapisz preferowany model") }
                 TextButton(onClick = { runCatching { uriHandler.openUri(entry.source) } }) { Text("Opis, licencja i wymagania") }
             }
         }
