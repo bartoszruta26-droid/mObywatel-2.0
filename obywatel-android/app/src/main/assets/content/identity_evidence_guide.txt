@@ -1,0 +1,226 @@
+DOWODY TOŻSAMOŚCI — RODZAJE, ŹRÓDŁA I MOC DOWODOWA
+
+Opracowanie prawno-informacyjne • 8 grudnia 2026 r.
+Zakres: prawo polskie, z uwzględnieniem dokumentów zagranicznych i identyfikacji elektronicznej. Przed konkretną czynnością należy sprawdzić aktualne przepisy szczególne.
+
+1. ISTOTA TOŻSAMOŚCI I CEL IDENTYFIKACJI
+
+Tożsamość osoby fizycznej oznacza możliwość ustalenia, o którego konkretnego człowieka chodzi. W obrocie prawnym służą temu m.in. imię i nazwisko, data urodzenia, identyfikatory rejestrowe, wizerunek, dane o pochodzeniu oraz informacje pozwalające powiązać osobę z wiarygodnym źródłem danych. Nie wszystkie te informacje muszą być gromadzone jednocześnie. Zakres weryfikacji wynika z celu czynności i podstawy prawnej.
+
+Należy rozdzielić: (a) istnienie osoby i jej zdolność prawną; (b) ustalenie jej danych identyfikacyjnych; (c) sprawdzenie, czy osoba przedstawiająca dokument jest jego posiadaczem; (d) stwierdzenie obywatelstwa, stanu cywilnego, uprawnień, funkcji lub umocowania. Są to odrębne przedmioty dowodzenia. Dokument nie tworzy człowieka ani jego godności; urzędowa rejestracja i dokumentowanie faktów służą ich wykazywaniu w określonym porządku prawnym.
+
+W rozumieniu art. 8 Kodeksu cywilnego człowiek ma zdolność prawną od chwili urodzenia. Brak dokumentu nie znosi tej zdolności, ale może utrudniać wykazanie tożsamości w procedurze wymagającej weryfikacji. Zdolność do czynności prawnych oraz kompetencje zawodowe lub publiczne podlegają odrębnym regulacjom.
+
+2. PODZIAŁ FUNKCJONALNY — STWIERDZANIE I POTWIERDZANIE
+
+Na potrzeby tego opracowania przyjmujemy dwa szerokie kierunki dowodzenia: dokumenty służące bezpośredniemu stwierdzeniu lub ustaleniu tożsamości i jej danych źródłowych oraz dokumenty potwierdzające dane osoby w związku z inną funkcją, uprawnieniem lub usługą. Ten podział ma charakter analityczny, nie jest zamkniętą, powszechnie obowiązującą klasyfikacją ustawową. W przepisach słowa „stwierdza”, „potwierdza” i „poświadcza” nie oznaczają zawsze różnych klas mocy dowodowej.
+
+Istotny jest także podział na dokumenty urzędowe i prywatne, źródłowe i pochodne, materialne i elektroniczne, ogólnego oraz szczególnego zastosowania. Podziały te krzyżują się. Dokument pochodny może mieć pełną ustawową funkcję identyfikacyjną: paszport i dokument mObywatel powstają na podstawie wcześniej ustalonych danych. Z kolei dokument sporządzony przy urodzeniu może potwierdzać zdarzenie, lecz nie wystarczać do wykazania, że okazujący go dorosły jest osobą w nim wymienioną.
+
+Dlatego w ramach pierwszej grupy rozróżniamy trzy podgrupy: A — ustawowe dokumenty tożsamości, B — urzędowe źródła danych o osobie, C — prywatne źródła danych i oświadczenia. Druga grupa obejmuje dokumenty o funkcji szczególnej lub pomocniczej. Nie wolno utożsamiać wszystkich dokumentów pierwszej grupy z dowodem osobistym.
+
+3. GRUPA I A — USTAWOWE DOKUMENTY TOŻSAMOŚCI
+
+3.1. Dowód osobisty. Ustawa z 6 sierpnia 2010 r. o dowodach osobistych, art. 4, ustanawia jego funkcję stwierdzania tożsamości oraz obywatelstwa polskiego. Jest dokumentem wydawanym przez właściwy organ, według ustawowej procedury. Zakres terytorialny używania obejmuje Polskę i państwa dopuszczające ten dokument na zasadach określonych w przepisach lub umowach. Dowód może mieć warstwę elektroniczną. Jego ważność, unieważnienie oraz możliwość użycia w danej czynności należy oceniać odrębnie.
+
+3.2. Paszport zwykły. Ustawa z 27 stycznia 2022 r. o dokumentach paszportowych reguluje potwierdzanie tożsamości i obywatelstwa oraz funkcję podróżną dokumentu. Paszport wydaje właściwy organ po sprawdzeniu danych, a nie sam posiadacz. Dane mogą być ustalane także z rejestrów publicznych, gdy zachodzą ustawowe przesłanki. Posiadanie paszportu nie zwalnia z wiz, zezwoleń i wymagań państwa docelowego.
+
+3.3. Paszport tymczasowy. Jest ustawowym rodzajem dokumentu paszportowego, wydawanym w przewidzianych prawem sytuacjach, o właściwym dla tego rodzaju dokumencie okresie ważności. Należy sprawdzić możliwość podróży i akceptację przez państwo docelowe.
+
+3.4. Paszport dyplomatyczny. Dokument paszportowy wydawany osobom spełniającym ustawowe warunki. Sam dokument nie tworzy funkcji dyplomatycznej, immunitetu ani umocowania do reprezentowania państwa; podstawy tych statusów wynikają z odrębnych norm.
+
+3.5. Paszport służbowy MSZ. Dokument paszportowy związany z ustawowo określonymi kategoriami uprawnionych osób. Identyfikuje posiadacza oraz służy podróżom na zasadach właściwych temu dokumentowi. Nie jest samodzielnym źródłem kompetencji publicznych.
+
+3.6. Dokument mObywatel (mDowód). Ustawa z 26 maja 2023 r. o aplikacji mObywatel, art. 2 pkt 8 i art. 7, nadaje ustawowe znaczenie dokumentowi wydawanemu w oficjalnym systemie. Służy stwierdzaniu tożsamości i obywatelstwa polskiego w Polsce w relacjach fizycznej obecności, z ustawowymi wyjątkami. Nie zastępuje dokumentu podróży przy przekraczaniu granicy. Wyświetlenie prywatnie wpisanych danych, obraz dokumentu, zrzut ekranu lub niezależna aplikacja nie są ustawowym dokumentem mObywatel.
+
+3.7. Zagraniczny dowód osobisty. Dokument wydany przez uprawniony organ innego państwa na podstawie jego prawa. Zakres uznawania w Polsce zależy od rodzaju dokumentu, celu czynności i właściwych przepisów. Nie każdy krajowy identyfikator zagraniczny jest uznawanym dokumentem podróży.
+
+3.8. Zagraniczny paszport. Umożliwia identyfikację posiadacza w ramach prawa państwa wystawienia i zasad uznawania dokumentów podróży. Ważność, autentyczność i legalność pobytu są odrębnymi zagadnieniami. Dokument cudzoziemca nie dowodzi polskiego obywatelstwa.
+
+3.9. Karta pobytu. Art. 242 ustawy z 12 grudnia 2013 r. o cudzoziemcach przewiduje potwierdzanie tożsamości cudzoziemca na terytorium Polski w okresie ważności karty. Uprawnienie do przekraczania granicy jest powiązane z dokumentem podróży. Nie należy traktować karty jako polskiego dowodu osobistego. Jest to przykład ustawowo uznanego dokumentu identyfikacyjnego, mimo że przepis używa terminu „potwierdza”.
+
+3.10. Polski dokument tożsamości cudzoziemca. Art. 261 ustawy o cudzoziemcach określa jego funkcję potwierdzania tożsamości w Polsce. Nie potwierdza obywatelstwa ani nie zastępuje dokumentu podróży czy wymaganego tytułu pobytowego. Wydanie zależy od przesłanek ustawowych.
+
+3.11. Dokument „zgoda na pobyt tolerowany”. Odrębny dokument przewidziany w prawie cudzoziemców, mający funkcję identyfikacyjną w ustawowym zakresie. Nie jest dowodem obywatelstwa. Warunki podróży i status pobytowy należy oceniać na podstawie właściwych przepisów.
+
+4. GRUPA I B — URZĘDOWE ŹRÓDŁA DANYCH O OSOBIE
+
+4.1. Akt urodzenia i jego odpis. Akt urodzenia jest aktem stanu cywilnego sporządzanym w rejestrze stanu cywilnego. Art. 3 Prawa o aktach stanu cywilnego przypisuje aktom szczególną moc dowodową w odniesieniu do zdarzeń w nich stwierdzonych. Odpis skrócony lub zupełny dokumentuje odpowiednie dane z aktu. Może służyć ustalaniu danych osoby, jej urodzenia oraz danych rodziców w granicach treści aktu. Zwykle nie zawiera aktualnego wizerunku posiadacza i nie jest samodzielnym odpowiednikiem dowodu osobistego przy identyfikacji osoby okazującej odpis.
+
+4.2. Zagraniczny akt urodzenia. Jest źródłem danych o zdarzeniu stanu cywilnego, o ile jego pochodzenie i treść odpowiadają prawu właściwemu. Może wymagać tłumaczenia, legalizacji, apostille lub transkrypcji, zależnie od państwa, rodzaju dokumentu, umowy międzynarodowej i procedury. Nie należy przyjmować, że każdy zagraniczny dokument wymaga tych samych czynności.
+
+4.3. Akt małżeństwa i odpis aktu małżeństwa. Dokumentują stan cywilny oraz informacje dotyczące małżonków, w tym dane istotne przy wykazywaniu zmiany nazwiska. Nie zastępują bieżącej identyfikacji osoby fizycznej.
+
+4.4. Orzeczenia i decyzje odnoszące się do danych osobowych. Prawomocne orzeczenie o ustaleniu pochodzenia dziecka, przysposobieniu, sprostowaniu aktu albo decyzja o zmianie imienia lub nazwiska mają moc w zakresie wynikającym z właściwej procedury i rozstrzygnięcia. Nie stanowią uniwersalnej legitymacji identyfikacyjnej.
+
+4.5. Zaświadczenie z rejestru PESEL lub rejestru mieszkańców. Wydane w ustawowym trybie może dokumentować dane rejestrowe w określonym zakresie. Sam numer PESEL, jego znajomość lub wydruk z prywatnego systemu nie uwierzytelniają osoby. Numer PESEL nie jest dowodem obywatelstwa.
+
+4.6. Decyzja o potwierdzeniu posiadania obywatelstwa polskiego. Dotyczy obywatelstwa na podstawie ustawy z 2 kwietnia 2009 r. o obywatelstwie polskim. Stanowi źródło dowodowe w zakresie rozstrzygnięcia, lecz nie zastępuje dokumentu z aktualnym wizerunkiem ani procedury identyfikacji.
+
+4.7. Dokumentacja medyczna dotycząca narodzin, karta urodzenia. Może stanowić źródło informacji o fakcie urodzenia w ustawowym procesie rejestracji. Nie należy jej mylić z aktem stanu cywilnego ani samodzielnym dowodem tożsamości osoby dorosłej. Dostęp do dokumentacji podlega szczególnej ochronie.
+
+5. GRUPA I C — DOKUMENTY RODOWE, WŁASNE I PRYWATNE
+
+5.1. Rodowy akt urodzenia. W znaczeniu rodzinnym jest to zapis urodzenia, pochodzenia i przynależności rodzinnej sporządzony przez rodziców, członków rodziny lub inną osobę mającą wiedzę o zdarzeniu. Może służyć jako kronika rodzinno-genealogiczna i dokument prywatny. Jeżeli sporządzono go samodzielnie poza ustawowym systemem rejestracji, nie jest aktem urodzenia USC, nie korzysta z jego szczególnej mocy i nie zastępuje dowodu osobistego ani paszportu. Jego wartość zależy od autentyczności, wiedzy autora, zgodności z innymi dowodami oraz przepisów właściwej procedury. Określenie „rodowy” samo nie nadaje skutków urzędowych.
+
+5.2. Pisemne oświadczenie własne o tożsamości. Osoba może podać swoje dane i podpisać oświadczenie. W postępowaniu cywilnym art. 245 Kodeksu postępowania cywilnego wiąże z podpisanym dokumentem prywatnym dowód złożenia oświadczenia przez podpisującego. Nie wynika z tego automatyczne domniemanie prawdziwości wszystkich opisanych faktów ani samodzielne uwierzytelnienie osoby podpisującej. Jeżeli organ lub inny podmiot musi zastosować określony prawem dokument, samo oświadczenie nie znosi tego obowiązku.
+
+5.3. Oświadczenie rodzica albo opiekuna. Może dokumentować wiedzę o dziecku, jego danych oraz okolicznościach urodzenia. W niektórych procedurach prawodawca wyraźnie dopuszcza taką formę identyfikacji (np. szczególna regulacja dotycząca małych dzieci w art. 50 ustawy o świadczeniach opieki zdrowotnej). Nie wolno rozciągać wyjątku na dowolną osobę, czynność lub grupę wieku.
+
+5.4. Oświadczenie świadka. Osoba znająca zainteresowanego może przedstawić informacje o jego tożsamości. W postępowaniu dowodowym znaczenie oświadczenia lub zeznań ocenia właściwy organ lub sąd. Osobista znajomość, spójność zeznań i inne źródła mają znaczenie; sam podpis świadka nie zastępuje wymaganej urzędowej identyfikacji.
+
+5.5. Metryka chrztu, świadectwo wyznaniowe, zapis parafialny. Mogą stanowić źródło informacji genealogicznej i dowód zdarzeń z życia religijnego. Współczesny dokument kościelny sporządzony na podstawie księgi wyznaniowej nie jest przez to samym aktem urodzenia USC. W przypadku historycznych ksiąg pełniących w danej epoce funkcję rejestracji stanu cywilnego należy ustalić ich odrębny status prawny i archiwalny.
+
+5.6. Kronika rodzinna, świadectwo pochodzenia, genealogia. Dane o przodkach, więziach rodzinnych i historycznych nazwiskach mogą wspierać badanie pochodzenia. Wartość dowodu zależy od źródeł oraz możliwości ich sprawdzenia. Nie nadają obywatelstwa, stanu cywilnego ani publicznych uprawnień.
+
+5.7. Dokument prywatny z notarialnym poświadczeniem podpisu. Poświadczenie wzmacnia dowód dotyczący podpisu i czynności poświadczenia. Nie oznacza automatycznie, że notariusz urzędowo potwierdził prawdziwość wszystkich twierdzeń zawartych w oświadczeniu. Art. 85 Prawa o notariacie reguluje stwierdzanie tożsamości uczestników czynności notarialnej; art. 96 dotyczy poświadczeń. Są to konkretne czynności prawne, nie procedura wydawania prywatnego dowodu osobistego.
+
+6. GRUPA II — DOKUMENTY POTWIERDZAJĄCE DANE I UPRAWNIENIA
+
+Dokumenty tej grupy są często wydawane po wcześniejszym ustaleniu danych z dowodu osobistego, paszportu, rejestru, dokumentacji instytucji lub oświadczenia. Nie zawsze wymagają okazania innego dokumentu tożsamości. Ich główną funkcją jest zwykle wykazanie członkostwa, uprawnienia, stosunku pracy, statusu ucznia albo prawa do usługi. Mogą wspierać identyfikację w granicach celu wydania i właściwych reguł.
+
+6.1. Prawo jazdy — urzędowy dokument uprawnienia do kierowania pojazdami. Art. 4 ustawy o kierujących pojazdami odnosi się do uprawnień, a nie ogólnej funkcji paszportowej. Jest dopuszczony do identyfikacji pacjenta na podstawie art. 50 ustawy zdrowotnej. Nie dowodzi sam w sobie obywatelstwa i nie jest uniwersalnym zamiennikiem dowodu osobistego.
+
+6.2. Legitymacja szkolna — potwierdza status ucznia i dane wskazane w dokumencie. Art. 50 ustawy zdrowotnej dopuszcza jej okazanie przez osobę poniżej 18 lat w przewidzianym trybie.
+
+6.3. Legitymacja studencka — potwierdza status studenta, może umożliwiać korzystanie z uprawnień i ulg. Identyfikacja akademicka nie zastępuje ustawowo wymaganej identyfikacji ogólnej.
+
+6.4. Legitymacja doktoranta — dokument statusu doktoranta w granicach właściwych regulacji. Nie dowodzi uzyskania stopnia doktora.
+
+6.5. Legitymacja pracownicza — potwierdza związek z pracodawcą oraz dane ewidencyjne. Może służyć kontroli dostępu. Nie przesądza o umocowaniu do zawierania umów w imieniu pracodawcy.
+
+6.6. Identyfikator służbowy lub przepustka — identyfikuje osobę w zakładzie, urzędzie lub obiekcie według zasad wystawcy. Nie każda przepustka stanowi dowód zatrudnienia; nie każdy identyfikator służbowy potwierdza kompetencje publiczne.
+
+6.7. Legitymacja funkcjonariusza — dokumentuje status służbowy oraz dane w granicach przepisów właściwej formacji. Uprawnienia i obowiązki funkcjonariusza wynikają z ustaw i rzeczywistego statusu służbowego; wygląd legitymacji nie jest ich źródłem.
+
+6.8. Legitymacja żołnierza — potwierdza określony status służby według właściwych regulacji. Dokument nie zastępuje rozkazów, pełnomocnictw ani innych podstaw kompetencji.
+
+6.9. Legitymacja emeryta-rencisty — potwierdza status świadczeniobiorcy i służy realizacji określonych uprawnień. Nie jest paszportem ani dowodem obywatelstwa.
+
+6.10. Legitymacja osoby niepełnosprawnej — dokumentuje status wynikający z właściwego orzeczenia i pozwala korzystać z określonych uprawnień. Nie stanowi uniwersalnego dokumentu identyfikacyjnego; dane dotyczące zdrowia wymagają szczególnej ochrony.
+
+6.11. Karta biblioteczna — identyfikuje konto czytelnika w systemie biblioteki. Może być wydana po sprawdzeniu danych lub rejestracji na podstawie regulaminu. Nawet karta z imieniem i fotografią nie staje się ustawowym dowodem tożsamości.
+
+6.12. Karta miejska lub imienna karta transportowa — identyfikuje pasażera albo uprawnionego do określonej taryfy. Kontroler może stosować zasady wynikające z właściwych przepisów i regulaminów. Karta nie daje prawa do identyfikowania się we wszystkich urzędach.
+
+6.13. Karta członkowska stowarzyszenia, klubu lub organizacji społecznej — dokumentuje relację członkowską według statutu i ewidencji wystawcy. Nie ustanawia władzy państwowej ani uprawnień urzędowych.
+
+6.14. Legitymacja izby zawodowej — może dokumentować członkostwo i dane zawodowe. Wykonywanie zawodu lub samodzielnej funkcji może wymagać dalszych przesłanek: decyzji, wpisu, ważnego zaświadczenia, ubezpieczenia lub uznania kwalifikacji. Członkostwo w dowolnej organizacji nie wystarcza do wykazania wszystkich ustawowych uprawnień.
+
+6.15. Dokument prawa wykonywania zawodu lekarza, pielęgniarki, fizjoterapeuty lub innego zawodu regulowanego — dowód określonych uprawnień i danych w granicach ustawy zawodowej. Należy weryfikować aktualny stan właściwego rejestru, ograniczenia i zawieszenia, jeżeli są istotne dla danej czynności.
+
+6.16. Legitymacja prasowa — identyfikuje osobę jako współpracownika określonej redakcji w zakresie dokumentu. Nie jest dowodem obywatelstwa ani ogólnym upoważnieniem do wejścia do chronionego obiektu.
+
+6.17. Legitymacja wyznaniowa lub duchownego — może wykazywać określony status we wspólnocie religijnej według jej reguł i rzeczywistego umocowania. Nie stanowi automatycznie publicznoprawnego uprawnienia ani dokumentu tożsamości wydanego przez państwo.
+
+6.18. Karta ubezpieczenia, karta pacjenta lub imienny identyfikator medyczny — służy powiązaniu osoby z systemem świadczeń lub dokumentacją. Nie należy jej mylić z potwierdzeniem tożsamości wymaganym przy udzielaniu świadczeń. Europejska Karta Ubezpieczenia Zdrowotnego potwierdza uprawnienia zdrowotne w odpowiednim zakresie, nie służy jako dokument podróży.
+
+6.19. Karta płatnicza imienna — wiąże instrument płatniczy z posiadaczem lub użytkownikiem. Nie dowodzi jego tożsamości w rozumieniu przepisów identyfikacyjnych banku. Dane płatnicze należy chronić.
+
+6.20. Imienny certyfikat szkolenia, dyplom lub świadectwo kwalifikacyjne — potwierdza określony fakt edukacyjny albo wynik postępowania kwalifikacyjnego, zależnie od wystawcy i podstawy prawnej. Nie dowodzi automatycznie aktualnego prawa do zawodu.
+
+6.21. Karta Polaka — dokument o szczególnej funkcji przewidzianej ustawą o Karcie Polaka. Nie jest dowodem polskiego obywatelstwa ani samodzielnym dokumentem podróży. Zakres uprawnień wynika z ustawy.
+
+6.22. Imienne zezwolenie lub karta uprawnień dostępu — dokumentuje prawo korzystania z określonego urządzenia, terenu lub usługi. Weryfikacji tożsamości można dokonać w ramach zasad danego systemu, lecz nie rozszerza to jego kompetencji poza ten system.
+
+7. DOKUMENT URZĘDOWY A PRYWATNY
+
+Art. 76 Kodeksu postępowania administracyjnego i art. 244 Kodeksu postępowania cywilnego określają szczególną moc dokumentów urzędowych sporządzonych w odpowiedniej formie przez właściwy podmiot w granicach jego działania. Dowodzą one tego, co zostało urzędowo stwierdzone. Nie oznacza to nieograniczonej mocy poza treścią i kompetencją wystawcy. Przepisy przewidują możliwość kwestionowania dowodów, a dla aktów stanu cywilnego obowiązują szczególne reguły.
+
+Dokument prywatny służy wykazaniu złożenia określonego oświadczenia oraz może stanowić element dowodzenia faktów. Jego ocena zależy od postępowania. Podpis, pieczęć, szata graficzna, oznaczenie numerem, nazwa organizacji albo nazwanie pisma decyzją nie zmieniają same przez się jego charakteru.
+
+Art. 75 § 1 KPA dopuszcza środki dowodowe mogące wyjaśnić sprawę, o ile nie są sprzeczne z prawem. Art. 75 § 2 przewiduje możliwość odebrania oświadczenia strony pod rygorem odpowiedzialności za fałszywe zeznania w określonych okolicznościach. Przepis ten nie uchyla szczególnego obowiązku okazania dokumentu tożsamości. Art. 77 i 80 KPA odnoszą się do zebrania i oceny materiału dowodowego. W razie sporu warto wskazać konkretną czynność, podstawę prawną oraz przedmiot dowodu.
+
+8. WYDAWANIE DOKUMENTÓW I ŁAŃCUCH DOWODOWY
+
+Typowy proces identyfikacji obejmuje ustalenie danych źródłowych, sprawdzenie wiarygodności źródeł, powiązanie osoby z danymi, wydanie dokumentu przez właściwego wystawcę oraz późniejszą weryfikację ważności. Proces ten nie jest jednak identyczny dla każdego rodzaju dokumentu. Dziecko może otrzymać pierwszy dokument na podstawie danych rejestrowych i ustawowej procedury, bez uprzedniego posiadania własnego dowodu osobistego. Wydanie kolejnego dokumentu na podstawie poprzedniego nie przesądza o mniejszej mocy prawnej.
+
+Jeżeli dokumenty są rozbieżne, należy ustalić ich datę, podstawę wydania, aktualność danych, ewentualną zmianę imienia lub nazwiska i właściwe źródło urzędowe. Jeżeli nie można wykazać tożsamości standardowym dokumentem, należy stosować przewidzianą prawem procedurę zastępczą lub ubiegać się o właściwy dokument. Nie wolno tworzyć pozornego dokumentu urzędowego ani przypisywać prywatnemu pismu cudzych kompetencji.
+
+9. IDENTYFIKACJA ELEKTRONICZNA
+
+Należy odróżnić ustawowy dokument mobilny od elektronicznego środka identyfikacji i podpisu elektronicznego. Profil zaufany i środki identyfikacji elektronicznej służą uwierzytelnianiu w odpowiednich usługach. Kwalifikowany podpis elektroniczny ma skutki określone w rozporządzeniu eIDAS, w tym w art. 25. Nie dowodzi samodzielnie wszystkich faktów zawartych w podpisanym dokumencie. Certyfikat może zawierać dane podpisującego, ale należy sprawdzić podpis, certyfikat, jego status i zakres zaufania.
+
+Skan, fotografia, kod QR, zapis w portfelu cyfrowym albo niezweryfikowana kopia nie są automatycznie równoważne oryginałowi. Wartość dowodowa kopii zależy od procedury, a odpisy poświadczone podlegają odrębnym przepisom, w tym art. 76a KPA. Aplikacja niezależna od państwowego systemu nie wydaje dokumentu mObywatel w znaczeniu ustawy.
+
+10. ZASTOSOWANIA PRAKTYCZNE
+
+Rejestracja w bibliotece: stosuje się regulamin i zasadę minimalizacji danych. Karta biblioteczna identyfikuje konto, nie musi potwierdzać obywatelstwa.
+
+Rejestracja pacjenta: stosuje się art. 50 ustawy o świadczeniach opieki zdrowotnej i przepisy właściwe dla świadczenia. Prawo jazdy może zostać użyte w tym zakresie; legitymacja szkolna ma ustawowe ograniczenie wieku. Nie jest to ogólny przepis o akceptacji każdego dokumentu ze zdjęciem.
+
+Czynność notarialna: art. 85 Prawa o notariacie nakłada obowiązek stwierdzenia tożsamości. W braku dokumentów przewidzianych prawem przepis dopuszcza inną metodę, jeżeli wyklucza ona wątpliwości co do tożsamości. To notariusz odpowiada za ocenę warunków; zainteresowany nie może jednostronnie narzucić dowolnego oświadczenia.
+
+Postępowanie administracyjne: należy odróżnić wykazywanie faktów od uwierzytelnienia osoby. Dokument prywatny może być dowodem, ale przepisy szczególne mogą wymagać określonego sposobu potwierdzenia. Organ ocenia dowody i stosuje przepisy właściwe dla danej sprawy.
+
+Bank i inne instytucje obowiązane: identyfikacja i weryfikacja klienta podlegają ustawie o przeciwdziałaniu praniu pieniędzy oraz finansowaniu terroryzmu, w szczególności art. 34–37. Wymogi różnią się zależnie od rodzaju klienta i czynności. Karta biblioteczna lub samodzielne oświadczenie nie uchylają obowiązków weryfikacyjnych.
+
+Przekraczanie granicy: stosuje się odpowiednie przepisy podróżne, wizowe i graniczne. Nie wystarczy dowolny dokument identyfikacyjny. Akt urodzenia może mieć znaczenie dla wykazania relacji rodzinnych, nie zastępuje jednak wymaganego dokumentu podróży dziecka.
+
+11. OCHRONA DANYCH I WERYFIKACJA
+
+Dokumenty należy oceniać według zakresu danych, autentyczności, ważności, kompetencji wystawcy, możliwości powiązania z osobą oraz celu użycia. Zgodnie z art. 5 i 6 RODO gromadzenie danych powinno mieć podstawę prawną i być ograniczone do potrzebnego zakresu. Nie należy bez uzasadnienia kopiować pełnych dokumentów, wizerunków czy numerów identyfikacyjnych. Dane szczególnych kategorii podlegają dodatkowej ochronie na podstawie art. 9 RODO.
+
+W ewidencji prywatnej należy wskazać rzeczywistego wystawcę, podstawę dokumentu, datę, źródło, zakres potwierdzanych faktów oraz stan sprawdzenia. Nie należy używać oznaczeń sugerujących urzędowe wydanie, jeśli dokument jest prywatny. W razie braku weryfikacji właściwym statusem jest „niezweryfikowany”.
+
+12. WNIOSKI
+
+Rozróżnienie stwierdzania i potwierdzania tożsamości może być przydatne do porządkowania dowodów, ale nie jest automatycznym testem ich ważności. Istotna jest funkcja prawna i rzeczywisty zakres dowodu. Dowód osobisty, paszport i ustawowy dokument mObywatel pełnią funkcje identyfikacyjne wynikające wprost z przepisów. Akty stanu cywilnego dokumentują zdarzenia i dane źródłowe. Rodowe akty urodzenia oraz pisemne oświadczenia własne mogą stanowić dokumenty prywatne i wspierać ustalanie faktów; nie są równoważne ustawowym dowodom tożsamości. Dokumenty pochodne, takie jak prawo jazdy, legitymacje i karty członkowskie, mają zróżnicowaną funkcję szczególną lub pomocniczą. Żaden dokument nie nadaje uprawnień publicznych tylko przez swoją nazwę.
+
+13. PODSTAWY PRAWNE I ŹRÓDŁA
+
+Ustawa o dowodach osobistych z 6 sierpnia 2010 r., art. 4:
+https://eli.gov.pl/eli/DU/2025/1753/ogl
+
+Ustawa o dokumentach paszportowych z 27 stycznia 2022 r.:
+https://eli.gov.pl/eli/DU/2022/350/ogl
+
+Ustawa o aplikacji mObywatel z 26 maja 2023 r., art. 2 pkt 8 i art. 7:
+https://eli.gov.pl/eli/DU/2023/1234/ogl
+
+Prawo o aktach stanu cywilnego z 28 listopada 2014 r., art. 3:
+https://eli.gov.pl/eli/DU/2025/594/ogl
+
+Ustawa o cudzoziemcach z 12 grudnia 2013 r., art. 242 i 261:
+https://eli.gov.pl/eli/DU/2025/1079/ogl
+
+Kodeks cywilny z 23 kwietnia 1964 r., art. 8:
+https://eli.gov.pl/eli/DU/1964/93/ogl
+
+Kodeks postępowania administracyjnego z 14 czerwca 1960 r., art. 75–80:
+https://eli.gov.pl/eli/DU/1960/168/ogl
+
+Kodeks postępowania cywilnego z 17 listopada 1964 r., art. 244–245:
+https://eli.gov.pl/eli/DU/1964/296/ogl
+
+Prawo o notariacie z 14 lutego 1991 r., art. 85 i 96:
+https://eli.gov.pl/eli/DU/1991/91/ogl
+
+Ustawa o kierujących pojazdami z 5 stycznia 2011 r., art. 4:
+https://eli.gov.pl/eli/DU/2011/151/ogl
+
+Ustawa o świadczeniach opieki zdrowotnej finansowanych ze środków publicznych z 27 sierpnia 2004 r., art. 50:
+https://eli.gov.pl/eli/DU/2004/2135/ogl
+
+Ustawa o obywatelstwie polskim z 2 kwietnia 2009 r.:
+https://eli.gov.pl/eli/DU/2012/161/ogl
+
+Ustawa o Karcie Polaka z 7 września 2007 r.:
+https://eli.gov.pl/eli/DU/2007/1280/ogl
+
+Ustawa o przeciwdziałaniu praniu pieniędzy oraz finansowaniu terroryzmu z 1 marca 2018 r., art. 34–37:
+https://eli.gov.pl/eli/DU/2018/723/ogl
+
+Rozporządzenie (UE) nr 910/2014 (eIDAS), ze zmianami:
+https://eur-lex.europa.eu/eli/reg/2014/910/oj
+
+Rozporządzenie (UE) 2016/679 (RODO):
+https://eur-lex.europa.eu/eli/reg/2016/679/oj
+
+Informacja Ministerstwa Zdrowia o potwierdzaniu uprawnień do świadczeń:
+https://www.gov.pl/web/zdrowie/potwierdzanie-prawa-do-swiadczen-opieki-zdrowotnej
+
+Urząd do Spraw Cudzoziemców — polski dokument tożsamości cudzoziemca:
+https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-op3/pdtc/
+
+Opracowanie informacyjne, nie rozstrzygnięcie organu ani indywidualna opinia prawna.
