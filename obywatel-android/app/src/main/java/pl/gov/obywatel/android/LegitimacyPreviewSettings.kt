@@ -487,7 +487,8 @@ internal data class CredentialGraphicElement(
     val captionPosition: String = "Po prawej",
     val visible: Boolean = true,
     val tintColor: String = "",
-    val captionAlignment: String = "Środek"
+    val captionAlignment: String = "Środek",
+    val imageFilter: String = ""
 )
 
 internal fun defaultCredentialGraphicElements(settings: LegitimacyPreviewSettings): List<CredentialGraphicElement> =
@@ -506,7 +507,7 @@ private fun encodeCredentialGraphicElements(elements: List<CredentialGraphicElem
         put(JSONObject().put("id", e.id).put("assetId", e.assetId).put("caption", e.caption)
             .put("x", e.x).put("y", e.y).put("scale", e.scale).put("rotation", e.rotation)
             .put("captionScale", e.captionScale).put("captionPosition", e.captionPosition).put("visible", e.visible)
-            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment))
+            .put("tintColor", e.tintColor).put("captionAlignment", e.captionAlignment).put("imageFilter", e.imageFilter))
     } }.toString()
 
 private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphicElement> = runCatching {
@@ -520,7 +521,7 @@ private fun decodeCredentialGraphicElements(raw: String?): List<CredentialGraphi
             e.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
             e.optDouble("captionScale", 1.0).toFloat().coerceIn(0.5f, 4f),
             e.optString("captionPosition", "Po prawej"), e.optBoolean("visible", true),
-            e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"))
+            e.optString("tintColor", ""), e.optString("captionAlignment", "Środek"), e.optString("imageFilter", ""))
     }
 }.getOrDefault(emptyList())
 internal data class LegitimacyPreviewSettings(
@@ -595,7 +596,11 @@ internal data class LegitimacyPreviewSettings(
     val fontFamily: String = "sans",
     val fontColor: String = "#FF000000",
     val imageFilter: String = "none",
-    val individualAppearanceConfigured: Boolean = false
+    val individualAppearanceConfigured: Boolean = false,
+    val photoImageFilter: String = "",
+    val logoImageFilter: String = "none",
+    val backgroundImageFilter: String = "none",
+    val hologramImageFilter: String = "none"
 )
 
 
@@ -760,6 +765,10 @@ internal fun mergeSharedLegitimacyAppearance(
         opticalQuality = if (document.opticalMapsConfigured) document.opticalQuality else shared.opticalQuality,
         opticalMapsConfigured = document.opticalMapsConfigured || shared.opticalMapsConfigured,
         imageFilter = shared.imageFilter,
+        photoImageFilter = shared.photoImageFilter,
+        logoImageFilter = shared.logoImageFilter,
+        backgroundImageFilter = shared.backgroundImageFilter,
+        hologramImageFilter = shared.hologramImageFilter,
         graphicElements = shared.graphicElements,
         graphicElementsConfigured = shared.graphicElementsConfigured
     )
@@ -846,6 +855,10 @@ internal object LegitimacyPreviewSettingsStore {
             fontFamily = p.getString("${key}_font_family", "sans").orEmpty(),
             fontColor = p.getString("${key}_font_color", if (key == GLOBAL_LEGITIMACY_APPEARANCE_KEY) "#FF000000" else "").orEmpty(),
             imageFilter = p.getString("${key}_image_filter", "none").orEmpty(),
+            photoImageFilter = p.getString("${key}_photo_image_filter", "").orEmpty(),
+            logoImageFilter = p.getString("${key}_logo_image_filter", "none").orEmpty(),
+            backgroundImageFilter = p.getString("${key}_background_image_filter", "none").orEmpty(),
+            hologramImageFilter = p.getString("${key}_hologram_image_filter", "none").orEmpty(),
             individualAppearanceConfigured = p.getBoolean("${key}_individual_appearance_configured", false)
         )
     }
@@ -913,6 +926,10 @@ internal object LegitimacyPreviewSettingsStore {
                 .putString("${key}_optical_quality", value.opticalQuality)
                 .putBoolean("${key}_graphic_elements_configured", value.graphicElementsConfigured)
                 .putString("${key}_image_filter", value.imageFilter)
+                .putString("${key}_photo_image_filter", value.photoImageFilter)
+                .putString("${key}_logo_image_filter", value.logoImageFilter)
+                .putString("${key}_background_image_filter", value.backgroundImageFilter)
+                .putString("${key}_hologram_image_filter", value.hologramImageFilter)
             listOf("crest", "flag", "background", "logo", "caption", "caption_position").forEach {
                 editor.remove("${key}_$it")
             }
@@ -987,6 +1004,10 @@ internal object LegitimacyPreviewSettingsStore {
                 .putFloat("${key}_value_y", value.valueOffsetY)
                 .putString("${key}_font_family", value.fontFamily)
                 .putString("${key}_image_filter", value.imageFilter)
+                .putString("${key}_photo_image_filter", value.photoImageFilter)
+                .putString("${key}_logo_image_filter", value.logoImageFilter)
+                .putString("${key}_background_image_filter", value.backgroundImageFilter)
+                .putString("${key}_hologram_image_filter", value.hologramImageFilter)
             // Parametry wzoru indywidualnego są zapisywane powyżej i nie mogą być usuwane.
             if (value.tileVectorBackgroundAssetId.isBlank()) {
                 editor.remove("${key}_tile_vector_background")
@@ -1300,7 +1321,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                 Text("Wyświetlaj rewers (domyślnie ukryty)")
             }
             }
-            CollapsibleGraphicSettingsSection("Kolory i filtry") {
+            CollapsibleGraphicSettingsSection("Kolor czcionki") {
             Text(if (assetSelectionOnly) "Indywidualny kolor czcionki" else "Domyślny kolor czcionki wszystkich legitymacji", fontWeight = FontWeight.SemiBold)
             if (assetSelectionOnly) {
                 FilterChip(selected = individualFontColor.isBlank(), onClick = { updateFontColor("") }, label = { Text("Kolor wspólny") })
@@ -1316,26 +1337,6 @@ internal fun LegitimacyPreviewSettingsPanel(
                 }
             }
             Text("Kolor wspólny jest domyślnie czarny. W ustawieniach dokumentu możesz wybrać kolor indywidualny albo wrócić do koloru wspólnego.", style = MaterialTheme.typography.bodySmall)
-            Text("Filtr fotografii i godła", fontWeight = FontWeight.SemiBold)
-            listOf(
-                "none" to "Oryginał / brak filtra",
-                "grayscale" to "Czerń i biel",
-                "sepia" to "Sepia"
-            ).forEach { (value, label) ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                        .clickable { update(settings.copy(imageFilter = value)) }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = settings.imageFilter == value, onClick = {
-                        update(settings.copy(imageFilter = value))
-                    })
-                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Text("Filtr dotyczy wyłącznie fotografii posiadacza i godła / herbu. Pozostałe grafiki zachowują oryginalne kolory.",
-                style = MaterialTheme.typography.bodySmall)
             }
             CollapsibleGraphicSettingsSection("Widoczność elementów graficznych") {
             Text("Elementy graficzne", fontWeight = FontWeight.SemiBold)
@@ -1437,6 +1438,11 @@ internal fun LegitimacyPreviewSettingsPanel(
             CollapsibleGraphicSettingsSection("Warstwy i rozmieszczenie grafik") {
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
             Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
+            CollapsibleGraphicSettingsSection("Fotografia posiadacza") {
+                CredentialImageFilterPicker(effectivePhotoImageFilter(settings)) {
+                    update(settings.copy(photoImageFilter = it))
+                }
+            }
             val editableGraphics = defaultCredentialGraphicElements(settings)
             editableGraphics.forEachIndexed { index, element ->
                 MoreTileSurface {
@@ -1486,6 +1492,12 @@ internal fun LegitimacyPreviewSettingsPanel(
                             label = { Text("Podpis — opcjonalny") }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
                         Text("Rozmiar grafiki: ${"%.2f".format(element.scale)}")
                         Slider(element.scale, { scale -> update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(scale = scale) else it })) }, valueRange = 0.25f..6f)
+                        CredentialImageFilterPicker(effectiveGraphicImageFilter(settings, element)) { mode ->
+                            update(settings.copy(graphicElements = editableGraphics.map {
+                                if (it.id == element.id) it.copy(imageFilter = mode) else it
+                            }))
+                        }
+                        Text("Jednolity kolor grafiki ma pierwszeństwo przed filtrem.", style = MaterialTheme.typography.bodySmall)
                         Text("Kolor grafiki i podpisu")
                         OutlinedTextField(
                             value = element.tintColor,
@@ -1602,8 +1614,14 @@ internal fun LegitimacyPreviewSettingsPanel(
             OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/svg+xml")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Wczytaj własne logo")
             }
+            if (!assetSelectionOnly) CredentialImageFilterPicker(settings.logoImageFilter) {
+                update(settings.copy(logoImageFilter = it))
+            }
             }
             CollapsibleGraphicSettingsSection("Tła legitymacji i kafelków") {
+            if (!assetSelectionOnly) CredentialImageFilterPicker(settings.backgroundImageFilter) {
+                update(settings.copy(backgroundImageFilter = it))
+            }
             val backgroundChoices = remember(documentKey, assets) { listOf(Triple("", "Domyślne tło", null)) +
                 builtInCredentialBackgrounds.map { (resourceName, label) ->
                     val id = BUILTIN_BACKGROUND_PREFIX + resourceName
@@ -1711,6 +1729,9 @@ internal fun LegitimacyPreviewSettingsPanel(
                 },
                 onSelect = { update(settings.copy(hologramAssetId = it)) }
             )
+            if (!assetSelectionOnly) CredentialImageFilterPicker(settings.hologramImageFilter) {
+                update(settings.copy(hologramImageFilter = it))
+            }
             Text("Przezroczystość hologramu: ${(settings.hologramAlpha * 100).toInt()}%")
             Slider(settings.hologramAlpha, { update(settings.copy(hologramAlpha = it)) }, valueRange = 0f..1f)
             Text("Rozmiar hologramu: ${"%.2f".format(settings.hologramScale)}")
@@ -1841,19 +1862,6 @@ internal fun LegitimacyHeraldry(
         settings.crestOffsetX, settings.crestOffsetY, settings.flagRotation, settings.crestRotation) {
         defaultCredentialGraphicElements(settings)
     }
-    // Devices without an available rotation sensor still display real, gentle 3D motion.
-    // The transition leaves composition immediately on pause, opt-out or successful sensor registration.
-    val fallbackRotation = if (animationEnabled && !motionSensorActive) {
-        val transition = rememberInfiniteTransition(label = "credential-sensorless-motion")
-        transition.animateFloat(
-            initialValue = -3f, targetValue = 3f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ), label = "credential-sensorless-rotation"
-        )
-    } else null
-    val imageFilter = remember(settings.imageFilter) { credentialImageColorFilter(settings.imageFilter) }
     val geometryFactor = if (vertical) 1f else 0.55f
     val heraldryHeight = elements.filter { it.visible }.maxOfOrNull { element ->
         (element.y + 46f * element.scale + if (element.caption.isBlank()) 0f else 22f * element.captionScale) * geometryFactor
@@ -1888,7 +1896,7 @@ internal fun LegitimacyHeraldry(
                                 contentDescription = "Element graficzny legitymacji ${index + 1}",
                                 modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
                                 colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
-                                    ?: if (element.id == "graphic-2") imageFilter else null)
+                                    ?: credentialImageColorFilter(effectiveGraphicImageFilter(settings, element)))
                             if (element.captionPosition == "Pod grafiką" && element.caption.isNotBlank()) {
                                 Text(element.caption, modifier = Modifier.fillMaxWidth(), fontSize = (10f * element.captionScale * geometryFactor).sp,
                                     lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
@@ -1901,7 +1909,7 @@ internal fun LegitimacyHeraldry(
                             contentDescription = "Element graficzny legitymacji ${index + 1}",
                             modifier = Modifier.size((46f * element.scale * geometryFactor).dp), contentScale = ContentScale.Fit,
                             colorFilter = element.tintColor.takeIf { it.isNotBlank() }?.let { ColorFilter.tint(credentialFontColor(it)) }
-                                ?: if (element.id == "graphic-2") imageFilter else null)
+                                ?: credentialImageColorFilter(effectiveGraphicImageFilter(settings, element)))
                         if (element.captionPosition != "Po lewej" && element.caption.isNotBlank()) {
                             Text(element.caption, fontSize = (10f * element.captionScale * geometryFactor).sp,
                                 lineHeight = (12f * element.captionScale * geometryFactor).sp, fontWeight = FontWeight.SemiBold,
@@ -1969,6 +1977,23 @@ private fun credentialCaptionTextAlign(value: String): androidx.compose.ui.text.
 private fun credentialFontColor(value: String): Color = runCatching {
     Color(android.graphics.Color.parseColor(value.ifBlank { "#FF000000" }))
 }.getOrDefault(Color.Black)
+
+internal fun effectivePhotoImageFilter(settings: LegitimacyPreviewSettings): String =
+    settings.photoImageFilter.ifBlank { settings.imageFilter }
+
+internal fun effectiveGraphicImageFilter(settings: LegitimacyPreviewSettings, element: CredentialGraphicElement): String =
+    element.imageFilter.ifBlank { if (element.id == "graphic-2") settings.imageFilter else "none" }
+
+@Composable
+private fun CredentialImageFilterPicker(selected: String, onSelect: (String) -> Unit) {
+    Text("Filtr grafiki", fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("none" to "Oryginał", "grayscale" to "Czerń i biel", "sepia" to "Sepia").forEach { (id, label) ->
+            FilterChip(selected = selected == id, onClick = { onSelect(id) }, label = { Text(label) })
+        }
+    }
+}
 
 private fun credentialImageColorFilter(mode: String): ColorFilter? {
     val matrix = when (mode) {
@@ -2092,7 +2117,19 @@ internal fun UnifiedCredentialCard(
         animationSpec = if (motionAllowed && motionEnvironment.resumed) tween(durationMillis = 650) else snap(),
         label = "credential-card-animation"
     )
-    val imageFilter = remember(settings.imageFilter) { credentialImageColorFilter(settings.imageFilter) }
+    // Devices without an available rotation sensor still display real, gentle 3D motion.
+    // The transition leaves composition immediately on pause, opt-out or successful sensor registration.
+    val fallbackRotation = if (animationEnabled && !motionSensorActive) {
+        val transition = rememberInfiniteTransition(label = "credential-sensorless-motion")
+        transition.animateFloat(
+            initialValue = -3f, targetValue = 3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ), label = "credential-sensorless-rotation"
+        )
+    } else null
+    val photoFilter = credentialImageColorFilter(effectivePhotoImageFilter(settings))
     val horizontal = settings.orientation == "POZIOMA"
     val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
     val background = remember(settings.backgroundAssetId, documentKey, assetRevision, title, fallbackBackgroundRes) {
@@ -2284,7 +2321,8 @@ internal fun UnifiedCredentialCard(
                                 scaleY = if (animationEnabled) 1.045f else 1f
                             },
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            alpha = 0.88f
+                            alpha = 0.88f,
+                            colorFilter = credentialImageColorFilter(settings.backgroundImageFilter)
                         )
                     }
                     if (animationEnabled && settings.showBackground && background != null) {
@@ -2355,7 +2393,8 @@ internal fun UnifiedCredentialCard(
                             AnimatedHologram(
                                 assetId = settings.hologramAssetId,
                                 modifier = Modifier.fillMaxSize(),
-                                play = animationEnabled
+                                play = animationEnabled,
+                                 imageFilter = settings.hologramImageFilter
                             )
                             if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
                                 CredentialBumpMapLayer(
@@ -2442,7 +2481,7 @@ internal fun UnifiedCredentialCard(
                                             contentDescription = "Fotografia posiadacza",
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                            colorFilter = imageFilter
+                                            colorFilter = photoFilter
                                         )
                                         if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
@@ -2502,7 +2541,8 @@ internal fun UnifiedCredentialCard(
                                             logo.asImageBitmap(),
                                             contentDescription = "Logo wystawcy",
                                             modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                            colorFilter = credentialImageColorFilter(settings.logoImageFilter)
                                         )
                                         if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
                                             CredentialBumpMapLayer(
@@ -3588,7 +3628,7 @@ private fun CredentialCastShadowLayer(
 }
 
 @Composable
-private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier, play: Boolean) {
+private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier, play: Boolean, imageFilter: String = "none") {
     val context = LocalContext.current
     val movie = remember(context, assetId) {
         runCatching {
@@ -3614,7 +3654,19 @@ private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier, pla
         val saveCount = canvas.save()
         canvas.translate(left, top)
         canvas.scale(scale, scale)
-        movie.draw(canvas, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val matrix = when (imageFilter) {
+            "grayscale" -> android.graphics.ColorMatrix().apply { setSaturation(0f) }
+            "sepia" -> android.graphics.ColorMatrix(floatArrayOf(
+                0.393f, 0.769f, 0.189f, 0f, 0f,
+                0.349f, 0.686f, 0.168f, 0f, 0f,
+                0.272f, 0.534f, 0.131f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            ))
+            else -> null
+        }
+        if (matrix != null) paint.colorFilter = android.graphics.ColorMatrixColorFilter(matrix)
+        movie.draw(canvas, 0f, 0f, paint)
         canvas.restoreToCount(saveCount)
     }
 }
