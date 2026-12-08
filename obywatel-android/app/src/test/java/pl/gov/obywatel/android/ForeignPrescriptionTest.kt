@@ -97,7 +97,7 @@ class ForeignPrescriptionTest {
         assertEquals("foreign_prescription", route?.destination)
         assertEquals("Służba zdrowotna", documentVisibilityGroup(FOREIGN_PRESCRIPTION_ID))
         assertTrue(documentDisplayOptions.any { it.first == FOREIGN_PRESCRIPTION_ID })
-        assertEquals("dashboard", defaultDocumentPlacements[FOREIGN_PRESCRIPTION_ID])
+        assertEquals("hidden", defaultDocumentPlacements[FOREIGN_PRESCRIPTION_ID])
     }
 
     @Test
