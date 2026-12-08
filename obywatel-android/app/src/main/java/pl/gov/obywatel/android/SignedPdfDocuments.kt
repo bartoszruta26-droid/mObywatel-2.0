@@ -366,11 +366,10 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (records.isEmpty()) Text("Nie dodano jeszcze dokumentów PDF.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             records.sortedByDescending { it.importedAt }.forEach { record ->
-                Card(
-                    Modifier.fillMaxWidth().then(if (readOnly) Modifier.clickable { selectedId = record.id; pageIndex = 0 } else Modifier),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                MoreTileSurface(
+                    Modifier.then(if (readOnly) Modifier.clickable { selectedId = record.id; pageIndex = 0 } else Modifier)
                 ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Description, contentDescription = "Dokument PDF", tint = MaterialTheme.colorScheme.primary)
                             Text(record.name, modifier = Modifier.weight(1f).padding(start = 8.dp),
