@@ -1165,6 +1165,7 @@ internal fun settingsSectionPresentation(title: String): Pair<Int, String> = whe
     "Kopie zapasowe i przenoszenie danych" -> R.drawable.lib_ic_sync to "Odzyskiwanie, import i eksport"
     "Edycja danych i rachunków" -> R.drawable.lib_ic_edit to "Formularze i ewidencje"
     "Wygląd kafelków w oknie Dokumenty" -> R.drawable.lib_ic_image to "Rozmiar i układ kafelków"
+    "Odczyt dokumentu przez OCR" -> R.drawable.lib_ic_camera to "Zdjęcia, PDF, rozpoznany tekst i propozycje pól"
     "Źródło dokumentu" -> R.drawable.lib_ic_upload to "Pochodzenie i załączniki"
     "Dane osoby i dokumentu" -> R.drawable.lib_ic_account to "Pola informacyjne"
     "Ustalony stopień i okres" -> R.drawable.lib_ic_calendar to "Zakres i daty"
