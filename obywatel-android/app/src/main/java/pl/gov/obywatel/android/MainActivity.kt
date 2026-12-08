@@ -808,7 +808,7 @@ internal fun documentVisibilityGroup(id: String): String = when {
     id.startsWith("migration_") -> MIGRATION_GROUP
     id.startsWith("construction_") -> "służba budownictwu"
     id.startsWith("vat_") -> "Służba VAT"
-    id.startsWith("un_") || id.startsWith("who_") || id.startsWith("nations_") -> "Służba międzynarodowa"
+    id.startsWith("un_") || id.startsWith("who_") || id.startsWith("ohchr_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
     id == "contact_business_card" -> "Służba zawodowa"
     id == "fund_purpose_disposition" -> "Służba państwowa"

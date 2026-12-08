@@ -164,4 +164,39 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("STATUS PRAWNY POWOŁANIA I MANDATU"))
         assertTrue(text.contains("nie ustanawiają odrębnego mandatu nieparlamentarnego"))
     }
+
+    @Test
+    fun unAndWhoParticipationDocumentsAreVisibleEditableForms() {
+        val ids = setOf(
+            "un_ecosoc_consultative_status_application",
+            "un_dgc_association_application",
+            "un_event_adhoc_accreditation_request",
+            "un_ecosoc_written_statement",
+            "un_ecosoc_oral_statement_request",
+            "ohchr_special_procedures_submission",
+            "who_civil_society_engagement_request",
+            "un_individual_civil_society_submission"
+        )
+        ids.forEach { id ->
+            val type = officialDocTypes.single { it.id == id }
+            assertTrue("Brak pól formularza: $id", type.fields.isNotEmpty())
+            assertTrue("Brak pól dokumentu graficznego: $id", officialGraphicDocumentFields(id).isNotEmpty())
+        }
+        val ecosoc = officialDocTypes.single { it.id == "un_ecosoc_consultative_status_application" }
+        assertTrue(ecosoc.fields.any { it.contains("co najmniej dwóch lat") })
+        val oral = officialDocTypes.single { it.id == "un_ecosoc_oral_statement_request" }
+        assertTrue(oral.fields.any { it.contains("limit czasu") })
+        val ohchr = officialDocTypes.single { it.id == "ohchr_special_procedures_submission" }
+        assertTrue(ohchr.fields.any { it.contains("chronologia") })
+    }
+
+    @Test
+    fun foundationAndSelfOrganizationLegalInformationSeparatesDeclarationsFromLegalStatus() {
+        val text = legalText("foundation_ngo_and_self_organization")
+        assertTrue(text.contains("FUNDACJA, ORGANIZACJA POZARZĄDOWA"))
+        assertTrue(text.contains("nie tworzy jednak automatycznie nowej osoby prawnej"))
+        assertTrue(text.contains("co najmniej dwóch lat"))
+        assertTrue(text.contains("statusu konsultacyjnego ECOSOC"))
+    }
+
 }
