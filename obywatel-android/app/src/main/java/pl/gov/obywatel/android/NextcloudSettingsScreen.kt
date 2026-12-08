@@ -259,6 +259,10 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
     var deleteRow by remember(account) { mutableStateOf<NextcloudTableRow?>(null) }
     var draft by remember(account) { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var refreshRequired by remember(account) { mutableStateOf(false) }
+    var tableQuery by remember(account) { mutableStateOf("") }
+    var rowQuery by remember(account) { mutableStateOf("") }
+    var sortColumn by remember(account) { mutableStateOf<Long?>(null) }
+    var descending by remember(account) { mutableStateOf(false) }
 
     fun run(block: suspend () -> Unit) {
         if (busy) return
@@ -276,6 +280,7 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
             val client = NextcloudClient(account)
             client.tableColumns(target.id) to client.tableRows(target.id, start)
         }
+        if (table?.id != target.id) { rowQuery = ""; sortColumn = null; descending = false }
         table = target
         columns = result.first
         rows = result.second
@@ -310,7 +315,8 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("Pobierz listę tabel") }
         if (loaded && tables.isEmpty()) Text("Brak dostępnych tabel.")
-        tables.forEach { entry ->
+        OutlinedTextField(tableQuery, { tableQuery = it.take(160) }, label = { Text("Szukaj tabeli") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        tables.filter { it.title.contains(tableQuery.trim(), ignoreCase = true) }.forEach { entry ->
             OutlinedButton(enabled = !busy, onClick = { open(entry, 0) }, modifier = Modifier.fillMaxWidth()) {
                 Text(entry.title + if (entry.rowsCount >= 0) " · ${entry.rowsCount} wierszy" else "")
             }
@@ -326,13 +332,32 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
             columns.forEach { column -> Text("${column.title} · ${column.type}") }
             if (columns.isEmpty()) Text("Brak kolumn.")
         }
+        CollapsibleGraphicSettingsSection("Filtrowanie i sortowanie bieżącej strony") {
+            OutlinedTextField(rowQuery, { rowQuery = it.take(160) }, label = { Text("Szukaj w wartościach wierszy") },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text("Filtr i sortowanie dotyczą tylko aktualnie pobranej strony (do 50 wierszy).")
+            TextButton(onClick = { sortColumn = null; descending = false }) { Text("Kolejność serwera") }
+            columns.forEach { column ->
+                Row {
+                    RadioButton(selected = sortColumn == column.id, onClick = { sortColumn = column.id })
+                    Text(column.title, modifier = Modifier.padding(top = 12.dp))
+                }
+            }
+            Row {
+                Checkbox(checked = descending, onCheckedChange = { descending = it }, enabled = sortColumn != null)
+                Text("Malejąco", modifier = Modifier.padding(top = 12.dp))
+            }
+        }
         CollapsibleGraphicSettingsSection("Wiersze") {
             Button(enabled = !busy && !refreshRequired && columns.any { it.supportsNativeEdit }, onClick = {
                 editRow = null; draft = emptyMap(); editing = true
             }) { Text("Dodaj wiersz") }
             Text("Od: ${offset + 1} · na stronie: ${rows.size}")
             if (rows.isEmpty()) Text("Brak wierszy na tej stronie.")
-            rows.forEach { row ->
+            val visibleRows = filterNextcloudTablePage(rows, rowQuery, sortColumn, descending)
+            if (rows.isNotEmpty() && visibleRows.isEmpty()) Text("Brak wyników na bieżącej stronie.")
+            Text("Widoczne: ${visibleRows.size} z ${rows.size}")
+            visibleRows.forEach { row ->
                 androidx.compose.runtime.key(row.id) {
                     CollapsibleGraphicSettingsSection("Wiersz ${row.id}") {
                         columns.forEach { column ->
