@@ -83,6 +83,10 @@ internal fun QrFileTransferScreen() {
     var frames by remember { mutableStateOf<QrFileProtocol.Transmission?>(null, referentialEqualityPolicy()) }
     var profile by remember { mutableStateOf(QrFileProtocol.Profile.BALANCED) }
     var interval by remember { mutableIntStateOf(100) }
+    var channels by remember { mutableIntStateOf(1) }
+    var rotation by remember { mutableStateOf(true) }
+    var interleave by remember { mutableStateOf(true) }
+    var multiReceiver by remember { mutableStateOf(true) }
     var prepared by remember { mutableStateOf<List<Bitmap>>(emptyList(), referentialEqualityPolicy()) }
     var preparing by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf<Triple<String, String, ByteArray>?>(null) }
@@ -94,7 +98,7 @@ internal fun QrFileTransferScreen() {
     var requestBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var running by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var displayed by remember { mutableStateOf<List<Bitmap>>(emptyList(), referentialEqualityPolicy()) }
     var receiving by remember { mutableStateOf(false) }
     var received by remember { mutableStateOf<QrFileProtocol.Received?>(null) }
     var progress by remember { mutableIntStateOf(0) }
@@ -133,7 +137,7 @@ internal fun QrFileTransferScreen() {
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            frames = null; source = null; bitmap = null; running = false; busy = true
+            frames = null; source = null; displayed = emptyList(); running = false; busy = true
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) {
@@ -196,15 +200,16 @@ internal fun QrFileTransferScreen() {
             finally { preparing = false }
         } else preparing = false
     }
-    LaunchedEffect(frames?.meta?.id, running, interval, repairSelection, prepared) {
+    LaunchedEffect(frames?.meta?.id, running, interval, repairSelection, prepared, channels, rotation, interleave) {
         val transmission = frames
         val images = prepared
         if (running && transmission != null && images.size == transmission.size) {
-            val selection = repairSelection
-            val total = selection?.size ?: transmission.size
+            val order = if (interleave && channels == 4) QrMultiSchedule.order(transmission.meta, repairSelection)
+                else repairSelection ?: transmission.indices.toList()
+            val total = order.size
             var start = withFrameNanos { it }
             while (true) {
-                bitmap = images[selection?.get(index) ?: index]
+                displayed = QrMultiSchedule.positions(order, index, channels, rotation).map { images[it] }
                 if (total == 1) break
                 // One display-clock boundary per transition. Never skip frames to catch up.
                 val duration = interval.toLong() * 1_000_000L
@@ -216,9 +221,9 @@ internal fun QrFileTransferScreen() {
                         break
                     }
                 } while (true)
-                index = (index + 1) % total
+                index = (index + 1) % (total * 4)
             }
-        } else bitmap = null
+        } else displayed = emptyList()
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -243,7 +248,26 @@ internal fun QrFileTransferScreen() {
         frames?.let { transmission ->
             Text("${transmission.meta.count} ramek danych, ${transmission.size - transmission.meta.count} naprawczych")
             Text("Rozmiar danych: ${transmission.meta.size} B → ${transmission.meta.wireSize} B" + if (transmission.meta.compressed) " (kompresja bezstratna)" else " (bez kompresji)")
-            Text("Interwał: $interval ms • cykl nominalnie ${(repairSelection?.size ?: transmission.size).toLong() * interval / 1000} s")
+            Text("Układ kodów")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(1, 4).forEach { n ->
+                    FilterChip(selected = channels == n, onClick = { channels = n; index = 0 },
+                        label = { Text(if (n == 1) "1 QR" else "4 QR · 2×2") }, enabled = !running)
+                }
+            }
+            if (channels == 4) {
+                Text("Tryb eksperymentalny. Ustaw aparat na cały ekran nadawcy; w razie problemów wybierz jeden duży kod.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = rotation, onCheckedChange = { rotation = it; index = 0 }, enabled = !running)
+                    Text("Zmiana ćwiartek po pełnym obiegu")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = interleave, onCheckedChange = { interleave = it; index = 0 }, enabled = !running)
+                    Text("Rozpraszanie bloków i ramek naprawczych")
+                }
+            }
+            val total = repairSelection?.size ?: transmission.size
+            Text("Interwał: $interval ms • idealne pokrycie: ${QrMultiSchedule.idealTicks(total, channels) * interval / 1000.0} s (bez strat i opóźnień)")
             OutlinedButton(enabled = !receiving && !running && !busy, onClick = {
                 repairScanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Zeskanuj żądanie brakujących bloków"))
             }) { Text("Skanuj żądanie naprawy od odbiorcy") }
@@ -251,13 +275,13 @@ internal fun QrFileTransferScreen() {
                 Text("Ponawianie: ${selection.size} ramek")
                 TextButton(onClick = { repairSelection = null; index = 0 }, enabled = !running) { Text("Wróć do pełnej sekwencji") }
             }
-            Text("100 ms: 10 QR/s (kamera 30 kl./s); 50 ms: 20 QR/s (kamera 60 kl./s). Tempo rzeczywiste zależy od dekodera i wyświetlacza.")
+            Text("80/40 ms: eksperymentalne dla 30/60 kl./s. Tempo rzeczywiste zależy od aparatu, dekodera i wyświetlacza.")
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(50, 100, 250).forEach { ms ->
+                listOf(40, 50, 80, 100).forEach { ms ->
                     FilterChip(selected = interval == ms, onClick = { interval = ms }, label = { Text("$ms ms") }, enabled = !running)
                 }
             }
-            Slider(value = interval.toFloat(), onValueChange = { interval = (it.toInt() / 50 * 50).coerceIn(50, 900) }, valueRange = 50f..900f, steps = 16, enabled = !running)
+            Slider(value = interval.toFloat(), onValueChange = { interval = (it.toInt() / 10 * 10).coerceIn(40, 900) }, valueRange = 40f..900f, steps = 85, enabled = !running)
             if (preparing) Text("Przygotowywanie obrazów QR…")
             Button(enabled = !receiving && !busy && !preparing && prepared.size == transmission.size, onClick = { running = true }) { Text("Wyświetl kody QR na pełnym ekranie") }
         }
@@ -277,12 +301,28 @@ internal fun QrFileTransferScreen() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
-                        Text("Ramka ${index + 1} / ${repairSelection?.size ?: frames?.size ?: 0}")
-                        bitmap?.let { PixelAlignedQr(it, "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f)) }
+                        val total = repairSelection?.size ?: frames?.size ?: 1
+                        Text("Pozycja ${index % total + 1} / $total • ${displayed.size} QR")
+                        if (channels == 1 || displayed.size == 1) {
+                            displayed.firstOrNull()?.let { PixelAlignedQr(it, "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f)) }
+                        } else {
+                            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                repeat(2) { row ->
+                                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        repeat(2) { col ->
+                                            val slot = row * 2 + col
+                                            val image = displayed.getOrNull(slot)
+                                            if (image != null) PixelAlignedQr(image, "Kod transferu ${slot + 1}", Modifier.weight(1f).fillMaxHeight())
+                                            else Spacer(Modifier.weight(1f).fillMaxHeight())
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Tempo: $interval ms")
                             TextButton(onClick = { interval = (interval + 100).coerceAtMost(900) }) { Text("Wolniej") }
-                            TextButton(onClick = { interval = (interval - 50).coerceAtLeast(50) }) { Text("Szybciej") }
+                            TextButton(onClick = { interval = (interval - 10).coerceAtLeast(40) }) { Text("Szybciej") }
                         }
                         OutlinedButton(onClick = { running = false }) { Text("Zakończ wyświetlanie") }
                     }
@@ -295,8 +335,12 @@ internal fun QrFileTransferScreen() {
                 receiving = true
             else cameraPermission.launch(Manifest.permission.CAMERA)
         }) { Text("Odbierz plik — skanuj kody") }
+        if (!receiving) Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = multiReceiver, onCheckedChange = { multiReceiver = it })
+            Text("Dekoder 4 obszarów kamery (eksperymentalny)")
+        }
         if (receiving) {
-            ContinuousFileScanner { raw ->
+            val acceptCode: (String) -> Unit = { raw ->
                 if (receiving && received == null) {
                     try {
                         received = receiver.accept(raw)
@@ -317,6 +361,9 @@ internal fun QrFileTransferScreen() {
                     }
                 }
             }
+            if (multiReceiver) MultiFileScanner(onCode = acceptCode, onError = { message ->
+                receiving = false; multiReceiver = false; status = message
+            }) else ContinuousFileScanner(onCode = acceptCode)
             OutlinedButton(onClick = { receiving = false }) { Text("Zatrzymaj skanowanie") }
         }
         if (count > 0) {
