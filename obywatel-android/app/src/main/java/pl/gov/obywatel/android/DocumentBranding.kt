@@ -1603,7 +1603,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
             .toSortedMap(compareBy { group -> listOf("Herby / godła / logo", "Flagi", "Tła", "Ikony", "Pozostałe zasoby").indexOf(group).let { if (it < 0) 99 else it } })
             .forEach { (parentGroup, parentAssets) ->
                 val parentExpanded = parentGroup in expandedAssetKinds
-                Card(Modifier.fillMaxWidth()) {
+                MoreTileSurface {
                     Column {
                         Row(
                             Modifier.fillMaxWidth().clickable {
