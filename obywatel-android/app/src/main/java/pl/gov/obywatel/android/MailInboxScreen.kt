@@ -37,6 +37,8 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var folder by remember { mutableStateOf<String?>(null) }
     var foldersOpen by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
+    var contactsOpen by remember { mutableStateOf(false) }
+    var contactHistory by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var allFolders by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<MailHeader?>(null) }
@@ -147,9 +149,10 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = settings || selected != null || draft != null || busy) {
+    BackHandler(enabled = settings || contactsOpen || selected != null || draft != null || busy) {
         if (!busy) {
             if (settings) settings = false
+            else if (contactsOpen) contactsOpen = false
             else if (draft != null) draft = null
             else { selected = null; body = null; status = "" }
         }
@@ -159,8 +162,15 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         return
     }
 
+    if (contactsOpen && account != null) {
+        MailContactsScreen(requireNotNull(account), onBack = { contactsOpen = false },
+            onCompose = { address -> contactsOpen = false; draft = MailDraft(to = address); status = "" },
+            onHistory = { address -> contactsOpen = false; contactHistory = address; query = ""; allFolders = true })
+        return
+    }
+
     draft?.let { current ->
-        MailComposeScreen(current, busy, status, onBack = { draft = null; status = "" }, onSend = { outgoing ->
+        MailComposeScreen(current, busy, status, account = account, onBack = { draft = null; status = "" }, onSend = { outgoing ->
             val config = account ?: return@MailComposeScreen
             busy = true
             status = "Wysyłanie wiadomości…"
@@ -195,6 +205,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 IconButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder) } } }, enabled = !busy && account != null) {
                     Icon(Icons.Default.Refresh, contentDescription = "Synchronizuj")
                 }
+                IconButton(onClick = { contactsOpen = true }, enabled = !busy && account != null) { Icon(Icons.Default.Person, contentDescription = "Kontakty") }
                 IconButton(onClick = { settings = true }, enabled = !busy) { Icon(Icons.Default.Settings, contentDescription = "Ustawienia poczty") }
             }
         }
@@ -240,6 +251,21 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(message.subject.ifBlank { "(Bez tematu)" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("Od: " + message.sender, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(enabled = !busy, onClick = {
+                        val config = account ?: return@TextButton
+                        busy = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val contact = MailContactCodec.fromSender(message.sender)
+                                    MailContactStore.add(context, config, listOf(contact))
+                                }
+                                status = "Zapisano nadawcę w kontaktach."
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { status = "Nie można zapisać nadawcy." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Zapisz nadawcę jako kontakt") }
                     Text("Do: " + message.recipient, style = MaterialTheme.typography.bodySmall)
                     if (message.date > 0) Text(DateFormat.getDateTimeInstance().format(Date(message.date)), style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
@@ -291,7 +317,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                     snapshot.folders.forEach { entry ->
                         val cachedCount = snapshot.headers.count { it.folder == entry.path }
                         Row(Modifier.fillMaxWidth().clickable(enabled = !busy) {
-                            folder = entry.path; allFolders = false; foldersOpen = false
+                            folder = entry.path; allFolders = false; contactHistory = null; foldersOpen = false
                             if (entry.syncedAt == 0L) account?.let { config -> scope.launch { synchronize(config, entry.path) } }
                         }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -335,8 +361,17 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             Checkbox(allFolders, { allFolders = it })
             Text("Szukaj we wszystkich pobranych folderach", style = MaterialTheme.typography.bodySmall)
         }
-        val visible = remember(snapshot, folder, query, allFolders) {
-            snapshot.headers.filter { (allFolders || it.folder == folder) && it.matches(query) }
+        contactHistory?.let { address ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Historia: $address", modifier = Modifier.weight(1f))
+                TextButton(onClick = { contactHistory = null }) { Text("Wyczyść") }
+            }
+        }
+        val visible = remember(snapshot, folder, query, allFolders, contactHistory) {
+            snapshot.headers.filter { header ->
+                (allFolders || header.folder == folder) && header.matches(query) &&
+                    (contactHistory?.let { address -> mailHeaderHasAddress(header, address) } ?: true)
+            }
         }
         Text("${visible.size} zapisanych wiadomości • strony po 150", style = MaterialTheme.typography.labelMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
