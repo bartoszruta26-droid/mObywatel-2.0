@@ -242,12 +242,12 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("‹  Więcej", color = Color(0xFF1769AA), fontWeight = FontWeight.SemiBold,
+        Text("‹  Więcej", color = androidx.compose.material3.MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 5.dp))
-        Text("Historia działań", color = Color(0xFF142D4E), fontWeight = FontWeight.Bold,
+        Text("Historia działań", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold,
             style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
         Text("Lokalny rejestr zdarzeń aplikacji. Zapisywane są czynności nawigacyjne i operacje, które aplikacja jawnie rejestruje.",
-            color = Color(0xFF667085), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
         OutlinedTextField(value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Szukaj w historii") })
         Row(
@@ -261,30 +261,30 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Zdarzenia: ${visible.size} / ${entries.size}", color = Color(0xFF344054),
+            Text("Zdarzenia: ${visible.size} / ${entries.size}", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold)
             TextButton(onClick = { showClearDialog = true }, enabled = entries.isNotEmpty()) {
                 Text("Wyczyść historię")
             }
         }
         if (visible.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            MoreTileSurface() {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Brak zdarzeń", fontWeight = FontWeight.Bold, color = Color(0xFF142D4E))
+                    Text("Brak zdarzeń", fontWeight = FontWeight.Bold, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                     Text("Nowe czynności będą pojawiać się tutaj w miarę korzystania z aplikacji.",
-                        color = Color(0xFF667085))
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else visible.forEach { entry ->
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            MoreTileSurface() {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(entry.category, color = Color(0xFF1769AA), fontWeight = FontWeight.Bold)
-                        Text(formatter.format(Date(entry.timestamp)), color = Color(0xFF667085),
+                        Text(entry.category, color = androidx.compose.material3.MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(formatter.format(Date(entry.timestamp)), color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                             style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                     }
-                    Text(entry.action, color = Color(0xFF142D4E), fontWeight = FontWeight.SemiBold)
-                    if (entry.details.isNotBlank()) Text(entry.details, color = Color(0xFF475467),
+                    Text(entry.action, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                    if (entry.details.isNotBlank()) Text(entry.details, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                 }
             }
