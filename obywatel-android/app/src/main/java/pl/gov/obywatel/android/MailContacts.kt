@@ -38,7 +38,9 @@ internal object MailContactCodec {
             if (card.formattedName?.value.isNullOrBlank()) {
                 card.setFormattedName(card.emails.firstOrNull()?.value ?: "Kontakt")
             }
-            MailContact(UUID.randomUUID().toString(), Ezvcard.write(card).version(VCardVersion.V4_0).go(), source)
+            val canonical = Ezvcard.write(card).version(VCardVersion.V4_0).go()
+            require(canonical.toByteArray(Charsets.UTF_8).size <= 256 * 1024) { "Wizytówka przekracza limit 256 KiB." }
+            MailContact(UUID.randomUUID().toString(), canonical, source)
         }
     }
 
@@ -87,6 +89,24 @@ internal object MailContactStore {
     fun replaceSource(context: Context, account: MailAccountConfig, source: String, contacts: List<MailContact>) {
         require(source != "local" && contacts.all { it.source == source })
         save(context, namespace(account), load(context, account).filterNot { it.source == source } + contacts)
+    }
+
+    @Synchronized
+    fun mergeLocal(context: Context, account: MailAccountConfig, firstId: String, secondId: String) {
+        require(firstId != secondId)
+        val all = load(context, account)
+        val first = all.single { it.id == firstId }
+        val second = all.single { it.id == secondId }
+        require(first.source == "local" && second.source == "local")
+        require(first.emails.any { email -> second.emails.any { it.equals(email, true) } })
+        val primary = requireNotNull(Ezvcard.parse(first.vcard).first())
+        val secondary = requireNotNull(Ezvcard.parse(second.vcard).first())
+        secondary.properties.forEach { property ->
+            if (property !in primary.properties) primary.addProperty(property)
+        }
+        val canonical = Ezvcard.write(primary).version(VCardVersion.V4_0).go()
+        require(canonical.toByteArray(Charsets.UTF_8).size <= 256 * 1024)
+        save(context, namespace(account), all.filterNot { it.id == firstId || it.id == secondId } + first.copy(vcard = canonical))
     }
 
     private fun save(context: Context, namespace: String, contacts: List<MailContact>) {
