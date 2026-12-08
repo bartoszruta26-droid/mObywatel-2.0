@@ -24,6 +24,8 @@ class LocalExpiryRemindersScreenTest {
             ObywatelTheme { LocalExpiryRemindersScreen(onBack = { backCount++ }) }
         }
         composeRule.onNodeWithText("Terminy i powiadomienia").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Przypomnienia lokalne").assertDoesNotExist()
+        composeRule.onNodeWithText("Ustawienia powiadomień i przypomnień").performScrollTo().performClick()
         composeRule.onNodeWithText("Lista nie potwierdza ważności ani autentyczności dokumentów.", substring = true)
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Przypomnienia lokalne").performScrollTo().assertIsDisplayed()
