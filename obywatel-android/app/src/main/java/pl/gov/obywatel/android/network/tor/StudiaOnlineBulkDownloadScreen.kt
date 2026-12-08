@@ -157,9 +157,8 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text("Wybrana trasa: ${downloadService.selectedMode.label}", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Diagnostyka Guardian Project Tor") {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Diagnostyka Guardian Project Tor", style = MaterialTheme.typography.titleMedium)
                 OutlinedButton(
                     enabled = !running && !checkingTor && downloadService.selectedMode == DownloadConnectionMode.GUARDIAN_TOR,
                     onClick = {
@@ -202,9 +201,8 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                     else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Konto studia-online.pl") {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Konto studia-online.pl", style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (sessionCookieCount > 0) "Wykryto $sessionCookieCount ciasteczek dostępnych dla ścieżki pobierania. Nie wyświetlamy ich wartości. Aktywność sesji potwierdzi dopiero odpowiedź serwera."
                     else "Brak ciasteczek sesyjnych. Zaloguj się na stronie, aby pobierać materiały wymagające konta.",
@@ -317,7 +315,10 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                         onClose = { showLogin = false }
                     )
                 }
-                Text("Trasa pobierania", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Trasa pobierania") {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DownloadConnectionMode.values().forEach { mode ->
                         OutlinedButton(
@@ -346,8 +347,10 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Divider()
-                Text("Zakres numerów materiałów", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Zakres i katalog pobierania") {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = firstId,
