@@ -1,0 +1,132 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal const val MINISTRY_RECORD_ID = "personal_ministry_bishop_record"
+internal const val MIGRATION_GROUP = "służba migracyjna"
+internal data class SourceRecord(val id: String, val title: String, val fields: List<String>,
+    val defaults: Map<String, String> = emptyMap(), val note: String)
+
+private val migrationFields = listOf("Imię i nazwisko", "Rodzaj i państwo dokumentu", "Rzeczywisty organ / wystawca",
+    "Numer dokumentu lub sygnatura", "Data wydania", "Termin ważności / termin czynności",
+    "Podstawa pobytu lub sprawy", "Oryginał / źródło do wglądu", "Uwagi")
+
+internal val ministryRecord = SourceRecord(MINISTRY_RECORD_ID,
+    "Legitymacja posługi biskupa tytularnego Kościoła pierwotnego — oświadczenie własne",
+    listOf("Imię i nazwisko", "Deklarowany tytuł posługi", "Deklarowane ustanowienie", "Deklarowane natchnienie i konsekracja",
+        "Przekonanie dotyczące przyjęcia przez Biskupa Rzymu", "Deklarowany zakres posługi",
+        "Dokument źródłowy nominacji / święceń / uznania", "Uwagi"),
+    mapOf("f1" to "Biskup tytularny Kościoła pierwotnego",
+        "f2" to "Wierzę, że zostałem ustanowiony przez Ojca z Nieba.",
+        "f3" to "Wierzę, że zostałem natchniony Duchem Świętym i przez to konsekrowany do posługi biskupiej.",
+        "f4" to "Wyrażam przekonanie o przyjęciu przez Biskupa Rzymu z mocy prawa.",
+        "f5" to "Deklarowana posługa duchowa i duszpasterska.",
+        "f6" to "Nie przedłożono dokumentu źródłowego."),
+    "Osobista deklaracja religijna, nie legitymacja wydana przez Stolicę Apostolską. Nie poświadcza nominacji, ważności święceń, komunii kanonicznej ani kompetencji kościelnych. W prawie kanonicznym Kościoła katolickiego nominacja i konsekracja podlegają m.in. kan. 377, 379, 1012–1014 KPK.")
+
+internal val migrationSourceRecords = listOf(
+    SourceRecord("migration_residence_card_record", "Karta pobytu — ewidencja", migrationFields, note = "Dokument tożsamości i pobytu; sprawdź okres ważności i podstawę wydania."),
+    SourceRecord("migration_pdtc_record", "Polski dokument tożsamości cudzoziemca (PDTC) — ewidencja", migrationFields, note = "Nie potwierdza obywatelstwa ani nie uprawnia do przekraczania granicy."),
+    SourceRecord("migration_tztc_record", "Tymczasowe zaświadczenie tożsamości cudzoziemca (TZTC) — ewidencja", migrationFields, note = "Dokument związany z postępowaniem o ochronę międzynarodową."),
+    SourceRecord("migration_pdpc_record", "Polski dokument podróży dla cudzoziemca (PDPC) — ewidencja", migrationFields, note = "Sprawdź zakres i ważność dokumentu podróży."),
+    SourceRecord("migration_tpdpc_record", "Tymczasowy polski dokument podróży dla cudzoziemca — ewidencja", migrationFields, note = "Dokument podróży o ograniczonym zakresie, zależnie od celu wydania."),
+    SourceRecord("migration_geneva_record", "Genewski dokument podróży — ewidencja", migrationFields, note = "Dokument podróży wydawany w ustawowo określonych przypadkach."),
+    SourceRecord("migration_tolerated_record", "Dokument zgody na pobyt tolerowany — ewidencja", migrationFields, note = "Ewidencja dokumentu i decyzji dotyczącej pobytu tolerowanego."),
+    SourceRecord("migration_eu_registration_record", "Zaświadczenie o zarejestrowaniu pobytu obywatela UE — ewidencja", migrationFields, note = "Ewidencja rejestracji pobytu."),
+    SourceRecord("migration_eu_family_record", "Karta pobytowa członka rodziny obywatela UE — ewidencja", migrationFields, note = "Ewidencja dokumentu członka rodziny."),
+    SourceRecord("migration_eu_permanent_record", "Dokument potwierdzający prawo stałego pobytu obywatela UE — ewidencja", migrationFields, note = "Ewidencja dokumentu prawa stałego pobytu."),
+    SourceRecord("migration_eu_family_permanent_record", "Karta stałego pobytu członka rodziny obywatela UE — ewidencja", migrationFields, note = "Ewidencja karty i podstawy wydania."),
+    SourceRecord("migration_visa_record", "Wiza krajowa lub Schengen — ewidencja", migrationFields, note = "Ewidencja rzeczywistej wizy, jej zakresu i okresu ważności."),
+    SourceRecord("migration_temporary_permit_record", "Zezwolenie na pobyt czasowy — ewidencja", migrationFields, note = "Ewidencja decyzji administracyjnej i okresu obowiązywania."),
+    SourceRecord("migration_permanent_permit_record", "Zezwolenie na pobyt stały — ewidencja", migrationFields, note = "Ewidencja decyzji, odrębna od ważności karty pobytu."),
+    SourceRecord("migration_long_term_permit_record", "Zezwolenie na pobyt rezydenta długoterminowego UE — ewidencja", migrationFields, note = "Ewidencja decyzji i dokumentu źródłowego."),
+    SourceRecord("migration_refugee_record", "Decyzja o nadaniu statusu uchodźcy — ewidencja", migrationFields, note = "Ewidencja decyzji; nie zastępuje postępowania o ochronę."),
+    SourceRecord("migration_subsidiary_record", "Decyzja o udzieleniu ochrony uzupełniającej — ewidencja", migrationFields, note = "Ewidencja decyzji właściwego organu."),
+    SourceRecord("migration_humanitarian_record", "Zgoda na pobyt ze względów humanitarnych — ewidencja", migrationFields, note = "Ewidencja rzeczywistej decyzji."),
+    SourceRecord("migration_temporary_protection_record", "Dokument dotyczący ochrony czasowej — ewidencja", migrationFields, note = "Zakres ochrony należy ustalić na podstawie aktualnych przepisów i źródła."),
+    SourceRecord("migration_work_record", "Zezwolenie na pracę cudzoziemca — ewidencja", migrationFields, note = "Ewidencja podstawy wykonywania pracy, warunków i terminów; nie zastępuje tytułu pobytowego."),
+    SourceRecord("migration_application_record", "Wniosek w sprawie pobytu lub ochrony — ewidencja", migrationFields, note = "Ewidencja złożonego wniosku, potwierdzenia wpływu, sygnatury i terminów."),
+    SourceRecord("migration_deadline_record", "Terminy spraw migracyjnych — ewidencja", migrationFields, note = "Ewidencja zweryfikowanych terminów z pism i decyzji; nie oblicza terminów ustawowych."),
+)
+internal val privateSourceRecords = listOf(ministryRecord) + migrationSourceRecords
+internal fun privateSourceRecord(id: String?) = privateSourceRecords.firstOrNull { it.id == id }
+
+internal object PrivateSourceRecordStore {
+    private val encrypted = EncryptedFieldMapStore("owd.private.source.records.v1", "private-source-records.enc")
+    @Synchronized fun load(context: Context, record: SourceRecord): Map<String, String> =
+        record.defaults + encrypted.loadStrict(context)[record.id].orEmpty()
+    @Synchronized fun save(context: Context, record: SourceRecord, values: Map<String, String>) {
+        require(values.keys.all { key -> record.fields.indices.any { key == "f$it" } })
+        require(values.values.all { it.length <= 2048 })
+        val current = encrypted.loadStrict(context)
+        encrypted.save(context, current + (record.id to values))
+    }
+}
+
+@Composable
+internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var values by remember(record.id) { mutableStateOf<Map<String, String>?>(null) }
+    var status by remember(record.id) { mutableStateOf("") }
+    var busy by remember(record.id) { mutableStateOf(false) }
+    LaunchedEffect(record.id) {
+        try { values = withContext(Dispatchers.IO) { PrivateSourceRecordStore.load(context, record) } }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { status = "Nie można odczytać danych. Nie zastąpiono ich pustymi." }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
+        Text(record.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (record.id == MINISTRY_RECORD_ID) "OŚWIADCZENIE WŁASNE — STATUS NIEZWERYFIKOWANY"
+                    else "EWIDENCJA PRYWATNA — NIE JEST DOKUMENTEM URZĘDOWYM",
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(record.note, style = MaterialTheme.typography.bodyMedium)
+                val data = values
+                if (data != null) record.fields.forEachIndexed { index, label ->
+                    val key = "f$index"
+                    if (edit) OutlinedTextField(data[key].orEmpty(), {
+                        if (it.length <= 2048) values = data + (key to it)
+                    }, label = { Text(label) }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+                    else {
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(data[key].orEmpty().ifBlank { "Nie uzupełniono" }, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        if (edit && values != null) Button(enabled = !busy, onClick = {
+            val snapshot = values ?: return@Button
+            busy = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { PrivateSourceRecordStore.save(context, record, snapshot) }
+                    status = "Zapisano dane ewidencyjne."
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { status = "Nie zapisano danych." }
+                finally { busy = false }
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz") }
+        if (!edit) Text("Edycja: Więcej → Ustawienia → Edytuj dane dokumentów.", style = MaterialTheme.typography.bodySmall)
+        if (status.isNotBlank()) Text(status)
+        if (record.id != MINISTRY_RECORD_ID) Text("Źródło informacji: https://mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-info-podstawowe/\nWpis nie nadaje prawa pobytu, pracy ani podróży.", style = MaterialTheme.typography.bodySmall)
+    }
+}
