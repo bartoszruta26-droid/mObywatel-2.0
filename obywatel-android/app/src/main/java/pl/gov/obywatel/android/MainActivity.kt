@@ -1736,6 +1736,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
+                    activeService == "Asystent" -> AssistantConversationScreen(onBack = { activeService = null })
                     activeService == "Informacje prawne" -> LegalInformationScreen(
                         onBack = { activeService = null }
                     )
@@ -3053,6 +3054,17 @@ private fun SettingsMenuScreen(
             fontWeight = FontWeight.Bold)
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
+        var showLocalPin by remember { mutableStateOf(false) }
+        ProfileActionCard("PIN aplikacji", "Ustaw, zmień lub wyłącz PIN (0–8 cyfr)", Icons.Filled.Security) {
+            showLocalPin = !showLocalPin
+        }
+        if (showLocalPin) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    LocalAccessSettings()
+                }
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2EC)),
