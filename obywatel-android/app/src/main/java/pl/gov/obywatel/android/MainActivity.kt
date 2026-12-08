@@ -1835,45 +1835,38 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             ) {
                                 Spacer(Modifier.height(18.dp))
                                 if (selectedTab == 0) {
-                                    if (documentCardStyle == "small") {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            IdentityDashboardCard(
-                                                onOpen = { openDocumentCard("identity") },
-                                                tileStyle = documentCardStyle,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Spacer(Modifier.weight(1f))
-                                            Spacer(Modifier.weight(1f))
-                                        }
-                                    } else {
-                                        IdentityDashboardCard(
-                                            onOpen = { openDocumentCard("identity") },
-                                            tileStyle = documentCardStyle
-                                        )
-                                    }
-                                    Spacer(Modifier.height(12.dp))
                                     val dashboardDocuments = documentDisplayOptions.filter {
                                         !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "dashboard"
                                     } + listOfNotNull(documentDisplayOptions.firstOrNull {
                                         it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden"
                                     }?.let { Triple("vat_group", "Służba VAT", it.third) })
-                                    if (dashboardDocuments.isNotEmpty()) {
+                                    if (dashboardDocuments.isNotEmpty() || documentPlacements["identity"] == "dashboard") {
                                         Text("Dokumenty", color = MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        DashboardDocumentGrid(dashboardDocuments, documentCardStyle, ::openDocumentCard)
+                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.testTag("dashboard-documents-heading"))
+                                        if (documentPlacements["identity"] == "dashboard") {
+                                            DashboardIdentityPlacementCard(documentCardStyle) { openDocumentCard("identity") }
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                        if (dashboardDocuments.isNotEmpty()) DashboardDocumentGrid(dashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
                                     val otherDashboardDocuments = documentDisplayOptions.filter {
-                                        !it.first.startsWith("vat_") && documentPlacements[it.first] == "other"
+                                        !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "other"
                                     }
-                                    if (otherDashboardDocuments.isNotEmpty()) {
+                                    if (otherDashboardDocuments.isNotEmpty() || documentPlacements["identity"] == "other") {
                                         Text("Inne dokumenty", color = MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
+                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.testTag("dashboard-other-documents-heading"))
+                                        if (documentPlacements["identity"] == "other") {
+                                            DashboardIdentityPlacementCard(documentCardStyle) { openDocumentCard("identity") }
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                        if (otherDashboardDocuments.isNotEmpty()) DashboardDocumentGrid(otherDashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "Zarządzaj",
-                                        color = Color(0xFF83DFFF),
+                                        color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.clickable { showDemoDocuments = true }
@@ -1885,12 +1878,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         shape = RoundedCornerShape(18.dp),
                                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF91D9F8),
-                                            contentColor = Color(0xFF102D5D)
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     ) {
                                         Icon(painter = painterResource(R.drawable.lib_ic_plus),
-                                            contentDescription = null, tint = Color(0xFF102D5D),
+                                            contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(24.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Text("Dodaj dokument", style = MaterialTheme.typography.titleMedium,
@@ -3442,6 +3435,27 @@ private fun VatDocumentGroupTile(
             }
         }
     }
+}
+
+@Composable
+private fun DashboardIdentityPlacementCard(documentCardStyle: String, onOpen: () -> Unit) {
+        if (documentCardStyle == "small") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IdentityDashboardCard(
+                    onOpen = onOpen,
+                    tileStyle = documentCardStyle,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
+            }
+        } else {
+            IdentityDashboardCard(
+                onOpen = onOpen,
+                tileStyle = documentCardStyle
+            )
+        }
+
 }
 
 @Composable
