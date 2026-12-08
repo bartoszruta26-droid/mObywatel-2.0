@@ -189,6 +189,15 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     if (davOpen) AlertDialog(onDismissRequest = { davOpen = false; secret = "" }, title = { Text(if (davUpload == null) "CardDAV" else "Wyślij wybrany kontakt do CardDAV") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (davUpload == null) "Podaj adres HTTPS konkretnej książki adresowej. Zostaną pobrane zmienione kontakty." else "Potwierdź przesłanie wizytówki: " + davUpload?.name + ". Dane zostaną zapisane na wybranym serwerze.")
+            if (davUpload?.source?.startsWith("carddav:") == true) OutlinedButton(onClick = {
+                val upload = davUpload ?: return@OutlinedButton
+                davOpen = false; secret = ""; davUpload = null
+                work {
+                    val client = MailCardDavClient.nextcloud(requireNotNull(NextcloudAccountStore.load(context)))
+                    require(upload.source == client.source && upload.href.isNotBlank()) { "Kontakt nie należy do tej książki Nextcloud." }
+                    MailContactStore.add(context, account, listOf(client.upload(upload)))
+                }
+            }) { Text("Potwierdź zapis w skonfigurowanym Nextcloud") }
             OutlinedTextField(endpoint, { endpoint = it.take(2048) }, label = { Text("Adres książki") })
             OutlinedTextField(login, { login = it.take(256) }, label = { Text("Login") })
             OutlinedTextField(secret, { secret = it.take(512) }, label = { Text("Hasło aplikacji") }, visualTransformation = PasswordVisualTransformation())
@@ -236,6 +245,11 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                         }
                     }.onSuccess { selected = null; qr = it }.onFailure { status = "Wizytówka jest za duża do pojedynczego QR."; selected = null }
                 }) { Text("Pokaż vCard jako QR") }
+                if (contact.source == MailAndroidContacts.SOURCE && contact.href.isNotBlank()) OutlinedButton(onClick = {
+                    runCatching { context.startActivity(MailAndroidContacts.editIntent(contact)) }
+                        .onFailure { status = "Nie można otworzyć oryginalnego kontaktu Androida." }
+                    selected = null
+                }) { Text("Edytuj oryginał w Androidzie") }
                 if (contact.source != MailAndroidContacts.SOURCE) OutlinedButton(onClick = {
                     selected = null; editing = contact; name = contact.name; email = contact.emails.joinToString(", "); groups = contact.groups.joinToString(", "); editor = true
                 }) { Text("Edytuj kontakt") }
