@@ -697,9 +697,8 @@ internal fun DocumentOriginalAttachments(
             .onFailure { status.value = it.localizedMessage ?: "Nie udało się zapisać zdjęcia." }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Oryginał dokumentu") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Oryginał dokumentu", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Text("Dołącz skan lub plik źródłowy. Załączniki są przypisane do tego dokumentu i szyfrowane lokalnie.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (!readOnly) {
