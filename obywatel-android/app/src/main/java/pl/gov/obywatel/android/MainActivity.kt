@@ -1308,7 +1308,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showCredentialAppearanceEditor -> { showCredentialAppearanceEditor = false; showSettingsMenu = true }
             showTranslationLanguageSettings -> { showTranslationLanguageSettings = false; showSettingsMenu = true }
             showTorClientSettings -> { showTorClientSettings = false; showSettingsMenu = true }
-            showStudiaOnlineBulkDownload -> { showStudiaOnlineBulkDownload = false; selectedTab = 4 }
+            showStudiaOnlineBulkDownload -> { showStudiaOnlineBulkDownload = false; showSettingsMenu = true }
             showApplicationAppearanceSettings -> { showApplicationAppearanceSettings = false; showSettingsMenu = true }
             showIdentityDesigner -> { showIdentityDesigner = false; showSettingsMenu = true }
             showPublicServicesBrowser -> { showPublicServicesBrowser = false }
@@ -1435,7 +1435,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     showTranslationLanguageSettings -> MedicalTranslationLanguagesSettingsScreen(onBack = { showTranslationLanguageSettings = false; showSettingsMenu = true })
                     showTorClientSettings -> TorClientSettingsScreen(onBack = { showTorClientSettings = false; showSettingsMenu = true })
                     showStudiaOnlineBulkDownload -> StudiaOnlineBulkDownloadScreen(
-                        onBack = { showStudiaOnlineBulkDownload = false; selectedTab = 4 }
+                        onBack = { showStudiaOnlineBulkDownload = false; showSettingsMenu = true }
                     )
                     showApplicationAppearanceSettings -> ApplicationAppearanceSettingsScreen(
                         appearance = LocalApplicationAppearance.current,
@@ -1596,6 +1596,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         onManageTranslationLanguages = { showSettingsMenu = false; showTranslationLanguageSettings = true },
                         onManageTorClients = { showSettingsMenu = false; showTorClientSettings = true },
+                        onOpenStudiaOnlineArchive = { showSettingsMenu = false; showStudiaOnlineBulkDownload = true },
                         onManageCredentialAppearance = { showSettingsMenu = false; showCredentialAppearanceEditor = true },
                         onManageDocumentEditing = { showSettingsMenu = false; showDocumentEditorCatalog = true },
                         onOpenCertificates = { showSettingsMenu = false; showCertificates = true },
@@ -1862,7 +1863,6 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     selectedTab == 3 -> QrToolsScreen()
                     selectedTab == 4 -> MoreMenuScreen(
                         onOpenSettings = { showSettingsMenu = true },
-                        onOpenStudiaOnlineArchive = { showStudiaOnlineBulkDownload = true },
                         onOpenHelp = { activeService = "Pomoc i informacje" },
                         onOpenNotifications = { activeService = "Powiadomienia" },
                         onOpenHistory = { activeService = "Historia działań" },
@@ -2376,8 +2376,7 @@ private fun MoreMenuScreen(
     onOpenHelp: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenLegalInformation: () -> Unit,
-    onOpenStudiaOnlineArchive: () -> Unit
+    onOpenLegalInformation: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -2388,12 +2387,6 @@ private fun MoreMenuScreen(
         Text("Informacje, bezpieczeństwo i ustawienia", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Historia działań", "Lista czynności w aplikacji", Icons.Filled.CalendarMonth, onOpenHistory)
         ProfileActionCard("Powiadomienia", "Terminy i przypomnienia lokalne", Icons.Filled.NotificationsNone, onOpenNotifications)
-        ProfileActionCard(
-            "Archiwum materiałów – pobierz moje pliki",
-            "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
-            Icons.Filled.Description,
-            onOpenStudiaOnlineArchive
-        )
         ProfileActionCard("Pomoc i informacje", "Instrukcje korzystania z aplikacji", Icons.Filled.Info, onOpenHelp)
         ProfileActionCard("Ustawienia", "Dane, wygląd i preferencje", Icons.Filled.Settings, onOpenSettings)
         ProfileActionCard("Informacje prawne", "Podstawy prawne, prawa obywatelskie i zasady działania aplikacji", Icons.Filled.Description, onOpenLegalInformation)
@@ -3022,6 +3015,7 @@ private fun SettingsMenuScreen(
     onManageApplicationAppearance: () -> Unit,
     onManageTranslationLanguages: () -> Unit,
     onManageTorClients: () -> Unit,
+    onOpenStudiaOnlineArchive: () -> Unit,
     onManageCredentialAppearance: () -> Unit,
     onManageDocumentEditing: () -> Unit,
     onOpenCertificates: () -> Unit,
@@ -3089,6 +3083,12 @@ private fun SettingsMenuScreen(
             onManageCredentialAppearance
         )
         Text("Narzędzia i dokumenty", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        ProfileActionCard(
+            "Archiwum materiałów – pobierz moje pliki",
+            "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
+            Icons.Filled.Description,
+            onOpenStudiaOnlineArchive
+        )
         ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
         ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.Description, onOpenIdentityDesigner)
         ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.Description, onOpenImportedDocuments)
