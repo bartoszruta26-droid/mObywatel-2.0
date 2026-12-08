@@ -18,10 +18,10 @@ internal fun MailAccountConfig.cacheIdentity(): String =
 
 internal data class MailFolderEntry(val path: String, val label: String, val role: String, val syncedAt: Long = 0L)
 internal data class MailHeader(val folder: String, val validity: Long, val uid: Long,
-    val subject: String, val sender: String, val recipient: String, val date: Long, val seen: Boolean, val popUid: String = "", val messageId: String = "", val replyTo: String = "") {
+    val subject: String, val sender: String, val recipient: String, val date: Long, val seen: Boolean, val popUid: String = "", val messageId: String = "", val replyTo: String = "", val cc: String = "") {
     val key: String get() = "$folder\u0000$validity\u0000$uid\u0000$popUid"
     fun matches(query: String): Boolean {
-        val text = "$subject $sender $recipient $folder".lowercase(Locale.ROOT)
+        val text = "$subject $sender $recipient $cc $folder".lowercase(Locale.ROOT)
         return query.lowercase(Locale.ROOT).trim().split(Regex("\\s+")).all { it in text }
     }
 }
@@ -50,7 +50,7 @@ internal object MailImapRepository {
         val headers = rows.values.filter { it["type"] == "header" }.map {
             MailHeader(it.getValue("folder"), it.getValue("validity").toLong(), it.getValue("uid").toLong(),
                 it.getValue("subject"), it.getValue("sender"), it.getValue("recipient"),
-                it.getValue("date").toLong(), it.getValue("seen").toBoolean(), it["popUid"].orEmpty(), it["messageId"].orEmpty(), it["replyTo"].orEmpty())
+                it.getValue("date").toLong(), it.getValue("seen").toBoolean(), it["popUid"].orEmpty(), it["messageId"].orEmpty(), it["replyTo"].orEmpty(), it["cc"].orEmpty())
         }.sortedByDescending { it.date }
         return MailSnapshot(folders, headers, meta["updated"]?.toLongOrNull() ?: 0)
     }
@@ -65,7 +65,7 @@ internal object MailImapRepository {
             snapshot.headers.forEach { h ->
                 put("h:${h.key}", mapOf("type" to "header", "folder" to h.folder, "validity" to h.validity.toString(),
                     "uid" to h.uid.toString(), "subject" to h.subject, "sender" to h.sender, "recipient" to h.recipient,
-                    "date" to h.date.toString(), "seen" to h.seen.toString(), "popUid" to h.popUid, "messageId" to h.messageId, "replyTo" to h.replyTo))
+                    "date" to h.date.toString(), "seen" to h.seen.toString(), "popUid" to h.popUid, "messageId" to h.messageId, "replyTo" to h.replyTo, "cc" to h.cc))
             }
         }
 
@@ -159,7 +159,8 @@ internal object MailImapRepository {
                                 msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
                                 (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, msg.isSet(Flags.Flag.SEEN),
                                 messageId = msg.getHeader("Message-ID")?.firstOrNull().orEmpty().take(998),
-                                replyTo = msg.replyTo.orEmpty().joinToString(", ").take(1500))
+                                replyTo = msg.replyTo.orEmpty().joinToString(", ").take(1500),
+                                cc = msg.getRecipients(Message.RecipientType.CC).orEmpty().joinToString(", ").take(1500))
                         }
                         val now = System.currentTimeMillis()
                         next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
@@ -272,7 +273,8 @@ internal object MailImapRepository {
                         msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
                         (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, true, uid,
                         msg.getHeader("Message-ID")?.firstOrNull().orEmpty().take(998),
-                        msg.replyTo.orEmpty().joinToString(", ").take(1500))
+                        msg.replyTo.orEmpty().joinToString(", ").take(1500),
+                        msg.getRecipients(Message.RecipientType.CC).orEmpty().joinToString(", ").take(1500))
                 }
                 val now = System.currentTimeMillis()
                 next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
@@ -331,13 +333,18 @@ internal object MailImapRepository {
     /** SMTP submission requires an explicit UI action. No automatic retries after uncertain delivery. */
     fun send(account: MailAccountConfig, password: String, to: String, subject: String, text: String,
         replyToMessageId: String? = null, attachments: List<OutgoingMailAttachment> = emptyList(),
-        receipts: MailReceiptOptions = MailReceiptOptions()): MailSubmissionResult {
+        receipts: MailReceiptOptions = MailReceiptOptions(), cc: String = "", bcc: String = ""): MailSubmissionResult {
         require(account.smtpHost.isNotBlank() && password.isNotBlank()) { "Uzupełnij SMTP i hasło." }
         require(subject.length <= 1000 && '\r' !in subject && '\n' !in subject)
         require(text.length <= 128 * 1024)
-        val recipients = jakarta.mail.internet.InternetAddress.parse(to, true)
-        require(recipients.isNotEmpty() && recipients.size <= 50)
-        recipients.forEach { it.validate() }
+        fun parseRecipients(raw: String): Array<jakarta.mail.internet.InternetAddress> =
+            if (raw.isBlank()) emptyArray() else jakarta.mail.internet.InternetAddress.parse(raw, true).also { list ->
+                list.forEach { it.validate(); require(!it.isGroup) }
+            }
+        val recipients = parseRecipients(to)
+        val ccRecipients = parseRecipients(cc)
+        val bccRecipients = parseRecipients(bcc)
+        require(recipients.size + ccRecipients.size + bccRecipients.size in 1..50)
         val protocol = if (account.smtpStartTls) "smtp" else "smtps"
         val props = Properties().apply {
             setProperty("mail.$protocol.auth", "true")
@@ -352,7 +359,8 @@ internal object MailImapRepository {
         val session = Session.getInstance(props)
         val message = com.sun.mail.smtp.SMTPMessage(session).apply {
             setFrom(jakarta.mail.internet.InternetAddress(account.address, true))
-            setRecipients(Message.RecipientType.TO, recipients)
+            if (recipients.isNotEmpty()) setRecipients(Message.RecipientType.TO, recipients)
+            if (ccRecipients.isNotEmpty()) setRecipients(Message.RecipientType.CC, ccRecipients)
             setSubject(subject, "UTF-8")
             if (attachments.isEmpty()) setText(text, "UTF-8") else {
                 require(attachments.size <= 5 && attachments.sumOf { it.bytes.size.toLong() } <= MAX_ATTACHMENT_BYTES)
@@ -378,9 +386,27 @@ internal object MailImapRepository {
         try {
             transport.connect(account.smtpHost, account.smtpPort.toInt(), account.login, password)
             val dsnSupported = transport.supportsExtension("DSN")
-            transport.sendMessage(message, message.allRecipients)
+            // BCC is envelope-only; it is deliberately absent from the MIME message.
+            transport.sendMessage(message, recipients + ccRecipients + bccRecipients)
             return MailSubmissionResult(receipts.delivery && dsnSupported, receipts.delivery && !dsnSupported, receipts.read)
         } finally { runCatching { transport.close() } }
+    }
+
+    @Synchronized
+    fun setSeen(context: Context, account: MailAccountConfig, password: String, header: MailHeader, seen: Boolean): MailSnapshot {
+        if (header.popUid.isEmpty()) connected(account, password) { store ->
+            val folder = store.getFolder(header.folder) as IMAPFolder
+            try {
+                folder.open(Folder.READ_WRITE)
+                require(folder.uidValidity == header.validity)
+                requireNotNull(folder.getMessageByUID(header.uid)).setFlag(Flags.Flag.SEEN, seen)
+            } finally { if (folder.isOpen) folder.close(false) }
+        }
+        // POP3 has no shared read flag; retain it locally by UIDL.
+        val current = load(context, account)
+        val next = current.copy(headers = current.headers.map { if (it.key == header.key) it.copy(seen = seen) else it })
+        save(context, account, next)
+        return next
     }
 
     /** MOVE is server-atomic when supported. Never emulate with global EXPUNGE. */
