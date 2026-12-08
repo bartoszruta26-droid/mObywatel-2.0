@@ -182,9 +182,9 @@ internal fun DonationLedgerScreen(documentId: String, readOnly: Boolean, onBack:
             }
         }
         if (!readOnly) {
+            CollapsibleGraphicSettingsSection("Nowy wpis ewidencji") {
             OutlinedTextField(entityName, { entityName = it }, label = { Text(definition.entityLabel) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Text("Nowy wpis ewidencji", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             field("date", "Data otrzymania darowizny", "RRRR-MM-DD")
             field("donor", "Darczyńca — imię i nazwisko / nazwa")
             field("donorIdentifier", "Identyfikator darczyńcy (opcjonalnie)", "NIP / PESEL / inny identyfikator")
@@ -216,9 +216,11 @@ internal fun DonationLedgerScreen(documentId: String, readOnly: Boolean, onBack:
                     message = "Wpis dodany i zapisany."
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj wpis do ewidencji") }
+            }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
         }
-        Text("Wpisy ewidencji (${entries.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        CollapsibleGraphicSettingsSection("Wpisy ewidencji") {
+        Text("Liczba wpisów: ${entries.size}")
         if (entries.isEmpty()) Text("Ewidencja nie zawiera jeszcze wpisów.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         entries.forEachIndexed { index, entry ->
             Card(Modifier.fillMaxWidth()) {
@@ -237,6 +239,7 @@ internal fun DonationLedgerScreen(documentId: String, readOnly: Boolean, onBack:
                     }
                 }
             }
+        }
         }
         if (!readOnly) Text("Ewidencja pomocnicza. Nie zastępuje ksiąg rachunkowych, ewidencji wymaganych przepisami podatkowymi ani pokwitowania darowizny.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
