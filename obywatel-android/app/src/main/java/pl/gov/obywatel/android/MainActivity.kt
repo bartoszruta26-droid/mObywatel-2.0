@@ -1297,7 +1297,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
-            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON") -> { activeService = null; showSettingsMenu = true }
+            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON", "Korespondencja urzędowa") -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1567,6 +1567,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
                         onManageMail = { showSettingsMenu = false; activeService = "Ustawienia poczty" },
+                        onOpenOfficialMail = { showSettingsMenu = false; activeService = "Korespondencja urzędowa" },
                         onManageNotifications = { showSettingsMenu = false; activeService = "Ustawienia powiadomień" },
                         onManageNextcloud = { showSettingsMenu = false; activeService = "Nextcloud" },
                         onManageTranslationLanguages = { showSettingsMenu = false; showTranslationLanguageSettings = true },
@@ -1681,6 +1682,10 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Ustawienia powiadomień" -> LocalExpiryRemindersScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Wiadomości" -> MailInboxScreen(onBack = { activeService = null })
                     activeService == "Ustawienia poczty" -> MailSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    activeService == "Korespondencja urzędowa" -> OfficialMailNotificationScreen(
+                        onBack = { activeService = null; showSettingsMenu = true },
+                        onOpenMailSettings = { activeService = "Ustawienia poczty" }
+                    )
                     activeService == "Baza dokumentów JSON" -> DocumentCatalogUpdateScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
@@ -2952,6 +2957,7 @@ private fun SettingsMenuScreen(
     onManageApplicationAppearance: () -> Unit,
     onManageAi: () -> Unit,
     onManageMail: () -> Unit,
+    onOpenOfficialMail: () -> Unit,
     onManageNotifications: () -> Unit,
     onManageNextcloud: () -> Unit,
     onManageTranslationLanguages: () -> Unit,
@@ -3015,6 +3021,9 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
         }
         CollapsibleGraphicSettingsSection("Narzędzia") {
+            MoreResourceTile("Korespondencja urzędowa — ePUAP i e-Doręczenia",
+                "Integracja IMAP i rejestr powiadomień", R.drawable.lib_ic_document,
+                "Otwórz  ›", modifier = Modifier.testTag("settings-official-mail"), onClick = onOpenOfficialMail)
             MoreResourceTile("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów",
                 R.drawable.lib_ic_edit, "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
                 onClick = onManageDocumentEditing)
