@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,9 @@ private data class LocalAssistantMessage(val user: Boolean, val text: String)
 @Composable
 internal fun AssistantConversationScreen(onBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val mode = remember(context) { AssistantPreferences.mode(context) }
+    val preferredModel = remember(context) { AssistantPreferences.preferredModel(context) }
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
     val messages = remember { mutableStateListOf<LocalAssistantMessage>() }
@@ -52,7 +56,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
 
     fun submit() {
         val text = draft.trim()
-        if (text.isBlank() || text.length > 2000) return
+        if (!mode.local || text.isBlank() || text.length > 2000) return
         messages.add(LocalAssistantMessage(true, text))
         messages.add(LocalAssistantMessage(false, localAssistantHelp(text)))
         while (messages.size > 40) { messages.removeAt(0); messages.removeAt(0) }
@@ -64,9 +68,13 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
         Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
         Text("Asystent AI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Model LLM: brak aktywnego silnika. Dostępna pomoc lokalna.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
+        if (mode.local) {
+            Text("Model LLM: brak aktywnego silnika. Dostępna pomoc lokalna.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            preferredModel?.let { Text("Preferowany model: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
+        }
+        if (mode.autoPilot) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("AutoPilot", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text("Połączenie z wtyczką: niedostępne. Model lokalny: ${if (bridgeStatus.phase == BridgeLocalPhase.OPEN) "gotowy" else "zamknięty"}; transport: brak.",
@@ -78,26 +86,30 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
                 if (externalStatus.isNotBlank()) Text(externalStatus, style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (messages.isEmpty()) Text("W czym mogę pomóc? Wpisz pytanie dotyczące aplikacji.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        messages.forEach { message ->
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor =
-                if (message.user) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
-                    Text(message.text, style = MaterialTheme.typography.bodyMedium)
+        if (mode.local) {
+            if (messages.isEmpty()) Text("W czym mogę pomóc? Wpisz pytanie dotyczące aplikacji.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            messages.forEach { message ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor =
+                    if (message.user) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
+                        Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
+            OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
+                modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text("Wiadomość") },
+                minLines = 2, maxLines = 5)
+            Button(onClick = { submit() }, enabled = draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
+            OutlinedButton(onClick = { showDictation = !showDictation }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showDictation) "Zwiń dyktowanie" else "Dyktowanie lokalne")
+            }
+            if (showDictation) LocalDictationPanel(onUseDraft = { text -> draft = text.take(2000); showDictation = false })
+            TextButton(onClick = { messages.clear(); draft = "" }) { Text("Wyczyść rozmowę") }
+        } else {
+            Text("Tryb AutoPilot: otwórz ChatGPT. Bez aktywnego transportu wiadomości nie są przekazywane wtyczce.", style = MaterialTheme.typography.bodyMedium)
         }
-        OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
-            modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text("Wiadomość") },
-            minLines = 2, maxLines = 5)
-        Button(onClick = { submit() }, enabled = draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
-        OutlinedButton(onClick = { showDictation = !showDictation }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showDictation) "Zwiń dyktowanie" else "Dyktowanie lokalne")
-        }
-        if (showDictation) LocalDictationPanel(onUseDraft = { text -> draft = text.take(2000); showDictation = false })
-        TextButton(onClick = { messages.clear(); draft = "" }) { Text("Wyczyść rozmowę") }
         Text("Rozmowa pozostaje w pamięci tego ekranu. Nie jest wysyłana automatycznie do ChatGPT ani do AutoPilota.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
