@@ -198,7 +198,9 @@ class DocumentCatalogTest {
             assertTrue("Brak pól wystawcy, organu, procedury lub wzoru dla $id",
                 schema.map { it.key }.containsAll(workflowKeys))
         }
-        assertEquals(17, existingGroups.size)
+        assertEquals(19, existingGroups.size)
+        assertTrue("Brak grupy budowlanej", "służba budownictwu" in existingGroups)
+        assertTrue(MIGRATION_GROUP in existingGroups)
         assertTrue("Służba VAT" in existingGroups)
         val passportFields = documentEditorFieldDefinitions("holy_see_passport_service").map { it.key }.toSet()
         assertTrue(passportFields.containsAll(setOf("passportTypeCode", "passportTypeDescription", "issuingEntity")))
