@@ -4,6 +4,9 @@ package pl.gov.obywatel.android
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -538,19 +541,18 @@ fun PaymentLedgerScreen(onBack: () -> Unit, onOpenDonationLedger: (String) -> Un
         content: @Composable ColumnScope.() -> Unit
     ) {
         val expanded = id in expandedFinanceSections
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(title, style = MaterialTheme.typography.titleMedium)
-                        description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                    Button(onClick = {
-                        expandedFinanceSections = if (expanded) expandedFinanceSections - id else expandedFinanceSections + id
-                    }) { Text(if (expanded) "Zwiń" else "Rozwiń") }
-                }
-                if (expanded) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-            }
+        MoreTileSurface {
+            MoreTileHeading(title, description.orEmpty(),
+                modifier = Modifier.clickable {
+                    expandedFinanceSections = if (expanded) expandedFinanceSections - id else expandedFinanceSections + id
+                },
+                leading = { androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Filled.AccountBalance, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp)) },
+                trailing = { Text(if (expanded) "Zwiń  ⌃" else "Rozwiń  ⌄", color = MaterialTheme.colorScheme.primary,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) })
+            if (expanded) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
         }
     }
 
