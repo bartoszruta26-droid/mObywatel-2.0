@@ -72,6 +72,8 @@ import kotlin.math.roundToInt
 import kotlin.math.abs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,6 +91,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -3609,6 +3612,7 @@ private fun DashboardDocumentGrid(
 
     val baseTileHeight = when (tileStyle) { "list" -> 68.dp; "small" -> 92.dp; else -> 116.dp }
     val memberStripHeight = 44.dp
+    val preferredStackStepX = when (tileStyle) { "small" -> 6.dp; "list" -> 10.dp; else -> 8.dp }
 
     // Jeden nasłuch czujnika na całą siatkę, zamiast osobnego listenera dla każdego kafelka.
     val sensorManager = remember(context) {
@@ -3687,7 +3691,7 @@ private fun DashboardDocumentGrid(
                                 rotationX = if (motionEnabled) animatedRotationX else 0f
                                 rotationY = if (motionEnabled) animatedRotationY else 0f
                                 cameraDistance = 28f * density
-                                shadowElevation = if (motionEnabled || isDragged) elevation.toPx() else 0f
+                                shadowElevation = if (!isStack && (motionEnabled || isDragged)) elevation.toPx() else 0f
                                 val cellWidth = size.width + 8.dp.toPx()
                                 val cellHeight = size.height + 8.dp.toPx()
                                 translationX = if (isDragged && !isSplitting) dragOffsetX else previewColumnDelta * cellWidth * previewProgress
@@ -3698,9 +3702,10 @@ private fun DashboardDocumentGrid(
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { touch ->
                                         resetDrag()
-                                        val selected = if (isStack) DocumentTileStackState.memberIndexAt(
-                                            touch.y, size.height.toFloat(), memberStripHeight.toPx(), stackMembers.size
-                                        ) else 0
+                                        val selected = if (isStack) DocumentTileStackState.staggeredGeometry(
+                                            size.width.toFloat(), size.height.toFloat(), memberStripHeight.toPx(),
+                                            preferredStackStepX.toPx(), stackMembers.size
+                                        )?.memberAt(touch.x, touch.y) else 0
                                         if (selected != null) {
                                             draggedId = id
                                             dragStartIndex = visibleDocuments.indexOfFirst { it.first == id }
@@ -3789,36 +3794,58 @@ private fun DashboardDocumentGrid(
                             }
                             .testTag("dashboard-document-$id"),
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
-                        border = androidx.compose.foundation.BorderStroke(
+                        colors = CardDefaults.cardColors(containerColor = if (isStack) Color.Transparent else MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = if (isStack) 0.dp else elevation),
+                        border = if (isStack) null else androidx.compose.foundation.BorderStroke(
                             if (dropTargetId == id) 2.dp else 1.dp,
                             if (dropTargetId == id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                         )
                     ) {
                         if (isStack) {
-                            Column(Modifier.fillMaxSize()) {
-                                stackMembers.forEachIndexed { index, (memberId, memberTitle, _) ->
-                                    val last = index == stackMembers.lastIndex
-                                    Box(Modifier.fillMaxWidth()
-                                        .then(if (last) Modifier.weight(1f) else Modifier.height(memberStripHeight))
+                            BoxWithConstraints(Modifier.fillMaxSize()) {
+                                val density = LocalDensity.current
+                                val geometry = with(density) {
+                                    DocumentTileStackState.staggeredGeometry(
+                                        constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(),
+                                        memberStripHeight.toPx(), preferredStackStepX.toPx(), stackMembers.size
+                                    )
+                                } ?: return@BoxWithConstraints
+                                val memberWidth = with(density) { geometry.cardWidth.toDp() }
+                                val memberHeight = with(density) { geometry.cardHeight.toDp() }
+                                stackMembers.forEachIndexed { index, (memberId, memberTitle, memberIcon) ->
+                                    val x = with(density) { geometry.left(index).toDp() }
+                                    val y = with(density) { geometry.top(index).toDp() }
+                                    Box(Modifier.align(Alignment.TopStart)
+                                        .absoluteOffset(x = x, y = y)
+                                        .width(memberWidth).height(memberHeight)
                                         .graphicsLayer {
-                                            // Highlight only the foreground part selected for separation.
                                             if (isSplitting && index >= splitIndex) {
                                                 alpha = 0.78f
                                                 translationX = dragOffsetX.coerceIn(-8.dp.toPx(), 8.dp.toPx())
                                                 translationY = dragOffsetY.coerceIn(-6.dp.toPx(), 6.dp.toPx())
                                             }
                                         }
-                                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                                         .clickable { onOpen(memberId) }
                                         .testTag("stack-card-$memberId")) {
                                         DocumentTileArtwork(memberId, Modifier.fillMaxSize())
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Row(Modifier.fillMaxWidth().height(memberStripHeight).padding(horizontal = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
                                             Text(memberTitle, color = Color.White, maxLines = 2,
+                                                style = if (tileStyle == "small") MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
                                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                            if (index == 0) TextButton(onClick = { openedStackId = id }) { Text("⋮", color = Color.White) }
+                                            if (index == 0) {
+                                                Box(Modifier.size(28.dp).clickable { openedStackId = id },
+                                                    contentAlignment = Alignment.Center) {
+                                                    Text("⋮", color = Color.White, fontWeight = FontWeight.Bold)
+                                                }
+                                            } else {
+                                                Image(painter = painterResource(documentTileIconResource(context, memberId, memberIcon)),
+                                                    contentDescription = null, modifier = Modifier.size(18.dp),
+                                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+                                            }
                                         }
                                     }
                                 }
