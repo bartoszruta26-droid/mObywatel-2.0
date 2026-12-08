@@ -616,6 +616,7 @@ class MainActivity : ComponentActivity() {
             setRecentsScreenshotEnabled(false)
         }
         CommonsSvgRetryScheduler.ensureScheduled(this)
+        runCatching { DocumentCatalogUpdateScheduler.schedule(this) }
         runCatching { AutomaticRecoveryStore.schedule(this); AutomaticRecoveryStore.request(this) }
         // Recover the persisted opt-in schedule after process/device restart.
         runCatching { LocalExpiryReminderScheduler.ensureScheduled(this) }
@@ -1296,7 +1297,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
-            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień") -> { activeService = null; showSettingsMenu = true }
+            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON") -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1579,6 +1580,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onOpenPaymentLedger = { showSettingsMenu = false; showPaymentLedger = true },
                         onManageDocumentVisibility = { openDocumentVisibilityCatalog() },
                         onManageDocumentBrandAssets = { showSettingsMenu = false; showDocumentBrandAssets = true },
+                        onManageJsonCatalog = { showSettingsMenu = false; activeService = "Baza dokumentów JSON" },
                         onEditDocumentBranding = { target -> showSettingsMenu = false; documentBrandTarget = target },
                         onEditDocuments = { category -> selectedEditorCategory = category; showSettingsMenu = false; showDocumentsEditor = true },
                         onEditDisability = { showSettingsMenu = false; showDisabilitySettings = true },
@@ -1679,6 +1681,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Ustawienia powiadomień" -> LocalExpiryRemindersScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Wiadomości" -> MailInboxScreen(onBack = { activeService = null })
                     activeService == "Ustawienia poczty" -> MailSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    activeService == "Baza dokumentów JSON" -> DocumentCatalogUpdateScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
@@ -2971,6 +2974,7 @@ private fun SettingsMenuScreen(
     onBack: () -> Unit,
     onManageDocumentVisibility: () -> Unit,
     onManageDocumentBrandAssets: () -> Unit,
+    onManageJsonCatalog: () -> Unit,
     onEditDocumentBranding: (String) -> Unit,
     onEditDocuments: (String) -> Unit,
     onEditDisability: () -> Unit,
@@ -3043,6 +3047,7 @@ private fun SettingsMenuScreen(
         )
         }
         CollapsibleGraphicSettingsSection("Narzędzia i dokumenty") {
+        ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
         ProfileActionCard(
             "Archiwum materiałów – pobierz moje pliki",
             "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
