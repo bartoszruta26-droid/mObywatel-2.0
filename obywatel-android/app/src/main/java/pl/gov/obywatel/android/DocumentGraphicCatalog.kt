@@ -138,11 +138,16 @@ internal fun DocumentGraphicCatalogScreen(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(GraphicDocumentCatalog.definitions, key = { it.id }) { definition ->
+            val groups = GraphicDocumentCatalog.definitions.groupBy { documentVisibilityGroup(it.id) }.entries.toList()
+            items(groups, key = { it.key }) { (group, definitions) ->
+                CollapsibleGraphicSettingsSection(group) {
+                definitions.forEach { definition ->
                 ProfileActionCard(definition.title,
                     if (definition.kind == DocumentPreviewKind.CREDENTIAL) "Podgląd legitymacji / karty"
                     else "Podgląd dokumentu ewidencyjnego", Icons.Filled.Description) {
                     onSelect(definition.id)
+                }
+                }
                 }
             }
         }
