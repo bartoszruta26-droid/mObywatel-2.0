@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
-import android.app.KeyguardManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import org.junit.Assume.assumeFalse
+import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -16,29 +17,47 @@ class EntryPrototypeDisclosureTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun entryExplainsIndependentStatusAndUsesOnlySystemCredentialPrompt() {
+    fun entryExplainsIndependentStatusAndOptionalAppPin() {
+        assumeTrue(LocalAccessCredentialStore.mode(composeRule.activity) == null)
         composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
-        val context = composeRule.activity
-        val deviceSecure = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
-        composeRule.onNodeWithText(if (deviceSecure) "Zaloguj się" else "Kontynuuj").performClick()
+        composeRule.onNodeWithText("Kontynuuj").performClick()
         composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
-        val keyguard = composeRule.activity.getSystemService(KeyguardManager::class.java)
-        val message = if (keyguard?.isDeviceSecure == true) {
-            "Potwierdź dostęp w systemowym oknie blokady Androida."
-        } else {
-            "Brak blokady urządzenia — dostęp nie jest uwierzytelniany."
-        }
-        composeRule.onNodeWithText(message).assertIsDisplayed()
+        composeRule.onNodeWithText("Nie ustawiono PIN-u aplikacji. Możesz kontynuować bez PIN-u.").assertIsDisplayed()
         composeRule.onNodeWithText("Tryb demonstracyjny").assertDoesNotExist()
         composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
-        composeRule.onNodeWithText("Hasło", substring = false).assertDoesNotExist()
+        composeRule.onNodeWithText("PIN aplikacji", substring = false).assertDoesNotExist()
+        composeRule.onNodeWithText("Hasło aplikacji", substring = false).assertDoesNotExist()
     }
+
+    @Test
+    fun configuredAppPinRejectsWrongSecretAndAllowsCorrectSecret() {
+        val context = composeRule.activity.applicationContext
+        assumeTrue(LocalAccessCredentialStore.mode(context) == null)
+        val pin = "123456".toCharArray()
+        try {
+            assertEquals(LocalAccessResult.SUCCESS, LocalAccessCredentialStore.configure(context, LocalAccessMode.PIN, pin, null))
+            composeRule.activityRule.scenario.recreate()
+            composeRule.onNodeWithText("Zaloguj się", substring = false).performClick()
+            composeRule.onNodeWithText("Wpisz PIN").assertIsDisplayed()
+            composeRule.onNodeWithText("PIN aplikacji", substring = false).performTextInput("654321")
+            composeRule.onNodeWithText("Zaloguj się", substring = false).performClick()
+            composeRule.waitUntil(15_000) {
+                runCatching { composeRule.onNodeWithText("Niepoprawny PIN lub hasło.").assertIsDisplayed() }.isSuccess
+            }
+            composeRule.onNodeWithText("PIN aplikacji", substring = false).performTextInput("123456")
+            composeRule.onNodeWithText("Zaloguj się", substring = false).performClick()
+            composeRule.waitUntil(15_000) {
+                runCatching { composeRule.onNodeWithText("Wpisz PIN").assertDoesNotExist() }.isSuccess
+            }
+        } finally {
+            LocalAccessCredentialStore.disable(context, pin)
+            pin.fill('\u0000')
+        }
+    }
+
     @Test
     fun recreatedActivityDoesNotRestoreUnlockedStage() {
-        val keyguard = composeRule.activity.getSystemService(KeyguardManager::class.java)
-        // The emulator has no PIN. Secure-device prompts are owned by Android
-        // and must be exercised separately without injecting credentials.
-        assumeFalse(keyguard == null || keyguard.isDeviceSecure)
+        assumeTrue(LocalAccessCredentialStore.mode(composeRule.activity) == null)
         composeRule.onNodeWithText("Kontynuuj").performClick()
         composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
         composeRule.onNodeWithText("Kontynuuj").performClick()
@@ -46,5 +65,4 @@ class EntryPrototypeDisclosureTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("Dzień dobry!").assertIsDisplayed()
     }
-
 }
