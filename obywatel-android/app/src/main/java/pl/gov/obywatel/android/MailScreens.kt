@@ -23,15 +23,19 @@ internal data class MailAccountConfig(
     val pop3Port: String = "995",
     val smtpHost: String = "",
     val smtpPort: String = "465",
-    val smtpStartTls: Boolean = false
+    val smtpStartTls: Boolean = false,
+    val imapHost: String = "",
+    val imapPort: String = "993"
 ) {
     fun validated(): MailAccountConfig {
         fun host(value: String) = value.trim().matches(Regex("[A-Za-z0-9.-]{1,253}")) && value.contains(".")
         require(address.trim().matches(Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))) { "Wpisz poprawny adres e-mail." }
-        require(host(pop3Host) && host(smtpHost)) { "Wpisz nazwy serwerów POP3 i SMTP." }
+        require((imapHost.isNotBlank() && host(imapHost)) || (imapHost.isBlank() && host(pop3Host))) { "Wpisz poprawny serwer IMAP lub POP3." }
+        require(smtpHost.isBlank() || host(smtpHost)) { "Nieprawidłowy serwer SMTP." }
+        require((imapPort.toIntOrNull() ?: 0) in 1..65535) { "Nieprawidłowy port IMAP." }
         require((pop3Port.toIntOrNull() ?: 0) in 1..65535 && (smtpPort.toIntOrNull() ?: 0) in 1..65535) { "Nieprawidłowy port." }
         return copy(address = address.trim(), login = login.trim().ifBlank { address.trim() },
-            pop3Host = pop3Host.trim(), smtpHost = smtpHost.trim())
+            pop3Host = pop3Host.trim(), smtpHost = smtpHost.trim(), imapHost = imapHost.trim())
     }
 }
 
@@ -40,13 +44,17 @@ internal object MailAccountStore {
     fun load(context: Context): MailAccountConfig? = store.loadStrict(context)["account"]?.let {
         MailAccountConfig(it.getValue("address"), it.getValue("login"), it.getValue("pop3Host"),
             it.getValue("pop3Port"), it.getValue("smtpHost"), it.getValue("smtpPort"),
-            it.getValue("smtpStartTls").toBooleanStrict())
+            it.getValue("smtpStartTls").toBooleanStrict(), it["imapHost"].orEmpty(), it["imapPort"] ?: "993")
     }
-    fun save(context: Context, config: MailAccountConfig) {
+    fun password(context: Context, config: MailAccountConfig): String? = store.loadStrict(context)["secret"]?.takeIf { it["account"] == config.cacheIdentity() }?.get("password")
+    fun save(context: Context, config: MailAccountConfig, password: String = "") {
         val c = config.validated()
+        val oldSecret = if (password.isEmpty()) password(context, c) else password
         store.save(context, mapOf("account" to mapOf("address" to c.address, "login" to c.login,
             "pop3Host" to c.pop3Host, "pop3Port" to c.pop3Port, "smtpHost" to c.smtpHost,
-            "smtpPort" to c.smtpPort, "smtpStartTls" to c.smtpStartTls.toString())))
+            "smtpPort" to c.smtpPort, "smtpStartTls" to c.smtpStartTls.toString(),
+            "imapHost" to c.imapHost, "imapPort" to c.imapPort),
+            "secret" to mapOf("account" to c.cacheIdentity(), "password" to oldSecret.orEmpty())))
     }
 }
 
@@ -55,6 +63,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf(MailAccountConfig()) }
+    var secret by remember { mutableStateOf("") }
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -73,6 +82,11 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             OutlinedTextField(config.address, { config = config.copy(address = it.take(254)) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.login, { config = config.copy(login = it.take(254)) }, label = { Text("Login (opcjonalny)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
         }
+        CollapsibleGraphicSettingsSection("Poczta przychodząca — IMAP") {
+            OutlinedTextField(config.imapHost, { config = config.copy(imapHost = it.take(253)) }, label = { Text("Serwer IMAP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
+            OutlinedTextField(config.imapPort, { config = config.copy(imapPort = it.filter(Char::isDigit).take(5)) }, label = { Text("Port IMAP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
+            Text("TLS wymagany; port 993. IMAP umożliwia synchronizację folderów.")
+        }
         CollapsibleGraphicSettingsSection("Poczta przychodząca — POP3") {
             OutlinedTextField(config.pop3Host, { config = config.copy(pop3Host = it.take(253)) }, label = { Text("Serwer POP3") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.pop3Port, { config = config.copy(pop3Port = it.filter(Char::isDigit).take(5)) }, label = { Text("Port POP3") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
@@ -87,14 +101,18 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             }
         }
         CollapsibleGraphicSettingsSection("Uwierzytelnianie i synchronizacja") {
-            Text("Adaptery POP3 i SMTP nie są jeszcze podłączone. Na tym etapie aplikacja nie pobiera haseł i nie łączy się z serwerem.")
+            OutlinedTextField(secret, { secret = it.take(1024) }, label = { Text("Hasło lub hasło aplikacji") },
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
+            Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór obsługuje IMAP; POP3 i wysyłanie SMTP pozostają nieaktywne.")
         }
         Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
             busy = true
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { MailAccountStore.save(context, snapshot) }
+                    withContext(Dispatchers.IO) { MailAccountStore.save(context, snapshot, secret) }
+                    secret = ""
                     status = "Zapisano szyfrowaną konfigurację konta."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (failure: Exception) { status = failure.message ?: "Nie udało się zapisać ustawień." }
@@ -105,26 +123,3 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-@Composable
-internal fun MailInboxScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var config by remember { mutableStateOf<MailAccountConfig?>(null) }
-    var status by remember { mutableStateOf("Odczytywanie konfiguracji…") }
-    LaunchedEffect(Unit) {
-        try {
-            config = withContext(Dispatchers.IO) { MailAccountStore.load(context) }
-            status = if (config == null) "Skonfiguruj konto w Więcej → Ustawienia → Poczta elektroniczna."
-                else "Konto skonfigurowane. Odbieranie POP3 i wysyłanie SMTP nie są jeszcze wdrożone."
-        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { status = "Nie można odczytać konfiguracji poczty." }
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("‹ Powrót") }
-        Text("Poczta elektroniczna", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        config?.let { Text(it.address, fontWeight = FontWeight.Medium) }
-        Text(status)
-        CollapsibleGraphicSettingsSection("Odebrane") { Text("Oczekiwanie na implementację odbioru POP3.") }
-        CollapsibleGraphicSettingsSection("Wysłane") { Text("Oczekiwanie na implementację wysyłania SMTP i lokalnego rejestru.") }
-    }
-}
