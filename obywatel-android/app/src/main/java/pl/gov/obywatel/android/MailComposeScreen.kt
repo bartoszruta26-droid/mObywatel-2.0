@@ -44,7 +44,7 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
                             if (it.moveToFirst()) it.getString(0) else null
                         } ?: "zalacznik"
                         val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { readMailBytes(it, remaining) }
-                        OutgoingMailAttachment(safeMailFileName(name), bytes)
+                        OutgoingMailAttachment(safeMailFileName(name), bytes, safeMailMimeType(context.contentResolver.getType(uri)))
                     }
                     draft = draft.copy(attachments = draft.attachments + selected)
                     attachmentStatus = ""
