@@ -44,7 +44,8 @@ internal object MailDraftStore {
                 part.copyInto(bytes, offset)
                 offset += part.size
             }
-            OutgoingMailAttachment(safeMailFileName(fields.getValue("attachmentName$index")), bytes)
+            OutgoingMailAttachment(safeMailFileName(fields.getValue("attachmentName$index")), bytes,
+                safeMailMimeType(fields["attachmentMime$index"]))
         }
         return metadata(fields, attachments)
     }
@@ -65,6 +66,7 @@ internal object MailDraftStore {
             draft.attachments.forEachIndexed { index, attachment ->
                 put("attachmentName$index", safeMailFileName(attachment.name))
                 put("attachmentSize$index", attachment.bytes.size.toString())
+                put("attachmentMime$index", safeMailMimeType(attachment.mimeType))
                 var offset = 0
                 var chunk = 0
                 while (offset < attachment.bytes.size) {
