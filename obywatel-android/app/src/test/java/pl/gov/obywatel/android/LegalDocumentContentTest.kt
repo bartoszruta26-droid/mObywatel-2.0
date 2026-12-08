@@ -194,7 +194,7 @@ class LegalDocumentContentTest {
     fun foundationAndSelfOrganizationLegalInformationSeparatesDeclarationsFromLegalStatus() {
         val text = legalText("foundation_ngo_and_self_organization")
         assertTrue(text.contains("FUNDACJA, ORGANIZACJA POZARZĄDOWA"))
-        assertTrue(text.contains("nie tworzy jednak automatycznie nowej osoby prawnej"))
+        assertTrue(text.contains("Nie tworzy jednak automatycznie nowej osoby prawnej"))
         assertTrue(text.contains("co najmniej dwóch lat"))
         assertTrue(text.contains("statusu konsultacyjnego ECOSOC"))
     }
