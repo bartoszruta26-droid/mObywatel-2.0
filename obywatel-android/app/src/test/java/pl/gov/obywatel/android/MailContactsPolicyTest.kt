@@ -7,6 +7,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MailContactsPolicyTest {
+    @Test fun editingPreservesOtherVCardPropertiesAndRemoteIdentity() {
+        val raw = "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Anna\r\nEMAIL:a@example.org\r\nTEL:123456789\r\nUID:urn:uuid:123\r\nEND:VCARD\r\n"
+        val original = MailContactCodec.parse(raw, "carddav:test").single().copy(href = "https://example.org/book/a.vcf", etag = "\"v1\"")
+        val edited = MailContactCodec.edit(original, "Anna Nowak", "a@example.org,b@example.org", "Praca")
+        assertEquals(original.id, edited.id)
+        assertEquals(original.href, edited.href)
+        assertEquals(original.etag, edited.etag)
+        assertEquals("Anna Nowak", edited.name)
+        assertEquals(listOf("a@example.org", "b@example.org"), edited.emails)
+        assertEquals(listOf("Praca"), edited.groups)
+        val card = ezvcard.Ezvcard.parse(edited.vcard).first()
+        assertTrue(card.telephoneNumbers.isNotEmpty())
+        assertEquals("urn:uuid:123", card.uid.value)
+    }
+
     @Test fun vcardVersionsPreserveNamesAndEmail() {
         val source = MailContactCodec.create("Żaneta Kowalska", "zaneta@example.org", listOf("Praca"))
         for (version in listOf(VCardVersion.V2_1, VCardVersion.V3_0, VCardVersion.V4_0)) {
