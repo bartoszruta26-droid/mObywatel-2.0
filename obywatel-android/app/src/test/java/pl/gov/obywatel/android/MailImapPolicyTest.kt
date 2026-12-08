@@ -23,6 +23,18 @@ class MailImapPolicyTest {
         assertNotEquals(header.key, header.copy(folder = "Spam").key)
     }
 
+    @Test fun attachmentNamesAndSizesAreBounded() {
+        assertEquals("invoice.pdf", safeMailFileName("../invoice.pdf"))
+        assertEquals("zalacznik", safeMailFileName(".."))
+        assertArrayEquals(byteArrayOf(1, 2), readMailBytes(byteArrayOf(1, 2).inputStream(), 2))
+        assertTrue(runCatching { readMailBytes(byteArrayOf(1, 2, 3).inputStream(), 2) }.isFailure)
+    }
+
+    @Test fun popUidDistinguishesMessages() {
+        val h = MailHeader("INBOX", 0L, 0L, "Test", "", "", 0L, true, "uid-1")
+        assertNotEquals(h.key, h.copy(popUid = "uid-2").key)
+    }
+
     @Test fun credentialsAndCacheAreBoundToAccountAndEndpoint() {
         val account = MailAccountConfig(address = "user@example.org", imapHost = "imap.example.org").validated()
         assertEquals("993", account.imapPort)
