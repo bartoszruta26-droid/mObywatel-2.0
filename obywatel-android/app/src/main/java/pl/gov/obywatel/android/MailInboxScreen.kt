@@ -391,7 +391,21 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 text = { Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                     if (drafts.isEmpty()) Text("Brak szkiców.")
                     drafts.forEach { saved ->
-                        TextButton(onClick = { savedDrafts = null; draft = saved; status = "" }) {
+                        TextButton(onClick = {
+                            savedDrafts = null
+                            val config = account
+                            if (config != null) {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        draft = withContext(Dispatchers.IO) { MailDraftStore.open(context, config, saved.id) }
+                                        status = ""
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (_: Exception) { status = "Nie można odtworzyć szkicu wraz z załącznikami." }
+                                    finally { busy = false }
+                                }
+                            }
+                        }) {
                             Text(saved.subject.ifBlank { "(Bez tematu)" })
                         }
                     }
