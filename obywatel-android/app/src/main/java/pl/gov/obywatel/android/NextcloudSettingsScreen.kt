@@ -90,10 +90,7 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
         val selected = module
         if (selected == null) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Połączenie z własnym serwerem", fontWeight = FontWeight.Bold)
+            CollapsibleGraphicSettingsSection("Połączenie z własnym serwerem") {
                     OutlinedTextField(server, { if (it.length <= 2048) server = it }, label = { Text("Adres HTTPS Nextcloud") },
                         modifier = Modifier.fillMaxWidth(), enabled = loaded && !busy, singleLine = true)
                     OutlinedTextField(login, { if (it.length <= 256) login = it }, label = { Text("Nazwa użytkownika") },
@@ -132,8 +129,8 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
                             }
                         }) { Text("Rozłącz i usuń dane połączenia") }
                     }
-                }
             }
+            CollapsibleGraphicSettingsSection("Moduły Nextcloud") {
             NextcloudModule.entries.forEach { entry ->
                 ProfileActionCard(entry.title, entry.protocol, when (entry) {
                     NextcloudModule.PASSWORDS -> Icons.Filled.Lock
@@ -142,6 +139,7 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
                 }) {
                     if (!busy) { module = entry; items = emptyList(); status = "" }
                 }
+            }
             }
         } else {
             Text("Protokół: ${selected.protocol}", style = MaterialTheme.typography.bodySmall)
@@ -152,7 +150,9 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
                     runCatching { uriHandler.openUri(NextcloudUrls.web(NextcloudUrls.base(saved.server), selected).toString()) }
                         .onFailure { status = "Nie udało się otworzyć modułu w przeglądarce." }
                 }, modifier = Modifier.fillMaxWidth()) { Text("Otwórz moduł Nextcloud w przeglądarce") }
-                if (selected != NextcloudModule.PASSWORDS) {
+                if (selected == NextcloudModule.TABLES) {
+                    NextcloudTablesPanel(saved)
+                } else if (selected != NextcloudModule.PASSWORDS) {
                     Button(enabled = !busy, onClick = {
                         items = emptyList()
                         operation {
@@ -184,10 +184,11 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
             when (selected) {
                 NextcloudModule.PASSWORDS -> Text("Własny magazyn haseł otwiera się w przeglądarce. Natywny adapter sesji, odblokowania i szyfrowania Passwords wymaga dalszej implementacji. Hasła nie są pobierane do AI, schowka ani powiadomień.")
                 NextcloudModule.FILES -> Text("Pierwszy etap: odczyt listy głównego katalogu WebDAV. Nawigacja folderów, pobieranie i zapisywanie plików wymagają dalszego wdrożenia.")
+                NextcloudModule.TABLES -> Text("Odczyt tabel, kolumn i stron wierszy. Edycja danych pozostaje dostępna w module WWW.")
                 NextcloudModule.NOTES -> Text("Pierwszy etap: lista tytułów i kategorii. Edycja treści, wersjonowanie oraz synchronizacja wymagają dalszego wdrożenia.")
                 NextcloudModule.CALENDAR, NextcloudModule.TASKS -> {
                     Text("Pierwszy etap: odczyt kolekcji CalDAV. Import zdarzeń i zadań, cykliczność oraz synchronizacja wymagają dalszego wdrożenia.")
-                    OfficialDeadlinePanel()
+                    CollapsibleGraphicSettingsSection("Termin urzędowy – przypomnienie") { OfficialDeadlinePanel() }
                 }
             }
         }
@@ -237,6 +238,85 @@ private fun OfficialDeadlinePanel() {
             }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj przypomnienie") }
             Text("Wymaga zgody Androida na powiadomienia systemowe. Android może opóźniać dostarczenie; kontroluj terminy niezależnie.", style = MaterialTheme.typography.bodySmall)
             if (status.isNotBlank()) Text(status)
+        }
+    }
+}
+
+/** Native read-only Tables browser; no rows are persisted or forwarded to other services. */
+@Composable
+private fun NextcloudTablesPanel(account: NextcloudAccount) {
+    val scope = rememberCoroutineScope()
+    var tables by remember(account) { mutableStateOf<List<NextcloudTable>>(emptyList()) }
+    var table by remember(account) { mutableStateOf<NextcloudTable?>(null) }
+    var columns by remember(account) { mutableStateOf<List<NextcloudTableColumn>>(emptyList()) }
+    var rows by remember(account) { mutableStateOf<List<NextcloudTableRow>>(emptyList()) }
+    var offset by remember(account) { mutableIntStateOf(0) }
+    var busy by remember(account) { mutableStateOf(false) }
+    var status by remember(account) { mutableStateOf("") }
+    var loaded by remember(account) { mutableStateOf(false) }
+
+    fun run(block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        status = ""
+        scope.launch {
+            try { block() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { status = "Nie udało się odczytać danych Tables. Sprawdź dostępność aplikacji, wersję API i uprawnienia." }
+            finally { busy = false }
+        }
+    }
+    fun open(target: NextcloudTable, start: Int) = run {
+        val result = withContext(Dispatchers.IO) {
+            val client = NextcloudClient(account)
+            client.tableColumns(target.id) to client.tableRows(target.id, start)
+        }
+        table = target
+        columns = result.first
+        rows = result.second
+        offset = start
+    }
+
+    CollapsibleGraphicSettingsSection("Dostępne tabele") {
+        Button(enabled = !busy, onClick = {
+            run {
+                tables = withContext(Dispatchers.IO) { NextcloudClient(account).tables() }
+                loaded = true
+                table = null; columns = emptyList(); rows = emptyList(); offset = 0
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Pobierz listę tabel") }
+        if (loaded && tables.isEmpty()) Text("Brak dostępnych tabel.")
+        tables.forEach { entry ->
+            OutlinedButton(enabled = !busy, onClick = { open(entry, 0) }, modifier = Modifier.fillMaxWidth()) {
+                Text(entry.title + if (entry.rowsCount >= 0) " · ${entry.rowsCount} wierszy" else "")
+            }
+        }
+    }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+    table?.let { current ->
+        Text(current.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Kolumny") {
+            columns.forEach { column -> Text("${column.title} · ${column.type}") }
+            if (columns.isEmpty()) Text("Brak kolumn.")
+        }
+        CollapsibleGraphicSettingsSection("Wiersze") {
+            Text("Od: ${offset + 1} · na stronie: ${rows.size}")
+            if (rows.isEmpty()) Text("Brak wierszy na tej stronie.")
+            rows.forEach { row ->
+                androidx.compose.runtime.key(row.id) {
+                    CollapsibleGraphicSettingsSection("Wiersz ${row.id}") {
+                        columns.forEach { column ->
+                            Text(column.title, fontWeight = FontWeight.SemiBold)
+                            Text(row.cells[column.id].orEmpty().ifBlank { "—" })
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(enabled = !busy && offset > 0, onClick = { open(current, (offset - NEXTCLOUD_TABLE_PAGE_SIZE).coerceAtLeast(0)) }) { Text("Poprzednia") }
+                TextButton(enabled = !busy && rows.size == NEXTCLOUD_TABLE_PAGE_SIZE, onClick = { open(current, offset + NEXTCLOUD_TABLE_PAGE_SIZE) }) { Text("Następna") }
+            }
         }
     }
 }
