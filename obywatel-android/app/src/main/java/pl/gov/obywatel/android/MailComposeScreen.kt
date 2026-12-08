@@ -12,17 +12,25 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 internal data class MailDraft(val to: String = "", val subject: String = "", val text: String = "",
-    val replyToMessageId: String? = null, val attachments: List<OutgoingMailAttachment> = emptyList(), val receipts: MailReceiptOptions = MailReceiptOptions())
+    val replyToMessageId: String? = null, val attachments: List<OutgoingMailAttachment> = emptyList(), val receipts: MailReceiptOptions = MailReceiptOptions(),
+    val cc: String = "", val bcc: String = "", val id: String = java.util.UUID.randomUUID().toString())
 
 @Composable
 internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String,
-    onBack: () -> Unit, onSend: (MailDraft) -> Unit) {
+    onBack: () -> Unit, onSend: (MailDraft) -> Unit, account: MailAccountConfig? = null,
+    onSaveDraft: ((MailDraft) -> Unit)? = null) {
     var draft by remember(initial) { mutableStateOf(initial) }
     var confirm by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     var attachmentStatus by remember { mutableStateOf("") }
+    var contacts by remember { mutableStateOf<List<MailContact>>(emptyList()) }
+    LaunchedEffect(account) {
+        if (account != null) contacts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { MailContactStore.load(context, account) }.getOrDefault(emptyList())
+        }
+    }
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -52,6 +60,21 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         Text("Nowa wiadomość", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(draft.to, { draft = draft.copy(to = it.take(4096)) }, label = { Text("Do") },
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+        mailRecipientSuggestions(contacts, draft.to).forEach { suggestion ->
+            TextButton(onClick = { draft = draft.copy(to = mailApplySuggestion(draft.to, suggestion)) }, enabled = !busy) { Text(suggestion) }
+        }
+        CollapsibleGraphicSettingsSection("DW i UDW") {
+            OutlinedTextField(draft.cc, { draft = draft.copy(cc = it.take(4096)) }, label = { Text("DW — do wiadomości") },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+            mailRecipientSuggestions(contacts, draft.cc).forEach { suggestion ->
+                TextButton(onClick = { draft = draft.copy(cc = mailApplySuggestion(draft.cc, suggestion)) }, enabled = !busy) { Text(suggestion) }
+            }
+            OutlinedTextField(draft.bcc, { draft = draft.copy(bcc = it.take(4096)) }, label = { Text("UDW — ukryta kopia") },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+            mailRecipientSuggestions(contacts, draft.bcc).forEach { suggestion ->
+                TextButton(onClick = { draft = draft.copy(bcc = mailApplySuggestion(draft.bcc, suggestion)) }, enabled = !busy) { Text(suggestion) }
+            }
+        }
         OutlinedTextField(draft.subject, { draft = draft.copy(subject = it.take(1000)) }, label = { Text("Temat") },
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         OutlinedTextField(draft.text, { draft = draft.copy(text = it.take(128 * 1024)) }, label = { Text("Treść") },
@@ -86,12 +109,16 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
         if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-        Button(onClick = { confirm = true }, enabled = !busy && !loading && draft.to.isNotBlank(),
+        if (onSaveDraft != null) OutlinedButton(onClick = { onSaveDraft(draft) }, enabled = !busy && !loading,
+            modifier = Modifier.fillMaxWidth()) { Text("Zapisz szkic lokalnie") }
+        Button(onClick = { confirm = true }, enabled = !busy && !loading && listOf(draft.to, draft.cc, draft.bcc).any { it.isNotBlank() },
             modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Potwierdź wysłanie") }, text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Odbiorca: " + draft.to)
+            if (draft.cc.isNotBlank()) Text("DW: " + draft.cc)
+            if (draft.bcc.isNotBlank()) Text("UDW: " + draft.bcc)
             if (draft.receipts.delivery) Text("Żądanie raportu dostarczenia (DSN)")
             if (draft.receipts.read) Text("Prośba o potwierdzenie odczytania (MDN)")
         } },
