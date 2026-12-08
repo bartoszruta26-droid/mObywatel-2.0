@@ -24,6 +24,55 @@ internal object MailAndroidContacts {
         return android.content.Intent(android.content.Intent.ACTION_EDIT, uri)
     }
 
+    /** Explicitly export missing local contacts. Never overwrite or delete system contacts. */
+    fun exportMissing(context: Context, contacts: List<MailContact>): Int {
+        require(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
+        require(ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED)
+        val native = read(context)
+        val known = native.flatMap { it.emails }.map { it.lowercase(java.util.Locale.ROOT) }.toMutableSet()
+        val knownNames = native.map { it.name.trim().lowercase(java.util.Locale.ROOT) }.toMutableSet()
+        var inserted = 0
+        for (contact in contacts.filter { it.source == "local" }) {
+            val addresses = contact.emails.map { it.lowercase(java.util.Locale.ROOT) }
+            val name = contact.name.trim().lowercase(java.util.Locale.ROOT)
+            if (addresses.any { it in known } || name in knownNames || addresses.isEmpty()) continue
+            val vcard = requireNotNull(Ezvcard.parse(contact.vcard).first())
+            val operations = arrayListOf<android.content.ContentProviderOperation>()
+            operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null).build())
+            fun addData(kind: String, values: Map<String, String>) {
+                val builder = android.content.ContentProviderOperation.newInsert(Data.CONTENT_URI)
+                    .withValueBackReference(Data.RAW_CONTACT_ID, 0).withValue(Data.MIMETYPE, kind)
+                values.forEach { (key, value) -> builder.withValue(key, value) }
+                operations.add(builder.build())
+            }
+            addData(ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
+                mapOf(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME to contact.name))
+            contact.emails.forEach { email ->
+                addData(ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,
+                    mapOf(ContactsContract.CommonDataKinds.Email.ADDRESS to email))
+            }
+            vcard.telephoneNumbers.mapNotNull { it.text }.filter { it.isNotBlank() }.distinct().forEach { phone ->
+                addData(ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE,
+                    mapOf(ContactsContract.CommonDataKinds.Phone.NUMBER to phone))
+            }
+            val organization = vcard.organization?.values.orEmpty().joinToString(" / ")
+            val title = vcard.titles.firstOrNull()?.value.orEmpty()
+            if (organization.isNotBlank() || title.isNotBlank()) {
+                addData(ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
+                    mapOf(ContactsContract.CommonDataKinds.Organization.COMPANY to organization,
+                        ContactsContract.CommonDataKinds.Organization.TITLE to title))
+            }
+            require(operations.size <= 100) { "Kontakt zawiera zbyt wiele pól." }
+            context.contentResolver.applyBatch(ContactsContract.AUTHORITY, operations)
+            known.addAll(addresses)
+            knownNames.add(name)
+            inserted++
+        }
+        return inserted
+    }
+
     fun read(context: Context): List<MailContact> {
         require(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
         val names = ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE
