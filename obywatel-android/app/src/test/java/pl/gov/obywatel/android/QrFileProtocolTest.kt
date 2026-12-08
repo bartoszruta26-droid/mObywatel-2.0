@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import org.junit.Assert.*
 import org.junit.Test
 
 class QrFileProtocolTest {
-    @Test fun singleFramePreservesPolishNameMimeAndBinaryBytes() {
+    @Test fun singleFramePreservesNameMimeAndBinaryBytes() {
         val data = byteArrayOf(0, 1, -1, 13, 37)
         val frame = QrFileProtocol.encode("zaświadczenie.pdf", "application/pdf", data).single()
         val result = requireNotNull(QrFileProtocol.Receiver().accept(frame))
@@ -14,44 +18,81 @@ class QrFileProtocolTest {
         assertEquals("application/pdf", result.meta.mime)
         assertArrayEquals(data, result.bytes)
     }
-    @Test fun largestFileReassemblesOutOfOrderWithDuplicates() {
-        val data = ByteArray(QrFileProtocol.MAX_BYTES) { (it * 17).toByte() }
-        val frames = QrFileProtocol.encode("obraz.png", "image/png", data)
-        assertEquals(110, frames.size)
-        val receiver = QrFileProtocol.Receiver()
-        assertNull(receiver.accept(frames.last()))
-        assertNull(receiver.accept(frames.last()))
-        assertEquals(1, receiver.progress)
+    @Test fun recoversTwoMissingDataFramesPerGroupIncludingShortTail() {
+        for (profile in QrFileProtocol.Profile.entries) {
+            val data = ByteArray(profile.chunk * 14 + 31) { (it * 17 + it / 257).toByte() }
+            val tx = QrFileProtocol.encode("obraz.png", "image/png", data, profile)
+            val lost = setOf(1, 9, 12, 14)
+            val r = QrFileProtocol.Receiver()
+            var result: QrFileProtocol.Received? = null
+            tx.reversed().forEach { raw ->
+                val f = QrFileProtocol.decode(raw)
+                if (f.kind != 0 || f.index !in lost) {
+                    if (result == null) result = r.accept(raw)
+                }
+            }
+            assertArrayEquals(data, requireNotNull(result).bytes)
+            assertTrue(r.recovered >= lost.size)
+        }
+    }
+    @Test fun weightedParityAloneRepairsSingleLoss() {
+        val data = ByteArray(2100) { it.toByte() }
+        val tx = QrFileProtocol.encode("x", "application/octet-stream", data)
+        val r = QrFileProtocol.Receiver()
         var result: QrFileProtocol.Received? = null
-        frames.dropLast(1).reversed().forEach { result = receiver.accept(it) }
+        tx.forEach { raw ->
+            val f = QrFileProtocol.decode(raw)
+            if (f.kind != 1 && !(f.kind == 0 && f.index == 1)) result = r.accept(raw)
+        }
         assertArrayEquals(data, requireNotNull(result).bytes)
     }
-    @Test fun rejectsOversizeEmptyMalformedAndForeignSession() {
+    @Test fun threeLossesRequireSelectiveRetransmissionAndDuplicatesDoNotAdvance() {
+        val data = ByteArray(1350 * 24 + 8) { (it * 19).toByte() }
+        val tx = QrFileProtocol.encode("x.pdf", "application/pdf", data)
+        val r = QrFileProtocol.Receiver()
+        val missing = setOf(0, 2, 4)
+        tx.forEach { raw ->
+            val f = QrFileProtocol.decode(raw)
+            if (f.kind != 0 || f.index !in missing) assertNull(r.accept(raw))
+        }
+        assertEquals(missing.toList().sorted(), r.missing())
+        val before = r.progress
+        r.accept(tx[1]); assertEquals(before, r.progress); assertTrue(r.duplicates > 0)
+        val repair = QrFileProtocol.repairRequest(tx.meta, r.missing())
+        val indices = QrFileProtocol.repairIndices(tx.meta, repair)
+        assertEquals((0..13).toList(), indices)
+        var result: QrFileProtocol.Received? = null
+        indices.forEach { if (result == null) result = r.accept(tx[it]) }
+        assertArrayEquals(data, requireNotNull(result).bytes)
+        val another = QrFileProtocol.encode("y", "application/pdf", byteArrayOf(1))
+        assertTrue(runCatching { QrFileProtocol.repairIndices(another.meta, repair) }.isFailure)
+    }
+    @Test fun rejectsEmptyOversizedCorruptAndForeignFrames() {
         assertTrue(runCatching { QrFileProtocol.encode("x", "image/png", ByteArray(0)) }.isFailure)
-        assertTrue(runCatching { QrFileProtocol.encode("x", "image/png", ByteArray(65537)) }.isFailure)
-        assertTrue(runCatching { QrFileProtocol.decode("OWDF1.invalid") }.isFailure)
+        assertTrue(runCatching { QrFileProtocol.encode("x", "image/png", ByteArray(QrFileProtocol.MAX_BYTES + 1)) }.isFailure)
+        val tx = QrFileProtocol.encode("x", "image/png", ByteArray(2000))
         val r = QrFileProtocol.Receiver()
-        val a = QrFileProtocol.encode("a", "image/png", ByteArray(601))
-        val b = QrFileProtocol.encode("b", "image/png", ByteArray(601))
-        assertNull(r.accept(a.first()))
-        assertTrue(runCatching { r.accept(b.last()) }.isFailure)
-        r.reset()
-        assertNull(r.accept(b.last()))
-        assertNotNull(r.accept(b.first()))
+        assertNull(r.accept(tx.first()))
+        val bad = tx[1].dropLast(1) + if (tx[1].last() == '0') "1" else "0"
+        assertTrue(runCatching { r.accept(bad) }.isFailure)
+        assertTrue(runCatching { r.accept(QrFileProtocol.encode("y", "image/png", byteArrayOf(1)).single()) }.isFailure)
+        assertEquals(1, r.progress)
     }
-    @Test fun rejectsCorruptPayloadAndConflictingDuplicate() {
-        val frames = QrFileProtocol.encode("x.doc", "application/msword", ByteArray(601))
-        val damaged = frames.last().substringBeforeLast('.') + ".AQ"
+    @Test fun supportsFullTenMiBAndAllWorstCaseQrPayloadsFit() {
+        val bytes = ByteArray(QrFileProtocol.MAX_BYTES) { (it * 31 + it / 997).toByte() }
+        val tx = QrFileProtocol.encode("../../żółć.png", "image/png", bytes, QrFileProtocol.Profile.DENSE)
+        assertEquals("żółć.png", tx.meta.name)
         val r = QrFileProtocol.Receiver()
-        assertNull(r.accept(frames.first()))
-        assertTrue(runCatching { r.accept(damaged) }.isFailure)
-        assertTrue(runCatching { r.accept(frames.last()) }.isFailure)
-    }
-    @Test fun removesPathTraversalAndKeepsFramesBounded() {
-        val frame = QrFileProtocol.encode("../../żółć.png", "image/png", byteArrayOf(1)).single()
-        assertEquals("żółć.png", QrFileProtocol.decode(frame).meta.name)
-        val largest = QrFileProtocol.encode("ą".repeat(100), "application/octet-stream", ByteArray(600)).single()
-        assertTrue(largest.length <= 1600)
-        assertNotNull(QrFileProtocol.Receiver().accept(largest))
+        var result: QrFileProtocol.Received? = null
+        tx.forEach { if (result == null) result = r.accept(it) }
+        assertArrayEquals(bytes, requireNotNull(result).bytes)
+        for (profile in QrFileProtocol.Profile.entries) {
+            val frame = QrFileProtocol.encode("ą".repeat(100), "application/" + "a".repeat(68),
+                ByteArray(profile.chunk), profile).single()
+            val matrix = QRCodeWriter().encode(frame, BarcodeFormat.QR_CODE, 1, 1,
+                mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.valueOf(profile.correction), EncodeHintType.MARGIN to 4))
+            assertTrue(matrix.width <= 185)
+            assertNotNull(QrFileProtocol.Receiver().accept(frame))
+        }
     }
 }
