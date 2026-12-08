@@ -162,6 +162,11 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
 /** A graphical summary of a personal declaration, distinct from an issued credential. */
 @Composable
 private fun PersonalMinistryCardPreview(values: Map<String, String>) {
+    val shared = rememberLegitimacyPreviewSettings(GLOBAL_LEGITIMACY_APPEARANCE_KEY).value
+    if (!shared.showCard) return
+    val family = sharedDocumentPreviewFontFamily(shared.fontFamily)
+    val labelScale = sharedDocumentPreviewTextScale(shared.labelScale)
+    val valueScale = sharedDocumentPreviewTextScale(shared.valueScale)
     val environment = rememberPreviewMotionEnvironment()
     var requested by remember { mutableStateOf(DEFAULT_PREVIEW_MOTION_REQUESTED) }
     LaunchedEffect(environment) {
@@ -178,7 +183,7 @@ private fun PersonalMinistryCardPreview(values: Map<String, String>) {
         )
     } else null
     Card(
-        modifier = Modifier.fillMaxWidth().aspectRatio(1.586f).graphicsLayer {
+        modifier = Modifier.fillMaxWidth().aspectRatio(sharedDocumentPreviewAspectRatio(shared.orientation)).graphicsLayer {
             rotationY = rotation?.value ?: 0f
             cameraDistance = 28f * density
         },
@@ -189,13 +194,16 @@ private fun PersonalMinistryCardPreview(values: Map<String, String>) {
         Column(Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween) {
             Text("OSOBISTA DEKLARACJA POSŁUGI", color = androidx.compose.ui.graphics.Color(0xFFF0DFAE),
-                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                fontFamily = family, fontSize = MaterialTheme.typography.labelMedium.fontSize * labelScale)
             Text(values["f0"].orEmpty().ifBlank { "Imię i nazwisko" },
                 color = androidx.compose.ui.graphics.Color.White,
-                style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                style = MaterialTheme.typography.titleLarge, fontFamily = family,
+                fontSize = MaterialTheme.typography.titleLarge.fontSize * valueScale, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(values["f1"].orEmpty(), color = androidx.compose.ui.graphics.Color.White,
-                style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                style = MaterialTheme.typography.bodyMedium, fontFamily = family,
+                fontSize = MaterialTheme.typography.bodyMedium.fontSize * valueScale, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text("Oświadczenie własne • bez poświadczenia wystawcy",
                 color = androidx.compose.ui.graphics.Color(0xFFF0DFAE),

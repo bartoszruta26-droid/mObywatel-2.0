@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MailImapPolicyTest {
+    @Test fun historyPagesCoverMoreThanPreviousFourThousandLimit() {
+        var end = 10453
+        val received = mutableListOf<Int>()
+        while (true) {
+            val page = mailPageRange(end, 150) ?: break
+            assertTrue(page.count() <= 150)
+            received.addAll(page.toList())
+            end = page.first - 1
+        }
+        assertEquals(10453, received.size)
+        assertEquals((1..10453).toSet(), received.toSet())
+        assertNull(mailPageRange(0, 150))
+        assertEquals(1..9, mailPageRange(9, 150))
+    }
+
+    @Test fun folderRolesUseServerAttributesAndLocalizedNames() {
+        assertEquals("inbox", MailImapRepository.classifyFolder("INBOX", emptyList()))
+        assertEquals("trash", MailImapRepository.classifyFolder("INBOX/Kosz", emptyList()))
+        assertEquals("spam", MailImapRepository.classifyFolder("provider/other", listOf("\\Junk")))
+        assertEquals("archive", MailImapRepository.classifyFolder("Archiwum", emptyList()))
+        assertEquals("other", MailImapRepository.classifyFolder("INBOX/Projekty/2026", emptyList()))
+    }
+
+    @Test fun searchUsesCachedMetadataAndUidValidityScopesIdentity() {
+        val header = MailHeader("INBOX", 12L, 3L, "Projekt grudniowy", "Anna <anna@example.org>", "test@example.org", 0L, false)
+        assertTrue(header.matches(" ANNA projekt "))
+        assertTrue(header.matches("test@example.org"))
+        assertFalse(header.matches("faktura"))
+        assertNotEquals(header.key, header.copy(validity = 13L).key)
+        assertNotEquals(header.key, header.copy(folder = "Spam").key)
+    }
+
+    @Test fun attachmentNamesAndSizesAreBounded() {
+        assertEquals("invoice.pdf", safeMailFileName("../invoice.pdf"))
+        assertEquals("zalacznik", safeMailFileName(".."))
+        assertArrayEquals(byteArrayOf(1, 2), readMailBytes(byteArrayOf(1, 2).inputStream(), 2))
+        assertTrue(runCatching { readMailBytes(byteArrayOf(1, 2, 3).inputStream(), 2) }.isFailure)
+    }
+
+    @Test fun attachmentMediaTypesAreSafeAndEmptyFilesFitExactBudget() {
+        assertEquals("application/pdf", safeMailMimeType("Application/PDF; name=invoice.pdf"))
+        assertEquals("image/png", safeMailMimeType("image/png"))
+        assertEquals("application/octet-stream", safeMailMimeType("image/png\r\nX-Injected: yes"))
+        assertEquals("application/octet-stream", safeMailMimeType(null))
+        assertArrayEquals(byteArrayOf(), readMailBytes(byteArrayOf().inputStream(), 0))
+        assertTrue(runCatching { readMailBytes(byteArrayOf(1).inputStream(), 0) }.isFailure)
+    }
+
+    @Test fun popUidDistinguishesMessages() {
+        val h = MailHeader("INBOX", 0L, 0L, "Test", "", "", 0L, true, "uid-1")
+        assertNotEquals(h.key, h.copy(popUid = "uid-2").key)
+    }
+
+    @Test fun credentialsAndCacheAreBoundToAccountAndEndpoint() {
+        val account = MailAccountConfig(address = "user@example.org", imapHost = "imap.example.org").validated()
+        assertEquals("993", account.imapPort)
+        assertEquals(account.address, account.login)
+        assertNotEquals(account.cacheIdentity(), account.copy(imapHost = "other.example.org").cacheIdentity())
+        assertNotEquals(account.cacheIdentity(), account.copy(login = "someone@example.org").cacheIdentity())
+        assertTrue(runCatching { account.copy(imapPort = "0").validated() }.isFailure)
+    }
+}

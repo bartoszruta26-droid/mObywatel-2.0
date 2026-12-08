@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
+import pl.gov.obywatel.android.ai.tts.domain.TtsReadingPlanner
+
+internal enum class AiToolEntry(val title: String, val description: String, val icon: Int) {
+    TTS("Synteza mowy — TTS", "Przygotowanie tekstu, głosy i silnik mowy", R.drawable.lib_ic_music),
+    READER("Lektor", "Normalizacja tekstu i plan czytania", R.drawable.lib_ic_document),
+    ASR("Dyktowanie — ASR", "Lokalne rozpoznawanie mowy", R.drawable.lib_ic_support),
+    CHATGPT("ChatGPT", "Rozmowa i ręczne przekazywanie poleceń", R.drawable.lib_ic_cloud),
+    DOT("Julia (Dot)", "Przekazanie polecenia i odbiór odpowiedzi", R.drawable.lib_ic_account),
+    AUTOPILOT("GitHub AutoPilot", "Przekazanie poleceń do wtyczki", R.drawable.lib_ic_sync);
+
+    val route: String get() = "ai-tool:" + name
+    companion object {
+        fun fromRoute(route: String?): AiToolEntry? = entries.firstOrNull { it.route == route }
+    }
+}
+
+@Composable
+internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    var status by remember(tool) { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = onBack) { Text("‹ Powrót do ustawień") }
+        Text(tool.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(tool.description, style = MaterialTheme.typography.bodyMedium)
+        when (tool) {
+            AiToolEntry.TTS, AiToolEntry.READER -> {
+                var source by remember(tool) { mutableStateOf("") }
+                var normalized by remember(tool) { mutableStateOf("") }
+                Text("Działa lokalne przygotowanie tekstu. Odtwarzanie głosu i silnik TTS nie są jeszcze podłączone.",
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(source, { source = it.take(10000); normalized = "" },
+                    label = { Text("Tekst do przeczytania") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+                Button(enabled = source.isNotBlank(), onClick = {
+                    runCatching { TtsReadingPlanner.plan(source).normalization.text }
+                        .onSuccess { normalized = it; status = "" }
+                        .onFailure { normalized = ""; status = "Nie można przygotować tekstu." }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Przygotuj tekst do czytania") }
+                if (normalized.isNotBlank()) {
+                    Text("Tekst po normalizacji", fontWeight = FontWeight.Bold)
+                    androidx.compose.foundation.text.selection.SelectionContainer { Text(normalized) }
+                }
+            }
+            AiToolEntry.ASR -> LocalDictationPanel()
+            AiToolEntry.CHATGPT, AiToolEntry.DOT, AiToolEntry.AUTOPILOT -> {
+                Text("Nie ma aktywnego bezpośredniego kanału komunikacji. Możesz ręcznie przekazać polecenie i wkleić odpowiedź.",
+                    style = MaterialTheme.typography.bodySmall)
+                if (tool == AiToolEntry.CHATGPT) {
+                    OutlinedButton(onClick = {
+                        status = if (runCatching { uriHandler.openUri("https://chatgpt.com/") }.isSuccess)
+                            "Otwarto ChatGPT." else "Nie udało się otworzyć ChatGPT."
+                    }) { Text("Otwórz ChatGPT") }
+                }
+                AssistantHandoffPanel(recipient = tool.title)
+            }
+        }
+        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+    }
+}
