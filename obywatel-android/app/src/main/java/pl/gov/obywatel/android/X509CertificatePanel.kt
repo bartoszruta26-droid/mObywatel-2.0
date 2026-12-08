@@ -87,6 +87,7 @@ internal fun X509CertificatePanel() {
             "Klucze prywatne są generowane jako nieeksportowalne w Android Keystore. Certyfikaty CA należy weryfikować względem zaufanych kotwic uzyskanych z niezależnego, zaufanego źródła.",
             style = MaterialTheme.typography.bodySmall
         )
+        CollapsibleGraphicSettingsSection("Klucz prywatny i CSR") {
         OutlinedTextField(alias, { alias = it }, label = { Text("Alias klucza") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(subject, { subject = it }, label = { Text("Podmiot CSR (X.500)") }, modifier = Modifier.fillMaxWidth())
         Button(onClick = {
@@ -107,6 +108,8 @@ internal fun X509CertificatePanel() {
         }, enabled = keyReady || alias.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("Utwórz i eksportuj CSR")
         }
+        }
+        CollapsibleGraphicSettingsSection("Import i weryfikacja certyfikatów") {
         OutlinedButton(onClick = { certificatePicker.launch(arrayOf("application/pkix-cert", "application/x-x509-ca-cert", "application/x-pem-file", "application/octet-stream", "text/plain")) },
             modifier = Modifier.fillMaxWidth()) { Text("Importuj certyfikaty X.509 (PEM/DER)") }
 
@@ -183,6 +186,7 @@ internal fun X509CertificatePanel() {
                     }
                 }.onFailure { report = "Błąd walidacji ścieżki: ${it.message}" }
             }, modifier = Modifier.fillMaxWidth()) { Text("Sprawdź ścieżkę PKIX") }
+        }
         }
         if (issuedCertificateMatches == true) Text("Certyfikat powiązany z kluczem.", color = MaterialTheme.colorScheme.primary)
         if (issuedCertificateMatches == false) Text("Nie potwierdzono powiązania certyfikatu z kluczem.", color = MaterialTheme.colorScheme.error)
