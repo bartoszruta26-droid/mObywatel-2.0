@@ -114,13 +114,13 @@ internal object MailIndexStore {
     }
 
     @Synchronized
-    fun save(context: Context, account: String, rows: Map<String, Map<String, String>>) {
+    fun save(context: Context, account: String, rows: Map<String, Map<String, String>>, previousRows: Map<String, Map<String, String>>? = null) {
         require(rows["meta"]?.get("account") == account)
         Database(context).use { helper ->
             val db = helper.writableDatabase
             db.beginTransaction()
             try {
-                val previous = read(db, account)
+                val previous = previousRows ?: read(db, account)
                 val secret = key(true)
                 (previous.keys - rows.keys).forEach {
                     db.delete("mail_rows", "account=? AND row_id=?", arrayOf(account, rowId(it)))
