@@ -1297,7 +1297,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
-            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON") -> { activeService = null; showSettingsMenu = true }
+            AiToolEntry.fromRoute(activeService) != null || activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON") -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1566,6 +1566,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
+                        onOpenAiTool = { tool -> showSettingsMenu = false; activeService = tool.route },
                         onManageMail = { showSettingsMenu = false; activeService = "Ustawienia poczty" },
                         onManageNotifications = { showSettingsMenu = false; activeService = "Ustawienia powiadomień" },
                         onManageNextcloud = { showSettingsMenu = false; activeService = "Nextcloud" },
@@ -1687,6 +1688,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     )
                     activeService == "Asystent" -> AssistantConversationScreen(onBack = { activeService = null })
                     activeService == "Ustawienia AI" -> AiSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    AiToolEntry.fromRoute(activeService) != null -> AiToolScreen(requireNotNull(AiToolEntry.fromRoute(activeService)), onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Nextcloud" -> NextcloudSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Pomoc i informacje" -> AppHelpScreen(onBack = { activeService = null })
                     activeService == "Informacje prawne" -> LegalInformationScreen(
@@ -2951,6 +2953,7 @@ private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
     onManageAi: () -> Unit,
+    onOpenAiTool: (AiToolEntry) -> Unit,
     onManageMail: () -> Unit,
     onManageNotifications: () -> Unit,
     onManageNextcloud: () -> Unit,
@@ -3015,6 +3018,10 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
         }
         CollapsibleGraphicSettingsSection("Narzędzia") {
+            AiToolEntry.entries.forEach { tool ->
+                MoreResourceTile(tool.title, tool.description, tool.icon, "Otwórz  ›",
+                    modifier = Modifier.testTag("settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}")) { onOpenAiTool(tool) }
+            }
             MoreResourceTile("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów",
                 R.drawable.lib_ic_edit, "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
                 onClick = onManageDocumentEditing)
