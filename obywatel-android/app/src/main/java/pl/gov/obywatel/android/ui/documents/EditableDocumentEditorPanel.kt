@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraft
 import pl.gov.obywatel.android.ActivityHistoryStore
 import pl.gov.obywatel.android.documentprocessing.EditableDocument
 import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
@@ -44,6 +45,10 @@ internal fun EditableDocumentEditorPanel(
     onDocumentChanged: (EditableDocument) -> Unit,
     onExport: (EditableDocument, DocxExportMode) -> Unit,
     onReplaceImage: (blockId: String) -> Unit,
+    assistantDraft: DocumentDraft? = null,
+    assistantDraftNowEpochMillis: Long? = null,
+    onAssistantDraftChanged: ((DocumentDraft) -> Unit)? = null,
+    onAssistantDraftApproved: ((DocumentDraft) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -57,6 +62,19 @@ internal fun EditableDocumentEditorPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(current.title, style = MaterialTheme.typography.titleLarge)
+        if (assistantDraft != null &&
+            assistantDraftNowEpochMillis != null &&
+            onAssistantDraftChanged != null &&
+            onAssistantDraftApproved != null
+        ) {
+            AssistantDocumentDraftReviewPanel(
+                draft = assistantDraft,
+                nowEpochMillis = assistantDraftNowEpochMillis,
+                onDraftChanged = onAssistantDraftChanged,
+                onApproved = onAssistantDraftApproved,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Text(
             "Popraw tekst i komórki tabel, ustaw kolejność elementów oraz zastąp grafikę. Zmiany dotyczą kopii roboczej; oryginalny PDF pozostaje bez zmian.",
             style = MaterialTheme.typography.bodySmall
