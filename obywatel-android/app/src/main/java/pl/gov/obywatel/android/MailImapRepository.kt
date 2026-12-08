@@ -301,18 +301,32 @@ internal object MailImapRepository {
             } finally { if (folder.isOpen) folder.close(false) }
         }
 
-    private fun walkAttachments(part: Part, path: String, depth: Int, result: MutableList<Pair<String, Part>>) {
-        if (depth > 8 || result.size >= 40) return
+    private fun walkAttachments(part: Part, path: String, depth: Int, result: MutableList<Pair<String, Part>>, strict: Boolean = false) {
+        if (depth > 8 || result.size >= 40) {
+            require(!strict) { "Nie można bezpiecznie sprawdzić wszystkich załączników." }
+            return
+        }
         if (!part.fileName.isNullOrBlank() || Part.ATTACHMENT.equals(part.disposition, true)) {
             result.add(path to part)
-        } else if (part.isMimeType("multipart/*") && part.size in 0..(32 * 1024 * 1024)) {
-            val multi = part.content as? Multipart ?: return
-            for (i in 0 until minOf(multi.count, 40)) walkAttachments(multi.getBodyPart(i), "$path.$i", depth + 1, result)
+        } else if (part.isMimeType("multipart/*")) {
+            if (part.size !in 0..(32 * 1024 * 1024)) {
+                require(!strict) { "Nie można ustalić bezpiecznego rozmiaru wiadomości." }
+                return
+            }
+            val multi = part.content as? Multipart
+            if (multi == null) {
+                require(!strict) { "Nieobsługiwany format MIME." }
+                return
+            }
+            require(!strict || multi.count <= 40) { "Zbyt wiele części wiadomości." }
+            for (i in 0 until minOf(multi.count, 40)) walkAttachments(multi.getBodyPart(i), "$path.$i", depth + 1, result, strict)
+        } else if (strict && part.isMimeType("message/rfc822")) {
+            result.add(path to part)
         }
     }
 
-    private fun attachmentsOf(message: Message): List<Pair<String, Part>> =
-        mutableListOf<Pair<String, Part>>().also { walkAttachments(message, "0", 0, it) }
+    private fun attachmentsOf(message: Message, strict: Boolean = false): List<Pair<String, Part>> =
+        mutableListOf<Pair<String, Part>>().also { walkAttachments(message, "0", 0, it, strict) }
 
     fun listAttachments(account: MailAccountConfig, password: String, header: MailHeader): List<MailAttachmentEntry> =
         withMessage(account, password, header) { message ->
@@ -324,7 +338,7 @@ internal object MailImapRepository {
     /** Download selected original attachments for an explicit forward; fail rather than silently omit files. */
     fun forwardAttachments(account: MailAccountConfig, password: String, header: MailHeader): List<OutgoingMailAttachment> =
         withMessage(account, password, header) { message ->
-            val parts = attachmentsOf(message)
+            val parts = attachmentsOf(message, strict = true)
             require(parts.size <= 5) { "Przekroczono limit pięciu załączników." }
             var remaining = MAX_ATTACHMENT_BYTES
             parts.map { (_, part) ->
