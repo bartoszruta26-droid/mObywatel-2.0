@@ -6,6 +6,10 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.InflaterInputStream
+import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
 
 /** Optical transfer, with two erasure-recovery frames per block. Not encryption/authentication. */
 internal object QrFileProtocol {
@@ -35,10 +39,10 @@ internal object QrFileProtocol {
     }
     fun safeMime(mime: String): String = mime.takeIf { it.length <= 80 && it.matches(Regex("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+")) }
         ?: "application/octet-stream"
-    data class Metadata(val id: String, val name: String, val mime: String, val size: Int, val count: Int, val sha: String, val profile: Profile) {
+    data class Metadata(val id: String, val name: String, val mime: String, val size: Int, val count: Int, val sha: String, val profile: Profile, val wireSize: Int, val compressed: Boolean) {
         val groups get() = (count + GROUP - 1) / GROUP
         val frameCount get() = count + if (count == 1) 0 else groups * 2
-        fun length(index: Int) = minOf(profile.chunk, size - index * profile.chunk)
+        fun length(index: Int) = minOf(profile.chunk, wireSize - index * profile.chunk)
     }
     // kind: 0 = data, 1 = XOR parity, 2 = weighted GF(256) parity; parity index is group number.
     data class Frame(val meta: Metadata, val kind: Int, val index: Int, val bytes: ByteArray)
@@ -65,7 +69,7 @@ internal object QrFileProtocol {
     }
     class Transmission internal constructor(val meta: Metadata, private val bytes: ByteArray) : AbstractList<String>() {
         override val size get() = meta.frameCount
-        private val header = listOf(PREFIX, meta.id, meta.profile.name, meta.size.toString(), meta.sha,
+        private val header = listOf(PREFIX, meta.id, meta.profile.name, meta.size.toString(), meta.wireSize.toString(), if (meta.compressed) "Z" else "N", meta.sha,
             b64(meta.name.toByteArray(Charsets.UTF_8)), b64(meta.mime.toByteArray(Charsets.UTF_8))).joinToString(".")
         private fun data(index: Int) = bytes.copyOfRange(index * meta.profile.chunk, index * meta.profile.chunk + meta.length(index))
         override fun get(index: Int): String {
@@ -84,26 +88,35 @@ internal object QrFileProtocol {
             return "$raw.${crc(raw)}"
         }
     }
-    fun encode(name: String, mime: String, bytes: ByteArray, profile: Profile = Profile.BALANCED): Transmission {
+    fun encode(name: String, mime: String, bytes: ByteArray, profile: Profile = Profile.BALANCED,
+               compress: Boolean = false): Transmission {
         require(bytes.size in 1..MAX_BYTES) { "Limit: 10 MiB." }
-        val count = (bytes.size + profile.chunk - 1) / profile.chunk
+        val packed = if (compress) ByteArrayOutputStream().let { out ->
+            DeflaterOutputStream(out).use { it.write(bytes) }; out.toByteArray()
+        } else null
+        val usePacked = packed != null && packed.size + 32 < bytes.size
+        val wire = if (usePacked) requireNotNull(packed) else bytes.copyOf()
+        val count = (wire.size + profile.chunk - 1) / profile.chunk
         return Transmission(Metadata(UUID.randomUUID().toString().replace("-", ""), safeName(name), safeMime(mime),
-            bytes.size, count, digest(bytes), profile), bytes.copyOf())
+            bytes.size, count, digest(bytes), profile, wire.size, usePacked), wire)
     }
     fun decode(raw: String): Frame {
         require(raw.length <= 2953 && raw.startsWith("$PREFIX.")) { "Nieobsługiwany kod transferu." }
         val fields = raw.split('.')
-        require(fields.size == 11 && crc(raw.substringBeforeLast('.')) == fields[10]) { "Błąd CRC ramki." }
-        val id = fields[1]; val profile = Profile.valueOf(fields[2]); val size = fields[3].toInt(); val sha = fields[4]
+        require(fields.size == 13 && crc(raw.substringBeforeLast('.')) == fields[12]) { "Błąd CRC ramki." }
+        val id = fields[1]; val profile = Profile.valueOf(fields[2]); val size = fields[3].toInt()
+        val wireSize = fields[4].toInt(); require(fields[5] == "N" || fields[5] == "Z")
+        val compressed = fields[5] == "Z"; val sha = fields[6]
         require(id.matches(Regex("[a-f0-9]{32}")) && sha.matches(Regex("[a-f0-9]{64}")) && size in 1..MAX_BYTES)
-        val count = (size + profile.chunk - 1) / profile.chunk
-        val name = decoder.decode(fields[5]).toString(Charsets.UTF_8)
-        val mime = decoder.decode(fields[6]).toString(Charsets.UTF_8)
+        require(wireSize in 1..size && (if (compressed) wireSize < size else wireSize == size))
+        val count = (wireSize + profile.chunk - 1) / profile.chunk
+        val name = decoder.decode(fields[7]).toString(Charsets.UTF_8)
+        val mime = decoder.decode(fields[8]).toString(Charsets.UTF_8)
         require(name == safeName(name) && mime == safeMime(mime))
-        val meta = Metadata(id, name, mime, size, count, sha, profile)
-        val kind = fields[7].toInt(); val index = fields[8].toInt()
+        val meta = Metadata(id, name, mime, size, count, sha, profile, wireSize, compressed)
+        val kind = fields[9].toInt(); val index = fields[10].toInt()
         require(kind in 0..2 && if (kind == 0) index in 0 until count else count > 1 && index in 0 until meta.groups)
-        val data = decoder.decode(fields[9])
+        val data = decoder.decode(fields[11])
         require(data.size == if (kind == 0) meta.length(index) else profile.chunk)
         return Frame(meta, kind, index, data)
     }
@@ -185,8 +198,21 @@ internal object QrFileProtocol {
                 repair(f.meta, if (f.kind == 0) f.index / GROUP else f.index)
             }
             if (chunks.size != f.meta.count) return null
-            val result = ByteArray(f.meta.size)
-            for (i in 0 until f.meta.count) requireNotNull(chunks[i]).copyInto(result, i * f.meta.profile.chunk)
+            val wire = ByteArray(f.meta.wireSize)
+            for (i in 0 until f.meta.count) requireNotNull(chunks[i]).copyInto(wire, i * f.meta.profile.chunk)
+            val result = if (f.meta.compressed) {
+                val out = ByteArray(f.meta.size)
+                InflaterInputStream(ByteArrayInputStream(wire)).use { input ->
+                    var offset = 0
+                    while (offset < out.size) {
+                        val n = input.read(out, offset, out.size - offset)
+                        require(n > 0) { "Niepełne dane po dekompresji." }
+                        offset += n
+                    }
+                    require(input.read() == -1) { "Przekroczono deklarowany rozmiar." }
+                }
+                out
+            } else wire
             require(digest(result) == f.meta.sha) { "Błąd SHA-256. Rozpocznij odbiór ponownie." }
             return Received(f.meta, result)
         }
