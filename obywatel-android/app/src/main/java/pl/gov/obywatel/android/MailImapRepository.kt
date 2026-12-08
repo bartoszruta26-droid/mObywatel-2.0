@@ -8,9 +8,9 @@ import com.sun.mail.imap.IMAPFolder
 import java.security.MessageDigest
 import java.util.Properties
 import java.util.Locale
-import javax.mail.*
-import javax.mail.internet.ContentType
-import javax.mail.internet.MimeUtility
+import jakarta.mail.*
+import jakarta.mail.internet.ContentType
+import jakarta.mail.internet.MimeUtility
 
 internal fun MailAccountConfig.cacheIdentity(): String =
     MessageDigest.getInstance("SHA-256").digest(listOf(address, login, imapHost, imapPort, pop3Host, pop3Port).joinToString("\u0000").toByteArray())
