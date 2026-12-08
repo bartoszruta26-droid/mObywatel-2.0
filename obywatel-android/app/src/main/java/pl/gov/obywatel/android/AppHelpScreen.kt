@@ -82,8 +82,7 @@ internal fun AppHelpScreen(onBack: () -> Unit) {
             ProfileActionCard(topic.title, if (expanded == index) "Zwiń instrukcję" else "Otwórz instrukcję",
                 Icons.Filled.Description) { expanded = if (expanded == index) -1 else index }
             if (expanded == index) {
-                Card(Modifier.fillMaxWidth().testTag("help-topic-$index"),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                MoreTileSurface(Modifier.testTag("help-topic-$index")) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         topic.paragraphs.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     }
