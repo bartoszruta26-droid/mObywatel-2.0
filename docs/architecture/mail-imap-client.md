@@ -7,17 +7,17 @@ The receiving client follows an offline-first design inspired by [Thunderbird fo
 
 ## Setup
 
-Enter the account address, login, IMAP hostname, TLS port (993 by default) and password or application-specific password in mail settings. Server identity and certificate validation remain enabled. Do not disable TLS. Credentials are bound to the account and endpoint and encrypted with Android Keystore.
+Enter the account address, login, IMAP hostname, TLS port (993 by default) and password or application-specific password in mail settings. Leave IMAP empty to use POP3S on port 995. Configure the SMTP hostname and port 465 (implicit TLS) or 587 (required STARTTLS) to send. Server identity and certificate validation remain enabled. Do not disable TLS. Credentials are bound to the account and endpoint and encrypted with Android Keystore.
 
 ## Synchronization and reading
 
 - Discover selectable server folders using recursive IMAP LIST, preserving full paths and recognizing special-use attributes for Sent, Drafts, Archive, Spam and Trash.
-- Open folders read-only; fetch UIDs and flags and only download envelopes missing from the current local index. UIDVALIDITY identifies a folder generation.
+- Open folders read-only for receiving; fetch UIDs and flags and only download missing envelopes. UIDVALIDITY identifies a folder generation. POP3 uses UIDL and never deletes server messages. Explicit user-selected moves use IMAP MOVE only when the server supports it, without global EXPUNGE.
 - Initial load fetches Inbox if no cached index exists. Other folders synchronize on first opening, or use explicit all-folder synchronization in a single connection.
 - Cache headers and folder synchronization timestamps in an encrypted atomic file. Save after each completed folder so a later network failure does not erase earlier results.
 - Search locally by subject, sender, recipient and folder. Opening a message retrieves a bounded text preview and caches it; HTML is converted to text without loading external images or executing scripts.
-- Cache limits: up to 100 folders, 150 recent messages per synchronized folder, 4000 headers in total, 20 recent message previews, 128 KiB text preview per message. These are bounded caches, not a complete mailbox backup. Search is limited to downloaded headers.
+- Cache limits: up to 100 folders, 150 messages per synchronization page, 4000 headers in total, 20 recent message previews, 128 KiB text preview per message. These are bounded caches, not a complete mailbox backup. Search is limited to downloaded headers. Older pages are fetched on demand until the local index reaches 4000 records. This is not an unlimited full-history archive.
 
 ## Scope and verification
 
-Receiving/reading uses IMAP only. POP3/SMTP settings remain for compatibility; sending, OAuth sign-in, attachment download, server-side modifications, push notifications and full-history pagination require separate work. The initial implementation is deliberately read-only on the server. No production mail account was contacted during development. Verify with a disposable IMAPS test account before claiming live interoperability. Review dependencies and CI before deployment.
+Receiving/reading supports IMAP and POP3. Explicitly confirmed SMTP submission, replies with threading headers, IMAP MOVE, attachment listing/export and outgoing attachments are implemented. Attachment selection uses Android's system file picker; maximum 5 outgoing files and 16 MiB combined, 16 MiB per exported attachment. No automatic execution or remote images. OAuth, push, unlimited history storage and interoperability tests require further work. No production mail account was contacted during development. Verify with a disposable IMAPS test account before claiming live interoperability. Review dependencies and CI before deployment.
