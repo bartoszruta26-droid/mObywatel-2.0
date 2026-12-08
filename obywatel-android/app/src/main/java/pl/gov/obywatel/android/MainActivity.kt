@@ -799,10 +799,14 @@ internal val documentDisplayOptions = (listOf(
     familyEntityGraphicDocumentTargets().map { (id, title) ->
         Triple(id, title, if (id.startsWith("rod_")) R.drawable.documents_family_record else R.drawable.lib_ic_building)
     } +
-    officialGraphicDocumentTargets().map { (id, title) -> Triple(id, title, R.drawable.lib_ic_document) }
+    officialGraphicDocumentTargets().map { (id, title) -> Triple(id, title, R.drawable.lib_ic_document) } +
+    privateSourceRecords.map { Triple(it.id, it.title, if (it.id == MINISTRY_RECORD_ID) R.drawable.tile_ic_church_outline else R.drawable.lib_ic_document) }
 ).distinctBy { it.first }
 
 internal fun documentVisibilityGroup(id: String): String = when {
+    id == MINISTRY_RECORD_ID -> "Służba kościelna"
+    id.startsWith("migration_") -> MIGRATION_GROUP
+    id.startsWith("construction_") -> "służba budownictwu"
     id.startsWith("vat_") -> "Służba VAT"
     id.startsWith("un_") || id.startsWith("who_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
@@ -914,7 +918,7 @@ internal fun documentVisibilityGroup(id: String): String = when {
 }
 internal val documentVisibilityGroupOrder = listOf(
     "Bez szczególnej formy prawnej", "Służba osobista", "Służba rodowa", "Służba cywilna", "Służba państwowa",
-    "Służba kościelna", "Służba międzynarodowa", "Służba zbrojna", "Służba zawodowa",
+    "Służba kościelna", "Służba międzynarodowa", MIGRATION_GROUP, "Służba zbrojna", "Służba zawodowa", "służba budownictwu",
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna",
     "Służba finansowa", "Służba VAT", "Służba zdrowotna", "Zasoby i dokumenty własne"
 )
@@ -925,11 +929,12 @@ private fun documentGroupIconResource(group: String): Int = when (group) {
     "Służba cywilna", "Służba państwowa" -> R.drawable.tile_ic_civil_outline
     "Służba kościelna" -> R.drawable.tile_ic_church_outline
     "Służba zbrojna" -> R.drawable.tile_ic_armed_service_outline
+    "służba budownictwu" -> R.drawable.tile_ic_business_outline
     "Służba zawodowa" -> R.drawable.tile_ic_student_outline
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna" -> R.drawable.tile_ic_business_outline
     "Służba finansowa" -> R.drawable.lib_ic_wallet
     "Służba zdrowotna" -> R.drawable.tile_ic_disability_outline
-    "Służba międzynarodowa" -> R.drawable.lib_ic_document
+    "Służba międzynarodowa", MIGRATION_GROUP -> R.drawable.lib_ic_document
     "Zasoby i dokumenty własne" -> R.drawable.lib_ic_folder
     else -> R.drawable.lib_ic_document
 }
@@ -940,8 +945,9 @@ private val armedServiceDocumentIds = setOf(
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
     id to when {
-        id in setOf("identity", "receipts", "foreign_prescription", "payment_transactions", INTERNATIONAL_MEDICAL_CERTIFICATE_ID) -> "dashboard"
+        id in setOf("identity", "receipts", "foreign_prescription", "payment_transactions", INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID) -> "dashboard"
         id.startsWith("vat_") -> "other"
+        id.startsWith("migration_") -> "other"
         id == "financial_service" -> "other"
         // Donation ledger cards are available in the catalog but never shown by default.
         id in setOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
@@ -1256,6 +1262,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         selectedDocumentId = null
         activeService = null
         when {
+            privateSourceRecord(documentId) != null -> settingsDocumentEditor = "private_source:$documentId"
             documentId == "contact_business_card" -> settingsDocumentEditor = "contact_business_card"
             documentId == "profile" -> { selectedEditorCategory = "profile"; showDocumentsEditor = true }
             documentId == "identity" -> { selectedEditorCategory = "identity_card"; showDocumentsEditor = true }
@@ -1528,6 +1535,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 onBack = { settingsDocumentEditor = null; showSettingsMenu = true },
                                 onEditGraphic = { key -> credentialAppearanceTarget = key })
                         }
+                    settingsDocumentEditor?.startsWith("private_source:") == true -> PrivateSourceRecordScreen(
+                        record = requireNotNull(privateSourceRecord(settingsDocumentEditor?.substringAfter("private_source:"))), edit = true,
+                        onBack = { settingsDocumentEditor = null; showSettingsMenu = true })
                     (settingsDocumentEditor == "church" || settingsDocumentEditor?.startsWith("church:") == true) -> CredentialAppearanceEditorEntry(settingsDocumentEditor?.substringAfter("church:", "")?.ifBlank { "church" } ?: "church", onOpenAppearance = { credentialAppearanceTarget = it }, showAppearanceAction = true, showOcrStage = true, showOriginalAttachment = true) {
                         ChurchDocumentsScreen(onBack = { settingsDocumentEditor = null; showSettingsMenu = true },
                             initialDocumentId = settingsDocumentEditor?.substringAfter("church:", "")?.ifBlank { null },
@@ -1707,6 +1717,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             onBack = { selectedDocumentId = null },
                             onEdit = { selectedMedicalCertificateRecordId = it }
                         )
+                    privateSourceRecord(selectedDocumentId) != null -> PrivateSourceRecordScreen(
+                        record = requireNotNull(privateSourceRecord(selectedDocumentId)), edit = false,
+                        onBack = { selectedDocumentId = null })
                     selectedDocumentId != null -> DocumentDetailsScreen(
                         documentId = selectedDocumentId!!,
                         onBack = { selectedDocumentId = null }
@@ -3269,6 +3282,7 @@ private fun DocumentsWalletScreen(
             "Służba kościelna" -> Icons.Filled.AccountBalance
             "Służba rodowa" -> Icons.Filled.Fingerprint
             "Służba gospodarcza" -> Icons.Filled.Business
+            "służba budownictwu" -> Icons.Filled.Business
             "Służba zawodowa" -> Icons.Filled.Badge
             "Służba zdrowotna" -> Icons.Filled.HealthAndSafety
             "Zasoby i dokumenty własne" -> Icons.Filled.Description
