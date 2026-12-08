@@ -325,9 +325,6 @@ internal fun ApplicationAppearanceSettingsScreen(
         Text("Ustawienia aplikacji", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Wybierz motyw kolorystyczny i elementy identyfikacji wizualnej aplikacji. Zmiany są zapisywane na tym urządzeniu.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        AppearanceSection("Hasło i PIN aplikacji", Icons.Filled.Settings) {
-            LocalAccessSettings()
-        }
         AppearanceSection("Motyw i kolory", Icons.Filled.Palette) {
             listOf(
                 "system" to "Systemowy",
