@@ -23,11 +23,11 @@ internal object QrMultiSchedule {
             .also { check(it.size == wanted.size && it.toSet() == wanted) }
     }
 
-    /** At most four unique symbols; phases floor(n/4), floor(n/2), floor(3n/4).
+    /** Up to four unique symbols; two lanes use half-phase, four use quarter-phases.
      * Rotate physical quadrants after a complete sequence, not each quarter (avoids phase locking).
      */
     fun positions(order: List<Int>, tick: Int, channels: Int, rotation: Boolean): List<Int> {
-        require(order.isNotEmpty() && channels in setOf(1, 4) && tick >= 0)
+        require(order.isNotEmpty() && channels in setOf(1, 2, 4) && tick >= 0)
         val n = order.size
         val lanes = minOf(channels, n)
         val phase = tick % n
@@ -39,7 +39,7 @@ internal object QrMultiSchedule {
     }
 
     fun idealTicks(size: Int, channels: Int): Int {
-        require(size > 0 && channels in setOf(1, 4))
+        require(size > 0 && channels in setOf(1, 2, 4))
         return (size + channels - 1) / channels
     }
 }
