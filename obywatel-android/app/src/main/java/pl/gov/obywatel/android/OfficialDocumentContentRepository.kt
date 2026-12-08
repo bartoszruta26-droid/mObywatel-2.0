@@ -98,7 +98,7 @@ internal object OfficialDocumentContentRepository {
     fun refresh(context: Context) {
         BundledOfficialContent.invalidate()
         val legalFile = File(File(context.filesDir, "official-content").apply { mkdirs() }, "legal_reference_texts.json")
-        val legalTemp = File(target.parentFile, "legal_reference_texts.json.tmp")
+        val legalTemp = File(legalFile.parentFile, "legal_reference_texts.json.tmp")
         context.assets.open("content/legal_reference_texts.json").use { input ->
             legalTemp.outputStream().use { output -> input.copyTo(output) }
         }
