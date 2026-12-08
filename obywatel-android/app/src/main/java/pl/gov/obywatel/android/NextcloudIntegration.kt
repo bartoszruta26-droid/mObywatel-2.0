@@ -69,12 +69,34 @@ internal object NextcloudAccountStore {
 internal data class NextcloudItem(val label: String, val detail: String)
 internal data class NextcloudUser(val uid: String)
 internal data class NextcloudTable(val id: Long, val title: String, val rowsCount: Int)
-internal data class NextcloudTableColumn(val id: Long, val title: String, val type: String, val subtype: String = "") {
+internal data class NextcloudSelectionOption(val id: Long, val label: String)
+internal data class NextcloudTableColumn(val id: Long, val title: String, val type: String, val subtype: String = "",
+    val options: List<NextcloudSelectionOption> = emptyList()) {
+    val isSingleChoice: Boolean get() = type == "selection" && subtype.isEmpty() && options.isNotEmpty()
+    val isMultiChoice: Boolean get() = type == "selection" && subtype == "selection-multi" && options.isNotEmpty()
+    fun selectedIds(value: String): Set<Long> {
+        if (value.isBlank()) return emptySet()
+        if (isSingleChoice) return setOf(requireNotNull(value.toLongOrNull()))
+        require(isMultiChoice)
+        val a = JSONArray(value)
+        require(a.length() <= options.size)
+        val ids = (0 until a.length()).map { i ->
+            requireNotNull(a.get(i).toString().toLongOrNull())
+        }
+        require(ids.distinct().size == ids.size)
+        return ids.toSet()
+    }
+    fun displayValue(value: String): String {
+        if (!isSingleChoice && !isMultiChoice) return value
+        return runCatching { selectedIds(value).joinToString(", ") { id ->
+            options.firstOrNull { it.id == id }?.label ?: "ID $id"
+        } }.getOrDefault(value)
+    }
     val supportsNativeEdit: Boolean get() = when (type) {
         "text" -> subtype == "line"
         "number" -> subtype.isEmpty()
         "datetime" -> subtype in setOf("", "date", "time")
-        "selection" -> subtype == "check"
+        "selection" -> subtype == "check" || isSingleChoice || isMultiChoice
         else -> false
     }
     val inputHint: String get() = when (type) {
@@ -91,6 +113,12 @@ internal data class NextcloudTableColumn(val id: Long, val title: String, val ty
         require(supportsNativeEdit && value.length <= 4000)
         if (type == "text") return value
         val input = value.trim()
+        if (isSingleChoice || isMultiChoice) {
+            val ids = selectedIds(input)
+            require(ids.all { id -> options.any { it.id == id } }) { "Nieznana opcja." }
+            return if (isSingleChoice) ids.singleOrNull() ?: JSONObject.NULL
+                else JSONArray(ids.sorted())
+        }
         if (input.isEmpty()) {
             require(type == "number" || (type == "datetime" && subtype.isEmpty())) { "To pole wymaga wartości." }
             return ""
@@ -158,7 +186,14 @@ internal object NextcloudTablesCodec {
         require(a.length() <= 200) { "Tabela przekracza limit kolumn." }
         return (0 until a.length()).map { i ->
             val c = a.getJSONObject(i)
-            NextcloudTableColumn(c.getLong("id"), c.optString("title").take(200), c.optString("type").take(80), c.optString("subtype").take(80))
+            val options = c.optJSONArray("selectionOptions")?.let { values ->
+                require(values.length() <= 500)
+                (0 until values.length()).map { j ->
+                    val option = values.getJSONObject(j)
+                    NextcloudSelectionOption(option.getLong("id"), option.getString("label").take(400))
+                }.also { list -> require(list.map { it.id }.distinct().size == list.size) }
+            }.orEmpty()
+            NextcloudTableColumn(c.getLong("id"), c.optString("title").take(200), c.optString("type").take(80), c.optString("subtype").take(80), options)
         }.distinctBy { it.id }
     }
     fun textChanges(columns: List<NextcloudTableColumn>, changes: Map<Long, String>): String {
