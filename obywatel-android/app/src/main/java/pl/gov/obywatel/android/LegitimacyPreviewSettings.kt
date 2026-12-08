@@ -1313,7 +1313,7 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             Text("Filtr dotyczy wyłącznie fotografii posiadacza i godła / herbu. Pozostałe grafiki zachowują oryginalne kolory.",
                 style = MaterialTheme.typography.bodySmall)
-            Text("Elementy wzoru", fontWeight = FontWeight.SemiBold)
+            Text("Elementy graficzne", fontWeight = FontWeight.SemiBold)
             listOf(
                 Triple(settings.showPhoto, "Fotografia", { v: Boolean -> update(settings.copy(showPhoto = v)) }),
                 Triple(settings.showLogo, "Logo wystawcy", { v: Boolean -> update(settings.copy(showLogo = v)) }),
@@ -3779,7 +3779,7 @@ internal fun CredentialTemplatePreview(
     assetRevision: Int = 0,
     values: Map<String, String>? = null
 ) {
-    val title = if (documentKey == GLOBAL_LEGITIMACY_APPEARANCE_KEY) "Wspólny wzór legitymacji"
+    val title = if (documentKey == GLOBAL_LEGITIMACY_APPEARANCE_KEY) "Wspólny wygląd legitymacji"
         else documentBrandTargets.firstOrNull { it.first == documentKey }?.second ?: "Dokument"
     val allOptions = credentialFieldOptions(documentKey)
     val activeLoyaltyCount = if (documentKey == "loyalty_cards") {
@@ -3904,9 +3904,9 @@ internal fun CredentialAppearanceDefaultsScreen(onBack: () -> Unit) {
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp))
         Text("Wspólny wygląd legitymacji", style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold)
-        Text("Jeden wspólny wzór obowiązuje wszystkie legitymacje. Tutaj ustawiasz orientację, rozmieszczenie i kolejność warstw, widoczność, rozmiar, obrót, typografię oraz wspólne grafiki: godło, flagę, logo i tło. Każdy element można rozwinąć do edycji albo usunąć; nowe warstwy dodajesz przyciskiem Dodaj element graficzny.",
+        Text("Wspólne ustawienia wyglądu dotyczą wszystkich legitymacji. Tutaj ustawiasz orientację, rozmieszczenie i kolejność warstw, widoczność, rozmiar, obrót, typografię oraz wspólne grafiki: godło, flagę, logo i tło. Każdy element można rozwinąć do edycji albo usunąć; nowe warstwy dodajesz przyciskiem Dodaj element graficzny.",
             style = MaterialTheme.typography.bodySmall)
-        CredentialAppearancePreset(GLOBAL_LEGITIMACY_APPEARANCE_KEY, "Wspólny wzór wszystkich legitymacji")
+        CredentialAppearancePreset(GLOBAL_LEGITIMACY_APPEARANCE_KEY, "Ustawienia wyglądu wszystkich legitymacji")
     }
 }
 
