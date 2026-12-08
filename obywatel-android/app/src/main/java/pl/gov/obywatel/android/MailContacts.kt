@@ -119,9 +119,20 @@ internal object MailContactStore {
     }
 
     @Synchronized
+    fun cardDavToken(context: Context, account: MailAccountConfig, source: String): String? =
+        MailIndexStore.readRecord(context, namespace(account), "meta")?.get("syncToken:$source")
+
+    @Synchronized
+    fun replaceCardDav(context: Context, account: MailAccountConfig, source: String, snapshot: MailCardDavSnapshot) {
+        require(source.startsWith("carddav:") && snapshot.contacts.all { it.source == source })
+        save(context, namespace(account), load(context, account).filterNot { it.source == source } + snapshot.contacts,
+            source, snapshot.token)
+    }
+
+    @Synchronized
     fun replaceSource(context: Context, account: MailAccountConfig, source: String, contacts: List<MailContact>) {
         require(source != "local" && contacts.all { it.source == source })
-        save(context, namespace(account), load(context, account).filterNot { it.source == source } + contacts)
+        save(context, namespace(account), load(context, account).filterNot { it.source == source } + contacts, source, null)
     }
 
     @Synchronized
@@ -142,9 +153,17 @@ internal object MailContactStore {
         save(context, namespace(account), all.filterNot { it.id == firstId || it.id == secondId } + first.copy(vcard = canonical))
     }
 
-    private fun save(context: Context, namespace: String, contacts: List<MailContact>) {
+    private fun save(context: Context, namespace: String, contacts: List<MailContact>,
+        changedSource: String? = null, token: String? = null) {
+        val meta = MailIndexStore.readRecord(context, namespace, "meta").orEmpty().toMutableMap()
+        meta["account"] = namespace
+        if (changedSource != null) {
+            val key = "syncToken:$changedSource"
+            if (token == null) meta.remove(key) else meta[key] = token
+        }
+        // Persist contact snapshot and its token in the same encrypted database transaction.
         MailIndexStore.save(context, namespace, buildMap {
-            put("meta", mapOf("account" to namespace))
+            put("meta", meta)
             contacts.forEach { contact ->
                 put(contact.id, mapOf("type" to "contact", "id" to contact.id, "vcard" to contact.vcard, "source" to contact.source, "href" to contact.href, "etag" to contact.etag))
             }
