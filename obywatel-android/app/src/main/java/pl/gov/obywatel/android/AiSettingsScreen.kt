@@ -81,6 +81,7 @@ internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManag
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var operationModelId by remember { mutableStateOf<String?>(null) }
     var mode by remember { mutableStateOf(AssistantPreferences.mode(context)) }
     var selected by remember { mutableStateOf(AssistantPreferences.preferredModel(context)) }
     var showInstalled by remember { mutableStateOf(false) }
@@ -145,6 +146,7 @@ internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManag
                     Button(onClick = {
                         if (busy) return@Button
                         busy = true
+                        operationModelId = variant.id
                         message = "Sprawdzanie możliwości instalacji…"
                         scope.launch {
                             try {
@@ -169,6 +171,10 @@ internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManag
                             }
                         }
                     }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Wybierz i skonfiguruj") }
+                    if (operationModelId == variant.id) {
+                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
                     TextButton(onClick = { runCatching { uriHandler.openUri(variant.source) }.onFailure { message = "Nie udało się otworzyć źródła." } }) { Text("Źródło i metadane") }
                 }
             }
