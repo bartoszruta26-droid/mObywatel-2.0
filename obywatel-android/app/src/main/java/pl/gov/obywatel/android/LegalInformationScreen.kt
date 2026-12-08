@@ -47,6 +47,7 @@ internal data class LegalInformationEntry(
 
 internal val legalInformationEntries = listOf(
     LegalInformationEntry("legal_information", "Informacje prawne — podstawy ogólne", "Podstawy prawne, prawa obywatelskie i zasady działania aplikacji", "Informacje prawne — podstawy ogólne"),
+    LegalInformationEntry("identity_evidence_guide", "Dowody tożsamości — rodzaje i moc dowodowa", "Dokumenty stwierdzające i potwierdzające tożsamość, akty urodzenia, oświadczenia i legitymacje", "Dowody tożsamości — rodzaje i moc dowodowa"),
     LegalInformationEntry("vat", "Służba VAT — podstawy prawne", "Eksport 0%, odliczenie, zwrot i pomoc humanitarna", "VAT — eksport, odliczenie i zwrot"),
     LegalInformationEntry("non_parliamentary_mandate", "Mandat Posła z Powołania — koncepcja mandatu nieparlamentarnego", "Powołanie do służby Narodowi, ślubowanie i obywatelskie uczestnictwo w sprawach publicznych", "Interpretacja prawna mandatu nieparlamentarnego"),
     LegalInformationEntry("mandate_competency", "Schemat kompetencyjny mandatu nieparlamentarnego", "Osiem sekcji: źródła mandatu, kolejność czynności, zakres zadań, granice kompetencji, role i kontrola finansowa.", "Schemat kompetencyjny mandatu nieparlamentarnego"),
@@ -96,6 +97,9 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                     }
                 } else {
                     val rawText = when (selected.id) {
+                        "identity_evidence_guide" -> runCatching {
+                            context.assets.open("content/identity_evidence_guide.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        }.getOrDefault("Nie można odczytać opracowania o dowodach tożsamości.")
                         "vat" -> """VAT — EKSPORT, ODLICZENIE I ZWROT
 
 Stawka 0% przy eksporcie towarów
