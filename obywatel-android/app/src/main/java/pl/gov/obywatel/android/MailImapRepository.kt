@@ -321,6 +321,20 @@ internal object MailImapRepository {
             }
         }
 
+    /** Download selected original attachments for an explicit forward; fail rather than silently omit files. */
+    fun forwardAttachments(account: MailAccountConfig, password: String, header: MailHeader): List<OutgoingMailAttachment> =
+        withMessage(account, password, header) { message ->
+            val parts = attachmentsOf(message)
+            require(parts.size <= 5) { "Przekroczono limit pięciu załączników." }
+            var remaining = MAX_ATTACHMENT_BYTES
+            parts.map { (_, part) ->
+                require(remaining > 0) { "Przekroczono limit rozmiaru załączników." }
+                val bytes = part.inputStream.use { readMailBytes(it, remaining) }
+                remaining -= bytes.size
+                OutgoingMailAttachment(safeMailFileName(part.fileName ?: "zalacznik"), bytes)
+            }
+        }
+
     fun downloadAttachment(context: Context, account: MailAccountConfig, password: String, header: MailHeader,
         id: String, destination: android.net.Uri) {
         withMessage(account, password, header) { message ->
