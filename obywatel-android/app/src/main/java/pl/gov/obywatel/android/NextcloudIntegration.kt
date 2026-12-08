@@ -23,7 +23,8 @@ internal enum class NextcloudModule(val title: String, val path: String, val pro
     PASSWORDS("Menedżer haseł", "passwords", "Passwords API"),
     CALENDAR("Kalendarz", "calendar", "CalDAV / VEVENT"),
     TASKS("Lista spraw i zadań", "tasks", "CalDAV / VTODO"),
-    NOTES("Notatnik", "notes", "Notes API")
+    NOTES("Notatnik", "notes", "Notes API"),
+    TABLES("Tabele", "tables", "Tables API / OCS")
 }
 
 internal object NextcloudUrls {
@@ -67,6 +68,52 @@ internal object NextcloudAccountStore {
 
 internal data class NextcloudItem(val label: String, val detail: String)
 internal data class NextcloudUser(val uid: String)
+internal data class NextcloudTable(val id: Long, val title: String, val rowsCount: Int)
+internal data class NextcloudTableColumn(val id: Long, val title: String, val type: String)
+internal data class NextcloudTableRow(val id: Long, val cells: Map<Long, String>)
+internal const val NEXTCLOUD_TABLE_PAGE_SIZE = 50
+
+internal object NextcloudTablesCodec {
+    fun array(raw: String): JSONArray {
+        if (raw.trimStart().startsWith("[")) return JSONArray(raw)
+        val ocs = JSONObject(raw).getJSONObject("ocs")
+        val meta = ocs.getJSONObject("meta")
+        check(meta.optString("status") == "ok") { "Serwer nie potwierdził odczytu Tables." }
+        return ocs.getJSONArray("data")
+    }
+    fun tables(raw: String): List<NextcloudTable> {
+        val a = array(raw)
+        return (0 until minOf(a.length(), 200)).map { i ->
+            val t = a.getJSONObject(i)
+            val id = t.getLong("id").also { require(it > 0) }
+            NextcloudTable(id, t.optString("title", "Tabela $id").take(200), t.optInt("rowsCount", -1))
+        }.distinctBy { it.id }
+    }
+    fun columns(raw: String): List<NextcloudTableColumn> {
+        val a = array(raw)
+        require(a.length() <= 200) { "Tabela przekracza limit kolumn." }
+        return (0 until a.length()).map { i ->
+            val c = a.getJSONObject(i)
+            NextcloudTableColumn(c.getLong("id"), c.optString("title").take(200), c.optString("type").take(80))
+        }.distinctBy { it.id }
+    }
+    fun rows(raw: String): List<NextcloudTableRow> {
+        val a = array(raw)
+        require(a.length() <= NEXTCLOUD_TABLE_PAGE_SIZE) { "Serwer nie zastosował limitu wierszy." }
+        return (0 until a.length()).map { i ->
+            val row = a.getJSONObject(i)
+            val cells = row.optJSONArray("data") ?: JSONArray()
+            require(cells.length() <= 200)
+            NextcloudTableRow(row.getLong("id"), buildMap {
+                for (j in 0 until cells.length()) {
+                    val cell = cells.getJSONObject(j)
+                    val value = cell.opt("value")
+                    put(cell.getLong("columnId"), if (value == null || value == JSONObject.NULL) "" else value.toString().take(4000))
+                }
+            })
+        }
+    }
+}
 internal interface NextcloudGateway {
     fun test(): NextcloudUser
     fun files(): List<NextcloudItem>
@@ -137,6 +184,27 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
             val item = array.getJSONObject(i)
             NextcloudItem(item.optString("title", "Notatka").take(200), item.optString("category").take(200))
         }
+    }
+
+    fun tables(): List<NextcloudTable> {
+        val url = NextcloudUrls.endpoint(base, "ocs", "v2.php", "apps", "tables", "api", "2", "tables")
+            .newBuilder().addQueryParameter("format", "json").build()
+        return NextcloudTablesCodec.tables(get(url, ocs = true))
+    }
+
+    fun tableColumns(id: Long): List<NextcloudTableColumn> {
+        require(id > 0)
+        val url = NextcloudUrls.endpoint(base, "ocs", "v2.php", "apps", "tables", "api", "2", "columns", "table", id.toString())
+            .newBuilder().addQueryParameter("format", "json").build()
+        return NextcloudTablesCodec.columns(get(url, ocs = true))
+    }
+
+    fun tableRows(id: Long, offset: Int): List<NextcloudTableRow> {
+        require(id > 0 && offset >= 0)
+        val url = NextcloudUrls.endpoint(base, "index.php", "apps", "tables", "api", "1", "tables", id.toString(), "rows")
+            .newBuilder().addQueryParameter("limit", NEXTCLOUD_TABLE_PAGE_SIZE.toString())
+            .addQueryParameter("offset", offset.toString()).build()
+        return NextcloudTablesCodec.rows(get(url))
     }
 
     companion object {
