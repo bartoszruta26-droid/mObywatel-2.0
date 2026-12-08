@@ -102,7 +102,7 @@ internal object MailImapRepository {
     }
 
     @Synchronized
-    fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?): MailSnapshot {
+    fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?, allFolders: Boolean = false): MailSnapshot {
         val previous = load(context, account)
         return connected(account, password) { store ->
             val folders = store.defaultFolder.list("*").asSequence()
@@ -114,32 +114,36 @@ internal object MailImapRepository {
                 .take(100).toList()
             val target = selected?.takeIf { id -> folders.any { it.path == id } }
                 ?: folders.firstOrNull { it.role == "inbox" }?.path ?: folders.firstOrNull()?.path
-            val refreshed = if (target == null) emptyList() else {
-                val folder = store.getFolder(target) as IMAPFolder
+            val targets = if (allFolders) folders.map { it.path } else listOfNotNull(target)
+            val validPaths = folders.map { it.path }.toSet()
+            var next = MailSnapshot(folders, previous.headers.filter { it.folder in validPaths }, previous.updated)
+            for (currentTarget in targets) {
+                val folder = store.getFolder(currentTarget) as IMAPFolder
+                val refreshed =
                 try {
                     folder.open(Folder.READ_ONLY)
                     val validity = folder.uidValidity
                     val count = folder.messageCount
                     val messages = if (count > 0) folder.getMessages(maxOf(1, count - WINDOW + 1), count) else emptyArray<Message>()
                     if (messages.isNotEmpty()) folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS) })
-                    val known = previous.headers.filter { it.folder == target && it.validity == validity }.associateBy { it.uid }
+                    val known = next.headers.filter { it.folder == currentTarget && it.validity == validity }.associateBy { it.uid }
                     val missing = messages.filter { folder.getUID(it) !in known }.toTypedArray()
                     if (missing.isNotEmpty()) folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) })
                     messages.mapNotNull { msg ->
                         val uid = folder.getUID(msg)
                         if (uid <= 0) null else known[uid]?.copy(seen = msg.isSet(Flags.Flag.SEEN)) ?: MailHeader(
-                            target, validity, uid, msg.subject.orEmpty().take(1000),
+                            currentTarget, validity, uid, msg.subject.orEmpty().take(1000),
                             msg.from.orEmpty().joinToString(", ").take(1500),
                             msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
                             (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, msg.isSet(Flags.Flag.SEEN))
                     }
                 } finally { if (folder.isOpen) folder.close(false) }
+                val now = System.currentTimeMillis()
+                next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
+                    (next.headers.filter { it.folder != currentTarget } + refreshed).sortedByDescending { it.date }.take(MAX_HEADERS), now)
+                save(context, account, next)
             }
-            val validPaths = folders.map { it.path }.toSet()
-            val now = System.currentTimeMillis()
-            val next = MailSnapshot(folders.map { if (it.path == target) it.copy(syncedAt = now) else it }, (previous.headers.filter { it.folder != target && it.folder in validPaths } + refreshed)
-                .sortedByDescending { it.date }.take(MAX_HEADERS), now)
-            save(context, account, next)
+            if (targets.isEmpty()) save(context, account, next.copy(updated = System.currentTimeMillis()))
             next
         }
     }
