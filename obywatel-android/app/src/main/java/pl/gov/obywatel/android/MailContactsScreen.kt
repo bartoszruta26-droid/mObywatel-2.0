@@ -243,7 +243,9 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                         val saved = client.upload(upload)
                         MailContactStore.add(context, account, listOf(saved))
                     } else {
-                        MailContactStore.replaceSource(context, account, client.source, client.readBook(previous))
+                        val token = MailContactStore.cardDavToken(context, account, client.source)
+                        val snapshot = client.readIncremental(previous, token)
+                        MailContactStore.replaceCardDav(context, account, client.source, snapshot)
                     }
                 }
             }) { Text(if (davUpload == null) "Synchronizuj" else "Wyślij kontakt") }
