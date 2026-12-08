@@ -342,10 +342,9 @@ internal object MailImapRepository {
             require(parts.size <= 5) { "Przekroczono limit pięciu załączników." }
             var remaining = MAX_ATTACHMENT_BYTES
             parts.map { (_, part) ->
-                require(remaining > 0) { "Przekroczono limit rozmiaru załączników." }
                 val bytes = part.inputStream.use { readMailBytes(it, remaining) }
                 remaining -= bytes.size
-                OutgoingMailAttachment(safeMailFileName(part.fileName ?: "zalacznik"), bytes)
+                OutgoingMailAttachment(safeMailFileName(part.fileName ?: "zalacznik"), bytes, safeMailMimeType(part.contentType))
             }
         }
 
@@ -396,7 +395,7 @@ internal object MailImapRepository {
                 multi.addBodyPart(jakarta.mail.internet.MimeBodyPart().apply { setText(text, "UTF-8") })
                 attachments.forEach { attachment ->
                     multi.addBodyPart(jakarta.mail.internet.MimeBodyPart().apply {
-                        dataHandler = jakarta.activation.DataHandler(jakarta.mail.util.ByteArrayDataSource(attachment.bytes, "application/octet-stream"))
+                        dataHandler = jakarta.activation.DataHandler(jakarta.mail.util.ByteArrayDataSource(attachment.bytes, safeMailMimeType(attachment.mimeType)))
                         fileName = safeMailFileName(attachment.name)
                         disposition = Part.ATTACHMENT
                     })
