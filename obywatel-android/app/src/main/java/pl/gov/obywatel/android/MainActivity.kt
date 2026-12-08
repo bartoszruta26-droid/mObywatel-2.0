@@ -177,6 +177,10 @@ import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ui.theme.ObywatelTheme
 import pl.gov.obywatel.android.ui.identity.IdentityDocumentsScreen
 import pl.gov.obywatel.android.ui.documents.DocumentsScreen
+import pl.gov.obywatel.android.ui.documents.CredentialEditorLayout
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import pl.gov.obywatel.android.ui.services.PublicServicesScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -5082,6 +5086,7 @@ private fun CredentialAppearanceEditorEntry(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    var ocrStatus by remember(documentKey) { mutableStateOf("") }
     val ocrStorageKey = "groupedOcr_${documentKey.hashCode().toUInt().toString(16)}"
     val ocrFields = remember(documentKey) {
         mutableStateMapOf<String, String>().apply {
@@ -5092,51 +5097,64 @@ private fun CredentialAppearanceEditorEntry(
             }
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        // OCR jest renderowany w jednym, stałym miejscu nad edytorem dokumentu.
-        // Formularz potomny nie może dodawać kolejnego panelu OCR do nagłówka.
-        if (showOcrStage) {
-            GeneralDocumentOcrEditor(documentKey, ocrFields, context) {
-                val snapshot = DemoIdentityStore.load(context).toMutableMap()
-                val savedOcr = JSONObject()
-                ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
-                snapshot[ocrStorageKey] = savedOcr.toString()
-                DemoIdentityStore.save(context, snapshot)
-            }
-            val suggestions = ocrFields.filterKeys { it != "${documentKey}OcrText" && it.isNotBlank() }
-            if (suggestions.isNotEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Propozycje odczytane przez OCR — do ręcznej weryfikacji",
-                            color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
-                        suggestions.forEach { (key, value) ->
-                            Text("${key}: ${value}", color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                style = MaterialTheme.typography.bodySmall)
+    CredentialEditorLayout(
+        header = if (showOcrStage || showOriginalAttachment) {
+            {
+                // OCR jest renderowany w jednym, stałym miejscu nad edytorem dokumentu.
+                // Formularz potomny nie może dodawać kolejnego panelu OCR do nagłówka.
+                if (showOcrStage) {
+                    GeneralDocumentOcrEditor(documentKey, ocrFields, context) { message ->
+                        ocrStatus = message
+                        val snapshot = DemoIdentityStore.load(context).toMutableMap()
+                        val savedOcr = JSONObject()
+                        ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
+                        snapshot[ocrStorageKey] = savedOcr.toString()
+                        DemoIdentityStore.save(context, snapshot)
+                    }
+                    if (ocrStatus.isNotBlank()) {
+                        Text(ocrStatus, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    val suggestions = ocrFields.filterKeys { it != "${documentKey}OcrText" && it.isNotBlank() }
+                    if (suggestions.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Propozycje odczytane przez OCR — do ręcznej weryfikacji",
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                                suggestions.forEach { (key, value) ->
+                                    Text("${key}: ${value}", color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                     }
                 }
+                if (showOriginalAttachment) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        DocumentOriginalAttachments(documentKey)
+                    }
+                }
             }
-        }
-        if (showOriginalAttachment) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                DocumentOriginalAttachments(documentKey)
-            }
-        }
-        CompositionLocalProvider(LocalDocumentOcrStageRendered provides showOcrStage) {
-            Box(Modifier.weight(1f)) { content() }
-        }
-        if (showAppearanceAction) {
+        } else null,
+        body = {
+            CompositionLocalProvider(LocalDocumentOcrStageRendered provides showOcrStage) { content() }
+        },
+        footer = if (showAppearanceAction) {
+            {
             OutlinedButton(
                 onClick = { onOpenAppearance(documentKey) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text("Edytuj wygląd graficzny")
             }
-        }
-    }
+            }
+        } else null
+    )
 }
 
 @Composable
