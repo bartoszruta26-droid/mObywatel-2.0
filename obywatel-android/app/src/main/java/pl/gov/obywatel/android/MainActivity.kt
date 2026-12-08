@@ -2517,7 +2517,7 @@ private fun DocumentVisibilitySettingsScreen(
             fontWeight = FontWeight.Bold)
         Text("Dla każdego dokumentu wybierz miejsce wyświetlania. Ukrycie dokumentu nie usuwa jego danych ani załączników.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        Text("Wygląd kafelków w oknie Dokumenty", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Wygląd kafelków w oknie Dokumenty") {
         Text("Wybierz sposób prezentacji dokumentów.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text("Domyślna ikona dokumentów", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Ustawienie obejmuje wszystkie dokumenty. Ikona indywidualna wybrana niżej ma pierwszeństwo.", color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2549,6 +2549,7 @@ private fun DocumentVisibilitySettingsScreen(
                 RadioButton(selected = documentCardStyle == value, onClick = { onDocumentCardStyleChange(value) })
                 Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
             }
+        }
         }
         val groupedVisibilityDocuments = documentDisplayOptions
             .distinctBy { it.first }
@@ -3002,7 +3003,7 @@ private fun SettingsMenuScreen(
         ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
         ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
         ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
-        ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy i notatki", Icons.Filled.Settings, onManageNextcloud)
+        ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", Icons.Filled.Settings, onManageNextcloud)
         }
         CollapsibleGraphicSettingsSection("Bezpieczeństwo i wygląd aplikacji") {
         var showLocalPin by remember { mutableStateOf(false) }
@@ -3114,7 +3115,7 @@ private fun DisabilitySettingsScreen(onBack: () -> Unit, onEditGraphic: () -> Un
         }
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Źródło dokumentu", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                CollapsibleGraphicSettingsSection("Źródło dokumentu") {
                 val options = listOf(
                     "powiat" to "Zespół powiatowy / miejski",
                     "other_law" to "Inny organ — odrębna podstawa prawna",
@@ -3143,20 +3144,23 @@ private fun DisabilitySettingsScreen(onBack: () -> Unit, onEditGraphic: () -> Un
                 DemoDataField("disabilityIssuerName", "Imię, nazwisko lub nazwa wystawcy", fields)
                 DemoDataField("disabilityLegalBasis", "Podstawa prawna / cel wydania", fields)
                 DemoDataField("disabilityFoundationStatute", "Podstawa statutowa / uchwała fundacji", fields)
-                Text("Dane osoby i dokumentu", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Dane osoby i dokumentu") {
                 DemoDataField("disabilityPersonName", "Osoba, której dotyczy orzeczenie", fields)
                 DemoDataField("disabilityBirthDate", "Data urodzenia", fields, "DD-MM-RRRR")
                 DemoDataField("disabilityPeselOrId", "PESEL / identyfikator", fields)
                 DemoDataField("disabilityDecisionNumber", "Numer orzeczenia / rozstrzygnięcia", fields)
                 DemoDataField("disabilityDecisionDate", "Data wydania", fields, "DD-MM-RRRR")
                 DemoDataField("disabilityDecisionPlace", "Miejsce wydania", fields)
-                Text("Ustalony stopień i okres", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Ustalony stopień i okres") {
                 DemoDataField("disabilityCategory", "Kategoria", fields)
                 DemoDataField("disabilityDegree", "Stopień niepełnosprawności", fields, "znaczny / umiarkowany / lekki")
                 DemoDataField("disabilityCauseCodes", "Symbole / przyczyny", fields)
                 DemoDataField("disabilityValidity", "Okres, na jaki ustalono status", fields, "na stałe / do DD-MM-RRRR")
                 DemoDataField("disabilityFromDate", "Data ustalenia niepełnosprawności", fields, "DD-MM-RRRR")
-                Text("Wskazania i potrzeby wsparcia", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Wskazania i potrzeby wsparcia") {
                 DemoDataField("disabilityEmployment", "Zatrudnienie", fields)
                 DemoDataField("disabilityTraining", "Szkolenie", fields)
                 DemoDataField("disabilityTherapy", "Terapia / rehabilitacja", fields)
@@ -3164,11 +3168,13 @@ private fun DisabilitySettingsScreen(onBack: () -> Unit, onEditGraphic: () -> Un
                 DemoDataField("disabilityCare", "Opieka / pomoc innej osoby", fields)
                 DemoDataField("disabilityMobility", "Wsparcie środowiskowe", fields)
                 DemoDataField("disabilityParking", "Karta parkingowa — wskazania", fields)
-                Text("Metodologia i ocena funkcjonalna (opcjonalnie)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Metodologia i ocena funkcjonalna (opcjonalnie)") {
                 DemoDataField("disabilityAssessmentMethod", "Metoda oceny (np. ICF)", fields)
                 DemoDataField("disabilityWhodasScore", "WHODAS 2.0 — wynik / data oceny", fields)
                 DemoDataField("disabilityMedicalQualification", "Zawód / kwalifikacje osoby wystawiającej", fields)
                 DemoDataField("disabilityAppealInfo", "Tryb odwołania / weryfikacji", fields)
+                }
                 androidx.compose.material3.Button(
                     onClick = {
                         runCatching { DemoIdentityStore.save(context, fields.toMap()) }
@@ -5164,11 +5170,10 @@ private fun CredentialAppearanceSettingsScreen(
         Text("Zaznacz pola, które mają być widoczne na karcie. Herby, flagi, logo, tło i kolor tekstu przypisujesz osobno do tego dokumentu. Orientacja, filtry zdjęcia, widoczność całej karty oraz rozmieszczenie i rozmiar elementów pozostają wspólne dla wszystkich legitymacji.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = onOpenSharedAppearance, modifier = Modifier.fillMaxWidth()) {
-            Text("Edytuj wspólny wzór wszystkich legitymacji")
+            Text("Edytuj wspólny wygląd wszystkich legitymacji")
         }
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Miejsce wyświetlania każdego pola") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Miejsce wyświetlania każdego pola", fontWeight = FontWeight.Bold)
                 Text("Wybierz osobno dla każdej danej: brak, awers albo rewers. Rewers pozostaje pusty, dopóki go nie włączysz.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 options.forEach { (key, label) ->
                     val side = credentialFieldSide(key, state.value.visibleFieldsConfigured, state.value.visibleFields, state.value.fieldSides)
@@ -5225,9 +5230,8 @@ private fun CredentialAppearanceSettingsScreen(
                 }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Fotografia dokumentu") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Fotografia dokumentu", fontWeight = FontWeight.Bold)
                 Text(
                     if (savedValues[documentPhotoKey].isNullOrBlank())
                         "Dla tego dokumentu używana jest fotografia profilu, dopóki nie wybierzesz osobnego zdjęcia."
@@ -5258,12 +5262,15 @@ private fun CredentialAppearanceSettingsScreen(
             documentKey = documentKey,
             settings = state.value,
             onChange = { state.value = it },
-            assetSelectionOnly = false
+            assetSelectionOnly = false,
+            showCredentialPreview = false
         )
         val previewValues = savedValues.toMap() + (
             "photo" to (savedValues[documentPhotoKey] ?: savedValues["photo"].orEmpty())
         )
-        CredentialTemplatePreview(documentKey, state.value, values = previewValues)
+        CollapsibleGraphicSettingsSection("Podgląd dokumentu") {
+            CredentialTemplatePreview(documentKey, state.value, values = previewValues)
+        }
     }
 }
 
