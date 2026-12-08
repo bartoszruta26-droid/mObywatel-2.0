@@ -34,6 +34,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     var exportVersionMenu by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf(false) }
     var davOpen by remember { mutableStateOf(false) }
+    var davUpload by remember { mutableStateOf<MailContact?>(null) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var groups by remember { mutableStateOf("") }
@@ -117,11 +118,11 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                     }
                 }
             }
-            OutlinedButton(onClick = { davOpen = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pobierz kontakty CardDAV") }
+            OutlinedButton(onClick = { davUpload = null; davOpen = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pobierz kontakty CardDAV") }
             OutlinedButton(onClick = {
                 work {
                     val client = MailCardDavClient.nextcloud(requireNotNull(NextcloudAccountStore.load(context)))
-                    val downloaded = client.readHome()
+                    val downloaded = client.readHome(MailContactStore.load(context, account))
                     MailContactStore.replaceSource(context, account, client.source, downloaded)
                 }
             }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pobierz kontakty Nextcloud") }
@@ -163,21 +164,27 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                 work { MailContactStore.add(context, account, listOf(contact)) }
             }) { Text("Zapisz") }
         }, dismissButton = { TextButton(onClick = { editor = false }) { Text("Anuluj") } })
-    if (davOpen) AlertDialog(onDismissRequest = { davOpen = false; secret = "" }, title = { Text("CardDAV") },
+    if (davOpen) AlertDialog(onDismissRequest = { davOpen = false; secret = "" }, title = { Text(if (davUpload == null) "CardDAV" else "Wyślij wybrany kontakt do CardDAV") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Podaj adres HTTPS konkretnej książki adresowej. Pobieranie nie zmienia danych na serwerze.")
+            Text(if (davUpload == null) "Podaj adres HTTPS konkretnej książki adresowej. Zostaną pobrane zmienione kontakty." else "Potwierdź przesłanie wizytówki: " + davUpload?.name + ". Dane zostaną zapisane na wybranym serwerze.")
             OutlinedTextField(endpoint, { endpoint = it.take(2048) }, label = { Text("Adres książki") })
             OutlinedTextField(login, { login = it.take(256) }, label = { Text("Login") })
             OutlinedTextField(secret, { secret = it.take(512) }, label = { Text("Hasło aplikacji") }, visualTransformation = PasswordVisualTransformation())
         } }, confirmButton = {
             TextButton(enabled = endpoint.isNotBlank() && login.isNotBlank() && secret.isNotBlank(), onClick = {
-                val url = endpoint; val user = login; val password = secret
-                davOpen = false; secret = ""
+                val url = endpoint; val user = login; val password = secret; val upload = davUpload
+                davOpen = false; secret = ""; davUpload = null
                 work {
                     val client = MailCardDavClient(url, user, password)
-                    MailContactStore.replaceSource(context, account, client.source, client.readBook())
+                    val previous = MailContactStore.load(context, account)
+                    if (upload != null) {
+                        val saved = client.upload(upload)
+                        MailContactStore.add(context, account, listOf(saved))
+                    } else {
+                        MailContactStore.replaceSource(context, account, client.source, client.readBook(previous))
+                    }
                 }
-            }) { Text("Synchronizuj") }
+            }) { Text(if (davUpload == null) "Synchronizuj" else "Wyślij kontakt") }
         }, dismissButton = { TextButton(onClick = { davOpen = false; secret = "" }) { Text("Anuluj") } })
     merge?.let { pair ->
         AlertDialog(onDismissRequest = { merge = null }, title = { Text("Scal lokalne kontakty?") },
@@ -206,6 +213,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                         }
                     }.onSuccess { selected = null; qr = it }.onFailure { status = "Wizytówka jest za duża do pojedynczego QR."; selected = null }
                 }) { Text("Pokaż vCard jako QR") }
+                OutlinedButton(onClick = { selected = null; davUpload = contact; davOpen = true }) { Text("Wyślij do CardDAV") }
                 OutlinedButton(onClick = {
                     val intent = Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE)
                         .putExtra(ContactsContract.Intents.Insert.NAME, contact.name)
