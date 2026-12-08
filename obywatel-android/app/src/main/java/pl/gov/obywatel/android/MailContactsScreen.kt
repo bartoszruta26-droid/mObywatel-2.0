@@ -33,6 +33,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     var version by remember { mutableStateOf(VCardVersion.V4_0) }
     var exportVersionMenu by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<MailContact?>(null) }
     var davOpen by remember { mutableStateOf(false) }
     var davUpload by remember { mutableStateOf<MailContact?>(null) }
     var name by remember { mutableStateOf("") }
@@ -143,7 +144,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
             }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Wybierz kontakt Androida") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { editor = true }, enabled = !busy) { Text("Dodaj kontakt") }
+            Button(onClick = { editing = null; name = ""; email = ""; groups = ""; editor = true }, enabled = !busy) { Text("Dodaj kontakt") }
             val duplicate = MailContactCodec.duplicatePairs(contacts.filter { it.source == "local" }).firstOrNull()
             if (duplicate != null) OutlinedButton(onClick = { merge = duplicate }, enabled = !busy) { Text("Scal duplikat") }
         }
@@ -163,17 +164,27 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
             }
         }
     }
-    if (editor) AlertDialog(onDismissRequest = { editor = false }, title = { Text("Nowy kontakt") },
+    if (editor) AlertDialog(onDismissRequest = { editor = false }, title = { Text(if (editing == null) "Nowy kontakt" else "Edytuj kontakt") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(name, { name = it.take(200) }, label = { Text("Nazwa") })
-            OutlinedTextField(email, { email = it.take(254) }, label = { Text("E-mail") })
+            OutlinedTextField(email, { email = it.take(4096) }, label = { Text("E-mail (przecinki)") })
             OutlinedTextField(groups, { groups = it.take(500) }, label = { Text("Grupy (przecinki)") })
         } }, confirmButton = {
-            TextButton(enabled = validContactEmail(email) != null, onClick = {
-                val contact = MailContactCodec.create(name, email, groups.split(','))
-                editor = false; name = ""; email = ""; groups = ""
-                work { MailContactStore.add(context, account, listOf(contact)) }
-            }) { Text("Zapisz") }
+            TextButton(enabled = name.isNotBlank() && (if (editing == null) validContactEmail(email) != null
+                else email.isBlank() || email.split(',').all { validContactEmail(it) != null }), onClick = {
+                val original = editing
+                val result = runCatching {
+                    if (original == null) MailContactCodec.create(name, email, groups.split(','))
+                    else MailContactCodec.edit(original, name, email, groups)
+                }
+                result.onSuccess { contact ->
+                    editor = false; editing = null; name = ""; email = ""; groups = ""
+                    if (contact.source.startsWith("carddav:")) {
+                        // Do not change the cached remote resource before the conditional PUT succeeds.
+                        davUpload = contact; davOpen = true
+                    } else work { MailContactStore.add(context, account, listOf(contact)) }
+                }.onFailure { status = "Nie można zapisać kontaktu." }
+            }) { Text(if (editing?.source?.startsWith("carddav:") == true) "Przejdź do zapisu na serwerze" else "Zapisz") }
         }, dismissButton = { TextButton(onClick = { editor = false }) { Text("Anuluj") } })
     if (davOpen) AlertDialog(onDismissRequest = { davOpen = false; secret = "" }, title = { Text(if (davUpload == null) "CardDAV" else "Wyślij wybrany kontakt do CardDAV") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -189,6 +200,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                     val client = MailCardDavClient(url, user, password)
                     val previous = MailContactStore.load(context, account)
                     if (upload != null) {
+                        require(!upload.source.startsWith("carddav:") || upload.source == client.source) { "Podaj adres tej samej książki CardDAV." }
                         val saved = client.upload(upload)
                         MailContactStore.add(context, account, listOf(saved))
                     } else {
@@ -224,6 +236,9 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                         }
                     }.onSuccess { selected = null; qr = it }.onFailure { status = "Wizytówka jest za duża do pojedynczego QR."; selected = null }
                 }) { Text("Pokaż vCard jako QR") }
+                if (contact.source != MailAndroidContacts.SOURCE) OutlinedButton(onClick = {
+                    selected = null; editing = contact; name = contact.name; email = contact.emails.joinToString(", "); groups = contact.groups.joinToString(", "); editor = true
+                }) { Text("Edytuj kontakt") }
                 OutlinedButton(onClick = { selected = null; davUpload = contact; davOpen = true }) { Text("Wyślij do CardDAV") }
                 OutlinedButton(onClick = {
                     val intent = Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE)
