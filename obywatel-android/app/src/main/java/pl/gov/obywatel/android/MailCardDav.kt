@@ -44,22 +44,67 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
         }
     }
 
-    /** Explicit collection URL. Download-only: no server writes or deletions. */
-    fun readBook(): List<MailContact> = readBook(base)
+    /** List ETags and download only changed/new cards. No server deletion is inferred from a failed listing. */
+    fun readBook(previous: List<MailContact> = emptyList()): List<MailContact> = readBook(base, previous)
 
-    private fun readBook(url: HttpUrl): List<MailContact> {
-        val xml = """<?xml version="1.0"?><c:addressbook-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:prop><d:getetag/><c:address-data/></d:prop><c:filter/></c:addressbook-query>"""
-        return request(url, "REPORT", xml).flatMap { response ->
-            val property = successfulProperties(response)
-            require(property.isNotEmpty()) { "Niepełna odpowiedź CardDAV." }
-            val data = property.flatMap { it.children("urn:ietf:params:xml:ns:carddav", "address-data") }
-            require(data.size == 1) { "Brak danych wizytówki w odpowiedzi CardDAV." }
-            MailContactCodec.parse(data.single().textContent, source)
-        }.also { require(it.size <= 10000) }
+    private fun readBook(url: HttpUrl, previous: List<MailContact>): List<MailContact> {
+        val xml = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>"""
+        val entries = request(url, "PROPFIND", xml)
+        require(entries.isNotEmpty()) { "Niepełna lista CardDAV." }
+        val cached = previous.filter { it.source == source }.associateBy { it.href }
+        return entries.mapNotNull { response ->
+            val href = response.children("DAV:", "href").single().textContent
+            val resource = requireNotNull(url.resolve(href))
+            require(allowed(resource))
+            val properties = successfulProperties(response)
+            require(properties.isNotEmpty()) { "Niepełna odpowiedź CardDAV." }
+            val collection = properties.flatMap { it.children("DAV:", "resourcetype") }
+                .any { it.children("DAV:", "collection").isNotEmpty() || it.children("urn:ietf:params:xml:ns:carddav", "addressbook").isNotEmpty() }
+            if (collection || resource.encodedPath.trimEnd('/') == url.encodedPath.trimEnd('/')) return@mapNotNull null
+            val tag = properties.flatMap { it.children("DAV:", "getetag") }.singleOrNull()?.textContent.orEmpty()
+            val old = cached[resource.toString()]
+            if (old != null && tag.isNotBlank() && old.etag == tag) old
+            else download(resource, old?.id, tag)
+        }.also { require(it.size <= 10000 && it.map { contact -> contact.href }.distinct().size == it.size) }
+    }
+
+    private fun download(url: HttpUrl, id: String?, listedTag: String): MailContact {
+        require(allowed(url))
+        val req = Request.Builder().url(url).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+            .header("Accept", "text/vcard").header("Cache-Control", "no-store").get().build()
+        return http.newCall(req).execute().use { response ->
+            require(response.isSuccessful) { "CardDAV: HTTP ${response.code}" }
+            val bytes = requireNotNull(response.body).byteStream().use { readMailBytes(it, 256 * 1024) }
+            val parsed = MailContactCodec.parse(String(bytes, Charsets.UTF_8), source).single()
+            parsed.copy(id = id ?: parsed.id, href = url.toString(), etag = response.header("ETag") ?: listedTag)
+        }
+    }
+
+    /** Explicitly selected contact upload. New resources never overwrite existing resources. */
+    fun upload(contact: MailContact): MailContact {
+        val updating = contact.source == source && contact.href.isNotBlank()
+        val url = if (updating) requireNotNull(contact.href.toHttpUrlOrNull()) else
+            base.newBuilder().addPathSegment(java.util.UUID.randomUUID().toString() + ".vcf").build()
+        require(allowed(url))
+        if (updating) require(contact.etag.isNotBlank() && !contact.etag.startsWith("W/") && contact.etag.startsWith('"')) {
+            "Brak silnego ETag. Najpierw odśwież kontakt."
+        }
+        // vCard 3.0 is broadly interoperable with CardDAV servers.
+        val payload = MailContactCodec.export(listOf(contact), ezvcard.VCardVersion.V3_0)
+        val req = Request.Builder().url(url).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+            .header(if (updating) "If-Match" else "If-None-Match", if (updating) contact.etag else "*")
+            .put(payload.toRequestBody("text/vcard; charset=utf-8".toMediaType())).build()
+        http.newCall(req).execute().use { response ->
+            require(response.isSuccessful) {
+                if (response.code == 412) "Kontakt zmienił się na serwerze. Odśwież przed zapisem."
+                else "CardDAV: HTTP ${response.code}"
+            }
+        }
+        return download(url, if (updating) contact.id else null, "")
     }
 
     /** The Nextcloud addressbook home contains individual collections. */
-    fun readHome(): List<MailContact> {
+    fun readHome(previous: List<MailContact> = emptyList()): List<MailContact> {
         val xml = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/></d:prop></d:propfind>"""
         val books = request(base, "PROPFIND", xml).mapNotNull { response ->
             val property = successfulProperties(response)
@@ -71,7 +116,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
             }
         }.distinct()
         require(books.size <= 100)
-        return books.flatMap { readBook(it) }.also { require(it.size <= 10000) }
+        return books.flatMap { readBook(it, previous) }.also { require(it.size <= 10000) }
     }
 
     companion object {
