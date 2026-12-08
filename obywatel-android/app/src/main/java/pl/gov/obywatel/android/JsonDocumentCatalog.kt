@@ -140,12 +140,10 @@ internal object JsonDocumentCatalog {
         .digest(name.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
 
     /** Materialize every legacy generic catalog; specialized workflows retain dedicated code.
-     * Existing version-2 files are not regenerated unless the bundled schema has changed.
+     * Files are materialized from shipped metadata, never from saved user records.
      * Static compatibility sources remain until build-time asset generation is completed. */
     @Synchronized fun synchronizeBuiltins(context: Context) {
-        val asset = context.assets.open("content/official_document_content.json").bufferedReader(Charsets.UTF_8).use {
-            JSONObject(it.readText()).getJSONObject("documents")
-        }
+        val asset = BundledOfficialContent.documents(context)
         val config = loadDocumentGroupConfiguration(context)
         val definitions = mutableListOf<BuiltinCatalogDefinition>()
         officialDocTypes.forEach { type ->
@@ -173,11 +171,15 @@ internal object JsonDocumentCatalog {
                     fields.map { BuiltinCatalogField(it.key, it.label, it.key, it.placeholder) }))
             }
         }
+        val variants = definitions.groupBy { it.id }
         val unique = definitions.distinctBy { it.id }
-        // Some historical catalogs share an identifier. Keep the existing official/source precedence.
         val entries = unique.map { definition ->
             val group = config.assignments[definition.id] ?: documentVisibilityGroup(definition.id)
             val json = definition.json(group)
+            val alternatives = variants.getValue(definition.id).filter { it.kind != definition.kind }.distinctBy { it.kind }
+            if (alternatives.isNotEmpty()) json.put("variants", JSONObject().apply {
+                alternatives.forEach { put(it.kind, it.json(group)) }
+            })
             if (definition.kind == "official") asset.optJSONObject(definition.id)?.optJSONObject("suggestions")?.let { json.put("suggestions", it) }
             atomicWrite(file(builtin(context), definition.id), json)
             JsonDocumentTemplate(definition.id, group, definition.title, definition.fields.map { it.label },
@@ -194,7 +196,9 @@ internal object JsonDocumentCatalog {
     @Synchronized fun resolveBuiltin(context: Context, fallback: BuiltinCatalogDefinition): BuiltinCatalogDefinition {
         val root = builtinEntry(context, fallback.id) ?: return fallback
         return runCatching {
-            val parsed = BuiltinCatalogDefinition.parse(root)
+            val entry = if (root.optString("kind") == fallback.kind) root
+                else root.getJSONObject("variants").getJSONObject(fallback.kind)
+            val parsed = BuiltinCatalogDefinition.parse(entry)
             require(parsed.id == fallback.id && parsed.kind == fallback.kind)
             require(parsed.fields.map { it.key to it.graphicKey } == fallback.fields.map { it.key to it.graphicKey })
             parsed

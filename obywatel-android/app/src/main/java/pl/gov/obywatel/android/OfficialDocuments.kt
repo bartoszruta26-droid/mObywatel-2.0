@@ -91,8 +91,9 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                 type.id.startsWith("export_delivery_declaration_")
             val local = remember(type.id, records) { mutableStateMapOf<String, String>().apply { putAll(OfficialDocumentContentRepository.defaults(context, type.id).ifEmpty { defaultOfficialDocumentFieldValues(type.id) }); putAll(values) } }
             Text(documentTitle,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
-            if(type.note.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) {
-                Text(type.note,Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
+            val documentNote = JsonDocumentCatalog.builtinEntry(context, type.id)?.optString("note") ?: type.note
+            if(documentNote.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) {
+                Text(documentNote,Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
             }
             if (isHumanitarianExportForm && !readOnly) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -128,7 +129,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                                         }
                                     }
                                     result["title"] = provider.translate(documentTitle).await()
-                                    result["note"] = if (type.note.isBlank()) "" else provider.translate(type.note).await()
+                                    result["note"] = if (documentNote.isBlank()) "" else provider.translate(documentNote).await()
                                     translatedFields.clear()
                                     translatedFields.putAll(result)
                                     translationStatus = "Utworzono tłumaczenie robocze. Oryginał nie został zmieniony."
