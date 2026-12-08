@@ -1576,7 +1576,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
             }
         }
 
-        CollapsibleGraphicSettingsSection("Biblioteka zasobów (${filteredAssets.size})") {
+        CollapsibleGraphicSettingsSection("Biblioteka zasobów") {
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -1611,7 +1611,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
                     Column {
                         Row(
                             Modifier.fillMaxWidth().clickable {
-                                expandedAssetKinds = if (parentExpanded) expandedAssetKinds - parentGroup
+                                expandedAssetKinds = if (parentExpanded) expandedAssetKinds.filterNot { it == parentGroup || it.startsWith("$parentGroup::") }.toSet()
                                     else expandedAssetKinds + parentGroup
                             }.padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
