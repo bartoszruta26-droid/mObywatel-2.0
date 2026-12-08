@@ -800,6 +800,7 @@ internal val documentDisplayOptions = (listOf(
 ).distinctBy { it.first }
 
 internal fun documentVisibilityGroup(id: String): String = when {
+    id.startsWith("construction_") -> "służba budownictwu"
     id.startsWith("vat_") -> "Służba VAT"
     id.startsWith("un_") || id.startsWith("who_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
@@ -911,7 +912,7 @@ internal fun documentVisibilityGroup(id: String): String = when {
 }
 internal val documentVisibilityGroupOrder = listOf(
     "Bez szczególnej formy prawnej", "Służba osobista", "Służba rodowa", "Służba cywilna", "Służba państwowa",
-    "Służba kościelna", "Służba międzynarodowa", "Służba zbrojna", "Służba zawodowa",
+    "Służba kościelna", "Służba międzynarodowa", "Służba zbrojna", "Służba zawodowa", "służba budownictwu",
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna",
     "Służba finansowa", "Służba VAT", "Służba zdrowotna", "Zasoby i dokumenty własne"
 )
@@ -922,6 +923,7 @@ private fun documentGroupIconResource(group: String): Int = when (group) {
     "Służba cywilna", "Służba państwowa" -> R.drawable.tile_ic_civil_outline
     "Służba kościelna" -> R.drawable.tile_ic_church_outline
     "Służba zbrojna" -> R.drawable.tile_ic_armed_service_outline
+    "służba budownictwu" -> R.drawable.tile_ic_business_outline
     "Służba zawodowa" -> R.drawable.tile_ic_student_outline
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna" -> R.drawable.tile_ic_business_outline
     "Służba finansowa" -> R.drawable.lib_ic_wallet
@@ -3312,6 +3314,7 @@ private fun DocumentsWalletScreen(
             "Służba kościelna" -> Icons.Filled.AccountBalance
             "Służba rodowa" -> Icons.Filled.Fingerprint
             "Służba gospodarcza" -> Icons.Filled.Business
+            "służba budownictwu" -> Icons.Filled.Business
             "Służba zawodowa" -> Icons.Filled.Badge
             "Służba zdrowotna" -> Icons.Filled.HealthAndSafety
             "Zasoby i dokumenty własne" -> Icons.Filled.Description
