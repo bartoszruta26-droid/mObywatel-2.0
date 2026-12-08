@@ -1,0 +1,45 @@
+{
+  "defaults": {
+    "f0": "Cel służby Narodowi — projekt zadania publicznego",
+    "f4": "Opis problemu i dane uzasadniające potrzebę interwencji — do uzupełnienia wiarygodnymi źródłami.",
+    "f5": "Poprawa dostępności i jakości działań służących dobru wspólnemu; cele szczegółowe i wskaźniki do określenia.",
+    "f6": "Grupa beneficjentów do określenia zgodnie z ustawowym zakresem Funduszu i zasadą równego dostępu.",
+    "f7": "Zakres rzeczowy, terytorialny i czasowy — do zatwierdzenia w trybie właściwym dla Funduszu.",
+    "f8": "Działania i koszty muszą odpowiadać zadaniom wskazanym w ustawie tworzącej Fundusz.",
+    "f9": "Realizator do wskazania po weryfikacji formy prawnej, kwalifikowalności i trybu wyboru.",
+    "f10": "Osoba proponowana do funkcji Dyspozytora; powierzenie skuteczne wyłącznie na podstawie aktu właściwego organu.",
+    "f14": "Wyodrębniona ewidencja, kontrola merytoryczna i finansowa, ślad audytowy oraz sprawozdawczość.",
+    "f15": "Ryzyka prawne, finansowe, operacyjne i konflikt interesów; wymagany rejestr ryzyk i działania ograniczające."
+  },
+  "suggestions": {
+    "f6": [
+      "osoby fizyczne",
+      "rodziny",
+      "seniorzy",
+      "osoby z niepełnosprawnościami",
+      "opiekunowie",
+      "organizacje realizujące zadanie"
+    ]
+  },
+  "title": "Karta ustanowienia Celu w ramach państwowego funduszu celowego — projekt",
+  "fields": [
+    "Nazwa Celu",
+    "Państwowy fundusz celowy i ustawa tworząca Fundusz",
+    "Właściwy dysponent Funduszu i organ zatwierdzający",
+    "Podstawa ustawowa zadania i zgodność z zakresem Funduszu",
+    "Problem publiczny i uzasadnienie potrzeby",
+    "Cel główny i cele szczegółowe",
+    "Beneficjenci i kryteria równego dostępu",
+    "Zakres rzeczowy, terytorialny i czasowy",
+    "Działania, świadczenia i koszty kwalifikowalne",
+    "Proponowany realizator i osoba odpowiedzialna merytorycznie",
+    "Proponowany Dyspozytor Celu — wyłącznie w zakresie prawnie powierzonej funkcji",
+    "Budżet, źródła finansowania i wkład własny",
+    "Mierniki produktu, rezultatu i jakości",
+    "Harmonogram i kamienie milowe",
+    "Zasady rachunkowości, rozdzielenia źródeł i kontroli",
+    "Ryzyka, konflikt interesów i środki zaradcze",
+    "Tryb zatwierdzenia, zmiany i zakończenia Celu",
+    "Załączniki: kosztorys, plan, regulamin, opinie i dokumenty źródłowe"
+  ]
+}

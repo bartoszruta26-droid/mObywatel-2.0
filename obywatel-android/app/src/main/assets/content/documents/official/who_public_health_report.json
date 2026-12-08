@@ -1,0 +1,29 @@
+{
+  "defaults": {
+    "f0": "Raport autorski — wersja robocza 1.0.",
+    "f3": "Opis potrzeb zdrowotnych i możliwych działań opartych na danych.",
+    "f6": "Źródła, kryteria doboru, metody analizy i ograniczenia — do udokumentowania.",
+    "f8": "Stosować aktualne wersje dokumentów WHO i wskazać ich status prawny.",
+    "f9": "Oddzielić dane obserwowane, interpretację i postulaty.",
+    "f11": "Dane zdrowotne są szczególnej kategorii; ograniczyć zakres, zapewnić podstawę prawną i wymagane zabezpieczenia.",
+    "f13": "Podpisy autorów po sprawdzeniu treści."
+  },
+  "suggestions": {},
+  "title": "Raport zdrowia publicznego i współpracy z WHO",
+  "fields": [
+    "Numer lokalny / wersja",
+    "Autorzy i kwalifikacje",
+    "Organizacja / inicjatywa",
+    "Adresat i cel raportu",
+    "Obszar geograficzny i populacja",
+    "Okres analizy",
+    "Metodologia i źródła danych",
+    "Wyniki i wskaźniki",
+    "Odniesienia do dokumentów WHO / ONZ",
+    "Analiza i ograniczenia",
+    "Rekomendacje i adresaci",
+    "Ochrona danych / zgody / etyka",
+    "Finansowanie i konflikty interesów",
+    "Data, podpisy i historia zmian"
+  ]
+}

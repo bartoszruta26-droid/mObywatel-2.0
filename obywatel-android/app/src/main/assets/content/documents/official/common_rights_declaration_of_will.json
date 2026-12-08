@@ -1,0 +1,35 @@
+{
+  "title": "Oświadczenie woli z klauzulą prawdziwości i odpowiedzialności",
+  "fields": [
+    "Imię i nazwisko składającego",
+    "Dane identyfikacyjne ograniczone do niezbędnych",
+    "Treść oświadczenia woli",
+    "Cel i zamierzony skutek prawny — jeżeli występuje",
+    "Adresat oświadczenia",
+    "Podstawa prawna i wymagana forma czynności — do weryfikacji",
+    "Czy oświadczenie jest składane we własnym imieniu czy przez pełnomocnika",
+    "Podstawa i zakres umocowania — jeśli dotyczy",
+    "Informacja, czy przepis szczególny wymaga pouczenia o odpowiedzialności karnej",
+    "Data, miejsce i podpis",
+    "Lista załączników / dokumentów źródłowych"
+  ],
+  "defaults": {
+    "f3": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f5": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f7": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres."
+  },
+  "suggestions": {
+    "f6": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f8": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

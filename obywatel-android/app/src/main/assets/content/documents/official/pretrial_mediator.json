@@ -1,0 +1,39 @@
+{
+  "title": "Dokument mediatora przedsądowego",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj mediacji",
+    "Podstawa wykonywania mediacji",
+    "Organizacja / ośrodek mediacyjny",
+    "Numer wpisu / zaświadczenia",
+    "Data uzyskania kwalifikacji",
+    "Zakres specjalizacji",
+    "Okres / status uprawnienia"
+  ],
+  "defaults": {
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f1": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

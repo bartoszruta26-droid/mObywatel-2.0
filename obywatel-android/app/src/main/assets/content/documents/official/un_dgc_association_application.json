@@ -1,0 +1,19 @@
+{
+  "title": "Wniosek organizacji o stowarzyszenie z DGC — teczka",
+  "defaults": {
+    "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+  },
+  "fields": [
+    "Nazwa organizacji",
+    "Kraj i numer rejestracji",
+    "Adres i strona internetowa",
+    "Statut / konstytucja",
+    "Urzędowy dowód statusu prawnego i non-profit",
+    "Sprawozdanie finansowe",
+    "Cele i obszary działalności",
+    "Działania informacyjne o ONZ",
+    "Osoba kontaktowa",
+    "Data złożenia i korespondencja",
+    "Decyzja DGC"
+  ]
+}

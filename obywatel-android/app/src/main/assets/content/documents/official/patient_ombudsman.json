@@ -1,0 +1,38 @@
+{
+  "title": "Dokument Rzecznika Praw Pacjenta",
+  "fields": [
+    "Imię i nazwisko",
+    "Funkcja",
+    "Data powołania",
+    "Kadencja / okres pełnienia funkcji",
+    "Numer i data aktu powołania",
+    "Organ powołujący",
+    "Status"
+  ],
+  "defaults": {
+    "f6": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f3": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego.",
+    "f5": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f6": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f3": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

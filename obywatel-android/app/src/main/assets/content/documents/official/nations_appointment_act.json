@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "f0": "Projekt aktu własnego — wersja 1.0; nie jest nominacją ONZ.",
+    "f2": "Osoba lub organ wskazany w rzeczywistym akcie powołującym; jeśli brak, wpisać „powołanie osobiste / deklarowane” i nie tworzyć fikcyjnego wystawcy.",
+    "f3": "Dołączyć akt, uchwałę, pełnomocnictwo lub wskazać osobiste oświadczenie.",
+    "f4": "Przyjmuję dobrowolnie służbę na rzecz wszystkich narodów, działając pokojowo, jawnie i z poszanowaniem praw człowieka.",
+    "f6": "Konsultacje, petycje, edukacja, rzecznictwo i działania humanitarne w granicach rzeczywistego umocowania.",
+    "f7": "Reprezentacja tylko w zakresie wykazanym w dokumencie źródłowym.",
+    "f9": "Jawność, rzetelność, sprawozdawczość i ochrona danych.",
+    "f10": "Dołączyć dokumenty źródłowe; nie wytwarzać wstecznych dat ani podpisów."
+  },
+  "suggestions": {},
+  "title": "Akt przyjęcia powołania do służby narodom",
+  "fields": [
+    "Status dokumentu i wersja",
+    "Imię i nazwisko osoby przyjmującej powołanie",
+    "Nazwa funkcji i podmiotu powołującego",
+    "Dokument / organ źródłowy powołania",
+    "Treść przyjętego powołania",
+    "Data i sposób przyjęcia",
+    "Zakres zadań i odpowiedzialności",
+    "Zakres reprezentacji i ograniczenia",
+    "Okres obowiązywania i warunki zakończenia",
+    "Zasady jawności i sprawozdawczości",
+    "Załączniki i dowody źródłowe",
+    "Podpisy i data"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "title": "Dokument skarbnika organizacji",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa organizacji",
+    "Podstawa wyboru / powołania",
+    "Numer i data uchwały / aktu",
+    "Okres pełnienia funkcji",
+    "Zakres odpowiedzialności finansowej",
+    "Zasady reprezentacji / akceptacji wydatków",
+    "Status"
+  ],
+  "defaults": {
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze.",
+    "f2": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania.",
+    "f4": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f4": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "title": "Dokument konsula",
+  "fields": [
+    "Imię i nazwisko",
+    "Funkcja konsularna",
+    "Okręg konsularny",
+    "Państwo przyjmujące",
+    "Data mianowania / powołania",
+    "Exequatur — data, jeśli dotyczy",
+    "Numer i data dokumentu",
+    "Okres pełnienia funkcji",
+    "Status"
+  ],
+  "defaults": {
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f2": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania.",
+    "f3": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania.",
+    "f7": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f7": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

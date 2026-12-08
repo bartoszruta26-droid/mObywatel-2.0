@@ -1,0 +1,27 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny — nie jest certyfikatem ani wytyczną wystawioną przez aplikację.",
+    "f2": "World Health Organization — potwierdzić jednostkę wydającą w źródle.",
+    "f4": "Populację i zakres stosowania przepisać z oryginalnej wytycznej.",
+    "f6": "Przepisać dokładnie rodzaj rekomendacji i siłę zalecenia z dokumentu źródłowego.",
+    "f7": "Ująć GRADE lub inną metodologię wskazaną przez WHO; nie dopowiadać brakujących ocen.",
+    "f8": "Ocenić lokalne przeciwwskazania, zasoby, kontekst i obowiązujące prawo.",
+    "f10": "https://www.who.int/publications"
+  },
+  "suggestions": {},
+  "title": "Karta wytycznej lub rekomendacji WHO",
+  "fields": [
+    "Numer lokalny",
+    "Pełny tytuł wytycznej",
+    "Organ / departament WHO",
+    "Data publikacji i wersja",
+    "Dziedzina i populacja docelowa",
+    "Pytanie kliniczne / zdrowia publicznego",
+    "Rodzaj rekomendacji i siła zalecenia",
+    "Metodyka i jakość dowodów",
+    "Warunki stosowania i ograniczenia",
+    "Data przeglądu / aktualizacji",
+    "Oficjalny adres źródłowy",
+    "Uwagi dotyczące prawa krajowego"
+  ]
+}

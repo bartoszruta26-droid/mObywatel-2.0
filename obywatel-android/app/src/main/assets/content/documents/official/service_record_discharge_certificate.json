@@ -1,0 +1,42 @@
+{
+  "title": "Świadectwo służby",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj służby / formacja",
+    "Jednostka wystawiająca",
+    "Numer i data świadectwa",
+    "Data rozpoczęcia służby",
+    "Data zakończenia służby",
+    "Stanowiska / stopnie w okresie służby",
+    "Sposób i podstawa zwolnienia",
+    "Informacje o przebiegu służby",
+    "Data wydania",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f7": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f8": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

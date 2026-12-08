@@ -1,0 +1,43 @@
+{
+  "title": "Akt mianowania na stopień służbowy",
+  "fields": [
+    "Imię i nazwisko",
+    "Formacja / rodzaj służby",
+    "Dotychczasowy stopień",
+    "Nadany stopień",
+    "Organ mianujący",
+    "Numer i data aktu",
+    "Podstawa prawna",
+    "Data nadania stopnia",
+    "Data wejścia w życie",
+    "Uzasadnienie / wyróżnienie — jeśli wskazano",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f6": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f9": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f3": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f2": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f3": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "title": "Dokument kontrolera",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa organizacji",
+    "Rodzaj kontroli",
+    "Zakres przedmiotowy i podmiotowy",
+    "Podstawa upoważnienia",
+    "Numer i data upoważnienia",
+    "Okres ważności",
+    "Status"
+  ],
+  "defaults": {
+    "f3": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze.",
+    "f6": "Wpisać termin dokładnie z dokumentu; nie przedłużać go automatycznie."
+  },
+  "suggestions": {
+    "f2": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f6": [
+      "bezterminowo — tylko gdy dokument tak stanowi",
+      "terminowy",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

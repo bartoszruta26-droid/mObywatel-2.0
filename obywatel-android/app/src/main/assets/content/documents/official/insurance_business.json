@@ -1,0 +1,33 @@
+{
+  "title": "Ubezpieczenie OC działalności / firmowe",
+  "fields": [
+    "Ubezpieczyciel",
+    "Numer polisy",
+    "Nazwa firmy / NIP",
+    "Ubezpieczony podmiot",
+    "Zakres działalności i ochrony",
+    "Suma gwarancyjna",
+    "Okres ochrony od",
+    "Okres ochrony do",
+    "Wyłączenia / uwagi",
+    "Status"
+  ],
+  "defaults": {
+    "f4": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f9": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "title": "Dokument kierownika placówki zagranicznej",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj placówki",
+    "Nazwa placówki",
+    "Państwo siedziby",
+    "Funkcja",
+    "Data wyznaczenia",
+    "Data objęcia obowiązków",
+    "Numer i data aktu",
+    "Okres pełnienia funkcji",
+    "Status"
+  ],
+  "defaults": {
+    "f9": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f3": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania.",
+    "f4": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f8": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f1": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f9": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f8": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

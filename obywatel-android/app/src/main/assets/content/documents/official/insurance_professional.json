@@ -1,0 +1,32 @@
+{
+  "title": "Ubezpieczenie OC zawodowe",
+  "fields": [
+    "Ubezpieczyciel",
+    "Numer polisy",
+    "Ubezpieczony / zawód",
+    "Zakres czynności objętych ochroną",
+    "Suma gwarancyjna",
+    "Okres ochrony od",
+    "Okres ochrony do",
+    "Wyłączenia / uwagi",
+    "Status"
+  ],
+  "defaults": {
+    "f3": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

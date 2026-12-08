@@ -1,0 +1,29 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny — status wymaga aktualizacji na podstawie komunikatów i dokumentów WHO.",
+    "f1": "WHO Pandemic Agreement (Porozumienie WHO w sprawie pandemii).",
+    "f2": "Przyjęte przez 78. Światowe Zgromadzenie Zdrowia w maju 2025 r. na podstawie art. 19 Konstytucji WHO; rezolucja WHA78.1 ustanowiła otwartą międzyrządową grupę roboczą (IGWG).",
+    "f3": "Instrument przyjęty w maju 2025 r.; załącznik PABS nadal negocjowany. Na 30 listopada 2026 r. nie należy oznaczać Porozumienia jako obowiązującego.",
+    "f4": "Wprowadzić tekst przyjęty przez WHA oraz numer i wersję oficjalnego dokumentu.",
+    "f5": "Załącznik Pathogen Access and Benefit-Sharing (PABS) pozostaje w negocjacjach; WHO po spotkaniu IGWG9 z 13 listopada 2026 r. wskazuje cel zakończenia prac i rozpatrzenia załącznika przez WHA80 w maju 2027 r.",
+    "f6": "Nie wpisywać ratyfikacji ani statusu państwa bez oficjalnego potwierdzenia. WHO wskazuje, że finalizacja PABS poprzedza rozpoczęcie krajowego procesu podpisywania i rozważania ratyfikacji.",
+    "f7": "Sprawdzić klauzulę wejścia w życie w tekście Porozumienia oraz późniejszy status w oficjalnym rejestrze traktatów.",
+    "f9": "https://www.who.int/about/governance/world-health-assembly/intergovernmental-working-group-on-the-who-pandemic-agreement oraz https://www.who.int/news/item/13-11-2026-member-states-reiterate-commitment-to-finalize-pandemic-agreement-pabs-annex-by-may-2027",
+    "f10": "Stan odniesienia: 30 listopada 2026 r.; aktualizować po kolejnych posiedzeniach IGWG i decyzjach WHA."
+  },
+  "suggestions": {},
+  "title": "Karta statusu Porozumienia WHO w sprawie pandemii",
+  "fields": [
+    "Numer lokalny / wersja",
+    "Pełny tytuł instrumentu",
+    "Organ przyjmujący i data przyjęcia",
+    "Status proceduralny: projekt / przyjęty / otwarty do podpisu / obowiązujący",
+    "Tekst przyjęty i dokument źródłowy",
+    "Status załączników / instrumentów wykonawczych",
+    "Podpis / ratyfikacja / przystąpienie danego państwa",
+    "Warunki wejścia w życie",
+    "Zakres obowiązków po wejściu w życie",
+    "Oficjalny adres źródłowy",
+    "Data weryfikacji"
+  ]
+}

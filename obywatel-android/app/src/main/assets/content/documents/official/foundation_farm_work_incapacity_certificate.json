@@ -1,0 +1,57 @@
+{
+  "title": "Orzeczenie Kolegium Orzekającego Fundacji o niezdolności do pracy w gospodarstwie rolnym",
+  "fields": [
+    "Pełna nazwa i dane Fundacji",
+    "Numer orzeczenia / znak sprawy",
+    "Imię i nazwisko osoby, której dotyczy orzeczenie",
+    "Data urodzenia",
+    "Obywatelstwo / kraj zamieszkania – jeżeli istotne dla sprawy",
+    "Dokument tożsamości – rodzaj i numer (minimalny zakres)",
+    "Data posiedzenia Kolegium Orzekającego",
+    "Dokumentacja medyczna i funkcjonalna uwzględniona w ocenie",
+    "Skład Kolegium Orzekającego: przewodniczący i członkowie, funkcje oraz kwalifikacje",
+    "Podstawa powołania Kolegium i kadencja / okres umocowania",
+    "Numer posiedzenia, quorum i sposób głosowania",
+    "Wynik głosowania / zdanie odrębne – jeżeli przewidziane",
+    "Tryb i termin wniesienia wniosku o ponowne rozpatrzenie / odwołania według regulaminu",
+    "Opis ograniczeń funkcjonalnych mających znaczenie dla pracy w gospodarstwie rolnym",
+    "Zakres czynności rolniczych, których wykonywanie jest niemożliwe lub istotnie ograniczone",
+    "Rozstrzygnięcie Kolegium: całkowita / częściowa niezdolność do pracy w gospodarstwie rolnym / brak podstaw do stwierdzenia niezdolności",
+    "Uzasadnienie merytoryczne",
+    "Data początkowa i przewidywany okres utrzymywania się ograniczeń",
+    "Podstawa organizacyjna i statutowa działania zespołu – konkretne paragrafy",
+    "Zastrzeżenie dotyczące charakteru dokumentu",
+    "Podpisy członków zespołu i osoby upoważnionej",
+    "Data wydania"
+  ],
+  "defaults": {
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f13": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f14": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f16": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f8": "Wymienić kwalifikacje, daty uzyskania, wystawców dokumentów i doświadczenie istotne dla funkcji.",
+    "f9": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania."
+  },
+  "suggestions": {
+    "f2": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f10": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f12": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ]
+  }
+}

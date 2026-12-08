@@ -1,0 +1,62 @@
+{
+  "title": "Poseł na Sejm RP",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj mandatu / urzędu / funkcji publicznej",
+    "Organ / jednostka / wspólnota samorządowa",
+    "Okręg / obszar działania",
+    "Podstawa wyboru / powołania / wyznaczenia",
+    "Organ wyborczy / powołujący",
+    "Numer i data uchwały / aktu / zaświadczenia",
+    "Data objęcia funkcji",
+    "Kadencja / okres pełnienia funkcji",
+    "Zakres kompetencji i odpowiedzialności",
+    "Status mandatu / urzędu",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f3": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f10": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f11": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f12": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f4": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania.",
+    "f8": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f1": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f5": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f10": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f8": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

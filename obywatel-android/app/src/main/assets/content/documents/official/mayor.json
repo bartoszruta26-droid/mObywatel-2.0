@@ -1,0 +1,43 @@
+{
+  "title": "Dokument wójta",
+  "fields": [
+    "Imię i nazwisko",
+    "Gmina",
+    "Funkcja: wójt",
+    "Data wyboru",
+    "Data objęcia obowiązków",
+    "Kadencja od / do",
+    "Organ wyborczy",
+    "Numer i data zaświadczenia o wyborze",
+    "Podstawa prawna",
+    "Status"
+  ],
+  "defaults": {
+    "f8": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f9": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania.",
+    "f2": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f5": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego.",
+    "f6": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f9": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f5": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

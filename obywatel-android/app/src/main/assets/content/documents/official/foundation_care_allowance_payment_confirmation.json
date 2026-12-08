@@ -1,0 +1,43 @@
+{
+  "title": "Potwierdzenie wypłaty zasiłku pielęgnacyjnego",
+  "fields": [
+    "Pełna nazwa Fundacji i dane rejestrowe",
+    "Numer potwierdzenia",
+    "Numer i data rozstrzygnięcia o przyznaniu świadczenia",
+    "Imię i nazwisko beneficjenta",
+    "Okres, którego dotyczy wypłata",
+    "Kwota brutto / kwota przekazana",
+    "Data wypłaty",
+    "Sposób wypłaty: przelew / gotówka / inny dopuszczony regulaminem",
+    "Identyfikator transakcji / numer dowodu kasowego",
+    "Rachunek płatniczy beneficjenta – maskowany",
+    "Źródło finansowania świadczenia",
+    "Osoba sporządzająca potwierdzenie",
+    "Podpis / pieczęć Fundacji",
+    "Data wystawienia"
+  ],
+  "defaults": {
+    "f0": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze.",
+    "f11": "Wskazać rzeczywistego wystawcę, jego funkcję i podstawę działania."
+  },
+  "suggestions": {
+    "f4": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f7": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f9": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

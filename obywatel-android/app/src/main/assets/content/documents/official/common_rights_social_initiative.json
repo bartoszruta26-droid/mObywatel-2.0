@@ -1,0 +1,30 @@
+{
+  "title": "Dokumentacja inicjatywy obywatelskiej lub społecznej",
+  "fields": [
+    "Nazwa inicjatywy i jej cel",
+    "Inicjatorzy i osoby kontaktowe",
+    "Forma organizacyjna i podmiot prowadzący — jeśli dotyczy",
+    "Opis działań i grupa odbiorców",
+    "Miejsce i okres realizacji",
+    "Zasoby i źródła finansowania",
+    "Podział ról i odpowiedzialności",
+    "Zasady dobrowolnego udziału",
+    "Ocena ryzyka i środki bezpieczeństwa",
+    "Zasady ochrony danych i wizerunku",
+    "Wymagane zgody, zgłoszenia lub zezwolenia — jeśli dotyczą",
+    "Sprawozdanie i rezultaty"
+  ],
+  "defaults": {
+    "f0": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f3": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f5": "Wykazać kwoty i źródła oddzielnie; podać walutę, okres, dokumenty i zasady kwalifikowalności."
+  },
+  "suggestions": {
+    "f2": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

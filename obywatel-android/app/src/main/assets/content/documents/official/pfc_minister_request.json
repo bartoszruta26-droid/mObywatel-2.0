@@ -1,0 +1,45 @@
+{
+  "defaults": {
+    "f2": "Wniosek o rozpatrzenie możliwości realizacji Celu służby Narodowi w ramach właściwego państwowego funduszu celowego.",
+    "f6": "Tryb do ustalenia przez właściwy organ na podstawie ustawy tworzącej Fundusz i przepisów szczególnych.",
+    "f10": "Źródła publiczne, darowizny prywatne i wkład własny należy ewidencjonować oddzielnie; kwoty do uzupełnienia.",
+    "f12": "Proponowany realizator i zakres zadań do oceny przez właściwy organ; brak domniemania umocowania.",
+    "f13": "Wniosek o rozpatrzenie możliwości ujęcia zadania w planie finansowym, jeżeli przewiduje to właściwy tryb.",
+    "f16": "Proszę o wskazanie właściwego trybu, podstawy prawnej, wymaganych dokumentów i możliwości rozpatrzenia przedstawionego Celu.",
+    "f17": "Data, miejsce i podpis osoby uprawnionej — do uzupełnienia."
+  },
+  "suggestions": {
+    "f6": [
+      "dotacja",
+      "umowa",
+      "konkurs",
+      "inny tryb ustawowy"
+    ],
+    "f10": [
+      "środki publiczne",
+      "darowizny",
+      "wkład własny"
+    ]
+  },
+  "title": "Wniosek do właściwego ministra o rozpatrzenie Celu PFC i trybu jego realizacji",
+  "fields": [
+    "Adresat: minister / dysponent właściwego Funduszu",
+    "Dane wnioskodawcy i podstawa reprezentacji",
+    "Nazwa i opis proponowanego Celu",
+    "Nazwa Funduszu i ustawa tworząca Fundusz",
+    "Przepisy określające zadania Funduszu",
+    "Uzasadnienie zgodności Celu z ustawowym zakresem Funduszu",
+    "Proponowany tryb: dotacja / umowa / konkurs / inny tryb ustawowy",
+    "Opis beneficjentów, kryteriów i zasad równego dostępu",
+    "Plan rzeczowy, harmonogram i wskaźniki",
+    "Wnioskowana kwota i szczegółowy kosztorys",
+    "Źródła finansowania: środki publiczne / darowizny / wkład własny — odrębnie",
+    "Proponowany realizator i zakres jego odpowiedzialności",
+    "Proponowany zakres czynności Dyspozytora — do zatwierdzenia przez uprawniony organ",
+    "Propozycja ujęcia zadania w planie finansowym — jeżeli właściwy tryb na to pozwala",
+    "Zasady kontroli, rachunkowości, sprawozdawczości i zwrotu środków",
+    "Wykaz załączników i dokumentów źródłowych",
+    "Żądanie / wniosek końcowy",
+    "Data, miejsce, podpis osoby uprawnionej"
+  ]
+}

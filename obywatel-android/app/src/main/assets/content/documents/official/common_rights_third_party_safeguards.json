@@ -1,0 +1,34 @@
+{
+  "title": "Oświadczenie o poszanowaniu praw osób trzecich i bezpieczeństwa publicznego",
+  "fields": [
+    "Osoba / podmiot składający oświadczenie",
+    "Forma występowania i podstawa reprezentacji",
+    "Opis planowanego działania cywilnego",
+    "Ocena możliwego wpływu na osoby trzecie",
+    "Środki zapobiegające szkodzie, zagrożeniu i naruszeniu prywatności",
+    "Zasady dobrowolnego udziału i możliwości rezygnacji",
+    "Zasady dostępności i niedyskryminacji",
+    "Sposób reagowania na skargę lub zgłoszenie ryzyka",
+    "Osoba odpowiedzialna i kanał kontaktowy",
+    "Zakres danych przetwarzanych i podstawa ich przetwarzania",
+    "Data, miejsce i podpis"
+  ],
+  "defaults": {
+    "f2": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f9": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f7": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ]
+  }
+}

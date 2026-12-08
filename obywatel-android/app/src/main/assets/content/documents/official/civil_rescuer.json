@@ -1,0 +1,50 @@
+{
+  "title": "Dokument ratownika cywilnego",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj ratownictwa",
+    "Kwalifikacje i szkolenia",
+    "Numer certyfikatu / uprawnienia",
+    "Organ / podmiot szkolący",
+    "Data uzyskania kwalifikacji",
+    "Zakres kompetencji",
+    "Termin ważności",
+    "Jednostka / zespół",
+    "Status"
+  ],
+  "defaults": {
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f2": "Wymienić kwalifikacje, daty uzyskania, wystawców dokumentów i doświadczenie istotne dla funkcji.",
+    "f7": "Wpisać termin dokładnie z dokumentu; nie przedłużać go automatycznie.",
+    "f8": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym."
+  },
+  "suggestions": {
+    "f1": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f9": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f7": [
+      "bezterminowo — tylko gdy dokument tak stanowi",
+      "terminowy",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

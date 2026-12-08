@@ -1,0 +1,48 @@
+{
+  "title": "Dokument pracownika konsularnego",
+  "fields": [
+    "Imię i nazwisko",
+    "Placówka konsularna",
+    "Stanowisko",
+    "Państwo",
+    "Status zatrudnienia",
+    "Data rozpoczęcia pracy",
+    "Numer i data dokumentu",
+    "Zakres czynności",
+    "Status"
+  ],
+  "defaults": {
+    "f4": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f7": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f2": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f3": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania."
+  },
+  "suggestions": {
+    "f4": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

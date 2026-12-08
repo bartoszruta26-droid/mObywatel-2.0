@@ -1,0 +1,43 @@
+{
+  "title": "Dokument rzeczoznawcy",
+  "fields": [
+    "Imię i nazwisko",
+    "Dziedzina rzeczoznawstwa",
+    "Numer uprawnień / wpisu, jeśli dotyczy",
+    "Organ / organizacja nadająca status",
+    "Podstawa i data nadania",
+    "Zakres wyceny / opiniowania",
+    "Okres ważności / status"
+  ],
+  "defaults": {
+    "f3": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f6": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f3": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f6": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

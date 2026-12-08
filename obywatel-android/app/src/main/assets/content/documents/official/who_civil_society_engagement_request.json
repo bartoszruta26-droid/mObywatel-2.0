@@ -1,0 +1,19 @@
+{
+  "title": "Wniosek o współpracę organizacji społeczeństwa obywatelskiego z WHO",
+  "defaults": {
+    "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+  },
+  "fields": [
+    "Nazwa organizacji i status prawny",
+    "Statut i cele zdrowia publicznego",
+    "Specjalizacje i kompetencje zespołu",
+    "Działalność krajowa i międzynarodowa",
+    "Związek propozycji z mandatem WHO",
+    "Wskazany departament / biuro / wydarzenie",
+    "Proponowana forma współpracy",
+    "Osoby kontaktowe i przedstawiciele",
+    "Finansowanie i konflikt interesów",
+    "Etyka, dane i bezpieczeństwo",
+    "Załączniki, data zgłoszenia i odpowiedź"
+  ]
+}

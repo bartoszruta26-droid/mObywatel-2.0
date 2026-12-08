@@ -1,0 +1,41 @@
+{
+  "title": "Dokument pełnomocnika organizacji",
+  "fields": [
+    "Imię i nazwisko pełnomocnika",
+    "Nazwa organizacji / mocodawcy",
+    "Rodzaj pełnomocnictwa",
+    "Zakres umocowania",
+    "Data udzielenia",
+    "Okres obowiązywania",
+    "Numer / identyfikator dokumentu",
+    "Osoba / organ udzielający",
+    "Sposób odwołania / status"
+  ],
+  "defaults": {
+    "f3": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze."
+  },
+  "suggestions": {
+    "f2": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

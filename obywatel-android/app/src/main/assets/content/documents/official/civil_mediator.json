@@ -1,0 +1,40 @@
+{
+  "title": "Dokument mediatora",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj mediacji",
+    "Specjalizacja",
+    "Kwalifikacje / szkolenia",
+    "Lista mediatorów / ośrodek",
+    "Numer i data wpisu / zaświadczenia",
+    "Okres / status wpisu",
+    "Zakres prowadzonych mediacji"
+  ],
+  "defaults": {
+    "f6": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f7": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f3": "Wymienić kwalifikacje, daty uzyskania, wystawców dokumentów i doświadczenie istotne dla funkcji."
+  },
+  "suggestions": {
+    "f1": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f6": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

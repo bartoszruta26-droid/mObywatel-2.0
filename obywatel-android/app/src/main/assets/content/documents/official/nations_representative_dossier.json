@@ -1,0 +1,31 @@
+{
+  "defaults": {
+    "f1": "Podmiot / mikronacja — status deklarowany przez założycieli; ocena prawna wymaga analizy faktów i źródeł.",
+    "f2": "Dołączyć akt ustanowienia i aktualny tekst ustrojowy.",
+    "f3": "Opisać wspólnotę i sposób ustalenia członkostwa bez ujawniania zbędnych danych osobowych.",
+    "f4": "Rozróżnić własność, najem, dzierżawę, użyczenie, porozumienie, roszczenie i faktyczne władanie; nie utożsamiać prawa korzystania z terytorium z przeniesieniem suwerenności.",
+    "f5": "Wskazać organy, podstawy ustanowienia, procedury i rzeczywiste wykonywanie zadań.",
+    "f8": "Rejestrować stanowiska, uznanie, brak uznania i spory bez traktowania samego braku uznania jako rozstrzygnięcia kwestii istnienia.",
+    "f9": "Dołączyć rzeczywisty akt nominacji lub wskazać, że osoba występuje we własnym imieniu.",
+    "f10": "Listy uwierzytelniające i pełnomocnictwa muszą pochodzić od podmiotu, który rzeczywiście ma kompetencję ich udzielenia.",
+    "f12": "Wpisywać wyłącznie formalne potwierdzenia pochodzące od adresata."
+  },
+  "suggestions": {},
+  "title": "Teczka przedstawiciela międzynarodowego i mikronacji",
+  "fields": [
+    "Nazwa reprezentowanego podmiotu",
+    "Charakter podmiotu i deklarowany status",
+    "Dokument ustanowienia / konstytucja / statut",
+    "Ludność / wspólnota i sposób określenia",
+    "Terytorium / obszar i źródło tytułu do dysponowania",
+    "Organy i sposób wykonywania władzy",
+    "Zakres niezależności administracyjnej",
+    "Stosunki i porozumienia z innymi podmiotami",
+    "Uznanie / brak uznania / spory i zastrzeżenia",
+    "Akt nominacji przedstawiciela",
+    "Pełnomocnictwo / listy uwierzytelniające",
+    "Zakres i okres reprezentacji",
+    "Oficjalne potwierdzenia / odpowiedzi adresatów",
+    "Historia zmian i dokumenty źródłowe"
+  ]
+}

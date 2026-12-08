@@ -1,0 +1,39 @@
+{
+  "title": "Dokument sołtysa",
+  "fields": [
+    "Imię i nazwisko",
+    "Sołectwo",
+    "Gmina",
+    "Data wyboru",
+    "Kadencja od / do",
+    "Organ / zebranie dokonujące wyboru",
+    "Numer i data protokołu wyboru",
+    "Statut sołectwa",
+    "Status"
+  ],
+  "defaults": {
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f2": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania.",
+    "f4": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f4": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

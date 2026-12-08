@@ -1,0 +1,29 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny — nie jest certyfikatem WHO.",
+    "f1": "International Health Regulations (2005), as amended in 2014, 2022 and 2024.",
+    "f2": "WHA58.3 (2005).",
+    "f3": "Poprawki WHA67.13 (2014), WHA75.12 (2022), WHA77.17 (2024).",
+    "f4": "Tekst skonsolidowany aktualny od 19 września 2025 r.; sprawdzić wyjątki i status państwa.",
+    "f6": "Nie zakładać jednakowego stosowania poprawek wobec wszystkich państw.",
+    "f7": "Sprawdzić załącznik WHO z komunikatami, odrzuceniami i zastrzeżeniami danego państwa.",
+    "f9": "https://www.who.int/health-topics/international-health-regulations/ oraz https://apps.who.int/gb/bd/",
+    "f10": "Weryfikować datę i aktualizacje załącznika dla konkretnego państwa."
+  },
+  "suggestions": {},
+  "title": "Karta statusu Międzynarodowych Przepisów Zdrowotnych (2005)",
+  "fields": [
+    "Lokalny numer rekordu",
+    "Tytuł i wersja tekstu IHR",
+    "Rezolucja przyjmująca",
+    "Poprawki i daty przyjęcia",
+    "Data wejścia w życie wskazanej wersji",
+    "Państwo / podmiot, którego status jest analizowany",
+    "Status poprawek wobec tego państwa",
+    "Zastrzeżenia / odrzucenia / komunikaty",
+    "Obowiązujące postanowienia dla wskazanego państwa",
+    "Oficjalny tekst i załącznik ze statusem państw",
+    "Data ostatniej weryfikacji",
+    "Uwagi prawne"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny — nie jest poświadczeniem depozytariusza.",
+    "f1": "WHO Framework Convention on Tobacco Control (WHO FCTC).",
+    "f3": "Depozytariusz i status państwa do sprawdzenia w oficjalnym rejestrze traktatów.",
+    "f7": "Analizować tekst konwencji, protokoły i decyzje Konferencji Stron.",
+    "f8": "https://fctc.who.int/ i https://treaties.un.org/"
+  },
+  "suggestions": {},
+  "title": "Karta statusu Ramowej konwencji WHO o ograniczeniu użycia tytoniu",
+  "fields": [
+    "Numer lokalny",
+    "Pełny tytuł konwencji",
+    "Data przyjęcia i wejścia w życie",
+    "Depozytariusz",
+    "Państwo, którego status dotyczy",
+    "Podpis / ratyfikacja / przystąpienie",
+    "Zastrzeżenia / deklaracje",
+    "Obowiązki i zakres stosowania",
+    "Oficjalny adres źródłowy",
+    "Data weryfikacji"
+  ]
+}

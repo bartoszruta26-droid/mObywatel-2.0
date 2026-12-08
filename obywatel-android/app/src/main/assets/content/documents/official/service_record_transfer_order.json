@@ -1,0 +1,41 @@
+{
+  "title": "Rozkaz o przeniesieniu, delegowaniu lub oddelegowaniu",
+  "fields": [
+    "Imię i nazwisko",
+    "Formacja / jednostka dotychczasowa",
+    "Jednostka docelowa / miejsce delegowania",
+    "Rodzaj czynności: przeniesienie / delegowanie / oddelegowanie",
+    "Numer i data rozkazu",
+    "Organ wydający",
+    "Podstawa prawna / służbowa",
+    "Data rozpoczęcia i zakończenia",
+    "Stanowisko / zakres zadań",
+    "Warunki powrotu / odwołania",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f2": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f6": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f8": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f5": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f3": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ]
+  }
+}

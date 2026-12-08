@@ -1,0 +1,122 @@
+{
+  "title": "Zintegrowane oświadczenie woli i odpowiedzialności cywilnej",
+  "fields": [
+    "Imię i nazwisko osoby składającej oświadczenie",
+    "Forma działania: we własnym imieniu / jako przedstawiciel NGO / w funkcji religijnej lub kościelnej / w ramach mandatu społecznego lub nieparlamentarnego / inna",
+    "Dane reprezentowanego podmiotu oraz podstawa i zakres umocowania — jeśli dotyczy",
+    "Dane identyfikacyjne niezbędne do celu oświadczenia; bez nadmiarowych numerów i danych",
+    "Adresat oświadczenia i cel jego złożenia",
+    "Opis własnej woli, decyzji, zamiaru i obszaru samostanowienia",
+    "Zakres spraw podejmowanych samodzielnie oraz spraw wymagających uzgodnienia z innymi osobami",
+    "Dobrowolne zobowiązania i zasady osobistej odpowiedzialności",
+    "Zakres samoograniczenia: zachowania lub działania, których osoba dobrowolnie zobowiązuje się nie podejmować",
+    "Czas obowiązywania samoograniczenia oraz warunki zmiany, odwołania lub zakończenia",
+    "Motywacja etyczna i religijna — pole dobrowolne",
+    "Wskazane wartości: piękno, prawda, sprawiedliwość, pokój, dobro wspólne i poszanowanie godności",
+    "Dobrowolnie wskazane źródło odniesienia religijnego: Bóg / Słowo / tradycja / wspólnota / inne",
+    "Opis działania cywilnego, społecznego, rodzinnego, edukacyjnego, religijnego lub obywatelskiego, którego dotyczy oświadczenie",
+    "Szczególne potrzeby i usprawnienia dostępnościowe — zakres dobrowolnego ujawnienia",
+    "Stopień niepełnosprawności — jeśli osoba chce wskazać; dokument źródłowy, numer i data — opcjonalnie",
+    "Preferowana forma komunikacji, organizacji spotkań, czasu, wsparcia lub kontaktu",
+    "Deklarowany mandat społeczny / nieparlamentarny — rodzaj, podmiot powierzający, dokument źródłowy, data, zakres i ograniczenia; jeśli dotyczy",
+    "Nazwa inicjatywy / NGO / wspólnoty / organizacji oraz rola osoby — jeśli dotyczy",
+    "Zakres reprezentacji i wyraźne wyłączenie kompetencji, których nie potwierdza dokument źródłowy",
+    "Zasady poszanowania praw osób trzecich, ich wolności, godności, prywatności i bezpieczeństwa",
+    "Ocena ryzyka szkody oraz środki zapobiegawcze i zasady reagowania na zagrożenie",
+    "Zasady dobrowolnego udziału innych osób, ich zgody i możliwości wycofania się",
+    "Zasady pokojowego działania, powstrzymania się od przemocy, gróźb, nękania, przymusu i samowoli",
+    "Zasady współpracy, konsultacji, mediacji i rozwiązywania sporów",
+    "Treść zasadniczego oświadczenia woli — pełna treść składanej deklaracji",
+    "Wskazane podstawy faktyczne, dokumenty źródłowe, załączniki i ich wykaz",
+    "Podstawa prawna czynności i wymagana forma — do ustalenia dla konkretnego adresata i celu",
+    "Czy oświadczenie jest prywatną deklaracją, oświadczeniem w ramach umowy, czy składane jest w trybie szczególnym przewidzianym ustawą",
+    "Czy przepis szczególny przewiduje pouczenie o odpowiedzialności karnej; nazwa przepisu i treść wymaganego pouczenia — jeśli dotyczy",
+    "Potwierdzenie, że osoba zapoznała się z treścią, rozumie ją i działa dobrowolnie, bez przymusu",
+    "Potwierdzenie, że deklaracja nie ma na celu uchylenia się od obowiązków ustawowych ani naruszenia praw osób trzecich",
+    "Zastrzeżenia, zakresy nieobjęte oświadczeniem i pola pozostawione niewypełnione",
+    "Data, miejsce, sposób złożenia i okres aktualności",
+    "Podpis osoby składającej oraz podpisy osób przyjmujących lub świadków — jeśli są potrzebne",
+    "Potwierdzenie autorstwa / rodzaj podpisu / znacznik czasu — jeśli dostępny",
+    "Status dokumentu: projekt / podpisany / przekazany adresatowi / odwołany / zastąpiony",
+    "Uwagi i historia zmian"
+  ],
+  "defaults": {
+    "f2": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f3": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f4": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f8": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f13": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f14": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f15": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f17": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f19": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f26": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f27": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f31": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f32": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f36": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f37": "Brak uwag — pole można pozostawić puste albo uzupełnić."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f16": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f28": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ],
+    "f29": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f30": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f33": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f35": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f36": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

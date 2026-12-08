@@ -1,0 +1,29 @@
+{
+  "title": "Oświadczenie woli, sumienia i motywacji religijnej",
+  "fields": [
+    "Osoba składająca oświadczenie",
+    "Forma występowania: osoba fizyczna / NGO / biskup tytularny / osoba pełniąca mandat nieparlamentarny / inna",
+    "Opis oświadczenia woli i jego zakres",
+    "Dobrowolnie wskazane przekonania, wyznawana wiara lub motywacja religijna",
+    "Wartości deklarowane: piękno, prawda, sprawiedliwość, pokój i dobro wspólne",
+    "Źródło odniesienia religijnego: Bóg / Słowo / tradycja lub wspólnota — opis dobrowolny",
+    "Cel cywilnego działania i dobre intencje deklarowane przez składającego",
+    "Zobowiązanie do poszanowania godności, praw, wolności i bezpieczeństwa osób trzecich",
+    "Zastrzeżenie co do braku zamiaru naruszania prawa lub wyrządzania szkody",
+    "Adresat i okoliczności złożenia — jeśli dotyczy",
+    "Data, miejsce i podpis"
+  ],
+  "defaults": {
+    "f2": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f5": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f6": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

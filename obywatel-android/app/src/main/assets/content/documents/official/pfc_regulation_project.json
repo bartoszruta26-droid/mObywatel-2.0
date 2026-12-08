@@ -1,0 +1,70 @@
+{
+  "title": "Projekt regulaminu dotacji celowych i darowizn — dokument do uzupełnienia",
+  "fields": [
+    "Pełna nazwa państwowego funduszu celowego i ustawa tworząca Fundusz",
+    "Właściwy dysponent Funduszu i organ rozpatrujący wnioski",
+    "Nazwa Celu i jego zgodność z ustawowym zakresem działania Funduszu",
+    "Wnioskodawca / podmiot realizujący: nazwa, forma prawna, adres i dane rejestrowe",
+    "Proponowany Dyspozytor Celu: imię i nazwisko, funkcja i dane kontaktowe",
+    "Podstawa ustanowienia Dyspozytora w projekcie oraz zakres proponowanych czynności",
+    "Cel główny, cele szczegółowe i uzasadnienie społeczne",
+    "Grupa docelowa, kryteria kwalifikacji i zasady równego dostępu",
+    "Zakres działań, świadczeń i kosztów kwalifikowanych",
+    "Źródła finansowania: dotacja publiczna, darowizny prywatne, wkład własny i inne",
+    "Zasady rozdzielenia rachunków, ewidencji i dokumentowania źródeł finansowania",
+    "Tryb składania i oceny wniosków oraz kryteria wyboru",
+    "Zasady przyznawania, przekazywania i wykorzystania dotacji",
+    "Harmonogram naboru, realizacji, płatności i rozliczenia",
+    "Budżet: kategorie kosztów, kwoty, limity i uzasadnienie",
+    "Zasady wyboru wykonawców i dokumentowania rozeznania rynku",
+    "Mierniki produktu, rezultatu i jakości realizacji Celu",
+    "Zasady kontroli, monitorowania, audytu i dostępu do dokumentacji",
+    "Zasady sprawozdawczości rzeczowej i finansowej oraz terminy",
+    "Zasady zwrotu środków niewykorzystanych lub wykorzystanych niezgodnie z przeznaczeniem",
+    "Zasady ochrony danych osobowych, poufności i bezpieczeństwa dokumentacji",
+    "Tryb zmiany regulaminu, rozstrzygania sporów i zakończenia realizacji",
+    "Data wejścia w życie, organ zatwierdzający, numer i wersja dokumentu",
+    "Załączniki, wzory formularzy i dokumenty źródłowe",
+    "Podpisy osób uprawnionych i podstawa ich reprezentacji"
+  ],
+  "defaults": {
+    "f0": "Do uzupełnienia: nazwa konkretnego PFC oraz ustawa tworząca Fundusz.",
+    "f2": "Cel służby Narodowi — projekt zadania; zgodność z ustawowym zakresem Funduszu wymaga potwierdzenia.",
+    "f4": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f5": "Proponowany zakres czynności Dyspozytora; skuteczność wymaga odrębnego aktu właściwego organu.",
+    "f6": "Dobro wspólne, równe traktowanie, jawność, efektywność, oszczędność i rozliczalność.",
+    "f7": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f8": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Źródła publiczne, darowizny prywatne i wkład własny — ewidencjonowane odrębnie.",
+    "f14": "Wykazać kwoty i źródła oddzielnie; podać walutę, okres, dokumenty i zasady kwalifikowalności.",
+    "f16": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f23": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f1": "Do potwierdzenia: właściwy dysponent Funduszu i organ rozpatrujący wnioski.",
+    "f10": "Oddzielna ewidencja źródeł, odrębne rachunki lub subkonta zgodnie z wymaganiami prawnymi.",
+    "f22": "Projekt roboczy; organ zatwierdzający, numer, wersja i data wejścia w życie pozostają do uzupełnienia."
+  },
+  "suggestions": {
+    "f3": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f11": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ],
+    "f21": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ]
+  }
+}

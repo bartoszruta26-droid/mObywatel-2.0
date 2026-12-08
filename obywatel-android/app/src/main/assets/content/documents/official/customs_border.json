@@ -1,0 +1,56 @@
+{
+  "title": "Funkcjonariusz kontroli granicznej celnej",
+  "fields": [
+    "Imię i nazwisko",
+    "Formacja / służba",
+    "Jednostka organizacyjna",
+    "Stopień służbowy",
+    "Stanowisko / komórka / specjalność",
+    "Numer legitymacji służbowej",
+    "Data przyjęcia do służby",
+    "Podstawa mianowania / rozkazu",
+    "Przebieg służby / przydziały",
+    "Zakres zadań i uprawnień",
+    "Przełożony / organ",
+    "Status służbowy",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f9": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f11": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f12": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f13": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f3": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f4": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f7": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania.",
+    "f8": "Ułożyć chronologicznie: daty, jednostki, stanowiska, przydziały i dokumenty potwierdzające.",
+    "f10": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f11": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f3": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

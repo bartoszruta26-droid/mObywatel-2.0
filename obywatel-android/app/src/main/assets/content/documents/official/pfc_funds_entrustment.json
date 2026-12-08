@@ -1,0 +1,55 @@
+{
+  "title": "Dokument powierzenia środków i zadań Dyspozytorowi Celu",
+  "fields": [
+    "Nazwa Celu i właściwego państwowego funduszu celowego",
+    "Właściwy dysponent Funduszu / organ powierzający",
+    "Dane podmiotu powierzającego i podstawa jego reprezentacji",
+    "Dane Dyspozytora / Realizatora i forma prawna",
+    "Podstawa prawna i dokument ustanawiający powierzenie",
+    "Zakres powierzonych czynności i zadań",
+    "Zakres uprawnień decyzyjnych oraz wyraźne ograniczenia",
+    "Czy powierzenie obejmuje czynności dotyczące rachunku — wskazać konkretną podstawę i zakres",
+    "Rachunek płatniczy / rachunek Funduszu i jego posiadacz — zgodnie z dokumentem źródłowym",
+    "Zasady autoryzacji płatności i kontroli wydatków",
+    "Kwota środków powierzonych i okres dostępności",
+    "Plan finansowy, kategorie wydatków i limity",
+    "Zasady wyodrębnionej ewidencji i dokumentowania operacji",
+    "Obowiązki sprawozdawcze, terminy i forma rozliczenia",
+    "Zasady kontroli, dostępu do dokumentacji i współpracy z dysponentem",
+    "Odpowiedzialność stron, procedura nieprawidłowości i zwrotu środków",
+    "Okres obowiązywania, warunki zmiany i odwołania powierzenia",
+    "Załączniki: regulamin, budżet, harmonogram, wzory raportów",
+    "Data, miejsce, podpisy i potwierdzenie umocowania"
+  ],
+  "defaults": {
+    "f0": "Cel służby Narodowi — projekt zadania; PFC do wskazania.",
+    "f4": "Podstawa prawna, umowa i akt właściwego organu — do uzupełnienia przed podpisaniem.",
+    "f5": "Proponowane czynności merytoryczne i koordynacyjne, bez domniemania kompetencji publicznych.",
+    "f6": "Uprawnienia wyłącznie w zakresie wyraźnie przyznanym w skutecznym akcie lub umowie.",
+    "f7": "Nie — chyba że konkretny przepis i akt właściwego organu wyraźnie przewidują taki zakres.",
+    "f17": "Wykazać kwoty i źródła oddzielnie; podać walutę, okres, dokumenty i zasady kwalifikowalności.",
+    "f8": "Rachunek i posiadacz do wpisania wyłącznie na podstawie dokumentu źródłowego.",
+    "f9": "Autoryzacja zgodna z planem finansowym, zasadą rozdziału obowiązków i kontrolą dowodów księgowych.",
+    "f15": "Kontrola, korekta, zwrot środków i odpowiedzialność zgodnie z ustawą, umową i aktem powierzenia."
+  },
+  "suggestions": {
+    "f3": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f8": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f13": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

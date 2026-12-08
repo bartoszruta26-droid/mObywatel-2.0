@@ -1,0 +1,41 @@
+{
+  "title": "Dokument rzecznika praw pacjenta organizacji",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa organizacji / podmiotu leczniczego",
+    "Zakres działania",
+    "Podstawa powołania",
+    "Numer i data aktu",
+    "Okres pełnienia funkcji",
+    "Dane kontaktowe / jednostka",
+    "Status"
+  ],
+  "defaults": {
+    "f2": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze.",
+    "f3": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania.",
+    "f5": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego.",
+    "f6": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f5": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

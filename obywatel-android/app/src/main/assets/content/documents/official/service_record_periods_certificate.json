@@ -1,0 +1,32 @@
+{
+  "title": "Zaświadczenie o okresach służby",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj służby / formacja",
+    "Jednostka / organ wystawiający",
+    "Numer i data zaświadczenia",
+    "Wykaz okresów służby od–do",
+    "Przerwy / okresy nieuwzględniane",
+    "Łączny staż służby według wystawcy",
+    "Cel zaświadczenia",
+    "Podstawa ewidencyjna",
+    "Data wystawienia",
+    "Osoba upoważniona do podpisu",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f7": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f11": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f12": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

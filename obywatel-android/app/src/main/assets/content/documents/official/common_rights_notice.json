@@ -1,0 +1,47 @@
+{
+  "title": "Zawiadomienie lub zgłoszenie",
+  "fields": [
+    "Rodzaj zawiadomienia / zgłoszenia",
+    "Dane zgłaszającego i kanał kontaktu",
+    "Adresat właściwy dla sprawy",
+    "Opis zdarzenia lub okoliczności",
+    "Data, czas i miejsce",
+    "Osoby lub podmioty, których dotyczy — w zakresie niezbędnym",
+    "Dowody i załączniki",
+    "Oczekiwany sposób dalszego postępowania — jeśli właściwy",
+    "Data i sposób przekazania",
+    "Potwierdzenie wpływu / sygnatura"
+  ],
+  "defaults": {
+    "f3": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres."
+  },
+  "suggestions": {
+    "f0": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f7": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f8": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f9": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

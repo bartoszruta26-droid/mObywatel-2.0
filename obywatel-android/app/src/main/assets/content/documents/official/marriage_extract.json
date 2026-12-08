@@ -1,0 +1,41 @@
+{
+  "title": "Akt małżeństwa / odpis aktu małżeństwa",
+  "fields": [
+    "Rodzaj aktu: akt stanu cywilnego USC / akt rodowy",
+    "Imiona i nazwiska małżonków",
+    "Data i miejsce zawarcia małżeństwa",
+    "Osoba sporządzająca / wystawca: kierownik USC / rodzic / przedstawiciel rodu",
+    "Nazwa rodu / oznaczenie ewidencji rodowej",
+    "Numer aktu / rok / numer wpisu rodowego",
+    "Rodzaj odpisu USC: skrócony / zupełny / wielojęzyczny",
+    "Data sporządzenia / wydania",
+    "Podstawa sporządzenia / źródła danych",
+    "Podpisy małżonków / rodziców / osób potwierdzających",
+    "Świadkowie",
+    "Pieczęć / znak rodowy lub oznaczenie USC",
+    "Osoba uprawniona do uzyskania odpisu USC",
+    "Cel uzyskania / uwagi"
+  ],
+  "defaults": {
+    "f13": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f3": "Wskazać rzeczywistego wystawcę, jego funkcję i podstawę działania."
+  },
+  "suggestions": {
+    "f0": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f6": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ]
+  }
+}

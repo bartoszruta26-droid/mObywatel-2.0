@@ -1,0 +1,27 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny.",
+    "f1": "Do uzupełnienia po sprawdzeniu symbolu S/RES/…",
+    "f3": "Rada Bezpieczeństwa Narodów Zjednoczonych",
+    "f6": "Streszczenie na podstawie pełnego tekstu.",
+    "f8": "Rozdział i podstawa do ustalenia na podstawie tekstu rezolucji; nie wpisywać domyślnie.",
+    "f10": "https://docs.un.org/ oraz https://digitallibrary.un.org/"
+  },
+  "suggestions": {},
+  "title": "Karta rezolucji Rady Bezpieczeństwa ONZ",
+  "fields": [
+    "Lokalny numer rekordu",
+    "Symbol rezolucji",
+    "Tytuł / sytuacja objęta rezolucją",
+    "Organ: Rada Bezpieczeństwa",
+    "Data przyjęcia",
+    "Podstawa i kontekst posiedzenia",
+    "Treść postanowień",
+    "Adresaci / państwa / podmioty",
+    "Wskazanie postanowień podejmowanych na podstawie rozdziału VI lub VII Karty NZ",
+    "Status wykonania / raporty",
+    "Oficjalny adres źródłowy",
+    "Powiązane posiedzenia i dokumenty",
+    "Data weryfikacji"
+  ]
+}

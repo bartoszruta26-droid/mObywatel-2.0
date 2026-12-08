@@ -1,0 +1,24 @@
+{
+  "title": "Zaświadczenie o przyjętych zasadach osobistej odpowiedzialności",
+  "fields": [
+    "Imię i nazwisko / nazwa podmiotu",
+    "Zakres deklarowanych zasad i zobowiązań",
+    "Zasady pokojowego i zgodnego z prawem działania",
+    "Zasady powstrzymywania się od przemocy, gróźb, nękania i samowoli",
+    "Sposób zgłaszania konfliktu interesów i ryzyka szkody",
+    "Dobrowolne działania naprawcze / mediacyjne",
+    "Osoba lub podmiot potwierdzający przyjęcie deklaracji — jeśli dotyczy",
+    "Data i podpis"
+  ],
+  "defaults": {
+    "f1": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres."
+  },
+  "suggestions": {
+    "f4": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ]
+  }
+}

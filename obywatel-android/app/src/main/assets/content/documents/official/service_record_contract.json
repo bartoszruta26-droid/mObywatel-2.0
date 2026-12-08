@@ -1,0 +1,39 @@
+{
+  "title": "Umowa lub kontrakt służbowy",
+  "fields": [
+    "Imię i nazwisko / dane strony",
+    "Formacja / pracodawca / jednostka",
+    "Rodzaj umowy lub kontraktu",
+    "Numer i data zawarcia",
+    "Podstawa prawna",
+    "Stanowisko / zakres służby",
+    "Data rozpoczęcia",
+    "Czas trwania / okres obowiązywania",
+    "Warunki rozwiązania / wygaśnięcia",
+    "Strony i osoby podpisujące",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f4": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f2": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ]
+  }
+}

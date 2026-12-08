@@ -1,0 +1,23 @@
+{
+  "title": "Akt ślubowania albo protokół jego złożenia",
+  "fields": [
+    "Imię i nazwisko składającego ślubowanie",
+    "Stanowisko / funkcja / służba",
+    "Treść roty ślubowania",
+    "Data i miejsce złożenia",
+    "Organ / osoba przyjmująca ślubowanie",
+    "Podstawa prawna",
+    "Świadkowie / osoby obecne",
+    "Numer i data protokołu",
+    "Podpisy",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f5": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f9": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f10": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f1": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową."
+  },
+  "suggestions": {}
+}

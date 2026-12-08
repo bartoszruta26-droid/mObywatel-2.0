@@ -1,0 +1,32 @@
+{
+  "title": "Dokument obywatela",
+  "fields": [
+    "Imię i nazwisko",
+    "Obywatelstwo",
+    "Państwo",
+    "Podstawa nabycia / posiadania obywatelstwa",
+    "Organ lub dokument źródłowy",
+    "Numer dokumentu źródłowego",
+    "Data wydania / potwierdzenia",
+    "Status"
+  ],
+  "defaults": {
+    "f4": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f2": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

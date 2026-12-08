@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "f0": "Raport autorski — wersja robocza 1.0.",
+    "f3": "Przedstawić pytanie badawcze i zakres tematyczny.",
+    "f4": "Opisać dobór źródeł, sposób weryfikacji, ograniczenia i możliwe błędy.",
+    "f8": "Wskazać instrumenty i przepisy mające zastosowanie do analizowanego państwa.",
+    "f11": "Chronić tożsamość źródeł i świadków; dane wrażliwe ograniczyć do niezbędnego minimum.",
+    "f13": "Korekta raportu wymaga zachowania historii wersji."
+  },
+  "suggestions": {},
+  "title": "Raport obywatelski o sytuacji praw człowieka",
+  "fields": [
+    "Numer lokalny / wersja",
+    "Autorzy i kwalifikacje",
+    "Obszar geograficzny i okres raportowania",
+    "Cel i zakres raportu",
+    "Metodologia i ograniczenia",
+    "Źródła pierwotne i wtórne",
+    "Opis ustaleń i zdarzeń",
+    "Dane ilościowe / jakościowe i sposób weryfikacji",
+    "Właściwe normy międzynarodowe",
+    "Stanowiska organów / odpowiedzi zainteresowanych",
+    "Wnioski i zalecenia",
+    "Ochrona źródeł, świadków i danych osobowych",
+    "Konflikty interesów i finansowanie",
+    "Data publikacji i historia korekt"
+  ]
+}

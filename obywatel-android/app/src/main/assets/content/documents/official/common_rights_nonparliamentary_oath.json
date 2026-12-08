@@ -1,0 +1,42 @@
+{
+  "defaults": {
+    "f0": "PROJEKT PROTOKOŁU — do wypełnienia po dobrowolnym złożeniu oświadczenia",
+    "f2": "Dobrowolna służba społeczna / obywatelska; nie jest to ślubowanie poselskie ani ślubowanie ustawowe.",
+    "f3": "Ślubuję dobrowolnie służyć dobru wspólnemu, działać w prawdzie, sprawiedliwości i pokoju, szanować godność, prawa i wolności każdego człowieka, działać jawnie i odpowiedzialnie oraz przestrzegać Konstytucji i ustaw Rzeczypospolitej Polskiej.",
+    "f9": "Prawda, sprawiedliwość, pokój, jawność, odpowiedzialność, pomocniczość i poszanowanie godności człowieka.",
+    "f10": "Zobowiązanie do działania w granicach prawa oraz poszanowania praw i wolności osób trzecich.",
+    "f11": "Ślubowanie ma charakter dobrowolnego oświadczenia. Nie nadaje urzędu, mandatu parlamentarnego, immunitetu, kompetencji władczych ani uprawnień do środków publicznych."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "złożono",
+      "potwierdzono",
+      "odwołano"
+    ],
+    "f7": [
+      "podpis",
+      "protokół",
+      "nagranie",
+      "inny dowód"
+    ]
+  },
+  "title": "Protokół dobrowolnego ślubowania służby Narodowi",
+  "fields": [
+    "Status protokołu: projekt / złożono / potwierdzono / odwołano",
+    "Imię i nazwisko osoby składającej ślubowanie",
+    "Rodzaj służby i deklarowanego mandatu",
+    "Treść roty ślubowania",
+    "Data i miejsce złożenia ślubowania",
+    "Osoba przyjmująca ślubowanie — jeżeli została wskazana",
+    "Świadkowie / osoby obecne — dobrowolnie",
+    "Sposób utrwalenia: podpis / protokół / nagranie / inny dowód",
+    "Numer i data protokołu",
+    "Dobrowolnie przyjęte standardy: prawda, sprawiedliwość, pokój, jawność i odpowiedzialność",
+    "Zobowiązanie do poszanowania Konstytucji, ustaw, praw i wolności osób trzecich",
+    "Ograniczenia: brak przymusu, immunitetu i kompetencji publicznych bez podstawy ustawowej",
+    "Podpis osoby składającej ślubowanie",
+    "Podpis osoby przyjmującej / świadków — jeżeli dotyczy",
+    "Załączniki / dowody złożenia"
+  ]
+}

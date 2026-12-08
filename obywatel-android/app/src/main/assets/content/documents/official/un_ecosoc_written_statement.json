@@ -1,0 +1,17 @@
+{
+  "title": "Oświadczenie pisemne NGO do ECOSOC",
+  "defaults": {
+    "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+  },
+  "fields": [
+    "Nazwa NGO i status ECOSOC",
+    "Organ / sesja / punkt agendy",
+    "Termin i limit słów",
+    "Tytuł i streszczenie",
+    "Treść stanowiska i rekomendacje",
+    "Źródła i metodologia",
+    "Umocowanie autora",
+    "Data i kanał złożenia",
+    "Potwierdzenie przyjęcia i symbol dokumentu"
+  ]
+}

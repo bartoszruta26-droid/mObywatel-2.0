@@ -1,0 +1,30 @@
+{
+  "defaults": {
+    "f0": "Dokument autorski — wersja robocza 1.0.",
+    "f2": "Występowanie we własnym imieniu, chyba że dołączono odrębny dokument umocowania.",
+    "f3": "Do ustalenia zgodnie z właściwością organu i procedurą.",
+    "f5": "Krótko przedstawić problem, ustalenia i postulowane działania.",
+    "f7": "Podawać pełne tytuły, symbole, daty, wersje i oficjalne adresy źródeł.",
+    "f8": "Zweryfikować, czy adresat ma mandat do rozpatrzenia wniosku.",
+    "f11": "Dokument autorski; nie jest dokumentem wydanym ani zatwierdzonym przez ONZ.",
+    "f13": "Numer referencyjny wypełnić dopiero po nadaniu przez adresata."
+  },
+  "suggestions": {},
+  "title": "Memorandum do organu systemu Narodów Zjednoczonych",
+  "fields": [
+    "Numer lokalny i wersja",
+    "Autor / podmiot nadawcy",
+    "Charakter reprezentacji i źródło umocowania",
+    "Adresat / organ ONZ",
+    "Tytuł i przedmiot memorandum",
+    "Streszczenie wykonawcze",
+    "Stan faktyczny i chronologia",
+    "Podstawa prawna i dokumenty źródłowe",
+    "Analiza kompetencji adresata i dopuszczalności",
+    "Wnioski i konkretne postulaty",
+    "Wykaz załączników",
+    "Oświadczenie o pochodzeniu i statusie dokumentu",
+    "Data, podpis i kanał wysyłki",
+    "Dowód nadania / odbioru / numer referencyjny"
+  ]
+}

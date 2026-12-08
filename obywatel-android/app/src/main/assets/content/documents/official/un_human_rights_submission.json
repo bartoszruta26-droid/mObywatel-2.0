@@ -1,0 +1,30 @@
+{
+  "defaults": {
+    "f0": "Rejestr sprawy — numer lokalny aplikacji.",
+    "f1": "Do ustalenia po analizie właściwości i kryteriów procedury OHCHR.",
+    "f2": "Własne wystąpienie / wystąpienie organizacji na podstawie umocowania — wskazać właściwą opcję.",
+    "f4": "Przed przekazaniem danych osób trzecich sprawdzić zgodę, podstawę prawną, konieczność i ryzyko dla bezpieczeństwa.",
+    "f8": "Dołączyć wyłącznie materiały legalnie pozyskane i istotne dla sprawy.",
+    "f10": "Zweryfikować aktualne kryteria dopuszczalności i właściwy kanał zgłoszenia.",
+    "f14": "Ograniczyć dane do niezbędnego zakresu; rozważyć anonimizację i ryzyko odwetu."
+  },
+  "suggestions": {},
+  "title": "Wystąpienie / zgłoszenie do mechanizmu praw człowieka ONZ",
+  "fields": [
+    "Lokalny numer sprawy",
+    "Właściwy mechanizm / organ / procedura",
+    "Autor i charakter wystąpienia",
+    "Osoba lub podmiot, którego sprawa dotyczy",
+    "Zgoda i podstawa przekazania danych",
+    "Opis faktów i chronologia",
+    "Państwo / obszar / organy, których dotyczy sprawa",
+    "Wskazane prawa i instrumenty międzynarodowe",
+    "Źródła i dokumenty potwierdzające",
+    "Wnioski / postulowane działania",
+    "Tryb i wymogi dopuszczalności",
+    "Adres wysyłki / oficjalny formularz",
+    "Data nadania i potwierdzenie odbioru",
+    "Numer referencyjny nadany przez ONZ",
+    "Ochrona danych, poufność i ryzyko odwetu"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "title": "Dokument eksperta",
+  "fields": [
+    "Imię i nazwisko",
+    "Dziedzina ekspertyzy",
+    "Nazwa organizacji / instytucji",
+    "Wykształcenie i kwalifikacje",
+    "Podstawa uznania / powołania",
+    "Numer i data certyfikatu / aktu",
+    "Zakres ekspertyz",
+    "Okres ważności / status"
+  ],
+  "defaults": {
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f2": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze.",
+    "f3": "Wymienić kwalifikacje, daty uzyskania, wystawców dokumentów i doświadczenie istotne dla funkcji."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

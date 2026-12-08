@@ -1,0 +1,56 @@
+{
+  "title": "Żołnierz aktywnej rezerwy",
+  "fields": [
+    "Imię i nazwisko",
+    "Stopień wojskowy",
+    "Rodzaj służby wojskowej",
+    "Jednostka / garnizon",
+    "Stanowisko i specjalność wojskowa",
+    "Numer ewidencyjny / legitymacji",
+    "Podstawa powołania / rozkazu",
+    "Data rozpoczęcia i zakończenia służby",
+    "Przydział mobilizacyjny / rezerwa — jeśli dotyczy",
+    "Misja / ćwiczenia / miejsce pełnienia służby",
+    "Dowódca / organ właściwy",
+    "Status służby",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f11": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f12": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f13": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f1": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f3": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f4": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f6": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania.",
+    "f10": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f2": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f11": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f1": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

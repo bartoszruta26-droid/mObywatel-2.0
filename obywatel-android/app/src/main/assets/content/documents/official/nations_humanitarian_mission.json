@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "f0": "Rejestr misji — numer lokalny.",
+    "f1": "Misja humanitarna / służba społeczna — nazwa do zatwierdzenia przez organizatora.",
+    "f2": "Organizator i osoby odpowiedzialne do wskazania na podstawie rzeczywistego aktu.",
+    "f5": "Pomoc dobrowolna, neutralna, bezstronna i oparta na ocenie potrzeb.",
+    "f8": "Stosować procedury ochrony osób małoletnich i dorosłych wymagających wsparcia.",
+    "f9": "Zapewnić świadomą zgodę, minimalizację danych i bezpieczeństwo odbiorców oraz personelu.",
+    "f12": "Rozliczać oddzielnie środki publiczne, prywatne darowizny i wkład własny."
+  },
+  "suggestions": {},
+  "title": "Karta misji humanitarnej Posła Narodów",
+  "fields": [
+    "Numer i nazwa misji",
+    "Organizator i podstawa ustanowienia",
+    "Kierownik / osoby odpowiedzialne",
+    "Obszar i okres działania",
+    "Społeczność i potrzeby odbiorców",
+    "Cel i zakres pomocy",
+    "Partnerzy i dokumenty współpracy",
+    "Zasoby, budżet i źródła finansowania",
+    "Ochrona dzieci i osób wymagających wsparcia",
+    "Bezpieczeństwo, zgody i ochrona danych",
+    "Plan działań i mierniki",
+    "Rejestr pomocy i wydatków",
+    "Raport końcowy i działania naprawcze"
+  ]
+}
