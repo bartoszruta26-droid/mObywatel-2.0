@@ -132,32 +132,39 @@ internal fun createBilingualMedicalCertificatePdf(
     fun drawSideBySideField(field: MedicalCertificatePdfField) {
         val gap = 14f
         val columnWidth = (contentWidth - gap) / 2f
-        val left = wrapLines(field.sourceLabel, headingPaint, columnWidth) +
-            wrapLines(field.sourceValue, bodyPaint, columnWidth)
-        val right = wrapLines(field.targetLabel, headingPaint, columnWidth) +
-            wrapLines(field.targetValue, bodyPaint, columnWidth)
-        val rowHeight = maxOf(left.size, right.size) * (bodyPaint.textSize + 3f) + 10f
-        if (y + rowHeight > pageHeight - margin - 24f) {
-            finishPage()
-            startPage()
+        val leftLabels = wrapLines(field.sourceLabel, headingPaint, columnWidth)
+        val rightLabels = wrapLines(field.targetLabel, headingPaint, columnWidth)
+        val left = leftLabels + wrapLines(field.sourceValue, bodyPaint, columnWidth)
+        val right = rightLabels + wrapLines(field.targetValue, bodyPaint, columnWidth)
+        val lineHeight = bodyPaint.textSize + 3f
+        val bottom = pageHeight - margin - 24f
+        val total = maxOf(left.size, right.size)
+        var offset = 0
+        while (offset < total) {
+            var capacity = ((bottom - y - 10f) / lineHeight).toInt()
+            if (capacity < 1 || (offset == 0 && capacity < total && total * lineHeight + 10f <= bottom - margin - 36f)) {
+                finishPage()
+                startPage()
+                capacity = ((bottom - y - 10f) / lineHeight).toInt()
+            }
+            check(capacity > 0) { "PDF header leaves no space for document fields" }
+            val count = minOf(capacity, total - offset)
+            val rowHeight = count * lineHeight + 10f
+            canvas!!.drawLine(margin + columnWidth + gap / 2f, y - 7f, margin + columnWidth + gap / 2f, y + rowHeight - 4f, borderPaint)
+            for (index in offset until offset + count) {
+                val lineY = y + (index - offset) * lineHeight
+                left.getOrNull(index)?.let { line ->
+                    canvas!!.drawText(line, margin, lineY, if (index < leftLabels.size) headingPaint else bodyPaint)
+                }
+                right.getOrNull(index)?.let { line ->
+                    canvas!!.drawText(line, margin + columnWidth + gap, lineY, if (index < rightLabels.size) headingPaint else bodyPaint)
+                }
+            }
+            y += rowHeight
+            canvas!!.drawLine(margin, y - 3f, margin + contentWidth, y - 3f, borderPaint)
+            y += 5f
+            offset += count
         }
-        canvas!!.drawLine(margin + columnWidth + gap / 2f, y - 7f, margin + columnWidth + gap / 2f, y + rowHeight - 4f, borderPaint)
-        var leftY = y
-        left.forEachIndexed { index, line ->
-            val paint = if (index < wrapLines(field.sourceLabel, headingPaint, columnWidth).size) headingPaint else bodyPaint
-            canvas!!.drawText(line, margin, leftY, paint)
-            leftY += bodyPaint.textSize + 3f
-        }
-        var rightY = y
-        val rightLabelLines = wrapLines(field.targetLabel, headingPaint, columnWidth).size
-        right.forEachIndexed { index, line ->
-            val paint = if (index < rightLabelLines) headingPaint else bodyPaint
-            canvas!!.drawText(line, margin + columnWidth + gap, rightY, paint)
-            rightY += bodyPaint.textSize + 3f
-        }
-        y += rowHeight
-        canvas!!.drawLine(margin, y - 3f, margin + contentWidth, y - 3f, borderPaint)
-        y += 5f
     }
 
     try {

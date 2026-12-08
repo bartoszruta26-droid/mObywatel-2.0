@@ -82,6 +82,44 @@ class ForeignPrescriptionScreenTest {
     }
 
     @Test
+    fun bilingualPdfPaginatesManyShortFields() {
+        val fields = List(55) { index ->
+            MedicalCertificatePdfField("Source item $index", "Original value $index", "Pole $index", "Wartość $index")
+        }
+        assertTrue(pdfPageCount(fields) > 1)
+    }
+
+    @Test
+    fun bilingualPdfPaginatesOneOversizedFieldAcrossMultiplePages() {
+        val field = MedicalCertificatePdfField(
+            "Source", "Example original text ".repeat(600),
+            "Translation", "Przykładowy tekst tłumaczenia ".repeat(600)
+        )
+        assertTrue("Long bilingual field must span multiple pages", pdfPageCount(listOf(field)) > 2)
+    }
+
+    private fun pdfPageCount(fields: List<MedicalCertificatePdfField>): Int {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bytes = createBilingualMedicalCertificatePdf(
+            sourceLanguage = "en",
+            targetLanguage = "pl",
+            fields = fields,
+            sideBySideFields = true,
+            documentTitle = "BILINGUAL TEXT"
+        )
+        val file = java.io.File.createTempFile("bilingual-pagination-", ".pdf", context.cacheDir)
+        try {
+            file.writeBytes(bytes)
+            val descriptor = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            return android.graphics.pdf.PdfRenderer(descriptor).use { renderer ->
+                renderer.pageCount
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun doctorPickerUsesTheExistingDirectoryAndPrefillsTheSelectedDoctor() {
         composeRule.setContent {
             MaterialTheme {
