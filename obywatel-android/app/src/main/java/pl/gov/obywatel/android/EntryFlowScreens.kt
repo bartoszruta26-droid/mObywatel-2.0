@@ -89,12 +89,6 @@ private fun ApplicationBrandTitle(color: Color) {
             maxLines = 1,
             softWrap = false
         )
-        Text(
-            "aplikacja niezależna",
-            color = color.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 
@@ -119,7 +113,7 @@ private fun EntryFooter(foreground: Color, showKpo: Boolean = false) {
                 linkError = runCatching { uriHandler.openUri("https://www.gov.pl/web/planodbudowy") }.isFailure
             }.padding(vertical = 8.dp) else Modifier),
             color = foreground,
-            textDecoration = if (showKpo) TextDecoration.Underline else TextDecoration.None,
+            textDecoration = TextDecoration.None,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
