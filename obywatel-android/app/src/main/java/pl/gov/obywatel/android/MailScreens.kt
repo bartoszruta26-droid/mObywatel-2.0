@@ -49,7 +49,7 @@ internal object MailAccountStore {
     fun password(context: Context, config: MailAccountConfig): String? = store.loadStrict(context)["secret"]?.takeIf { it["account"] == config.cacheIdentity() }?.get("password")
     fun save(context: Context, config: MailAccountConfig, password: String = "") {
         val c = config.validated()
-        val oldSecret = if (password.isEmpty()) password(context, c) else password
+        val oldSecret = if (password.isEmpty()) this.password(context, c) else password
         store.save(context, mapOf("account" to mapOf("address" to c.address, "login" to c.login,
             "pop3Host" to c.pop3Host, "pop3Port" to c.pop3Port, "smtpHost" to c.smtpHost,
             "smtpPort" to c.smtpPort, "smtpStartTls" to c.smtpStartTls.toString(),
@@ -78,6 +78,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
         Text("Ustawienia poczty", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("IMAP umożliwia odbiór wiadomości i synchronizację folderów. Dla kont z uwierzytelnianiem wieloskładnikowym może być wymagane hasło aplikacji.", style = MaterialTheme.typography.bodySmall)
         CollapsibleGraphicSettingsSection("Konto pocztowe") {
             OutlinedTextField(config.address, { config = config.copy(address = it.take(254)) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.login, { config = config.copy(login = it.take(254)) }, label = { Text("Login (opcjonalny)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
