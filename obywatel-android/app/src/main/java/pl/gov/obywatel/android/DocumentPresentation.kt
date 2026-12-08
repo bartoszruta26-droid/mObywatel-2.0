@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -320,11 +321,12 @@ internal fun DocumentCertificatePreview(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFEFA)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = 420.dp).padding(horizontal = 22.dp, vertical = 20.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val scroll = rememberScrollState()
+            val previewModifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
+                .then(if (constraints.hasBoundedHeight) Modifier.verticalScroll(scroll) else Modifier)
+                .padding(horizontal = 22.dp, vertical = 20.dp)
+            Column(previewModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth().height(5.dp).background(accent, RoundedCornerShape(4.dp)))
             Text(DocumentProvenance.LOCAL_PREVIEW_NOTICE, Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center, color = Color(0xFF444444),
@@ -392,6 +394,7 @@ internal fun DocumentCertificatePreview(
                 Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                 Text(appearance.footer, Modifier.fillMaxWidth(), color = Color(0xFF777777),
                     style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            }
             }
         }
     }
