@@ -121,5 +121,8 @@ internal object LocalExpiryReminderScheduler {
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         check(preferences.edit().putStringSet(DELIVERED, retained + due).commit())
+        // Mirror the existing delivered reminder into the inbox, without exposing document data.
+        runCatching { AppNotificationInbox.add(context, InboxCategory.SYSTEM,
+            "Przypomnienie o terminach dokumentów", "Sprawdź sekcję Terminy dokumentów w aplikacji.") }
     }
 }

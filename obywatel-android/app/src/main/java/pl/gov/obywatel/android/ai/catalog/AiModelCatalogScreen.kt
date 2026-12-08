@@ -39,30 +39,92 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
-/** First integrated catalog surface; network catalog activation is deliberately explicit. */
+/**
+ * The release layer supplies an authenticated catalog and coordinator together.
+ * A public discovery listing is never accepted as installation authority.
+ */
+internal class VerifiedModelManagement(
+    private val catalog: VerifiedAiModelCatalog,
+    private val coordinator: ModelInstallationCoordinator,
+    private val registry: FileInstalledModelRegistry,
+    private val runtimeReady: (AiModelDescriptor) -> Boolean
+) {
+    fun available(): List<AiModelDescriptor> {
+        catalog.assertCurrent()
+        return catalog.list(AiModelTask.LLM).sortedBy { it.artifactSizeBytes }
+    }
+    fun installed(): List<InstalledModelRecord> = registry.list()
+    fun install(id: String, version: String) {
+        require(catalog.find(id, version)?.task == AiModelTask.LLM)
+        coordinator.install(id, version)
+    }
+    fun activate(id: String, version: String) {
+        catalog.assertCurrent()
+        val model = requireNotNull(catalog.find(id, version))
+        require(model.task == AiModelTask.LLM && runtimeReady(model)) {
+            "Brak zgodnego, gotowego silnika LLM."
+        }
+        coordinator.activate(id, version)
+    }
+}
+
 @Composable
-fun AiModelCatalogScreen(onBack: () -> Unit) {
+fun AiModelCatalogScreen(onBack: () -> Unit) = AiModelCatalogContent(null, onBack)
+
+@Composable
+internal fun AiModelCatalogScreen(management: VerifiedModelManagement, onBack: () -> Unit) =
+    AiModelCatalogContent(management, onBack)
+
+@Composable
+private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var installed by remember { mutableStateOf<List<InstalledModelRecord>>(emptyList()) }
+    var available by remember { mutableStateOf<List<AiModelDescriptor>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
     suspend fun refresh() {
         loading = true
         error = null
-        runCatching {
-            withContext(Dispatchers.IO) {
-                FileInstalledModelRegistry(File(context.filesDir, "ai-models/installed-models.json")).list()
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val records = management?.installed() ?: FileInstalledModelRegistry(File(context.filesDir, "ai-models/installed-models.json")).list()
+                records to (management?.available() ?: emptyList())
             }
-        }.onSuccess { installed = it }
-            .onFailure { error = it.localizedMessage ?: "Nie można odczytać rejestru modeli." }
-        loading = false
+            installed = result.first
+            available = result.second
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            available = emptyList()
+            error = failure.localizedMessage ?: "Nie można odczytać rejestru modeli."
+        } finally { loading = false }
     }
-    LaunchedEffect(Unit) { refresh() }
+    fun perform(activate: Boolean, model: AiModelDescriptor) {
+        val service = management ?: return
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    if (activate) service.activate(model.id, model.version)
+                    else service.install(model.id, model.version)
+                }
+                refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.localizedMessage ?: "Nie można wykonać operacji na modelu."
+            } finally { busy = false }
+        }
+    }
+    LaunchedEffect(management) { refresh() }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -93,29 +155,38 @@ fun AiModelCatalogScreen(onBack: () -> Unit) {
                 Text("Odśwież")
             }
         }
-        if (loading) {
+        if (busy) Text("Trwa operacja na modelu. Pliki nie są aktywowane automatycznie.")
+        if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Instalacja i aktywacja są niedostępne.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (loading || busy) {
             CircularProgressIndicator()
         } else if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error)
-        } else if (installed.isEmpty()) {
-            Card {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Brak zainstalowanych modeli", style = MaterialTheme.typography.titleMedium)
-                    Text("Po skonfigurowaniu zaufanego źródła i klucza podpisującego katalog będzie mógł prezentować dostępne wersje. Na tym etapie ekran nie pobiera ani nie uruchamia niezaufanych modeli.")
-                }
-            }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(installed, key = { "${it.id}:${it.version}" }) { model ->
-                    Card {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (available.isEmpty() && installed.isEmpty()) item {
+                    Text("Brak zainstalowanych modeli i zweryfikowanych ofert instalacji.")
+                }
+                items(available, key = { "available:${it.id}:${it.version}" }) { model ->
+                    val record = installed.firstOrNull { it.id == model.id && it.version == model.version }
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(model.displayName, style = MaterialTheme.typography.titleMedium)
+                            Text("${model.version} • ${model.licenseId} • ${model.artifactSizeBytes / 1_000_000} MB")
+                            Text(if (record?.active == true) "Wybrany w rejestrze" else if (record != null) "Zainstalowany" else "Dostępny w podpisanym katalogu")
+                            if (record == null) Button(onClick = { perform(false, model) }, enabled = !busy) { Text("Pobierz i zainstaluj") }
+                            else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy) { Text("Aktywuj model") }
+                        }
+                    }
+                }
+                items(installed.filter { record -> available.none { it.id == record.id && it.version == record.version } },
+                    key = { "installed:${it.id}:${it.version}" }) { model ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(model.id, style = MaterialTheme.typography.titleMedium)
                             Text("Wersja ${model.version}")
-                            Text(if (model.active) "Aktywny" else "Zainstalowany",
-                                color = if (model.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(model.artifactPath, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (model.active) "Wybrany w rejestrze — stan silnika niepotwierdzony" else "Zarejestrowany")
+                            Text("Brak aktualnego dowodu katalogu dla aktywacji.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

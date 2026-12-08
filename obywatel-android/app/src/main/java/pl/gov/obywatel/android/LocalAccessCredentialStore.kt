@@ -33,8 +33,25 @@ internal object LocalAccessCredentialStore {
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun validSecret(mode: LocalAccessMode, secret: CharArray): Boolean = when (mode) {
-        LocalAccessMode.PIN -> secret.size in 6..12 && secret.all { it in '0'..'9' }
+        LocalAccessMode.PIN -> secret.size in 1..8 && secret.all { it in '0'..'9' }
         LocalAccessMode.PASSWORD -> secret.size in 10..128 && secret.any { !it.isWhitespace() }
+    }
+
+    // Previously saved 9–12 digit PINs remain usable until the owner changes them.
+    internal fun validExistingSecret(mode: LocalAccessMode, secret: CharArray): Boolean =
+        validSecret(mode, secret) || (mode == LocalAccessMode.PIN && secret.size in 9..12 &&
+            secret.all { it in '0'..'9' })
+
+    /** Empty PIN is a request to disable the local lock, never an enrolled verifier. */
+    @Synchronized
+    fun disable(context: Context, current: CharArray?): LocalAccessResult {
+        if (mode(context) == null) return LocalAccessResult.SUCCESS
+        if (current == null) return LocalAccessResult.INVALID
+        val result = verify(context, current)
+        if (result != LocalAccessResult.SUCCESS) return result
+        check(prefs(context).edit().remove(MODE).remove(SALT).remove(TAG)
+            .remove(FAILURES).remove(RETRY_AT).commit())
+        return LocalAccessResult.SUCCESS
     }
 
     /** Corrupt or incomplete records fail closed, not as unconfigured. */
@@ -91,7 +108,7 @@ internal object LocalAccessCredentialStore {
         val salt = Base64.getDecoder().decode(checkNotNull(p.getString(SALT, null)))
         val expected = Base64.getDecoder().decode(checkNotNull(p.getString(TAG, null)))
         check(salt.size == 16 && expected.size == 32)
-        val matches = if (validSecret(mode, secret)) {
+        val matches = if (validExistingSecret(mode, secret)) {
             val actual = verifier(secret, salt, mode, key(false))
             try { MessageDigest.isEqual(actual, expected) } finally { actual.fill(0) }
         } else false
@@ -109,6 +126,7 @@ internal object LocalAccessCredentialStore {
     /** A change requires the previously configured secret. No silent reset path. */
     @Synchronized
     fun configure(context: Context, mode: LocalAccessMode, secret: CharArray, current: CharArray?): LocalAccessResult {
+        if (mode == LocalAccessMode.PIN && secret.isEmpty()) return disable(context, current)
         require(validSecret(mode, secret))
         val existing = mode(context)
         if (existing != null) {

@@ -945,7 +945,16 @@ private val armedServiceDocumentIds = setOf(
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
     id to when {
-        id in setOf("identity", "receipts", "foreign_prescription", "payment_transactions", INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID) -> "dashboard"
+        id in setOf(
+            "identity", "receipts", "foreign_prescription", "payment_transactions",
+            INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID,
+            "export_customs_import_evidence_holy_see",
+            "export_customs_import_evidence_vatican_city",
+            "export_customs_import_evidence_aria",
+            "export_delivery_declaration_holy_see",
+            "export_delivery_declaration_vatican_city",
+            "export_delivery_declaration_aria"
+        ) -> "dashboard"
         id.startsWith("vat_") -> "other"
         id.startsWith("migration_") -> "other"
         id == "financial_service" -> "other"
@@ -957,6 +966,7 @@ internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id,
 }
 private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "all_hidden_except_identity_v1"
 private const val INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY = "international_medical_certificate_dashboard_v1"
+private const val HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY = "humanitarian_export_evidence_dashboard_v1"
 private const val DONATION_LEDGER_VISIBILITY_MIGRATION_KEY = "donation_ledgers_hidden_by_default_v1"
 private const val ARMED_SERVICE_VISIBILITY_MIGRATION_KEY = "armed_service_group_visible_v1"
 private const val ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY = "armed_service_dashboard_cleanup_v1"
@@ -1069,6 +1079,27 @@ private fun loadDocumentPlacements(context: Context): Map<String, String> {
         }
         editor.putBoolean(DONATION_LEDGER_VISIBILITY_MIGRATION_KEY, true)
         check(editor.commit()) { "Nie udało się zastosować domyślnej widoczności ewidencji darowizn." }
+    }
+    if (!prefs.getBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, false)) {
+        // Udostępnij sześć formularzy eksportu humanitarnego na pulpicie także
+        // w istniejących instalacjach. Wcześniejsza wersja katalogu zapisywała
+        // nowe dokumenty jako ukryte z ustawienia domyślnego; ta migracja
+        // przenosi je na pulpit jeden raz. Późniejsze wybory użytkownika są zachowane.
+        val humanitarianIds = setOf(
+            "export_customs_import_evidence_holy_see",
+            "export_customs_import_evidence_vatican_city",
+            "export_customs_import_evidence_aria",
+            "export_delivery_declaration_holy_see",
+            "export_delivery_declaration_vatican_city",
+            "export_delivery_declaration_aria"
+        )
+        val editor = prefs.edit()
+        humanitarianIds.forEach { id ->
+            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
+            if (prefs.getString(key, null) != "dashboard") editor.putString(key, "dashboard")
+        }
+        editor.putBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, true)
+        check(editor.commit()) { "Nie udało się udostępnić formularzy eksportu humanitarnego." }
     }
     if (!prefs.getBoolean(INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY, false)) {
         // Udostępnij kafelek zaświadczenia medycznego również na istniejących instalacjach.
@@ -1340,6 +1371,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
+            activeService == "Ustawienia AI" || activeService == "Nextcloud" -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1607,6 +1639,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         },
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
+                        onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
+                        onManageNextcloud = { showSettingsMenu = false; activeService = "Nextcloud" },
                         onManageTranslationLanguages = { showSettingsMenu = false; showTranslationLanguageSettings = true },
                         onManageTorClients = { showSettingsMenu = false; showTorClientSettings = true },
                         onOpenStudiaOnlineArchive = { showSettingsMenu = false; showStudiaOnlineBulkDownload = true },
@@ -1753,6 +1787,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
+                    activeService == "Asystent" -> AssistantConversationScreen(onBack = { activeService = null })
+                    activeService == "Ustawienia AI" -> AiSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    activeService == "Nextcloud" -> NextcloudSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Pomoc i informacje" -> AppHelpScreen(onBack = { activeService = null })
                     activeService == "Informacje prawne" -> LegalInformationScreen(
                         onBack = { activeService = null }
@@ -2983,6 +3020,8 @@ private fun DocumentEditorCatalogScreen(
 private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
+    onManageAi: () -> Unit,
+    onManageNextcloud: () -> Unit,
     onManageTranslationLanguages: () -> Unit,
     onManageTorClients: () -> Unit,
     onOpenStudiaOnlineArchive: () -> Unit,
@@ -3017,6 +3056,19 @@ private fun SettingsMenuScreen(
             fontWeight = FontWeight.Bold)
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
+        ProfileActionCard("Ustawienia AI", "Tryb pracy, modele Qwen, pobieranie i instalacja", Icons.Filled.Settings, onManageAi)
+        ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy i notatki", Icons.Filled.Settings, onManageNextcloud)
+        var showLocalPin by remember { mutableStateOf(false) }
+        ProfileActionCard("PIN aplikacji", "Ustaw, zmień lub wyłącz PIN (0–8 cyfr)", Icons.Filled.Security) {
+            showLocalPin = !showLocalPin
+        }
+        if (showLocalPin) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    LocalAccessSettings()
+                }
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2EC)),

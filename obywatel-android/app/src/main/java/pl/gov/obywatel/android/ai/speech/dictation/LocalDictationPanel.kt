@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
-internal fun LocalDictationPanel() {
+internal fun LocalDictationPanel(onUseDraft: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val permission = Manifest.permission.RECORD_AUDIO
     var available by remember(context) { mutableStateOf(hasOnDeviceDictation(context)) }
@@ -67,6 +67,7 @@ internal fun LocalDictationPanel() {
     }
 
     DictationDraftEditor(
+        onUseDraft = onUseDraft,
         unavailable = when {
             !available -> "Na tym urządzeniu lokalne dyktowanie jest niedostępne."
             !granted && denied -> "Brak dostępu do mikrofonu. Uprawnienie można zmienić w ustawieniach aplikacji."
@@ -88,7 +89,7 @@ internal fun LocalDictationPanel() {
 }
 
 @Composable
-internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () -> String) {
+internal fun DictationDraftEditor(unavailable: String?, onUseDraft: ((String) -> Unit)? = null, recognize: suspend () -> String) {
     var draft by remember { mutableStateOf(TextFieldValue()) }
     var suggestion by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -168,6 +169,7 @@ internal fun DictationDraftEditor(unavailable: String?, recognize: suspend () ->
                 job.start()
             }) { Text("Dyktuj po polsku") }
         }
+        if (onUseDraft != null) OutlinedButton(enabled = draft.text.isNotBlank() && recording == null, onClick = { onUseDraft(draft.text) }) { Text("Użyj w rozmowie") }
         error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
     }
 }
