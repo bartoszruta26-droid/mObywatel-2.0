@@ -195,7 +195,19 @@ import kotlinx.coroutines.withContext
 
 
 @Composable
-internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<String, String>, context: Context, saveMessage: (String) -> Unit) {
+internal fun GeneralDocumentOcrEditor(
+    categoryId: String, fields: MutableMap<String, String>, context: Context,
+    saveMessage: (String) -> Unit
+) {
+    GeneralDocumentOcrEditor(categoryId, fields, context, extraContent = {}, saveMessage = saveMessage)
+}
+
+@Composable
+internal fun GeneralDocumentOcrEditor(
+    categoryId: String, fields: MutableMap<String, String>, context: Context,
+    extraContent: @Composable () -> Unit,
+    saveMessage: (String) -> Unit
+) {
     var processing by remember { mutableStateOf(false) }
     var recognizedText by remember { mutableStateOf(fields["${categoryId}OcrText"].orEmpty()) }
     var mappedCount by remember { mutableIntStateOf(0) }
@@ -405,9 +417,9 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
         }
     }
 
+    CollapsibleGraphicSettingsSection("Odczyt dokumentu przez OCR") {
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Odczyt dokumentu przez OCR", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             Text("Możesz rozpoznać tekst ze zdjęcia, fotografii wykonanej aparatem, pliku PDF, pliku tekstowego albo filmu. OCR proponuje uzupełnienie pasujących pól; sprawdź każdą wartość. Odczyt PDF obejmuje maksymalnie 10 pierwszych stron. OCR nie potwierdza autentyczności dokumentu.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Row(
@@ -442,6 +454,8 @@ internal fun GeneralDocumentOcrEditor(categoryId: String, fields: MutableMap<Str
                 Text(recognizedText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+        extraContent()
     }
 }
 @Composable
@@ -2487,6 +2501,15 @@ internal fun BrandMark() {
 
 
 
+internal fun documentSearchMatches(query: String, id: String, title: String, group: String): Boolean {
+    fun normalize(value: String): String = java.text.Normalizer.normalize(
+        value.lowercase(java.util.Locale.ROOT).replace('ł', 'l'),
+        java.text.Normalizer.Form.NFD
+    ).replace(Regex("\\p{M}+"), "")
+    val searchable = normalize("$title $group " + id.replace('_', ' '))
+    return normalize(query).trim().split(Regex("\\s+")).all { it in searchable }
+}
+
 @Composable
 private fun DocumentVisibilitySettingsScreen(
     documentPlacements: Map<String, String>,
@@ -2501,7 +2524,10 @@ private fun DocumentVisibilitySettingsScreen(
 ) {
     var defaultIconMenu by remember { mutableStateOf(false) }
     var expandedDocumentIcon by remember { mutableStateOf<String?>(null) }
-    var expandedVisibilityGroups by remember { mutableStateOf(emptySet<String>()) }
+    var documentQuery by rememberSaveable { mutableStateOf("") }
+    var expandedVisibilityGroups by remember(documentQuery) {
+        mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -2513,6 +2539,14 @@ private fun DocumentVisibilitySettingsScreen(
             fontWeight = FontWeight.Bold)
         Text("Dla każdego dokumentu wybierz miejsce wyświetlania. Ukrycie dokumentu nie usuwa jego danych ani załączników.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        OutlinedTextField(
+            value = documentQuery, onValueChange = { documentQuery = it },
+            label = { Text("Szukaj dokumentu") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("visibility-document-search"),
+            trailingIcon = {
+                if (documentQuery.isNotEmpty()) TextButton(onClick = { documentQuery = "" }) { Text("Wyczyść") }
+            }
+        )
         CollapsibleGraphicSettingsSection("Wygląd kafelków w oknie Dokumenty") {
         Text("Wybierz sposób prezentacji dokumentów.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text("Domyślna ikona dokumentów", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
@@ -2549,7 +2583,12 @@ private fun DocumentVisibilitySettingsScreen(
         }
         val groupedVisibilityDocuments = documentDisplayOptions
             .distinctBy { it.first }
+            .filter { (id, title, _) -> documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
             .groupBy { (id, _, _) -> documentVisibilityGroup(id) }
+        if (groupedVisibilityDocuments.isEmpty()) {
+            Text("Nie znaleziono dokumentów. Zmień wyszukiwaną frazę.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         val visibilityGroupOrder = documentVisibilityGroupOrder
         visibilityGroupOrder.forEach { groupTitle ->
             val groupDocuments = groupedVisibilityDocuments[groupTitle].orEmpty()
@@ -2908,8 +2947,12 @@ private fun DocumentEditorCatalogScreen(
     onOpenDocument: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    var expandedGroups by remember { mutableStateOf(emptySet<String>()) }
+    var documentQuery by rememberSaveable { mutableStateOf("") }
+    var expandedGroups by remember(documentQuery) {
+        mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
+    }
     val documents = documentDisplayOptions.distinctBy { it.first }
+        .filter { (id, title, _) -> documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -2921,6 +2964,16 @@ private fun DocumentEditorCatalogScreen(
             color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Dokumenty są uporządkowane według ich przeznaczenia. Każdy dokument ma przypisaną stałą grupę.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = documentQuery, onValueChange = { documentQuery = it },
+            label = { Text("Szukaj dokumentu") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("editor-document-search"),
+            trailingIcon = {
+                if (documentQuery.isNotEmpty()) TextButton(onClick = { documentQuery = "" }) { Text("Wyczyść") }
+            }
+        )
+        if (documents.isEmpty()) Text("Nie znaleziono dokumentów. Zmień wyszukiwaną frazę.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         documentVisibilityGroupOrder.forEach { group ->
             val entries = documents.filter { documentVisibilityGroup(it.first) == group }
                 .sortedBy { it.second.lowercase(java.util.Locale("pl", "PL")) }
@@ -5042,14 +5095,7 @@ private fun CredentialAppearanceEditorEntry(
                 // OCR jest renderowany w jednym, stałym miejscu nad edytorem dokumentu.
                 // Formularz potomny nie może dodawać kolejnego panelu OCR do nagłówka.
                 if (showOcrStage) {
-                    GeneralDocumentOcrEditor(documentKey, ocrFields, context) { message ->
-                        ocrStatus = message
-                        val snapshot = DemoIdentityStore.load(context).toMutableMap()
-                        val savedOcr = JSONObject()
-                        ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
-                        snapshot[ocrStorageKey] = savedOcr.toString()
-                        DemoIdentityStore.save(context, snapshot)
-                    }
+                    GeneralDocumentOcrEditor(documentKey, ocrFields, context, extraContent = {
                     if (ocrStatus.isNotBlank()) {
                         Text(ocrStatus, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
@@ -5072,6 +5118,15 @@ private fun CredentialAppearanceEditorEntry(
                             }
                         }
                     }
+                    }) { message ->
+                        ocrStatus = message
+                        val snapshot = DemoIdentityStore.load(context).toMutableMap()
+                        val savedOcr = JSONObject()
+                        ocrFields.forEach { (key, value) -> savedOcr.put(key, value) }
+                        snapshot[ocrStorageKey] = savedOcr.toString()
+                        DemoIdentityStore.save(context, snapshot)
+                    }
+
                 }
                 if (showOriginalAttachment) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -5163,41 +5218,16 @@ private fun CredentialAppearanceSettingsScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        listOf(
-                            CREDENTIAL_FIELD_HIDDEN to "Brak",
-                            CREDENTIAL_FIELD_FRONT to "Awers",
-                            CREDENTIAL_FIELD_BACK to "Rewers"
-                        ).forEach { (target, caption) ->
-                            Row(
-                                Modifier.width(58.dp).clip(RoundedCornerShape(6.dp)).clickable {
-                                    val updated = state.value.copy(
-                                        fieldSides = state.value.fieldSides + (key to target),
-                                        visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) state.value.visibleFields - key
-                                            else state.value.visibleFields + key,
-                                        visibleFieldsConfigured = true
-                                    )
-                                    LegitimacyPreviewSettingsStore.save(context, documentKey, updated)
-                                    state.value = updated
-                                },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(1.dp)
-                            ) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = side == target,
-                                    onClick = {
-                                        val updated = state.value.copy(
-                                            fieldSides = state.value.fieldSides + (key to target),
-                                            visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) state.value.visibleFields - key
-                                                else state.value.visibleFields + key,
-                                            visibleFieldsConfigured = true
-                                        )
-                                        LegitimacyPreviewSettingsStore.save(context, documentKey, updated)
-                                        state.value = updated
-                                    },
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Text(caption, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                            }
+                        DocumentFieldSideSelector(side) { target ->
+                            val current = state.value
+                            val updated = current.copy(
+                                fieldSides = current.fieldSides + (key to target),
+                                visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) current.visibleFields - key
+                                    else current.visibleFields + key,
+                                visibleFieldsConfigured = true
+                            )
+                            LegitimacyPreviewSettingsStore.save(context, documentKey, updated)
+                            state.value = updated
                         }
                     }
                 }
@@ -5643,61 +5673,28 @@ private fun DemoDataField(
         credentialFieldSide(key, it.visibleFieldsConfigured, it.visibleFields, it.fieldSides)
     } ?: CREDENTIAL_FIELD_FRONT
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = fields[storageKey] ?: "",
             onValueChange = { updated ->
                 fields[storageKey] = if (isIsoDateField(key, label, placeholder)) formatIsoDateInput(updated) else updated
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             label = { Text(label) },
             placeholder = { Text(if (isIsoDateField(key, label, placeholder)) isoDateInputPlaceholder(placeholder) else placeholder) },
             singleLine = true
         )
         if (binding != null && binding.documentKey.isNotBlank() && key in selectableKeys) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                listOf(
-                    CREDENTIAL_FIELD_HIDDEN to "Brak",
-                    CREDENTIAL_FIELD_FRONT to "Awers",
-                    CREDENTIAL_FIELD_BACK to "Rewers"
-                ).forEach { (target, caption) ->
-                    Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable {
-                            val currentSettings = binding.settings.value
-                            val updated = currentSettings.copy(
-                                fieldSides = currentSettings.fieldSides + (key to target),
-                                visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) currentSettings.visibleFields - key
-                                    else currentSettings.visibleFields + key,
-                                visibleFieldsConfigured = true
-                            )
-                            LegitimacyPreviewSettingsStore.save(context, binding.documentKey, updated)
-                            binding.settings.value = updated
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        androidx.compose.material3.RadioButton(
-                            selected = side == target,
-                            onClick = {
-                                val currentSettings = binding.settings.value
-                                val updated = currentSettings.copy(
-                                    fieldSides = currentSettings.fieldSides + (key to target),
-                                    visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) currentSettings.visibleFields - key
-                                        else currentSettings.visibleFields + key,
-                                    visibleFieldsConfigured = true
-                                )
-                                LegitimacyPreviewSettingsStore.save(context, binding.documentKey, updated)
-                                binding.settings.value = updated
-                            },
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(caption, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                    }
-                }
+            DocumentFieldSideSelector(side) { target ->
+                val current = binding.settings.value
+                val updated = current.copy(
+                    fieldSides = current.fieldSides + (key to target),
+                    visibleFields = if (target == CREDENTIAL_FIELD_HIDDEN) current.visibleFields - key else current.visibleFields + key,
+                    visibleFieldsConfigured = true
+                )
+                LegitimacyPreviewSettingsStore.save(context, binding.documentKey, updated)
+                binding.settings.value = updated
             }
         }
     }
