@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,9 +25,9 @@ class LocalExpiryRemindersScreenTest {
         }
         composeRule.onNodeWithText("Terminy i powiadomienia").assertIsDisplayed()
         composeRule.onNodeWithText("Lista nie potwierdza ważności ani autentyczności dokumentów.", substring = true)
-            .assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Przypomnienia lokalne").assertIsDisplayed()
-        composeRule.onNodeWithText("‹ Powrót").performClick()
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Przypomnienia lokalne").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("‹ Powrót").performScrollTo().performClick()
         assertEquals(1, backCount)
     }
 }
