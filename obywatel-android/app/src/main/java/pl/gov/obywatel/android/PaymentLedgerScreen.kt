@@ -531,7 +531,7 @@ fun PaymentLedgerScreen(onBack: () -> Unit, onOpenDonationLedger: (String) -> Un
         onDispose { repository.close() }
     }
 
-    var expandedFinanceSections by remember { mutableStateOf(setOf("charts")) }
+    var expandedFinanceSections by remember { mutableStateOf(emptySet<String>()) }
 
     @Composable
     fun FinanceSection(
