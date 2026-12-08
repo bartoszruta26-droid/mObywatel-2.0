@@ -127,15 +127,17 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(schemaRecord.note, style = MaterialTheme.typography.bodyMedium)
                 val data = values
-                if (data != null) schemaRecord.fields.forEachIndexed { index, label ->
-                    val key = "f$index"
-                    if (edit) OutlinedTextField(data[key].orEmpty(), {
-                        if (it.length <= 2048) values = data + (key to it)
-                    }, label = { Text(label) }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
-                    else {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(data[key].orEmpty().ifBlank { "Nie uzupełniono" }, style = MaterialTheme.typography.bodyMedium)
+                if (edit) CollapsibleGraphicSettingsSection("Dane dokumentu") {
+                    if (data != null) schemaRecord.fields.forEachIndexed { index, label ->
+                        val key = "f$index"
+                        OutlinedTextField(data[key].orEmpty(), {
+                            if (it.length <= 2048) values = data + (key to it)
+                        }, label = { Text(label) }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
                     }
+                } else if (data != null) schemaRecord.fields.forEachIndexed { index, label ->
+                    val key = "f$index"
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(data[key].orEmpty().ifBlank { "Nie uzupełniono" }, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
