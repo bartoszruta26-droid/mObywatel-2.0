@@ -84,6 +84,7 @@ internal fun saveDocumentGroupConfiguration(
         .putString(DOCUMENT_GROUP_ASSIGNMENTS_KEY, JSONObject(assignments).toString())
         .commit()
     check(committed) { "Nie udało się zapisać grup dokumentów." }
+    runCatching { AutomaticRecoveryStore.request(context) }
 }
 
 internal fun exportDocumentGroupConfiguration(context: Context): String {

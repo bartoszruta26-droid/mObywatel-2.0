@@ -231,6 +231,7 @@ internal object ApplicationAppearanceStore {
             .putBoolean("document_tile_motion_enabled", value.documentTileMotionEnabled)
             .commit()) { "Nie udało się zapisać ustawień wyglądu aplikacji." }
         if (previousIcon != value.launcherIcon) applyLauncherIcon(context, value.launcherIcon)
+        runCatching { AutomaticRecoveryStore.request(context) }
     }
 
     fun applyLauncherIcon(context: Context, selected: String) {

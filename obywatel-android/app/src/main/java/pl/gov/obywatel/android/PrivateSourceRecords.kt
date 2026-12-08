@@ -75,6 +75,13 @@ internal fun privateSourceRecord(id: String?) = privateSourceRecords.firstOrNull
 
 internal object PrivateSourceRecordStore {
     private val encrypted = EncryptedFieldMapStore("owd.private.source.records.v1", "private-source-records.enc")
+    @Synchronized fun exportArchive(context: Context): String = org.json.JSONObject().apply {
+        encrypted.loadStrict(context).forEach { (id, fields) -> put(id, org.json.JSONObject(fields)) }
+    }.toString()
+    @Synchronized fun importArchive(context: Context, raw: String) {
+        val parsed = RestoreArchivePreflight.parseDocumentFields(raw)
+        encrypted.save(context, parsed)
+    }
     @Synchronized fun load(context: Context, record: SourceRecord): Map<String, String> =
         record.defaults + encrypted.loadStrict(context)[record.id].orEmpty()
     @Synchronized fun save(context: Context, record: SourceRecord, values: Map<String, String>) {
