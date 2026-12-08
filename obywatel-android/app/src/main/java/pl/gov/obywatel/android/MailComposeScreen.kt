@@ -9,15 +9,43 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 internal data class MailDraft(val to: String = "", val subject: String = "", val text: String = "",
-    val replyToMessageId: String? = null)
+    val replyToMessageId: String? = null, val attachments: List<OutgoingMailAttachment> = emptyList())
 
 @Composable
 internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String,
     onBack: () -> Unit, onSend: (MailDraft) -> Unit) {
     var draft by remember(initial) { mutableStateOf(initial) }
     var confirm by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(false) }
+    var attachmentStatus by remember { mutableStateOf("") }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && !loading && draft.attachments.size < 5) {
+            loading = true
+            val remaining = MAX_ATTACHMENT_BYTES - draft.attachments.sumOf { it.bytes.size }
+            scope.launch {
+                try {
+                    val selected = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                            if (it.moveToFirst()) it.getString(0) else null
+                        } ?: "zalacznik"
+                        val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { readMailBytes(it, remaining) }
+                        OutgoingMailAttachment(safeMailFileName(name), bytes)
+                    }
+                    draft = draft.copy(attachments = draft.attachments + selected)
+                    attachmentStatus = ""
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { attachmentStatus = "Nie można dołączyć pliku lub przekroczono limit." }
+                finally { loading = false }
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
@@ -28,9 +56,17 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         OutlinedTextField(draft.text, { draft = draft.copy(text = it.take(128 * 1024)) }, label = { Text("Treść") },
             modifier = Modifier.fillMaxWidth(), minLines = 6, enabled = !busy)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        draft.attachments.forEachIndexed { index, attachment ->
+            Row(Modifier.fillMaxWidth()) {
+                Text(attachment.name, modifier = Modifier.weight(1f))
+                TextButton(onClick = { draft = draft.copy(attachments = draft.attachments.filterIndexed { i, _ -> i != index }) }, enabled = !busy && !loading) { Text("Usuń") }
+            }
+        }
+        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && !loading && draft.attachments.size < 5) { Text("Dodaj załącznik") }
+        if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
+        if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-        Button(onClick = { confirm = true }, enabled = !busy && draft.to.isNotBlank(),
+        Button(onClick = { confirm = true }, enabled = !busy && !loading && draft.to.isNotBlank(),
             modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
