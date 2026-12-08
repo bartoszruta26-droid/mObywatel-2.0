@@ -150,7 +150,7 @@ class BankAccountsNavigationTest {
     fun documentWalletOpensBankAccountsInReadOnlyMode() {
         // Włącz widoczność rachunków przez rzeczywisty ekran ustawień.
         openSettingsMenu()
-        openSettingsGroup("Narzędzia i dokumenty")
+        openSettingsGroup("Wygląd i organizacja dokumentów")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba finansowa")
@@ -223,7 +223,7 @@ class BankAccountsNavigationTest {
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         advanceAfterInteraction()
 
-        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
+        openSettingsGroup("Wygląd i organizacja dokumentów")
         composeRule.onNodeWithText("Wspólny wygląd legitymacji")
             .performScrollToWithClock()
             .assertIsDisplayed()
@@ -232,7 +232,7 @@ class BankAccountsNavigationTest {
     @Test
     fun documentIconsCanBeSelectedGloballyAndPerDocument() {
         openSettingsMenu()
-        openSettingsGroup("Narzędzia i dokumenty")
+        openSettingsGroup("Wygląd i organizacja dokumentów")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
@@ -277,7 +277,7 @@ class BankAccountsNavigationTest {
     @Test
     fun dashboardShowsDocumentsMarkedAsVisibleInBothPlacements() {
         openSettingsMenu()
-        openSettingsGroup("Narzędzia i dokumenty")
+        openSettingsGroup("Wygląd i organizacja dokumentów")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
@@ -319,7 +319,7 @@ class BankAccountsNavigationTest {
     @Test
     fun sharedCredentialAppearanceExposesIndependentlyEditableGraphicElements() {
         openSettingsMenu()
-        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
+        openSettingsGroup("Wygląd i organizacja dokumentów")
         composeRule.onNodeWithText("Wspólny wygląd legitymacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Warstwy i rozmieszczenie grafik")
