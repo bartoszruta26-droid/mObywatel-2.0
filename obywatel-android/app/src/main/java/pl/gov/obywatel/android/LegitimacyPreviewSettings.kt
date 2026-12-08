@@ -1202,8 +1202,8 @@ internal fun CollapsibleGraphicSettingsSection(title: String, content: @Composab
                     Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary)
+                Text(if (expanded) "Zwiń ⌃" else "Rozwiń ⌄", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
             if (expanded) Column(Modifier.fillMaxWidth().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
@@ -1505,7 +1505,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                             }, enabled = index < editableGraphics.lastIndex) { Text("↓") }
                             TextButton(onClick = {
                                 expandedGraphicId = if (expandedGraphicId == element.id) null else element.id
-                            }) { Text(if (expandedGraphicId == element.id) "Zwiń" else "Edytuj") }
+                            }) { Text(if (expandedGraphicId == element.id) "Zwiń" else "Rozwiń") }
                             Checkbox(checked = element.visible, onCheckedChange = { checked ->
                                 update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(visible = checked) else it }))
                             })
