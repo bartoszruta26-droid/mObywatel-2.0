@@ -1,0 +1,40 @@
+{
+  "title": "Porozumienie lub deklaracja współpracy",
+  "fields": [
+    "Strony porozumienia i dane reprezentantów",
+    "Podstawa reprezentacji każdej ze stron",
+    "Cel i zakres współpracy",
+    "Zadania i odpowiedzialności stron",
+    "Zasoby, koszty i zasady rozliczeń",
+    "Czas trwania i harmonogram",
+    "Zasady wymiany informacji i ochrony danych",
+    "Odpowiedzialność za wykonanie zobowiązań",
+    "Sposób rozwiązywania sporów",
+    "Warunki zmiany, wypowiedzenia i zakończenia",
+    "Wymagana forma prawna i podstawa zawarcia",
+    "Data i podpisy stron"
+  ],
+  "defaults": {
+    "f2": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres."
+  },
+  "suggestions": {
+    "f6": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f8": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f10": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

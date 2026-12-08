@@ -1,0 +1,41 @@
+{
+  "title": "Dokument audytora",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj audytu",
+    "Dziedzina / standard",
+    "Organizacja",
+    "Kwalifikacje / certyfikaty",
+    "Podstawa powołania / zatrudnienia",
+    "Zakres audytu",
+    "Okres / status"
+  ],
+  "defaults": {
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f4": "Wymienić kwalifikacje, daty uzyskania, wystawców dokumentów i doświadczenie istotne dla funkcji.",
+    "f5": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania."
+  },
+  "suggestions": {
+    "f1": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

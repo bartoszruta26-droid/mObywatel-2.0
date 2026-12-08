@@ -1,0 +1,37 @@
+{
+  "title": "Dokumenty podróży służbowej i misji międzynarodowych",
+  "fields": [
+    "Organizacja / pracodawca",
+    "Podstawa delegowania / nominacji",
+    "Imię i nazwisko delegowanego",
+    "Funkcja / rola",
+    "Cel i zakres misji",
+    "Państwo / państwa docelowe",
+    "Data rozpoczęcia",
+    "Data zakończenia",
+    "Numer decyzji / delegacji",
+    "Ubezpieczenie i osoba kontaktowa",
+    "Wizy / zgody / akredytacje",
+    "Status dokumentów"
+  ],
+  "defaults": {
+    "f4": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f5": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f11": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f3": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową."
+  },
+  "suggestions": {
+    "f11": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

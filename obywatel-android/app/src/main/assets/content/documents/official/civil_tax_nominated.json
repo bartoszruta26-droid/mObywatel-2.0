@@ -1,0 +1,60 @@
+{
+  "title": "Urzędnik mianowany w administracji skarbowej",
+  "fields": [
+    "Imię i nazwisko",
+    "Status w korpusie służby cywilnej",
+    "Urząd / organ administracji",
+    "Stanowisko / komórka organizacyjna",
+    "Stopień służbowy — jeśli dotyczy",
+    "Podstawa zatrudnienia / mianowania",
+    "Numer i data aktu",
+    "Data rozpoczęcia pracy / służby",
+    "Poziom stanowiska / zakres odpowiedzialności",
+    "Przełożony / dyrektor generalny",
+    "Status zatrudnienia",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f1": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f8": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f10": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f11": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f12": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f3": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f4": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f5": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania.",
+    "f9": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f1": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f10": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f4": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

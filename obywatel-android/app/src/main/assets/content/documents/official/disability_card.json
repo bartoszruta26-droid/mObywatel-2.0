@@ -1,0 +1,44 @@
+{
+  "title": "Legitymacja osoby z niepełnosprawnością",
+  "fields": [
+    "Imię i nazwisko",
+    "Numer legitymacji",
+    "Data wydania",
+    "Data ważności",
+    "Organ wydający",
+    "Numer orzeczenia / podstawa",
+    "Stopień / wskazanie",
+    "Status"
+  ],
+  "defaults": {
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f3": "Wpisać termin dokładnie z dokumentu; nie przedłużać go automatycznie.",
+    "f4": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości.",
+    "f6": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f3": [
+      "bezterminowo — tylko gdy dokument tak stanowi",
+      "terminowy",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f6": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

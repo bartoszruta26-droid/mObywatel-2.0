@@ -1,0 +1,27 @@
+{
+  "defaults": {
+    "f0": "Dokument własny projektu — wersja 1.0.",
+    "f2": "Poseł służący narodom Narodów Zjednoczonych — nazwa funkcji przyjęta w projekcie użytkownika.",
+    "f3": "Służba obywatelska, humanitarna, społeczna i rzecznicza na rzecz ludzi i narodów.",
+    "f4": "Powiązać z istniejącym aktem przyjęcia powołania i dokumentacją mandatu nieparlamentarnego.",
+    "f8": "Prawda, godność, pokój, sprawiedliwość, równość, jawność, bezstronność i rozliczalność.",
+    "f12": "Dokument własny projektu; nie jest legitymacją, akredytacją ani dokumentem wydanym przez ONZ lub WHO."
+  },
+  "suggestions": {},
+  "title": "Karta służby Posła Narodów",
+  "fields": [
+    "Status i wersja dokumentu",
+    "Imię i nazwisko osoby pełniącej służbę",
+    "Nazwa funkcji przyjęta w projekcie",
+    "Charakter służby i deklarowana misja",
+    "Źródło powołania / dokument mandatu",
+    "Podmiot lub wspólnota reprezentowana",
+    "Zakres terytorialny i przedmiotowy działań",
+    "Zakres reprezentacji i ograniczenia",
+    "Zasady służby i odpowiedzialności",
+    "Powiązany protokół ślubowania",
+    "Data rozpoczęcia / okres aktualności",
+    "Rejestr czynności i sprawozdań",
+    "Oznaczenie pochodzenia dokumentu"
+  ]
+}

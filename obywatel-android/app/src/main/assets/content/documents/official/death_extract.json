@@ -1,0 +1,32 @@
+{
+  "title": "Odpis aktu zgonu",
+  "fields": [
+    "Imiona i nazwisko osoby zmarłej",
+    "Data i miejsce zgonu",
+    "Urząd stanu cywilnego",
+    "Numer aktu / rok",
+    "Rodzaj odpisu",
+    "Wnioskodawca i podstawa uprawnienia",
+    "Cel uzyskania",
+    "Sposób odbioru"
+  ],
+  "defaults": {
+    "f6": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy."
+  },
+  "suggestions": {
+    "f4": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f7": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ]
+  }
+}

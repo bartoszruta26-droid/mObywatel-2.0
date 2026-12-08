@@ -1,0 +1,35 @@
+{
+  "title": "Oświadczenie o szczególnych potrzebach i racjonalnych usprawnieniach",
+  "fields": [
+    "Osoba, której potrzeby dotyczą",
+    "Zakres potrzeb funkcjonalnych i komunikacyjnych ujawnianych dobrowolnie",
+    "Orzeczenie lub dokument źródłowy — rodzaj, numer i data, jeżeli osoba chce go wskazać",
+    "Stopień niepełnosprawności: znaczny / umiarkowany / lekki / brak danych / nie dotyczy",
+    "Szczególne potrzeby dotyczące poruszania się, komunikacji, orientacji, sensoryki, czasu lub wsparcia",
+    "Preferowane formy kontaktu i dostępności",
+    "Racjonalne usprawnienia wnioskowane w konkretnej sprawie",
+    "Zakres zgody na przekazanie informacji o potrzebach i odbiorcy",
+    "Termin / okres, którego dotyczy wniosek",
+    "Osoba kontaktowa — za zgodą",
+    "Data, miejsce i podpis"
+  ],
+  "defaults": {
+    "f1": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f2": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f7": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f3": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego."
+  },
+  "suggestions": {
+    "f8": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f3": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

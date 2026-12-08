@@ -1,0 +1,36 @@
+{
+  "title": "Legitymacja / karta Honorowego Dawcy Krwi",
+  "fields": [
+    "Imię i nazwisko",
+    "Numer legitymacji",
+    "Stopień / tytuł",
+    "Liczba oddanych litrów (jeśli wpisana)",
+    "Data przyznania",
+    "Organ / jednostka wydająca",
+    "Status"
+  ],
+  "defaults": {
+    "f6": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f2": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f5": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym."
+  },
+  "suggestions": {
+    "f6": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f2": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

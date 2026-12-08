@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny.",
+    "f1": "Do uzupełnienia po weryfikacji symbolu, np. A/RES/…",
+    "f3": "Zgromadzenie Ogólne Narodów Zjednoczonych",
+    "f6": "Streszczenie należy sporządzić na podstawie pełnego tekstu rezolucji.",
+    "f7": "Do sprawdzenia w oficjalnym zapisie posiedzenia.",
+    "f9": "Ocenić treść, podstawę kompetencyjną, adresata i charakter postanowień; nie zakładać automatycznie mocy traktatowej.",
+    "f10": "https://docs.un.org/ oraz https://digitallibrary.un.org/"
+  },
+  "suggestions": {},
+  "title": "Karta rezolucji lub decyzji Zgromadzenia Ogólnego ONZ",
+  "fields": [
+    "Lokalny numer rekordu",
+    "Symbol rezolucji / decyzji",
+    "Tytuł",
+    "Organ: Zgromadzenie Ogólne",
+    "Sesja / data przyjęcia",
+    "Punkt porządku obrad",
+    "Treść i główne postanowienia",
+    "Wynik głosowania / tryb przyjęcia",
+    "Adresaci i podmioty wykonujące",
+    "Charakter i skutki prawne — analiza",
+    "Oficjalny adres źródłowy",
+    "Powiązane dokumenty",
+    "Data weryfikacji"
+  ]
+}

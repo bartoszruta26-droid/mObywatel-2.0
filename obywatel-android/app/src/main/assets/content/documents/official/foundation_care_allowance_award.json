@@ -1,0 +1,50 @@
+{
+  "title": "Decyzja o przyznaniu zasiłku pielęgnacyjnego",
+  "fields": [
+    "Pełna nazwa Fundacji i dane rejestrowe",
+    "Numer i data rozstrzygnięcia",
+    "Organ Fundacji / osoba upoważniona do przyznania świadczenia",
+    "Imię i nazwisko beneficjenta",
+    "Numer ewidencyjny beneficjenta",
+    "Podstawa statutowa i regulaminowa – konkretne paragrafy",
+    "Rodzaj zasiłku: zasiłek pielęgnacyjny na podstawie statutu i regulaminu Fundacji",
+    "Cel świadczenia i uzasadnienie przyznania",
+    "Kwota świadczenia i waluta",
+    "Częstotliwość wypłaty",
+    "Okres, na jaki przyznano zasiłek pielęgnacyjny",
+    "Warunki utrzymania, zmiany, zawieszenia i zakończenia świadczenia",
+    "Źródło finansowania",
+    "Tryb wniosku / ponownego rozpatrzenia – jeżeli przewidziany regulaminem",
+    "Data doręczenia beneficjentowi",
+    "Podpis osoby / osób upoważnionych",
+    "Potwierdzenie odbioru / doręczenia"
+  ],
+  "defaults": {
+    "f7": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f0": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze."
+  },
+  "suggestions": {
+    "f6": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f13": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ],
+    "f16": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

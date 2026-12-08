@@ -1,0 +1,31 @@
+{
+  "title": "Karta Dużej Rodziny",
+  "fields": [
+    "Imię i nazwisko",
+    "PESEL / data urodzenia",
+    "Numer karty",
+    "Typ: tradycyjna / elektroniczna",
+    "Data wydania",
+    "Ważna do",
+    "Organ wydający",
+    "Status"
+  ],
+  "defaults": {
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f6": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "title": "Umowa odpłatnego współfinansowania Celu",
+  "fields": [
+    "Nazwa Projektu / Celu",
+    "Nazwa i dane Finansującego",
+    "Forma prawna Finansującego",
+    "Nazwa i dane Dyspozytora / Realizatora",
+    "Podstawa ustanowienia Dyspozytora w Projekcie",
+    "Przedmiot i zakres odpłatnych świadczeń",
+    "Okres obowiązywania Umowy",
+    "Zakres działań w danym kwartale",
+    "Wynagrodzenie Dyspozytora – kwota i sposób kalkulacji",
+    "Koszty bezpośrednie – kwota i zakres",
+    "Koszty organizacyjne – kwota i sposób alokacji",
+    "Łączna wartość finansowania kwartalnego",
+    "Łączna wartość finansowania za cały okres",
+    "Uzasadnienie gospodarcze Finansującego",
+    "Grupa i mechanizm związku z działalnością Finansującego",
+    "Mierniki wykonania i rezultatu",
+    "Terminy raportowania i rozliczeń",
+    "Rachunek płatniczy do rozliczeń",
+    "Podstawa prawna rozliczeń podatkowych i składkowych",
+    "Zasady rozdzielenia środków prywatnych i publicznych",
+    "Zasady ochrony danych i poufności",
+    "Data zawarcia i miejsce",
+    "Osoba reprezentująca Finansującego",
+    "Podpis Finansującego",
+    "Podpis Dyspozytora / Realizatora"
+  ],
+  "defaults": {
+    "f0": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f13": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f18": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f4": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania."
+  },
+  "suggestions": {
+    "f2": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f8": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f10": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f17": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

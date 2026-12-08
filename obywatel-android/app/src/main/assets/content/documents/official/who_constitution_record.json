@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "f0": "Karta źródłowa — nie jest odpisem ani dokumentem poświadczającym WHO.",
+    "f1": "Konstytucja Światowej Organizacji Zdrowia",
+    "f2": "22 lipca 1946 r.",
+    "f3": "7 kwietnia 1948 r.",
+    "f4": "Traktat ustanawiający WHO jako wyspecjalizowaną organizację systemu NZ.",
+    "f5": "Osiągnięcie przez wszystkie narody możliwie najwyższego poziomu zdrowia.",
+    "f6": "Światowe Zgromadzenie Zdrowia, Rada Wykonawcza, Sekretariat i Dyrektor Generalny.",
+    "f8": "https://www.who.int/about/governance/constitution/",
+    "f9": "Sprawdzać aktualne wydanie Basic Documents i poprawki."
+  },
+  "suggestions": {},
+  "title": "Karta źródłowa Konstytucji Światowej Organizacji Zdrowia",
+  "fields": [
+    "Status rekordu",
+    "Pełny tytuł dokumentu",
+    "Data przyjęcia",
+    "Data wejścia w życie",
+    "Organizacja i charakter prawny",
+    "Cele i funkcje WHO",
+    "Organy zarządzające",
+    "Artykuły istotne dla analizowanej sprawy",
+    "Oficjalny adres źródłowy",
+    "Wersja / poprawki / data weryfikacji",
+    "Uwagi"
+  ]
+}

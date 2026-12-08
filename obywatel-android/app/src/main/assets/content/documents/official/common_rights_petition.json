@@ -1,0 +1,53 @@
+{
+  "title": "Petycja, wniosek lub skarga",
+  "fields": [
+    "Rodzaj pisma: petycja / wniosek / skarga",
+    "Dane wnoszącego i sposób kontaktu",
+    "Adresat właściwy do rozpatrzenia",
+    "Żądanie lub wniosek",
+    "Opis sprawy i uzasadnienie",
+    "Interes publiczny, własny lub interes podmiotu reprezentowanego",
+    "Podstawa reprezentacji — jeśli dotyczy",
+    "Wykaz załączników",
+    "Data wniesienia i sposób przekazania",
+    "Potwierdzenie wpływu i sygnatura sprawy",
+    "Sposób i termin udzielenia odpowiedzi"
+  ],
+  "defaults": {
+    "f4": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f1": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f8": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f9": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f10": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ]
+  }
+}

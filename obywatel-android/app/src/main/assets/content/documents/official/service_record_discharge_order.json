@@ -1,0 +1,61 @@
+{
+  "title": "Decyzja lub rozkaz o zwolnieniu ze służby",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj służby / formacja",
+    "Organ wydający",
+    "Rodzaj aktu: decyzja / rozkaz",
+    "Numer i data aktu",
+    "Podstawa prawna",
+    "Przyczyna / tryb zwolnienia — jeśli wskazano",
+    "Data ustania stosunku służbowego",
+    "Sposób doręczenia",
+    "Pouczenie / tryb odwoławczy",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f5": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f3": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f6": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ],
+    "f8": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f9": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ]
+  }
+}

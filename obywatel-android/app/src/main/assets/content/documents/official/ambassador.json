@@ -1,0 +1,34 @@
+{
+  "title": "Dokument ambasadora",
+  "fields": [
+    "Imię i nazwisko",
+    "Państwo przyjmujące",
+    "Nazwa placówki",
+    "Data mianowania",
+    "Data rozpoczęcia misji",
+    "Listy uwierzytelniające — data",
+    "Numer i data aktu",
+    "Organ wydający",
+    "Status"
+  ],
+  "defaults": {
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wskazać właściwą nazwę terytorium zgodnie z dokumentem lub zakresem działania.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f7": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

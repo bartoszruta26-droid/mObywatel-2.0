@@ -1,0 +1,17 @@
+{
+  "title": "Wniosek o akredytację ad hoc na wydarzenie ONZ",
+  "defaults": {
+    "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+  },
+  "fields": [
+    "Nazwa wydarzenia i organizator",
+    "Oficjalne zasady akredytacji",
+    "Nazwa organizacji i dokument rejestracyjny",
+    "Statut",
+    "List intencyjny podpisany przez kierownika",
+    "Działania związane z tematyką wydarzenia",
+    "Dane przedstawiciela",
+    "Data zgłoszenia i potwierdzenie",
+    "Decyzja i zakres akredytacji"
+  ]
+}

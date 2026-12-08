@@ -1,0 +1,32 @@
+{
+  "title": "Dokument delegata organizacji",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa organizacji delegującej",
+    "Organizacja / wydarzenie / organ, do którego delegowano",
+    "Podstawa delegowania",
+    "Numer i data uchwały / aktu",
+    "Zakres reprezentacji i głosowania",
+    "Okres delegowania",
+    "Status"
+  ],
+  "defaults": {
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

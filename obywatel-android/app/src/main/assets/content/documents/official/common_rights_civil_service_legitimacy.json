@@ -1,0 +1,42 @@
+{
+  "title": "Legitymacja uczestnika dobrowolnej służby cywilnej lub społecznej",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa inicjatywy / wspólnoty / organizacji",
+    "Rodzaj dobrowolnej służby lub działalności",
+    "Rola / zadania uzgodnione z organizatorem",
+    "Podstawa członkostwa lub porozumienia",
+    "Zakres działania i ograniczenia",
+    "Osoba koordynująca",
+    "Okres uczestnictwa",
+    "Zasady bezpieczeństwa i ochrony danych",
+    "Kontakt do organizatora",
+    "Numer ewidencyjny i status legitymacji"
+  ],
+  "defaults": {
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f10": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f2": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f10": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

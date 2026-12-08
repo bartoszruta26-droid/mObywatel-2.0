@@ -1,0 +1,37 @@
+{
+  "title": "Zaświadczenie o pełnieniu służby",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj służby / formacja",
+    "Jednostka / organ wystawiający",
+    "Numer i data zaświadczenia",
+    "Okres potwierdzanego pełnienia służby",
+    "Stanowisko / stopień",
+    "Cel wydania",
+    "Podstawa danych ewidencyjnych",
+    "Osoba upoważniona do podpisu",
+    "Data wystawienia",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f6": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f5": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f5": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

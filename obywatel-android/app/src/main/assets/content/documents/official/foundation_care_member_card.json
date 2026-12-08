@@ -1,0 +1,23 @@
+{
+  "title": "Legitymacja osoby uprawnionej do zasiłku pielęgnacyjnego",
+  "fields": [
+    "Pełna nazwa wystawcy: Fundacja Wspierania Rodzin „Aria”",
+    "Imię i nazwisko beneficjenta",
+    "Fotografia / identyfikator beneficjenta",
+    "Numer legitymacji",
+    "Numer sprawy / numer ewidencyjny Fundacji",
+    "Podstawa wydania: statut i regulamin Fundacji – wskazać paragrafy",
+    "Zakres potwierdzenia: uprawnienie do zasiłku pielęgnacyjnego",
+    "Data przyznania zasiłku pielęgnacyjnego",
+    "Okres uprawnienia do zasiłku pielęgnacyjnego",
+    "Jednostka Fundacji prowadząca dokumentację",
+    "Telefon / adres / kanał weryfikacji wystawcy",
+    "Podpis osoby upoważnionej",
+    "Data wydania"
+  ],
+  "defaults": {
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym."
+  },
+  "suggestions": {}
+}

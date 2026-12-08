@@ -1,0 +1,24 @@
+{
+  "title": "Wniosek organizacji o status konsultacyjny ECOSOC — teczka",
+  "defaults": {
+    "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+  },
+  "fields": [
+    "Nazwa organizacji",
+    "Forma prawna i kraj rejestracji",
+    "Numer i data rejestracji",
+    "Data rozpoczęcia działalności",
+    "Adres fizycznej siedziby",
+    "Statut i zmiany",
+    "Cele statutowe i związek z ECOSOC",
+    "Struktura i demokratyczne podejmowanie decyzji",
+    "Reprezentacja i osoby upoważnione",
+    "Działania z ostatnich dwóch lat",
+    "Sprawozdanie merytoryczne",
+    "Sprawozdanie finansowe",
+    "Status non-profit / NGO",
+    "Źródła finansowania i rozliczalność",
+    "Osoba kontaktowa",
+    "Data i status wniosku"
+  ]
+}

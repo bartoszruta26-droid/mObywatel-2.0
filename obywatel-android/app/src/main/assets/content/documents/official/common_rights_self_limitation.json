@@ -1,0 +1,30 @@
+{
+  "title": "Deklaracja dobrowolnego samoograniczenia",
+  "fields": [
+    "Osoba składająca deklarację",
+    "Dane kontaktowe — opcjonalnie",
+    "Opis dobrowolnego ograniczenia własnych działań, zachowań lub uprawnień faktycznych",
+    "Cel samoograniczenia: bezpieczeństwo, porządek, dobro wspólne lub inny",
+    "Zakres, czas obowiązywania i terytorium",
+    "Warunki rozpoczęcia i zakończenia deklaracji",
+    "Sposób monitorowania realizacji i dokumentowania",
+    "Osoba wspierająca lub podmiot kontaktowy — za zgodą",
+    "Zasady zmiany lub odwołania deklaracji",
+    "Oświadczenie o dobrowolności, zrozumieniu treści i braku przymusu",
+    "Zastrzeżenie: deklaracja nie ogranicza praw osób trzecich i nie zastępuje orzeczenia, decyzji ani środka przewidzianego ustawą",
+    "Data, miejsce i podpis"
+  ],
+  "defaults": {
+    "f2": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f3": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f4": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres."
+  },
+  "suggestions": {
+    "f6": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ]
+  }
+}

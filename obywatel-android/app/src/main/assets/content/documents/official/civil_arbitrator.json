@@ -1,0 +1,38 @@
+{
+  "title": "Dokument arbitra",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa sądu arbitrażowego / organizacji",
+    "Dziedzina arbitrażu",
+    "Podstawa powołania / wpisu",
+    "Numer i data aktu",
+    "Okres pełnienia funkcji",
+    "Regulamin arbitrażowy",
+    "Status"
+  ],
+  "defaults": {
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f3": "Podać konkretny akt, przepis lub umowę, wraz z numerem, datą, wystawcą i zakresem umocowania.",
+    "f5": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f5": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

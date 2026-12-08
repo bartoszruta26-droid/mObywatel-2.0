@@ -11,40 +11,38 @@ import java.io.File
  * Source JSON is bundled as an asset and copied atomically to filesDir on first use.
  * User-entered values are never stored here; they remain in OfficialDocumentStore.
  */
-internal object OfficialDocumentContentRepository {
-    private const val ASSET_PATH = "content/official_document_content.json"
-    private const val FILE_NAME = "official_document_content.json"
-    private const val SCHEMA_VERSION = 5
+/** The split bundled assets are the canonical content source. The historical
+ * aggregate is kept as a migration fixture for compatibility tests only. */
+internal object BundledOfficialContent {
+    private const val DIR = "content/documents/official"
     @Volatile private var cached: JSONObject? = null
-    @Volatile private var legalTextsCached: JSONObject? = null
 
-    private fun contentFile(context: Context): File =
-        File(File(context.filesDir, "official-content").apply { mkdirs() }, FILE_NAME)
-
-    @Synchronized
-    private fun readRoot(context: Context): JSONObject {
+    @Synchronized fun documents(context: Context): JSONObject {
         cached?.let { return it }
-        val target = contentFile(context)
-        val needsInstall = !target.exists() || runCatching {
-            JSONObject(target.readText(Charsets.UTF_8)).optInt("schemaVersion") != SCHEMA_VERSION
-        }.getOrDefault(true)
-        if (needsInstall) {
-            val temp = File(target.parentFile, "$FILE_NAME.tmp")
-            context.assets.open(ASSET_PATH).use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
-            }
+        val index = context.assets.open("$DIR/index.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        require(index.getInt("schemaVersion") == 5)
+        val ids = index.getJSONArray("documents")
+        val documents = JSONObject()
+        for (i in 0 until ids.length()) {
+            val id = ids.getString(i)
+            require(id.matches(Regex("[a-zA-Z0-9_-]{1,120}")) && !documents.has(id))
+            val entry = context.assets.open("$DIR/$id.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+            documents.put(id, entry)
         }
-        val root = JSONObject(target.readText(Charsets.UTF_8))
-        require(root.optInt("schemaVersion") == SCHEMA_VERSION) { "Nieobsługiwana wersja katalogu treści dokumentów." }
-        cached = root
-        return root
+        cached = documents
+        return documents
     }
 
+    @Synchronized fun invalidate() { cached = null }
+}
+
+internal object OfficialDocumentContentRepository {
+    @Volatile private var legalTextsCached: JSONObject? = null
+
     private fun documentEntry(context: Context, documentId: String): JSONObject? =
-        JsonDocumentCatalog.builtinEntry(context, documentId)
-            ?: readRoot(context).getJSONObject("documents").optJSONObject(documentId)
+        JsonDocumentCatalog.builtinEntry(context, documentId)?.takeIf {
+            it.optString("kind", "official") == "official"
+        } ?: BundledOfficialContent.documents(context).optJSONObject(documentId)
 
     fun title(context: Context, documentId: String, fallback: String): String = runCatching {
         documentEntry(context, documentId)?.optString("title")?.takeIf { it.isNotBlank() } ?: fallback
@@ -62,7 +60,8 @@ internal object OfficialDocumentContentRepository {
             val keys = fields.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
-                put(key, fields.getString(key))
+                val value = fields.getString(key)
+                if (value.isNotEmpty()) put(key, value)
             }
         }
     }.getOrDefault(emptyMap())
@@ -97,15 +96,9 @@ internal object OfficialDocumentContentRepository {
     /** Explicit refresh for future content updates; does not touch user records. */
     @Synchronized
     fun refresh(context: Context) {
-        val target = contentFile(context)
-        val temp = File(target.parentFile, "$FILE_NAME.tmp")
-        context.assets.open(ASSET_PATH).use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
-        if (!temp.renameTo(target)) {
-            temp.copyTo(target, overwrite = true)
-            temp.delete()
-        }
-        val legalFile = File(target.parentFile, "legal_reference_texts.json")
-        val legalTemp = File(target.parentFile, "legal_reference_texts.json.tmp")
+        BundledOfficialContent.invalidate()
+        val legalFile = File(File(context.filesDir, "official-content").apply { mkdirs() }, "legal_reference_texts.json")
+        val legalTemp = File(legalFile.parentFile, "legal_reference_texts.json.tmp")
         context.assets.open("content/legal_reference_texts.json").use { input ->
             legalTemp.outputStream().use { output -> input.copyTo(output) }
         }
@@ -113,7 +106,8 @@ internal object OfficialDocumentContentRepository {
             legalTemp.copyTo(legalFile, overwrite = true)
             legalTemp.delete()
         }
-        cached = null
         legalTextsCached = null
+        // Recreate split runtime definitions from current shipped assets.
+        JsonDocumentCatalog.synchronizeBuiltins(context)
     }
 }

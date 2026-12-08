@@ -1,0 +1,39 @@
+{
+  "title": "Dokument starosty",
+  "fields": [
+    "Imię i nazwisko",
+    "Powiat",
+    "Funkcja: starosta",
+    "Data wyboru przez radę powiatu",
+    "Data objęcia obowiązków",
+    "Kadencja od / do",
+    "Numer i data uchwały",
+    "Organ podejmujący uchwałę",
+    "Status"
+  ],
+  "defaults": {
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f2": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f5": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f5": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

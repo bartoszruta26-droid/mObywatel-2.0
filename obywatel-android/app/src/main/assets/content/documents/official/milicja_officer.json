@@ -1,0 +1,27 @@
+{
+  "title": "Archiwalny dokument funkcjonariusza Milicji Obywatelskiej",
+  "fields": [
+    "Imię i nazwisko",
+    "Stopień",
+    "Jednostka organizacyjna MO",
+    "Stanowisko / funkcja",
+    "Numer legitymacji / dokumentu",
+    "Data przyjęcia do służby",
+    "Data zwolnienia",
+    "Okres służby",
+    "Archiwalny organ wydający"
+  ],
+  "defaults": {
+    "f1": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f3": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f8": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f1": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "title": "Dokument członka służby zagranicznej",
+  "fields": [
+    "Imię i nazwisko",
+    "Stanowisko / funkcja",
+    "Stopień służbowy — jeśli dotyczy",
+    "Jednostka organizacyjna MSZ",
+    "Placówka zagraniczna",
+    "Data nawiązania stosunku pracy / służby",
+    "Numer i data aktu",
+    "Status"
+  ],
+  "defaults": {
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f2": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f3": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f4": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f2": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

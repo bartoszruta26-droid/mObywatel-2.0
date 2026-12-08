@@ -1,0 +1,38 @@
+{
+  "title": "Opinia o służbie",
+  "fields": [
+    "Imię i nazwisko",
+    "Formacja / jednostka",
+    "Okres objęty opinią",
+    "Stanowisko / stopień",
+    "Organ / przełożony sporządzający opinię",
+    "Numer i data opinii",
+    "Ocena realizacji zadań",
+    "Kwalifikacje / szkolenia / osiągnięcia",
+    "Uwagi / zastrzeżenia",
+    "Data zapoznania się",
+    "Dokument źródłowy",
+    "Uwagi dodatkowe"
+  ],
+  "defaults": {
+    "f8": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f3": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f4": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości.",
+    "f7": "Wymienić kwalifikacje, daty uzyskania, wystawców dokumentów i doświadczenie istotne dla funkcji."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f3": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

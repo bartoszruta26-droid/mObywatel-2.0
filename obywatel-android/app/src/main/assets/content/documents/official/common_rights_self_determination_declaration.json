@@ -1,0 +1,42 @@
+{
+  "title": "Oświadczenie o samostanowieniu i odpowiedzialności cywilnej",
+  "fields": [
+    "Osoba składająca oświadczenie",
+    "Forma występowania: osoba fizyczna / NGO / biskup tytularny / osoba pełniąca mandat nieparlamentarny / inna",
+    "Dane osoby działającej i podstawa reprezentacji — jeśli dotyczy",
+    "Opis własnych decyzji, celów i obszaru samostanowienia",
+    "Zakres spraw pozostawionych do samodzielnego rozstrzygnięcia",
+    "Dobrowolnie przyjęte zobowiązania i zasady odpowiedzialności",
+    "Sposób poszanowania praw, wolności i bezpieczeństwa osób trzecich",
+    "Zastrzeżenie: oświadczenie nie narusza praw osób trzecich ani powszechnie obowiązującego prawa",
+    "Adresat — jeśli dotyczy",
+    "Podstawa faktyczna i dokumenty źródłowe",
+    "Data, miejsce i sposób złożenia",
+    "Podpis / potwierdzenie autorstwa"
+  ],
+  "defaults": {
+    "f3": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f4": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f6": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f10": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ]
+  }
+}

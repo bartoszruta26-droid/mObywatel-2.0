@@ -1,0 +1,39 @@
+{
+  "title": "Rozkaz o przyjęciu do służby",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj służby / formacja",
+    "Jednostka wydająca rozkaz",
+    "Numer i data rozkazu",
+    "Podstawa prawna / decyzja poprzedzająca",
+    "Data rozpoczęcia służby",
+    "Stanowisko / przydział",
+    "Przełożony / dowódca",
+    "Termin stawiennictwa",
+    "Potwierdzenie wykonania rozkazu",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f4": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f6": "Wpisać nazwę stanowiska lub funkcji dokładnie zgodną z aktem powierzenia albo umową.",
+    "f7": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f9": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

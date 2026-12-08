@@ -1,0 +1,27 @@
+{
+  "defaults": {
+    "f0": "Dokument prywatny / obywatelski — wersja 1.0.",
+    "f3": "Dobrowolnie deklaruję gotowość służenia ludziom wszystkich narodów bez dyskryminacji, z poszanowaniem godności, pokoju, praw człowieka, prawdy i sprawiedliwości.",
+    "f4": "Prawa człowieka; zdrowie publiczne; pokój i dialog; pomoc humanitarna; edukacja i współpraca.",
+    "f5": "Równość, bezstronność i niedyskryminacja.",
+    "f6": "Jawność, rzetelność, wskazywanie źródeł i korygowanie błędów.",
+    "f7": "Występowanie we własnym imieniu, chyba że odrębny dokument umocowania stanowi inaczej.",
+    "f9": "Chronić dane i prawa osób trzecich; przekazywać tylko informacje niezbędne."
+  },
+  "suggestions": {},
+  "title": "Deklaracja służby wszystkim narodom",
+  "fields": [
+    "Numer lokalny / wersja",
+    "Imię i nazwisko osoby składającej deklarację",
+    "Data i miejsce",
+    "Treść deklaracji",
+    "Zakres służby: prawa człowieka / zdrowie / pokój / pomoc / edukacja",
+    "Zasady równości i niedyskryminacji",
+    "Zasady jawności, odpowiedzialności i korekty błędów",
+    "Forma reprezentacji: własna / organizacyjna / wspólnotowa / państwowa",
+    "Źródło umocowania, jeśli dotyczy",
+    "Ochrona danych i praw osób trzecich",
+    "Podpis i świadkowie — jeżeli dotyczy",
+    "Status dokumentu"
+  ]
+}

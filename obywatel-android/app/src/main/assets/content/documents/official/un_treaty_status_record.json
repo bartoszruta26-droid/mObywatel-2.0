@@ -1,0 +1,24 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny — nie jest świadectwem statusu traktatowego.",
+    "f4": "Depozytariusz wskazany w tekście traktatu lub UN Treaty Collection.",
+    "f9": "Status dla każdego państwa ustalać odrębnie na podstawie depozytariusza; nie zakładać go z samego podpisania.",
+    "f10": "https://treaties.un.org/"
+  },
+  "suggestions": {},
+  "title": "Karta statusu traktatu w systemie ONZ",
+  "fields": [
+    "Lokalny numer rekordu",
+    "Pełny tytuł traktatu / konwencji",
+    "Numer rozdziału / pozycji w UN Treaty Collection",
+    "Data przyjęcia / otwarcia do podpisu",
+    "Depozytariusz",
+    "Podpis danego państwa",
+    "Ratyfikacja / zatwierdzenie / przystąpienie",
+    "Data wejścia w życie traktatu",
+    "Zastrzeżenia / deklaracje / sprzeciwy",
+    "Status obowiązywania wobec wskazanego państwa",
+    "Oficjalny adres źródłowy",
+    "Data ostatniej weryfikacji"
+  ]
+}

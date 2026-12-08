@@ -1,0 +1,37 @@
+{
+  "title": "Zaświadczenie ewidencyjne o deklarowanym mandacie nieparlamentarnym",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa wspólnoty / organizacji / zgromadzenia, które wskazuje mandat",
+    "Rodzaj i opis mandatu nieparlamentarnego",
+    "Podmiot lub osoby dokonujące wyboru / powierzenia",
+    "Numer, data i treść uchwały / aktu źródłowego",
+    "Zakres reprezentacji i jej wyraźne ograniczenia",
+    "Okres obowiązywania / kadencja",
+    "Terytorium i krąg reprezentowanych osób — jeśli udokumentowany",
+    "Sposób odwołania / wygaśnięcia",
+    "Dokumenty potwierdzające wybór lub powierzenie",
+    "Data wydania i osoba prowadząca ewidencję"
+  ],
+  "defaults": {
+    "f2": "Deklarowany mandat społeczny / organizacyjny — do opisania na podstawie rzeczywistego aktu lub porozumienia.",
+    "f5": "Zakres reprezentacji wyłącznie w granicach udokumentowanego umocowania; bez kompetencji organu państwa.",
+    "f8": "Zgodnie z dokumentem źródłowym i zasadami podmiotu powierzającego; do uzupełnienia.",
+    "f9": "Uchwała, porozumienie, pełnomocnictwo lub inne dokumenty źródłowe — do dołączenia.",
+    "f6": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f8": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f6": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

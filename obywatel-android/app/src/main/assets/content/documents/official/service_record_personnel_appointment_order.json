@@ -1,0 +1,50 @@
+{
+  "title": "Rozkaz personalny o mianowaniu do służby",
+  "fields": [
+    "Imię i nazwisko",
+    "Formacja / rodzaj służby",
+    "Organ personalny wydający rozkaz",
+    "Numer i data rozkazu",
+    "Podstawa prawna",
+    "Rodzaj mianowania / status służby",
+    "Data skuteczności mianowania",
+    "Stanowisko / jednostka",
+    "Stopień służbowy — jeśli dotyczy",
+    "Data doręczenia",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f4": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f5": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f10": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f11": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f7": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f8": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f5": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f8": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

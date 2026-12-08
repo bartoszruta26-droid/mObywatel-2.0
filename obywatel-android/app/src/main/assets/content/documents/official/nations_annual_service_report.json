@@ -1,0 +1,29 @@
+{
+  "defaults": {
+    "f0": "Raport roczny — wzór.",
+    "f2": "Raport z działalności własnej lub organizacji w zakresie wykazanym w dokumentach źródłowych.",
+    "f3": "Prawa człowieka, zdrowie publiczne, pokój, pomoc humanitarna, edukacja i dialog między narodami — zgodnie z rzeczywiście prowadzonymi działaniami.",
+    "f5": "Używać danych zagregowanych; nie wpisywać fikcyjnych liczebności ani rezultatów.",
+    "f6": "Wyniki opierać na dowodach, wskaźnikach i dokumentacji spraw.",
+    "f8": "Wykazywać status pism: przygotowane / wysłane / doręczone / przyjęte / rozpatrzone.",
+    "f9": "Rozdzielić środki prywatne, darowizny i środki publiczne.",
+    "f12": "Plan działań wynika z rzeczywistych potrzeb i dostępnych zasobów."
+  },
+  "suggestions": {},
+  "title": "Roczny raport służby na rzecz narodów",
+  "fields": [
+    "Rok i numer raportu",
+    "Osoba / organizacja składająca raport",
+    "Podstawa i zakres raportowania",
+    "Obszary służby",
+    "Wykaz działań i wystąpień",
+    "Liczba i charakter odbiorców — dane zagregowane",
+    "Rezultaty i mierniki",
+    "Współpraca z instytucjami / partnerami",
+    "Korespondencja i odpowiedzi instytucji",
+    "Finanse i rozliczenie zasobów",
+    "Skargi, ryzyka i działania naprawcze",
+    "Wnioski i plan na kolejny okres",
+    "Data, podpis i załączniki"
+  ]
+}

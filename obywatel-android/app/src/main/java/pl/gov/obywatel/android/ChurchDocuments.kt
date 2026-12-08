@@ -92,6 +92,10 @@ internal fun churchGraphicDocumentFields(documentId: String): List<Pair<String, 
     churchDocs.firstOrNull { it.id == documentId }?.fields.orEmpty()
         .mapIndexed { index, label -> "churchField_$index" to label }
 
+internal fun churchBuiltinCatalogDefinitions(): List<BuiltinCatalogDefinition> =
+    churchDocs.map { BuiltinCatalogDefinition.positional(it.id, it.title, it.section, "church",
+        it.fields, it.note, "churchField_") }
+
 internal object ChurchDocumentStore {
     private val storage = EncryptedFieldMapStore("church_documents_aes", "church-documents.enc")
 
@@ -122,6 +126,11 @@ internal object ChurchDocumentStore {
 @Composable
 internal fun ChurchDocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false, initialDocumentId: String? = null, onEditGraphic: (String) -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val definitions = remember(context) { churchDocs.map { doc ->
+        val definition = JsonDocumentCatalog.resolveBuiltin(context, BuiltinCatalogDefinition.positional(
+            doc.id, doc.title, doc.section, "church", doc.fields, doc.note, "churchField_"))
+        doc.copy(title = definition.title, section = definition.section, fields = definition.fields.map { it.label }, note = definition.note)
+    } }
     var records by remember { mutableStateOf(ChurchDocumentStore.load(context)) }
     var selected by remember(initialDocumentId) { mutableStateOf(initialDocumentId) }
     var message by remember { mutableStateOf("") }
@@ -130,7 +139,7 @@ internal fun ChurchDocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false
         Text("Dokumenty Kościelne", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Katalog dokumentów. Podgląd jest oddzielony od formularzy edycyjnych.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selected == null) {
-            churchDocs.groupBy { it.section }.forEach { (section, docs) ->
+            definitions.groupBy { it.section }.forEach { (section, docs) ->
                 Text(section, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 docs.forEach { doc ->
                     val filled = records[doc.id].orEmpty().values.any { it.isNotBlank() }
@@ -149,9 +158,14 @@ internal fun ChurchDocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false
                 }
             }
         } else {
-            val doc = churchDocs.first { it.id == selected }
+            val doc = definitions.first { it.id == selected }
             val saved = records[doc.id].orEmpty()
-            val local = remember(doc.id) { mutableStateMapOf<String, String>().apply { putAll(saved) } }
+            val local = remember(doc.id) { mutableStateMapOf<String, String>().apply {
+                putAll(JsonDocumentCatalog.resolveBuiltin(context, BuiltinCatalogDefinition.positional(doc.id, doc.title,
+                    doc.section, "church", doc.fields, doc.note, "churchField_")).fields
+                    .associate { it.key to it.defaultValue }.filterValues { it.isNotEmpty() })
+                putAll(saved)
+            } }
             val churchNameIndex = doc.fields.indexOfFirst { it.contains("Pełna nazwa Kościoła", ignoreCase = true) || it.contains("nazwa wspólnoty", ignoreCase = true) }
             val churchOwner = if (churchNameIndex >= 0) local["f$churchNameIndex"].orEmpty() else ""
             // Każdy dokument podrzędny ma własny klucz wyglądu; DocumentBrandStore

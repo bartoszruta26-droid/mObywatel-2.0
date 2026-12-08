@@ -1,0 +1,36 @@
+{
+  "title": "Europejska Karta Ubezpieczenia Zdrowotnego (EKUZ)",
+  "fields": [
+    "Imię i nazwisko",
+    "Numer karty",
+    "Numer identyfikacyjny / PESEL",
+    "Instytucja wydająca",
+    "Data wydania",
+    "Data ważności",
+    "Status"
+  ],
+  "defaults": {
+    "f6": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f5": "Wpisać termin dokładnie z dokumentu; nie przedłużać go automatycznie."
+  },
+  "suggestions": {
+    "f6": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f5": [
+      "bezterminowo — tylko gdy dokument tak stanowi",
+      "terminowy",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

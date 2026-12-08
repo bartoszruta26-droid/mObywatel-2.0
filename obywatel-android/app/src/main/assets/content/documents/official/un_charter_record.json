@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "f0": "Karta źródłowa — nie jest odpisem urzędowym ani nowym aktem ONZ.",
+    "f1": "Karta Narodów Zjednoczonych (Charter of the United Nations)",
+    "f2": "26 czerwca 1945 r.",
+    "f3": "24 października 1945 r.",
+    "f4": "San Francisco, Stany Zjednoczone",
+    "f5": "United Nations Treaty Collection / oficjalny portal ONZ",
+    "f6": "Cele i zasady ONZ; członkostwo; organy główne; kompetencje i procedury ustanowione Kartą.",
+    "f8": "https://www.un.org/en/about-us/un-charter",
+    "f9": "Weryfikować aktualny tekst i status zmian w oficjalnym źródle."
+  },
+  "suggestions": {},
+  "title": "Karta źródłowa Karty Narodów Zjednoczonych",
+  "fields": [
+    "Status rekordu: karta źródłowa / projekt analizy",
+    "Pełny tytuł aktu",
+    "Data podpisania",
+    "Data wejścia w życie",
+    "Miejsce sporządzenia",
+    "Depozytariusz / źródło urzędowe",
+    "Zakres przedmiotowy i struktura organów",
+    "Wskazane artykuły i zagadnienia",
+    "Oficjalny adres źródłowy",
+    "Data ostatniej weryfikacji",
+    "Uwagi i historia zmian"
+  ]
+}

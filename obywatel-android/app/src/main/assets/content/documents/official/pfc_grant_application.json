@@ -1,0 +1,83 @@
+{
+  "title": "Wniosek o przyznanie dotacji celowej na realizację Celu",
+  "fields": [
+    "Właściwy państwowy fundusz celowy i organ / dysponent, do którego kierowany jest wniosek",
+    "Dane Wnioskodawcy: nazwa, forma prawna, adres, NIP / REGON / KRS — jeśli dotyczy",
+    "Osoba uprawniona do reprezentacji i podstawa umocowania",
+    "Nazwa Celu i okres realizacji",
+    "Opis potrzeby, uzasadnienie i zgodność z zadaniami Funduszu",
+    "Cel główny, cele szczegółowe i planowane działania",
+    "Grupa odbiorców, liczba beneficjentów i kryteria kwalifikacji",
+    "Proponowany Dyspozytor Celu i uzasadnienie powierzenia mu zadań",
+    "Zakres czynności Dyspozytora i proponowane granice odpowiedzialności",
+    "Wnioskowana kwota dotacji i waluta",
+    "Wkład własny, darowizny i pozostałe źródła finansowania",
+    "Szczegółowy kosztorys z uzasadnieniem każdej pozycji",
+    "Harmonogram rzeczowy i finansowy",
+    "Mierniki wykonania, rezultatu i sposób ich pomiaru",
+    "Sposób realizacji, partnerzy i wykonawcy",
+    "Zasady wyodrębnionej ewidencji i rozdzielenia źródeł środków",
+    "Sposób monitorowania, kontroli i dokumentowania wydatków",
+    "Sposób sprawozdania i rozliczenia dotacji",
+    "Oświadczenia wymagane przez właściwy nabór i wykaz załączników",
+    "Rachunek wskazany do przekazania środków — jeżeli właściwy tryb go wymaga",
+    "Data, miejscowość, podpis i dane osoby składającej"
+  ],
+  "defaults": {
+    "f0": "PFC i właściwy organ — do ustalenia na podstawie konkretnej ustawy i naboru.",
+    "f3": "Cel służby Narodowi — projekt zadania; okres realizacji do określenia.",
+    "f4": "Opis potrzeby, dane źródłowe i zgodność z zadaniami Funduszu — do uzupełnienia i weryfikacji.",
+    "f5": "Cel główny, cele szczegółowe i działania — projekt do konsultacji z właściwym dysponentem.",
+    "f7": "Dyspozytor proponowany; zakres zadań i umocowanie wymagają zatwierdzenia przez właściwy organ.",
+    "f8": "Czynności koordynacyjne i merytoryczne w granicach przyszłej umowy lub aktu powierzenia.",
+    "f10": "Wykazać kwoty i źródła oddzielnie; podać walutę, okres, dokumenty i zasady kwalifikowalności.",
+    "f11": "Wykazać kwoty i źródła oddzielnie; podać walutę, okres, dokumenty i zasady kwalifikowalności.",
+    "f15": "Oddzielna ewidencja środków publicznych, darowizn i wkładu własnego.",
+    "f17": "Rozliczenie według warunków właściwego naboru, umowy i przepisów Funduszu."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f13": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f14": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f16": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f17": [
+      "zaliczka",
+      "refundacja",
+      "transze",
+      "zgodnie z umową"
+    ],
+    "f19": [
+      "wniosek",
+      "konkurs",
+      "umowa",
+      "dotacja",
+      "decyzja",
+      "inny tryb ustawowy"
+    ],
+    "f10": [
+      "środki publiczne",
+      "darowizny",
+      "wkład własny"
+    ]
+  }
+}

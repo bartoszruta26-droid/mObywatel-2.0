@@ -1,0 +1,61 @@
+{
+  "title": "Członek zawodowej służby ratownictwa",
+  "fields": [
+    "Imię i nazwisko",
+    "Rodzaj ratownictwa / służby",
+    "Jednostka ratownicza",
+    "Stopień / funkcja / poziom kwalifikacji",
+    "Numer uprawnienia / legitymacji",
+    "Podmiot szkolący / certyfikujący",
+    "Data uzyskania kwalifikacji",
+    "Termin ważności / doskonalenia",
+    "Zakres działań ratowniczych",
+    "Obszar / rejon działania",
+    "Status gotowości / członkostwa",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f8": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f9": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f10": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f11": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f12": "Brak uwag — pole można pozostawić puste albo uzupełnić.",
+    "f2": "Wskazać pełną nazwę jednostki lub placówki zgodnie z dokumentem źródłowym.",
+    "f3": "Wpisać dokładne brzmienie stopnia z aktu mianowania lub dokumentu służbowego.",
+    "f7": "Wpisać termin dokładnie z dokumentu; nie przedłużać go automatycznie."
+  },
+  "suggestions": {
+    "f1": [
+      "osobisty",
+      "społeczny",
+      "organizacyjny",
+      "ustawowy",
+      "umowny",
+      "inny — opisać"
+    ],
+    "f10": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f3": [
+      "zgodnie z aktem mianowania",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f7": [
+      "bezterminowo — tylko gdy dokument tak stanowi",
+      "terminowy",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

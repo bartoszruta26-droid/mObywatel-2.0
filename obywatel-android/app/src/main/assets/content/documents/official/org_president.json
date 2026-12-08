@@ -1,0 +1,52 @@
+{
+  "title": "Dokument prezesa organizacji",
+  "fields": [
+    "Imię i nazwisko",
+    "Nazwa organizacji",
+    "Forma prawna / rodzaj organizacji",
+    "Podstawa pełnienia funkcji: wybór / powołanie / umowa",
+    "Numer i data uchwały lub aktu",
+    "Kadencja / okres pełnienia funkcji",
+    "Zakres reprezentacji",
+    "Sposób reprezentacji",
+    "Status"
+  ],
+  "defaults": {
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f8": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f1": "Wpisać nazwę zgodną z aktualnym wpisem w KRS lub właściwym rejestrze.",
+    "f5": "Wskazać datę początku i końca zgodnie z aktem; nie wyliczać okresu bez dokumentu źródłowego."
+  },
+  "suggestions": {
+    "f2": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f7": [
+      "osobiście",
+      "pocztą",
+      "elektronicznie",
+      "przez pełnomocnika"
+    ],
+    "f8": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ],
+    "f5": [
+      "kadencja określona w akcie",
+      "czas nieoznaczony — jeśli dopuszczony",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

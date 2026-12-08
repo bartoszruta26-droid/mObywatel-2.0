@@ -95,28 +95,29 @@ internal object PrivateSourceRecordStore {
 @Composable
 internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
+    val schemaRecord = remember(context, record) { JsonDocumentCatalog.sourceRecord(context, record) }
     val scope = rememberCoroutineScope()
     var values by remember(record.id) { mutableStateOf<Map<String, String>?>(null) }
     var status by remember(record.id) { mutableStateOf("") }
     var busy by remember(record.id) { mutableStateOf(false) }
     LaunchedEffect(record.id) {
-        try { values = withContext(Dispatchers.IO) { PrivateSourceRecordStore.load(context, record) } }
+        try { values = withContext(Dispatchers.IO) { PrivateSourceRecordStore.load(context, schemaRecord) } }
         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { status = "Nie można odczytać danych. Nie zastąpiono ich pustymi." }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
-        Text(record.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(schemaRecord.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (record.id == MINISTRY_RECORD_ID) "OŚWIADCZENIE WŁASNE"
                     else "EWIDENCJA PRYWATNA — NIE JEST DOKUMENTEM URZĘDOWYM",
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(record.note, style = MaterialTheme.typography.bodyMedium)
+                Text(schemaRecord.note, style = MaterialTheme.typography.bodyMedium)
                 val data = values
-                if (data != null) record.fields.forEachIndexed { index, label ->
+                if (data != null) schemaRecord.fields.forEachIndexed { index, label ->
                     val key = "f$index"
                     if (edit) OutlinedTextField(data[key].orEmpty(), {
                         if (it.length <= 2048) values = data + (key to it)
@@ -133,7 +134,7 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
             busy = true
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { PrivateSourceRecordStore.save(context, record, snapshot) }
+                    withContext(Dispatchers.IO) { PrivateSourceRecordStore.save(context, schemaRecord, snapshot) }
                     status = "Zapisano dane ewidencyjne."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (_: Exception) { status = "Nie zapisano danych." }

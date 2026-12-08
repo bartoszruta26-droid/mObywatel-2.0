@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny — numer nadawany przez aplikację.",
+    "f1": "Do uzupełnienia wyłącznie po odnalezieniu symbolu w oficjalnym repozytorium.",
+    "f4": "Dokument sesyjny / rezolucja / decyzja / raport / protokół / publikacja — wybierz zgodnie ze źródłem.",
+    "f7": "Oryginalny język i wersja wskazane w repozytorium.",
+    "f8": "Status do sprawdzenia w oficjalnym repozytorium.",
+    "f10": "https://docs.un.org/ oraz https://digitallibrary.un.org/",
+    "f11": "Zapisać datę pobrania, wersję pliku i sumę SHA-256."
+  },
+  "suggestions": {},
+  "title": "Rejestr oficjalnego dokumentu ONZ",
+  "fields": [
+    "Lokalny numer rekordu",
+    "Oficjalny symbol dokumentu ONZ",
+    "Tytuł dokumentu",
+    "Organ wydający / autor",
+    "Seria / typ dokumentu",
+    "Data publikacji / posiedzenia",
+    "Sesja i punkt porządku obrad",
+    "Język / wersja",
+    "Status dystrybucji",
+    "Oficjalny adres URL",
+    "Źródło: ODS / UN Digital Library / inne",
+    "Data weryfikacji i suma kontrolna",
+    "Uwagi"
+  ]
+}

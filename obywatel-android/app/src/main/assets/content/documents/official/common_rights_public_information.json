@@ -1,0 +1,43 @@
+{
+  "title": "Wniosek o udostępnienie informacji publicznej",
+  "fields": [
+    "Wnioskodawca — dane kontaktowe niezbędne do odpowiedzi",
+    "Podmiot zobowiązany, do którego kierowany jest wniosek",
+    "Zakres żądanej informacji publicznej",
+    "Preferowany sposób i forma udostępnienia",
+    "Adres lub kanał przekazania informacji",
+    "Data złożenia",
+    "Potwierdzenie wpływu",
+    "Informacja o przedłużeniu terminu, odmowie lub umorzeniu — jeśli wystąpi",
+    "Decyzja lub odpowiedź i data jej doręczenia"
+  ],
+  "defaults": {
+    "f2": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres."
+  },
+  "suggestions": {
+    "f3": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f4": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f6": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ],
+    "f7": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

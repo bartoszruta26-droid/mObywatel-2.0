@@ -1,0 +1,31 @@
+{
+  "title": "Ubezpieczenie OC w życiu prywatnym",
+  "fields": [
+    "Ubezpieczyciel",
+    "Numer polisy",
+    "Ubezpieczony / gospodarstwo domowe",
+    "Zakres ochrony",
+    "Suma gwarancyjna",
+    "Okres ochrony od",
+    "Okres ochrony do",
+    "Status"
+  ],
+  "defaults": {
+    "f3": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

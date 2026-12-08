@@ -1,0 +1,38 @@
+{
+  "title": "Zaświadczenie o zgodności wykształcenia z wymogami UE",
+  "fields": [
+    "Imię i nazwisko",
+    "Kwalifikacja / zawód",
+    "Nazwa i kraj instytucji kształcącej",
+    "Poziom i czas kształcenia",
+    "Numer dyplomu / świadectwa",
+    "Organ wydający zaświadczenie",
+    "Podstawa prawna / dyrektywa",
+    "Państwo docelowe",
+    "Data wydania",
+    "Numer sprawy / zaświadczenia",
+    "Zakres potwierdzenia",
+    "Status"
+  ],
+  "defaults": {
+    "f6": "Wskazać konkretny przepis w aktualnym brzmieniu; zweryfikować zakres i datę obowiązywania.",
+    "f7": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f10": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f11": "Projekt / do weryfikacji — nie potwierdza statusu prawnego.",
+    "f5": "Wskazać pełną nazwę właściwego organu lub przełożonego oraz podstawę jego właściwości."
+  },
+  "suggestions": {
+    "f11": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

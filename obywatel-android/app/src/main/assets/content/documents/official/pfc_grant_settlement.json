@@ -1,0 +1,41 @@
+{
+  "title": "Sprawozdanie rzeczowe i finansowe z realizacji Celu PFC",
+  "fields": [
+    "Nazwa Funduszu, Celu, umowy / aktu przyznania i numer sprawy",
+    "Dane Realizatora i osoby odpowiedzialnej za sprawozdanie",
+    "Okres sprawozdawczy i termin złożenia",
+    "Kwota przyznanej dotacji, kwota otrzymana i data przekazania",
+    "Wykaz działań wykonanych w okresie sprawozdawczym",
+    "Osiągnięte rezultaty i wartości mierników",
+    "Liczba i charakterystyka beneficjentów w zakresie niezbędnym",
+    "Zestawienie wydatków według kategorii budżetowych",
+    "Numer i data dowodów księgowych oraz opis związku wydatku z Celem",
+    "Kwoty wydatkowane, niewykorzystane i ewentualnie zwrócone",
+    "Zestawienie darowizn, wkładu własnego i innych źródeł — odrębnie od dotacji",
+    "Informacja o zmianach budżetu, harmonogramu lub zakresu działań i podstawie ich zatwierdzenia",
+    "Opis trudności, ryzyk, nieprawidłowości i działań naprawczych",
+    "Wykaz załączników i dokumentów potwierdzających",
+    "Oświadczenie o zgodności danych ze stanem dokumentacji",
+    "Data, miejscowość, podpis osoby uprawnionej i zatwierdzenie"
+  ],
+  "defaults": {
+    "f0": "Sprawozdanie robocze — dane do uzupełnienia po realizacji Celu.",
+    "f6": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f7": "Wykazać kwoty i źródła oddzielnie; podać walutę, okres, dokumenty i zasady kwalifikowalności.",
+    "f8": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f11": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f12": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f2": "Okres sprawozdawczy i termin wynikają z umowy lub instrukcji właściwego dysponenta.",
+    "f10": "Darowizny i wkład własny wykazywać oddzielnie od dotacji publicznej.",
+    "f14": "Oświadczam, że dane zostaną sprawdzone z dokumentacją źródłową przed podpisaniem.",
+    "f15": "Do podpisu osoby uprawnionej po weryfikacji sprawozdania."
+  },
+  "suggestions": {
+    "f2": [
+      "tak",
+      "nie",
+      "nie dotyczy",
+      "do weryfikacji"
+    ]
+  }
+}

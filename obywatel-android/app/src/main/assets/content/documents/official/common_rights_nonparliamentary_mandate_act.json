@@ -1,0 +1,46 @@
+{
+  "defaults": {
+    "f0": "PROJEKT — dokument prywatny / społeczny",
+    "f3": "Dobrowolne zobowiązanie do służby społecznej / obywatelskiej",
+    "f4": "Przyjmuję dobrowolne zobowiązanie do działania na rzecz dobra wspólnego, z poszanowaniem godności człowieka, praw i wolności wszystkich osób oraz obowiązującego prawa.",
+    "f8": "Służba na rzecz dobra wspólnego; szczegółowy cel i zakres do uzgodnienia oraz udokumentowania.",
+    "f9": "Rozpoznawanie potrzeb, konsultacje, przygotowywanie petycji i propozycji rozwiązań, działania edukacyjne i dobrowolna pomoc społeczna.",
+    "f11": "Dokument nie upoważnia do przymusu, kontroli, wydawania wiążących poleceń, reprezentowania osób bez umocowania ani dysponowania środkami publicznymi.",
+    "f14": "Jawność, rzetelność, pokojowe działanie, rozliczalność, ochrona danych i poszanowanie praw osób trzecich."
+  },
+  "suggestions": {
+    "f3": [
+      "osobiste zobowiązanie",
+      "mandat społeczny",
+      "mandat organizacyjny"
+    ],
+    "f5": [
+      "oświadczenie podpisane",
+      "uchwała",
+      "porozumienie",
+      "pełnomocnictwo",
+      "inny dokument źródłowy"
+    ]
+  },
+  "title": "Akt przyjęcia powołania i ustanowienia mandatu społecznego — projekt",
+  "fields": [
+    "Status dokumentu i wersja",
+    "Imię i nazwisko osoby składającej deklarację",
+    "Nazwa wspólnoty / organizacji / inicjatywy — jeżeli dotyczy",
+    "Rodzaj mandatu: osobiste zobowiązanie / mandat społeczny / mandat organizacyjny",
+    "Treść przyjętego powołania do dobrowolnej służby Narodowi",
+    "Data i sposób przyjęcia powołania",
+    "Podmiot lub osoby powierzające mandat — jeżeli istnieją",
+    "Uchwała / porozumienie / inny dokument źródłowy — numer i data",
+    "Cel służby i obszar podejmowanych działań",
+    "Zakres czynności: konsultacje, petycje, inicjatywy, edukacja i pomoc społeczna",
+    "Zakres reprezentacji oraz krąg osób, których stanowisko jest reprezentowane",
+    "Wyraźne ograniczenia reprezentacji i czynności wymagających odrębnego umocowania",
+    "Okres obowiązywania i zasady aktualizacji",
+    "Warunki zakończenia, odwołania lub wygaśnięcia zobowiązania",
+    "Zasady jawności, dokumentowania, sprawozdawczości i ochrony danych",
+    "Zasady konfliktu interesów, odpowiedzialności i ochrony osób trzecich",
+    "Data, miejsce i podpis osoby składającej deklarację",
+    "Załączniki i dokumenty źródłowe"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Wniosek o wystąpienie ustne NGO w ECOSOC",
+  "defaults": {
+    "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+  },
+  "fields": [
+    "Nazwa NGO i potwierdzony status ECOSOC",
+    "Organ / sesja / punkt agendy",
+    "Podstawa proceduralna wystąpienia",
+    "Termin rejestracji i limit czasu",
+    "Dane mówcy i umocowanie",
+    "Tekst wystąpienia",
+    "Źródła i oświadczenie o reprezentacji",
+    "Potwierdzenie rejestracji i decyzja organizatora",
+    "Data wystąpienia"
+  ]
+}

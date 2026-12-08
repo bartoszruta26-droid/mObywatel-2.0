@@ -4584,7 +4584,7 @@ private fun DemoDocumentsScreen(
         }
         if (categoryId.startsWith("catalog:")) {
             val documentId = categoryId.removePrefix("catalog:")
-            val definitions = documentEditorFieldDefinitions(documentId)
+            val definitions = remember(context, documentId) { JsonDocumentCatalog.profileFields(context, documentId, editorTitle) }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)

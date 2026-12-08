@@ -1,0 +1,26 @@
+{
+  "defaults": {
+    "f0": "Rekord lokalny.",
+    "f1": "ICD — klasyfikacja chorób; ICF — klasyfikacja funkcjonowania, niepełnosprawności i zdrowia; ICHI — klasyfikacja interwencji zdrowotnych.",
+    "f3": "Standardy klasyfikacyjne WHO; zakres i wersję dobrać do celu klinicznego, statystycznego lub administracyjnego.",
+    "f4": "WHO Family of International Classifications (WHO-FIC).",
+    "f7": "Sprawdzić warunki licencyjne i zasady tłumaczenia przed redystrybucją.",
+    "f9": "https://www.who.int/standards/classifications/",
+    "f10": "Weryfikować aktualne wydania i coroczne aktualizacje."
+  },
+  "suggestions": {},
+  "title": "Karta klasyfikacji WHO: ICD / ICF / ICHI",
+  "fields": [
+    "Numer lokalny",
+    "Rodzina klasyfikacji: ICD / ICF / ICHI",
+    "Pełna nazwa i wersja",
+    "Cel i zakres zastosowania",
+    "Właściwy organ / źródło WHO",
+    "Data wydania / aktualizacji",
+    "Zakres kodowania i terminologia",
+    "Licencja / warunki użycia / tłumaczenie",
+    "Powiązane narzędzia i dokumentacja",
+    "Oficjalny adres źródłowy",
+    "Data weryfikacji"
+  ]
+}

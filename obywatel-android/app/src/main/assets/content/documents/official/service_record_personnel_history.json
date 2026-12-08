@@ -1,0 +1,30 @@
+{
+  "title": "Karta przebiegu służby albo wyciąg z ewidencji personalnej",
+  "fields": [
+    "Imię i nazwisko",
+    "Numer ewidencyjny",
+    "Formacja / jednostka prowadząca ewidencję",
+    "Numer i data karty / wyciągu",
+    "Chronologia stanowisk i przydziałów",
+    "Chronologia stopni i awansów",
+    "Okresy służby",
+    "Przeniesienia / delegowania",
+    "Wyróżnienia / odznaczenia — jeśli ujęto",
+    "Organ sporządzający",
+    "Data sporządzenia",
+    "Dokument źródłowy",
+    "Uwagi"
+  ],
+  "defaults": {
+    "f11": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu.",
+    "f12": "Brak uwag — pole można pozostawić puste albo uzupełnić."
+  },
+  "suggestions": {
+    "f2": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

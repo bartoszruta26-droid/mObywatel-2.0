@@ -1,0 +1,32 @@
+{
+  "title": "Dowód rejestracyjny pojazdu",
+  "fields": [
+    "Numer rejestracyjny",
+    "VIN",
+    "Marka i model",
+    "Numer dowodu rejestracyjnego",
+    "Właściciel / współwłaściciel",
+    "Data pierwszej rejestracji",
+    "Organ rejestrujący",
+    "Termin badania technicznego",
+    "Adnotacje / ograniczenia",
+    "Status"
+  ],
+  "defaults": {
+    "f9": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f9": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "title": "Zaświadczenie o niekaralności — KRK",
+  "fields": [
+    "Imię i nazwisko",
+    "PESEL / data urodzenia",
+    "Numer zapytania / zaświadczenia",
+    "Data wydania",
+    "Organ / punkt informacyjny KRK",
+    "Zakres informacji",
+    "Cel uzyskania",
+    "Status weryfikacji pliku PDF/XML"
+  ],
+  "defaults": {
+    "f5": "Określić rzeczowo, terytorialnie i czasowo; wskazać dokument potwierdzający zakres.",
+    "f6": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f7": "Projekt / do weryfikacji — nie potwierdza statusu prawnego."
+  },
+  "suggestions": {
+    "f4": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ],
+    "f7": [
+      "projekt",
+      "roboczy",
+      "złożony",
+      "weryfikowany",
+      "zatwierdzony",
+      "aktywny",
+      "zawieszony",
+      "wygasły",
+      "odwołany",
+      "zamknięty"
+    ]
+  }
+}

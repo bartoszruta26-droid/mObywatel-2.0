@@ -1,0 +1,27 @@
+{
+  "title": "Oświadczenie o korzystaniu ze wspólnych praw i wolności",
+  "fields": [
+    "Imię i nazwisko / nazwa podmiotu składającego",
+    "Forma działania: we własnym imieniu / przez przedstawiciela",
+    "Opis prawa lub wolności, którego dotyczy oświadczenie",
+    "Opis sposobu korzystania z prawa lub wolności",
+    "Adresat i cel oświadczenia",
+    "Podstawa faktyczna i dokumenty źródłowe",
+    "Ograniczenia wynikające z praw innych osób i przepisów prawa",
+    "Data, miejsce i podpis"
+  ],
+  "defaults": {
+    "f2": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f3": "Opisać stan faktyczny, cel, podstawę, zakres, oczekiwany rezultat oraz załączyć źródła.",
+    "f4": "Do określenia zgodnie z dokumentem źródłowym i rzeczywistym zakresem sprawy.",
+    "f5": "Wskazać wystawcę, rodzaj dokumentu, numer, datę oraz załączyć kopię; oryginał zachować do wglądu."
+  },
+  "suggestions": {
+    "f1": [
+      "papierowa",
+      "elektroniczna",
+      "hybrydowa",
+      "inna — opisać"
+    ]
+  }
+}

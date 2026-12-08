@@ -1,0 +1,20 @@
+{
+  "title": "Zgłoszenie do procedur specjalnych OHCHR",
+  "defaults": {
+    "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+  },
+  "fields": [
+    "Zgłaszający i dane kontaktowe",
+    "Właściwy mandat tematyczny",
+    "Osoba lub grupa, której dotyczy sprawa",
+    "Państwo i podmiot, którego dotyczy zgłoszenie",
+    "Data, miejsce i chronologia",
+    "Szczegółowy opis faktów",
+    "Prawa i normy międzynarodowe",
+    "Działania krajowe i odpowiedzi",
+    "Dowody i źródła",
+    "Zgody, poufność i ryzyko odwetu",
+    "Oczekiwane działanie i pilność",
+    "Data wysłania i numer referencyjny"
+  ]
+}
