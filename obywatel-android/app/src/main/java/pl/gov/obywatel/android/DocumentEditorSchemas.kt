@@ -90,6 +90,7 @@ internal fun documentEditorFieldDefinitions(documentId: String): List<DocumentEd
         "professional", "foreign_prescription", DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
         DonationLedgerCatalog.ASSOCIATION, DonationLedgerCatalog.CHURCH -> emptyList()
         else -> when {
+            privateSourceRecord(documentId) != null ||
             churchGraphicDocumentTargets().any { it.first == documentId } ||
                 familyEntityGraphicDocumentTargets().any { it.first == documentId } ||
                 (officialGraphicDocumentTargets().any { it.first == documentId } &&
@@ -976,7 +977,8 @@ internal fun documentUsesDedicatedEditor(documentId: String): Boolean =
         DonationLedgerCatalog.ASSOCIATION, DonationLedgerCatalog.CHURCH
     ) || churchGraphicDocumentTargets().any { it.first == documentId } ||
         familyEntityGraphicDocumentTargets().any { it.first == documentId } ||
-        officialGraphicDocumentTargets().any { it.first == documentId }
+        officialGraphicDocumentTargets().any { it.first == documentId } ||
+        privateSourceRecord(documentId) != null
 
 private val legacyDocumentEditorFieldKeys = setOf(
     "birthDate", "birthPlace", "birthSurname", "citizenship", "contactAddress", "contactEmail",
