@@ -3,11 +3,10 @@
 
 package pl.gov.obywatel.android
 
-import android.app.Activity
-import android.app.KeyguardManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,8 +99,10 @@ private fun ApplicationBrandTitle(color: Color) {
 }
 
 @Composable
-private fun EntryFooter(foreground: Color) {
+private fun EntryFooter(foreground: Color, showKpo: Boolean = false) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    var linkError by remember { mutableStateOf(false) }
     val version = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
@@ -111,9 +112,14 @@ private fun EntryFooter(foreground: Color) {
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            "Dostęp lokalny",
-            modifier = Modifier.weight(1f),
+            if (showKpo) {
+                if (linkError) "KPO — otwórz ponownie" else "Krajowy Plan Odbudowy (KPO)"
+            } else "Dostęp lokalny",
+            modifier = Modifier.weight(1f).then(if (showKpo) Modifier.clickable {
+                linkError = runCatching { uriHandler.openUri("https://www.gov.pl/web/planodbudowy") }.isFailure
+            }.padding(vertical = 8.dp) else Modifier),
             color = foreground,
+            textDecoration = if (showKpo) TextDecoration.Underline else TextDecoration.None,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -131,7 +137,6 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
     val foreground = Color(0xFFFFF1D1)
     val context = LocalContext.current
     val hasLocalCredential = remember { runCatching { LocalAccessCredentialStore.mode(context) != null }.getOrDefault(false) }
-    val hasDeviceCredential = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
     Box(Modifier.fillMaxSize()) {
         EntryBackground()
         Column(
@@ -154,7 +159,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                if (hasLocalCredential || hasDeviceCredential) "Zaloguj się do aplikacji" else "Przejdź do aplikacji",
+                if (hasLocalCredential) "Zaloguj się do aplikacji" else "Przejdź do aplikacji",
                 color = foreground,
                 style = MaterialTheme.typography.titleLarge
             )
@@ -168,10 +173,10 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text(if (hasLocalCredential || hasDeviceCredential) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(if (hasLocalCredential) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
-            EntryFooter(foreground)
+            EntryFooter(foreground, showKpo = true)
         }
     }
 }
@@ -180,7 +185,6 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
 internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
     val cream = Color(0xFFFFF1D1)
     val context = LocalContext.current
-    val keyguard = context.getSystemService(KeyguardManager::class.java)
     var pending by remember { mutableStateOf(false) }
     var accessError by remember { mutableStateOf(false) }
     val localRecord = remember { runCatching { LocalAccessCredentialStore.mode(context) } }
@@ -188,13 +192,6 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
     var secret by remember { mutableStateOf("") }
     var localMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        pending = false
-        if (result.resultCode == Activity.RESULT_OK &&
-            runCatching { LocalAccessCredentialStore.mode(context) == null }.getOrDefault(false)) onDemo()
-        else accessError = true
-    }
-    val secured = keyguard?.isDeviceSecure == true
     Box(Modifier.fillMaxSize()) {
         EntryBackground()
         Column(
@@ -221,7 +218,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                if (localMode != null || secured) "Zaloguj się do aplikacji" else "Dostęp lokalny",
+                if (localMode != null) "Zaloguj się do aplikacji" else "Dostęp lokalny",
                 color = cream,
                 style = MaterialTheme.typography.titleMedium
             )
@@ -231,7 +228,11 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             } else if (localMode != null) {
                 OutlinedTextField(
                     value = secret,
-                    onValueChange = { if (it.length <= 128) secret = it },
+                    onValueChange = {
+                        if (localMode == LocalAccessMode.PIN) {
+                            if (it.length <= 12 && it.all { ch -> ch in '0'..'9' }) secret = it
+                        } else if (it.length <= 128) secret = it
+                    },
                     enabled = !pending,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -248,7 +249,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                 if (localMessage.isNotBlank()) Text(localMessage, color = cream)
             } else {
                 Text(
-                    if (secured) "Potwierdź dostęp w systemowym oknie blokady Androida." else "Brak blokady urządzenia — dostęp nie jest uwierzytelniany.",
+                    "Nie ustawiono PIN-u aplikacji. Możesz kontynuować bez PIN-u.",
                     color = cream,
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -286,31 +287,9 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                                 else -> localMessage = "Nie można potwierdzić dostępu."
                             }
                         }
-                    } else if (keyguard == null) {
-                        accessError = true
-                    } else if (!keyguard.isDeviceSecure) {
+                    } else {
                         if (runCatching { LocalAccessCredentialStore.mode(context) == null }.getOrDefault(false)) onDemo()
                         else accessError = true
-                    } else {
-                        @Suppress("DEPRECATION")
-                        val intent = keyguard.createConfirmDeviceCredentialIntent(
-                            "mObywatelska 2.0 — aplikacja niezależna",
-                            "Potwierdzenie lokalnego dostępu na tym urządzeniu"
-                        )
-                        if (intent == null) {
-                            accessError = true
-                        } else {
-                            pending = true
-                            try {
-                                launcher.launch(intent)
-                            } catch (_: android.content.ActivityNotFoundException) {
-                                pending = false
-                                accessError = true
-                            } catch (_: SecurityException) {
-                                pending = false
-                                accessError = true
-                            }
-                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(64.dp),
@@ -320,7 +299,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text(if (localMode != null || secured) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(if (localMode != null) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(cream)
