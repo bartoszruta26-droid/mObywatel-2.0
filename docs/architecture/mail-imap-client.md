@@ -21,3 +21,7 @@ Enter the account address, login, IMAP hostname, TLS port (993 by default) and p
 ## Scope and verification
 
 Receiving/reading supports IMAP and POP3. Explicitly confirmed SMTP submission, replies with threading headers, IMAP MOVE, attachment listing/export and outgoing attachments are implemented. Attachment selection uses Android's system file picker; maximum 5 outgoing files and 16 MiB combined, 16 MiB per exported attachment. No automatic execution or remote images. OAuth, push, unlimited history storage and interoperability tests require further work. No production mail account was contacted during development. Verify with a disposable IMAPS test account before claiming live interoperability. Review dependencies and CI before deployment.
+
+## Optional delivery and read receipts
+
+The composer exposes independent opt-in DSN and MDN controls for every outgoing message, including replies. DSN uses SMTP NOTIFY=SUCCESS,FAILURE,DELAY and RET=HDRS when the SMTP server advertises DSN (RFC 3461). Unsupported DSN is reported after successful submission; the message is sent without that request. MDN uses Disposition-Notification-To with the configured sender address (RFC 8098). Recipient software may refuse or automate the request; manual confirmation is not enforceable. No tracking pixels, no automatic MDN responses, no claim of actual delivery or reading, and no legal acknowledgement. Incoming receipt messages can be read as normal mail; correlation and receipt status indexing are not yet implemented.
