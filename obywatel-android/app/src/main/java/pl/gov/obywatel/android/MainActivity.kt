@@ -945,7 +945,16 @@ private val armedServiceDocumentIds = setOf(
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
     id to when {
-        id in setOf("identity", "receipts", "foreign_prescription", "payment_transactions", INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID) -> "dashboard"
+        id in setOf(
+            "identity", "receipts", "foreign_prescription", "payment_transactions",
+            INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID,
+            "export_customs_import_evidence_holy_see",
+            "export_customs_import_evidence_vatican_city",
+            "export_customs_import_evidence_aria",
+            "export_delivery_declaration_holy_see",
+            "export_delivery_declaration_vatican_city",
+            "export_delivery_declaration_aria"
+        ) -> "dashboard"
         id.startsWith("vat_") -> "other"
         id.startsWith("migration_") -> "other"
         id == "financial_service" -> "other"
@@ -957,6 +966,7 @@ internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id,
 }
 private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "all_hidden_except_identity_v1"
 private const val INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY = "international_medical_certificate_dashboard_v1"
+private const val HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY = "humanitarian_export_evidence_dashboard_v1"
 private const val DONATION_LEDGER_VISIBILITY_MIGRATION_KEY = "donation_ledgers_hidden_by_default_v1"
 private const val ARMED_SERVICE_VISIBILITY_MIGRATION_KEY = "armed_service_group_visible_v1"
 private const val ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY = "armed_service_dashboard_cleanup_v1"
@@ -1069,6 +1079,27 @@ private fun loadDocumentPlacements(context: Context): Map<String, String> {
         }
         editor.putBoolean(DONATION_LEDGER_VISIBILITY_MIGRATION_KEY, true)
         check(editor.commit()) { "Nie udało się zastosować domyślnej widoczności ewidencji darowizn." }
+    }
+    if (!prefs.getBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, false)) {
+        // Udostępnij sześć formularzy eksportu humanitarnego na pulpicie także
+        // w istniejących instalacjach. Wcześniejsza wersja katalogu zapisywała
+        // nowe dokumenty jako ukryte z ustawienia domyślnego; ta migracja
+        // przenosi je na pulpit jeden raz. Późniejsze wybory użytkownika są zachowane.
+        val humanitarianIds = setOf(
+            "export_customs_import_evidence_holy_see",
+            "export_customs_import_evidence_vatican_city",
+            "export_customs_import_evidence_aria",
+            "export_delivery_declaration_holy_see",
+            "export_delivery_declaration_vatican_city",
+            "export_delivery_declaration_aria"
+        )
+        val editor = prefs.edit()
+        humanitarianIds.forEach { id ->
+            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
+            if (prefs.getString(key, null) != "dashboard") editor.putString(key, "dashboard")
+        }
+        editor.putBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, true)
+        check(editor.commit()) { "Nie udało się udostępnić formularzy eksportu humanitarnego." }
     }
     if (!prefs.getBoolean(INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY, false)) {
         // Udostępnij kafelek zaświadczenia medycznego również na istniejących instalacjach.
