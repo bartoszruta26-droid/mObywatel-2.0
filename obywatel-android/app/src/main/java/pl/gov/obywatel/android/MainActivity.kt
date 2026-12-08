@@ -942,6 +942,7 @@ internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id,
     id to when {
         id in setOf("identity", "receipts", "foreign_prescription", "payment_transactions", INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID) -> "dashboard"
         id.startsWith("vat_") -> "other"
+        id.startsWith("migration_") -> "other"
         id == "financial_service" -> "other"
         // Donation ledger cards are available in the catalog but never shown by default.
         id in setOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
