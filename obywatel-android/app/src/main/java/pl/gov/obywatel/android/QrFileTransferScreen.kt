@@ -202,15 +202,19 @@ internal fun QrFileTransferScreen() {
         if (running && transmission != null && images.size == transmission.size) {
             val selection = repairSelection
             val total = selection?.size ?: transmission.size
+            var start = withFrameNanos { it }
             while (true) {
                 bitmap = images[selection?.get(index) ?: index]
                 if (total == 1) break
-                // Hold each image for at least the selected interval, synchronized to screen frames.
-                val start = withFrameNanos { it }
+                // One display-clock boundary per transition. Never skip frames to catch up.
                 val duration = interval.toLong() * 1_000_000L
                 do {
                     val now = withFrameNanos { it }
-                    if (now - start >= duration) break
+                    // Sub-millisecond tolerance avoids an extra refresh due to clock rounding.
+                    if (now - start >= duration - 500_000L) {
+                        start = now
+                        break
+                    }
                 } while (true)
                 index = (index + 1) % total
             }
@@ -239,7 +243,7 @@ internal fun QrFileTransferScreen() {
         frames?.let { transmission ->
             Text("${transmission.meta.count} ramek danych, ${transmission.size - transmission.meta.count} naprawczych")
             Text("Rozmiar danych: ${transmission.meta.size} B → ${transmission.meta.wireSize} B" + if (transmission.meta.compressed) " (kompresja bezstratna)" else " (bez kompresji)")
-            Text("Interwał: $interval ms • cykl co najmniej ${(repairSelection?.size ?: transmission.size).toLong() * interval / 1000} s")
+            Text("Interwał: $interval ms • cykl nominalnie ${(repairSelection?.size ?: transmission.size).toLong() * interval / 1000} s")
             OutlinedButton(enabled = !receiving && !running && !busy, onClick = {
                 repairScanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Zeskanuj żądanie brakujących bloków"))
             }) { Text("Skanuj żądanie naprawy od odbiorcy") }
