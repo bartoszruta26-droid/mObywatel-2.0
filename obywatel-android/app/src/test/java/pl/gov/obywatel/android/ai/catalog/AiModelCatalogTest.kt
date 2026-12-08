@@ -96,6 +96,35 @@ class AiModelCatalogTest {
     }
 
     @Test
+    fun rejectsOverflowManifestRevisionAndSchemaVersion() {
+        val base = manifest(modelJson())
+        val overflow = base.replace("\"models\"", "\"revision\":9223372036854775808,\"models\"")
+        assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(overflow) }
+        val invalidSchema = JSONObject(base).put("schemaVersion", 4_294_967_297L).toString()
+        assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(invalidSchema) }
+    }
+
+    @Test
+    fun rejectsCoercedResourceLimitsIdentitiesAndAbiRestrictions() {
+        val invalidModels = listOf(
+            modelJson().put("minimumRamBytes", "4096"),
+            modelJson().put("id", 42),
+            modelJson().put("requiredAbis", "arm64-v8a"),
+            modelJson().put("languages", JSONArray().put(true))
+        )
+        invalidModels.forEach { model ->
+            assertThrows(ModelManifestException::class.java) { AiModelManifestParser.parse(manifest(model)) }
+        }
+        val optional = modelJson().apply {
+            remove("requiredAbis")
+            put("minimumRamBytes", JSONObject.NULL)
+        }
+        val parsed = AiModelManifestParser.parse(manifest(optional)).models.single()
+        assertTrue(parsed.requiredAbis.isEmpty())
+        assertNull(parsed.minimumRamBytes)
+    }
+
+    @Test
     fun rejectsUnsafeIdsAndNonHttpsSources() {
         assertThrows(ModelManifestException::class.java) {
             AiModelManifestParser.parse(manifest(modelJson(id = "../escape")))
