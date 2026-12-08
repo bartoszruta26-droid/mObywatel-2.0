@@ -3004,15 +3004,20 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
             ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
         }
-        CollapsibleGraphicSettingsSection("Bezpieczeństwo i wygląd aplikacji") {
-            ProfileActionCard("Ustawienia aplikacji", "Motyw, tła ekranów, hasło i PIN oraz animacja kafelków", Icons.Filled.Settings, onManageApplicationAppearance)
+        CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
+            LocalAccessSettings()
         }
-        CollapsibleGraphicSettingsSection("Wygląd i organizacja dokumentów") {
-            ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
+        CollapsibleGraphicSettingsSection("Wygląd aplikacji") {
+            ProfileActionCard("Ustawienia aplikacji", "Motyw, tła ekranów, ikony i animacja kafelków", Icons.Filled.Settings, onManageApplicationAppearance)
             ProfileActionCard("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", Icons.Filled.Visibility, onManageDocumentVisibility)
+            ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
             ProfileActionCard("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", Icons.Filled.ImageIcon, onManageDocumentBrandAssets)
+            ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
         }
-        CollapsibleGraphicSettingsSection("Narzędzia i dokumenty") {
+        CollapsibleGraphicSettingsSection("Narzędzia") {
+            MoreResourceTile("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów",
+                R.drawable.lib_ic_edit, "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
+                onClick = onManageDocumentEditing)
             ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
             ProfileActionCard("Archiwum materiałów – pobierz moje pliki", "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu", Icons.Filled.Public, onOpenStudiaOnlineArchive)
             ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
@@ -3028,15 +3033,8 @@ private fun SettingsMenuScreen(
         ProfileActionCard("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", Icons.Filled.Description, onImportAll)
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
-        CollapsibleGraphicSettingsSection("Edycja danych i rachunków") {
+        CollapsibleGraphicSettingsSection("Finanse") {
         ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
-        ProfileActionCard(
-            "Edytuj dane dokumentów",
-            "Otwórz katalog wszystkich dokumentów, uporządkowany w rozwijane grupy. Każdy dokument ma osobny formularz edycji.",
-            Icons.Filled.Description,
-            onManageDocumentEditing
-        )
-        ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
         }
         Text("Dane możesz uzupełniać własnym oświadczeniem, wskazując ich źródło, podstawę i zakres odpowiedzialności.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
