@@ -186,7 +186,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     }
     if (exportAndroidConfirm) AlertDialog(onDismissRequest = { exportAndroidConfirm = false },
         title = { Text("Zapisz kontakty w Androidzie?") },
-        text = { Text("Zostaną dodane brakujące kontakty lokalne z adresami e-mail. Istniejące kontakty nie będą nadpisywane ani usuwane. System może synchronizować książkę adresową z kontem urządzenia.") },
+        text = { Text("Zostaną dodane brakujące kontakty lokalne z adresami e-mail lub numerami telefonu. Istniejące kontakty nie będą nadpisywane ani usuwane. System może synchronizować książkę adresową z kontem urządzenia.") },
         confirmButton = { TextButton(onClick = {
             exportAndroidConfirm = false
             val permissions = arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS)
