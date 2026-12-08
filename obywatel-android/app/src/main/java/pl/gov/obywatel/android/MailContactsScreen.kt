@@ -84,6 +84,11 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
             }
         }
     }
+    val readAndroidPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) work {
+            MailContactStore.replaceSource(context, account, MailAndroidContacts.SOURCE, MailAndroidContacts.read(context))
+        } else status = "Nie przyznano dostępu do kontaktów Androida."
+    }
     val pickAndroid = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) work {
@@ -127,6 +132,12 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                 }
             }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pobierz kontakty Nextcloud") }
             OutlinedButton(onClick = {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CONTACTS)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    work { MailContactStore.replaceSource(context, account, MailAndroidContacts.SOURCE, MailAndroidContacts.read(context)) }
+                } else readAndroidPermission.launch(android.Manifest.permission.READ_CONTACTS)
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Synchronizuj książkę Androida") }
+            OutlinedButton(onClick = {
                 runCatching { pickAndroid.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Email.CONTENT_URI)) }
                     .onFailure { status = "Brak systemowego wyboru kontaktu." }
             }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Wybierz kontakt Androida") }
@@ -146,7 +157,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                         Text(contact.name, style = MaterialTheme.typography.titleMedium)
                         Text(contact.emails.joinToString(", "), style = MaterialTheme.typography.bodySmall)
                         if (contact.groups.isNotEmpty()) Text(contact.groups.joinToString(" • "), style = MaterialTheme.typography.labelSmall)
-                        if (contact.source != "local") Text("CardDAV • kopia lokalna", style = MaterialTheme.typography.labelSmall)
+                        if (contact.source != "local") Text(if (contact.source == MailAndroidContacts.SOURCE) "Android • kopia lokalna" else "CardDAV • kopia lokalna", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
