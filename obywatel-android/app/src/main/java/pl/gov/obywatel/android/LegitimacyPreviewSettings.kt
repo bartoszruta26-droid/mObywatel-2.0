@@ -1132,6 +1132,24 @@ private fun previewThumbnail(context: Context, assetId: String): Bitmap? {
     if (thumbnail !== bitmap) bitmap.recycle()
     return thumbnail
 }
+/** Settings tile, initially collapsed; contents are composed only on expansion. */
+@Composable
+internal fun CollapsibleGraphicSettingsSection(title: String, content: @Composable () -> Unit) {
+    var expanded by remember(title) { mutableStateOf(false) }
+    MoreTileSurface {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall)
+                Text(if (expanded) "Zwiń ⌃" else "Rozwiń ⌄", style = MaterialTheme.typography.labelMedium)
+            }
+            if (expanded) Column(Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+        }
+    }
+}
+
 @Composable
 internal fun LegitimacyPreviewSettingsPanel(
     documentKey: String,
@@ -1256,12 +1274,15 @@ internal fun LegitimacyPreviewSettingsPanel(
                 fontWeight = FontWeight.Bold
             )
             if (assetSelectionOnly) {
+                CollapsibleGraphicSettingsSection("Widoczność legitymacji") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = settings.showCard, onCheckedChange = { update(settings.copy(showCard = it)) })
                     Text("Wyświetlaj tę legitymację")
                 }
+                }
             }
             if (!assetSelectionOnly) {
+            CollapsibleGraphicSettingsSection("Orientacja i widoczność") {
             Text("Orientacja", fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = settings.orientation == "PIONOWA", onClick = { selectOrientation("PIONOWA") })
@@ -1278,6 +1299,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                 Checkbox(checked = settings.showReverse, onCheckedChange = { update(settings.copy(showReverse = it)) })
                 Text("Wyświetlaj rewers (domyślnie ukryty)")
             }
+            }
+            CollapsibleGraphicSettingsSection("Kolory i filtry") {
             Text(if (assetSelectionOnly) "Indywidualny kolor czcionki" else "Domyślny kolor czcionki wszystkich legitymacji", fontWeight = FontWeight.SemiBold)
             if (assetSelectionOnly) {
                 FilterChip(selected = individualFontColor.isBlank(), onClick = { updateFontColor("") }, label = { Text("Kolor wspólny") })
@@ -1313,6 +1336,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             }
             Text("Filtr dotyczy wyłącznie fotografii posiadacza i godła / herbu. Pozostałe grafiki zachowują oryginalne kolory.",
                 style = MaterialTheme.typography.bodySmall)
+            }
+            CollapsibleGraphicSettingsSection("Widoczność elementów graficznych") {
             Text("Elementy graficzne", fontWeight = FontWeight.SemiBold)
             listOf(
                 Triple(settings.showPhoto, "Fotografia", { v: Boolean -> update(settings.copy(showPhoto = v)) }),
@@ -1324,6 +1349,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                     Text(label, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            }
+            CollapsibleGraphicSettingsSection("Relief i efekty optyczne 3D") {
             Text("Mapa wypukłości SVG", fontWeight = FontWeight.SemiBold)
             Text(
                 "Wybierz grafikę wektorową używaną jako źródło reliefu. Kształty i przezroczystość SVG zostaną zrasteryzowane do mapy wysokości. Możesz wskazać logo, godło, znak wodny albo hologram przypisany do tej legitymacji.",
@@ -1406,6 +1433,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             OpticalMapEditor("Logo", settings.logoBumpMapAssetId, settings.logoBumpStrength, opticalChoices) { id, value -> update(settings.copy(logoBumpMapAssetId = id, logoBumpStrength = value, opticalMapsConfigured = true)) }
             OpticalMapEditor("Znaki wodne", settings.watermarkBumpMapAssetId, settings.watermarkBumpStrength, opticalChoices) { id, value -> update(settings.copy(watermarkBumpMapAssetId = id, watermarkBumpStrength = value, opticalMapsConfigured = true)) }
             OpticalMapEditor("Hologram", settings.hologramBumpMapAssetId, settings.hologramBumpStrength, opticalChoices) { id, value -> update(settings.copy(hologramBumpMapAssetId = id, hologramBumpStrength = value, opticalMapsConfigured = true)) }
+            }
+            CollapsibleGraphicSettingsSection("Warstwy i rozmieszczenie grafik") {
             Text("Elementy graficzne legitymacji", fontWeight = FontWeight.SemiBold)
             Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
             val editableGraphics = defaultCredentialGraphicElements(settings)
@@ -1508,7 +1537,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj element graficzny (${editableGraphics.size + 1})") }
             Text("Widoczność pól ustawiasz bezpośrednio przy odpowiednim polu danych.", style = MaterialTheme.typography.bodySmall)
             }
-            if (true) {
+            }
+            CollapsibleGraphicSettingsSection("Herb, godło, flaga i logo") {
             Text(
                 if (documentKey == GLOBAL_LEGITIMACY_APPEARANCE_KEY) "Wybierz wspólne zasoby graficzne dla wszystkich legitymacji."
                 else "Wybierz zasoby graficzne przypisane do tego dokumentu.",
@@ -1572,6 +1602,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/svg+xml")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Wczytaj własne logo")
             }
+            }
+            CollapsibleGraphicSettingsSection("Tła legitymacji i kafelków") {
             val backgroundChoices = remember(documentKey, assets) { listOf(Triple("", "Domyślne tło", null)) +
                 builtInCredentialBackgrounds.map { (resourceName, label) ->
                     val id = BUILTIN_BACKGROUND_PREFIX + resourceName
@@ -1636,6 +1668,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                     FilterChip(selected = settings.tileVectorMotifId == id, onClick = { update(settings.copy(tileVectorMotifId = id)) }, label = { Text(label) })
                 }
             }
+            }
+            CollapsibleGraphicSettingsSection("Miniikony kafelków") {
             Text("Miniikona kafelka", fontWeight = FontWeight.SemiBold)
             val iconChoices = remember(context) {
                 listOf("" to "Automatyczna") + tileIconChoices.filter {
@@ -1661,6 +1695,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            }
+            CollapsibleGraphicSettingsSection("Hologram i animacja") {
             Text("Animowany hologram", fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = settings.showHologram, onCheckedChange = { update(settings.copy(showHologram = it)) })
@@ -1683,6 +1719,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             Slider(settings.hologramOffsetX, { update(settings.copy(hologramOffsetX = it)) }, valueRange = -120f..120f)
             Text("Położenie pionowe hologramu: ${settings.hologramOffsetY.toInt()} dp")
             Slider(settings.hologramOffsetY, { update(settings.copy(hologramOffsetY = it)) }, valueRange = -120f..120f)
+            }
+            CollapsibleGraphicSettingsSection("Paleta kolorów kafelków") {
             Text("Kolor gradientowego tła kafelka — paleta heraldyczna", fontWeight = FontWeight.SemiBold)
             tileGradientPaletteOptions.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1702,9 +1740,10 @@ internal fun LegitimacyPreviewSettingsPanel(
                     repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
+            if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             if (!assetSelectionOnly) {
+            CollapsibleGraphicSettingsSection("Typografia etykiet i danych") {
             Text("Typografia etykiet", fontWeight = FontWeight.SemiBold)
             Text("Skala etykiet: ${"%.2f".format(settings.labelScale)}")
             Slider(settings.labelScale, { update(settings.copy(labelScale = it)) }, valueRange = 0.6f..2f)
@@ -1742,6 +1781,8 @@ internal fun LegitimacyPreviewSettingsPanel(
                     }
                 }
             }
+            }
+            CollapsibleGraphicSettingsSection("Przywracanie ustawień") {
             OutlinedButton(onClick = {
                 update(settings.copy(graphicElements = defaultCredentialGraphicElements(settings).mapIndexed { index, element -> element.copy(x = if (index == 1) 76f else 0f, y = 0f, scale = 1f, rotation = 0f, captionScale = 1f) }, graphicScale = 1f, graphicRotation = 0f, graphicOffsetX = 0f,
                     graphicOffsetY = 0f, crestScale = 1f, crestRotation = 0f, crestOffsetX = 0f,
@@ -1750,9 +1791,12 @@ internal fun LegitimacyPreviewSettingsPanel(
                     labelOffsetY = 0f, valueScale = 1f, valueRotation = 0f, valueOffsetX = 0f,
                     valueOffsetY = 0f, fontFamily = "sans"))
             }, modifier = Modifier.fillMaxWidth()) { Text("Przywróć domyślne przekształcenia") }
+            }
             if (showCredentialPreview) {
+                CollapsibleGraphicSettingsSection("Podgląd legitymacji") {
                 CredentialTemplatePreview(documentKey, settings, assetRevision)
                 Text("Wspólny schemat edycji zachowuje indywidualne zasoby i dane wybranego dokumentu.", style = MaterialTheme.typography.labelSmall)
+                }
             }
             } else {
                 Text("Przypisanie grafiki dotyczy wyłącznie tego dokumentu i nie zmienia pozostałych legitymacji.", style = MaterialTheme.typography.labelSmall)
