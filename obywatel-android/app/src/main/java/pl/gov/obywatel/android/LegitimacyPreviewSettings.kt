@@ -1159,11 +1159,11 @@ private fun previewThumbnail(context: Context, assetId: String): Bitmap? {
 /** Descriptive, topic-specific icons for expandable settings tiles. */
 internal fun settingsSectionPresentation(title: String): Pair<Int, String> = when (title) {
     "Komunikacja i integracje" -> R.drawable.lib_ic_cloud to "Asystent, poczta, serwery i języki"
-    "Bezpieczeństwo i wygląd aplikacji" -> R.drawable.lib_ic_shield to "Motyw, dostęp i preferencje aplikacji"
-    "Wygląd i organizacja dokumentów" -> R.drawable.lib_ic_wallet to "Widoczność, układ i zasoby"
-    "Narzędzia i dokumenty" -> R.drawable.lib_ic_folder to "Pliki, katalog i narzędzia"
+    "Bezpieczeństwo" -> R.drawable.lib_ic_shield to "Hasło i PIN aplikacji"
+    "Wygląd aplikacji" -> R.drawable.lib_ic_image to "Motywy, widoczność, układ i wzory"
+    "Narzędzia" -> R.drawable.lib_ic_folder to "Edycja danych, pliki i katalog dokumentów"
     "Kopie zapasowe i przenoszenie danych" -> R.drawable.lib_ic_sync to "Odzyskiwanie, import i eksport"
-    "Edycja danych i rachunków" -> R.drawable.lib_ic_edit to "Formularze i ewidencje"
+    "Finanse" -> R.drawable.lib_ic_wallet to "Rachunki płatnicze i ewidencje"
     "Wygląd kafelków w oknie Dokumenty" -> R.drawable.lib_ic_image to "Rozmiar i układ kafelków"
     "Źródło dokumentu" -> R.drawable.lib_ic_upload to "Pochodzenie i załączniki"
     "Dane osoby i dokumentu" -> R.drawable.lib_ic_account to "Pola informacyjne"
