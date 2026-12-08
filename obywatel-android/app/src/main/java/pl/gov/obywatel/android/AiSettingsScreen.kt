@@ -107,6 +107,8 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
         }
         ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
             androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
+        TabletModelDiscoveryPanel()
+        HorizontalDivider()
         Text("Modele Qwen • GGUF", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("Źródło: oficjalne repozytoria Qwen, licencja Apache-2.0. Rozmiary plików są przybliżone; wymagania RAM są wyższe od rozmiaru pliku. Wybór nie oznacza aktywacji.",
             style = MaterialTheme.typography.bodySmall)
