@@ -47,7 +47,7 @@ import com.journeyapps.barcodescanner.DefaultDecoderFactory
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -82,7 +82,9 @@ internal fun QrFileTransferScreen() {
     val scope = rememberCoroutineScope()
     var frames by remember { mutableStateOf<QrFileProtocol.Transmission?>(null, referentialEqualityPolicy()) }
     var profile by remember { mutableStateOf(QrFileProtocol.Profile.BALANCED) }
-    var interval by remember { mutableIntStateOf(250) }
+    var interval by remember { mutableIntStateOf(100) }
+    var prepared by remember { mutableStateOf<List<Bitmap>>(emptyList(), referentialEqualityPolicy()) }
+    var preparing by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf<Triple<String, String, ByteArray>?>(null) }
     var repaired by remember { mutableIntStateOf(0) }
     var repeated by remember { mutableIntStateOf(0) }
@@ -168,22 +170,48 @@ internal fun QrFileTransferScreen() {
             busy = true
             try {
                 frames = withContext(Dispatchers.Default) { QrFileProtocol.encode(file.first, file.second, file.third, profile, compress = true) }
-                status = "Plik gotowy do transferu."
+                status = "Dane gotowe. Przygotowywanie obrazów QR…"
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { status = "Nie można przygotować pliku: ${e.message ?: "błąd danych"}" }
             finally { busy = false }
         }
     }
-    LaunchedEffect(frames?.meta?.id, running, interval, repairSelection) {
+    // The wire-size limit bounds this cache to at most 104 small module bitmaps.
+    // Generate once outside the timed display loop; reuse for selective retransmission.
+    LaunchedEffect(frames?.meta?.id) {
+        prepared = emptyList()
         val transmission = frames
-        if (running && transmission != null) {
+        if (transmission != null) {
+            preparing = true
+            try {
+                prepared = withContext(Dispatchers.Default) {
+                    transmission.indices.map { frameIndex ->
+                        ensureActive()
+                        fileQrBitmap(transmission[frameIndex], transmission.meta.profile)
+                    }
+                }
+                status = "Wszystkie obrazy QR gotowe."
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { status = "Nie można przygotować obrazów QR." }
+            finally { preparing = false }
+        } else preparing = false
+    }
+    LaunchedEffect(frames?.meta?.id, running, interval, repairSelection, prepared) {
+        val transmission = frames
+        val images = prepared
+        if (running && transmission != null && images.size == transmission.size) {
+            val selection = repairSelection
+            val total = selection?.size ?: transmission.size
             while (true) {
-                val selection = repairSelection
-                val total = selection?.size ?: transmission.size
-                val frameIndex = selection?.get(index) ?: index
-                bitmap = withContext(Dispatchers.Default) { fileQrBitmap(transmission[frameIndex], transmission.meta.profile) }
+                bitmap = images[selection?.get(index) ?: index]
                 if (total == 1) break
-                delay(interval.toLong())
+                // Hold each image for at least the selected interval, synchronized to screen frames.
+                val start = withFrameNanos { it }
+                val duration = interval.toLong() * 1_000_000L
+                do {
+                    val now = withFrameNanos { it }
+                    if (now - start >= duration) break
+                } while (true)
                 index = (index + 1) % total
             }
         } else bitmap = null
@@ -194,12 +222,12 @@ internal fun QrFileTransferScreen() {
         Text("Bez internetu. TXT, MD, DOC, DOCX, CSV, XML do 128 KiB, SVG do 32 KiB. Po kompresji maksymalnie 64 KiB. Inne formaty nie są obsługiwane.")
         Text("Kody nie są szyfrowane: każdy, kto je zeskanuje, może odtworzyć plik. Używaj tylko dla niesensytywnych danych. SHA-256 sprawdza kompletność, nie tożsamość nadawcy.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(enabled = !busy && !receiving, onClick = { pick.launch(QrFileProtocol.pickerTypes) }) { Text("Wybierz plik do wysłania") }
+        Button(enabled = !busy && !preparing && !receiving, onClick = { pick.launch(QrFileProtocol.pickerTypes) }) { Text("Wybierz plik do wysłania") }
         if (source != null) {
             Text("Profil transferu")
             QrFileProtocol.Profile.entries.forEach { option ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = profile == option, enabled = !busy && !running && !receiving, onClick = { profile = option })
+                    RadioButton(selected = profile == option, enabled = !busy && !preparing && !running && !receiving, onClick = { profile = option })
                     Text(when (option) {
                         QrFileProtocol.Profile.ROBUST -> "Odporny Q — 750 B"
                         QrFileProtocol.Profile.BALANCED -> "Zrównoważony M — 1350 B"
@@ -219,8 +247,15 @@ internal fun QrFileTransferScreen() {
                 Text("Ponawianie: ${selection.size} ramek")
                 TextButton(onClick = { repairSelection = null; index = 0 }, enabled = !running) { Text("Wróć do pełnej sekwencji") }
             }
-            Slider(value = interval.toFloat(), onValueChange = { interval = it.toInt() }, valueRange = 150f..900f, enabled = !running)
-            Button(enabled = !receiving && !busy, onClick = { running = true }) { Text("Wyświetl kody QR na pełnym ekranie") }
+            Text("100 ms: 10 QR/s (kamera 30 kl./s); 50 ms: 20 QR/s (kamera 60 kl./s). Tempo rzeczywiste zależy od dekodera i wyświetlacza.")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(50, 100, 250).forEach { ms ->
+                    FilterChip(selected = interval == ms, onClick = { interval = ms }, label = { Text("$ms ms") }, enabled = !running)
+                }
+            }
+            Slider(value = interval.toFloat(), onValueChange = { interval = (it.toInt() / 50 * 50).coerceIn(50, 900) }, valueRange = 50f..900f, steps = 16, enabled = !running)
+            if (preparing) Text("Przygotowywanie obrazów QR…")
+            Button(enabled = !receiving && !busy && !preparing && prepared.size == transmission.size, onClick = { running = true }) { Text("Wyświetl kody QR na pełnym ekranie") }
         }
         if (running) {
             Dialog(onDismissRequest = { running = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -243,7 +278,7 @@ internal fun QrFileTransferScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Tempo: $interval ms")
                             TextButton(onClick = { interval = (interval + 100).coerceAtMost(900) }) { Text("Wolniej") }
-                            TextButton(onClick = { interval = (interval - 50).coerceAtLeast(150) }) { Text("Szybciej") }
+                            TextButton(onClick = { interval = (interval - 50).coerceAtLeast(50) }) { Text("Szybciej") }
                         }
                         OutlinedButton(onClick = { running = false }) { Text("Zakończ wyświetlanie") }
                     }
