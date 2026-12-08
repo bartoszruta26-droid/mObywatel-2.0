@@ -3545,7 +3545,6 @@ private fun DashboardDocumentGrid(
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var dropTargetId by remember { mutableStateOf<String?>(null) }
     var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
-    var openedStackId by remember { mutableStateOf<String?>(null) }
     var gridOrigin by remember { mutableStateOf(Offset.Zero) }
     var splitOrigin by remember { mutableStateOf(Offset.Zero) }
     var splitSize by remember { mutableStateOf(IntSize.Zero) }
@@ -3777,7 +3776,6 @@ private fun DashboardDocumentGrid(
                                             stacks.putAll(nextStacks)
                                             persistStacks()
                                             persistVisibleOrder(nextOrder)
-                                            openedStackId = null
                                         } else if (draggedId == id) {
                                             val targetId = dropTargetId
                                             if (targetId != null && targetId != id) {
@@ -3844,16 +3842,9 @@ private fun DashboardDocumentGrid(
                                                 style = if (tileStyle == "small") MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                            if (index == 0) {
-                                                Box(Modifier.size(28.dp).clickable { openedStackId = id },
-                                                    contentAlignment = Alignment.Center) {
-                                                    Text("⋮", color = Color.White, fontWeight = FontWeight.Bold)
-                                                }
-                                            } else {
-                                                Image(painter = painterResource(documentTileIconResource(context, memberId, memberIcon)),
-                                                    contentDescription = null, modifier = Modifier.size(18.dp),
-                                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
-                                            }
+                                            Image(painter = painterResource(documentTileIconResource(context, memberId, memberIcon)),
+                                                contentDescription = null, modifier = Modifier.size(18.dp),
+                                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
                                         }
                                     }
                                 }
@@ -3975,44 +3966,7 @@ private fun DashboardDocumentGrid(
         }
     }
     }
-    val selectedStack = openedStackId?.let { stacks[it] }.orEmpty()
-        .mapNotNull { memberId -> orderedDocuments.firstOrNull { it.first == memberId } }
-    if (openedStackId != null && selectedStack.isNotEmpty()) {
-        Card(Modifier.fillMaxWidth().then(if (motionEnabled) Modifier.animateContentSize() else Modifier).testTag("expanded-document-stack")) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Stos dokumentów", fontWeight = FontWeight.Bold)
-                selectedStack.forEach { (memberId, memberTitle, _) ->
-                    Card(Modifier.fillMaxWidth().clickable { openedStackId = null; onOpen(memberId) }) {
-                        Box(Modifier.fillMaxWidth().height(64.dp)) {
-                            DocumentTileArtwork(memberId, Modifier.fillMaxSize())
-                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(memberTitle, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                TextButton(onClick = {
-                                    val root = openedStackId ?: return@TextButton
-                                    val remaining = selectedStack.map { it.first }.filterNot { it == memberId }
-                                    val updated = DocumentTileStackState.removeMember(stacks.toMap(), root, memberId)
-                                    stacks.clear()
-                                    stacks.putAll(updated)
-                                    persistStacks()
-                                    openedStackId = remaining.firstOrNull()?.takeIf { remaining.size >= 2 }
-                                }) { Text("Wyjmij", color = Color.White) }
-                            }
-                        }
-                    }
-                }
-                Row {
-                    TextButton(onClick = {
-                        val separated = DocumentTileStackState.separate(stacks.toMap(), selectedStack.first().first)
-                        stacks.clear()
-                        stacks.putAll(separated)
-                        persistStacks()
-                        openedStackId = null
-                    }) { Text("Rozdziel stos") }
-                    TextButton(onClick = { openedStackId = null }) { Text("Zwiń") }
-                }
-            }
-        }
-    }
+
 }
 private fun documentTileIconResource(context: Context, documentKey: String, fallback: Int): Int {
     val selected = context.getSharedPreferences("legitimacy_preview_preferences", Context.MODE_PRIVATE)
