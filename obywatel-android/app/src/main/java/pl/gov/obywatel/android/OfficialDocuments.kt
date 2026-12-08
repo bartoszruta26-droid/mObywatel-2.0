@@ -63,8 +63,11 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
         Text(if(readOnly) "Dokumenty urzędowe i ubezpieczeniowe" else "Formularze i ewidencja dokumentów", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
         Text("Wprowadzaj dane zgodnie z dokumentem źródłowym. Pliki i wpisy zachowują status nadany im przez właściwego wystawcę.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(selected==null) {
-            if (!readOnly) JsonDocumentCatalogPanel()
-            officialDocTypes.forEach { type ->
+            if (!readOnly) CollapsibleGraphicSettingsSection("Szablony dokumentów") { JsonDocumentCatalogPanel() }
+            officialDocTypes.groupBy { documentVisibilityGroup(it.id) }.forEach { (group, types) ->
+                androidx.compose.runtime.key(group) {
+                CollapsibleGraphicSettingsSection(group) {
+            types.forEach { type ->
                 val values=records[type.id].orEmpty()
                 val populated=values.values.any { it.isNotBlank() }
                 MoreTileSurface(Modifier.clickable { selected=type.id }) {
@@ -79,6 +82,9 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                             Text("Otwórz",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                         }
                     }
+                }
+            }
+                }
                 }
             }
         } else {
