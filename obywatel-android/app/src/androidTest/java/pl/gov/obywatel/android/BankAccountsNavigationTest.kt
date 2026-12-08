@@ -298,6 +298,41 @@ class BankAccountsNavigationTest {
     }
 
     @Test
+    fun identityTileIsInsideSelectedDocumentSectionAndCanBeHidden() {
+        openSettingsMenu()
+        openSettingsGroup("Wygląd i organizacja dokumentów")
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        expandVisibilityGroup("Służba osobista")
+        composeRule.onNodeWithTag("document-placement-identity-other").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithContentDescription("Dokumenty").performClick()
+        waitForTag("dashboard-other-documents-heading")
+        composeRule.onNodeWithTag("dashboard-other-documents-heading").assertExists()
+        val cards = composeRule.onAllNodesWithTag("identity-dashboard-card-large").fetchSemanticsNodes() +
+            composeRule.onAllNodesWithTag("identity-dashboard-card-small").fetchSemanticsNodes() +
+            composeRule.onAllNodesWithTag("identity-dashboard-card-list").fetchSemanticsNodes()
+        org.junit.Assert.assertEquals(1, cards.size)
+        val heading = composeRule.onNodeWithTag("dashboard-other-documents-heading").fetchSemanticsNode()
+        org.junit.Assert.assertTrue(cards.single().positionInRoot.y >= heading.positionInRoot.y)
+        composeRule.onNodeWithText("Więcej").performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithText("Ustawienia").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        openSettingsGroup("Wygląd i organizacja dokumentów")
+        composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        expandVisibilityGroup("Służba osobista")
+        composeRule.onNodeWithTag("document-placement-identity-hidden").performScrollToWithClock().performClick()
+        advanceAfterInteraction()
+        composeRule.onNodeWithContentDescription("Dokumenty").performClick()
+        advanceAfterInteraction()
+        listOf("large", "small", "list").forEach { style ->
+            composeRule.onNodeWithTag("identity-dashboard-card-$style").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun applicationTileSizeSettingAlsoResizesIdentityDashboardCard() {
         openSettingsMenu()
         openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
