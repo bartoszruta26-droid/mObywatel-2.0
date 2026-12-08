@@ -23,4 +23,18 @@ class NextcloudTablesCodecTest {
         val oversized = (1..51).joinToString(",", "[", "]") { """{"id":$it,"data":[]}""" }
         assertTrue(runCatching { NextcloudTablesCodec.rows(oversized) }.isFailure)
     }
+    @Test fun writePayloadContainsOnlyExplicitlyChangedSupportedColumns() {
+        val cols = listOf(NextcloudTableColumn(9, "Nazwa", "text", "line"),
+            NextcloudTableColumn(10, "Wybór", "selection", ""))
+        val raw = NextcloudTablesCodec.textChanges(cols, mapOf(9L to "Nowa wartość"))
+        val data = org.json.JSONObject(raw).getJSONObject("data")
+        assertEquals(1, data.length())
+        assertEquals("Nowa wartość", data.getString("9"))
+        assertFalse(data.has("10"))
+        assertTrue(runCatching { NextcloudTablesCodec.textChanges(cols, mapOf(10L to "1")) }.isFailure)
+        assertTrue(runCatching { NextcloudTablesCodec.textChanges(cols, mapOf(999L to "x")) }.isFailure)
+        assertTrue(runCatching { NextcloudTablesCodec.textChanges(cols, emptyMap()) }.isFailure)
+        assertTrue(runCatching { NextcloudTablesCodec.textChanges(cols, mapOf(9L to "a".repeat(4001))) }.isFailure)
+    }
+
 }
