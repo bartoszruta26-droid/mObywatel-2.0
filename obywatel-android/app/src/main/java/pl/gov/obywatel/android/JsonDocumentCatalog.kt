@@ -71,7 +71,7 @@ internal object JsonDocumentTemplateCodec {
 /** Only template metadata, never saved form values, attachments, or signing keys. */
 internal object JsonDocumentCatalog {
     private const val MAX_CUSTOM = 128
-    private val safeId = Regex("[a-zA-Z0-9_]{1,120}")
+    private val safeId = Regex("[a-zA-Z0-9_-]{1,120}")
     private fun root(context: Context) = File(context.filesDir, "document-catalog-v1")
     private fun builtin(context: Context) = File(root(context), "documents/builtin")
     private fun custom(context: Context) = File(root(context), "documents/custom")

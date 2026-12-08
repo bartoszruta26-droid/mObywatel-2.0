@@ -71,7 +71,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                     Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Filled.Description,contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(30.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(type.title,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface)
+                            Text(OfficialDocumentContentRepository.title(context, type.id, type.title),fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface)
                             Text(if(populated) "Dane zapisane" else "Brak danych",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
