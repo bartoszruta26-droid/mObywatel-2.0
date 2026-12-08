@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 internal data class MailDraft(val to: String = "", val subject: String = "", val text: String = "",
-    val replyToMessageId: String? = null, val attachments: List<OutgoingMailAttachment> = emptyList())
+    val replyToMessageId: String? = null, val attachments: List<OutgoingMailAttachment> = emptyList(), val receipts: MailReceiptOptions = MailReceiptOptions())
 
 @Composable
 internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String,
@@ -63,6 +63,26 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
             }
         }
         OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && !loading && draft.attachments.size < 5) { Text("Dodaj załącznik") }
+        CollapsibleGraphicSettingsSection("Potwierdzenia wiadomości") {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = draft.receipts.delivery, onCheckedChange = {
+                    draft = draft.copy(receipts = draft.receipts.copy(delivery = it))
+                }, enabled = !busy)
+                Column(Modifier.weight(1f)) {
+                    Text("Automatyczne potwierdzenie dostarczenia")
+                    Text("Raport DSN od serwera pocztowego, jeśli jest obsługiwany.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = draft.receipts.read, onCheckedChange = {
+                    draft = draft.copy(receipts = draft.receipts.copy(read = it))
+                }, enabled = !busy)
+                Column(Modifier.weight(1f)) {
+                    Text("Ręczne potwierdzenie odczytania")
+                    Text("Prośba MDN do odbiorcy. Może odmówić lub nie otrzymać pytania.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
         if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
@@ -70,7 +90,11 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
             modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        title = { Text("Potwierdź wysłanie") }, text = { Text("Odbiorca: " + draft.to) },
+        title = { Text("Potwierdź wysłanie") }, text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Odbiorca: " + draft.to)
+            if (draft.receipts.delivery) Text("Żądanie raportu dostarczenia (DSN)")
+            if (draft.receipts.read) Text("Prośba o potwierdzenie odczytania (MDN)")
+        } },
         confirmButton = { TextButton(onClick = { confirm = false; onSend(draft) }) { Text("Wyślij wiadomość") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Anuluj") } })
 }
