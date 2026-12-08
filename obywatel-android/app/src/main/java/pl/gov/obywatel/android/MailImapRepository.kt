@@ -171,6 +171,65 @@ internal object MailImapRepository {
         return result
     }
 
+    /** SMTP submission requires an explicit UI action. No automatic retries after uncertain delivery. */
+    fun send(account: MailAccountConfig, password: String, to: String, subject: String, text: String,
+        replyToMessageId: String? = null) {
+        require(account.smtpHost.isNotBlank() && password.isNotBlank()) { "Uzupełnij SMTP i hasło." }
+        require(subject.length <= 1000 && '\r' !in subject && '\n' !in subject)
+        require(text.length <= 128 * 1024)
+        val recipients = jakarta.mail.internet.InternetAddress.parse(to, true)
+        require(recipients.isNotEmpty() && recipients.size <= 50)
+        recipients.forEach { it.validate() }
+        val protocol = if (account.smtpStartTls) "smtp" else "smtps"
+        val props = Properties().apply {
+            setProperty("mail.$protocol.auth", "true")
+            setProperty("mail.$protocol.ssl.checkserveridentity", "true")
+            setProperty("mail.$protocol.ssl.enable", (!account.smtpStartTls).toString())
+            setProperty("mail.$protocol.starttls.enable", account.smtpStartTls.toString())
+            setProperty("mail.$protocol.starttls.required", account.smtpStartTls.toString())
+            setProperty("mail.$protocol.connectiontimeout", "15000")
+            setProperty("mail.$protocol.timeout", "20000")
+            setProperty("mail.$protocol.writetimeout", "20000")
+        }
+        val session = Session.getInstance(props)
+        val message = jakarta.mail.internet.MimeMessage(session).apply {
+            setFrom(jakarta.mail.internet.InternetAddress(account.address, true))
+            setRecipients(Message.RecipientType.TO, recipients)
+            setSubject(subject, "UTF-8")
+            setText(text, "UTF-8")
+            sentDate = java.util.Date()
+            replyToMessageId?.takeIf { it.length <= 998 && it.matches(Regex("<[^<>\\s]+>")) }?.let {
+                setHeader("In-Reply-To", it); setHeader("References", it)
+            }
+            saveChanges()
+        }
+        val transport = session.getTransport(protocol)
+        try {
+            transport.connect(account.smtpHost, account.smtpPort.toInt(), account.login, password)
+            transport.sendMessage(message, message.allRecipients)
+        } finally { runCatching { transport.close() } }
+    }
+
+    /** MOVE is server-atomic when supported. Never emulate with global EXPUNGE. */
+    @Synchronized
+    fun move(account: MailAccountConfig, password: String, header: MailHeader, destination: String) {
+        require(destination != header.folder)
+        connected(account, password) { store ->
+            val source = store.getFolder(header.folder) as IMAPFolder
+            val target = store.getFolder(destination)
+            require(target.exists() && target.type and Folder.HOLDS_MESSAGES != 0)
+            try {
+                source.open(Folder.READ_WRITE)
+                require(source.uidValidity == header.validity) { "Odśwież folder." }
+                require((store as com.sun.mail.imap.IMAPStore).hasCapability("MOVE")) {
+                    "Serwer nie obsługuje bezpiecznego IMAP MOVE."
+                }
+                val msg = requireNotNull(source.getMessageByUID(header.uid))
+                source.moveMessages(arrayOf(msg), target)
+            } finally { if (source.isOpen) source.close(false) }
+        }
+    }
+
     private fun extractBody(part: Part, depth: Int): MailBody? {
         if (depth > 8 || Part.ATTACHMENT.equals(part.disposition, true) || !part.fileName.isNullOrBlank()) return null
         if (part.isMimeType("text/plain") || part.isMimeType("text/html")) {
