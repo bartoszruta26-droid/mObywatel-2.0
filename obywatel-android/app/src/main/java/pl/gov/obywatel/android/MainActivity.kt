@@ -3003,6 +3003,10 @@ private fun SettingsMenuScreen(
             fontWeight = FontWeight.Bold)
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
+        MoreResourceTile("Edytuj dane dokumentów",
+            "Wszystkie grupy i formularze dokumentów", R.drawable.lib_ic_edit,
+            "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
+            onClick = onManageDocumentEditing)
         CollapsibleGraphicSettingsSection("Komunikacja i integracje") {
             ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
             ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
@@ -3037,12 +3041,6 @@ private fun SettingsMenuScreen(
         }
         CollapsibleGraphicSettingsSection("Edycja danych i rachunków") {
         ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
-        ProfileActionCard(
-            "Edytuj dane dokumentów",
-            "Otwórz katalog wszystkich dokumentów, uporządkowany w rozwijane grupy. Każdy dokument ma osobny formularz edycji.",
-            Icons.Filled.Description,
-            onManageDocumentEditing
-        )
         ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
         }
         Text("Dane możesz uzupełniać własnym oświadczeniem, wskazując ich źródło, podstawę i zakres odpowiedzialności.",
