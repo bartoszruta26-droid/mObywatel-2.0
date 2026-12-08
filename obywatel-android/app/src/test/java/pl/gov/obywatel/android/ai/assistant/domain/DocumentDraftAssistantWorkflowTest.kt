@@ -206,19 +206,28 @@ class DocumentDraftAssistantWorkflowTest {
     }
 
     @Test
-    fun rejectsExcerptOffsetsThatDoNotMatchUtf16TextLength() = runBlocking {
+    fun rejectsExcerptOffsetsThatDoNotMatchUtf16TextLength() {
+        // The current LLM contract rejects malformed ranges at construction,
+        // before any workflow or provider can receive them.
+        val failure = runCatching {
+            excerpt.copy(sourceEndUtf16 = excerpt.sourceEndUtf16 + 1)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
+    fun acceptsSupplementaryCharacterWithCorrectUtf16Range() = runBlocking {
         val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
-        val invalidExcerpt = excerpt.copy(sourceEndUtf16 = excerpt.sourceEndUtf16 + 1)
+        val text = "A\uD83D\uDE00B"
+        assertEquals(4, text.length)
+        val selected = excerpt.copy(text = text, sourceStartUtf16 = 10, sourceEndUtf16 = 14)
         val result = workflow(provider).generate(
             "draft-request", LlmModelId("qwen-local"), template,
-            setOf("source-1"), listOf(invalidExcerpt)
+            setOf("source-1"), listOf(selected)
         )
-
-        assertEquals(
-            DocumentDraftGenerationFailure.INVALID_SOURCE_SCOPE,
-            (result as DocumentDraftGenerationResult.Failure).reason
-        )
-        assertEquals(null, provider.lastRequest)
+        assertTrue(result is DocumentDraftGenerationResult.Success)
+        assertTrue(provider.lastRequest!!.messages.last().content.contains(selected))
+        assertTrue(runCatching { selected.copy(sourceEndUtf16 = 13) }.exceptionOrNull() is IllegalArgumentException)
     }
 
     @Test
