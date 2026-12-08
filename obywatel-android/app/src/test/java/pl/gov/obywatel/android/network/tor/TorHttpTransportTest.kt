@@ -63,6 +63,18 @@ class TorHttpTransportTest {
         assertTrue(failure.message!!.contains("unavailable"))
     }
 
+    @Test fun directTransportDoesNotRequireTorRuntime() {
+        val runtime = FakeRuntime(state = TorState.STOPPED, endpoint = null)
+        val transport = TorHttpTransport(runtime)
+        for (url in listOf("http://example.org/file.bin", "https://user:password@example.org/file")) {
+            val failure = assertThrows(java.io.IOException::class.java) {
+                transport.openDirect(url)
+            }
+            assertTrue(failure.message!!.contains("Only absolute HTTPS"))
+        }
+        assertEquals(TorState.STOPPED, runtime.state)
+    }
+
     @Test fun invalidSchemesAreRejectedBeforeConnecting() {
         val transport = TorHttpTransport(FakeRuntime())
         for (url in listOf("http://example.org/a", "file:///etc/passwd", "javascript:alert(1)")) {
