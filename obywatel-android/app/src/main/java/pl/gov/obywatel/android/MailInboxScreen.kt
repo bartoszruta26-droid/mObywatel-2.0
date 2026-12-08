@@ -151,12 +151,12 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             status = "Wysyłanie wiadomości…"
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) {
+                    val result = withContext(Dispatchers.IO) {
                         MailImapRepository.send(config, MailAccountStore.password(context, config).orEmpty(),
-                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId, outgoing.attachments)
+                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId, outgoing.attachments, outgoing.receipts)
                     }
                     draft = null
-                    status = "Serwer SMTP zaakceptował wiadomość. Nie oznacza to potwierdzenia doręczenia."
+                    status = result.summary()
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { status = "Nie potwierdzono wysłania. Sprawdź SMTP; przed ponowieniem sprawdź folder Wysłane." }
                 finally { busy = false }
