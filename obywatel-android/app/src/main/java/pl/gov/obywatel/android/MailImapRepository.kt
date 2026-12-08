@@ -104,6 +104,7 @@ internal object MailImapRepository {
     @Synchronized
     fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?, allFolders: Boolean = false, older: Boolean = false): MailSnapshot {
         val previous = load(context, account)
+        require(!older || previous.headers.size < MAX_HEADERS) { "Osiągnięto limit lokalnego indeksu 4000 wiadomości." }
         if (account.imapHost.isBlank()) return syncPop(context, account, password, previous, older)
         return connected(account, password) { store ->
             val folders = store.defaultFolder.list("*").asSequence()
@@ -324,7 +325,7 @@ internal object MailImapRepository {
 
     /** MOVE is server-atomic when supported. Never emulate with global EXPUNGE. */
     @Synchronized
-    fun move(account: MailAccountConfig, password: String, header: MailHeader, destination: String) {
+    fun move(context: Context, account: MailAccountConfig, password: String, header: MailHeader, destination: String) {
         require(destination != header.folder)
         connected(account, password) { store ->
             val source = store.getFolder(header.folder) as IMAPFolder
@@ -340,6 +341,11 @@ internal object MailImapRepository {
                 source.moveMessages(arrayOf(msg), target)
             } finally { if (source.isOpen) source.close(false) }
         }
+    val snapshot = load(context, account)
+        save(context, account, snapshot.copy(
+            headers = snapshot.headers.filterNot { it.key == header.key },
+            folders = snapshot.folders.map { if (it.path == destination) it.copy(syncedAt = 0L) else it }
+        ))
     }
 
     private fun extractBody(part: Part, depth: Int): MailBody? {
