@@ -29,6 +29,11 @@ internal data class MailSnapshot(val folders: List<MailFolderEntry> = emptyList(
     val headers: List<MailHeader> = emptyList(), val updated: Long = 0)
 internal data class MailBody(val text: String, val truncated: Boolean)
 
+internal fun mailPageRange(endInclusive: Int, pageSize: Int): IntRange? {
+    require(pageSize > 0)
+    return if (endInclusive <= 0) null else maxOf(1, endInclusive - pageSize + 1)..endInclusive
+}
+
 internal object MailImapRepository {
     private val bodies = EncryptedFieldMapStore("owd.mail.body.v1", "mail-bodies.enc")
     private const val WINDOW = 150
@@ -99,61 +104,90 @@ internal object MailImapRepository {
         }
     }
 
+    /** Read in bounded pages, checkpoint each page and restart safely after interruption. */
     @Synchronized
-    fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?, allFolders: Boolean = false, older: Boolean = false): MailSnapshot {
+    fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?,
+        allFolders: Boolean = false, older: Boolean = false, fullHistory: Boolean = false,
+        checkCancelled: () -> Unit = {}): MailSnapshot {
         val previous = load(context, account)
-        if (account.imapHost.isBlank()) return syncPop(context, account, password, previous, older)
+        checkCancelled()
+        if (account.imapHost.isBlank()) return syncPop(context, account, password, previous, older, fullHistory, checkCancelled)
         return connected(account, password) { store ->
             val folders = store.defaultFolder.list("*").asSequence()
                 .filter { it.type and Folder.HOLDS_MESSAGES != 0 }
                 .map { f ->
                     val role = classifyFolder(f.fullName, (f as? IMAPFolder)?.attributes?.toList().orEmpty())
                     MailFolderEntry(f.fullName, f.fullName, role, previous.folders.firstOrNull { it.path == f.fullName }?.syncedAt ?: 0L)
-                }.distinctBy { it.path }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path })
-                .toList()
+                }.distinctBy { it.path }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path }).toList()
             val target = selected?.takeIf { id -> folders.any { it.path == id } }
                 ?: folders.firstOrNull { it.role == "inbox" }?.path ?: folders.firstOrNull()?.path
             val targets = if (allFolders) folders.map { it.path } else listOfNotNull(target)
             val validPaths = folders.map { it.path }.toSet()
             var next = MailSnapshot(folders, previous.headers.filter { it.folder in validPaths }, previous.updated)
             for (currentTarget in targets) {
+                checkCancelled()
                 val folder = store.getFolder(currentTarget) as IMAPFolder
-                var currentValidity = -1L
-                val refreshed =
                 try {
                     folder.open(Folder.READ_ONLY)
                     val validity = folder.uidValidity
-                    currentValidity = validity
                     val count = folder.messageCount
-                    val knownForFolder = next.headers.filter { it.folder == currentTarget && it.validity == validity }
-                    val end = if (older && knownForFolder.isNotEmpty()) {
-                        val oldest = folder.getMessageByUID(knownForFolder.minOf { it.uid })
-                        requireNotNull(oldest) { "Najstarsza wiadomość zmieniła się. Odśwież folder." }.messageNumber - 1
-                    } else count
-                    val messages = if (end > 0) folder.getMessages(maxOf(1, end - WINDOW + 1), end) else emptyArray<Message>()
-                    if (messages.isNotEmpty()) folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS) })
-                    val known = knownForFolder.associateBy { it.uid }
-                    val missing = messages.filter { folder.getUID(it) !in known }.toTypedArray()
-                    if (missing.isNotEmpty()) folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) })
-                    messages.mapNotNull { msg ->
-                        val uid = folder.getUID(msg)
-                        if (uid <= 0) null else known[uid]?.copy(seen = msg.isSet(Flags.Flag.SEEN)) ?: MailHeader(
-                            currentTarget, validity, uid, msg.subject.orEmpty().take(1000),
-                            msg.from.orEmpty().joinToString(", ").take(1500),
-                            msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
-                            (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, msg.isSet(Flags.Flag.SEEN),
-                            messageId = msg.getHeader("Message-ID")?.firstOrNull().orEmpty().take(998),
-                            replyTo = msg.replyTo.orEmpty().joinToString(", ").take(1500))
-                    }
+                    val known = next.headers.filter { it.folder == currentTarget && it.validity == validity }
+                        .associateBy { it.uid }.toMutableMap()
+                    next = next.copy(headers = next.headers.filter { it.folder != currentTarget || it.validity == validity })
+                    var end = if (older && !fullHistory && known.isNotEmpty())
+                        imapPageEndBeforeUid(folder, count, known.keys.minOrNull()!!)
+                    else count
+                    val scanAll = fullHistory
+                    do {
+                        checkCancelled()
+                        val range = mailPageRange(end, WINDOW)
+                        if (range == null) break
+                        val messages = folder.getMessages(range.first, range.last)
+                        folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS) })
+                        val missing = messages.filter { folder.getUID(it) !in known }.toTypedArray()
+                        if (missing.isNotEmpty()) folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) })
+                        for (msg in messages) {
+                            val uid = folder.getUID(msg)
+                            if (uid <= 0) continue
+                            known[uid] = known[uid]?.copy(seen = msg.isSet(Flags.Flag.SEEN)) ?: MailHeader(
+                                currentTarget, validity, uid, msg.subject.orEmpty().take(1000),
+                                msg.from.orEmpty().joinToString(", ").take(1500),
+                                msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
+                                (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, msg.isSet(Flags.Flag.SEEN),
+                                messageId = msg.getHeader("Message-ID")?.firstOrNull().orEmpty().take(998),
+                                replyTo = msg.replyTo.orEmpty().joinToString(", ").take(1500))
+                        }
+                        val now = System.currentTimeMillis()
+                        next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
+                            (next.headers.filter { it.folder != currentTarget } + known.values).sortedByDescending { it.date }, now)
+                        save(context, account, next)
+                        end = range.first - 1
+                    } while (scanAll && end > 0)
+                    val now = System.currentTimeMillis()
+                    next = next.copy(folders = next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it }, updated = now)
+                    save(context, account, next)
                 } finally { if (folder.isOpen) folder.close(false) }
-                val now = System.currentTimeMillis()
-                next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
-                    (next.headers.filter { it.folder != currentTarget || (it.validity == currentValidity && (older || it.uid < (refreshed.minOfOrNull { h -> h.uid } ?: Long.MIN_VALUE))) } + refreshed).distinctBy { it.key }.sortedByDescending { it.date }, now)
+            }
+            if (targets.isEmpty()) {
+                next = next.copy(updated = System.currentTimeMillis())
                 save(context, account, next)
             }
-            if (targets.isEmpty()) save(context, account, next.copy(updated = System.currentTimeMillis()))
             next
         }
+    }
+
+    /** Sequence numbers can shift after deletion; find a boundary by monotonically increasing UID. */
+    private fun imapPageEndBeforeUid(folder: IMAPFolder, count: Int, boundary: Long): Int {
+        var low = 1
+        var high = count
+        var result = 0
+        while (low <= high) {
+            val mid = low + (high - low) / 2
+            val uid = folder.getUID(folder.getMessage(mid))
+            require(uid > 0) { "Nie można ustalić granicy UID. Odśwież folder." }
+            if (uid < boundary) { result = mid; low = mid + 1 } else high = mid - 1
+        }
+        return result
     }
 
     @Synchronized
@@ -203,29 +237,39 @@ internal object MailImapRepository {
         } finally { runCatching { store.close() } }
     }
 
-    private fun syncPop(context: Context, account: MailAccountConfig, password: String, previous: MailSnapshot, older: Boolean): MailSnapshot =
+    private fun syncPop(context: Context, account: MailAccountConfig, password: String, previous: MailSnapshot,
+        older: Boolean, fullHistory: Boolean, checkCancelled: () -> Unit): MailSnapshot =
         connectedPop(account, password) { folder ->
             val count = folder.messageCount
-            val end = if (older && previous.headers.isNotEmpty()) {
-                val knownIds = previous.headers.map { it.popUid }.toSet()
-                val oldest = folder.messages.firstOrNull { folder.getUID(it) in knownIds }
-                (oldest?.messageNumber ?: 1) - 1
+            val known = previous.headers.filter { it.popUid.isNotBlank() }.associateBy { it.popUid }.toMutableMap()
+            var end = if (older && !fullHistory && known.isNotEmpty()) {
+                val oldest = folder.messages.firstOrNull { folder.getUID(it) in known }
+                (oldest?.messageNumber ?: count + 1) - 1
             } else count
-            val messages = if (end > 0) folder.getMessages(maxOf(1, end - WINDOW + 1), end) else emptyArray<Message>()
-            if (messages.isNotEmpty()) folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
-            val known = previous.headers.associateBy { it.popUid }
-            val headers = messages.mapNotNull { msg ->
-                val uid = folder.getUID(msg)?.takeIf { it.isNotBlank() && it.length <= 1024 } ?: return@mapNotNull null
-                known[uid] ?: MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
-                    msg.from.orEmpty().joinToString(", ").take(1500),
-                    msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
-                    (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, true, uid,
-                    msg.getHeader("Message-ID")?.firstOrNull().orEmpty().take(998),
-                    msg.replyTo.orEmpty().joinToString(", ").take(1500))
-            }
+            var next = previous
+            do {
+                checkCancelled()
+                val range = mailPageRange(end, WINDOW) ?: break
+                val messages = folder.getMessages(range.first, range.last)
+                folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+                for (msg in messages) {
+                    val uid = folder.getUID(msg)?.takeIf { it.isNotBlank() && it.length <= 1024 } ?: continue
+                    if (uid !in known) known[uid] = MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
+                        msg.from.orEmpty().joinToString(", ").take(1500),
+                        msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
+                        (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, true, uid,
+                        msg.getHeader("Message-ID")?.firstOrNull().orEmpty().take(998),
+                        msg.replyTo.orEmpty().joinToString(", ").take(1500))
+                }
+                val now = System.currentTimeMillis()
+                next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
+                save(context, account, next)
+                end = range.first - 1
+            } while (fullHistory && end > 0)
             val now = System.currentTimeMillis()
-            MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), (previous.headers + headers).distinctBy { it.key }.sortedByDescending { it.date }, now)
-                .also { save(context, account, it) }
+            next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
+            save(context, account, next)
+            next
         }
 
     private fun <T> withMessage(account: MailAccountConfig, password: String, header: MailHeader, block: (Message) -> T): T =
