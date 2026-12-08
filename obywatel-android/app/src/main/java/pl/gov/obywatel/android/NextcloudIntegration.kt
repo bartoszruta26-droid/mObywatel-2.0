@@ -75,6 +75,16 @@ internal data class NextcloudTableColumn(val id: Long, val title: String, val ty
 internal data class NextcloudTableRow(val id: Long, val cells: Map<Long, String>)
 internal const val NEXTCLOUD_TABLE_PAGE_SIZE = 50
 
+internal fun filterNextcloudTablePage(rows: List<NextcloudTableRow>, query: String, column: Long?, descending: Boolean): List<NextcloudTableRow> {
+    val term = query.trim()
+    val matching = rows.filter { row -> term.isEmpty() || row.cells.values.any { it.contains(term, ignoreCase = true) } }
+    if (column == null) return matching
+    val comparator = compareBy<NextcloudTableRow> { it.cells[column].orEmpty().lowercase(java.util.Locale.ROOT) }
+        .thenBy { it.id }
+    return matching.sortedWith(if (descending) comparator.reversed() else comparator)
+}
+
+
 internal object NextcloudTablesCodec {
     fun array(raw: String): JSONArray {
         if (raw.trimStart().startsWith("[")) return JSONArray(raw)
