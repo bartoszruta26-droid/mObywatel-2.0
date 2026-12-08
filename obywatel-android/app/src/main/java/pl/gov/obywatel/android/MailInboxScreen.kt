@@ -175,8 +175,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             onSaveDraft = { outgoing ->
                 val config = account
                 if (config != null) {
-                    if (outgoing.attachments.isNotEmpty()) status = "Szkic tekstowy nie zapisuje załączników. Usuń je przed zapisem."
-                    else {
+                    run {
                         busy = true
                         scope.launch {
                             try {
@@ -247,6 +246,26 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                     DropdownMenuItem(text = { Text("Przekaż dalej (tekst)") }, enabled = body != null, onClick = {
                         actionsOpen = false
                         body?.let { draft = mailForwardDraft(message, it); status = "" }
+                    })
+                    DropdownMenuItem(text = { Text("Przekaż dalej z załącznikami") }, enabled = body != null, onClick = {
+                        actionsOpen = false
+                        val config = account
+                        val preview = body
+                        if (config != null && preview != null) {
+                            busy = true
+                            status = "Pobieranie oryginalnych załączników…"
+                            scope.launch {
+                                try {
+                                    val files = withContext(Dispatchers.IO) {
+                                        MailImapRepository.forwardAttachments(config, MailAccountStore.password(context, config).orEmpty(), message)
+                                    }
+                                    draft = mailForwardDraft(message, preview).copy(attachments = files)
+                                    status = ""
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { status = "Nie pobrano załączników. Sprawdź połączenie i limit 5 plików / 16 MiB." }
+                                finally { busy = false }
+                            }
+                        }
                     })
                     DropdownMenuItem(text = { Text(if (message.seen) "Oznacz jako nieprzeczytaną" else "Oznacz jako przeczytaną") }, onClick = {
                         actionsOpen = false
