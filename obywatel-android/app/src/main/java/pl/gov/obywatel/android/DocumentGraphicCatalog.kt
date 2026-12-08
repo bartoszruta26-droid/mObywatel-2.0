@@ -280,9 +280,8 @@ internal fun DocumentGraphicEditorScreen(
         Text("Dane, zasoby graficzne i wygląd tego dokumentu są niezależne od pozostałych dokumentów.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Dane dokumentu i fotografia") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Dane dokumentu", fontWeight = FontWeight.Bold)
                 options.forEach { (key, label) ->
                     OutlinedTextField(
                         value = values[key].orEmpty(),
@@ -311,9 +310,8 @@ internal fun DocumentGraphicEditorScreen(
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Pola widoczne w podglądzie") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Pola widoczne w podglądzie", fontWeight = FontWeight.Bold)
                 options.forEach { (key, label) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
@@ -341,9 +339,10 @@ internal fun DocumentGraphicEditorScreen(
             settings = appearance.value,
             onChange = { appearance.value = it },
             assetSelectionOnly = false,
-            showCredentialPreview = definition.kind == DocumentPreviewKind.CREDENTIAL
+            showCredentialPreview = false
         )
 
+        CollapsibleGraphicSettingsSection("Podgląd dokumentu") {
         Text(if (definition.kind == DocumentPreviewKind.CREDENTIAL) "Podgląd legitymacji / karty"
             else "Podgląd ewidencyjny — bez imitowania dokumentu urzędowego",
             fontWeight = FontWeight.Bold)
@@ -370,6 +369,7 @@ internal fun DocumentGraphicEditorScreen(
                 style = MaterialTheme.typography.bodySmall)
         }
 
+        }
         Button(onClick = {
             runCatching {
                 val updated = DemoIdentityStore.load(context).toMutableMap()
