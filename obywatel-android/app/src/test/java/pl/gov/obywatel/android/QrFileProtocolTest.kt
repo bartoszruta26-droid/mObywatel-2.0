@@ -78,6 +78,20 @@ class QrFileProtocolTest {
         assertTrue(runCatching { r.accept(QrFileProtocol.encode("y", "image/png", byteArrayOf(1)).single()) }.isFailure)
         assertEquals(1, r.progress)
     }
+    @Test fun compressionPreservesOriginalBytesAndSkipsIncompressibleFiles() {
+        val data = ByteArray(1024 * 1024) { (it % 13).toByte() }
+        val tx = QrFileProtocol.encode("x.txt", "text/plain", data, compress = true)
+        assertTrue(tx.meta.compressed)
+        assertTrue(tx.meta.wireSize < tx.meta.size / 10)
+        val r = QrFileProtocol.Receiver()
+        var result: QrFileProtocol.Received? = null
+        tx.forEach { if (result == null) result = r.accept(it) }
+        assertArrayEquals(data, requireNotNull(result).bytes)
+        val random = ByteArray(32 * 1024).also { java.util.Random(23).nextBytes(it) }
+        val unchanged = QrFileProtocol.encode("random.bin", "application/octet-stream", random, compress = true)
+        assertFalse(unchanged.meta.compressed)
+        assertEquals(random.size, unchanged.meta.wireSize)
+    }
     @Test fun supportsFullTenMiBAndAllWorstCaseQrPayloadsFit() {
         val bytes = ByteArray(QrFileProtocol.MAX_BYTES) { (it * 31 + it / 997).toByte() }
         val tx = QrFileProtocol.encode("../../żółć.png", "image/png", bytes, QrFileProtocol.Profile.DENSE)
