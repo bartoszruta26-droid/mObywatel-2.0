@@ -29,7 +29,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
 
     private fun allowed(url: HttpUrl) = url.scheme == base.scheme && url.host == base.host &&
         url.port == base.port && url.username.isEmpty() && url.password.isEmpty() &&
-        url.encodedPath.startsWith(base.encodedPath) && url.query == null && url.fragment == null
+        (url.encodedPath.startsWith(base.encodedPath) || url.encodedPath == base.encodedPath.trimEnd('/')) && url.query == null && url.fragment == null
 
     private fun request(url: HttpUrl, method: String, xml: String): List<Element> {
         require(allowed(url) && login.isNotBlank() && password.isNotBlank() && ':' !in login)
@@ -84,13 +84,15 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
     fun upload(contact: MailContact): MailContact {
         val updating = contact.source == source && contact.href.isNotBlank()
         val url = if (updating) requireNotNull(contact.href.toHttpUrlOrNull()) else
-            base.newBuilder().addPathSegment(java.util.UUID.randomUUID().toString() + ".vcf").build()
+            base.newBuilder().addPathSegment(java.util.UUID.nameUUIDFromBytes(contact.id.toByteArray(Charsets.UTF_8)).toString() + ".vcf").build()
         require(allowed(url))
         if (updating) require(contact.etag.isNotBlank() && !contact.etag.startsWith("W/") && contact.etag.startsWith('"')) {
             "Brak silnego ETag. Najpierw odśwież kontakt."
         }
         // vCard 3.0 is broadly interoperable with CardDAV servers.
-        val payload = MailContactCodec.export(listOf(contact), ezvcard.VCardVersion.V3_0)
+        val card = requireNotNull(ezvcard.Ezvcard.parse(contact.vcard).first())
+        if (card.uid == null) card.setUid(ezvcard.property.Uid("urn:uuid:" + java.util.UUID.nameUUIDFromBytes(contact.id.toByteArray(Charsets.UTF_8))))
+        val payload = ezvcard.Ezvcard.write(card).version(ezvcard.VCardVersion.V3_0).go()
         val req = Request.Builder().url(url).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
             .header(if (updating) "If-Match" else "If-None-Match", if (updating) contact.etag else "*")
             .put(payload.toRequestBody("text/vcard; charset=utf-8".toMediaType())).build()
