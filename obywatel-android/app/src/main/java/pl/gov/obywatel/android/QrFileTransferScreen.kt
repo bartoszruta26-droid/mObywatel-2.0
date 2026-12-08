@@ -204,7 +204,7 @@ internal fun QrFileTransferScreen() {
         val transmission = frames
         val images = prepared
         if (running && transmission != null && images.size == transmission.size) {
-            val order = if (interleave && channels == 4) QrMultiSchedule.order(transmission.meta, repairSelection)
+            val order = if (interleave && channels > 1) QrMultiSchedule.order(transmission.meta, repairSelection)
                 else repairSelection ?: transmission.indices.toList()
             val total = order.size
             var start = withFrameNanos { it }
@@ -250,16 +250,16 @@ internal fun QrFileTransferScreen() {
             Text("Rozmiar danych: ${transmission.meta.size} B → ${transmission.meta.wireSize} B" + if (transmission.meta.compressed) " (kompresja bezstratna)" else " (bez kompresji)")
             Text("Układ kodów")
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(1, 4).forEach { n ->
+                listOf(1, 2, 4).forEach { n ->
                     FilterChip(selected = channels == n, onClick = { channels = n; index = 0 },
-                        label = { Text(if (n == 1) "1 QR" else "4 QR · 2×2") }, enabled = !running)
+                        label = { Text(when (n) { 1 -> "1 QR"; 2 -> "2 QR · 1×2"; else -> "4 QR · 2×2" }) }, enabled = !running)
                 }
             }
-            if (channels == 4) {
+            if (channels > 1) {
                 Text("Tryb eksperymentalny. Ustaw aparat na cały ekran nadawcy; w razie problemów wybierz jeden duży kod.")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = rotation, onCheckedChange = { rotation = it; index = 0 }, enabled = !running)
-                    Text("Zmiana ćwiartek po pełnym obiegu")
+                    Text("Zmiana położenia kanałów po pełnym obiegu")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = interleave, onCheckedChange = { interleave = it; index = 0 }, enabled = !running)
@@ -305,6 +305,26 @@ internal fun QrFileTransferScreen() {
                         Text("Pozycja ${index % total + 1} / $total • ${displayed.size} QR")
                         if (channels == 1 || displayed.size == 1) {
                             displayed.firstOrNull()?.let { PixelAlignedQr(it, "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f)) }
+                        } else if (channels == 2) {
+                            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                // Use the longer screen axis: two larger square symbols, not two tiny quadrants.
+                                val gap = 4.dp
+                                if (maxHeight >= maxWidth) {
+                                    val side = minOf(maxWidth, ((maxHeight - gap) / 2).coerceAtLeast(0.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                                        displayed.forEachIndexed { slot, image ->
+                                            PixelAlignedQr(image, "Kod transferu ${slot + 1}", Modifier.size(side))
+                                        }
+                                    }
+                                } else {
+                                    val side = minOf(maxHeight, ((maxWidth - gap) / 2).coerceAtLeast(0.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                                        displayed.forEachIndexed { slot, image ->
+                                            PixelAlignedQr(image, "Kod transferu ${slot + 1}", Modifier.size(side))
+                                        }
+                                    }
+                                }
+                            }
                         } else {
                             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                 // Keep the four QR symbols in a compact square in either orientation.
@@ -341,7 +361,7 @@ internal fun QrFileTransferScreen() {
         }) { Text("Odbierz plik — skanuj kody") }
         if (!receiving) Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = multiReceiver, onCheckedChange = { multiReceiver = it })
-            Text("Dekoder 4 obszarów kamery (eksperymentalny)")
+            Text("Dekoder wielu kodów 1×2 / 2×2 (eksperymentalny)")
         }
         if (receiving) {
             val acceptCode: (String) -> Unit = { raw ->
