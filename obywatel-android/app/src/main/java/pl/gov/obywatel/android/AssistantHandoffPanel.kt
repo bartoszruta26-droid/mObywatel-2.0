@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: CC0-1.0
+package pl.gov.obywatel.android
+
+import android.content.Intent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun AssistantHandoffPanel() {
+    val context = LocalContext.current
+    var command by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<AssistantHandoffRequest?>(null) }
+    var response by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    Text("Wymiana poleceń z ChatGPT / Julia / AutoPilot", style = MaterialTheme.typography.titleSmall)
+    Text("Przekazanie ręczne. Wybierz odbiorcę w Androidzie i zatwierdź polecenie w ChatGPT. Nie wysyłaj danych pacjentów, haseł ani treści dokumentów.", style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(command, { if (it.length <= 2000) command = it }, label = { Text("Polecenie dla AutoPilota lub Julii") },
+        modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, enabled = pending == null)
+    OutlinedButton(enabled = command.isNotBlank() && pending == null, onClick = {
+        val request = AssistantHandoffCodec.request(command)
+        val message = "Przetwórz polecenie wyłącznie w dozwolonym zakresie. W razie potrzeby wybierz GitHub AutoPilot. " +
+            "Zwróć odpowiedź JSON z polami schemaVersion=1, kind=assistant.reply, requestId (bez zmian) i answer (tekst). " +
+            "Nie uznawaj przekazania za wykonanie zdalnej operacji.\n" + request.json()
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
+        if (runCatching { context.startActivity(Intent.createChooser(share, "Przekaż polecenie do ChatGPT")) }.isSuccess) {
+            pending = request; answer = ""; response = ""; status = "Przekazanie przygotowane — wybierz aplikację. Brak potwierdzenia odbioru."
+        } else status = "Nie można otworzyć udostępniania."
+    }, modifier = Modifier.fillMaxWidth()) { Text("Udostępnij polecenie") }
+    pending?.let { request ->
+        Text("Identyfikator: ${request.requestId}", style = MaterialTheme.typography.labelSmall)
+        OutlinedTextField(response, { if (it.length <= AssistantHandoffCodec.MAX_REPLY_BYTES) response = it },
+            label = { Text("Wklej odpowiedź JSON") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
+        OutlinedButton(enabled = response.isNotBlank(), onClick = {
+            runCatching { AssistantHandoffCodec.reply(response.toByteArray(Charsets.UTF_8), request.requestId) }
+                .onSuccess { answer = it; status = "Odpowiedź skorelowana z poleceniem; nadawca niezweryfikowany." }
+                .onFailure { answer = ""; status = "Odrzucono odpowiedź: błędny format lub identyfikator." }
+        }) { Text("Odbierz odpowiedź") }
+        TextButton(onClick = { pending = null; response = ""; answer = ""; status = "" }) { Text("Zakończ przekazanie") }
+    }
+    if (answer.isNotBlank()) {
+        Text("Odpowiedź zewnętrzna (niezweryfikowana)", style = MaterialTheme.typography.titleSmall)
+        Text(answer)
+    }
+    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+}
