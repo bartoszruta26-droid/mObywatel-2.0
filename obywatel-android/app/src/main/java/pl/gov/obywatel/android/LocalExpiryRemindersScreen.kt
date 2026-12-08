@@ -67,9 +67,8 @@ internal fun LocalExpiryRemindersScreen(onBack: () -> Unit) {
     ) {
         TextButton(onClick = onBack) { Text("‹ Powrót") }
         Text("Terminy i powiadomienia", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        NotificationInboxPanel()
-        HorizontalDivider()
-        Text("Terminy dokumentów", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Historia powiadomień") { NotificationInboxPanel() }
+        CollapsibleGraphicSettingsSection("Ustawienia powiadomień i przypomnień") {
         Text("Daty pochodzą z lokalnie zapisanych pól, nie z rejestrów wystawców. Lista nie potwierdza ważności ani autentyczności dokumentów.",
             style = MaterialTheme.typography.bodyMedium)
         MoreTileSurface {
@@ -99,6 +98,8 @@ internal fun LocalExpiryRemindersScreen(onBack: () -> Unit) {
             }) { Text("Ustawienia systemowe") }
         }
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+        }
+        CollapsibleGraphicSettingsSection("Terminy dokumentów") {
         val current = entries
         if (current == null) {
             Text(if (message.isEmpty()) "Odczytywanie terminów…" else "Terminy nie są obecnie dostępne.")
@@ -120,6 +121,7 @@ internal fun LocalExpiryRemindersScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 }
@@ -180,10 +182,7 @@ private fun NotificationInboxPanel() {
             }
         }
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Dodaj przypomnienie", fontWeight = FontWeight.Bold)
+    CollapsibleGraphicSettingsSection("Dodaj przypomnienie") {
             if (!notificationPermission && Build.VERSION.SDK_INT >= 33) {
                 OutlinedButton(onClick = { requestInboxPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
                     modifier = Modifier.fillMaxWidth()) { Text("Zezwól na powiadomienia systemowe") }
@@ -204,7 +203,6 @@ private fun NotificationInboxPanel() {
                 title = ""
             }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz przypomnienie") }
             Text("Android może opóźnić dostarczenie. Powiadomienia systemowe wymagają zezwolenia w ustawieniach urządzenia.", style = MaterialTheme.typography.bodySmall)
-        }
     }
     val shown = records.filter { (filter == null || it.category == filter) && (!onlyUnread || (!it.read && it.dueAt == null)) }
     if (shown.isEmpty()) Text("Brak wpisów w tej kategorii.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -230,4 +228,48 @@ private fun NotificationInboxPanel() {
         }
     }
     if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+}
+
+/** Dashboard inbox: delivered entries only, without configuration or deletion actions. */
+@Composable
+internal fun RecentNotificationsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var entries by remember { mutableStateOf<List<InboxEntry>?>(null) }
+    var error by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refresh) {
+        try {
+            entries = withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                AppNotificationInbox.list(context).filter { it.dueAt?.let { due -> due <= now } == true }
+                    .forEach { AppNotificationInbox.markDue(context, it.id, now) }
+                AppNotificationInbox.list(context).filter { it.dueAt == null }.take(10)
+            }
+            error = false
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { error = true }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ Powrót") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { refresh++ }) { Text("Odśwież") }
+        }
+        Text("Ostatnie powiadomienia", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (error) Text("Nie udało się odczytać powiadomień.", color = MaterialTheme.colorScheme.error)
+        else if (entries == null) Text("Odczytywanie…")
+        else if (entries.orEmpty().isEmpty()) Text("Brak ostatnich powiadomień.")
+        val formatter = remember { java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("pl", "PL")) }
+        entries.orEmpty().forEach { entry ->
+            MoreTileSurface {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(entry.title, fontWeight = FontWeight.SemiBold)
+                    Text(entry.category.label + " • " + formatter.format(java.util.Date(entry.createdAt)),
+                        style = MaterialTheme.typography.bodySmall)
+                    if (entry.body.isNotBlank()) Text(entry.body)
+                }
+            }
+        }
+    }
 }
