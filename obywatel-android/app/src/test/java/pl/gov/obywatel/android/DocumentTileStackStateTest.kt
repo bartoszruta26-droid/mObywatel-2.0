@@ -10,6 +10,48 @@ import org.junit.Test
 
 class DocumentTileStackStateTest {
     @Test
+    fun exposedStripIdentifiesDeepestMiddleAndForemostMember() {
+        assertEquals(0, DocumentTileStackState.memberIndexAt(0f, 248f, 44f, 4))
+        assertEquals(0, DocumentTileStackState.memberIndexAt(43.99f, 248f, 44f, 4))
+        assertEquals(1, DocumentTileStackState.memberIndexAt(44f, 248f, 44f, 4))
+        assertEquals(2, DocumentTileStackState.memberIndexAt(90f, 248f, 44f, 4))
+        assertEquals(3, DocumentTileStackState.memberIndexAt(247f, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(248f, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(-1f, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(Float.NaN, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(0f, 44f, 44f, 4))
+    }
+
+    @Test
+    fun splitAtMiddlePreservesTwoOrderedStacksAndUnrelatedStack() {
+        val original = mapOf("a" to listOf("a", "b", "c", "d"), "x" to listOf("x", "y"))
+        val result = DocumentTileStackState.splitAt(original, "a", 2)
+        assertEquals(mapOf("a" to listOf("a", "b"), "c" to listOf("c", "d"), "x" to listOf("x", "y")), result)
+        assertEquals(setOf("b", "d", "y"), DocumentTileStackState.childIds(result))
+        assertEquals(result, DocumentTileStackState.decode(DocumentTileStackState.encode(result), setOf("a", "b", "c", "d", "x", "y")))
+        assertEquals(original, DocumentTileStackState.splitAt(original, "a", 0))
+        assertEquals(original, DocumentTileStackState.splitAt(original, "a", 4))
+    }
+
+    @Test
+    fun splitAtForemostOrSecondMemberRetainsSingletonsAsStandaloneTiles() {
+        val original = mapOf("a" to listOf("a", "b", "c"))
+        assertEquals(mapOf("a" to listOf("a", "b")), DocumentTileStackState.splitAt(original, "a", 2))
+        assertEquals(mapOf("b" to listOf("b", "c")), DocumentTileStackState.splitAt(original, "a", 1))
+        assertTrue(DocumentTileStackState.splitAt(mapOf("a" to listOf("a", "b")), "a", 1).isEmpty())
+    }
+
+    @Test
+    fun newForegroundRootIsPlacedWithoutRecombiningStacksOrLosingTiles() {
+        val visible = listOf("a", "x", "z")
+        assertEquals(listOf("a", "b", "x", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", null, true))
+        assertEquals(listOf("a", "x", "b", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", "x", true))
+        assertEquals(listOf("a", "b", "x", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", "x", false))
+        assertEquals(listOf("a", "b", "x", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", "missing", false))
+        assertEquals(visible, DocumentTileStackState.orderAfterSplit(visible, "a", "x", null, true))
+    }
+
+    @Test
     fun stackRepresentativeRemainsVisibleAndOnlyChildrenAreHidden() {
         val stacks = mapOf("passport" to listOf("passport", "identity", "training"))
         assertEquals(setOf("identity", "training"), DocumentTileStackState.childIds(stacks))
