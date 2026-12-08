@@ -70,13 +70,13 @@ internal object MailIndexStore {
         } finally { plain.fill(0) }
     }
 
-    private fun read(db: SQLiteDatabase, account: String): Map<String, Map<String, String>> = buildMap {
+    private fun read(db: SQLiteDatabase, account: String, accept: (Map<String, String>) -> Boolean = { true }): Map<String, Map<String, String>> = buildMap {
         db.query("mail_rows", arrayOf("row_id", "payload"), "account=?", arrayOf(account), null, null, null).use { cursor ->
             if (cursor.moveToFirst()) {
                 val secret = key(false)
                 do {
                     val (id, fields) = decode(account, cursor.getString(0), cursor.getBlob(1), secret)
-                    put(id, fields)
+                    if (accept(fields)) put(id, fields)
                 } while (cursor.moveToNext())
             }
         }
@@ -91,6 +91,10 @@ internal object MailIndexStore {
         save(context, account, old)
         return old
     }
+
+    @Synchronized
+    fun loadMatching(context: Context, account: String, accept: (Map<String, String>) -> Boolean): Map<String, Map<String, String>> =
+        Database(context).use { read(it.readableDatabase, account, accept) }
 
     @Synchronized
     fun readRecord(context: Context, account: String, id: String): Map<String, String>? =
