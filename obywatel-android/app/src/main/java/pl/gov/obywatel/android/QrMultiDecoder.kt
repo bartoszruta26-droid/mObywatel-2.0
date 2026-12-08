@@ -24,6 +24,12 @@ internal object QrMultiDecoder {
         return listOf(Area(0, 0, right, bottom), Area(left, 0, w - left, bottom),
             Area(0, top, right, h - top), Area(left, top, w - left, h - top))
     }
+    private fun strips(w: Int, h: Int): List<Area> {
+        val x = w / 2; val y = h / 2
+        val ox = w / 8; val oy = h / 8
+        return listOf(Area(0, 0, x + ox, h), Area(x - ox, 0, w - x + ox, h),
+            Area(0, 0, w, y + oy), Area(0, y - oy, w, h - y + oy))
+    }
     fun luminance(buffer: ByteBuffer, width: Int, height: Int, rowStride: Int, pixelStride: Int): ByteArray {
         require(width > 0 && height > 0 && width.toLong() * height <= 16_000_000L)
         require(pixelStride > 0 && rowStride.toLong() >= (width - 1L) * pixelStride + 1)
@@ -46,13 +52,22 @@ internal object QrMultiDecoder {
 
     fun decode(y: ByteArray, width: Int, height: Int, workers: ExecutorService, fullSearch: Boolean): List<String> {
         require(width >= 2 && height >= 2 && width.toLong() * height == y.size.toLong())
-        val jobs = areas(width, height).map { area ->
-            Callable {
-                try { QRCodeReader().decode(bitmap(y, width, height, area)).text }
-                catch (_: ReaderException) { null }
+        fun scan(regions: List<Area>): List<String> {
+            val jobs = regions.map { area ->
+                Callable {
+                    try { QRCodeReader().decode(bitmap(y, width, height, area)).text }
+                    catch (_: ReaderException) { null }
+                }
             }
+            return workers.invokeAll(jobs).mapNotNull { it.get() }
+                .filter { it.startsWith(QrFileProtocol.PREFIX + ".") }
         }
-        val found = workers.invokeAll(jobs).mapNotNull { it.get() }.toMutableSet()
+        val found = scan(areas(width, height)).toMutableSet()
+        // Two larger QR symbols can straddle the quadrant boundaries.
+        // Overlapping horizontal/vertical half-frames cover either phone orientation.
+        if (found.size < 2 || (fullSearch && found.size < 4)) {
+            found.addAll(scan(strips(width, height)))
+        }
         // A sender may be off-centre, rotated, or using a single large QR.
         // Fall back periodically to full-image multi-detection, including codes crossing crop borders.
         if (found.isEmpty() || (fullSearch && found.size < 4)) {
