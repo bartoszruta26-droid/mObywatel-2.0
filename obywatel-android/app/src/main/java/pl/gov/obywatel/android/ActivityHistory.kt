@@ -248,6 +248,7 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
             style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
         Text("Lokalny rejestr zdarzeń aplikacji. Zapisywane są czynności nawigacyjne i operacje, które aplikacja jawnie rejestruje.",
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        CollapsibleGraphicSettingsSection("Wyszukiwanie i filtrowanie") {
         OutlinedTextField(value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Szukaj w historii") })
         Row(
@@ -260,6 +261,8 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
                 }
             }
         }
+        }
+        CollapsibleGraphicSettingsSection("Zarządzanie historią") {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Zdarzenia: ${visible.size} / ${entries.size}", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold)
@@ -267,6 +270,8 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
                 Text("Wyczyść historię")
             }
         }
+        }
+        CollapsibleGraphicSettingsSection("Zdarzenia (${entries.size})") {
         if (visible.isEmpty()) {
             MoreTileSurface() {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -288,6 +293,7 @@ internal fun ActivityHistoryScreen(onBack: () -> Unit) {
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                 }
             }
+        }
         }
         Spacer(Modifier.height(8.dp))
     }

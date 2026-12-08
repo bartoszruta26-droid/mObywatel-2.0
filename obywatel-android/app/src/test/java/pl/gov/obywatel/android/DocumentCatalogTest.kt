@@ -6,6 +6,13 @@ import org.junit.Test
 
 class DocumentCatalogTest {
     @Test
+    fun onlyThreeDocumentsAreVisibleByDefault() {
+        assertEquals(setOf("identity", MINISTRY_RECORD_ID, "payment_transactions"),
+            defaultDocumentPlacements.filterValues { it == "dashboard" }.keys)
+        assertTrue(defaultDocumentPlacements.values.none { it == "other" })
+    }
+
+    @Test
     fun catalogContainsUniqueDocumentIds() {
         val ids = documentDisplayOptions.map { it.first }
         assertEquals("Identyfikatory dokumentów muszą być unikalne.", ids.size, ids.toSet().size)
@@ -103,7 +110,7 @@ class DocumentCatalogTest {
     }
 
     @Test
-    fun humanitarianExportEvidenceFormsAreVisibleOnDashboardByDefault() {
+    fun humanitarianExportEvidenceFormsAreHiddenByDefault() {
         val expectedIds = setOf(
             "export_customs_import_evidence_holy_see",
             "export_customs_import_evidence_vatican_city",
@@ -115,14 +122,14 @@ class DocumentCatalogTest {
         assertTrue("Wszystkie sześć formularzy musi być w katalogu dokumentów.",
             expectedIds.all { id -> documentDisplayOptions.any { it.first == id } })
         expectedIds.forEach { id ->
-            assertEquals("Formularz $id powinien być widoczny na pulpicie.",
-                "dashboard", defaultDocumentPlacements[id])
+            assertEquals("Formularz $id powinien być domyślnie ukryty.",
+                "hidden", defaultDocumentPlacements[id])
         }
     }
 
     @Test
-    fun internationalMedicalCertificateIsVisibleOnDashboardByDefault() {
-        assertEquals("dashboard", defaultDocumentPlacements[INTERNATIONAL_MEDICAL_CERTIFICATE_ID])
+    fun internationalMedicalCertificateIsHiddenByDefault() {
+        assertEquals("hidden", defaultDocumentPlacements[INTERNATIONAL_MEDICAL_CERTIFICATE_ID])
     }
 
     @Test
@@ -130,7 +137,7 @@ class DocumentCatalogTest {
         val item = documentDisplayOptions.single { it.first == INTERNATIONAL_MEDICAL_CERTIFICATE_ID }
         assertEquals("International Medical Certificate", item.second)
         assertEquals("Służba zdrowotna", documentVisibilityGroup(item.first))
-        assertEquals("dashboard", defaultDocumentPlacements[item.first])
+        assertEquals("hidden", defaultDocumentPlacements[item.first])
         assertTrue(DocumentRouteRegistry.find(item.first) != null)
         assertTrue(documentEditorFieldDefinitions(item.first).all { it.label.all { ch -> ch.code < 128 } })
     }

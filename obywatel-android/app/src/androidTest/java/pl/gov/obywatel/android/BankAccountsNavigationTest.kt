@@ -56,7 +56,12 @@ class BankAccountsNavigationTest {
         }
         composeRule.onNodeWithText("Ustawienia").performScrollToWithClock().performClick()
         advanceAfterInteraction(1_000)
-        waitForText("Widoczność dokumentów")
+        waitForText("Narzędzia i dokumenty")
+    }
+
+    private fun openSettingsGroup(title: String) {
+        composeRule.onNodeWithText(title).performScrollToWithClock().performClick()
+        advanceAfterInteraction()
     }
 
     private fun waitForText(text: String, timeoutMillis: Long = 5_000) {
@@ -130,8 +135,8 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Kontynuuj", useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(2_000)
 
-        // Drugi ekran z przyciskiem Kontynuuj uruchamia lokalny tryb demonstracyjny.
-        composeRule.onNodeWithText("Kontynuuj", useUnmergedTree = true).performClick()
+        // Drugi ekran wyświetla pole PIN także bez skonfigurowanego PIN-u.
+        composeRule.onNodeWithText("Zaloguj się", useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(2_000)
 
         // Nie czekamy na globalną bezczynność animowanego pulpitu.
@@ -145,6 +150,7 @@ class BankAccountsNavigationTest {
     fun documentWalletOpensBankAccountsInReadOnlyMode() {
         // Włącz widoczność rachunków przez rzeczywisty ekran ustawień.
         openSettingsMenu()
+        openSettingsGroup("Narzędzia i dokumenty")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba finansowa")
@@ -176,6 +182,7 @@ class BankAccountsNavigationTest {
             .performClick()
         waitForTag("bank-accounts-screen-title")
         composeRule.onNodeWithTag("bank-accounts-screen-title").assertIsDisplayed()
+        expandVisibilityGroup("Majątek i gospodarka Rodu")
         composeRule.onNodeWithText("Rejestr posiadanych rachunków bankowych (PLN i waluty obce)")
             .performScrollToWithClock()
             .performClick()
@@ -190,6 +197,7 @@ class BankAccountsNavigationTest {
     @Test
     fun settingsOpenDedicatedBankAccountEditorFromDocumentCatalog() {
         openSettingsMenu()
+        openSettingsGroup("Edycja danych i rachunków")
         composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba finansowa")
@@ -207,6 +215,7 @@ class BankAccountsNavigationTest {
     @Test
     fun androidBackReturnsFromApplicationAppearanceToSettingsMenu() {
         openSettingsMenu()
+        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
         composeRule.onNodeWithText("Ustawienia aplikacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         composeRule.onNodeWithText("Motyw i kolory").assertIsDisplayed()
@@ -214,6 +223,7 @@ class BankAccountsNavigationTest {
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         advanceAfterInteraction()
 
+        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
         composeRule.onNodeWithText("Wspólny wygląd legitymacji")
             .performScrollToWithClock()
             .assertIsDisplayed()
@@ -222,11 +232,13 @@ class BankAccountsNavigationTest {
     @Test
     fun documentIconsCanBeSelectedGloballyAndPerDocument() {
         openSettingsMenu()
+        openSettingsGroup("Narzędzia i dokumenty")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
 
-        composeRule.onNodeWithText("Domyślna ikona dokumentów").assertIsDisplayed()
+        expandVisibilityGroup("Wygląd kafelków w oknie Dokumenty")
+        composeRule.onNodeWithText("Domyślna ikona dokumentów").performScrollToWithClock().assertIsDisplayed()
         val defaultIconOption = "Automatycznie — ikona przypisana do dokumentu"
         // Stable tags distinguish the global selector from its popup item.
         // Text matching is ambiguous while a DropdownMenu is expanded.
@@ -265,6 +277,7 @@ class BankAccountsNavigationTest {
     @Test
     fun dashboardShowsDocumentsMarkedAsVisibleInBothPlacements() {
         openSettingsMenu()
+        openSettingsGroup("Narzędzia i dokumenty")
         composeRule.onNodeWithText("Widoczność dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandVisibilityGroup("Służba osobista")
@@ -287,8 +300,10 @@ class BankAccountsNavigationTest {
     @Test
     fun applicationTileSizeSettingAlsoResizesIdentityDashboardCard() {
         openSettingsMenu()
+        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
         composeRule.onNodeWithText("Ustawienia aplikacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
+        expandVisibilityGroup("Rozmiar kafelków dokumentów i usług")
         composeRule.onNodeWithText("Małe kafelki").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         composeRule.onNodeWithText("Powrót do ustawień").performScrollToWithClock().performClick()
@@ -304,8 +319,10 @@ class BankAccountsNavigationTest {
     @Test
     fun sharedCredentialAppearanceExposesIndependentlyEditableGraphicElements() {
         openSettingsMenu()
+        openSettingsGroup("Bezpieczeństwo i wygląd aplikacji")
         composeRule.onNodeWithText("Wspólny wygląd legitymacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
+        expandVisibilityGroup("Warstwy i rozmieszczenie grafik")
         waitForText("Elementy graficzne legitymacji")
 
         // Wspólny edytor udostępnia te same kontrolki geometrii dla każdego elementu.
@@ -333,6 +350,7 @@ class BankAccountsNavigationTest {
     @Test
     fun individualCredentialEditorExposesBackgroundSelectors() {
         openSettingsMenu()
+        openSettingsGroup("Edycja danych i rachunków")
         composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba zawodowa")
@@ -341,11 +359,14 @@ class BankAccountsNavigationTest {
         composeRule.onNodeWithText("Przejdź do edycji graficznej").performScrollToWithClock().performClick()
         advanceAfterInteraction()
 
+        expandVisibilityGroup("Tła legitymacji i kafelków")
         composeRule.onNodeWithText("Tło legitymacji").performScrollToWithClock().assertIsDisplayed()
         composeRule.onNodeWithText("Wybierz tło z katalogu").performScrollToWithClock().assertIsDisplayed()
         composeRule.onNodeWithText("Wczytaj własne tło").performScrollToWithClock().assertIsDisplayed()
         composeRule.onNodeWithText("Wektorowe tło kafelka dokumentu — wybierz podgląd").performScrollToWithClock().assertIsDisplayed()
+        expandVisibilityGroup("Miniikony kafelków")
         composeRule.onNodeWithText("Miniikona kafelka").performScrollToWithClock().assertIsDisplayed()
+        expandVisibilityGroup("Paleta kolorów kafelków")
         composeRule.onNodeWithText("Kolor gradientowego tła kafelka — paleta heraldyczna").performScrollToWithClock().assertIsDisplayed()
         composeRule.onNodeWithText("Lazur").performScrollToWithClock().assertIsDisplayed()
     }

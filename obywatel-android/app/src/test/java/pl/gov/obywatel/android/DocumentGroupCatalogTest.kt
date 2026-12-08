@@ -199,7 +199,7 @@ class DocumentGroupCatalogTest {
 
 
     @Test
-    fun vatExportDocumentsAreGroupedUnderOneDefaultVisibleVatService() {
+    fun vatExportDocumentsAreGroupedUnderOneOptInVatService() {
         val vatIds = setOf(
             "vat_export_transaction_checklist",
             "vat_export_buyer_delivery_declaration",
@@ -210,7 +210,7 @@ class DocumentGroupCatalogTest {
         assertTrue(vatIds.all { id -> documentDisplayOptions.any { it.first == id } })
         vatIds.forEach { id ->
             assertEquals("Służba VAT", documentVisibilityGroup(id))
-            assertTrue("other" == defaultDocumentPlacements[id])
+            assertEquals("hidden", defaultDocumentPlacements[id])
             assertTrue(officialGraphicDocumentFields(id).isNotEmpty())
         }
         assertTrue("Służba VAT" in documentVisibilityGroupOrder)

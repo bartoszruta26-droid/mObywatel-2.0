@@ -90,6 +90,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -611,6 +616,7 @@ class MainActivity : ComponentActivity() {
             setRecentsScreenshotEnabled(false)
         }
         CommonsSvgRetryScheduler.ensureScheduled(this)
+        runCatching { DocumentCatalogUpdateScheduler.schedule(this) }
         runCatching { AutomaticRecoveryStore.schedule(this); AutomaticRecoveryStore.request(this) }
         // Recover the persisted opt-in schedule after process/device restart.
         runCatching { LocalExpiryReminderScheduler.ensureScheduled(this) }
@@ -949,32 +955,9 @@ private val armedServiceDocumentIds = setOf(
     "historical_reenactment", "reenactment_qualification", "reenactment_event"
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
-    id to when {
-        id in setOf(
-            "identity", "receipts", "foreign_prescription", "payment_transactions",
-            INTERNATIONAL_MEDICAL_CERTIFICATE_ID, MINISTRY_RECORD_ID,
-            "export_customs_import_evidence_holy_see",
-            "export_customs_import_evidence_vatican_city",
-            "export_customs_import_evidence_aria",
-            "export_delivery_declaration_holy_see",
-            "export_delivery_declaration_vatican_city",
-            "export_delivery_declaration_aria"
-        ) -> "dashboard"
-        id.startsWith("vat_") -> "other"
-        id.startsWith("migration_") -> "other"
-        id == "financial_service" -> "other"
-        // Donation ledger cards are available in the catalog but never shown by default.
-        id in setOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
-            DonationLedgerCatalog.ASSOCIATION, DonationLedgerCatalog.CHURCH) -> "hidden"
-        else -> "hidden"
-    }
+    id to if (id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions")) "dashboard" else "hidden"
 }
-private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "all_hidden_except_identity_v1"
-private const val INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY = "international_medical_certificate_dashboard_v1"
-private const val HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY = "humanitarian_export_evidence_dashboard_v1"
-private const val DONATION_LEDGER_VISIBILITY_MIGRATION_KEY = "donation_ledgers_hidden_by_default_v1"
-private const val ARMED_SERVICE_VISIBILITY_MIGRATION_KEY = "armed_service_group_visible_v1"
-private const val ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY = "armed_service_dashboard_cleanup_v1"
+private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "minimal_dashboard_visibility_v2"
 private const val DOCUMENT_CARD_STYLE_KEY = "document_card_style"
 private fun loadDocumentCardStyle(context: Context): String =
     context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE)
@@ -1060,81 +1043,14 @@ private fun resolveDocumentIconResource(
 private fun loadDocumentPlacements(context: Context): Map<String, String> {
     val prefs = context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE)
     if (!prefs.getBoolean(DOCUMENT_VISIBILITY_MIGRATION_KEY, false)) {
-        // Migracja uzupełnia wyłącznie brakujące wpisy. Nie nadpisuje wyborów
-        // użytkownika zapisanych we wcześniejszej wersji aplikacji.
+        // One-time reset of visibility only; stored document data is untouched.
+        // Subsequent manual visibility choices are preserved.
         val editor = prefs.edit()
-        documentDisplayOptions.forEach { (id, _, _) ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (!prefs.contains(key)) {
-                val legacy = if (id == "loyalty") prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + "loyalty_cards", null) else null
-                editor.putString(key, legacy ?: defaultDocumentPlacements[id] ?: "hidden")
-            }
+        defaultDocumentPlacements.forEach { (id, placement) ->
+            editor.putString(DOCUMENT_DISPLAY_KEY_PREFIX + id, placement)
         }
         editor.putBoolean(DOCUMENT_VISIBILITY_MIGRATION_KEY, true)
         check(editor.commit()) { "Nie udało się zastosować domyślnej widoczności dokumentów." }
-    }
-    if (!prefs.getBoolean(DONATION_LEDGER_VISIBILITY_MIGRATION_KEY, false)) {
-        // Ustaw domyślną widoczność czterech ewidencji na ukrytą.
-        // Pozostaw jawne, wcześniejsze wybory użytkownika bez zmian.
-        val editor = prefs.edit()
-        listOf(DonationLedgerCatalog.PERSON, DonationLedgerCatalog.FOUNDATION,
-            DonationLedgerCatalog.ASSOCIATION, DonationLedgerCatalog.CHURCH).forEach { id ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (!prefs.contains(key)) editor.putString(key, "hidden")
-        }
-        editor.putBoolean(DONATION_LEDGER_VISIBILITY_MIGRATION_KEY, true)
-        check(editor.commit()) { "Nie udało się zastosować domyślnej widoczności ewidencji darowizn." }
-    }
-    if (!prefs.getBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, false)) {
-        // Udostępnij sześć formularzy eksportu humanitarnego na pulpicie także
-        // w istniejących instalacjach. Wcześniejsza wersja katalogu zapisywała
-        // nowe dokumenty jako ukryte z ustawienia domyślnego; ta migracja
-        // przenosi je na pulpit jeden raz. Późniejsze wybory użytkownika są zachowane.
-        val humanitarianIds = setOf(
-            "export_customs_import_evidence_holy_see",
-            "export_customs_import_evidence_vatican_city",
-            "export_customs_import_evidence_aria",
-            "export_delivery_declaration_holy_see",
-            "export_delivery_declaration_vatican_city",
-            "export_delivery_declaration_aria"
-        )
-        val editor = prefs.edit()
-        humanitarianIds.forEach { id ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (prefs.getString(key, null) != "dashboard") editor.putString(key, "dashboard")
-        }
-        editor.putBoolean(HUMANITARIAN_EXPORT_EVIDENCE_VISIBILITY_MIGRATION_KEY, true)
-        check(editor.commit()) { "Nie udało się udostępnić formularzy eksportu humanitarnego." }
-    }
-    if (!prefs.getBoolean(INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY, false)) {
-        // Udostępnij kafelek zaświadczenia medycznego również na istniejących instalacjach.
-        // Zachowaj jawny wybór użytkownika, np. przeniesienie dokumentu do sekcji „Inne”.
-        val key = DOCUMENT_DISPLAY_KEY_PREFIX + INTERNATIONAL_MEDICAL_CERTIFICATE_ID
-        val savedPlacement = prefs.getString(key, null)
-        if (savedPlacement == null || savedPlacement == "hidden") {
-            check(prefs.edit().putString(key, "dashboard").commit()) {
-                "Nie udało się udostępnić kafelka zaświadczenia medycznego."
-            }
-        }
-        check(prefs.edit().putBoolean(INTERNATIONAL_MEDICAL_CERTIFICATE_VISIBILITY_MIGRATION_KEY, true).commit()) {
-            "Nie udało się zapisać migracji widoczności zaświadczenia medycznego."
-        }
-    }
-    if (!prefs.getBoolean(ARMED_SERVICE_VISIBILITY_MIGRATION_KEY, false)) {
-        // Dodanie grupy do katalogu nie oznacza zgody na publikację jej kafelków.
-        check(prefs.edit().putBoolean(ARMED_SERVICE_VISIBILITY_MIGRATION_KEY, true).commit()) {
-            "Nie udało się zapisać migracji widoczności służby zbrojnej."
-        }
-    }
-    if (!prefs.getBoolean(ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY, false)) {
-        // Cofnij automatyczne przypisanie do pulpitu z poprzedniej wersji.
-        val editor = prefs.edit()
-        armedServiceDocumentIds.forEach { id ->
-            val key = DOCUMENT_DISPLAY_KEY_PREFIX + id
-            if (prefs.getString(key, null) == "dashboard") editor.putString(key, "hidden")
-        }
-        editor.putBoolean(ARMED_SERVICE_DASHBOARD_CLEANUP_MIGRATION_KEY, true)
-        check(editor.commit()) { "Nie udało się uporządkować widoczności służby zbrojnej." }
     }
     return documentDisplayOptions.associate { (id, _, _) ->
         val savedPlacement = prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + id, null)
@@ -1381,7 +1297,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
-            activeService == "Ustawienia AI" || activeService == "Nextcloud" -> { activeService = null; showSettingsMenu = true }
+            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień", "Baza dokumentów JSON") -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1650,6 +1566,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
+                        onManageMail = { showSettingsMenu = false; activeService = "Ustawienia poczty" },
+                        onManageNotifications = { showSettingsMenu = false; activeService = "Ustawienia powiadomień" },
                         onManageNextcloud = { showSettingsMenu = false; activeService = "Nextcloud" },
                         onManageTranslationLanguages = { showSettingsMenu = false; showTranslationLanguageSettings = true },
                         onManageTorClients = { showSettingsMenu = false; showTorClientSettings = true },
@@ -1662,6 +1580,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onOpenPaymentLedger = { showSettingsMenu = false; showPaymentLedger = true },
                         onManageDocumentVisibility = { openDocumentVisibilityCatalog() },
                         onManageDocumentBrandAssets = { showSettingsMenu = false; showDocumentBrandAssets = true },
+                        onManageJsonCatalog = { showSettingsMenu = false; activeService = "Baza dokumentów JSON" },
                         onEditDocumentBranding = { target -> showSettingsMenu = false; documentBrandTarget = target },
                         onEditDocuments = { category -> selectedEditorCategory = category; showSettingsMenu = false; showDocumentsEditor = true },
                         onEditDisability = { showSettingsMenu = false; showDisabilitySettings = true },
@@ -1758,6 +1677,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     }
                     showCertificates -> CertificateStudioScreen(onBack = { showCertificates = false; showSettingsMenu = true }, onOpenDigitalCertificates = { settingsDocumentEditor = "signed_pdf" })
                     activeService == "Powiadomienia" -> LocalExpiryRemindersScreen(onBack = { activeService = null })
+                    activeService == "Ostatnie powiadomienia" -> RecentNotificationsScreen(onBack = { activeService = null })
+                    activeService == "Ustawienia powiadomień" -> LocalExpiryRemindersScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    activeService == "Wiadomości" -> MailInboxScreen(onBack = { activeService = null })
+                    activeService == "Ustawienia poczty" -> MailSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    activeService == "Baza dokumentów JSON" -> DocumentCatalogUpdateScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
@@ -1902,7 +1826,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 Header(
                                     onOpenAssistant = { activeService = "Asystent" },
                                     onOpenMessages = { activeService = "Wiadomości" },
-                                    onOpenNotifications = { activeService = "Powiadomienia" }
+                                    onOpenNotifications = { activeService = "Ostatnie powiadomienia" }
                                 )
                             }
                             Column(
@@ -2452,7 +2376,7 @@ private fun MoreMenuScreen(
         Text("Więcej", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Informacje, bezpieczeństwo i ustawienia", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Historia działań", "Lista czynności w aplikacji", Icons.Filled.CalendarMonth, onOpenHistory)
-        ProfileActionCard("Powiadomienia", "Terminy i przypomnienia lokalne", Icons.Filled.NotificationsNone, onOpenNotifications)
+        ProfileActionCard("Powiadomienia", "Ustawienia, historia i przypomnienia", Icons.Filled.NotificationsNone, onOpenNotifications)
         ProfileActionCard("Ustawienia", "Dane, wygląd i preferencje", Icons.Filled.Settings, onOpenSettings)
         ProfileActionCard("Informacje prawne", "Podstawy prawne, prawa obywatelskie i zasady działania aplikacji", Icons.Filled.Description, onOpenLegalInformation)
         ProfileActionCard("Pomoc i informacje", "Instrukcje korzystania z aplikacji", Icons.Filled.Info, onOpenHelp)
@@ -2596,7 +2520,7 @@ private fun DocumentVisibilitySettingsScreen(
             fontWeight = FontWeight.Bold)
         Text("Dla każdego dokumentu wybierz miejsce wyświetlania. Ukrycie dokumentu nie usuwa jego danych ani załączników.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        Text("Wygląd kafelków w oknie Dokumenty", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Wygląd kafelków w oknie Dokumenty") {
         Text("Wybierz sposób prezentacji dokumentów.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text("Domyślna ikona dokumentów", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Ustawienie obejmuje wszystkie dokumenty. Ikona indywidualna wybrana niżej ma pierwszeństwo.", color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2628,6 +2552,7 @@ private fun DocumentVisibilitySettingsScreen(
                 RadioButton(selected = documentCardStyle == value, onClick = { onDocumentCardStyleChange(value) })
                 Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
             }
+        }
         }
         val groupedVisibilityDocuments = documentDisplayOptions
             .distinctBy { it.first }
@@ -3033,6 +2958,8 @@ private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
     onManageAi: () -> Unit,
+    onManageMail: () -> Unit,
+    onManageNotifications: () -> Unit,
     onManageNextcloud: () -> Unit,
     onManageTranslationLanguages: () -> Unit,
     onManageTorClients: () -> Unit,
@@ -3047,6 +2974,7 @@ private fun SettingsMenuScreen(
     onBack: () -> Unit,
     onManageDocumentVisibility: () -> Unit,
     onManageDocumentBrandAssets: () -> Unit,
+    onManageJsonCatalog: () -> Unit,
     onEditDocumentBranding: (String) -> Unit,
     onEditDocuments: (String) -> Unit,
     onEditDisability: () -> Unit,
@@ -3059,6 +2987,11 @@ private fun SettingsMenuScreen(
     recoveryRestored: Uri?,
     importStatus: String
 ) {
+    var showRecovery by remember { mutableStateOf(false) }
+    if (showRecovery) {
+        AutomaticRecoverySettingsScreen(onAutomaticRestore, recoveryRestored, onBack = { showRecovery = false })
+        return
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -3070,8 +3003,13 @@ private fun SettingsMenuScreen(
             fontWeight = FontWeight.Bold)
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
-        ProfileActionCard("Ustawienia AI", "Tryb pracy, modele Qwen, pobieranie i instalacja", Icons.Filled.Settings, onManageAi)
-        ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy i notatki", Icons.Filled.Settings, onManageNextcloud)
+        CollapsibleGraphicSettingsSection("Komunikacja i integracje") {
+        ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
+        ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
+        ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
+        ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", Icons.Filled.Settings, onManageNextcloud)
+        }
+        CollapsibleGraphicSettingsSection("Bezpieczeństwo i wygląd aplikacji") {
         var showLocalPin by remember { mutableStateOf(false) }
         ProfileActionCard("PIN aplikacji", "Ustaw, zmień lub wyłącz PIN (0–8 cyfr)", Icons.Filled.Security) {
             showLocalPin = !showLocalPin
@@ -3081,17 +3019,6 @@ private fun SettingsMenuScreen(
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     LocalAccessSettings()
                 }
-            }
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2EC)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Edycja tylko w Ustawieniach", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                Text("Portfel dokumentów i jego szczegóły są widokami do odczytu. Formularze edycji można otworzyć wyłącznie z tego menu.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         ProfileActionCard(
@@ -3118,7 +3045,9 @@ private fun SettingsMenuScreen(
             Icons.Filled.Badge,
             onManageCredentialAppearance
         )
-        Text("Narzędzia i dokumenty", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        }
+        CollapsibleGraphicSettingsSection("Narzędzia i dokumenty") {
+        ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
         ProfileActionCard(
             "Archiwum materiałów – pobierz moje pliki",
             "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
@@ -3141,12 +3070,17 @@ private fun SettingsMenuScreen(
             Icons.Filled.Description,
             onManageDocumentBrandAssets
         )
-        AutomaticRecoveryPanel(onAutomaticRestore, recoveryRestored)
+        }
+        CollapsibleGraphicSettingsSection("Kopie zapasowe i przenoszenie danych") {
+        MoreResourceTile("Automatyczna kopia zaszyfrowana", "3 poddokumenty", R.drawable.lib_ic_lock,
+            "Otwórz  ›", modifier = Modifier.testTag("settings-automatic-recovery")) { showRecovery = true }
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Eksport obejmuje pola profilu i ewidencji, w tym załączone dane tekstowe. Plik może zawierać dane wrażliwe — przechowuj go bezpiecznie.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", Icons.Filled.Description, onExportAll)
         ProfileActionCard("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", Icons.Filled.Description, onImportAll)
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        }
+        CollapsibleGraphicSettingsSection("Edycja danych i rachunków") {
         ProfileActionCard(
             "Edytuj dane dokumentów",
             "Otwórz katalog wszystkich dokumentów, uporządkowany w rozwijane grupy. Każdy dokument ma osobny formularz edycji.",
@@ -3154,6 +3088,7 @@ private fun SettingsMenuScreen(
             onManageDocumentEditing
         )
         ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
+        }
         Text("Dane możesz uzupełniać własnym oświadczeniem, wskazując ich źródło, podstawę i zakres odpowiedzialności.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
@@ -3185,7 +3120,7 @@ private fun DisabilitySettingsScreen(onBack: () -> Unit, onEditGraphic: () -> Un
         }
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Źródło dokumentu", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                CollapsibleGraphicSettingsSection("Źródło dokumentu") {
                 val options = listOf(
                     "powiat" to "Zespół powiatowy / miejski",
                     "other_law" to "Inny organ — odrębna podstawa prawna",
@@ -3214,20 +3149,23 @@ private fun DisabilitySettingsScreen(onBack: () -> Unit, onEditGraphic: () -> Un
                 DemoDataField("disabilityIssuerName", "Imię, nazwisko lub nazwa wystawcy", fields)
                 DemoDataField("disabilityLegalBasis", "Podstawa prawna / cel wydania", fields)
                 DemoDataField("disabilityFoundationStatute", "Podstawa statutowa / uchwała fundacji", fields)
-                Text("Dane osoby i dokumentu", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Dane osoby i dokumentu") {
                 DemoDataField("disabilityPersonName", "Osoba, której dotyczy orzeczenie", fields)
                 DemoDataField("disabilityBirthDate", "Data urodzenia", fields, "DD-MM-RRRR")
                 DemoDataField("disabilityPeselOrId", "PESEL / identyfikator", fields)
                 DemoDataField("disabilityDecisionNumber", "Numer orzeczenia / rozstrzygnięcia", fields)
                 DemoDataField("disabilityDecisionDate", "Data wydania", fields, "DD-MM-RRRR")
                 DemoDataField("disabilityDecisionPlace", "Miejsce wydania", fields)
-                Text("Ustalony stopień i okres", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Ustalony stopień i okres") {
                 DemoDataField("disabilityCategory", "Kategoria", fields)
                 DemoDataField("disabilityDegree", "Stopień niepełnosprawności", fields, "znaczny / umiarkowany / lekki")
                 DemoDataField("disabilityCauseCodes", "Symbole / przyczyny", fields)
                 DemoDataField("disabilityValidity", "Okres, na jaki ustalono status", fields, "na stałe / do DD-MM-RRRR")
                 DemoDataField("disabilityFromDate", "Data ustalenia niepełnosprawności", fields, "DD-MM-RRRR")
-                Text("Wskazania i potrzeby wsparcia", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Wskazania i potrzeby wsparcia") {
                 DemoDataField("disabilityEmployment", "Zatrudnienie", fields)
                 DemoDataField("disabilityTraining", "Szkolenie", fields)
                 DemoDataField("disabilityTherapy", "Terapia / rehabilitacja", fields)
@@ -3235,11 +3173,13 @@ private fun DisabilitySettingsScreen(onBack: () -> Unit, onEditGraphic: () -> Un
                 DemoDataField("disabilityCare", "Opieka / pomoc innej osoby", fields)
                 DemoDataField("disabilityMobility", "Wsparcie środowiskowe", fields)
                 DemoDataField("disabilityParking", "Karta parkingowa — wskazania", fields)
-                Text("Metodologia i ocena funkcjonalna (opcjonalnie)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                }
+                CollapsibleGraphicSettingsSection("Metodologia i ocena funkcjonalna (opcjonalnie)") {
                 DemoDataField("disabilityAssessmentMethod", "Metoda oceny (np. ICF)", fields)
                 DemoDataField("disabilityWhodasScore", "WHODAS 2.0 — wynik / data oceny", fields)
                 DemoDataField("disabilityMedicalQualification", "Zawód / kwalifikacje osoby wystawiającej", fields)
                 DemoDataField("disabilityAppealInfo", "Tryb odwołania / weryfikacji", fields)
+                }
                 androidx.compose.material3.Button(
                     onClick = {
                         runCatching { DemoIdentityStore.save(context, fields.toMap()) }
@@ -3585,6 +3525,10 @@ private fun DashboardDocumentGrid(
     var dropTargetId by remember { mutableStateOf<String?>(null) }
     var previewOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var openedStackId by remember { mutableStateOf<String?>(null) }
+    var gridOrigin by remember { mutableStateOf(Offset.Zero) }
+    var splitOrigin by remember { mutableStateOf(Offset.Zero) }
+    var splitSize by remember { mutableStateOf(IntSize.Zero) }
+    var splitPreview by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
     val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
     val stacks = remember(preferences, availableDocumentIds) {
         mutableStateMapOf<String, List<String>>().apply {
@@ -3637,6 +3581,7 @@ private fun DashboardDocumentGrid(
         draggedId = null
         dragStartIndex = -1
         splitIndex = 0
+        splitPreview = null
         splitTargetId = null
         splitAfterTarget = true
         dropTargetId = null
@@ -3688,6 +3633,7 @@ private fun DashboardDocumentGrid(
     val animatedRotationX by animateFloatAsState(targetRotationX, tween(180), label = "document-tile-pitch")
     val animatedRotationY by animateFloatAsState(targetRotationY, tween(180), label = "document-tile-roll")
     val rows = visibleDocuments.chunked(columns)
+    Box(Modifier.fillMaxWidth().onGloballyPositioned { gridOrigin = it.positionInRoot() }) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3705,6 +3651,7 @@ private fun DashboardDocumentGrid(
                     )
                     val previewColumnDelta = (previewTargetIndex % columns - currentIndex % columns).toFloat()
                     val previewRowDelta = (previewTargetIndex / columns - currentIndex / columns).toFloat()
+                    var tileOrigin by remember(id) { mutableStateOf(Offset.Zero) }
                     val interactionSource = remember(id) { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
@@ -3720,6 +3667,7 @@ private fun DashboardDocumentGrid(
                     Card(
                         modifier = Modifier.weight(1f)
                             .height(baseTileHeight + memberStripHeight * (if (isStack) stackMembers.size - 1 else 0))
+                            .onGloballyPositioned { tileOrigin = it.positionInRoot() }
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -3737,16 +3685,22 @@ private fun DashboardDocumentGrid(
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { touch ->
                                         resetDrag()
-                                        val selected = if (isStack) DocumentTileStackState.staggeredGeometry(
+                                        val geometry = if (isStack) DocumentTileStackState.staggeredGeometry(
                                             size.width.toFloat(), size.height.toFloat(), memberStripHeight.toPx(),
                                             preferredStackStepX.toPx(), stackMembers.size
-                                        )?.memberAt(touch.x, touch.y) else 0
+                                        ) else null
+                                        val selected = if (isStack) geometry?.memberAt(touch.x, touch.y) else 0
                                         if (selected != null) {
                                             draggedId = id
                                             dragStartIndex = visibleDocuments.indexOfFirst { it.first == id }
                                             splitIndex = selected
                                             dragTouchX = touch.x
                                             dragTouchY = touch.y
+                                            if (selected > 0 && geometry != null) {
+                                                splitOrigin = tileOrigin - gridOrigin + Offset(geometry.left(selected), geometry.top(selected))
+                                                splitSize = IntSize(geometry.cardWidth.roundToInt(), geometry.cardHeight.roundToInt())
+                                                splitPreview = stackMembers[selected]
+                                            }
                                         }
                                     },
                                     onDrag = { change, dragAmount ->
@@ -3855,9 +3809,7 @@ private fun DashboardDocumentGrid(
                                         .width(memberWidth).height(memberHeight)
                                         .graphicsLayer {
                                             if (isSplitting && index >= splitIndex) {
-                                                alpha = 0.78f
-                                                translationX = dragOffsetX.coerceIn(-8.dp.toPx(), 8.dp.toPx())
-                                                translationY = dragOffsetY.coerceIn(-6.dp.toPx(), 6.dp.toPx())
+                                                alpha = 0.15f
                                             }
                                         }
                                         .clip(RoundedCornerShape(12.dp))
@@ -3982,6 +3934,25 @@ private fun DashboardDocumentGrid(
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+    splitPreview?.let { (memberId, memberTitle, memberIcon) ->
+        val density = LocalDensity.current
+        Box(Modifier.zIndex(10f)
+            .absoluteOffset { IntOffset((splitOrigin.x + dragOffsetX).roundToInt(), (splitOrigin.y + dragOffsetY).roundToInt()) }
+            .width(with(density) { splitSize.width.toDp() })
+            .height(with(density) { splitSize.height.toDp() })
+            .clip(RoundedCornerShape(12.dp))
+            .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+            .testTag("dashboard-split-drag-preview")) {
+            DocumentTileArtwork(memberId, Modifier.fillMaxSize())
+            Text(memberTitle, color = Color.White, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(0.78f).padding(10.dp))
+            Image(painter = painterResource(documentTileIconResource(context, memberId, memberIcon)),
+                contentDescription = null, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+        }
+    }
     }
     val selectedStack = openedStackId?.let { stacks[it] }.orEmpty()
         .mapNotNull { memberId -> orderedDocuments.firstOrNull { it.first == memberId } }
@@ -5204,11 +5175,10 @@ private fun CredentialAppearanceSettingsScreen(
         Text("Zaznacz pola, które mają być widoczne na karcie. Herby, flagi, logo, tło i kolor tekstu przypisujesz osobno do tego dokumentu. Orientacja, filtry zdjęcia, widoczność całej karty oraz rozmieszczenie i rozmiar elementów pozostają wspólne dla wszystkich legitymacji.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = onOpenSharedAppearance, modifier = Modifier.fillMaxWidth()) {
-            Text("Edytuj wspólny wzór wszystkich legitymacji")
+            Text("Edytuj wspólny wygląd wszystkich legitymacji")
         }
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Miejsce wyświetlania każdego pola") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Miejsce wyświetlania każdego pola", fontWeight = FontWeight.Bold)
                 Text("Wybierz osobno dla każdej danej: brak, awers albo rewers. Rewers pozostaje pusty, dopóki go nie włączysz.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 options.forEach { (key, label) ->
                     val side = credentialFieldSide(key, state.value.visibleFieldsConfigured, state.value.visibleFields, state.value.fieldSides)
@@ -5265,9 +5235,8 @@ private fun CredentialAppearanceSettingsScreen(
                 }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Fotografia dokumentu") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Fotografia dokumentu", fontWeight = FontWeight.Bold)
                 Text(
                     if (savedValues[documentPhotoKey].isNullOrBlank())
                         "Dla tego dokumentu używana jest fotografia profilu, dopóki nie wybierzesz osobnego zdjęcia."
@@ -5298,12 +5267,15 @@ private fun CredentialAppearanceSettingsScreen(
             documentKey = documentKey,
             settings = state.value,
             onChange = { state.value = it },
-            assetSelectionOnly = false
+            assetSelectionOnly = false,
+            showCredentialPreview = false
         )
         val previewValues = savedValues.toMap() + (
             "photo" to (savedValues[documentPhotoKey] ?: savedValues["photo"].orEmpty())
         )
-        CredentialTemplatePreview(documentKey, state.value, values = previewValues)
+        CollapsibleGraphicSettingsSection("Podgląd dokumentu") {
+            CredentialTemplatePreview(documentKey, state.value, values = previewValues)
+        }
     }
 }
 

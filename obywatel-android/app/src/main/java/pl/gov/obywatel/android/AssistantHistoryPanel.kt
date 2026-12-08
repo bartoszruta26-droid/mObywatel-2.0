@@ -29,12 +29,14 @@ internal fun AssistantHistoryPanel(
 
     Text("Rozmowy: ${history.chats.size} / 200 • Projekty: ${history.projects.size} / 100",
         style = MaterialTheme.typography.bodySmall)
+    CollapsibleGraphicSettingsSection("Tworzenie rozmów i projektów") {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { onNewChat(currentProject?.id) }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Nowa rozmowa") }
         OutlinedButton(onClick = { name = ""; parent = currentProject?.id; newProject = true },
             enabled = !busy, modifier = Modifier.weight(1f)) { Text("Nowy projekt") }
     }
-    Text("Projekty i podprojekty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+    CollapsibleGraphicSettingsSection("Projekty i podprojekty") {
     OutlinedButton(onClick = { projectId = null; allProjects = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
         Text(if (allProjects) "✓ Wszystkie rozmowy" else "Wszystkie rozmowy")
     }
@@ -56,6 +58,18 @@ internal fun AssistantHistoryPanel(
                 modifier = Modifier.fillMaxWidth()) { Text("Podprojekt: ${child.name} ›") }
         }
     }
+    }
+    CollapsibleGraphicSettingsSection("Wybór rozmowy domyślnej") {
+        Text(history.chats.firstOrNull { it.id == history.defaultId }?.title ?: "Nie wybrano — otwierana jest ostatnia rozmowa.")
+        if (history.defaultId != null) TextButton(onClick = { onChange { it.selectDefault(null) } }, enabled = !busy) { Text("Wyczyść wybór") }
+        history.chats.sortedByDescending { it.updatedAt }.forEach { chat ->
+            Row {
+                RadioButton(selected = history.defaultId == chat.id, onClick = { onChange { it.selectDefault(chat.id) } }, enabled = !busy)
+                Text(chat.title, modifier = Modifier.padding(top = 12.dp))
+            }
+        }
+    }
+    CollapsibleGraphicSettingsSection("Historia rozmów") {
     OutlinedTextField(search, { if (it.length <= 100) search = it }, label = { Text("Szukaj rozmowy") },
         singleLine = true, modifier = Modifier.fillMaxWidth())
     val visible = history.chats.filter { chat ->
@@ -82,11 +96,14 @@ internal fun AssistantHistoryPanel(
             }
         }
     }
+    }
+    CollapsibleGraphicSettingsSection("Zarządzanie historią") {
     if (history.chats.isNotEmpty()) OutlinedButton(onClick = { clearAll = true }, enabled = !busy,
         modifier = Modifier.fillMaxWidth()) { Text("Usuń całą historię rozmów") }
     Text("Usunięcie rozmowy nie usuwa osobnych wpisów w centrum powiadomień. Projekty pozostają po wyczyszczeniu historii.",
         style = MaterialTheme.typography.bodySmall)
 
+    }
     if (newProject) AlertDialog(onDismissRequest = { newProject = false }, title = { Text("Nowy projekt lub podprojekt") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -302,6 +302,7 @@ fun IdentityDocumentsScreen(onBack:()->Unit) {
             Spacer(Modifier.height(8.dp))
             when(page) {
                 "Podmioty" -> {
+                    pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Dodawanie podmiotu") {
                     OutlinedTextField(orgName,{orgName=it},label={Text("Nazwa podmiotu")},modifier=Modifier.fillMaxWidth())
                     SimpleChoice("Rodzaj podmiotu",orgType,kinds){orgType=it}
                     OutlinedTextField(registry,{registry=it},label={Text("KRS / NIP / REGON / identyfikator")},modifier=Modifier.fillMaxWidth())
@@ -312,24 +313,28 @@ fun IdentityDocumentsScreen(onBack:()->Unit) {
                             message="Podmiot dodany."
                         }
                     },modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Add,null);Text(" Dodaj podmiot")}
-                    LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    }
+                    LazyColumn(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(8.dp)){
                         items(orgs,key={it.id}){o->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(o.name,fontWeight=FontWeight.Bold);Text(o.type+" • "+o.registry,style=MaterialTheme.typography.bodySmall);TextButton(onClick={orgId=o.id;page="Biblioteka"}){Text("Biblioteka tego podmiotu")}}}}
                     }
                 }
                 "Biblioteka" -> {
                     OrgChoice(orgs,orgId){orgId=it}
                     Text("Logotypy, herby, godła, flagi, pieczęcie, podpisy, zabezpieczenia i tła.",style=MaterialTheme.typography.bodySmall)
+                    pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Dodawanie zasobu") {
                     OutlinedTextField(assetName,{assetName=it},label={Text("Nazwa zasobu")},modifier=Modifier.fillMaxWidth())
                     SimpleChoice("Kategoria",category,categories){category=it}
                     OutlinedTextField(rights,{rights=it},label={Text("Prawa / podstawa użycia")},modifier=Modifier.fillMaxWidth())
                     Button(onClick={assetPicker.launch(arrayOf("image/png","image/jpeg","image/webp","image/svg+xml","application/pdf"))},enabled=orgId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Add,null);Text(" Wgraj zasób")}
-                    LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    }
+                    LazyColumn(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(6.dp)){
                         items(assets.filter{it.orgId==orgId},key={it.id}){a->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text(a.name,fontWeight=FontWeight.SemiBold);Text(a.category+" • "+a.mime+" • wersja "+a.version,style=MaterialTheme.typography.bodySmall)
                         Text("Dodano: "+java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(a.createdAt)),style=MaterialTheme.typography.labelSmall);if(a.rights.isNotBlank())Text("Prawa: "+a.rights,style=MaterialTheme.typography.labelSmall)}}}
                     }
                     Text("PNG/JPG/WEBP są osadzane w PDF; SVG i PDF są archiwizowane w bibliotece, ale nie są jeszcze rasteryzowane w eksporcie.",style=MaterialTheme.typography.labelSmall)
                 }
                 "Dokumenty" -> {
+                    pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Podmiot i dane dokumentu") {
                     OrgChoice(orgs,orgId){orgId=it}
                     SimpleChoice("Grupa dokumentu",documentGroup,documentGroups){ documentGroup=it }
                     OutlinedButton(onClick={
@@ -347,7 +352,9 @@ fun IdentityDocumentsScreen(onBack:()->Unit) {
                     OutlinedTextField(signer,{signer=it},label={Text("Osoba podpisująca")},modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(role,{role=it},label={Text("Stanowisko / funkcja / tytuł")},modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(watermark,{watermark=it},label={Text("Znak wodny")},modifier=Modifier.fillMaxWidth())
-                    DocumentLayoutEditor(layout) { layout = it }
+                    }
+                    pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Projektant układu dokumentu") { DocumentLayoutEditor(layout) { layout = it } }
+                    pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Zasoby graficzne dokumentu") {
                     AssetChoice("Logo",assets.filter{it.orgId==orgId&&it.category=="Logo"},logoId){logoId=it}
                     AssetChoice("Pieczęć",assets.filter{it.orgId==orgId&&it.category=="Pieczęć"},sealId){sealId=it}
                     AssetChoice("Wzór podpisu",assets.filter{it.orgId==orgId&&it.category=="Wzór podpisu"},signatureId){signatureId=it}
@@ -355,6 +362,8 @@ fun IdentityDocumentsScreen(onBack:()->Unit) {
                     AssetChoice("Flaga",assets.filter{it.orgId==orgId&&it.category=="Flaga"},flagId){flagId=it}
                     AssetChoice("Herb / godło",assets.filter{it.orgId==orgId&&(it.category=="Herb"||it.category=="Godło")},emblemId){emblemId=it}
                     AssetChoice("Hologram / zabezpieczenie",assets.filter{it.orgId==orgId&&(it.category=="Hologram / zabezpieczenie"||it.category=="Znak wodny")},securityId){securityId=it}
+                    }
+                    pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Zapisywanie i wczytywanie szablonów") {
                     OutlinedButton(onClick={
                         runCatching {
                             val prefs=c.getSharedPreferences("owd_document_templates",0)
@@ -382,6 +391,8 @@ fun IdentityDocumentsScreen(onBack:()->Unit) {
                             message="Wczytano ostatnio zapisany szablon wraz z rozmieszczeniem elementów."
                         }.onFailure{message=it.message ?: "Nie udało się wczytać szablonu."}
                     },modifier=Modifier.fillMaxWidth()){Text("Wczytaj ostatni szablon")}
+                    }
+                    pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Eksport, podpisywanie i drukowanie") {
                     Button(onClick={pdfSaver.launch(number.replace('/','-')+".pdf")},enabled=orgId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PictureAsPdf,null);Text(" Eksportuj PDF")}
                     OutlinedButton(onClick={
                         val u=lastPdf
@@ -403,6 +414,7 @@ fun IdentityDocumentsScreen(onBack:()->Unit) {
                             message="Przekazano dokument do systemowej usługi drukowania."
                         }.onFailure{message=it.message ?: "Nie udało się uruchomić drukowania."}
                     },modifier=Modifier.fillMaxWidth()){Text("Drukuj PDF")}
+                    }
                 }
                 else -> {
                     Text("Walidacja podpisów PAdES",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
@@ -436,7 +448,7 @@ private fun DocumentLayoutEditor(layout: DocumentLayout, onChange: (DocumentLayo
         DocumentLayoutCanvas(layout, currentPage, selectedKey, onSelect = { selectedKey = "${it.id}:${it.page}" }) { moved ->
             onChange(layout.update(moved))
         }
-        Text("Dodawanie elementów dekoracyjnych", fontWeight = FontWeight.SemiBold)
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Dodawanie elementów dekoracyjnych") {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = {
                 val item = DocumentLayoutElement(UUID.randomUUID().toString(), "Linia", 42f, 620f, 250f, 2f, 2f, page=currentPage, kind="line")
@@ -451,6 +463,8 @@ private fun DocumentLayoutEditor(layout: DocumentLayout, onChange: (DocumentLayo
                 onChange(layout.copy(elements=layout.elements + item)); selectedKey="${item.id}:${item.page}"
             }, modifier=Modifier.weight(1f)) { Text("Ornament") }
         }
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Właściwości elementu") {
         Text("Elementy na stronie: ${pageElements.size}", style = MaterialTheme.typography.labelSmall)
         SimpleChoice(
             "Edytowany element",
@@ -492,12 +506,15 @@ private fun DocumentLayoutEditor(layout: DocumentLayout, onChange: (DocumentLayo
             enabled = layout.elements.none { it.id == selected.id && it.page == currentPage } && selected.page != currentPage,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Dodaj kopię elementu na tej stronie") }
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Zarządzanie stronami i układem") {
         OutlinedButton(
             onClick = { onChange(layout.copy(pageCount=(layout.pageCount+1).coerceAtMost(100))); currentPage=(layout.pageCount+1).coerceAtMost(100) },
             enabled = layout.pageCount < 100,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Dodaj stronę") }
         OutlinedButton(onClick={onChange(DocumentLayout.forGroup("Ogólne"));currentPage=1;selectedKey="title:1"}, modifier=Modifier.fillMaxWidth()) { Text("Przywróć układ domyślny") }
+        }
     }
 }
 

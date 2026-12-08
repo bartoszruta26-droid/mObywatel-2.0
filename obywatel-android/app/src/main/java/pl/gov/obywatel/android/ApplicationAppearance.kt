@@ -450,7 +450,7 @@ internal fun ApplicationAppearanceSettingsScreen(
 
 @Composable
 private fun AppearanceSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable () -> Unit) {
-    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(title == "Rozmiar kafelków dokumentów i usług" || title == "Motyw i kolory" || title == "Animacja kafelków dokumentów") }
+    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
     MoreTileSurface {
         MoreTileHeading(title, if (expanded.value) "Zwiń ustawienia" else "Rozwiń ustawienia",
             modifier = Modifier.clickable { expanded.value = !expanded.value },

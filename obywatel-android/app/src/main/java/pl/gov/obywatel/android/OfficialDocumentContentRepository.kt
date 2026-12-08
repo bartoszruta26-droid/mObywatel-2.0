@@ -40,7 +40,7 @@ internal object OfficialDocumentContentRepository {
     @Volatile private var legalTextsCached: JSONObject? = null
 
     private fun documentEntry(context: Context, documentId: String): JSONObject? =
-        JsonDocumentCatalog.builtinEntry(context, documentId)?.takeIf {
+        DownloadedOfficialCatalog.entry(context, documentId) ?: JsonDocumentCatalog.builtinEntry(context, documentId)?.takeIf {
             it.optString("kind", "official") == "official"
         } ?: BundledOfficialContent.documents(context).optJSONObject(documentId)
 

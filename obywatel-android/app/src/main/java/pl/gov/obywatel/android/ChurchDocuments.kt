@@ -140,7 +140,8 @@ internal fun ChurchDocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false
         Text("Katalog dokumentów. Podgląd jest oddzielony od formularzy edycyjnych.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selected == null) {
             definitions.groupBy { it.section }.forEach { (section, docs) ->
-                Text(section, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                androidx.compose.runtime.key(section) {
+                CollapsibleGraphicSettingsSection(section) {
                 docs.forEach { doc ->
                     val filled = records[doc.id].orEmpty().values.any { it.isNotBlank() }
                     Card(Modifier.fillMaxWidth().clickable { selected = doc.id }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -155,6 +156,8 @@ internal fun ChurchDocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false
                             }
                         }
                     }
+                }
+                }
                 }
             }
         } else {

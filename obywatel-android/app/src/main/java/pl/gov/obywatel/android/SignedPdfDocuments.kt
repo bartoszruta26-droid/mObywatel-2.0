@@ -352,9 +352,8 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (!readOnly) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                CollapsibleGraphicSettingsSection("Oznaczenie podpisu a jego weryfikacja") {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Oznaczenie podpisu a jego weryfikacja", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         Text("Aplikacja przechowuje PDF i może dołączyć zewnętrzny plik podpisu (np. XML/XAdES). Samo pole podpisu w PDF, nazwa pliku ani deklaracja użytkownika nie potwierdzają ważności podpisu, tożsamości podpisującego ani kwalifikowanego statusu certyfikatu.",
                             color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
                     }

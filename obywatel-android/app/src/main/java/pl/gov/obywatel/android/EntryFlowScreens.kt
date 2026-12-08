@@ -5,7 +5,22 @@ package pl.gov.obywatel.android
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.platform.LocalUriHandler
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -89,20 +104,13 @@ private fun ApplicationBrandTitle(color: Color) {
             maxLines = 1,
             softWrap = false
         )
-        Text(
-            "aplikacja niezależna",
-            color = color.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 
 @Composable
-private fun EntryFooter(foreground: Color, showKpo: Boolean = false) {
+private fun EntryFooter(foreground: Color) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-    var linkError by remember { mutableStateOf(false) }
+    var showPlan by remember { mutableStateOf(false) }
     val version = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
@@ -112,14 +120,10 @@ private fun EntryFooter(foreground: Color, showKpo: Boolean = false) {
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            if (showKpo) {
-                if (linkError) "KPO — otwórz ponownie" else "Krajowy Plan Odbudowy (KPO)"
-            } else "Dostęp lokalny",
-            modifier = Modifier.weight(1f).then(if (showKpo) Modifier.clickable {
-                linkError = runCatching { uriHandler.openUri("https://www.gov.pl/web/planodbudowy") }.isFailure
-            }.padding(vertical = 8.dp) else Modifier),
+            ENTRY_RECOVERY_PLAN_LABEL,
+            modifier = Modifier.weight(1f).clickable { showPlan = true }.padding(vertical = 8.dp),
             color = foreground,
-            textDecoration = if (showKpo) TextDecoration.Underline else TextDecoration.None,
+            textDecoration = TextDecoration.None,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -129,6 +133,98 @@ private fun EntryFooter(foreground: Color, showKpo: Boolean = false) {
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
         )
+    }
+    if (showPlan) RecoveryPlanWebDialog(onClose = { showPlan = false })
+}
+
+internal const val ENTRY_RECOVERY_PLAN_LABEL = "Więcej o Krajowym Planie\nOdbudowy"
+internal const val ENTRY_RECOVERY_PLAN_URL = "https://www.gov.pl/web/planodbudowy"
+
+/** Public information navigation only; no app credentials or JavaScript bridge. */
+internal fun isRecoveryPlanNavigationAllowed(uri: Uri): Boolean {
+    val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return false
+    return uri.scheme == "https" && uri.userInfo == null &&
+        (uri.port == -1 || uri.port == 443) &&
+        (host == "gov.pl" || host.endsWith(".gov.pl"))
+}
+
+@Composable
+private fun RecoveryPlanWebDialog(onClose: () -> Unit) {
+    val context = LocalContext.current
+    var canGoBack by remember { mutableStateOf(false) }
+    var pageAddress by remember { mutableStateOf(ENTRY_RECOVERY_PLAN_URL) }
+    var message by remember { mutableStateOf("") }
+    val webView = remember(context) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = false
+            settings.domStorageEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val allowed = isRecoveryPlanNavigationAllowed(request.url)
+                    if (!allowed && request.isForMainFrame) {
+                        message = "Odnośnik poza zabezpieczonym serwisem gov.pl."
+                    }
+                    return !allowed
+                }
+
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    if (!isRecoveryPlanNavigationAllowed(Uri.parse(url))) {
+                        view.stopLoading()
+                        message = "Zablokowano nawigację poza gov.pl."
+                        return
+                    }
+                    pageAddress = url
+                    message = ""
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                    canGoBack = view.canGoBack()
+                    if (url != null && isRecoveryPlanNavigationAllowed(Uri.parse(url))) pageAddress = url
+                }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) message = "Nie udało się otworzyć strony. Sprawdź połączenie."
+                }
+            }
+            loadUrl(ENTRY_RECOVERY_PLAN_URL)
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+            webView.destroy()
+        }
+    }
+    val goBackOrClose = { if (webView.canGoBack()) webView.goBack() else onClose() }
+    Dialog(
+        onDismissRequest = goBackOrClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
+    ) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = goBackOrClose, enabled = canGoBack) { Text("Wstecz") }
+                    TextButton(onClick = { webView.reload() }) { Text("Odśwież") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onClose) { Text("Zamknij") }
+                }
+                Text("Krajowy Plan Odbudowy • gov.pl", modifier = Modifier.padding(horizontal = 12.dp),
+                    fontWeight = FontWeight.SemiBold)
+                Text(pageAddress, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (message.isNotBlank()) Text(message, modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.error)
+                AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().weight(1f))
+            }
+        }
     }
 }
 
@@ -176,7 +272,7 @@ internal fun EntryWelcomeScreen(onStart: () -> Unit, onSkip: () -> Unit) {
                 Text(if (hasLocalCredential) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
-            EntryFooter(foreground, showKpo = true)
+            EntryFooter(foreground)
         }
     }
 }
@@ -210,7 +306,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                 when (localMode) {
                     LocalAccessMode.PIN -> "Wpisz PIN"
                     LocalAccessMode.PASSWORD -> "Wpisz hasło"
-                    null -> "Dostęp do aplikacji"
+                    null -> "Wpisz PIN"
                 },
                 color = cream,
                 style = MaterialTheme.typography.headlineMedium,
@@ -218,41 +314,39 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                if (localMode != null) "Zaloguj się do aplikacji" else "Dostęp lokalny",
+                "Zaloguj się do aplikacji",
                 color = cream,
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(42.dp))
             if (localRecord.isFailure) {
                 Text("Nie można odczytać blokady lokalnej.", color = cream)
-            } else if (localMode != null) {
+            } else {
                 OutlinedTextField(
                     value = secret,
                     onValueChange = {
-                        if (localMode == LocalAccessMode.PIN) {
-                            if (it.length <= 12 && it.all { ch -> ch in '0'..'9' }) secret = it
+                        if (localMode != LocalAccessMode.PASSWORD) {
+                            if (it.length <= (if (localMode == LocalAccessMode.PIN) 12 else 8) && it.all { ch -> ch in '0'..'9' }) secret = it
                         } else if (it.length <= 128) secret = it
                     },
                     enabled = !pending,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text(if (localMode == LocalAccessMode.PIN) "PIN aplikacji" else "Hasło aplikacji") },
-                    keyboardOptions = KeyboardOptions(keyboardType = if (localMode == LocalAccessMode.PIN) KeyboardType.NumberPassword else KeyboardType.Password),
+                    label = { Text(if (localMode == LocalAccessMode.PASSWORD) "Hasło aplikacji" else "PIN aplikacji") },
+                    shape = RoundedCornerShape(17.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (localMode == LocalAccessMode.PASSWORD) KeyboardType.Password else KeyboardType.NumberPassword),
                     visualTransformation = PasswordVisualTransformation(),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                         focusedLabelColor = cream, unfocusedLabelColor = cream,
-                        focusedBorderColor = cream, unfocusedBorderColor = cream, cursorColor = cream
+                        focusedBorderColor = cream, unfocusedBorderColor = cream.copy(alpha = 0.8f), cursorColor = cream,
+                        focusedContainerColor = Color.Black.copy(alpha = 0.28f), unfocusedContainerColor = Color.Black.copy(alpha = 0.20f)
                     )
                 )
-                Text("Użyj wyłącznie PIN-u lub hasła skonfigurowanego w ustawieniach tej aplikacji.", color = cream)
+                Spacer(Modifier.height(8.dp))
+                Text(if (localMode == null) "PIN nie jest ustawiony. Pozostaw pole puste i zaloguj się." else "Użyj PIN-u lub hasła aplikacji.",
+                    color = cream, style = MaterialTheme.typography.bodyMedium)
                 if (localMessage.isNotBlank()) Text(localMessage, color = cream)
-            } else {
-                Text(
-                    "Nie ustawiono PIN-u aplikacji. Możesz kontynuować bez PIN-u.",
-                    color = cream,
-                    style = MaterialTheme.typography.bodyLarge
-                )
             }
             if (accessError) {
                 Text("Nie potwierdzono dostępu.", color = cream, style = MaterialTheme.typography.bodyMedium)
@@ -299,7 +393,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text(if (localMode != null) "Zaloguj się" else "Kontynuuj", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text("Zaloguj się", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(18.dp))
             EntryFooter(cream)

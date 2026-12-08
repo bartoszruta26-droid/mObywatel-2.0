@@ -2,6 +2,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -109,6 +116,9 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
         Text(schemaRecord.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (record.id == MINISTRY_RECORD_ID && !edit && values != null) {
+            PersonalMinistryCardPreview(values.orEmpty())
+        }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -117,15 +127,17 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(schemaRecord.note, style = MaterialTheme.typography.bodyMedium)
                 val data = values
-                if (data != null) schemaRecord.fields.forEachIndexed { index, label ->
-                    val key = "f$index"
-                    if (edit) OutlinedTextField(data[key].orEmpty(), {
-                        if (it.length <= 2048) values = data + (key to it)
-                    }, label = { Text(label) }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
-                    else {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(data[key].orEmpty().ifBlank { "Nie uzupełniono" }, style = MaterialTheme.typography.bodyMedium)
+                if (edit) CollapsibleGraphicSettingsSection("Dane dokumentu") {
+                    if (data != null) schemaRecord.fields.forEachIndexed { index, label ->
+                        val key = "f$index"
+                        OutlinedTextField(data[key].orEmpty(), {
+                            if (it.length <= 2048) values = data + (key to it)
+                        }, label = { Text(label) }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
                     }
+                } else if (data != null) schemaRecord.fields.forEachIndexed { index, label ->
+                    val key = "f$index"
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(data[key].orEmpty().ifBlank { "Nie uzupełniono" }, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -145,4 +157,56 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
         if (status.isNotBlank()) Text(status)
         if (record.id != MINISTRY_RECORD_ID) Text("Źródło informacji: https://mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-info-podstawowe/\nWpis nie nadaje prawa pobytu, pracy ani podróży.", style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/** A graphical summary of a personal declaration, distinct from an issued credential. */
+@Composable
+private fun PersonalMinistryCardPreview(values: Map<String, String>) {
+    val environment = rememberPreviewMotionEnvironment()
+    var requested by remember { mutableStateOf(DEFAULT_PREVIEW_MOTION_REQUESTED) }
+    LaunchedEffect(environment) {
+        if (environment.shouldClearRequest()) requested = false
+    }
+    val active = environment.isActive(requested)
+    val rotation = if (active) {
+        val transition = rememberInfiniteTransition(label = "personal-declaration-motion")
+        transition.animateFloat(
+            initialValue = -3f, targetValue = 3f,
+            animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse),
+            label = "personal-declaration-rotation"
+        )
+    } else null
+    Card(
+        modifier = Modifier.fillMaxWidth().aspectRatio(1.586f).graphicsLayer {
+            rotationY = rotation?.value ?: 0f
+            cameraDistance = 28f * density
+        },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF34243E)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFD9C38A))
+    ) {
+        Column(Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween) {
+            Text("OSOBISTA DEKLARACJA POSŁUGI", color = androidx.compose.ui.graphics.Color(0xFFF0DFAE),
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(values["f0"].orEmpty().ifBlank { "Imię i nazwisko" },
+                color = androidx.compose.ui.graphics.Color.White,
+                style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(values["f1"].orEmpty(), color = androidx.compose.ui.graphics.Color.White,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text("Oświadczenie własne • bez poświadczenia wystawcy",
+                color = androidx.compose.ui.graphics.Color(0xFFF0DFAE),
+                style = MaterialTheme.typography.labelSmall)
+        }
+    }
+    PreviewMotionControls(
+        animationEnabled = active,
+        sensorActive = false,
+        onToggle = { if (environment.allowed) requested = !requested },
+        motionAllowed = environment.allowed,
+        modifier = Modifier.fillMaxWidth()
+    )
 }

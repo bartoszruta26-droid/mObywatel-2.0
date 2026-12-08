@@ -33,7 +33,7 @@ class PrivateSourceRecordsTest {
             assertFalse(officialGraphicDocumentTargets().any { it.first == record.id })
         }
         migrationSourceRecords.forEach { record ->
-            assertEquals("other", defaultDocumentPlacements[record.id])
+            assertEquals("hidden", defaultDocumentPlacements[record.id])
             assertTrue(record.defaults.isEmpty())
             assertTrue(record.title.endsWith("ewidencja"))
         }

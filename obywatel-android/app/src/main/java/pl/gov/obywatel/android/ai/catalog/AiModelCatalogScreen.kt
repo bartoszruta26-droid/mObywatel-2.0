@@ -62,6 +62,11 @@ internal class VerifiedModelManagement(
         require(catalog.find(id, version)?.task == AiModelTask.LLM)
         coordinator.install(id, version)
     }
+    fun installAndActivate(id: String, version: String) {
+        if (installed().none { it.id == id && it.version == version }) install(id, version)
+        // Keep the installed model if runtime readiness prevents activation.
+        activate(id, version)
+    }
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
         val model = requireNotNull(catalog.find(id, version))
@@ -106,20 +111,22 @@ private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: 
             error = failure.localizedMessage ?: "Nie można odczytać rejestru modeli."
         } finally { loading = false }
     }
-    fun perform(activate: Boolean, model: AiModelDescriptor) {
+    fun perform(activate: Boolean, model: AiModelDescriptor, configure: Boolean = false) {
         val service = management ?: return
         if (busy) return
         busy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    if (activate) service.activate(model.id, model.version)
+                    if (configure) service.installAndActivate(model.id, model.version)
+                    else if (activate) service.activate(model.id, model.version)
                     else service.install(model.id, model.version)
                 }
                 refresh()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                refresh()
                 error = failure.localizedMessage ?: "Nie można wykonać operacji na modelu."
             } finally { busy = false }
         }
@@ -155,7 +162,7 @@ private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: 
                 Text("Odśwież")
             }
         }
-        if (busy) Text("Trwa operacja na modelu. Pliki nie są aktywowane automatycznie.")
+        if (busy) Text("Trwa pobieranie, instalacja lub konfiguracja modelu.")
         if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Instalacja i aktywacja są niedostępne.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (loading || busy) {
@@ -174,7 +181,10 @@ private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: 
                             Text(model.displayName, style = MaterialTheme.typography.titleMedium)
                             Text("${model.version} • ${model.licenseId} • ${model.artifactSizeBytes / 1_000_000} MB")
                             Text(if (record?.active == true) "Wybrany w rejestrze" else if (record != null) "Zainstalowany" else "Dostępny w podpisanym katalogu")
-                            if (record == null) Button(onClick = { perform(false, model) }, enabled = !busy) { Text("Pobierz i zainstaluj") }
+                            if (record == null) {
+                                Button(onClick = { perform(false, model, configure = true) }, enabled = !busy) { Text("Pobierz, zapisz i skonfiguruj") }
+                                OutlinedButton(onClick = { perform(false, model) }, enabled = !busy) { Text("Tylko pobierz i zainstaluj") }
+                            }
                             else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy) { Text("Aktywuj model") }
                         }
                     }

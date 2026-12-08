@@ -18,6 +18,11 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 internal const val QR_BRAND_NONE = "none"
 internal const val QR_BRAND_STATE = "state"
 internal const val QR_BRAND_FILE = "file"
+internal const val QR_LOGO_MIN_PERCENT = 5
+internal const val QR_LOGO_DEFAULT_PERCENT = 9
+internal const val QR_LOGO_MAX_PERCENT = 20
+
+internal fun qrLogoPercent(value: Int): Int = value.coerceIn(QR_LOGO_MIN_PERCENT, QR_LOGO_MAX_PERCENT)
 
 internal fun loadQrLogo(context: Context, uri: Uri): Bitmap {
     val source = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: error("Nie udało się odczytać obrazu.")
@@ -28,14 +33,16 @@ internal fun loadQrLogo(context: Context, uri: Uri): Bitmap {
 
 /**
  * Generuje kod QR z korekcją błędów H i umieszcza znak graficzny centralnie.
- * Logo jest ograniczone do 9% szerokości kodu, z białym polem ochronnym.
- * Mały rozmiar i korekcja H ograniczają ryzyko utraty czytelności; odczyt
- * należy dodatkowo sprawdzać dla każdego rodzaju ładunku i użytego logo.
+ * Logo ma regulowany rozmiar i białe pole ochronne. Każdy wynik z nakładką
+ * musi przejść lokalne dekodowanie; skanowanie z aparatu nadal wymaga testu.
  */
-internal fun generateBrandedQr(context: Context, payload: String, branding: String, uploadedLogo: Bitmap?): Bitmap {
+internal fun generateBrandedQr(
+    context: Context, payload: String, branding: String, uploadedLogo: Bitmap?,
+    libraryLogo: Bitmap? = null, logoPercent: Int = QR_LOGO_DEFAULT_PERCENT
+): Bitmap {
     require(payload.isNotBlank()) { "Treść kodu QR jest pusta." }
     val logo = when (branding) {
-        QR_BRAND_STATE -> requireNotNull(BitmapFactory.decodeResource(context.resources, R.drawable.institutions_eagle_emblem)) {
+        QR_BRAND_STATE -> libraryLogo ?: requireNotNull(BitmapFactory.decodeResource(context.resources, R.drawable.institutions_eagle_emblem)) {
             "Nie można wczytać godła."
         }
         QR_BRAND_FILE -> requireNotNull(uploadedLogo) { "Wybierz plik z logo." }
@@ -48,14 +55,13 @@ internal fun generateBrandedQr(context: Context, payload: String, branding: Stri
     )
     val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 1000, 1000, hints)
     val bitmap = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
-    for (y in 0 until matrix.height) {
-        for (x in 0 until matrix.width) {
-            bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-        }
+    val pixels = IntArray(matrix.width * matrix.height) { index ->
+        if (matrix[index % matrix.width, index / matrix.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
     }
+    bitmap.setPixels(pixels, 0, matrix.width, 0, 0, matrix.width, matrix.height)
     if (logo != null) {
         val canvas = Canvas(bitmap)
-        val side = matrix.width * 0.09f
+        val side = matrix.width * qrLogoPercent(logoPercent) / 100f
         val padding = matrix.width * 0.018f
         val box = side + padding * 2f
         val left = (matrix.width - box) / 2f
@@ -76,6 +82,16 @@ internal fun generateBrandedQr(context: Context, payload: String, branding: Stri
         )
         val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(logo, null, destination, logoPaint)
+        bitmap.getPixels(pixels, 0, matrix.width, 0, 0, matrix.width, matrix.height)
+        val decoded = runCatching {
+            val source = com.google.zxing.RGBLuminanceSource(matrix.width, matrix.height, pixels)
+            val binary = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+            com.google.zxing.qrcode.QRCodeReader().decode(binary).text
+        }.getOrNull()
+        if (decoded != payload) {
+            bitmap.recycle()
+            error("Kod z grafiką jest nieczytelny. Zmniejsz rozmiar znaku.")
+        }
     }
     return bitmap
 }

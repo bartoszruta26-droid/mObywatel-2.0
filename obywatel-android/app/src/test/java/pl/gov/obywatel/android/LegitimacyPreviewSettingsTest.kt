@@ -9,6 +9,40 @@ import org.junit.Test
 
 class LegitimacyPreviewSettingsTest {
     @Test
+    fun legacyPhotoAndEmblemFilterMigratesWithoutFilteringOtherGraphics() {
+        val settings = LegitimacyPreviewSettings(imageFilter = "sepia")
+        val elements = defaultCredentialGraphicElements(settings)
+        assertEquals("sepia", effectivePhotoImageFilter(settings))
+        assertEquals("none", effectiveGraphicImageFilter(settings, elements[0]))
+        assertEquals("sepia", effectiveGraphicImageFilter(settings, elements[1]))
+        assertEquals("none", effectiveGraphicImageFilter(settings, CredentialGraphicElement("custom")))
+    }
+
+    @Test
+    fun explicitFiltersOverrideLegacyIndependentlyIncludingOriginal() {
+        val settings = LegitimacyPreviewSettings(imageFilter = "sepia", photoImageFilter = "none")
+        val flag = CredentialGraphicElement("graphic-1", imageFilter = "grayscale")
+        val crest = CredentialGraphicElement("graphic-2", imageFilter = "none")
+        assertEquals("none", effectivePhotoImageFilter(settings))
+        assertEquals("grayscale", effectiveGraphicImageFilter(settings, flag))
+        assertEquals("none", effectiveGraphicImageFilter(settings, crest))
+    }
+
+    @Test
+    fun sharedAppearanceKeepsSeparateFiltersForEachLayer() {
+        val elements = listOf(CredentialGraphicElement("graphic-1", imageFilter = "sepia"),
+            CredentialGraphicElement("graphic-2", imageFilter = "none"))
+        val shared = LegitimacyPreviewSettings(graphicElements = elements, photoImageFilter = "grayscale",
+            logoImageFilter = "sepia", backgroundImageFilter = "none", hologramImageFilter = "grayscale")
+        val merged = mergeSharedLegitimacyAppearance(LegitimacyPreviewSettings(), shared)
+        assertEquals(elements, merged.graphicElements)
+        assertEquals("grayscale", effectivePhotoImageFilter(merged))
+        assertEquals("sepia", merged.logoImageFilter)
+        assertEquals("none", merged.backgroundImageFilter)
+        assertEquals("grayscale", merged.hologramImageFilter)
+    }
+
+    @Test
     fun sharedCredentialGraphicsDefaultToFlagAndCaptionedEmblemSlots() {
         val elements = defaultCredentialGraphicElements(LegitimacyPreviewSettings())
         assertEquals(2, elements.size)

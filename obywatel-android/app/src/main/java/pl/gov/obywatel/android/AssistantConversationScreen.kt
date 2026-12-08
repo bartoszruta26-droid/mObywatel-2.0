@@ -42,7 +42,7 @@ internal fun localAssistantHelp(input: String): String {
 }
 
 @Composable
-internal fun AssistantConversationScreen(onBack: () -> Unit) {
+internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boolean = false) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val mode = remember(context) { AssistantPreferences.mode(context) }
@@ -50,7 +50,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var history by remember { mutableStateOf<AssistantHistory?>(null) }
     var selectedId by remember { mutableStateOf<String?>(null) }
-    var managing by remember { mutableStateOf(false) }
+    var managing by remember { mutableStateOf(settingsMode) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
@@ -118,8 +118,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = managing || busy) {
-        if (!busy) managing = false
+    androidx.activity.compose.BackHandler(enabled = busy || (settingsMode && !managing)) {
+        if (!busy) managing = true
     }
     val saved = history
     val chat = saved?.chats?.firstOrNull { it.id == selectedId }
@@ -127,7 +127,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(enabled = !busy) { if (managing) managing = false else onBack() }.padding(vertical = 8.dp))
+            modifier = Modifier.clickable(enabled = !busy) { if (settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
         Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
@@ -147,24 +147,24 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
                 } })
             return@Column
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (settingsMode) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { managing = true }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-history")) { Text("Historia / projekty") }
             OutlinedButton(onClick = { newChat(chat?.projectId) }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-new-chat")) { Text("Nowa rozmowa") }
         }
         if (chat != null) {
             Text(chat.title, style = MaterialTheme.typography.titleLarge)
-            Text(saved.projectPath(chat.projectId), style = MaterialTheme.typography.bodySmall)
-            TextButton(enabled = !busy, onClick = {
+            if (settingsMode) Text(saved.projectPath(chat.projectId), style = MaterialTheme.typography.bodySmall)
+            if (settingsMode) TextButton(enabled = !busy, onClick = {
                 change({ it.selectDefault(if (saved.defaultId == chat.id) null else chat.id) })
             }) { Text(if (saved.defaultId == chat.id) "★ Rozmowa domyślna — odznacz" else "☆ Ustaw jako rozmowę domyślną") }
         }
-        Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
+        if (settingsMode) Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
         if (mode.local) {
             Text("Model LLM: brak aktywnego silnika. Dostępna pomoc lokalna.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            preferredModel?.let { Text("Preferowany model: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
+            if (settingsMode) preferredModel?.let { Text("Preferowany model: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
         }
-        if (mode.autoPilot) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        if (settingsMode && mode.autoPilot) CollapsibleGraphicSettingsSection("Połączenie AutoPilot") { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("AutoPilot", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text("Połączenie z wtyczką: niedostępne. Model lokalny: ${if (bridgeStatus.phase == BridgeLocalPhase.OPEN) "gotowy" else "zamknięty"}; transport: brak.",
@@ -174,12 +174,12 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
                         "Otwarto ChatGPT. Wybierz AutoPilot w ChatGPT." else "Nie udało się otworzyć ChatGPT."
                 }, modifier = Modifier.fillMaxWidth().testTag("assistant-open-chatgpt")) { Text("Otwórz ChatGPT / AutoPilot") }
                 if (externalStatus.isNotBlank()) Text(externalStatus, style = MaterialTheme.typography.bodySmall)
-                AssistantHandoffPanel()
+                CollapsibleGraphicSettingsSection("Przekazanie do AutoPilot") { AssistantHandoffPanel() }
             }
-        }
+        } }
         if (chat?.messages.isNullOrEmpty() && mode.local) Text("W czym mogę pomóc? Wpisz pytanie dotyczące aplikacji.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        chat?.messages.orEmpty().forEach { message ->
+        (if (settingsMode) chat?.messages.orEmpty() else chat?.messages.orEmpty().takeLast(12)).forEach { message ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor =
                 if (message.user) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp)) {
@@ -193,12 +193,12 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text("Wiadomość") },
                 enabled = !busy, minLines = 2, maxLines = 5)
             Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
-            OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            if (settingsMode) OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (showDictation) "Zwiń dyktowanie" else "Dyktowanie lokalne")
             }
             if (showDictation && !busy) LocalDictationPanel(onUseDraft = { text -> draft = text.take(2000); showDictation = false })
         } else {
-            Text("Tryb AutoPilot: otwórz ChatGPT. Bez aktywnego transportu wiadomości nie są przekazywane wtyczce.", style = MaterialTheme.typography.bodyMedium)
+            Text("AutoPilot nie jest połączony. Zarządzaj połączeniem w ustawieniach AI.", style = MaterialTheme.typography.bodyMedium)
         }
         Text("Historia jest szyfrowana i przechowywana lokalnie. Wiadomości nie są automatycznie przekazywane do ChatGPT ani AutoPilota.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

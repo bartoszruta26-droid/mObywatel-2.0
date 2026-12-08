@@ -3,6 +3,12 @@
 package pl.gov.obywatel.android
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -16,8 +22,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal enum class RecoverySettingsSection(val title: String, val subtitle: String) {
+    CONFIGURATION("Konfiguracja kopii", "Folder, sekret i włączanie kopii"),
+    STATUS("Stan i zapis kopii", "Aktualny stan, zapis i wyłączanie"),
+    RESTORE("Odzyskiwanie danych", "Odszyfruj kopię z wybranego folderu")
+}
+
 @Composable
-internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Unit, restored: Uri?) {
+internal fun AutomaticRecoverySettingsScreen(
+    onRestore: (Map<String, String>, Uri) -> Unit,
+    restored: Uri?,
+    onBack: () -> Unit
+) {
+    var selected by remember { mutableStateOf<RecoverySettingsSection?>(null) }
+    val goBack = { if (selected != null) selected = null else onBack() }
+    BackHandler(onBack = goBack)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable(onClick = goBack).padding(vertical = 8.dp))
+        Text(selected?.title ?: "Automatyczna kopia zaszyfrowana",
+            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        val section = selected
+        if (section == null) {
+            RecoverySettingsSection.values().forEach { item ->
+                MoreResourceTile(item.title, item.subtitle, R.drawable.lib_ic_lock, "Otwórz  ›",
+                    modifier = Modifier.testTag("recovery-section-${item.name}")) { selected = item }
+            }
+        } else {
+            key(section) { AutomaticRecoveryPanel(onRestore, restored, section) }
+        }
+    }
+}
+
+@Composable
+internal fun AutomaticRecoveryPanel(
+    onRestore: (Map<String, String>, Uri) -> Unit,
+    restored: Uri?,
+    section: RecoverySettingsSection
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(AutomaticRecoveryStore.enabled(context)) }
@@ -28,10 +71,12 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder = it }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Automatyczna kopia zaszyfrowana", style = MaterialTheme.typography.titleMedium)
+            val configuring = section == RecoverySettingsSection.CONFIGURATION
+            val restoring = section == RecoverySettingsSection.RESTORE
+            val showStatus = section == RecoverySettingsSection.STATUS
             Text("Wybierz osobny folder w Dokumentach (nie Android/data). Pliki pozostają po odinstalowaniu. Przy aktywnym PIN-ie użyj tego samego PIN-u (1–8 cyfr). Bez PIN-u wymagany jest osobny sekret min. 12 znaków. Krótki PIN można odgadnąć offline. Nie zapisuj sekretu obok kopii.", style = MaterialTheme.typography.bodySmall)
             Text(status)
-            if (enabled) {
+            if (showStatus && enabled) {
                 OutlinedButton(enabled = !busy, onClick = {
                     AutomaticRecoveryStore.request(context); status = "Zlecono zapis; odśwież status po wykonaniu."
                 }) { Text("Zapisz aktualne dane") }
@@ -47,13 +92,20 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
                         finally { busy = false }
                     }
                 }) { Text("Wyłącz kopie (zachowaj pliki)") }
-            } else {
+            } else if (showStatus) {
+                Text("Automatyczne kopie są wyłączone.")
+                TextButton(onClick = { status = AutomaticRecoveryStore.status(context) }) { Text("Odśwież status") }
+            } else if (configuring && enabled) {
+                Text("Kopie są już włączone. Aby zmienić konfigurację, wyłącz je w sekcji Stan i zapis kopii.")
+            } else if (restoring && enabled) {
+                Text("Przed odzyskaniem danych wyłącz automatyczny zapis w sekcji Stan i zapis kopii.")
+            } else if (configuring || restoring) {
                 OutlinedButton(enabled = !busy, onClick = { picker.launch(null) }) { Text(if (folder == null) "Wybierz folder" else "Zmień folder") }
                 if (folder != null) {
                     OutlinedTextField(password, { if (it.length <= 1024) password = it },
                         label = { Text("PIN aplikacji / sekret odzyskiwania") }, visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-                    Button(enabled = !busy && AutomaticRecoveryStore.validRecoverySecret(password.toCharArray()), onClick = {
+                    if (configuring) Button(enabled = !busy && AutomaticRecoveryStore.validRecoverySecret(password.toCharArray()), onClick = {
                         val uri = requireNotNull(folder)
                         val key = password.toCharArray()
                         password = ""; busy = true
@@ -66,7 +118,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
                             finally { key.fill(0.toChar()); busy = false }
                         }
                     }) { Text("Włącz automatyczną kopię") }
-                    OutlinedButton(enabled = !busy && AutomaticRecoveryStore.validRecoverySecret(password.toCharArray()), onClick = {
+                    if (restoring) OutlinedButton(enabled = !busy && AutomaticRecoveryStore.validRecoverySecret(password.toCharArray()), onClick = {
                         val uri = requireNotNull(folder)
                         val key = password.toCharArray()
                         password = ""; busy = true

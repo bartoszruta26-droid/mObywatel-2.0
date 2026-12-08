@@ -17,16 +17,44 @@ class EntryPrototypeDisclosureTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun entryExplainsIndependentStatusAndOptionalAppPin() {
+    fun entryUsesCompactBrandAndShowsOptionalAppPin() {
         assumeTrue(LocalAccessCredentialStore.mode(composeRule.activity) == null)
-        composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
+        composeRule.onNodeWithText("aplikacja niezależna").assertDoesNotExist()
         composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
-        composeRule.onNodeWithText("Nie ustawiono PIN-u aplikacji. Możesz kontynuować bez PIN-u.").assertIsDisplayed()
+        composeRule.onNodeWithText("Wpisz PIN").assertIsDisplayed()
+        composeRule.onNodeWithText("PIN nie jest ustawiony. Pozostaw pole puste i zaloguj się.").assertIsDisplayed()
         composeRule.onNodeWithText("Tryb demonstracyjny").assertDoesNotExist()
-        composeRule.onNodeWithText("aplikacja niezależna").assertIsDisplayed()
-        composeRule.onNodeWithText("PIN aplikacji", substring = false).assertDoesNotExist()
+        composeRule.onNodeWithText("aplikacja niezależna").assertDoesNotExist()
+        composeRule.onNodeWithText("PIN aplikacji", substring = false).assertIsDisplayed()
         composeRule.onNodeWithText("Hasło aplikacji", substring = false).assertDoesNotExist()
+    }
+
+    @Test
+    fun recoveryPlanLinkIsPresentOnBothEntryScreensAndOpensEmbeddedViewer() {
+        assumeTrue(LocalAccessCredentialStore.mode(composeRule.activity) == null)
+        composeRule.onNodeWithText(ENTRY_RECOVERY_PLAN_LABEL).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Krajowy Plan Odbudowy • gov.pl").assertIsDisplayed()
+        composeRule.onNodeWithText("Zamknij").performClick()
+        composeRule.onNodeWithText("Kontynuuj").performClick()
+        composeRule.onNodeWithText("Dostęp lokalny").assertDoesNotExist()
+        composeRule.onNodeWithText(ENTRY_RECOVERY_PLAN_LABEL).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Krajowy Plan Odbudowy • gov.pl").assertIsDisplayed()
+        composeRule.onNodeWithText("Zamknij").performClick()
+        composeRule.onNodeWithText("Wpisz PIN").assertIsDisplayed()
+    }
+
+    @Test
+    fun recoveryPlanNavigationRejectsSpoofedHostsAndNonHttpsSchemes() {
+        fun allowed(url: String) = isRecoveryPlanNavigationAllowed(android.net.Uri.parse(url))
+        org.junit.Assert.assertTrue(allowed(ENTRY_RECOVERY_PLAN_URL))
+        org.junit.Assert.assertTrue(allowed("https://www.gov.pl/web/planodbudowy/aktualnosci"))
+        org.junit.Assert.assertFalse(allowed("http://www.gov.pl"))
+        org.junit.Assert.assertFalse(allowed("https://www.gov.pl.example.org"))
+        org.junit.Assert.assertFalse(allowed("https://evilgov.pl"))
+        org.junit.Assert.assertFalse(allowed("https://example.org@www.gov.pl"))
+        org.junit.Assert.assertFalse(allowed("https://www.gov.pl:8443"))
+        org.junit.Assert.assertFalse(allowed("file:///data/local/tmp/test"))
+        org.junit.Assert.assertFalse(allowed("javascript:alert(1)"))
     }
 
     @Test
@@ -64,9 +92,9 @@ class EntryPrototypeDisclosureTest {
         check(!ApplicationAppearanceStore.load(context).documentTileMotionEnabled)
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
-        composeRule.onNodeWithText("Kontynuuj").performClick()
-        composeRule.onNodeWithText("Dostęp do aplikacji").assertDoesNotExist()
+        composeRule.onNodeWithText("Wpisz PIN").assertIsDisplayed()
+        composeRule.onNodeWithText("Zaloguj się", substring = false).performClick()
+        composeRule.onNodeWithText("Wpisz PIN").assertDoesNotExist()
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("Dzień dobry!").assertIsDisplayed()
     }

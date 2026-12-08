@@ -320,9 +320,8 @@ internal fun CertificateSignaturesManager(onSelectionChanged: () -> Unit = {}) {
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Import podpisu z pliku") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. Import podpisu z pliku", style = MaterialTheme.typography.titleSmall)
                 Text("Obsługiwane formaty: PNG, JPG i WEBP. Plik zostanie zapisany jako PNG z przezroczystym tłem.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
@@ -338,9 +337,8 @@ internal fun CertificateSignaturesManager(onSelectionChanged: () -> Unit = {}) {
                     modifier = Modifier.fillMaxWidth()) { Text("Wybierz plik graficzny") }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Podpis odręczny") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("2. Podpis odręczny", style = MaterialTheme.typography.titleSmall)
                 Text("Rysuj palcem lub rysikiem. Krzywe są wygładzane interpolacją kwadratową; tło pozostaje przezroczyste.",
                     style = MaterialTheme.typography.bodySmall)
                 Canvas(
@@ -448,7 +446,7 @@ internal fun CertificateSignaturesManager(onSelectionChanged: () -> Unit = {}) {
         if (message.isNotBlank()) {
             Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
-        Text("Zapisane podpisy", style = MaterialTheme.typography.titleSmall)
+        CollapsibleGraphicSettingsSection("Zapisane podpisy") {
         if (entries.isEmpty()) {
             Text("Biblioteka jest pusta. Dodaj podpis z pliku lub narysuj nowy.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -480,6 +478,7 @@ internal fun CertificateSignaturesManager(onSelectionChanged: () -> Unit = {}) {
                 CertificateSignatureStore.select(context, null)
                 refresh()
             }, modifier = Modifier.fillMaxWidth()) { Text("Nie używaj podpisu na zaświadczeniach") }
+        }
         }
     }
 }

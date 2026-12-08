@@ -104,7 +104,7 @@ fun TorClientSettingsScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("Preferowany obszar węzła wyjściowego Tor", fontWeight = FontWeight.Bold)
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Obszar węzła wyjściowego Tor") {
         Text(
             "Domyślnie Polska. Guardian otrzymuje tę preferencję przy następnym uruchomieniu Tor; to preferencja, nie gwarancja adresu IP. Orbot jest osobną aplikacją i zachowuje własną konfigurację wyjścia. W trybie bezpośrednim ustawienie nie ma zastosowania.",
             style = MaterialTheme.typography.bodySmall,
@@ -130,7 +130,8 @@ fun TorClientSettingsScreen(onBack: () -> Unit) {
                 Text(region.label, fontWeight = FontWeight.SemiBold)
             }
         }
-        Text("Sposób pobierania", fontWeight = FontWeight.Bold)
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Sposób pobierania") {
         DownloadConnectionMode.values().forEach { mode ->
             Row(
                 modifier = Modifier.fillMaxWidth().clickable {
@@ -151,7 +152,8 @@ fun TorClientSettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Text("Agent identyfikujący pobieranie (User-Agent)", fontWeight = FontWeight.Bold)
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Agent identyfikujący pobieranie (User-Agent)") {
         Text(
             "Wybierz profil nagłówka wysyłanego do serwerów albo wpisz własną wartość. Ustawienie jest zapisywane na urządzeniu i stosowane przy tworzeniu usługi pobierania. Profile przeglądarek zmieniają wyłącznie nagłówek HTTP — nie zmieniają aplikacji w przeglądarkę. Brave może używać takiego samego nagłówka jak Chrome, ponieważ ogranicza własne oznaczenia w User-Agent.",
             style = MaterialTheme.typography.bodySmall,
@@ -200,7 +202,8 @@ fun TorClientSettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Zapisz własnego agenta") }
         }
-        Text("Profile klientów", fontWeight = FontWeight.Bold)
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Profile klientów") {
         Text("Tryb pobierania wybierasz powyżej. Profile Guardian i Orbot są powiązane z odpowiednimi trybami; dodatkowe profile lokalne służą obecnie do diagnostyki.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         clients.forEach { client ->
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -255,7 +258,8 @@ fun TorClientSettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Text("Dodaj klienta lokalnego", fontWeight = FontWeight.Bold)
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Dodaj klienta lokalnego") {
         OutlinedTextField(value = name, onValueChange = { name = it; error = "" },
             label = { Text("Nazwa klienta") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = host, onValueChange = { host = it; error = "" },
@@ -276,7 +280,10 @@ fun TorClientSettingsScreen(onBack: () -> Unit) {
                 notice = "Dodano profil lokalny do diagnostyki. Aktualne tryby pobierania korzystają z Guardian, Orbot lub jawnego połączenia bezpośredniego."
             }.onFailure { error = it.message ?: "Nie udało się dodać klienta." }
         }, modifier = Modifier.fillMaxWidth()) { Text("Dodaj do listy") }
+        }
+        pl.gov.obywatel.android.CollapsibleGraphicSettingsSection("Instrukcja Orbot") {
         Text("Orbot: zainstaluj oficjalną aplikację i uruchom Tor. Profil aplikacji korzysta z domyślnego lokalnego SOCKS5 127.0.0.1:9050. Pozostaw ten port w Orbot; inny port wymagałby aktualizacji profilu aplikacji. Następnie użyj przycisku Testuj. Aplikacja nie steruje procesem Orbot — sprawdza dostępność proxy i rzeczywiste wyjście przez sieć Tor. W aktualnych trybach pobierania używany jest profil Orbot; dodatkowe profile lokalne pozostają zapisane do konfiguracji i diagnostyki, ale nie są automatycznie wybierane przez tryb Orbot.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
