@@ -53,7 +53,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
         val xml = """<?xml version="1.0"?><d:sync-collection xmlns:d="DAV:"><d:sync-token>$escaped</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"""
         require(login.isNotBlank() && password.isNotBlank() && ':' !in login)
         val req = Request.Builder().url(base).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
-            .header("Depth", "1").header("Accept", "application/xml").header("Cache-Control", "no-store")
+            .header("Depth", "0").header("Accept", "application/xml").header("Cache-Control", "no-store")
             .method("REPORT", xml.toRequestBody("application/xml; charset=utf-8".toMediaType())).build()
         val report = http.newCall(req).execute().use { response ->
             // Unsupported REPORT or expired sync token: obtain a complete ETag snapshot instead.
@@ -62,7 +62,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
                 val bytes = requireNotNull(response.body).byteStream().use { readMailBytes(it, MailContactCodec.MAX_IMPORT_BYTES) }
                 parseCardDavSyncReport(String(bytes, Charsets.UTF_8))
             }
-        } ?: return MailCardDavSnapshot(readBook(previous), null)
+        } ?: return if (token != null) readIncremental(previous, null) else MailCardDavSnapshot(readBook(previous), null)
         val cached = previous.filter { it.source == source }.associateBy { it.href }
         val result = if (token == null) linkedMapOf<String, MailContact>() else cached.toMutableMap()
         val seen = mutableSetOf<String>()
