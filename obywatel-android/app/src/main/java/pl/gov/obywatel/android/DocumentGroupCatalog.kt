@@ -12,6 +12,23 @@ internal data class DocumentGroupConfiguration(
 private const val DOCUMENT_GROUP_PREFS = "document_group_catalog"
 private const val DOCUMENT_GROUPS_KEY = "groups"
 private const val DOCUMENT_GROUP_ASSIGNMENTS_KEY = "assignments"
+private val encryptedDocumentGroups = EncryptedFieldMapStore("owd.document.groups.v1", "document-groups.enc")
+
+@Synchronized private fun readEncryptedDocumentGroups(context: Context): Map<String, String> {
+    val prefs = context.getSharedPreferences(DOCUMENT_GROUP_PREFS, Context.MODE_PRIVATE)
+    val existing = encryptedDocumentGroups.loadStrict(context)["groups"]
+    if (existing != null) {
+        if (prefs.all.isNotEmpty()) check(prefs.edit().clear().commit())
+        return existing
+    }
+    val migrated = mapOf(DOCUMENT_GROUPS_KEY to prefs.getString(DOCUMENT_GROUPS_KEY, "[]").orEmpty(),
+        DOCUMENT_GROUP_ASSIGNMENTS_KEY to prefs.getString(DOCUMENT_GROUP_ASSIGNMENTS_KEY, "{}").orEmpty())
+    JSONArray(migrated.getValue(DOCUMENT_GROUPS_KEY))
+    JSONObject(migrated.getValue(DOCUMENT_GROUP_ASSIGNMENTS_KEY))
+    encryptedDocumentGroups.save(context, mapOf("groups" to migrated))
+    if (prefs.all.isNotEmpty()) check(prefs.edit().clear().commit())
+    return migrated
+}
 private val legacyDocumentGroupNames = mapOf(
     "Służba wojskowa" to "Służba zbrojna",
     "Dokumenty osobiste i tożsamościowe" to "Służba osobista",
@@ -43,17 +60,17 @@ internal fun migrateDocumentGroupAssignment(documentId: String, group: String): 
 }
 
 
-internal fun loadDocumentGroupConfiguration(context: Context): DocumentGroupConfiguration {
-    val prefs = context.getSharedPreferences(DOCUMENT_GROUP_PREFS, Context.MODE_PRIVATE)
+@Synchronized internal fun loadDocumentGroupConfiguration(context: Context): DocumentGroupConfiguration {
+    val saved = readEncryptedDocumentGroups(context)
     val savedGroups = runCatching {
-        val array = JSONArray(prefs.getString(DOCUMENT_GROUPS_KEY, "[]"))
+        val array = JSONArray(saved.getValue(DOCUMENT_GROUPS_KEY))
         buildList { for (index in 0 until array.length()) add(array.optString(index).trim()) }
     }.getOrDefault(emptyList())
     val groups = (documentVisibilityGroupOrder + savedGroups.map(::migrateDocumentGroupName))
         .filter { it.isNotBlank() }
         .distinct()
     val savedAssignments = runCatching {
-        val json = JSONObject(prefs.getString(DOCUMENT_GROUP_ASSIGNMENTS_KEY, "{}"))
+        val json = JSONObject(saved.getValue(DOCUMENT_GROUP_ASSIGNMENTS_KEY))
         buildMap {
             json.keys().forEach { id -> put(id, migrateDocumentGroupName(json.optString(id))) }
         }
@@ -67,7 +84,7 @@ internal fun loadDocumentGroupConfiguration(context: Context): DocumentGroupConf
     return DocumentGroupConfiguration(groups, assignments)
 }
 
-internal fun saveDocumentGroupConfiguration(
+@Synchronized internal fun saveDocumentGroupConfiguration(
     context: Context,
     configuration: DocumentGroupConfiguration
 ) {
@@ -78,12 +95,12 @@ internal fun saveDocumentGroupConfiguration(
         configuration.assignments[id]?.takeIf { it in groups } ?: documentVisibilityGroup(id)
             .takeIf { it in groups } ?: groups.first()
     }
-    val prefs = context.getSharedPreferences(DOCUMENT_GROUP_PREFS, Context.MODE_PRIVATE)
-    val committed = prefs.edit()
-        .putString(DOCUMENT_GROUPS_KEY, JSONArray(groups).toString())
-        .putString(DOCUMENT_GROUP_ASSIGNMENTS_KEY, JSONObject(assignments).toString())
-        .commit()
-    check(committed) { "Nie udało się zapisać grup dokumentów." }
+    readEncryptedDocumentGroups(context)
+    encryptedDocumentGroups.save(context, mapOf("groups" to mapOf(
+        DOCUMENT_GROUPS_KEY to JSONArray(groups).toString(),
+        DOCUMENT_GROUP_ASSIGNMENTS_KEY to JSONObject(assignments).toString()
+    )))
+    runCatching { AutomaticRecoveryStore.request(context) }
 }
 
 internal fun exportDocumentGroupConfiguration(context: Context): String {

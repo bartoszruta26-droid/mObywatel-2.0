@@ -33,8 +33,8 @@ class BankAccountsNavigationTest {
         // Dashboard tilt listens to the emulator rotation sensor. Sensor callbacks
         // continuously update Compose state and are unrelated to these navigation
         // tests, so disable that optional effect before recreating the activity.
-        check(context.getSharedPreferences("application_appearance", Context.MODE_PRIVATE)
-            .edit().putBoolean("document_tile_motion_enabled", false).commit())
+        ApplicationAppearanceStore.save(context, ApplicationAppearanceStore.load(context).copy(documentTileMotionEnabled = false))
+        check(!ApplicationAppearanceStore.load(context).documentTileMotionEnabled)
         context.getSharedPreferences("document_display_preferences", Context.MODE_PRIVATE)
             .edit().clear().commit()
         composeRule.activityRule.scenario.recreate()

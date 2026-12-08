@@ -34,16 +34,19 @@ internal object OfficialDocumentStore {
         require(bytes.size>12); c.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(0,12))); return c.doFinal(bytes.copyOfRange(12,bytes.size))
     }
     private fun file(context:Context)=File(context.noBackupFilesDir,INDEX)
-    fun load(context:Context):Map<String,Map<String,String>> = runCatching {
+    fun load(context:Context):Map<String,Map<String,String>> = runCatching { loadStrict(context) }.getOrDefault(emptyMap())
+    @Synchronized fun loadStrict(context:Context):Map<String,Map<String,String>> {
         val f=file(context); if(!f.exists()) return emptyMap()
         val o=JSONObject(String(crypt(f.readBytes(),false),Charsets.UTF_8)); val out=mutableMapOf<String,Map<String,String>>()
         o.keys().forEach { id -> val item=o.getJSONObject(id); val m=mutableMapOf<String,String>(); item.keys().forEach { k->m[k]=item.getString(k) }; out[id]=m }
-        out
-    }.getOrDefault(emptyMap())
-    fun save(context:Context, data:Map<String,Map<String,String>>) {
+        return out
+    }
+    @Synchronized fun save(context:Context, data:Map<String,Map<String,String>>) {
+        if (file(context).exists()) loadStrict(context)
         val root=JSONObject(); data.forEach { (id,values)-> val item=JSONObject(); values.forEach { (k,v)->item.put(k,v) }; root.put(id,item) }
         val target=file(context); val tmp=File(target.parentFile,target.name+".tmp"); tmp.writeBytes(crypt(root.toString().toByteArray(Charsets.UTF_8),true))
         if(!tmp.renameTo(target)){tmp.copyTo(target,true);tmp.delete()}
+        runCatching { AutomaticRecoveryStore.request(context) }
     }
 
     /**
@@ -51,7 +54,7 @@ internal object OfficialDocumentStore {
      * values, are never overwritten. The merged defaults are stored encrypted.
      */
     fun loadWithDefaults(context: Context): Map<String, Map<String, String>> {
-        val existing = load(context)
+        val existing = loadStrict(context)
         val merged = existing.toMutableMap()
         var changed = false
         officialDocTypes.forEach { type ->
@@ -101,7 +104,7 @@ internal object OfficialDocumentStore {
 
     fun exportArchive(context: Context): String {
         val root = JSONObject()
-        load(context).forEach { (documentId, fields) ->
+        loadStrict(context).forEach { (documentId, fields) ->
             val item = JSONObject()
             fields.forEach { (key, value) -> item.put(key, value) }
             root.put(documentId, item)

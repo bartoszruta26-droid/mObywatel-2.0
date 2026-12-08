@@ -18,7 +18,7 @@ import javax.crypto.spec.PBEKeySpec
 internal enum class LocalAccessMode { PIN, PASSWORD }
 internal enum class LocalAccessResult { SUCCESS, INVALID, THROTTLED, NOT_CONFIGURED }
 
-/** App-local verifier only. Never accepts or transmits external service credentials. */
+/** App-local verifier plus Keystore-encrypted PIN for explicitly requested portable archives. */
 internal object LocalAccessCredentialStore {
     private const val PREFS = "local_access_credentials_v1"
     private const val ALIAS = "owd.local_access.verifier.v1"
@@ -29,6 +29,49 @@ internal object LocalAccessCredentialStore {
     private const val FAILURES = "failures"
     private const val RETRY_AT = "retry_at"
     private val random = SecureRandom()
+    private val portablePin = EncryptedFieldMapStore("owd.local_access.portable_pin.v1", "local-access-portable-pin.enc")
+
+    internal const val ARCHIVE_PIN = "localAccessPinArchive"
+
+    private fun rememberPin(context: Context, pin: CharArray) {
+        if (!validSecret(LocalAccessMode.PIN, pin)) return
+        val next = mapOf("local" to mapOf("pin" to String(pin)))
+        if (portablePin.loadStrict(context) != next) portablePin.save(context, next)
+    }
+
+    /** Never returns passwords, Android credentials, or an unverified legacy PIN. */
+    @Synchronized fun archivePin(context: Context): String? {
+        val configured = mode(context) ?: return ""
+        if (configured != LocalAccessMode.PIN) return null
+        val pin = portablePin.loadStrict(context)["local"]?.get("pin") ?: return null
+        val chars = pin.toCharArray()
+        try {
+            if (!validSecret(LocalAccessMode.PIN, chars)) return null
+            val p = prefs(context)
+            val salt = Base64.getDecoder().decode(checkNotNull(p.getString(SALT, null)))
+            val expected = Base64.getDecoder().decode(checkNotNull(p.getString(TAG, null)))
+            val actual = verifier(chars, salt, configured, key(false))
+            try { return pin.takeIf { MessageDigest.isEqual(actual, expected) } }
+            finally { actual.fill(0); expected.fill(0) }
+        } finally { chars.fill(0.toChar()) }
+    }
+
+    internal fun validArchivePin(pin: String): Boolean = pin.length <= 8 && pin.all { it in '0'..'9' }
+
+    @Synchronized fun preflightArchivePin(context: Context, pin: String) {
+        require(validArchivePin(pin)) { "Nieprawidłowy PIN archiwum." }
+        // Existing local protection cannot be silently replaced by imported text.
+        if (mode(context) != null) require(archivePin(context) == pin) { "Najpierw ustaw zgodny PIN w ustawieniach aplikacji." }
+    }
+
+    @Synchronized fun restoreArchivePin(context: Context, pin: String) {
+        preflightArchivePin(context, pin)
+        if (mode(context) == null && pin.isNotEmpty()) {
+            val chars = pin.toCharArray()
+            try { check(configure(context, LocalAccessMode.PIN, chars, null) == LocalAccessResult.SUCCESS) }
+            finally { chars.fill(0.toChar()) }
+        }
+    }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -49,8 +92,11 @@ internal object LocalAccessCredentialStore {
         if (current == null) return LocalAccessResult.INVALID
         val result = verify(context, current)
         if (result != LocalAccessResult.SUCCESS) return result
+        // Clear the portable PIN only after the verifier has been disabled.
         check(prefs(context).edit().remove(MODE).remove(SALT).remove(TAG)
             .remove(FAILURES).remove(RETRY_AT).commit())
+        portablePin.save(context, emptyMap())
+        runCatching { AutomaticRecoveryStore.request(context) }
         return LocalAccessResult.SUCCESS
     }
 
@@ -115,6 +161,7 @@ internal object LocalAccessCredentialStore {
         expected.fill(0)
         if (matches) {
             check(p.edit().remove(FAILURES).remove(RETRY_AT).commit())
+            if (mode == LocalAccessMode.PIN) runCatching { rememberPin(context, secret) }
             return LocalAccessResult.SUCCESS
         }
         val failures = (p.getInt(FAILURES, 0).coerceIn(0, 1000) + 1).coerceAtMost(1000)
@@ -145,6 +192,8 @@ internal object LocalAccessCredentialStore {
         } finally {
             tag.fill(0)
         }
+        if (mode == LocalAccessMode.PIN) rememberPin(context, secret) else portablePin.save(context, emptyMap())
+        runCatching { AutomaticRecoveryStore.request(context) }
         return LocalAccessResult.SUCCESS
     }
 }

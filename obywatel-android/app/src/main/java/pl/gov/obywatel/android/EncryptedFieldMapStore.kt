@@ -95,5 +95,6 @@ internal class EncryptedFieldMapStore(private val alias: String, private val fil
             throw failure
         }
         check(loadStrict(context) == data) { "Nie potwierdzono zapisu magazynu." }
+        if (filename != "automatic-recovery-config.enc") runCatching { AutomaticRecoveryStore.request(context) }
     }
 }

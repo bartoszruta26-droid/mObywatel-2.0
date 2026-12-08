@@ -58,6 +58,11 @@ class EntryPrototypeDisclosureTest {
     @Test
     fun recreatedActivityDoesNotRestoreUnlockedStage() {
         assumeTrue(LocalAccessCredentialStore.mode(composeRule.activity) == null)
+        // Continuous sensor motion is unrelated to the lock-state regression.
+        val context = composeRule.activity.applicationContext
+        ApplicationAppearanceStore.save(context, ApplicationAppearanceStore.load(context).copy(documentTileMotionEnabled = false))
+        check(!ApplicationAppearanceStore.load(context).documentTileMotionEnabled)
+        composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("Kontynuuj").performClick()
         composeRule.onNodeWithText("Dostęp do aplikacji").assertIsDisplayed()
         composeRule.onNodeWithText("Kontynuuj").performClick()
