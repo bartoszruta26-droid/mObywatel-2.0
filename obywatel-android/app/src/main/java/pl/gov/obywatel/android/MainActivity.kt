@@ -1330,6 +1330,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
+            activeService == "Ustawienia AI" -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1594,6 +1595,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         },
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
+                        onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
                         onManageTranslationLanguages = { showSettingsMenu = false; showTranslationLanguageSettings = true },
                         onManageTorClients = { showSettingsMenu = false; showTorClientSettings = true },
                         onManageCredentialAppearance = { showSettingsMenu = false; showCredentialAppearanceEditor = true },
@@ -1737,6 +1739,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onBack = { activeService = null }
                     )
                     activeService == "Asystent" -> AssistantConversationScreen(onBack = { activeService = null })
+                    activeService == "Ustawienia AI" -> AiSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Informacje prawne" -> LegalInformationScreen(
                         onBack = { activeService = null }
                     )
@@ -3021,6 +3024,7 @@ private fun DocumentEditorCatalogScreen(
 private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
+    onManageAi: () -> Unit,
     onManageTranslationLanguages: () -> Unit,
     onManageTorClients: () -> Unit,
     onManageCredentialAppearance: () -> Unit,
@@ -3054,6 +3058,7 @@ private fun SettingsMenuScreen(
             fontWeight = FontWeight.Bold)
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
+        ProfileActionCard("Ustawienia AI", "Tryb pracy, modele Qwen, pobieranie i instalacja", Icons.Filled.Settings, onManageAi)
         var showLocalPin by remember { mutableStateOf(false) }
         ProfileActionCard("PIN aplikacji", "Ustaw, zmień lub wyłącz PIN (0–8 cyfr)", Icons.Filled.Security) {
             showLocalPin = !showLocalPin
