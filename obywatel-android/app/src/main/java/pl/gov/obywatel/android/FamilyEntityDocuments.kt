@@ -260,6 +260,11 @@ internal fun familyEntityDocumentsForService(serviceKey: String): List<Pair<Stri
         .map { it.id to it.title }
 }
 
+internal fun familyBuiltinCatalogDefinitions(): List<BuiltinCatalogDefinition> =
+    (rodDocs + entityDocs + serviceSubjectDocumentCatalog)
+        .filterNot { it.id == "rod_bank_accounts" || it.id == "entity_bank_accounts" }
+        .map { BuiltinCatalogDefinition.positional(it.id, it.title, it.section, "family_entity", it.fields, it.note) }
+
 internal object FamilyEntityDocumentStore {
     private val storage = EncryptedFieldMapStore("family_entity_docs_aes", "family-entity-documents.enc")
 
@@ -291,11 +296,18 @@ internal object FamilyEntityDocumentStore {
 internal fun FamilyEntityDocumentsScreen(entityMode: Boolean, onBack: () -> Unit, bankAccountsOnly: Boolean = false, readOnly: Boolean = false, initialDocumentId: String? = null, onEditGraphic: (String) -> Unit = {}, serviceKey: String? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val bankDocuments = (rodDocs + entityDocs).filter { it.id == "rod_bank_accounts" || it.id == "entity_bank_accounts" }
-    val catalog = when {
+    val originalCatalog = when {
         bankAccountsOnly -> bankDocuments
         serviceKey != null -> serviceSubjectDocumentCatalog.filter { it.id.startsWith("service_${serviceKey}_") }
         else -> (if (entityMode) entityDocs else rodDocs).filterNot { it.id == "rod_bank_accounts" || it.id == "entity_bank_accounts" }
     }
+    val catalog = remember(context, originalCatalog, bankAccountsOnly) { originalCatalog.map { doc ->
+        if (bankAccountsOnly) doc else {
+            val definition = JsonDocumentCatalog.resolveBuiltin(context, BuiltinCatalogDefinition.positional(
+                doc.id, doc.title, doc.section, "family_entity", doc.fields, doc.note))
+            doc.copy(title = definition.title, section = definition.section, fields = definition.fields.map { it.label }, note = definition.note)
+        }
+    } }
     var records by remember { mutableStateOf(FamilyEntityDocumentStore.load(context)) }
     var selected by remember(initialDocumentId) { mutableStateOf(initialDocumentId) }
     var message by remember { mutableStateOf("") }
@@ -336,7 +348,12 @@ internal fun FamilyEntityDocumentsScreen(entityMode: Boolean, onBack: () -> Unit
         } else {
             val doc = catalog.first { it.id == selected }
             val saved = records[doc.id].orEmpty()
-            val local = remember(doc.id) { mutableStateMapOf<String, String>().apply { putAll(saved) } }
+            val local = remember(doc.id) { mutableStateMapOf<String, String>().apply {
+                if (!bankAccountsOnly) putAll(JsonDocumentCatalog.resolveBuiltin(context, BuiltinCatalogDefinition.positional(
+                    doc.id, doc.title, doc.section, "family_entity", doc.fields, doc.note)).fields
+                    .associate { it.key to it.defaultValue }.filterValues { it.isNotEmpty() })
+                putAll(saved)
+            } }
             var accountCount by remember(doc.id) { mutableIntStateOf((saved["accountCount"]?.toIntOrNull() ?: 1).coerceIn(1, 30)) }
             val isBankRegister = doc.id == "rod_bank_accounts" || doc.id == "entity_bank_accounts"
             val previewKey = if (isBankRegister) "bank_accounts" else doc.id

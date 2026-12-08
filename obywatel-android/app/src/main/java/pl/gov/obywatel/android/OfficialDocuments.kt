@@ -89,7 +89,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
             val settingsState = rememberLegitimacyPreviewSettings(type.id)
             val isHumanitarianExportForm = type.id.startsWith("export_customs_import_evidence_") ||
                 type.id.startsWith("export_delivery_declaration_")
-            val local = remember(type.id, records) { mutableStateMapOf<String, String>().apply { putAll(defaultOfficialDocumentFieldValues(type.id)); putAll(values) } }
+            val local = remember(type.id, records) { mutableStateMapOf<String, String>().apply { putAll(OfficialDocumentContentRepository.defaults(context, type.id).ifEmpty { defaultOfficialDocumentFieldValues(type.id) }); putAll(values) } }
             Text(documentTitle,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
             if(type.note.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) {
                 Text(type.note,Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)

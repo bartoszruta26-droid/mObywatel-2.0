@@ -1,0 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
+# JSON migration — phase 2
+Runtime split files now cover official, private-source, church, family/entity/service-subject and generic profile editor catalogs. Bank registers and other specialized workflows retain dedicated logic. Every migrated schema has stable storage key, graphic key, label, placeholder and default (including explicit empty defaults). Groups and inventory list specialized IDs separately. Existing encrypted user records and appearance keys are not rewritten. Existing form editors read compatible JSON definitions, fall back to compiled definitions on invalid/incompatible files. Builtin catalogs remain compiled compatibility sources; fully replacing them with generated bundled per-document JSON and making dynamic groups/tiles authoritative is a subsequent migration. Custom template defaults must not contain personal data; encrypted custom metadata and automatic recovery integration remain open. No user-entered field values are exported to source code or catalog files.

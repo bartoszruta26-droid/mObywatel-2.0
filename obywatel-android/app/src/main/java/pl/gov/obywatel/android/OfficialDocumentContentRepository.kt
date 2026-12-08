@@ -62,7 +62,8 @@ internal object OfficialDocumentContentRepository {
             val keys = fields.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
-                put(key, fields.getString(key))
+                val value = fields.getString(key)
+                if (value.isNotEmpty()) put(key, value)
             }
         }
     }.getOrDefault(emptyMap())

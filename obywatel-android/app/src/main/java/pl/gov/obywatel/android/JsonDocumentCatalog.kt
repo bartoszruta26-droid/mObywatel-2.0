@@ -68,6 +68,49 @@ internal object JsonDocumentTemplateCodec {
     }
 }
 
+/** Built-in schema with explicit storage and graphic keys. Defaults contain only shipped
+ * template text, never the contents of encrypted user records. */
+internal data class BuiltinCatalogField(val key: String, val label: String, val graphicKey: String,
+    val placeholder: String = "", val defaultValue: String = "") {
+    fun json() = JSONObject().put("key", key).put("label", label).put("graphicKey", graphicKey)
+        .put("placeholder", placeholder).put("default", defaultValue)
+}
+
+internal data class BuiltinCatalogDefinition(val id: String, val title: String, val section: String,
+    val kind: String, val fields: List<BuiltinCatalogField>, val note: String = "") {
+    fun json(group: String): JSONObject = JSONObject()
+        .put("schemaVersion", 2).put("id", id).put("group", group).put("title", title)
+        .put("section", section).put("kind", kind).put("note", note)
+        .put("fields", JSONArray(fields.map { it.label }))
+        .put("fieldDefinitions", JSONArray(fields.map { it.json() }))
+        .put("defaults", JSONObject(fields.associate { it.key to it.defaultValue }))
+    companion object {
+        fun positional(id: String, title: String, section: String, kind: String,
+                       labels: List<String>, note: String, graphicPrefix: String = "field_",
+                       defaults: Map<String, String> = emptyMap()) =
+            BuiltinCatalogDefinition(id, title, section, kind, labels.mapIndexed { i, label ->
+                BuiltinCatalogField("f$i", label, "$graphicPrefix$i", defaultValue = defaults["f$i"].orEmpty())
+            }, note)
+        fun parse(root: JSONObject): BuiltinCatalogDefinition {
+            require(root.getInt("schemaVersion") == 2)
+            val a = root.getJSONArray("fieldDefinitions")
+            val fields = (0 until a.length()).map { i ->
+                val f = a.getJSONObject(i)
+                BuiltinCatalogField(f.getString("key"), f.getString("label"), f.getString("graphicKey"),
+                    f.getString("placeholder"), f.getString("default"))
+            }
+            require(fields.isNotEmpty() && fields.map { it.key }.distinct().size == fields.size)
+            val labels = root.getJSONArray("fields")
+            require(labels.length() == fields.size && fields.indices.all { labels.getString(it) == fields[it].label })
+            val defaults = root.getJSONObject("defaults")
+            require(defaults.keys().asSequence().toSet() == fields.map { it.key }.toSet())
+            require(fields.all { defaults.getString(it.key) == it.defaultValue })
+            return BuiltinCatalogDefinition(root.getString("id"), root.getString("title"), root.getString("section"),
+                root.getString("kind"), fields, root.getString("note"))
+        }
+    }
+}
+
 /** Only template metadata, never saved form values, attachments, or signing keys. */
 internal object JsonDocumentCatalog {
     private const val MAX_CUSTOM = 128
@@ -96,14 +139,15 @@ internal object JsonDocumentCatalog {
     private fun groupKey(name: String): String = MessageDigest.getInstance("SHA-256")
         .digest(name.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
 
-    /** Legacy adapter; generic official/source forms are split into individually versioned files.
-     * Built-in entries retain their IDs and existing encrypted record storage. */
+    /** Materialize every legacy generic catalog; specialized workflows retain dedicated code.
+     * Existing version-2 files are not regenerated unless the bundled schema has changed.
+     * Static compatibility sources remain until build-time asset generation is completed. */
     @Synchronized fun synchronizeBuiltins(context: Context) {
         val asset = context.assets.open("content/official_document_content.json").bufferedReader(Charsets.UTF_8).use {
             JSONObject(it.readText()).getJSONObject("documents")
         }
         val config = loadDocumentGroupConfiguration(context)
-        val all = mutableListOf<JsonDocumentTemplate>()
+        val definitions = mutableListOf<BuiltinCatalogDefinition>()
         officialDocTypes.forEach { type ->
             val entry = asset.optJSONObject(type.id)
             val labels = entry?.optJSONArray("fields")?.let { a -> (0 until a.length()).map { a.getString(it) } }
@@ -111,20 +155,67 @@ internal object JsonDocumentCatalog {
             val defaultsObject = entry?.optJSONObject("defaults")
             val defaults = defaultsObject?.let { d -> d.keys().asSequence().associateWith { d.getString(it) } }
                 .orEmpty().ifEmpty { defaultOfficialDocumentFieldValues(type.id) }
-            val template = JsonDocumentTemplate(type.id, config.assignments[type.id] ?: documentVisibilityGroup(type.id),
-                entry?.optString("title")?.takeIf { it.isNotBlank() } ?: type.title, labels, defaults, type.note)
-            val json = template.toJson()
-            entry?.optJSONObject("suggestions")?.let { json.put("suggestions", it) }
-            atomicWrite(file(builtin(context), type.id), json)
-            all.add(template)
+            definitions.add(BuiltinCatalogDefinition.positional(type.id,
+                entry?.optString("title")?.takeIf { it.isNotBlank() } ?: type.title, "", "official",
+                labels, type.note, defaults = defaults))
         }
         privateSourceRecords.forEach { record ->
-            val template = JsonDocumentTemplate(record.id, config.assignments[record.id] ?: documentVisibilityGroup(record.id),
-                record.title, record.fields, record.defaults, record.note)
-            atomicWrite(file(builtin(context), record.id), template.toJson())
-            all.add(template)
+            definitions.add(BuiltinCatalogDefinition.positional(record.id, record.title, "", "source",
+                record.fields, record.note, defaults = record.defaults))
         }
-        writeGroups(context, config, all + customTemplates(context))
+        definitions.addAll(churchBuiltinCatalogDefinitions())
+        definitions.addAll(familyBuiltinCatalogDefinitions())
+        val known = definitions.map { it.id }.toSet()
+        documentDisplayOptions.distinctBy { it.first }.filterNot { it.first in known }.forEach { (id, title, _) ->
+            val fields = documentEditorFieldDefinitions(id)
+            if (fields.isNotEmpty() && !documentUsesDedicatedEditor(id)) {
+                definitions.add(BuiltinCatalogDefinition(id, title, "", "profile",
+                    fields.map { BuiltinCatalogField(it.key, it.label, it.key, it.placeholder) }))
+            }
+        }
+        val unique = definitions.distinctBy { it.id }
+        // Some historical catalogs share an identifier. Keep the existing official/source precedence.
+        val entries = unique.map { definition ->
+            val group = config.assignments[definition.id] ?: documentVisibilityGroup(definition.id)
+            val json = definition.json(group)
+            if (definition.kind == "official") asset.optJSONObject(definition.id)?.optJSONObject("suggestions")?.let { json.put("suggestions", it) }
+            atomicWrite(file(builtin(context), definition.id), json)
+            JsonDocumentTemplate(definition.id, group, definition.title, definition.fields.map { it.label },
+                definition.fields.associate { it.key to it.defaultValue }, definition.note)
+        }
+        writeGroups(context, config, entries + customTemplates(context))
+        atomicWrite(File(root(context), "documents/index.json"), JSONObject().put("schemaVersion", 2)
+            .put("documents", JSONArray(unique.map { it.id }))
+            .put("specialized", JSONArray(documentDisplayOptions.map { it.first }.distinct().filterNot { id -> id in unique.map { it.id }.toSet() })))
+    }
+
+    /** Read a compatible version-2 definition; reject any change of persistent field identity/order.
+     * A stale or damaged file falls back to the compiled definition, not to empty fields. */
+    @Synchronized fun resolveBuiltin(context: Context, fallback: BuiltinCatalogDefinition): BuiltinCatalogDefinition {
+        val root = builtinEntry(context, fallback.id) ?: return fallback
+        return runCatching {
+            val parsed = BuiltinCatalogDefinition.parse(root)
+            require(parsed.id == fallback.id && parsed.kind == fallback.kind)
+            require(parsed.fields.map { it.key to it.graphicKey } == fallback.fields.map { it.key to it.graphicKey })
+            parsed
+        }.getOrDefault(fallback)
+    }
+
+    fun profileFields(context: Context, id: String, title: String): List<DocumentEditorFieldDefinition> {
+        val original = documentEditorFieldDefinitions(id)
+        if (original.isEmpty()) return original
+        val fallback = BuiltinCatalogDefinition(id, title, "", "profile",
+            original.map { BuiltinCatalogField(it.key, it.label, it.key, it.placeholder) })
+        return resolveBuiltin(context, fallback).fields.map { DocumentEditorFieldDefinition(it.key, it.label, it.placeholder) }
+    }
+
+    fun sourceRecord(context: Context, record: SourceRecord): SourceRecord {
+        val fallback = BuiltinCatalogDefinition.positional(record.id, record.title, "", "source",
+            record.fields, record.note, defaults = record.defaults)
+        val definition = resolveBuiltin(context, fallback)
+        return record.copy(title = definition.title, fields = definition.fields.map { it.label },
+            defaults = definition.fields.associate { it.key to it.defaultValue }.filterValues { it.isNotEmpty() },
+            note = definition.note)
     }
 
     private fun writeGroups(context: Context, config: DocumentGroupConfiguration, templates: List<JsonDocumentTemplate>) {
