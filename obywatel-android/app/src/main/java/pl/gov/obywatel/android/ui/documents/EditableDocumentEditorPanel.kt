@@ -3,10 +3,12 @@
 
 package pl.gov.obywatel.android.ui.documents
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,8 +24,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraft
 import pl.gov.obywatel.android.ActivityHistoryStore
@@ -188,6 +197,7 @@ internal fun EditableDocumentEditorPanel(
                 }
             }
         }
+        DocumentPreviewSection(current)
         Text("Eksport DOCX", style = MaterialTheme.typography.titleMedium)
         Button(
             onClick = { onExport(current, DocxExportMode.FAITHFUL_LAYOUT) },
@@ -197,6 +207,41 @@ internal fun EditableDocumentEditorPanel(
             onClick = { onExport(current, DocxExportMode.FREE_EDITING) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Eksportuj — swobodna edycja") }
+    }
+}
+
+/** Read-only preview; never changes the source or the current working copy. */
+@Composable
+private fun DocumentPreviewSection(document: EditableDocument) {
+    var expanded by rememberSaveable(document.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = if (expanded) "Zwiń podgląd" else "Rozwiń podgląd") { expanded = !expanded }
+                .semantics { stateDescription = if (expanded) "Rozwinięta" else "Zwinięta" }
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Podgląd", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(if (expanded) "−" else "+", Modifier.clearAndSetSemantics { })
+        }
+        if (expanded) {
+            Column(Modifier.fillMaxWidth().testTag("working-copy-preview"),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Podgląd tekstowy kopii roboczej; nie odzwierciedla dokładnego układu PDF.",
+                    style = MaterialTheme.typography.bodySmall)
+                document.pages.forEach { page ->
+                    Text("Strona ${page.number}", style = MaterialTheme.typography.titleMedium)
+                    page.blocks.sortedBy { it.readingOrder }.forEach { block ->
+                        when (block) {
+                            is TextDocumentBlock -> Text(block.text)
+                            is TableDocumentBlock -> block.rows.forEach { row -> Text(row.joinToString(" | ") { it.text }) }
+                            is ImageDocumentBlock -> Text("Obraz: ${block.asset.fileName}")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
