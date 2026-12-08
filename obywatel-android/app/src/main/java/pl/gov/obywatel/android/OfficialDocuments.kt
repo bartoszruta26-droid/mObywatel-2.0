@@ -55,7 +55,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
             officialDocTypes.forEach { type ->
                 val values=records[type.id].orEmpty()
                 val populated=values.values.any { it.isNotBlank() }
-                Card(Modifier.fillMaxWidth().clickable { selected=type.id }, colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+                MoreTileSurface(Modifier.clickable { selected=type.id }) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Filled.Description,contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(30.dp))
                         Column(Modifier.weight(1f)) {
