@@ -230,7 +230,7 @@ internal fun EntryLoginScreen(onDemo: () -> Unit, onBack: () -> Unit) {
                     value = secret,
                     onValueChange = {
                         if (localMode != LocalAccessMode.PASSWORD) {
-                            if (it.length <= 8 && it.all { ch -> ch in '0'..'9' }) secret = it
+                            if (it.length <= (if (localMode == LocalAccessMode.PIN) 12 else 8) && it.all { ch -> ch in '0'..'9' }) secret = it
                         } else if (it.length <= 128) secret = it
                     },
                     enabled = !pending,
