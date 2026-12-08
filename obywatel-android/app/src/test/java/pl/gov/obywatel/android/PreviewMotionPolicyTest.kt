@@ -7,6 +7,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviewMotionPolicyTest {
+    @Test fun initialObserverStateDoesNotCancelDefaultMotion() {
+        val startup = PreviewMotionEnvironment(allowed = false, resumed = false)
+        assertTrue(DEFAULT_PREVIEW_MOTION_REQUESTED)
+        assertFalse(startup.shouldClearRequest())
+        assertFalse(startup.isActive(DEFAULT_PREVIEW_MOTION_REQUESTED))
+        val ready = PreviewMotionEnvironment(allowed = true, resumed = true)
+        assertTrue(ready.isActive(DEFAULT_PREVIEW_MOTION_REQUESTED))
+    }
+
+    @Test fun confirmedSystemOptOutClearsRequestButPauseDoesNot() {
+        assertTrue(PreviewMotionEnvironment(allowed = false, resumed = true).shouldClearRequest())
+        assertFalse(PreviewMotionEnvironment(allowed = true, resumed = false).shouldClearRequest())
+        assertFalse(PreviewMotionEnvironment(allowed = true, resumed = true).isActive(false))
+    }
+
     @Test fun zeroScaleDisablesMotion() { assertFalse(isPreviewMotionAllowed(0f)) }
     @Test fun negativeZeroDisablesMotion() { assertFalse(isPreviewMotionAllowed(-0.0f)) }
     @Test fun negativeScaleDisablesMotion() { assertFalse(isPreviewMotionAllowed(-1f)) }
