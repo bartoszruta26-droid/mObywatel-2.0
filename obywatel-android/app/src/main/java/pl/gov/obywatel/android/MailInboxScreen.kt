@@ -83,7 +83,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) {
             withContext(Dispatchers.IO) { runCatching { MailImapRepository.load(context, config) }.getOrNull() }?.let { snapshot = it }
-            status = "Synchronizacja niepełna. Sprawdź serwer, TLS i hasło aplikacji. Zachowano zapisaną listę."
+            status = if (older && snapshot.headers.size >= 4000) "Osiągnięto limit 4000 nagłówków. Pełne archiwum wymaga większego magazynu." else "Synchronizacja niepełna. Sprawdź serwer, TLS i hasło aplikacji. Zachowano zapisaną listę."
         }
         finally { busy = false }
     }
@@ -207,7 +207,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                                     scope.launch {
                                         try {
                                             withContext(Dispatchers.IO) {
-                                                MailImapRepository.move(config, MailAccountStore.password(context, config).orEmpty(), message, destination.path)
+                                                MailImapRepository.move(context, config, MailAccountStore.password(context, config).orEmpty(), message, destination.path)
                                             }
                                             selected = null; body = null
                                             synchronize(config, message.folder)
