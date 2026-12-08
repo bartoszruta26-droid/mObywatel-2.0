@@ -1937,12 +1937,7 @@ private fun CredentialFieldValue(
     valueFontSize: androidx.compose.ui.unit.TextUnit,
     settings: LegitimacyPreviewSettings
 ) {
-    val family = when (settings.fontFamily) {
-        "serif" -> FontFamily.Serif
-        "mono" -> FontFamily.Monospace
-        "cursive" -> FontFamily.Cursive
-        else -> FontFamily.SansSerif
-    }
+    val family = sharedDocumentPreviewFontFamily(settings.fontFamily)
     val reservedGap = (
         4f +
             kotlin.math.abs(settings.valueOffsetY - settings.labelOffsetY) +
@@ -2294,7 +2289,7 @@ internal fun UnifiedCredentialCard(
         // Przycisk animacji i trzy okrągłe skróty pozostają poza tą powierzchnią.
         BoxWithConstraints(
             Modifier.fillMaxWidth()
-                .aspectRatio(if (horizontal) 1.586f else 0.68f)
+                .aspectRatio(sharedDocumentPreviewAspectRatio(settings.orientation))
                 .clip(cardShape)
         ) {
             val cardWidth = maxWidth
