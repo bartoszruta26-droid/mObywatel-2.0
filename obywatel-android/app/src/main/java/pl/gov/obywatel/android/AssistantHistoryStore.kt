@@ -28,8 +28,9 @@ internal data class AssistantHistory(
         val seen = mutableSetOf<String>()
         var current = id
         while (current != null) {
-            require(seen.add(current) && seen.size <= 8) { "Nieprawidłowa hierarchia projektów." }
-            val project = projects.firstOrNull { it.id == current } ?: error("Brak projektu.")
+            val currentId = requireNotNull(current)
+            require(seen.add(currentId) && seen.size <= 8) { "Nieprawidłowa hierarchia projektów." }
+            val project = projects.firstOrNull { it.id == currentId } ?: error("Brak projektu.")
             names.add(project.name)
             current = project.parentId
         }
