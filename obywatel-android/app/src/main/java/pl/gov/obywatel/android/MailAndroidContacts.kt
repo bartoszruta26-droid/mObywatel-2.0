@@ -30,12 +30,21 @@ internal object MailAndroidContacts {
         require(ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED)
         val native = read(context)
         val known = native.flatMap { it.emails }.map { it.lowercase(java.util.Locale.ROOT) }.toMutableSet()
-        val knownNames = native.map { it.name.trim().lowercase(java.util.Locale.ROOT) }.toMutableSet()
+        fun phoneKeys(contact: MailContact): Set<String> {
+            val name = contact.name.trim().lowercase(java.util.Locale.ROOT)
+            val card = requireNotNull(Ezvcard.parse(contact.vcard).first())
+            return card.telephoneNumbers.mapNotNull { it.text }.map {
+                android.telephony.PhoneNumberUtils.normalizeNumber(it)
+            }.filter { it.length >= 5 }.map { "$name\u0000$it" }.toSet()
+        }
+        val knownPhones = native.flatMap { phoneKeys(it) }.toMutableSet()
         var inserted = 0
         for (contact in contacts.filter { it.source == "local" }) {
             val addresses = contact.emails.map { it.lowercase(java.util.Locale.ROOT) }
-            val name = contact.name.trim().lowercase(java.util.Locale.ROOT)
-            if (addresses.any { it in known } || name in knownNames || addresses.isEmpty()) continue
+            val phones = phoneKeys(contact)
+            // Names alone are not unique; support phone-only contacts without overwriting existing rows.
+            if (addresses.any { it in known } || phones.any { it in knownPhones } ||
+                (addresses.isEmpty() && phones.isEmpty())) continue
             val vcard = requireNotNull(Ezvcard.parse(contact.vcard).first())
             val operations = arrayListOf<android.content.ContentProviderOperation>()
             operations.add(android.content.ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
@@ -67,7 +76,7 @@ internal object MailAndroidContacts {
             require(operations.size <= 100) { "Kontakt zawiera zbyt wiele pól." }
             context.contentResolver.applyBatch(ContactsContract.AUTHORITY, operations)
             known.addAll(addresses)
-            knownNames.add(name)
+            knownPhones.addAll(phones)
             inserted++
         }
         return inserted
