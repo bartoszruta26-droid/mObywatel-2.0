@@ -18,8 +18,8 @@ internal fun MailAccountConfig.cacheIdentity(): String =
 
 internal data class MailFolderEntry(val path: String, val label: String, val role: String, val syncedAt: Long = 0L)
 internal data class MailHeader(val folder: String, val validity: Long, val uid: Long,
-    val subject: String, val sender: String, val recipient: String, val date: Long, val seen: Boolean) {
-    val key: String get() = "$folder\u0000$validity\u0000$uid"
+    val subject: String, val sender: String, val recipient: String, val date: Long, val seen: Boolean, val popUid: String = "") {
+    val key: String get() = "$folder\u0000$validity\u0000$uid\u0000$popUid"
     fun matches(query: String): Boolean {
         val text = "$subject $sender $recipient $folder".lowercase(Locale.ROOT)
         return query.lowercase(Locale.ROOT).trim().split(Regex("\\s+")).all { it in text }
@@ -47,7 +47,7 @@ internal object MailImapRepository {
         val headers = rows.values.filter { it["type"] == "header" }.map {
             MailHeader(it.getValue("folder"), it.getValue("validity").toLong(), it.getValue("uid").toLong(),
                 it.getValue("subject"), it.getValue("sender"), it.getValue("recipient"),
-                it.getValue("date").toLong(), it.getValue("seen").toBoolean())
+                it.getValue("date").toLong(), it.getValue("seen").toBoolean(), it["popUid"].orEmpty())
         }.sortedByDescending { it.date }
         return MailSnapshot(folders, headers, meta["updated"]?.toLongOrNull() ?: 0)
     }
@@ -63,7 +63,7 @@ internal object MailImapRepository {
             snapshot.headers.sortedByDescending { it.date }.take(MAX_HEADERS).forEachIndexed { index, h ->
                 put("h$index", mapOf("type" to "header", "folder" to h.folder, "validity" to h.validity.toString(),
                     "uid" to h.uid.toString(), "subject" to h.subject, "sender" to h.sender, "recipient" to h.recipient,
-                    "date" to h.date.toString(), "seen" to h.seen.toString()))
+                    "date" to h.date.toString(), "seen" to h.seen.toString(), "popUid" to h.popUid))
             }
         })
     }
@@ -104,6 +104,7 @@ internal object MailImapRepository {
     @Synchronized
     fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?, allFolders: Boolean = false): MailSnapshot {
         val previous = load(context, account)
+        if (account.imapHost.isBlank()) return syncPop(context, account, password, previous)
         return connected(account, password) { store ->
             val folders = store.defaultFolder.list("*").asSequence()
                 .filter { it.type and Folder.HOLDS_MESSAGES != 0 }
@@ -153,7 +154,11 @@ internal object MailImapRepository {
         val existing = bodies.loadStrict(context)
         val same = existing["meta"]?.get("account") == account.cacheIdentity()
         if (same) existing[header.key]?.let { return MailBody(it.getValue("text"), it["truncated"].toBoolean()) }
-        val result = connected(account, password) { store ->
+        val result = if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
+            val msg = folder.messages.firstOrNull { folder.getUID(it) == header.popUid }
+                ?: error("Wiadomość nie jest już dostępna.")
+            extractBody(msg, 0) ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
+        } else connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
             try {
                 folder.open(Folder.READ_ONLY)
@@ -170,6 +175,44 @@ internal object MailImapRepository {
         })
         return result
     }
+
+    private fun <T> connectedPop(account: MailAccountConfig, password: String, block: (com.sun.mail.pop3.POP3Folder) -> T): T {
+        require(account.pop3Host.isNotBlank() && password.isNotBlank()) { "Uzupełnij POP3 i hasło." }
+        val props = Properties().apply {
+            setProperty("mail.pop3s.ssl.enable", "true")
+            setProperty("mail.pop3s.ssl.checkserveridentity", "true")
+            setProperty("mail.pop3s.connectiontimeout", "15000")
+            setProperty("mail.pop3s.timeout", "20000")
+            setProperty("mail.pop3s.writetimeout", "20000")
+        }
+        val store = Session.getInstance(props).getStore("pop3s")
+        try {
+            store.connect(account.pop3Host, account.pop3Port.toInt(), account.login, password)
+            val folder = store.getFolder("INBOX") as com.sun.mail.pop3.POP3Folder
+            try {
+                folder.open(Folder.READ_ONLY)
+                return block(folder)
+            } finally { if (folder.isOpen) folder.close(false) }
+        } finally { runCatching { store.close() } }
+    }
+
+    private fun syncPop(context: Context, account: MailAccountConfig, password: String, previous: MailSnapshot): MailSnapshot =
+        connectedPop(account, password) { folder ->
+            val count = folder.messageCount
+            val messages = if (count > 0) folder.getMessages(maxOf(1, count - WINDOW + 1), count) else emptyArray<Message>()
+            if (messages.isNotEmpty()) folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+            val known = previous.headers.associateBy { it.popUid }
+            val headers = messages.mapNotNull { msg ->
+                val uid = folder.getUID(msg)?.takeIf { it.isNotBlank() && it.length <= 1024 } ?: return@mapNotNull null
+                known[uid] ?: MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
+                    msg.from.orEmpty().joinToString(", ").take(1500),
+                    msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
+                    (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, true, uid)
+            }
+            val now = System.currentTimeMillis()
+            MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), headers.sortedByDescending { it.date }, now)
+                .also { save(context, account, it) }
+        }
 
     /** SMTP submission requires an explicit UI action. No automatic retries after uncertain delivery. */
     fun send(account: MailAccountConfig, password: String, to: String, subject: String, text: String,
