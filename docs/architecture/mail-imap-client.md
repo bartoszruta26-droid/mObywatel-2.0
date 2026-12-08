@@ -1,6 +1,9 @@
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+
 # Local IMAP mail client
 
-The receiving client follows an offline-first design inspired by [Thunderbird for Android / K-9 Mail](https://github.com/thunderbird/thunderbird-android) and its [architecture documentation](https://thunderbird.github.io/thunderbird-android/docs/latest/architecture/index.html). No Thunderbird source files are copied. Protocol and MIME handling use the Android variants of JavaMail and Activation (com.sun.mail 1.6.7); see [JavaMail Android documentation](https://javaee.github.io/javamail/Android).
+The receiving client follows an offline-first design inspired by [Thunderbird for Android / K-9 Mail](https://github.com/thunderbird/thunderbird-android) and its [architecture documentation](https://thunderbird.github.io/thunderbird-android/docs/latest/architecture/index.html). No Thunderbird source files are copied. Protocol and MIME handling use Jakarta Mail 2.0.1 with the existing Jakarta Activation dependency; see [JavaMail Android documentation](https://javaee.github.io/javamail/Android).
 
 ## Setup
 
