@@ -93,6 +93,27 @@ internal object MailIndexStore {
     }
 
     @Synchronized
+    fun readRecord(context: Context, account: String, id: String): Map<String, String>? =
+        Database(context).use { helper ->
+            val hash = rowId(id)
+            helper.readableDatabase.query("mail_rows", arrayOf("payload"), "account=? AND row_id=?",
+                arrayOf(account, hash), null, null, null).use { cursor ->
+                if (!cursor.moveToFirst()) null else decode(account, hash, cursor.getBlob(0), key(false)).second
+            }
+        }
+
+    @Synchronized
+    fun putRecord(context: Context, account: String, id: String, fields: Map<String, String>) {
+        Database(context).use { helper ->
+            val values = ContentValues().apply {
+                put("account", account); put("row_id", rowId(id))
+                put("payload", encode(account, id, fields, key(true)))
+            }
+            check(helper.writableDatabase.insertWithOnConflict("mail_rows", null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
+        }
+    }
+
+    @Synchronized
     fun save(context: Context, account: String, rows: Map<String, Map<String, String>>) {
         require(rows["meta"]?.get("account") == account)
         Database(context).use { helper ->
