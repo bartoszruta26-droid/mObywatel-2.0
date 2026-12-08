@@ -109,6 +109,9 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
         Text(schemaRecord.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (record.id == MINISTRY_RECORD_ID && !edit && values != null) {
+            PersonalMinistryCardPreview(values.orEmpty())
+        }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,5 +147,32 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
         if (!edit) Text("Edycja: Więcej → Ustawienia → Edytuj dane dokumentów.", style = MaterialTheme.typography.bodySmall)
         if (status.isNotBlank()) Text(status)
         if (record.id != MINISTRY_RECORD_ID) Text("Źródło informacji: https://mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-info-podstawowe/\nWpis nie nadaje prawa pobytu, pracy ani podróży.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** A graphical summary of a personal declaration, distinct from an issued credential. */
+@Composable
+private fun PersonalMinistryCardPreview(values: Map<String, String>) {
+    Card(
+        modifier = Modifier.fillMaxWidth().aspectRatio(1.586f),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF34243E)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFD9C38A))
+    ) {
+        Column(Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween) {
+            Text("OSOBISTA DEKLARACJA POSŁUGI", color = androidx.compose.ui.graphics.Color(0xFFF0DFAE),
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(values["f0"].orEmpty().ifBlank { "Imię i nazwisko" },
+                color = androidx.compose.ui.graphics.Color.White,
+                style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(values["f1"].orEmpty(), color = androidx.compose.ui.graphics.Color.White,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text("Oświadczenie własne • bez poświadczenia wystawcy",
+                color = androidx.compose.ui.graphics.Color(0xFFF0DFAE),
+                style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
