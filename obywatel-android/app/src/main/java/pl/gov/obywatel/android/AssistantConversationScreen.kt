@@ -18,6 +18,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
 
 /** Deterministic help is independent of model installation, document access and external tools. */
@@ -53,12 +56,23 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
     DisposableEffect(localBridge) { onDispose { localBridge.close() } }
     val bridgeStatus = remember(localBridge) { localBridge.status(android.os.SystemClock.elapsedRealtime()) }
     var showDictation by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var inboxStatus by remember { mutableStateOf("") }
 
     fun submit() {
         val text = draft.trim()
         if (!mode.local || text.isBlank() || text.length > 2000) return
         messages.add(LocalAssistantMessage(true, text))
-        messages.add(LocalAssistantMessage(false, localAssistantHelp(text)))
+        val reply = localAssistantHelp(text)
+        messages.add(LocalAssistantMessage(false, reply))
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    AppNotificationInbox.add(context, InboxCategory.CHATBOT, "Odpowiedź asystenta lokalnego", reply)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { inboxStatus = "Nie zapisano odpowiedzi w skrzynce powiadomień." }
+        }
         while (messages.size > 40) { messages.removeAt(0); messages.removeAt(0) }
         draft = ""
     }
@@ -69,6 +83,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
         Text("Asystent AI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
+        if (inboxStatus.isNotBlank()) Text(inboxStatus, color = MaterialTheme.colorScheme.error)
         if (mode.local) {
             Text("Model LLM: brak aktywnego silnika. Dostępna pomoc lokalna.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -110,7 +125,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
         } else {
             Text("Tryb AutoPilot: otwórz ChatGPT. Bez aktywnego transportu wiadomości nie są przekazywane wtyczce.", style = MaterialTheme.typography.bodyMedium)
         }
-        Text("Rozmowa pozostaje w pamięci tego ekranu. Nie jest wysyłana automatycznie do ChatGPT ani do AutoPilota.",
+        Text("Odpowiedzi lokalne są zapisywane w zaszyfrowanej skrzynce powiadomień. Pytania nie są zapisywane w skrzynce ani wysyłane automatycznie do ChatGPT lub AutoPilota.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
