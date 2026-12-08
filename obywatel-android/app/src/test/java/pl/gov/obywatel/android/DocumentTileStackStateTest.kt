@@ -10,6 +10,91 @@ import org.junit.Test
 
 class DocumentTileStackStateTest {
     @Test
+    fun staggeredCardsShareSizeAndFitWithinColumn() {
+        val geometry = requireNotNull(DocumentTileStackState.staggeredGeometry(200f, 248f, 44f, 8f, 4))
+        assertEquals(176f, geometry.cardWidth, 0.001f)
+        assertEquals(116f, geometry.cardHeight, 0.001f)
+        assertEquals(8f, geometry.left(1), 0.001f)
+        assertEquals(24f, geometry.left(3), 0.001f)
+        assertEquals(132f, geometry.top(3), 0.001f)
+        assertEquals(200f, geometry.left(3) + geometry.cardWidth, 0.001f)
+        assertEquals(248f, geometry.top(3) + geometry.cardHeight, 0.001f)
+    }
+
+    @Test
+    fun staggeredHitUsesTopmostCardAndAllowsExposedLeftEdge() {
+        val geometry = requireNotNull(DocumentTileStackState.staggeredGeometry(200f, 248f, 44f, 8f, 4))
+        assertEquals(0, geometry.memberAt(1f, 60f))
+        assertEquals(1, geometry.memberAt(9f, 90f))
+        assertEquals(2, geometry.memberAt(17f, 135f))
+        assertEquals(3, geometry.memberAt(50f, 140f))
+        assertEquals(1, geometry.memberAt(100f, 50f))
+        assertEquals(0, geometry.memberAt(50f, 20f))
+        assertNull(geometry.memberAt(199f, 0f))
+        assertNull(geometry.memberAt(0f, 200f))
+        assertNull(geometry.memberAt(200f, 140f))
+        assertNull(geometry.memberAt(Float.NaN, 0f))
+    }
+
+    @Test
+    fun longStacksAdaptToSmallLargeAndListWidths() {
+        listOf(96f, 180f, 340f).forEach { width ->
+            val count = 40
+            val height = 116f + 44f * (count - 1)
+            val geometry = requireNotNull(DocumentTileStackState.staggeredGeometry(width, height, 44f, 10f, count))
+            assertTrue(geometry.cardWidth >= width * 0.78f - 0.5f)
+            assertEquals(width, geometry.left(count - 1) + geometry.cardWidth, 0.001f)
+            assertEquals(height, geometry.top(count - 1) + geometry.cardHeight, 0.001f)
+            assertEquals(count - 1, geometry.memberAt(width - 1f, height - 1f))
+        }
+        assertNull(DocumentTileStackState.staggeredGeometry(0f, 200f, 44f, 8f, 4))
+        assertNull(DocumentTileStackState.staggeredGeometry(200f, 100f, 44f, 8f, 4))
+        assertNull(DocumentTileStackState.staggeredGeometry(200f, 248f, 44f, Float.NaN, 4))
+    }
+
+    @Test
+    fun exposedStripIdentifiesDeepestMiddleAndForemostMember() {
+        assertEquals(0, DocumentTileStackState.memberIndexAt(0f, 248f, 44f, 4))
+        assertEquals(0, DocumentTileStackState.memberIndexAt(43.99f, 248f, 44f, 4))
+        assertEquals(1, DocumentTileStackState.memberIndexAt(44f, 248f, 44f, 4))
+        assertEquals(2, DocumentTileStackState.memberIndexAt(90f, 248f, 44f, 4))
+        assertEquals(3, DocumentTileStackState.memberIndexAt(247f, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(248f, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(-1f, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(Float.NaN, 248f, 44f, 4))
+        assertNull(DocumentTileStackState.memberIndexAt(0f, 44f, 44f, 4))
+    }
+
+    @Test
+    fun splitAtMiddlePreservesTwoOrderedStacksAndUnrelatedStack() {
+        val original = mapOf("a" to listOf("a", "b", "c", "d"), "x" to listOf("x", "y"))
+        val result = DocumentTileStackState.splitAt(original, "a", 2)
+        assertEquals(mapOf("a" to listOf("a", "b"), "c" to listOf("c", "d"), "x" to listOf("x", "y")), result)
+        assertEquals(setOf("b", "d", "y"), DocumentTileStackState.childIds(result))
+        assertEquals(result, DocumentTileStackState.decode(DocumentTileStackState.encode(result), setOf("a", "b", "c", "d", "x", "y")))
+        assertEquals(original, DocumentTileStackState.splitAt(original, "a", 0))
+        assertEquals(original, DocumentTileStackState.splitAt(original, "a", 4))
+    }
+
+    @Test
+    fun splitAtForemostOrSecondMemberRetainsSingletonsAsStandaloneTiles() {
+        val original = mapOf("a" to listOf("a", "b", "c"))
+        assertEquals(mapOf("a" to listOf("a", "b")), DocumentTileStackState.splitAt(original, "a", 2))
+        assertEquals(mapOf("b" to listOf("b", "c")), DocumentTileStackState.splitAt(original, "a", 1))
+        assertTrue(DocumentTileStackState.splitAt(mapOf("a" to listOf("a", "b")), "a", 1).isEmpty())
+    }
+
+    @Test
+    fun newForegroundRootIsPlacedWithoutRecombiningStacksOrLosingTiles() {
+        val visible = listOf("a", "x", "z")
+        assertEquals(listOf("a", "b", "x", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", null, true))
+        assertEquals(listOf("a", "x", "b", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", "x", true))
+        assertEquals(listOf("a", "b", "x", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", "x", false))
+        assertEquals(listOf("a", "b", "x", "z"), DocumentTileStackState.orderAfterSplit(visible, "a", "b", "missing", false))
+        assertEquals(visible, DocumentTileStackState.orderAfterSplit(visible, "a", "x", null, true))
+    }
+
+    @Test
     fun stackRepresentativeRemainsVisibleAndOnlyChildrenAreHidden() {
         val stacks = mapOf("passport" to listOf("passport", "identity", "training"))
         assertEquals(setOf("identity", "training"), DocumentTileStackState.childIds(stacks))
