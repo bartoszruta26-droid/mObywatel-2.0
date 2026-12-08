@@ -366,7 +366,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
         }
         when (section) {
             "generator" -> {
-                Text("Generator certyfikatu PDF", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                CollapsibleGraphicSettingsSection("Rodzaj i dane certyfikatu") {
                 Box {
                     OutlinedButton(onClick = { standardMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         val p = certificateProfiles.first { it.id == standardId }
@@ -390,6 +390,8 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 OutlinedTextField(issueDate, { issueDate = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Data wydania (RRRR-MM-DD)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(number, { number = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Numer / identyfikator certyfikatu") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(signatory, { signatory = it; previewPdfBytes = null; previewPdfBitmap = null }, label = { Text("Osoba upoważniona do podpisu") }, modifier = Modifier.fillMaxWidth())
+                }
+                CollapsibleGraphicSettingsSection("Podpis i pieczęć") {
                 Box {
                     OutlinedButton(onClick = { signatureMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Podpis graficzny: " + (assets.firstOrNull { it.id == signatureId }?.label ?: "brak"))
@@ -411,6 +413,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                             DropdownMenuItem(text = { Text(a.label) }, onClick = { stampId = a.id; stampMenu = false; previewPdfBytes = null; previewPdfBitmap = null })
                         }
                     }
+                }
                 }
                 Button(onClick = { runCatching {
                     val profile = certificateProfiles.first { it.id == standardId }
@@ -439,13 +442,14 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             "signatures" -> {
                 Text("Podpisy do zaświadczeń", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text("Zarządzaj zaszyfrowanymi podpisami graficznymi i wybieraj wzór do wykorzystania w dokumentach.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CertificateSignaturesManager()
+                CollapsibleGraphicSettingsSection("Zarządzanie podpisami") { CertificateSignaturesManager() }
             }
             "x509" -> X509CertificatePanel()
             "resources" -> {
                 Text("Baza zasobów", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text("Zasoby przechowywane są w istniejącym szyfrowanym magazynie aplikacji. Dołączaj własne wzory PDF i grafiki SVG, PNG, JPEG lub WebP.",
                     style = MaterialTheme.typography.bodySmall)
+                CollapsibleGraphicSettingsSection("Dodawanie zasobów") {
                 Box {
                     OutlinedButton(onClick = { importMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Rodzaj zasobu: $importKind") }
                     DropdownMenu(importMenu, { importMenu = false }) {
@@ -458,6 +462,8 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 OutlinedTextField(resourceOwner, { resourceOwner = it }, label = { Text("Właściciel / organizacja") }, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(onClick = { importPicker.launch(arrayOf("image/svg+xml", "image/png", "image/jpeg", "image/webp", "application/pdf", "application/pkix-cert", "application/x-x509-ca-cert", "application/x-pem-file", "application/xml", "text/xml", "text/plain", "application/octet-stream")) },
                     modifier = Modifier.fillMaxWidth()) { Text("Dodaj zasób z pliku") }
+                }
+                CollapsibleGraphicSettingsSection("Biblioteka zasobów") {
                 assets.forEach { asset ->
                     MoreTileSurface {
                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -494,6 +500,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                                 enabled = !asset.file.startsWith("builtin:") && !asset.file.startsWith("resource:")) { Text("Usuń") }
                         }
                     }
+                }
                 }
             }
             "signature" -> {
