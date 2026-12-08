@@ -19,6 +19,11 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
@@ -1792,6 +1797,18 @@ internal fun LegitimacyHeraldry(
         settings.crestOffsetX, settings.crestOffsetY, settings.flagRotation, settings.crestRotation) {
         defaultCredentialGraphicElements(settings)
     }
+    // Devices without an available rotation sensor still display real, gentle 3D motion.
+    // The transition leaves composition immediately on pause, opt-out or successful sensor registration.
+    val fallbackRotation = if (animationEnabled && !motionSensorActive) {
+        val transition = rememberInfiniteTransition(label = "credential-sensorless-motion")
+        transition.animateFloat(
+            initialValue = -3f, targetValue = 3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ), label = "credential-sensorless-rotation"
+        )
+    } else null
     val imageFilter = remember(settings.imageFilter) { credentialImageColorFilter(settings.imageFilter) }
     val geometryFactor = if (vertical) 1f else 0.55f
     val heraldryHeight = elements.filter { it.visible }.maxOfOrNull { element ->
@@ -1948,13 +1965,14 @@ internal fun UnifiedCredentialCard(
     var showInfo by remember(documentKey) { mutableStateOf(false) }
     var showIdentityDetails by remember(documentKey) { mutableStateOf(false) }
     var showShortcuts by remember(documentKey) { mutableStateOf(false) }
-    var animationRequested by remember(documentKey) { mutableStateOf(false) }
+    var animationRequested by remember(documentKey) { mutableStateOf(DEFAULT_PREVIEW_MOTION_REQUESTED) }
     val motionEnvironment = rememberPreviewMotionEnvironment()
     val motionAllowed = motionEnvironment.allowed
     val animationEnabled = motionEnvironment.isActive(animationRequested)
-    LaunchedEffect(motionAllowed) {
-        // Re-enabling the system setting must not unexpectedly restart movement.
-        if (!motionAllowed) animationRequested = false
+    LaunchedEffect(motionEnvironment) {
+        // Do not clear the default request before the system observer has resumed.
+        // Confirmed system reduced-motion still stops motion until explicitly requested again.
+        if (motionEnvironment.shouldClearRequest()) animationRequested = false
     }
     val sensorTilt = remember(documentKey) { PreviewTiltState() }
     var motionSensorActive by remember(documentKey) { mutableStateOf(false) }
@@ -2165,7 +2183,7 @@ internal fun UnifiedCredentialCard(
     Card(
         modifier = Modifier.fillMaxWidth().graphicsLayer {
             // rotationVector łączy żyroskop, akcelerometr i magnetometr, jeśli są dostępne.
-            rotationY = if (animationEnabled) (sensorTilt.value.roll * 0.72f + animationRotation)
+            rotationY = if (animationEnabled) (sensorTilt.value.roll * 0.72f + animationRotation + (fallbackRotation?.value ?: 0f))
                 else if (motionAllowed && motionEnvironment.resumed) animationRotation else 0f
             rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.72f else 0f
             translationX = if (animationEnabled) sensorTilt.value.roll * 0.35f * density else 0f
