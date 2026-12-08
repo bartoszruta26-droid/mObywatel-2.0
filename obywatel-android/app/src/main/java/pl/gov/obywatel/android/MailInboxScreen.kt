@@ -44,6 +44,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<MailHeader?>(null) }
     var body by remember { mutableStateOf<MailBody?>(null) }
     var draft by remember { mutableStateOf<MailDraft?>(null) }
+    var savedDrafts by remember { mutableStateOf<List<MailDraft>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Odczytywanie lokalnej poczty…") }
     var moveOpen by remember { mutableStateOf(false) }
@@ -170,7 +171,24 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     }
 
     draft?.let { current ->
-        MailComposeScreen(current, busy, status, account = account, onBack = { draft = null; status = "" }, onSend = { outgoing ->
+        MailComposeScreen(current, busy, status, account = account, onBack = { draft = null; status = "" },
+            onSaveDraft = { outgoing ->
+                val config = account
+                if (config != null) {
+                    if (outgoing.attachments.isNotEmpty()) status = "Szkic tekstowy nie zapisuje załączników. Usuń je przed zapisem."
+                    else {
+                        busy = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { MailDraftStore.save(context, config, outgoing) }
+                                status = "Zapisano szyfrowany szkic."
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { status = "Nie zapisano szkicu." }
+                            finally { busy = false }
+                        }
+                    }
+                }
+            }, onSend = { outgoing ->
             val config = account ?: return@MailComposeScreen
             busy = true
             status = "Wysyłanie wiadomości…"
@@ -178,10 +196,12 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 try {
                     val result = withContext(Dispatchers.IO) {
                         MailImapRepository.send(config, MailAccountStore.password(context, config).orEmpty(),
-                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId, outgoing.attachments, outgoing.receipts)
+                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId, outgoing.attachments, outgoing.receipts, outgoing.cc, outgoing.bcc)
                     }
                     draft = null
                     status = result.summary()
+                    val cleaned = withContext(Dispatchers.IO) { runCatching { MailDraftStore.remove(context, config, outgoing.id) }.isSuccess }
+                    if (!cleaned) status += " Nie usunięto lokalnego szkicu."
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { status = "Nie potwierdzono wysłania. Sprawdź SMTP; przed ponowieniem sprawdź folder Wysłane." }
                 finally { busy = false }
@@ -213,14 +233,42 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         if (historyJob?.isActive == true) OutlinedButton(onClick = { historyJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Przerwij pobieranie historii") }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(enabled = !busy, onClick = {
-                    draft = MailDraft(message.replyTo.ifBlank { message.sender },
-                        if (message.subject.startsWith("Re:", true)) message.subject else "Re: " + message.subject,
-                        "", message.messageId)
-                    status = ""
-                }) { Text("Odpowiedz") }
-                if (message.popUid.isEmpty()) OutlinedButton(enabled = !busy, onClick = { moveOpen = true }) { Text("Przenieś") }
+            var actionsOpen by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(enabled = !busy, onClick = { actionsOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Działania wiadomości ⌄") }
+                DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
+                    listOf(false to "Odpowiedz", true to "Odpowiedz wszystkim").forEach { (all, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            actionsOpen = false
+                            draft = mailReplyDraft(message, account?.address.orEmpty(), all)
+                            status = ""
+                        })
+                    }
+                    DropdownMenuItem(text = { Text("Przekaż dalej (tekst)") }, enabled = body != null, onClick = {
+                        actionsOpen = false
+                        body?.let { draft = mailForwardDraft(message, it); status = "" }
+                    })
+                    DropdownMenuItem(text = { Text(if (message.seen) "Oznacz jako nieprzeczytaną" else "Oznacz jako przeczytaną") }, onClick = {
+                        actionsOpen = false
+                        val config = account
+                        if (config != null) {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val next = withContext(Dispatchers.IO) {
+                                        MailImapRepository.setSeen(context, config, MailAccountStore.password(context, config).orEmpty(), message, !message.seen)
+                                    }
+                                    snapshot = next
+                                    selected = next.headers.firstOrNull { it.key == message.key } ?: message.copy(seen = !message.seen)
+                                    status = "Zapisano oznaczenie wiadomości."
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { status = "Nie zapisano oznaczenia." }
+                                finally { busy = false }
+                            }
+                        }
+                    })
+                    if (message.popUid.isEmpty()) DropdownMenuItem(text = { Text("Przenieś") }, onClick = { actionsOpen = false; moveOpen = true })
+                }
             }
             if (moveOpen) {
                 AlertDialog(onDismissRequest = { moveOpen = false }, title = { Text("Przenieś wiadomość") },
@@ -267,6 +315,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                         }
                     }) { Text("Zapisz nadawcę jako kontakt") }
                     Text("Do: " + message.recipient, style = MaterialTheme.typography.bodySmall)
+                    if (message.cc.isNotBlank()) Text("DW: " + message.cc, style = MaterialTheme.typography.bodySmall)
                     if (message.date > 0) Text(DateFormat.getDateTimeInstance().format(Date(message.date)), style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
                     OutlinedButton(enabled = !busy, onClick = {
@@ -305,6 +354,30 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             return@Column
         }
 
+        OutlinedButton(onClick = {
+            val config = account
+            if (config != null) {
+                busy = true
+                scope.launch {
+                    try {
+                        savedDrafts = withContext(Dispatchers.IO) { MailDraftStore.load(context, config) }
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { status = "Nie można odczytać szkiców." }
+                    finally { busy = false }
+                }
+            }
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Szkice lokalne") }
+        savedDrafts?.let { drafts ->
+            AlertDialog(onDismissRequest = { savedDrafts = null }, title = { Text("Szkice lokalne") },
+                text = { Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    if (drafts.isEmpty()) Text("Brak szkiców.")
+                    drafts.forEach { saved ->
+                        TextButton(onClick = { savedDrafts = null; draft = saved; status = "" }) {
+                            Text(saved.subject.ifBlank { "(Bez tematu)" })
+                        }
+                    }
+                } }, confirmButton = { TextButton(onClick = { savedDrafts = null }) { Text("Zamknij") } })
+        }
         val currentFolder = snapshot.folders.firstOrNull { it.path == folder }
         MoreTileSurface {
             MoreTileHeading(currentFolder?.let { mailFolderLabel(it) } ?: "Foldery",
