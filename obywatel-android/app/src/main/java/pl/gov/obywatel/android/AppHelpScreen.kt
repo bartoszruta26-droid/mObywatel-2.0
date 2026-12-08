@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,16 +21,29 @@ internal data class AppHelpTopic(val title: String, val paragraphs: List<String>
 internal val appHelpTopics = listOf(
     AppHelpTopic("Pierwsze kroki", listOf(
         "Ekran główny pokazuje dokumenty wybrane do wyświetlania. Wyszukiwarka pozwala znaleźć dokument lub usługę po nazwie.",
-        "Otwórz Więcej → Ustawienia → Edytuj dane dokumentów, wybierz kategorię i formularz, uzupełnij prawdziwe dane oraz zapisz zmiany."
+        "Otwórz Więcej → Ustawienia i znajdź kafelek Edytuj dane dokumentów. Wybierz kategorię i formularz, uzupełnij dane zgodnie ze źródłem i zapisz zmiany."
     )),
     AppHelpTopic("Dokumenty i widoczność", listOf(
-        "W ustawieniach widoczności określ, które dokumenty mają się pojawiać w portfelu. Podgląd dokumentu służy do odczytu; dane zmienisz w edytorze.",
-        "Przytrzymanie i przeciągnięcie kafelka umożliwia zmianę kolejności lub utworzenie stosu. W menu stosu można wyjąć dokument lub rozdzielić całość. Dostępne gesty zależą od wersji aplikacji.",
-        "Dołącz oryginalny dokument i zapisz jego źródło, jeżeli formularz to umożliwia."
+        "Przycisk Dodaj dokument otwiera ustawienia widoczności. Wybierz Dokument, Inny dokument lub Ukryj. Ukrycie nie usuwa danych. Podgląd służy do odczytu; dane zmienisz w edytorze.",
+        "Przytrzymaj kafelek i przeciągnij go, aby zmienić kolejność lub utworzyć stos. Przytrzymaj odsłonięty fragment dokumentu w stosie i przeciągnij, aby rozdzielić stos. Krótkie dotknięcie dokumentu otwiera jego podgląd.",
+        "Dołącz oryginalny dokument i zapisz jego źródło, jeżeli formularz to umożliwia. W obsługiwanych edytorach wybierz Brak, Awers lub Rewers przy danym polu, aby ustalić jego widoczność."
     )),
     AppHelpTopic("Wygląd i dostępność", listOf(
         "W Ustawieniach aplikacji zmień motyw, wielkość kafelków lub wyłącz ruch kafelków, jeżeli utrudnia obsługę.",
         "Wspólny wygląd legitymacji pozwala dostosować podglądy; zmiana grafiki nie zmienia statusu prawnego dokumentu."
+    )),
+    AppHelpTopic("Edycja danych i OCR", listOf(
+        "W formularzu obsługującym OCR możesz rozpoznać tekst ze zdjęcia, aparatu, filmu, PDF lub pliku tekstowego. Odczyt PDF obejmuje maksymalnie 10 pierwszych stron.",
+        "OCR proponuje uzupełnienie pustych pól. Sprawdź odczytane wartości przed zapisaniem. Rozpoznanie tekstu nie potwierdza autentyczności dokumentu."
+    )),
+    AppHelpTopic("Asystent AI i modele lokalne", listOf(
+        "Ikona robota na pulpicie otwiera rozmowę z asystentem. Historia rozmów i projekty są dostępne w ustawieniach AI.",
+        "Tryby pracy i wybór preferowanego modelu nie gwarantują działania LLM. Instalacja wymaga zweryfikowanego katalogu, zgodnego urządzenia i gotowego silnika. Jeżeli silnik jest niedostępny, działa ograniczona pomoc lokalna.",
+        "Bez aktywnego transportu AutoPilot nie otrzymuje automatycznie wiadomości. Historia jest szyfrowana i przechowywana lokalnie."
+    )),
+    AppHelpTopic("Bezpieczeństwo i dostęp", listOf(
+        "W Więcej → Ustawienia znajdź konfigurację hasła i PIN-u aplikacji. Zmiana aktywnej blokady wymaga dotychczasowego sekretu.",
+        "Lokalna blokada chroni dostęp do aplikacji; nie jest uwierzytelnieniem w systemie państwowym. Zachowaj kopię danych i nie udostępniaj sekretów."
     )),
     AppHelpTopic("Kody QR, vCard i OWD", listOf(
         "W zakładce QR otwórz wizytówkę kontaktową lub generator vCard. Sprawdź zapisane dane kontaktowe. Każda osoba skanująca kod wizytówki może odczytać zawarte w nim dane.",
@@ -44,8 +55,8 @@ internal val appHelpTopics = listOf(
         "Eksportuj dane do szyfrowanego archiwum .owdb i zachowaj hasło w bezpiecznym miejscu. Nie przekazuj archiwum osobom nieupoważnionym. Import uruchamiaj z zaufanego pliku."
     )),
     AppHelpTopic("Archiwum materiałów i sieć Tor", listOf(
-        "Otwórz Więcej → Ustawienia → Narzędzia i dokumenty → Archiwum materiałów – pobierz moje pliki.",
-        "Korzystaj wyłącznie z materiałów, do których masz prawo dostępu. Ustawienia klientów sieci Tor są dostępne w tym samym menu Ustawienia."
+        "W Więcej → Ustawienia znajdź Archiwum materiałów – pobierz moje pliki, w grupie narzędzi.",
+        "Korzystaj wyłącznie z materiałów, do których masz prawo dostępu. Klienci sieci Tor znajdują się w grupie Komunikacja i integracje."
     )),
     AppHelpTopic("Historia, przypomnienia i prywatność", listOf(
         "Historia działań prezentuje zapisane czynności aplikacji. Powiadomienia obejmują lokalne przypomnienia i terminy; nie są zawiadomieniami organu państwowego.",
@@ -56,11 +67,26 @@ internal val appHelpTopics = listOf(
         "W dziale Informacje prawne znajdziesz opracowania. Wymogi prawne i skutki czynności weryfikuj w aktualnych źródłach urzędowych."
     )),
     AppHelpTopic("Rozwiązywanie problemów", listOf(
-        "Jeżeli nie widzisz dokumentu, sprawdź ustawienia jego widoczności. W przypadku problemu z animacjami wyłącz ruch kafelków w ustawieniach.",
+        "Jeżeli nie widzisz dokumentu, sprawdź ustawienia jego widoczności. Animacja kafelków i animacja podglądu to odrębne funkcje. Sprawdź również systemową skalę animatora i ustawienia dostępności Androida.",
         "Jeżeli kod QR nie jest czytelny, zwiększ jasność ekranu, nie zasłaniaj kodu i wygeneruj go ponownie. Wygasłą ofertę OWD zastąp nową.",
         "Przed aktualizacją wykonaj kopię danych. Problemy zgłaszaj w repozytorium projektu: https://github.com/bartoszruta26-droid/mObywatel-2.0/issues — bez danych osobowych, haseł i prywatnych dokumentów."
     ))
 )
+
+internal fun helpTopicIcon(title: String): Int = when (title) {
+    "Pierwsze kroki" -> R.drawable.lib_ic_info
+    "Dokumenty i widoczność" -> R.drawable.lib_ic_wallet
+    "Wygląd i dostępność" -> R.drawable.lib_ic_accessibility
+    "Edycja danych i OCR" -> R.drawable.lib_ic_camera
+    "Asystent AI i modele lokalne" -> R.drawable.lib_ic_cloud
+    "Bezpieczeństwo i dostęp" -> R.drawable.lib_ic_lock
+    "Pliki, certyfikaty i kopie danych" -> R.drawable.lib_ic_folder
+    "Archiwum materiałów i sieć Tor" -> R.drawable.lib_ic_download
+    "Historia, przypomnienia i prywatność" -> R.drawable.lib_ic_clock
+    "Status aplikacji i informacje prawne" -> R.drawable.lib_ic_shield
+    "Rozwiązywanie problemów" -> R.drawable.lib_ic_settings
+    else -> R.drawable.lib_ic_document
+}
 
 @Composable
 internal fun AppHelpScreen(onBack: () -> Unit) {
@@ -79,8 +105,10 @@ internal fun AppHelpScreen(onBack: () -> Unit) {
         Text("mObywatel 2.0 — niezależny projekt" + (version?.let { " • wersja " + it } ?: ""),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         appHelpTopics.forEachIndexed { index, topic ->
-            ProfileActionCard(topic.title, if (expanded == index) "Zwiń instrukcję" else "Otwórz instrukcję",
-                Icons.Filled.Description) { expanded = if (expanded == index) -1 else index }
+            MoreResourceTile(topic.title, "Instrukcja obsługi",
+                helpTopicIcon(topic.title), if (expanded == index) "Zwiń ⌃" else "Rozwiń ⌄") {
+                expanded = if (expanded == index) -1 else index
+            }
             if (expanded == index) {
                 MoreTileSurface(Modifier.testTag("help-topic-$index")) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
