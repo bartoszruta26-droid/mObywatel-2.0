@@ -197,8 +197,8 @@ class BankAccountsNavigationTest {
     @Test
     fun settingsOpenDedicatedBankAccountEditorFromDocumentCatalog() {
         openSettingsMenu()
-        openSettingsGroup("Edycja danych i rachunków")
-        composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
+        composeRule.onNodeWithTag("settings-edit-all-documents").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-edit-all-documents").performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba finansowa")
         composeRule.onNodeWithText("Konta bankowe").performScrollToWithClock().performClick()
@@ -350,8 +350,8 @@ class BankAccountsNavigationTest {
     @Test
     fun individualCredentialEditorExposesBackgroundSelectors() {
         openSettingsMenu()
-        openSettingsGroup("Edycja danych i rachunków")
-        composeRule.onNodeWithText("Edytuj dane dokumentów").performScrollToWithClock().performClick()
+        composeRule.onNodeWithTag("settings-edit-all-documents").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-edit-all-documents").performClick()
         advanceAfterInteraction()
         expandEditorGroup("Służba zawodowa")
         composeRule.onNodeWithText("Legitymacja kursanta").performScrollToWithClock().performClick()
