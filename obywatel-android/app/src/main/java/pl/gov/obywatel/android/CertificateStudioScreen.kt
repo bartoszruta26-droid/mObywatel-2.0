@@ -442,7 +442,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             "signatures" -> {
                 Text("Podpisy do zaświadczeń", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text("Zarządzaj zaszyfrowanymi podpisami graficznymi i wybieraj wzór do wykorzystania w dokumentach.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CollapsibleGraphicSettingsSection("Zarządzanie podpisami") { CertificateSignaturesManager() }
+                CertificateSignaturesManager()
             }
             "x509" -> X509CertificatePanel()
             "resources" -> {
