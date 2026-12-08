@@ -174,6 +174,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit) {
                         "Otwarto ChatGPT. Wybierz AutoPilot w ChatGPT." else "Nie udało się otworzyć ChatGPT."
                 }, modifier = Modifier.fillMaxWidth().testTag("assistant-open-chatgpt")) { Text("Otwórz ChatGPT / AutoPilot") }
                 if (externalStatus.isNotBlank()) Text(externalStatus, style = MaterialTheme.typography.bodySmall)
+                AssistantHandoffPanel()
             }
         }
         if (chat?.messages.isNullOrEmpty() && mode.local) Text("W czym mogę pomóc? Wpisz pytanie dotyczące aplikacji.",

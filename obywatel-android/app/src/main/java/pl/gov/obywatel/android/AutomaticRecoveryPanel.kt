@@ -63,7 +63,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
                                 enabled = true; status = AutomaticRecoveryStore.status(context)
                             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                             catch (_: Exception) { status = "Nie włączono. Wybierz pusty folder lub najpierw odzyskaj istniejącą kopię." }
-                            finally { key.fill('\\u0000'); busy = false }
+                            finally { key.fill(0.toChar()); busy = false }
                         }
                     }) { Text("Włącz automatyczną kopię") }
                     OutlinedButton(enabled = !busy && AutomaticRecoveryStore.validRecoverySecret(password.toCharArray()), onClick = {
@@ -76,7 +76,7 @@ internal fun AutomaticRecoveryPanel(onRestore: (Map<String, String>, Uri) -> Uni
                                 onRestore(fields, uri); status = "Kopia odszyfrowana. Potwierdź odzyskiwanie."
                             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                             catch (_: Exception) { status = "Nie można odzyskać najnowszej kopii. Sprawdź hasło i folder." }
-                            finally { key.fill('\\u0000'); busy = false }
+                            finally { key.fill(0.toChar()); busy = false }
                         }
                     }) { Text("Odzyskaj dane z folderu") }
                 }

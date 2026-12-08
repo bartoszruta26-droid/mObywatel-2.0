@@ -16,6 +16,6 @@ class RecoverySnapshotCodecTest {
         assertTrue(runCatching { RecoverySnapshotCodec.decode(bytes, "wrong-recovery-secret".toCharArray()) }.isFailure)
         bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
         assertTrue(runCatching { RecoverySnapshotCodec.decode(bytes, key) }.isFailure)
-        key.fill('\\u0000'); payload.fill(0)
+        key.fill(0.toChar()); payload.fill(0)
     }
 }

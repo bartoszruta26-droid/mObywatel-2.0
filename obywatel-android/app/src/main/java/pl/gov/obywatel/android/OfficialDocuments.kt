@@ -63,6 +63,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
         Text(if(readOnly) "Dokumenty urzędowe i ubezpieczeniowe" else "Formularze i ewidencja dokumentów", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
         Text("Wprowadzaj dane zgodnie z dokumentem źródłowym. Pliki i wpisy zachowują status nadany im przez właściwego wystawcę.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(selected==null) {
+            if (!readOnly) JsonDocumentCatalogPanel()
             officialDocTypes.forEach { type ->
                 val values=records[type.id].orEmpty()
                 val populated=values.values.any { it.isNotBlank() }
@@ -70,7 +71,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                     Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Filled.Description,contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(30.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(type.title,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface)
+                            Text(OfficialDocumentContentRepository.title(context, type.id, type.title),fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface)
                             Text(if(populated) "Dane zapisane" else "Brak danych",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

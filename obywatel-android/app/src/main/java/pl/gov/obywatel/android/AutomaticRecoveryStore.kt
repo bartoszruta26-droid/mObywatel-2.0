@@ -165,7 +165,7 @@ internal object AutomaticRecoveryStore {
                         .putString("message", "Ostatnia zweryfikowana kopia: " + java.util.Date().toString()).commit())
                 } finally { encrypted.fill(0) }
             } finally { payload.fill(0) }
-        } finally { password.fill('\\u0000') }
+        } finally { password.fill(0.toChar()) }
     }
     @Synchronized fun recover(context: Context, uri: Uri, password: CharArray): Map<String, String> {
         passwordCheck(password)

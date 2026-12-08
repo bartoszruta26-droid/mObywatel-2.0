@@ -612,6 +612,7 @@ class MainActivity : ComponentActivity() {
         // Recover the persisted opt-in schedule after process/device restart.
         runCatching { LocalExpiryReminderScheduler.ensureScheduled(this) }
         lifecycleScope.launch(Dispatchers.IO) { reconcileCommonsDownloadState(applicationContext) }
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { JsonDocumentCatalog.synchronizeBuiltins(applicationContext) } }
         // Ten sam znak i tło są wyświetlane przez okno startowe oraz ekran powitalny.
         window.setBackgroundDrawableResource(R.drawable.splash_screen)
         ApplicationAppearanceStore.applyLauncherIcon(this, ApplicationAppearanceStore.load(this).launcherIcon)
