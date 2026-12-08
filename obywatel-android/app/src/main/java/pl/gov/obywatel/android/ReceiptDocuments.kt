@@ -133,13 +133,16 @@ internal fun ReceiptTemplateSettingsScreen(onBack:()->Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("‹  Powrót do ustawień",Modifier.clickable(onClick=onBack),color=MaterialTheme.colorScheme.primary)
         Text("Ustawienia rachunków",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Wygląd i treść rachunku") {
         OutlinedTextField(title,{title=it},label={Text("Nagłówek rachunku")},modifier=Modifier.fillMaxWidth())
         OutlinedTextField(defaultSigner,{defaultSigner=it},label={Text("Domyślny podpisujący")},modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(showPkwiu,{showPkwiu=it}); Text("Pokazuj kolumnę PKWiU") }
         OutlinedTextField(notes,{notes=it},label={Text("Uwagi – treść drukowana na rachunku")},modifier=Modifier.fillMaxWidth(),minLines=7)
-        Text("Katalog zapisu PDF",fontWeight=FontWeight.Bold)
+        }
+        CollapsibleGraphicSettingsSection("Katalog zapisu PDF") {
         Text(if(selectedFolder.isNullOrBlank()) "Nie wybrano katalogu – pliki pozostają w pamięci aplikacji." else "Wybrany katalog: pliki będą porządkowane w podkatalogach rok/miesiąc.")
         OutlinedButton(onClick={folderPicker.launch(null)},modifier=Modifier.fillMaxWidth()) { Text("Wybierz katalog zapisu rachunków") }
+        }
         Button(onClick={ receiptPref(c).edit().putString("title",title).putString("notes",notes).putBoolean("show_pkwiu",showPkwiu).putString("default_signer",defaultSigner).apply(); status="Zapisano wzór rachunku." },modifier=Modifier.fillMaxWidth()) { Text("Zapisz wzór") }
         if(status.isNotBlank()) Text(status,color=MaterialTheme.colorScheme.primary)
     }
