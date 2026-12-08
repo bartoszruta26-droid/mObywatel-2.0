@@ -47,13 +47,21 @@ internal object MailContactCodec {
     fun export(contacts: List<MailContact>, version: VCardVersion): String =
         Ezvcard.write(contacts.map { requireNotNull(Ezvcard.parse(it.vcard).first()) }).version(version).go()
 
+    fun create(name: String, email: String, groups: List<String> = emptyList()): MailContact {
+        val address = requireNotNull(validContactEmail(email))
+        val card = VCard()
+        card.setFormattedName(name.trim().ifBlank { address }.take(200))
+        card.addEmail(address)
+        if (groups.isNotEmpty()) card.addCategories(ezvcard.property.Categories().apply {
+            values.addAll(groups.map { it.trim().take(100) }.filter { it.isNotBlank() }.distinct())
+        })
+        return MailContact(UUID.randomUUID().toString(), Ezvcard.write(card).version(VCardVersion.V4_0).go())
+    }
+
     fun fromSender(raw: String): MailContact {
         val sender = InternetAddress.parse(raw, true).single()
         val email = requireNotNull(validContactEmail(sender.address))
-        val card = VCard()
-        card.setFormattedName(sender.personal?.takeIf { it.isNotBlank() } ?: email)
-        card.addEmail(email)
-        return MailContact(UUID.randomUUID().toString(), Ezvcard.write(card).version(VCardVersion.V4_0).go())
+        return create(sender.personal.orEmpty(), email)
     }
 
     fun duplicatePairs(contacts: List<MailContact>): List<Pair<MailContact, MailContact>> {
