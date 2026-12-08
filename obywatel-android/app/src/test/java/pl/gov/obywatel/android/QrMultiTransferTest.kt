@@ -79,6 +79,46 @@ class QrMultiTransferTest {
         } finally { workers.shutdownNow() }
     }
 
+    @Test fun twoHalfPhasesCoverAllSizesAndRotatePositions() {
+        for (n in 1..104) {
+            val order = (0 until n).toList()
+            val all = (0 until QrMultiSchedule.idealTicks(n, 2)).flatMap { tick ->
+                val row = QrMultiSchedule.positions(order, tick, 2, true)
+                assertEquals(minOf(2, n), row.distinct().size)
+                row
+            }
+            assertEquals(order.toSet(), all.toSet())
+        }
+        val order = (0 until 100).toList()
+        assertEquals(listOf(0, 50), QrMultiSchedule.positions(order, 0, 2, true))
+        assertEquals(listOf(50, 0), QrMultiSchedule.positions(order, 100, 2, true))
+    }
+
+    @Test fun twoLargeSymbolsDecodeInBothOrientations() {
+        val tx = QrFileProtocol.encode("sample.txt", "text/plain",
+            ByteArray(3000) { (65 + it % 26).toByte() }, QrFileProtocol.Profile.BALANCED)
+        val codes = QrMultiSchedule.positions(QrMultiSchedule.order(tx.meta), 0, 2, true).map { tx[it] }
+        val tile = 640
+        val workers = Executors.newFixedThreadPool(4)
+        try {
+            for (horizontal in listOf(true, false)) {
+                val w = if (horizontal) tile * 2 else tile
+                val h = if (horizontal) tile else tile * 2
+                val y = ByteArray(w * h) { 0xff.toByte() }
+                codes.forEachIndexed { slot, raw ->
+                    val qr = QRCodeWriter().encode(raw, BarcodeFormat.QR_CODE, tile, tile,
+                        mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 4))
+                    val x0 = if (horizontal) slot * tile else 0
+                    val y0 = if (horizontal) 0 else slot * tile
+                    for (row in 0 until tile) for (col in 0 until tile) {
+                        if (qr[col, row]) y[(y0 + row) * w + x0 + col] = 0
+                    }
+                }
+                assertEquals(codes.toSet(), QrMultiDecoder.decode(y, w, h, workers, false).toSet())
+            }
+        } finally { workers.shutdownNow() }
+    }
+
     @Test fun copiesPaddedLumaPlaneWithoutChromaOrPadding() {
         val padded = ByteBuffer.wrap(byteArrayOf(99, 1, 2, 99, 99, 3, 4, 99, 99))
         padded.position(1)
