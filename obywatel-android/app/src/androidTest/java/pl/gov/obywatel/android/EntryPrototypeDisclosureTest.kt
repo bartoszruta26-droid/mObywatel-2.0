@@ -30,6 +30,34 @@ class EntryPrototypeDisclosureTest {
     }
 
     @Test
+    fun recoveryPlanLinkIsPresentOnBothEntryScreensAndOpensEmbeddedViewer() {
+        assumeTrue(LocalAccessCredentialStore.mode(composeRule.activity) == null)
+        composeRule.onNodeWithText(ENTRY_RECOVERY_PLAN_LABEL).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Krajowy Plan Odbudowy • gov.pl").assertIsDisplayed()
+        composeRule.onNodeWithText("Zamknij").performClick()
+        composeRule.onNodeWithText("Kontynuuj").performClick()
+        composeRule.onNodeWithText("Dostęp lokalny").assertDoesNotExist()
+        composeRule.onNodeWithText(ENTRY_RECOVERY_PLAN_LABEL).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Krajowy Plan Odbudowy • gov.pl").assertIsDisplayed()
+        composeRule.onNodeWithText("Zamknij").performClick()
+        composeRule.onNodeWithText("Wpisz PIN").assertIsDisplayed()
+    }
+
+    @Test
+    fun recoveryPlanNavigationRejectsSpoofedHostsAndNonHttpsSchemes() {
+        fun allowed(url: String) = isRecoveryPlanNavigationAllowed(android.net.Uri.parse(url))
+        org.junit.Assert.assertTrue(allowed(ENTRY_RECOVERY_PLAN_URL))
+        org.junit.Assert.assertTrue(allowed("https://www.gov.pl/web/planodbudowy/aktualnosci"))
+        org.junit.Assert.assertFalse(allowed("http://www.gov.pl"))
+        org.junit.Assert.assertFalse(allowed("https://www.gov.pl.example.org"))
+        org.junit.Assert.assertFalse(allowed("https://evilgov.pl"))
+        org.junit.Assert.assertFalse(allowed("https://example.org@www.gov.pl"))
+        org.junit.Assert.assertFalse(allowed("https://www.gov.pl:8443"))
+        org.junit.Assert.assertFalse(allowed("file:///data/local/tmp/test"))
+        org.junit.Assert.assertFalse(allowed("javascript:alert(1)"))
+    }
+
+    @Test
     fun configuredAppPinRejectsWrongSecretAndAllowsCorrectSecret() {
         val context = composeRule.activity.applicationContext
         assumeTrue(LocalAccessCredentialStore.mode(context) == null)
