@@ -11,20 +11,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun AssistantHandoffPanel() {
+internal fun AssistantHandoffPanel(recipient: String? = null) {
     val context = LocalContext.current
     var command by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<AssistantHandoffRequest?>(null) }
     var response by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
-    Text("Wymiana poleceń z ChatGPT / Julia / AutoPilot", style = MaterialTheme.typography.titleSmall)
+    Text(recipient?.let { "Wymiana poleceń — $it" } ?: "Wymiana poleceń z ChatGPT / Julia / AutoPilot", style = MaterialTheme.typography.titleSmall)
     Text("Przekazanie ręczne. Wybierz odbiorcę w Androidzie i zatwierdź polecenie w ChatGPT. Nie wysyłaj danych pacjentów, haseł ani treści dokumentów.", style = MaterialTheme.typography.bodySmall)
-    OutlinedTextField(command, { if (it.length <= 2000) command = it }, label = { Text("Polecenie dla AutoPilota lub Julii") },
+    OutlinedTextField(command, { if (it.length <= 2000) command = it }, label = { Text(recipient?.let { "Polecenie dla $it" } ?: "Polecenie dla AutoPilota lub Julii") },
         modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, enabled = pending == null)
     OutlinedButton(enabled = command.isNotBlank() && pending == null, onClick = {
         val request = AssistantHandoffCodec.request(command)
-        val message = "Przetwórz polecenie wyłącznie w dozwolonym zakresie. W razie potrzeby wybierz GitHub AutoPilot. " +
+        val target = when (recipient) {
+            "Julia (Dot)" -> "Wybierz asystenta Julia, jeżeli jest dostępny. "
+            "GitHub AutoPilot" -> "Wybierz GitHub AutoPilot, jeżeli jest dostępny. "
+            "ChatGPT" -> "Otwórz rozmowę w ChatGPT. "
+            else -> "W razie potrzeby wybierz GitHub AutoPilot. "
+        }
+        val message = "Przetwórz polecenie wyłącznie w dozwolonym zakresie. " + target +
             "Zwróć odpowiedź JSON z polami schemaVersion=1, kind=assistant.reply, requestId (bez zmian) i answer (tekst). " +
             "Nie uznawaj przekazania za wykonanie zdalnej operacji.\n" + request.json()
         val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
