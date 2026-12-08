@@ -177,6 +177,9 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                 if (!LocalDocumentOcrStageRendered.current) {
                     GeneralDocumentOcrEditor("civil", local, context) { status = it }
                 }
+                key(type.id, documentFields, records) {
+                    OfficialFormPrefill(type.id, documentFields, records, local) { status = it }
+                }
                 documentFields.forEachIndexed { index, label ->
                     DocumentFieldEditor(
                         documentKey = type.id,
