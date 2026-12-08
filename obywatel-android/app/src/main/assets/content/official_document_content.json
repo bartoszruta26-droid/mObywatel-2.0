@@ -12060,6 +12060,157 @@
         "Wnioski i plan na kolejny okres",
         "Data, podpis i załączniki"
       ]
+    },
+    "un_ecosoc_consultative_status_application": {
+      "title": "Wniosek organizacji o status konsultacyjny ECOSOC — teczka",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Nazwa organizacji",
+        "Forma prawna i kraj rejestracji",
+        "Numer i data rejestracji",
+        "Data rozpoczęcia działalności",
+        "Adres fizycznej siedziby",
+        "Statut i zmiany",
+        "Cele statutowe i związek z ECOSOC",
+        "Struktura i demokratyczne podejmowanie decyzji",
+        "Reprezentacja i osoby upoważnione",
+        "Działania z ostatnich dwóch lat",
+        "Sprawozdanie merytoryczne",
+        "Sprawozdanie finansowe",
+        "Status non-profit / NGO",
+        "Źródła finansowania i rozliczalność",
+        "Osoba kontaktowa",
+        "Data i status wniosku"
+      ]
+    },
+    "un_dgc_association_application": {
+      "title": "Wniosek organizacji o stowarzyszenie z DGC — teczka",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Nazwa organizacji",
+        "Kraj i numer rejestracji",
+        "Adres i strona internetowa",
+        "Statut / konstytucja",
+        "Urzędowy dowód statusu prawnego i non-profit",
+        "Sprawozdanie finansowe",
+        "Cele i obszary działalności",
+        "Działania informacyjne o ONZ",
+        "Osoba kontaktowa",
+        "Data złożenia i korespondencja",
+        "Decyzja DGC"
+      ]
+    },
+    "un_event_adhoc_accreditation_request": {
+      "title": "Wniosek o akredytację ad hoc na wydarzenie ONZ",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Nazwa wydarzenia i organizator",
+        "Oficjalne zasady akredytacji",
+        "Nazwa organizacji i dokument rejestracyjny",
+        "Statut",
+        "List intencyjny podpisany przez kierownika",
+        "Działania związane z tematyką wydarzenia",
+        "Dane przedstawiciela",
+        "Data zgłoszenia i potwierdzenie",
+        "Decyzja i zakres akredytacji"
+      ]
+    },
+    "un_ecosoc_written_statement": {
+      "title": "Oświadczenie pisemne NGO do ECOSOC",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Nazwa NGO i status ECOSOC",
+        "Organ / sesja / punkt agendy",
+        "Termin i limit słów",
+        "Tytuł i streszczenie",
+        "Treść stanowiska i rekomendacje",
+        "Źródła i metodologia",
+        "Umocowanie autora",
+        "Data i kanał złożenia",
+        "Potwierdzenie przyjęcia i symbol dokumentu"
+      ]
+    },
+    "un_ecosoc_oral_statement_request": {
+      "title": "Wniosek o wystąpienie ustne NGO w ECOSOC",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Nazwa NGO i potwierdzony status ECOSOC",
+        "Organ / sesja / punkt agendy",
+        "Podstawa proceduralna wystąpienia",
+        "Termin rejestracji i limit czasu",
+        "Dane mówcy i umocowanie",
+        "Tekst wystąpienia",
+        "Źródła i oświadczenie o reprezentacji",
+        "Potwierdzenie rejestracji i decyzja organizatora",
+        "Data wystąpienia"
+      ]
+    },
+    "ohchr_special_procedures_submission": {
+      "title": "Zgłoszenie do procedur specjalnych OHCHR",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Zgłaszający i dane kontaktowe",
+        "Właściwy mandat tematyczny",
+        "Osoba lub grupa, której dotyczy sprawa",
+        "Państwo i podmiot, którego dotyczy zgłoszenie",
+        "Data, miejsce i chronologia",
+        "Szczegółowy opis faktów",
+        "Prawa i normy międzynarodowe",
+        "Działania krajowe i odpowiedzi",
+        "Dowody i źródła",
+        "Zgody, poufność i ryzyko odwetu",
+        "Oczekiwane działanie i pilność",
+        "Data wysłania i numer referencyjny"
+      ]
+    },
+    "who_civil_society_engagement_request": {
+      "title": "Wniosek o współpracę organizacji społeczeństwa obywatelskiego z WHO",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Nazwa organizacji i status prawny",
+        "Statut i cele zdrowia publicznego",
+        "Specjalizacje i kompetencje zespołu",
+        "Działalność krajowa i międzynarodowa",
+        "Związek propozycji z mandatem WHO",
+        "Wskazany departament / biuro / wydarzenie",
+        "Proponowana forma współpracy",
+        "Osoby kontaktowe i przedstawiciele",
+        "Finansowanie i konflikt interesów",
+        "Etyka, dane i bezpieczeństwo",
+        "Załączniki, data zgłoszenia i odpowiedź"
+      ]
+    },
+    "un_individual_civil_society_submission": {
+      "title": "Indywidualne memorandum obywatelskie do ONZ",
+      "defaults": {
+        "f0": "PROJEKT — dokument do uzupełnienia i złożenia właściwym kanałem"
+      },
+      "fields": [
+        "Autor i dane kontaktowe",
+        "Wystąpienie własne / ekspert / pełnomocnik",
+        "Organ lub mechanizm ONZ",
+        "Temat i związek z mandatem adresata",
+        "Stan faktyczny, dane i źródła",
+        "Podstawa prawna",
+        "Pytania i postulaty",
+        "Załączniki i pochodzenie",
+        "Zakres umocowania i zgody",
+        "Data złożenia i potwierdzenie"
+      ]
     }
   }
 }
