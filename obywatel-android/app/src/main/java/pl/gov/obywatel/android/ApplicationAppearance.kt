@@ -207,9 +207,15 @@ internal val launcherIconResources = listOf(
 
 internal object ApplicationAppearanceStore {
     private const val PREFS = "application_appearance"
-    fun load(context: Context): ApplicationAppearance {
+    private val encrypted = EncryptedFieldMapStore("owd.appearance.v1", "application-appearance.enc")
+    @Synchronized fun load(context: Context): ApplicationAppearance {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return ApplicationAppearance(
+        val existing = encrypted.loadStrict(context)["appearance"]?.get("json")
+        if (existing != null) {
+            if (p.all.isNotEmpty()) check(p.edit().clear().commit())
+            return RecoveryAppearanceCodec.decode(existing)
+        }
+        val migrated = ApplicationAppearance(
             theme = p.getString("theme", "system").orEmpty(),
             introEmblem = p.getString("intro_emblem", "file_00000000532082108d561dcd2385f8f9").orEmpty(),
             welcomeBackground = p.getString("welcome_background", "file_00000000e0e4820a839fa3184993f41b").orEmpty(),
@@ -218,18 +224,13 @@ internal object ApplicationAppearanceStore {
             launcherIcon = p.getString("launcher_icon", "default").orEmpty(),
             documentTileMotionEnabled = p.getBoolean("document_tile_motion_enabled", true)
         )
+        encrypted.save(context, mapOf("appearance" to mapOf("json" to RecoveryAppearanceCodec.encode(migrated))))
+        if (p.all.isNotEmpty()) check(p.edit().clear().commit())
+        return migrated
     }
-    fun save(context: Context, value: ApplicationAppearance) {
+    @Synchronized fun save(context: Context, value: ApplicationAppearance) {
         val previousIcon = load(context).launcherIcon
-        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("theme", value.theme)
-            .putString("intro_emblem", value.introEmblem)
-            .putString("welcome_background", value.welcomeBackground)
-            .putString("login_background", value.loginBackground)
-            .putString("header_emblem", value.headerEmblem)
-            .putString("launcher_icon", value.launcherIcon)
-            .putBoolean("document_tile_motion_enabled", value.documentTileMotionEnabled)
-            .commit()) { "Nie udało się zapisać ustawień wyglądu aplikacji." }
+        encrypted.save(context, mapOf("appearance" to mapOf("json" to RecoveryAppearanceCodec.encode(value))))
         if (previousIcon != value.launcherIcon) applyLauncherIcon(context, value.launcherIcon)
         runCatching { AutomaticRecoveryStore.request(context) }
     }

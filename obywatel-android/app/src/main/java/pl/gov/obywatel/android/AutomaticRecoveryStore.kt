@@ -42,7 +42,7 @@ internal object AutomaticRecoveryStore {
     private const val WORK = "automatic-recovery"
     private const val IMMEDIATE = "automatic-recovery-immediate"
     private val secret = EncryptedFieldMapStore("owd.recovery.configuration.v1", "automatic-recovery-config.enc")
-    private val namePattern = Regex("owd-auto-[0-9]{13}-[a-f0-9-]{36}\\.owdb")
+    private val namePattern = Regex("owd-auto-[0-9]{13}-[a-f0-9-]{36}\\.owdb(?:\\.bin)?")
     private fun prefs(context: Context) = context.getSharedPreferences(STATUS, Context.MODE_PRIVATE)
     fun status(context: Context): String = prefs(context).getString("message", "Nie skonfigurowano automatycznej kopii.").orEmpty()
     fun enabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false)
@@ -109,14 +109,20 @@ internal object AutomaticRecoveryStore {
             val payload = RecoverySnapshotCodec.payload(fields)
             try {
                 val digest = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it.toInt() and 255) }
-                if (prefs(context).getString("digest", null) == digest && generations(dir).isNotEmpty()) return
+                val previous = generations(dir).firstOrNull()
+                if (prefs(context).getString("digest", null) == digest && previous != null &&
+                    runCatching { readGeneration(context, previous, password) == fields }.getOrDefault(false)) return
                 val encrypted = EncryptedArchiveCodec.encrypt(payload, password)
                 try {
                     // Immutable generations preserve the previous recovery point on failed writes.
-                    val name = "owd-auto-${System.currentTimeMillis()}-${UUID.randomUUID()}.owdb"
-                    val target = requireNotNull(dir.createFile("application/octet-stream", name))
+                    val previousTime = previous?.name?.substringAfter("owd-auto-")?.substringBefore('-')?.toLongOrNull() ?: 0L
+                    val timestamp = maxOf(System.currentTimeMillis(), previousTime + 1)
+                    require(timestamp in 1_000_000_000_000L..9_999_999_999_999L)
+                    val token = "$timestamp-${UUID.randomUUID()}"
+                    val name = "owd-auto-$token.owdb"
+                    val target = requireNotNull(dir.createFile("application/octet-stream", "owd-pending-$token.bin"))
                     try {
-                        require(target.name == name) { "Dostawca zmienił nazwę pliku." }
+                        require(target.name == "owd-pending-$token.bin") { "Dostawca zmienił nazwę pliku." }
                         check(RestoreProgressJournal.warning(context) == null)
                         requireNotNull(context.contentResolver.openOutputStream(target.uri, "w")).use { it.write(encrypted); it.flush() }
                         val saved = requireNotNull(context.contentResolver.openInputStream(target.uri)).use {
@@ -126,6 +132,9 @@ internal object AutomaticRecoveryStore {
                             require(saved.contentEquals(encrypted))
                             require(RecoverySnapshotCodec.decode(saved, password) == fields)
                         } finally { saved.fill(0) }
+                        check(RestoreProgressJournal.warning(context) == null)
+                        require(target.renameTo(name)) { "Nie zatwierdzono nazwy kopii." }
+                        require(target.name == name || target.name == "$name.bin")
                     } catch (failure: Exception) {
                         runCatching { target.delete() }
                         throw failure
@@ -140,13 +149,16 @@ internal object AutomaticRecoveryStore {
         passwordCheck(password)
         val latest = generations(directory(context, uri)).firstOrNull() ?: error("Brak kopii.")
         // Do not silently restore an older generation if the newest is corrupted or the password is wrong.
+        return readGeneration(context, latest, password)
+    }
+    private fun readGeneration(context: Context, latest: DocumentFile, password: CharArray): Map<String, String> {
         val bytes = requireNotNull(context.contentResolver.openInputStream(latest.uri)).use {
             PortableArchiveIO.readBounded(it, EncryptedArchiveCodec.MAX_ENVELOPE_BYTES)
         }
         try { return RecoverySnapshotCodec.decode(bytes, password) } finally { bytes.fill(0) }
     }
     fun failed(context: Context) {
-        prefs(context).edit().putString("message", "Nie potwierdzono nowej kopii. Poprzednie pliki nie zostały usunięte.").apply()
+        if (enabled(context)) prefs(context).edit().putString("message", "Nie potwierdzono nowej kopii. Poprzednie pliki nie zostały usunięte.").apply()
     }
 }
 

@@ -1667,7 +1667,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 importStatus = "Przygotowywanie kopii danych…"
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        collectAutomaticRecoveryFields(context).filterKeys { it != "privateSourceRecordArchive" && it != "applicationAppearanceArchive" }
+                                        collectAutomaticRecoveryFields(context).filterKeys { it !in setOf("privateSourceRecordArchive", "applicationAppearanceArchive", "recoveryProfileArchive") }
                                     }
                                 }
                                 result.onSuccess {
@@ -2270,7 +2270,14 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             require(importedSchemaVersion in 1..DOCUMENT_EDITOR_SCHEMA_VERSION.toInt()) {
                                 "Archiwum używa nieobsługiwanej wersji schematu dokumentów: $importedSchemaVersion."
                             }
-                            val profileValues = incoming.filterKeys {
+                            val automaticProfile = if (pendingRecoveryFolder != null) incoming["recoveryProfileArchive"]?.let { raw ->
+                                val json = JSONObject(raw)
+                                json.keys().asSequence().associateWith { key ->
+                                    require(isValidProfileFieldKey(key))
+                                    json.get(key) as? String ?: error("Nieprawidłowa wartość profilu.")
+                                }
+                            } else null
+                            val profileValues = automaticProfile ?: incoming.filterKeys {
                                 // Importuj wyłącznie pola należące do aktualnego modelu profilu.
                                 // Nieznane lub wycofane nazwy pól ze starszych archiwów vCard
                                 // są pomijane — nie tworzymy przez nie osieroconych wpisów.
@@ -2351,6 +2358,13 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 placementUpdate = verifiedPlacements
                             }
                             RestoreProgressJournal.mark(context, RestoreProgressJournal.Phase.VERIFICATION)
+                            if (pendingRecoveryFolder != null) {
+                                incoming["churchDocumentArchive"]?.let { require(ChurchDocumentStore.loadStrict(context) == RestoreArchivePreflight.parseDocumentFields(it)) }
+                                incoming["familyEntityDocumentArchive"]?.let { require(FamilyEntityDocumentStore.loadStrict(context) == RestoreArchivePreflight.parseDocumentFields(it)) }
+                                incoming["officialDocumentArchive"]?.let { require(OfficialDocumentStore.loadStrict(context) == RestoreArchivePreflight.parseDocumentFields(it)) }
+                                incoming["privateSourceRecordArchive"]?.let { require(RestoreArchivePreflight.parseDocumentFields(PrivateSourceRecordStore.exportArchive(context)) == RestoreArchivePreflight.parseDocumentFields(it)) }
+                                restoredAppearance?.let { require(ApplicationAppearanceStore.load(context) == it) }
+                            }
                             val persisted = DemoIdentityStore.loadStrict(context)
                             require(persisted == mergedProfile) {
                                 "Weryfikacja zapisu nie powiodła się. Dane profilu nie odpowiadają importowi."
@@ -5728,7 +5742,8 @@ internal fun collectAutomaticRecoveryFields(context: Context): Map<String, Strin
     val allCatalogPlacements = documentDisplayOptions.distinctBy { it.first }.associate { (id, _, _) ->
         id to (placements[id] ?: if (id == "identity") "dashboard" else "hidden")
     }
-    val snapshot = DemoIdentityStore.loadStrict(context) +
+    val profile = DemoIdentityStore.loadStrict(context)
+    val snapshot = profile +
         LegitimacyPreviewSettingsStore.exportAll(context) +
         allCatalogPlacements.mapKeys { "dp_${it.key}" } +
         mapOf(
@@ -5754,6 +5769,7 @@ internal fun collectAutomaticRecoveryFields(context: Context): Map<String, Strin
         "Brak danych do eksportu. Najpierw uzupełnij i zapisz dane w ustawieniach."
     }
     return snapshot + mapOf(
+        "recoveryProfileArchive" to org.json.JSONObject(profile).toString(),
         "privateSourceRecordArchive" to PrivateSourceRecordStore.exportArchive(context),
         "applicationAppearanceArchive" to RecoveryAppearanceCodec.encode(ApplicationAppearanceStore.load(context))
     )
