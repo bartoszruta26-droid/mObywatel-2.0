@@ -362,7 +362,7 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
                     CollapsibleGraphicSettingsSection("Wiersz ${row.id}") {
                         columns.forEach { column ->
                             Text(column.title, fontWeight = FontWeight.SemiBold)
-                            Text(row.cells[column.id].orEmpty().ifBlank { "—" })
+                            Text(column.displayValue(row.cells[column.id].orEmpty()).ifBlank { "—" })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(enabled = !busy && !refreshRequired && columns.any { it.supportsNativeEdit }, onClick = {
@@ -386,11 +386,36 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
                 text = {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Edytor obsługuje tekst, liczby, daty, godziny i pola logiczne. Pozostałe kolumny nie będą zmieniane.")
+                        Text("Edytor obsługuje tekst, liczby, daty, godziny, pola logiczne i listy wyboru. Pozostałe kolumny nie będą zmieniane.")
                         editable.forEach { column ->
                             val old = original?.cells?.get(column.id).orEmpty()
                             val value = draft[column.id] ?: old
-                            if (column.type == "selection" && column.subtype == "check") {
+                            if (column.isSingleChoice || column.isMultiChoice) {
+                                val selected = runCatching { column.selectedIds(value) }.getOrNull()
+                                CollapsibleGraphicSettingsSection(column.title) {
+                                    Text(column.displayValue(value).ifBlank { "Nie wybrano" })
+                                    if (selected == null || selected.any { id -> column.options.none { it.id == id } }) {
+                                        Text("Nieznana poprzednia wartość. Wybierz poprawną opcję lub wyczyść pole.")
+                                    }
+                                    TextButton(onClick = { draft = draft + (column.id to if (column.isMultiChoice) "[]" else "") }) { Text("Wyczyść wybór") }
+                                    column.options.forEach { option ->
+                                        Row {
+                                            if (column.isSingleChoice) {
+                                                RadioButton(selected = selected?.contains(option.id) == true, onClick = {
+                                                    draft = draft + (column.id to option.id.toString())
+                                                })
+                                            } else {
+                                                Checkbox(checked = selected?.contains(option.id) == true, onCheckedChange = { checked ->
+                                                    val known = selected.orEmpty().filter { id -> column.options.any { it.id == id } }.toSet()
+                                                    val next = if (checked) known + option.id else known - option.id
+                                                    draft = draft + (column.id to org.json.JSONArray(next.sorted()).toString())
+                                                })
+                                            }
+                                            Text(option.label, modifier = Modifier.padding(top = 12.dp))
+                                        }
+                                    }
+                                }
+                            } else if (column.type == "selection" && column.subtype == "check") {
                                 Text(column.title, fontWeight = FontWeight.SemiBold)
                                 listOf("true" to "Tak", "false" to "Nie").forEach { (id, label) ->
                                     Row {
