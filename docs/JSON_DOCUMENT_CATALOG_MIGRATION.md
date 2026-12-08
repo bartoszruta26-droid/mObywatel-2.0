@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+
 # Katalog JSON — etap 1
 - `filesDir/document-catalog-v1/groups/index.json` i osobny plik każdej grupy.
 - `documents/builtin/<id>.json` dla ogólnych formularzy officialDocTypes i privateSourceRecords. Zachowanie identyfikatorów oraz odrębnego szyfrowanego magazynu danych.
