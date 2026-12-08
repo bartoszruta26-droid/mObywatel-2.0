@@ -1,0 +1,171 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+import okhttp3.Credentials
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import org.json.JSONObject
+import org.json.JSONArray
+import java.util.concurrent.TimeUnit
+import java.io.ByteArrayOutputStream
+import java.io.StringReader
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
+
+internal enum class NextcloudModule(val title: String, val path: String, val protocol: String) {
+    FILES("Menedżer plików", "files", "WebDAV"),
+    PASSWORDS("Menedżer haseł", "passwords", "Passwords API"),
+    CALENDAR("Kalendarz", "calendar", "CalDAV / VEVENT"),
+    TASKS("Lista spraw i zadań", "tasks", "CalDAV / VTODO"),
+    NOTES("Notatnik", "notes", "Notes API")
+}
+
+internal object NextcloudUrls {
+    fun base(value: String): HttpUrl {
+        val url = requireNotNull(value.trim().toHttpUrlOrNull()) { "Nieprawidłowy adres serwera." }
+        require(url.isHttps && url.username.isEmpty() && url.password.isEmpty() &&
+            url.query == null && url.fragment == null) { "Podaj adres HTTPS bez danych logowania, parametrów i fragmentu." }
+        return url.newBuilder().encodedPath(url.encodedPath.trimEnd('/') + "/").build()
+    }
+    fun endpoint(base: HttpUrl, vararg segments: String): HttpUrl = base.newBuilder().apply {
+        segments.forEach { segment ->
+            require(segment.isNotBlank() && segment != "." && segment != ".." && '/' !in segment && '\\' !in segment)
+            addPathSegment(segment)
+        }
+    }.build()
+    fun web(base: HttpUrl, module: NextcloudModule): HttpUrl =
+        endpoint(base, "index.php", "apps", module.path)
+}
+
+// Redact secrets from implicit logging. No credentials in URLs or exported backups.
+internal class NextcloudAccount(val server: String, val login: String, val appPassword: String) {
+    override fun toString() = "NextcloudAccount(redacted)"
+    init {
+        NextcloudUrls.base(server)
+        require(login.isNotBlank() && login.length <= 256 && ':' !in login && login.none { it.isISOControl() })
+        require(appPassword.isNotBlank() && appPassword.length <= 512 && appPassword.none { it.isISOControl() })
+    }
+}
+
+internal object NextcloudAccountStore {
+    private val encrypted = EncryptedFieldMapStore("owd.nextcloud.account.v1", "nextcloud-account.enc")
+    @Synchronized fun load(context: Context): NextcloudAccount? =
+        encrypted.loadStrict(context)["account"]?.let {
+            NextcloudAccount(it.getValue("server"), it.getValue("login"), it.getValue("appPassword"))
+        }
+    @Synchronized fun save(context: Context, account: NextcloudAccount) =
+        encrypted.save(context, mapOf("account" to mapOf("server" to NextcloudUrls.base(account.server).toString(),
+            "login" to account.login, "appPassword" to account.appPassword)))
+    @Synchronized fun clear(context: Context) = encrypted.save(context, emptyMap())
+}
+
+internal data class NextcloudItem(val label: String, val detail: String)
+internal data class NextcloudUser(val uid: String)
+internal interface NextcloudGateway {
+    fun test(): NextcloudUser
+    fun files(): List<NextcloudItem>
+    fun calendars(): List<NextcloudItem>
+    fun notes(): List<NextcloudItem>
+}
+
+/** Initial read-only integration. Passwords session/E2EE and VEVENT/VTODO sync remain separate adapters. */
+internal class NextcloudClient(private val account: NextcloudAccount) : NextcloudGateway {
+    private val base = NextcloudUrls.base(account.server)
+    private val http = OkHttpClient.Builder()
+        .followRedirects(false).followSslRedirects(false)
+        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(35, TimeUnit.SECONDS).build()
+
+    private fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false): String {
+        require(url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
+            url.encodedPath.startsWith(base.encodedPath))
+        val builder = Request.Builder().url(url)
+            .header("Authorization", Credentials.basic(account.login, account.appPassword, Charsets.UTF_8))
+            .header("Accept", if (xml == null) "application/json" else "application/xml")
+            .header("Cache-Control", "no-store")
+        if (ocs) builder.header("OCS-APIRequest", "true")
+        if (xml != null) builder.header("Depth", "1")
+        builder.method(method, xml?.toRequestBody("application/xml; charset=utf-8".toMediaType()))
+        http.newCall(builder.build()).execute().use { response ->
+            check(response.isSuccessful) { "Serwer odpowiedział HTTP ${response.code}. Sprawdź adres, uprawnienia i dostępność modułu." }
+            val body = requireNotNull(response.body)
+            val maximum = 2 * 1024 * 1024
+            check(body.contentLength() <= maximum) { "Odpowiedź przekracza limit." }
+            val out = ByteArrayOutputStream()
+            body.byteStream().use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    check(out.size() + count <= maximum) { "Odpowiedź przekracza limit." }
+                    out.write(buffer, 0, count)
+                }
+            }
+            return out.toString("UTF-8")
+        }
+    }
+
+    override fun test(): NextcloudUser {
+        val url = NextcloudUrls.endpoint(base, "ocs", "v2.php", "cloud", "user").newBuilder()
+            .addQueryParameter("format", "json").build()
+        val ocs = JSONObject(get(url, ocs = true)).getJSONObject("ocs")
+        check(ocs.getJSONObject("meta").getString("status") == "ok") { "Nie potwierdzono sesji Nextcloud." }
+        val uid = ocs.getJSONObject("data").getString("id")
+        require(uid.isNotBlank() && uid.length <= 256)
+        return NextcloudUser(uid)
+    }
+
+    override fun files(): List<NextcloudItem> = dav("files", test().uid)
+    override fun calendars(): List<NextcloudItem> = dav("calendars", test().uid)
+    private fun dav(kind: String, uid: String): List<NextcloudItem> {
+        val url = NextcloudUrls.endpoint(base, "remote.php", "dav", kind, uid).newBuilder().addPathSegment("").build()
+        val xml = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:resourcetype/></d:prop></d:propfind>"""
+        return parseDavNames(get(url, "PROPFIND", xml), url.encodedPath)
+    }
+
+    override fun notes(): List<NextcloudItem> {
+        val url = NextcloudUrls.endpoint(base, "index.php", "apps", "notes", "api", "v1", "notes")
+            .newBuilder().addQueryParameter("exclude", "content").build()
+        val array = JSONArray(get(url))
+        return (0 until minOf(array.length(), 200)).map { i ->
+            val item = array.getJSONObject(i)
+            NextcloudItem(item.optString("title", "Notatka").take(200), item.optString("category").take(200))
+        }
+    }
+
+    companion object {
+        internal fun parseDavNames(xml: String, rootPath: String): List<NextcloudItem> {
+            // Reject DTD/entity declarations before parsing, never resolve server-supplied hrefs.
+            require(!xml.contains("<!DOCTYPE", ignoreCase = true) && !xml.contains("<!ENTITY", ignoreCase = true))
+            val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
+            parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            parser.setInput(StringReader(xml))
+            val result = mutableListOf<NextcloudItem>()
+            var href = ""; var name = ""; var collection = false; var inResponse = false
+            while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                if (parser.eventType == XmlPullParser.START_TAG && parser.namespace == "DAV:") {
+                    when (parser.name) {
+                        "response" -> { href = ""; name = ""; collection = false; inResponse = true }
+                        "href" -> if (inResponse) href = parser.nextText()
+                        "displayname" -> if (inResponse) name = parser.nextText()
+                        "collection" -> if (inResponse) collection = true
+                    }
+                } else if (parser.eventType == XmlPullParser.END_TAG && parser.namespace == "DAV:" && parser.name == "response") {
+                    if (href.isNotBlank() && href.trimEnd('/') != rootPath.trimEnd('/') && result.size < 200) {
+                        val label = name.ifBlank { href.trimEnd('/').substringAfterLast('/') }.take(200)
+                        result.add(NextcloudItem(label, if (collection) "Folder / kolekcja" else "Plik"))
+                    }
+                    inResponse = false
+                }
+                parser.next()
+            }
+            return result
+        }
+    }
+}
