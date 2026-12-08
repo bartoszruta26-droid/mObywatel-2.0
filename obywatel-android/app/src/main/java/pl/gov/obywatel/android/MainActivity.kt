@@ -1172,6 +1172,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var documentIconOverrides by remember(context) { mutableStateOf(loadDocumentIconOverrides(context)) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeService by remember { mutableStateOf<String?>(null) }
+    var showAssistantPopup by remember { mutableStateOf(false) }
     var showDemoDocuments by remember { mutableStateOf(false) }
     var showDocumentsEditor by remember { mutableStateOf(false) }
     var selectedEditorCategory by remember { mutableStateOf("all") }
@@ -1824,7 +1825,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         Column(modifier = Modifier.fillMaxSize()) {
                             if (selectedTab == 0) {
                                 Header(
-                                    onOpenAssistant = { activeService = "Asystent" },
+                                    onOpenAssistant = { showAssistantPopup = true },
                                     onOpenMessages = { activeService = "Wiadomości" },
                                     onOpenNotifications = { activeService = "Ostatnie powiadomienia" }
                                 )
@@ -2020,6 +2021,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     showPublicServicesBrowser = false
                 }
             )
+        }
+        if (showAssistantPopup) {
+            AssistantConversationPopup(onDismiss = { showAssistantPopup = false })
         }
         if (pendingExportPassword) {
             var password by remember { mutableStateOf("") }
