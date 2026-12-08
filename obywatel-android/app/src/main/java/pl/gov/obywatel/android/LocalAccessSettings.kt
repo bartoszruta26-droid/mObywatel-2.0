@@ -25,7 +25,7 @@ internal fun LocalAccessSettings() {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var existing by remember { mutableStateOf(runCatching { LocalAccessCredentialStore.mode(context) }) }
-    var mode by remember { mutableStateOf(existing.getOrNull() ?: LocalAccessMode.PIN) }
+    val mode = LocalAccessMode.PIN
     var current by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -33,7 +33,7 @@ internal fun LocalAccessSettings() {
     var status by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Ustaw własny PIN lub hasło do tej aplikacji. Nie używaj danych dostępu do innych usług.")
+        Text("Ustaw PIN aplikacji: 1–8 cyfr. Puste pole (0 cyfr) oznacza brak PIN-u. Nie jest używany PIN Androida. Zalecane co najmniej 6 cyfr.")
         if (existing.isFailure) {
             Text("Nie można odczytać ustawień blokady lokalnej.")
             return@Column
@@ -41,12 +41,6 @@ internal fun LocalAccessSettings() {
         Text(if (existing.getOrNull() == null) "Blokada lokalna nie jest ustawiona."
             else "Aktywna blokada lokalna: ${if (existing.getOrNull() == LocalAccessMode.PIN) "PIN" else "hasło"}.")
         Text("Zapomniane hasło lub PIN: nie ma automatycznego odzyskiwania. Zachowaj zaszyfrowaną kopię danych.")
-        OutlinedButton(enabled = !busy, onClick = {
-            mode = LocalAccessMode.PIN; secret = ""; confirm = ""
-        }) { Text("PIN (6–12 cyfr)") }
-        OutlinedButton(enabled = !busy, onClick = {
-            mode = LocalAccessMode.PASSWORD; secret = ""; confirm = ""
-        }) { Text("Hasło (10–128 znaków)") }
         if (existing.getOrNull() != null) {
             OutlinedTextField(
                 value = current, onValueChange = { if (it.length <= 128) current = it },
@@ -58,20 +52,20 @@ internal fun LocalAccessSettings() {
         }
         val keyboard = if (mode == LocalAccessMode.PIN) KeyboardType.NumberPassword else KeyboardType.Password
         OutlinedTextField(
-            value = secret, onValueChange = { if (it.length <= 128) secret = it },
+            value = secret, onValueChange = { if (it.length <= 8 && it.all { ch -> ch in '0'..'9' }) secret = it },
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
             label = { Text(if (mode == LocalAccessMode.PIN) "Nowy PIN aplikacji" else "Nowe hasło aplikacji") },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard)
         )
         OutlinedTextField(
-            value = confirm, onValueChange = { if (it.length <= 128) confirm = it },
+            value = confirm, onValueChange = { if (it.length <= 8 && it.all { ch -> ch in '0'..'9' }) confirm = it },
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
             label = { Text("Powtórz nowy PIN lub hasło") },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard)
         )
-        Button(enabled = !busy && secret.isNotEmpty() && secret == confirm &&
+        Button(enabled = !busy && secret == confirm &&
             (existing.getOrNull() == null || current.isNotEmpty()), onClick = {
             val next = secret.toCharArray()
             val old = current.toCharArray()
@@ -81,7 +75,7 @@ internal fun LocalAccessSettings() {
             scope.launch {
                 val result = try {
                     withContext(Dispatchers.IO) {
-                        if (!LocalAccessCredentialStore.validSecret(selected, next)) {
+                        if (next.isNotEmpty() && !LocalAccessCredentialStore.validSecret(selected, next)) {
                             null
                         } else {
                             LocalAccessCredentialStore.configure(context, selected, next, old)
@@ -96,14 +90,14 @@ internal fun LocalAccessSettings() {
                 }
                 existing = runCatching { LocalAccessCredentialStore.mode(context) }
                 status = when (result) {
-                    LocalAccessResult.SUCCESS -> "Zapisano blokadę lokalną. Będzie wymagana przy następnym wejściu."
+                    LocalAccessResult.SUCCESS -> if (existing.getOrNull() == null) "Brak PIN-u. Dostęp bez PIN-u jest włączony." else "Zapisano PIN aplikacji. Będzie wymagany przy następnym wejściu."
                     LocalAccessResult.THROTTLED -> "Zbyt wiele prób. Spróbuj później."
                     LocalAccessResult.INVALID -> "Dotychczasowy PIN lub hasło nie jest poprawne."
                     else -> "Nie zapisano blokady. Sprawdź wymagania i spróbuj ponownie."
                 }
                 busy = false
             }
-        }) { Text(if (busy) "Zapisywanie…" else "Zapisz PIN lub hasło") }
+        }) { Text(if (busy) "Zapisywanie…" else if (secret.isEmpty()) "Ustaw dostęp bez PIN-u" else "Zapisz PIN") }
         if (status.isNotBlank()) Text(status)
     }
 }
