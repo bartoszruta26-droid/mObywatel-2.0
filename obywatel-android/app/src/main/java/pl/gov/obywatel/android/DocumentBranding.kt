@@ -1429,7 +1429,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
     var uploadKindExpanded by remember { mutableStateOf(false) }
     val legitimacySettingsState = rememberLegitimacyPreviewSettings(fixedTarget ?: "asset-library")
     val availableKinds = DocumentBrandStore.assetKinds()
-    var expandedAssetKinds by remember { mutableStateOf(setOf("Herby / godła / logo", "Flagi", "Tła", "Ikony")) }
+    var expandedAssetKinds by remember { mutableStateOf(emptySet<String>()) }
     val filteredAssets = assets.filter { asset ->
         (kindFilter == "Wszystkie" || asset.kind == kindFilter || documentBrandAssetParentGroup(asset.kind) == kindFilter) &&
             (search.isBlank() || listOf(asset.label, asset.owner, asset.kind, asset.file)
@@ -1483,10 +1483,12 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
             style = MaterialTheme.typography.bodySmall
         )
         if (fixedTarget == null && !readOnly) {
-            InstitutionalSymbolCatalogPanel(context) { assets = DocumentBrandStore.list(context) }
-            HorizontalDivider()
-            InstitutionalSvgLibraryPanel(context) { assets = DocumentBrandStore.list(context) }
-            HorizontalDivider()
+            CollapsibleGraphicSettingsSection("Katalog symboli instytucjonalnych") {
+                InstitutionalSymbolCatalogPanel(context) { assets = DocumentBrandStore.list(context) }
+            }
+            CollapsibleGraphicSettingsSection("Biblioteka grafik wektorowych SVG") {
+                InstitutionalSvgLibraryPanel(context) { assets = DocumentBrandStore.list(context) }
+            }
         }
         if (fixedTarget != null && !readOnly) {
             Text("Dokument", fontWeight = FontWeight.SemiBold)
@@ -1495,7 +1497,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
         }
 
         if (!readOnly) {
-        Text("Dodawanie zasobu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Dodawanie zasobu") {
         OutlinedTextField(
             value = owner,
             onValueChange = { owner = it },
@@ -1523,7 +1525,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
-        Text("Pochodzenie i upoważnienie instytucjonalne", fontWeight = FontWeight.SemiBold)
+        CollapsibleGraphicSettingsSection("Pochodzenie i upoważnienie instytucjonalne") {
         Text("Uzupełnij na podstawie dokumentu zgody, oficjalnej publikacji lub warunków wykorzystania. Zakres użycia wpisz jako nazwy typów oddzielone przecinkami, np. Logo, Pieczęć, Znak wodny. Bez kompletnych danych zasób nie zostanie użyty w PDF.", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(value = assetSourceUrl, onValueChange = { assetSourceUrl = it }, label = { Text("Oficjalne źródło HTTPS") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(value = assetRightsBasis, onValueChange = { assetRightsBasis = it }, label = { Text("Podstawa użycia / licencja / zgoda") }, modifier = Modifier.fillMaxWidth())
@@ -1533,22 +1535,24 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
         OutlinedTextField(value = assetEffectiveFrom, onValueChange = { assetEffectiveFrom = it }, label = { Text("Obowiązuje od (RRRR-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(value = assetEffectiveUntil, onValueChange = { assetEffectiveUntil = it }, label = { Text("Obowiązuje do (opcjonalnie, RRRR-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(value = assetPermittedKinds, onValueChange = { assetPermittedKinds = it }, label = { Text("Dozwolone typy zasobów (oddziel przecinkami)") }, modifier = Modifier.fillMaxWidth())
+        }
         Button(
             onClick = { picker.launch(arrayOf("image/*", "text/*", "application/pdf", "application/x-pkcs12", "application/pkix-cert", "application/octet-stream")) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Wybierz plik i zapisz zasób") }
-        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
-
         }
+        }
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
         if (fixedTarget != null && !readOnly) {
-            Text("Ustawienia wyglądu i zawartości dokumentu", fontWeight = FontWeight.SemiBold)
+            CollapsibleGraphicSettingsSection("Ustawienia wyglądu i zawartości dokumentu") {
             LegitimacyPreviewSettingsPanel(
                 fixedTarget,
                 legitimacySettingsState.value,
                 onChange = { legitimacySettingsState.value = it },
                 assetRevision = assetRevision
             )
-            Text("Przypisane zasoby", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            CollapsibleGraphicSettingsSection("Przypisane zasoby") {
             val targetAssignments = assignments.filter { it.documentType == fixedTarget }
             if (targetAssignments.isEmpty()) {
                 Text("Dokument korzysta obecnie z domyślnych zasobów.", style = MaterialTheme.typography.bodySmall)
@@ -1569,10 +1573,10 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
                     }) { Text("Odłącz") }
                 }
             }
+            }
         }
 
-        HorizontalDivider()
-        Text("Biblioteka zasobów", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Biblioteka zasobów (${filteredAssets.size})") {
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -1619,7 +1623,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
                         }
                         if (parentExpanded) parentAssets.groupBy { it.kind }.toSortedMap().forEach { (assetKind, grouped) ->
                             val subgroupKey = "$parentGroup::$assetKind"
-                            val expanded = subgroupKey in expandedAssetKinds || assetKind in expandedAssetKinds
+                            val expanded = subgroupKey in expandedAssetKinds
                             Row(
                                 Modifier.fillMaxWidth().clickable {
                                     expandedAssetKinds = if (expanded) expandedAssetKinds - subgroupKey - assetKind
@@ -1717,6 +1721,7 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
                     }
                 }
             }
+        }
         Text(
             "Hologram i znak wodny są elementami graficznymi. Nie stanowią zabezpieczenia antyfałszerskiego ani urzędowego poświadczenia.",
             style = MaterialTheme.typography.labelSmall,
