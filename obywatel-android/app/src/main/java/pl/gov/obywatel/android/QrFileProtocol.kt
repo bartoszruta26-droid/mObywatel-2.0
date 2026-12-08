@@ -7,6 +7,7 @@ import java.util.Base64
 import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.DeflaterOutputStream
+import java.util.zip.Deflater
 import java.util.zip.InflaterInputStream
 import java.io.ByteArrayOutputStream
 import java.io.ByteArrayInputStream
@@ -162,9 +163,13 @@ internal object QrFileProtocol {
         val canonicalMime = validateMime(canonicalName, mime)
         validateContent(canonicalName, bytes)
         val packed = if (compress) ByteArrayOutputStream().let { out ->
-            DeflaterOutputStream(out).use { it.write(bytes) }; out.toByteArray()
+            val deflater = Deflater(Deflater.BEST_COMPRESSION)
+            try {
+                DeflaterOutputStream(out, deflater).use { it.write(bytes) }
+                out.toByteArray()
+            } finally { deflater.end() }
         } else null
-        val usePacked = packed != null && packed.size + 32 < bytes.size
+        val usePacked = packed != null && packed.size < bytes.size
         val wire = if (usePacked) requireNotNull(packed) else bytes.copyOf()
         require(wire.size <= MAX_WIRE_BYTES) { "Dane po kompresji przekraczają 64 KiB." }
         val count = (wire.size + profile.chunk - 1) / profile.chunk
