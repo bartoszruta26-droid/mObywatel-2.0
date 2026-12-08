@@ -197,7 +197,15 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun GeneralDocumentOcrEditor(
     categoryId: String, fields: MutableMap<String, String>, context: Context,
-    extraContent: @Composable () -> Unit = {},
+    saveMessage: (String) -> Unit
+) {
+    GeneralDocumentOcrEditor(categoryId, fields, context, extraContent = {}, saveMessage = saveMessage)
+}
+
+@Composable
+internal fun GeneralDocumentOcrEditor(
+    categoryId: String, fields: MutableMap<String, String>, context: Context,
+    extraContent: @Composable () -> Unit,
     saveMessage: (String) -> Unit
 ) {
     var processing by remember { mutableStateOf(false) }
