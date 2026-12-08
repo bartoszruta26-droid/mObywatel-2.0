@@ -55,7 +55,7 @@ internal object QrMultiDecoder {
         fun scan(regions: List<Area>): List<String> {
             val jobs = regions.map { area ->
                 Callable {
-                    try { QRCodeReader().decode(bitmap(y, width, height, area)).text }
+                    try { QRCodeReader().decode(bitmap(y, width, height, area), mapOf(DecodeHintType.TRY_HARDER to true)).text }
                     catch (_: ReaderException) { null }
                 }
             }
@@ -63,6 +63,12 @@ internal object QrMultiDecoder {
                 .filter { it.startsWith(QrFileProtocol.PREFIX + ".") }
         }
         val found = scan(areas(width, height)).toMutableSet()
+        // Exact halves avoid introducing partial finder patterns from the neighbouring symbol.
+        if (found.size < 2) {
+            val x = width / 2; val mid = height / 2
+            found.addAll(scan(listOf(Area(0, 0, x, height), Area(x, 0, width - x, height),
+                Area(0, 0, width, mid), Area(0, mid, width, height - mid))))
+        }
         // Two larger QR symbols can straddle the quadrant boundaries.
         // Overlapping horizontal/vertical half-frames cover either phone orientation.
         if (found.size < 2 || (fullSearch && found.size < 4)) {
@@ -70,7 +76,7 @@ internal object QrMultiDecoder {
         }
         // A sender may be off-centre, rotated, or using a single large QR.
         // Fall back periodically to full-image multi-detection, including codes crossing crop borders.
-        if (found.isEmpty() || (fullSearch && found.size < 4)) {
+        if (found.size < 2 || (fullSearch && found.size < 4)) {
             val whole = bitmap(y, width, height, Area(0, 0, width, height))
             try {
                 QRCodeMultiReader().decodeMultiple(whole, mapOf(DecodeHintType.TRY_HARDER to true))
