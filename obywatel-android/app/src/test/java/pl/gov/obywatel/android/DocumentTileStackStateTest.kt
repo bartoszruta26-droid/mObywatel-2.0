@@ -271,4 +271,75 @@ class DocumentTileStackStateTest {
         assertTrue(!DocumentTileStackState.shouldExtractMember(30f, 0f, 0f))
         assertTrue(DocumentTileStackState.shouldExtractMember(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE))
     }
+
+    @Test
+    fun longPressExtractionKeepsRemainingCardsTogetherAndRestoresDraggedTile() {
+        val original = mapOf(
+            "identity" to listOf("identity", "passport", "medical", "training"),
+            "other" to listOf("other", "family")
+        )
+        val extracted = DocumentTileStackState.removeMember(original, "identity", "medical")
+        assertEquals(listOf("identity", "passport", "training"), extracted["identity"])
+        assertEquals(listOf("other", "family"), extracted["other"])
+        assertTrue("medical" !in DocumentTileStackState.childIds(extracted))
+        assertEquals(extracted, DocumentTileStackState.decode(
+            DocumentTileStackState.encode(extracted),
+            setOf("identity", "passport", "medical", "training", "other", "family")
+        ))
+    }
+
+    @Test
+    fun mergingTwoExistingStacksPreservesBothOrdersAndUnrelatedStack() {
+        val original = linkedMapOf(
+            "a" to listOf("a", "b", "c"),
+            "d" to listOf("d", "e"),
+            "x" to listOf("x", "y")
+        )
+        val merged = DocumentTileStackState.merge(original, "a", "d")
+        assertEquals(listOf("d", "e", "a", "b", "c"), merged["d"])
+        assertEquals(listOf("x", "y"), merged["x"])
+        assertEquals(setOf("e", "a", "b", "c", "y"), DocumentTileStackState.childIds(merged))
+        assertEquals(merged, DocumentTileStackState.decode(
+            DocumentTileStackState.encode(merged), setOf("a", "b", "c", "d", "e", "x", "y")
+        ))
+    }
+
+    @Test
+    fun malformedPersistedStacksDoNotHideAValidRepresentativeTwice() {
+        val decoded = DocumentTileStackState.decode(
+            "||a,b,b,missing|b,c|missing,d|d,e|f|", setOf("a", "b", "c", "d", "e", "f")
+        )
+        assertEquals(mapOf("a" to listOf("a", "b"), "d" to listOf("d", "e")), decoded)
+        assertEquals(setOf("b", "e"), DocumentTileStackState.childIds(decoded))
+    }
+
+    @Test
+    fun singleColumnLayoutCannotWrapHorizontalDrag() {
+        assertNull(DocumentTileStackState.targetIndex(1, 0, 1, 1, 4))
+        assertNull(DocumentTileStackState.targetIndex(1, 0, -1, 1, 4))
+        assertEquals(2, DocumentTileStackState.targetIndex(1, 1, 0, 1, 4))
+        assertNull(DocumentTileStackState.targetIndex(3, 1, 0, 1, 4))
+    }
+
+    @Test
+    fun invalidPreviewDropLeavesCurrentOrderUnchanged() {
+        val documents = listOf("a", "b", "c")
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", -1))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", 3))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "b", 1))
+        assertEquals(documents, DocumentTileStackState.previewMove(documents, "missing", 0))
+    }
+
+    @Test
+    fun savingSectionPreservesRemainingStackMembersOutsideIt() {
+        assertEquals("c,d|x,y", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), emptyMap()
+        ))
+        assertEquals("c,d|x,y|a,b", DocumentTileStackState.mergeSection(
+            "a,b,c,d|x,y", setOf("a", "b"), mapOf("a" to listOf("a", "b"))
+        ))
+        assertEquals("x,y", DocumentTileStackState.mergeSection(
+            "a,b,c|x,y", setOf("a", "b"), emptyMap()
+        ))
+    }
 }
