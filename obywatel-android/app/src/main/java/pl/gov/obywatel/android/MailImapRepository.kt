@@ -1,0 +1,197 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+import android.text.Html
+import com.sun.mail.imap.IMAPFolder
+import java.security.MessageDigest
+import java.util.Properties
+import java.util.Locale
+import javax.mail.*
+import javax.mail.internet.ContentType
+import javax.mail.internet.MimeUtility
+
+internal fun MailAccountConfig.cacheIdentity(): String =
+    MessageDigest.getInstance("SHA-256").digest(listOf(address, login, imapHost, imapPort, pop3Host, pop3Port).joinToString("\u0000").toByteArray())
+        .joinToString("") { "%02x".format(it.toInt() and 255) }
+
+internal data class MailFolderEntry(val path: String, val label: String, val role: String)
+internal data class MailHeader(val folder: String, val validity: Long, val uid: Long,
+    val subject: String, val sender: String, val recipient: String, val date: Long, val seen: Boolean) {
+    val key: String get() = "$folder\u0000$validity\u0000$uid"
+    fun matches(query: String): Boolean {
+        val text = "$subject $sender $recipient $folder".lowercase(Locale.ROOT)
+        return query.lowercase(Locale.ROOT).trim().split(Regex("\\s+")).all { it in text }
+    }
+}
+internal data class MailSnapshot(val folders: List<MailFolderEntry> = emptyList(),
+    val headers: List<MailHeader> = emptyList(), val updated: Long = 0)
+internal data class MailBody(val text: String, val truncated: Boolean)
+
+internal object MailImapRepository {
+    private val cache = EncryptedFieldMapStore("owd.mail.index.v1", "mail-index.enc")
+    private val bodies = EncryptedFieldMapStore("owd.mail.body.v1", "mail-bodies.enc")
+    private const val WINDOW = 150
+    private const val MAX_HEADERS = 4000
+    private const val MAX_BODY = 128 * 1024
+
+    @Synchronized
+    fun load(context: Context, account: MailAccountConfig): MailSnapshot {
+        val rows = cache.loadStrict(context)
+        val meta = rows["meta"] ?: return MailSnapshot()
+        if (meta["account"] != account.cacheIdentity()) return MailSnapshot()
+        val folders = rows.values.filter { it["type"] == "folder" }.map {
+            MailFolderEntry(it.getValue("path"), it.getValue("label"), it.getValue("role"))
+        }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path.lowercase(Locale.ROOT) })
+        val headers = rows.values.filter { it["type"] == "header" }.map {
+            MailHeader(it.getValue("folder"), it.getValue("validity").toLong(), it.getValue("uid").toLong(),
+                it.getValue("subject"), it.getValue("sender"), it.getValue("recipient"),
+                it.getValue("date").toLong(), it.getValue("seen").toBoolean())
+        }.sortedByDescending { it.date }
+        return MailSnapshot(folders, headers, meta["updated"]?.toLongOrNull() ?: 0)
+    }
+
+    private fun roleOrder(role: String) = listOf("inbox", "sent", "drafts", "archive", "spam", "trash", "other").indexOf(role).let { if (it < 0) 7 else it }
+
+    private fun save(context: Context, account: MailAccountConfig, snapshot: MailSnapshot) {
+        cache.save(context, buildMap {
+            put("meta", mapOf("account" to account.cacheIdentity(), "updated" to snapshot.updated.toString()))
+            snapshot.folders.forEachIndexed { index, f ->
+                put("f$index", mapOf("type" to "folder", "path" to f.path, "label" to f.label, "role" to f.role))
+            }
+            snapshot.headers.sortedByDescending { it.date }.take(MAX_HEADERS).forEachIndexed { index, h ->
+                put("h$index", mapOf("type" to "header", "folder" to h.folder, "validity" to h.validity.toString(),
+                    "uid" to h.uid.toString(), "subject" to h.subject, "sender" to h.sender, "recipient" to h.recipient,
+                    "date" to h.date.toString(), "seen" to h.seen.toString()))
+            }
+        })
+    }
+
+    private fun <T> connected(account: MailAccountConfig, password: String, block: (Store) -> T): T {
+        require(account.imapHost.isNotBlank()) { "Uzupełnij serwer IMAP w ustawieniach poczty." }
+        require(password.isNotBlank()) { "Uzupełnij hasło aplikacji w ustawieniach poczty." }
+        val props = Properties().apply {
+            setProperty("mail.imaps.ssl.enable", "true")
+            setProperty("mail.imaps.ssl.checkserveridentity", "true")
+            setProperty("mail.imaps.connectiontimeout", "15000")
+            setProperty("mail.imaps.timeout", "20000")
+            setProperty("mail.imaps.writetimeout", "20000")
+            setProperty("mail.imaps.peek", "true")
+            setProperty("mail.imaps.partialfetch", "true")
+        }
+        val store = Session.getInstance(props).getStore("imaps")
+        try {
+            store.connect(account.imapHost, account.imapPort.toInt(), account.login, password)
+            return block(store)
+        } finally { runCatching { store.close() } }
+    }
+
+    internal fun classifyFolder(path: String, attributes: List<String>): String {
+        val attr = attributes.map { it.lowercase(Locale.ROOT) }
+        val name = path.substringAfterLast('/').substringAfterLast('.').lowercase(Locale.ROOT)
+        return when {
+            path.equals("INBOX", true) -> "inbox"
+            "\\sent" in attr || name in listOf("sent", "sent items", "wysłane") -> "sent"
+            "\\drafts" in attr || name in listOf("drafts", "szkice") -> "drafts"
+            "\\archive" in attr || name in listOf("archive", "all mail", "archiwum") -> "archive"
+            "\\junk" in attr || name in listOf("spam", "junk", "niechciane") -> "spam"
+            "\\trash" in attr || name in listOf("trash", "deleted items", "kosz") -> "trash"
+            else -> "other"
+        }
+    }
+
+    @Synchronized
+    fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?): MailSnapshot {
+        val previous = load(context, account)
+        return connected(account, password) { store ->
+            val folders = store.defaultFolder.list("*").asSequence()
+                .filter { it.type and Folder.HOLDS_MESSAGES != 0 }
+                .map { f ->
+                    val role = classifyFolder(f.fullName, (f as? IMAPFolder)?.attributes?.toList().orEmpty())
+                    MailFolderEntry(f.fullName, f.fullName, role)
+                }.distinctBy { it.path }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path })
+                .take(100).toList()
+            val target = selected?.takeIf { id -> folders.any { it.path == id } }
+                ?: folders.firstOrNull { it.role == "inbox" }?.path ?: folders.firstOrNull()?.path
+            val refreshed = if (target == null) emptyList() else {
+                val folder = store.getFolder(target) as IMAPFolder
+                try {
+                    folder.open(Folder.READ_ONLY)
+                    val validity = folder.uidValidity
+                    val count = folder.messageCount
+                    val messages = if (count > 0) folder.getMessages(maxOf(1, count - WINDOW + 1), count) else emptyArray<Message>()
+                    if (messages.isNotEmpty()) folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS) })
+                    val known = previous.headers.filter { it.folder == target && it.validity == validity }.associateBy { it.uid }
+                    val missing = messages.filter { folder.getUID(it) !in known }.toTypedArray()
+                    if (missing.isNotEmpty()) folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) })
+                    messages.mapNotNull { msg ->
+                        val uid = folder.getUID(msg)
+                        if (uid <= 0) null else known[uid]?.copy(seen = msg.isSet(Flags.Flag.SEEN)) ?: MailHeader(
+                            target, validity, uid, msg.subject.orEmpty().take(1000),
+                            msg.from.orEmpty().joinToString(", ").take(1500),
+                            msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
+                            (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, msg.isSet(Flags.Flag.SEEN))
+                    }
+                } finally { if (folder.isOpen) folder.close(false) }
+            }
+            val validPaths = folders.map { it.path }.toSet()
+            val next = MailSnapshot(folders, (previous.headers.filter { it.folder != target && it.folder in validPaths } + refreshed)
+                .sortedByDescending { it.date }.take(MAX_HEADERS), System.currentTimeMillis())
+            save(context, account, next)
+            next
+        }
+    }
+
+    @Synchronized
+    fun read(context: Context, account: MailAccountConfig, password: String, header: MailHeader): MailBody {
+        val existing = bodies.loadStrict(context)
+        val same = existing["meta"]?.get("account") == account.cacheIdentity()
+        if (same) existing[header.key]?.let { return MailBody(it.getValue("text"), it["truncated"].toBoolean()) }
+        val result = connected(account, password) { store ->
+            val folder = store.getFolder(header.folder) as IMAPFolder
+            try {
+                folder.open(Folder.READ_ONLY)
+                require(folder.uidValidity == header.validity) { "Folder został zmieniony. Odśwież listę." }
+                val msg = requireNotNull(folder.getMessageByUID(header.uid)) { "Wiadomość nie jest już dostępna." }
+                extractBody(msg, 0) ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
+            } finally { if (folder.isOpen) folder.close(false) }
+        }
+        val retained = if (same) existing.filterKeys { it != "meta" && it != header.key }.entries.takeLast(19) else emptyList()
+        bodies.save(context, buildMap {
+            put("meta", mapOf("account" to account.cacheIdentity()))
+            retained.forEach { put(it.key, it.value) }
+            put(header.key, mapOf("text" to result.text, "truncated" to result.truncated.toString()))
+        })
+        return result
+    }
+
+    private fun extractBody(part: Part, depth: Int): MailBody? {
+        if (depth > 8 || Part.ATTACHMENT.equals(part.disposition, true) || !part.fileName.isNullOrBlank()) return null
+        if (part.isMimeType("text/plain") || part.isMimeType("text/html")) {
+            val data = part.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (out.size() <= MAX_BODY) {
+                    val n = input.read(buffer, 0, minOf(buffer.size, MAX_BODY + 1 - out.size()))
+                    if (n <= 0) break
+                    out.write(buffer, 0, n)
+                }
+                out.toByteArray()
+            }
+            val charset = runCatching { java.nio.charset.Charset.forName(MimeUtility.javaCharset(ContentType(part.contentType).getParameter("charset") ?: "UTF-8")) }.getOrDefault(Charsets.UTF_8)
+            val decoded = String(data, 0, minOf(data.size, MAX_BODY), charset)
+            val plain = if (part.isMimeType("text/html")) Html.fromHtml(decoded, Html.FROM_HTML_MODE_COMPACT).toString() else decoded
+            return MailBody(plain.take(MAX_BODY), data.size > MAX_BODY || plain.length > MAX_BODY)
+        }
+        if (part.isMimeType("multipart/*")) {
+            // Bound MIME traversal and refuse unusually large multipart containers.
+            if (part.size > 16 * 1024 * 1024) return MailBody("Wiadomość wieloczęściowa przekracza limit podglądu.", true)
+            val multi = part.content as? Multipart ?: return null
+            val parts = (0 until minOf(multi.count, 40)).map { multi.getBodyPart(it) }
+            val ordered = parts.sortedBy { if (it.isMimeType("text/plain")) 0 else if (it.isMimeType("text/html")) 1 else 2 }
+            for (child in ordered) extractBody(child, depth + 1)?.let { return it }
+        }
+        return null
+    }
+}
