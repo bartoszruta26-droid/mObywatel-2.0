@@ -1156,6 +1156,29 @@ private fun previewThumbnail(context: Context, assetId: String): Bitmap? {
     if (thumbnail !== bitmap) bitmap.recycle()
     return thumbnail
 }
+/** Descriptive, topic-specific icons for expandable settings tiles. */
+internal fun settingsSectionPresentation(title: String): Pair<Int, String> = when (title) {
+    "Komunikacja i integracje" -> R.drawable.lib_ic_cloud to "Asystent, poczta, serwery i języki"
+    "Bezpieczeństwo i wygląd aplikacji" -> R.drawable.lib_ic_shield to "Motyw, dostęp i preferencje aplikacji"
+    "Wygląd i organizacja dokumentów" -> R.drawable.lib_ic_wallet to "Widoczność, układ i zasoby"
+    "Narzędzia i dokumenty" -> R.drawable.lib_ic_folder to "Pliki, katalog i narzędzia"
+    "Kopie zapasowe i przenoszenie danych" -> R.drawable.lib_ic_sync to "Odzyskiwanie, import i eksport"
+    "Edycja danych i rachunków" -> R.drawable.lib_ic_edit to "Formularze i ewidencje"
+    "Wygląd kafelków w oknie Dokumenty" -> R.drawable.lib_ic_image to "Rozmiar i układ kafelków"
+    "Źródło dokumentu" -> R.drawable.lib_ic_upload to "Pochodzenie i załączniki"
+    "Dane osoby i dokumentu" -> R.drawable.lib_ic_account to "Pola informacyjne"
+    "Ustalony stopień i okres" -> R.drawable.lib_ic_calendar to "Zakres i daty"
+    "Wskazania i potrzeby wsparcia" -> R.drawable.lib_ic_support to "Informacje o potrzebach"
+    "Metodologia i ocena funkcjonalna (opcjonalnie)" -> R.drawable.lib_ic_accessibility to "Opcjonalne informacje o ocenie"
+    "Miejsce wyświetlania każdego pola", "Warstwy i rozmieszczenie grafik", "Orientacja i widoczność" -> R.drawable.lib_ic_sort to "Rozmieszczenie i układ"
+    "Fotografia dokumentu", "Fotografia posiadacza" -> R.drawable.lib_ic_camera to "Opcje fotografii"
+    "Kolor czcionki", "Paleta kolorów kafelków" -> R.drawable.lib_ic_edit to "Ustawienia kolorystyczne"
+    "Widoczność legitymacji", "Widoczność elementów graficznych" -> R.drawable.lib_ic_visibility to "Widoczne elementy"
+    "Podgląd dokumentu", "Podgląd legitymacji" -> R.drawable.lib_ic_search to "Sprawdź bieżący podgląd"
+    "Przywracanie ustawień" -> R.drawable.lib_ic_refresh to "Powrót do wartości domyślnych"
+    else -> R.drawable.lib_ic_settings to "Ustawienia tej sekcji"
+}
+
 /** Settings tile, initially collapsed; contents are composed only on expansion. */
 @Composable
 internal fun CollapsibleGraphicSettingsSection(title: String, content: @Composable () -> Unit) {
@@ -1168,9 +1191,19 @@ internal fun CollapsibleGraphicSettingsSection(title: String, content: @Composab
                 .clickable(role = Role.Button) { expanded = !expanded }
                 .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleSmall)
-                Text(if (expanded) "Zwiń ⌃" else "Rozwiń ⌄", style = MaterialTheme.typography.labelMedium)
+                val (icon, description) = settingsSectionPresentation(title)
+                androidx.compose.material3.Icon(
+                    painterResource(icon), contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary)
             }
             if (expanded) Column(Modifier.fillMaxWidth().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
