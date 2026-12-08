@@ -11,36 +11,42 @@ internal object MailDraftStore {
     private fun chunkPrefix(id: String) = "attachment:$id:"
     private fun chunkKey(id: String, index: Int, chunk: Int) = chunkPrefix(id) + "$index:$chunk"
 
+    private fun metadata(fields: Map<String, String>, attachments: List<OutgoingMailAttachment> = emptyList()): MailDraft =
+        MailDraft(to = fields["to"].orEmpty(), subject = fields["subject"].orEmpty(), text = fields["text"].orEmpty(),
+            replyToMessageId = fields["reply"].orEmpty().ifBlank { null },
+            receipts = MailReceiptOptions(fields["dsn"].toBoolean(), fields["mdn"].toBoolean()),
+            cc = fields["cc"].orEmpty(), bcc = fields["bcc"].orEmpty(), id = fields.getValue("id"), attachments = attachments)
+
     @Synchronized
-    fun load(context: Context, account: MailAccountConfig): List<MailDraft> {
-        val rows = MailIndexStore.load(context, namespace(account))
-        return rows.values.filter { it["type"] == "draft" }
-            .sortedByDescending { it["updated"]?.toLongOrNull() ?: 0L }.map {
-                val id = it.getValue("id")
-                val count = it["attachmentCount"]?.toInt() ?: 0
-                require(count in 0..5)
-                var total = 0
-                val attachments = (0 until count).map { index ->
-                    val size = it.getValue("attachmentSize$index").toInt()
-                    require(size in 0..(MAX_ATTACHMENT_BYTES - total))
-                    total += size
-                    val bytes = ByteArray(size)
-                    var offset = 0
-                    var chunk = 0
-                    while (offset < size) {
-                        val record = rows.getValue(chunkKey(id, index, chunk++))
-                        val part = java.util.Base64.getDecoder().decode(record.getValue("data"))
-                        require(part.size == minOf(CHUNK_BYTES, size - offset))
-                        part.copyInto(bytes, offset)
-                        offset += part.size
-                    }
-                    OutgoingMailAttachment(safeMailFileName(it.getValue("attachmentName$index")), bytes)
-                }
-                MailDraft(to = it["to"].orEmpty(), subject = it["subject"].orEmpty(), text = it["text"].orEmpty(),
-                    replyToMessageId = it["reply"].orEmpty().ifBlank { null },
-                    receipts = MailReceiptOptions(it["dsn"].toBoolean(), it["mdn"].toBoolean()),
-                    cc = it["cc"].orEmpty(), bcc = it["bcc"].orEmpty(), id = id, attachments = attachments)
+    fun load(context: Context, account: MailAccountConfig): List<MailDraft> =
+        MailIndexStore.loadMatching(context, namespace(account)) { it["type"] == "draft" }.values
+            .sortedByDescending { it["updated"]?.toLongOrNull() ?: 0L }.map { metadata(it) }
+
+    @Synchronized
+    fun open(context: Context, account: MailAccountConfig, id: String): MailDraft {
+        val ns = namespace(account)
+        val fields = requireNotNull(MailIndexStore.readRecord(context, ns, id))
+        require(fields["type"] == "draft" && fields["id"] == id)
+        val count = fields["attachmentCount"]?.toInt() ?: 0
+        require(count in 0..5)
+        var total = 0
+        val attachments = (0 until count).map { index ->
+            val size = fields.getValue("attachmentSize$index").toInt()
+            require(size in 0..(MAX_ATTACHMENT_BYTES - total))
+            total += size
+            val bytes = ByteArray(size)
+            var offset = 0
+            var chunk = 0
+            while (offset < size) {
+                val record = requireNotNull(MailIndexStore.readRecord(context, ns, chunkKey(id, index, chunk++)))
+                val part = java.util.Base64.getDecoder().decode(record.getValue("data"))
+                require(part.size == minOf(CHUNK_BYTES, size - offset))
+                part.copyInto(bytes, offset)
+                offset += part.size
             }
+            OutgoingMailAttachment(safeMailFileName(fields.getValue("attachmentName$index")), bytes)
+        }
+        return metadata(fields, attachments)
     }
 
     @Synchronized
