@@ -2,6 +2,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -153,8 +160,26 @@ internal fun PrivateSourceRecordScreen(record: SourceRecord, edit: Boolean, onBa
 /** A graphical summary of a personal declaration, distinct from an issued credential. */
 @Composable
 private fun PersonalMinistryCardPreview(values: Map<String, String>) {
+    val environment = rememberPreviewMotionEnvironment()
+    var requested by remember { mutableStateOf(DEFAULT_PREVIEW_MOTION_REQUESTED) }
+    LaunchedEffect(environment) {
+        if (environment.shouldClearRequest()) requested = false
+    }
+    val active = environment.isActive(requested)
+    val rotation = if (active) {
+        val transition = rememberInfiniteTransition(label = "personal-declaration-motion")
+        transition.animateFloat(
+            initialValue = -3f, targetValue = 3f,
+            animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse),
+            label = "personal-declaration-rotation"
+        )
+    } else null
     Card(
-        modifier = Modifier.fillMaxWidth().aspectRatio(1.586f),
+        modifier = Modifier.fillMaxWidth().aspectRatio(1.586f).graphicsLayer {
+            rotationY = rotation?.value ?: 0f
+            cameraDistance = 28f * density
+        },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF34243E)),
         border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFD9C38A))
@@ -175,4 +200,11 @@ private fun PersonalMinistryCardPreview(values: Map<String, String>) {
                 style = MaterialTheme.typography.labelSmall)
         }
     }
+    PreviewMotionControls(
+        animationEnabled = active,
+        sensorActive = false,
+        onToggle = { if (environment.allowed) requested = !requested },
+        motionAllowed = environment.allowed,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
