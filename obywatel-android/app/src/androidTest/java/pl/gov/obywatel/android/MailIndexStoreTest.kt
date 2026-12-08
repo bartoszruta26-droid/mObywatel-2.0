@@ -9,6 +9,29 @@ import org.junit.Test
 import java.util.UUID
 
 class MailIndexStoreTest {
+    @Test fun draftRestoresChunkedAttachmentsAndReplacementRemovesOldBytes() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = MailAccountConfig(address = UUID.randomUUID().toString() + "@example.org", imapHost = "imap.example.org").validated()
+        val payload = ByteArray(300_000) { (it % 251).toByte() }
+        val draft = MailDraft(to = "test@example.org", subject = "Test", text = "Treść",
+            attachments = listOf(OutgoingMailAttachment("file.bin", payload)),
+            bcc = "hidden@example.org", receipts = MailReceiptOptions(true, true))
+        try {
+            MailDraftStore.save(context, account, draft)
+            assertTrue(MailDraftStore.load(context, account).single().attachments.isEmpty())
+            val opened = MailDraftStore.open(context, account, draft.id)
+            assertArrayEquals(payload, opened.attachments.single().bytes)
+            assertEquals("file.bin", opened.attachments.single().name)
+            assertEquals(draft.bcc, opened.bcc)
+            assertEquals(draft.receipts, opened.receipts)
+            MailDraftStore.save(context, account, draft.copy(attachments = emptyList()))
+            assertTrue(MailDraftStore.open(context, account, draft.id).attachments.isEmpty())
+            val other = account.copy(address = "other@example.org")
+            assertTrue(runCatching { MailDraftStore.open(context, other, draft.id) }.isFailure)
+        } finally { MailDraftStore.remove(context, account, draft.id) }
+        assertTrue(MailDraftStore.load(context, account).isEmpty())
+    }
+
     @Test fun recordsAreIsolatedAndUpdatesDoNotRemoveOtherAccounts() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val first = UUID.randomUUID().toString()
