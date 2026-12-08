@@ -41,7 +41,8 @@ internal object LegalPdfExporter {
         val header = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK; textSize = 10f; typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         }
-        PdfDocument().use { pdf ->
+        val pdf = PdfDocument()
+        try {
             var start = 0
             var pageNo = 1
             while (start < layout.lineCount) {
@@ -70,7 +71,7 @@ internal object LegalPdfExporter {
                 start = end; pageNo++
             }
             pdf.writeTo(output)
-        }
+        } finally { pdf.close() }
     }
 }
 
