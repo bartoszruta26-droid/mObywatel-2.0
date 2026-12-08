@@ -91,7 +91,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         CollapsibleGraphicSettingsSection("Poczta przychodząca — POP3") {
             OutlinedTextField(config.pop3Host, { config = config.copy(pop3Host = it.take(253)) }, label = { Text("Serwer POP3") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.pop3Port, { config = config.copy(pop3Port = it.filter(Char::isDigit).take(5)) }, label = { Text("Port POP3") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
-            Text("TLS wymagany; domyślny port 995.")
+            Text("TLS wymagany; domyślny port 995. Aby korzystać z POP3, pozostaw serwer IMAP pusty.")
         }
         CollapsibleGraphicSettingsSection("Poczta wychodząca — SMTP") {
             OutlinedTextField(config.smtpHost, { config = config.copy(smtpHost = it.take(253)) }, label = { Text("Serwer SMTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
@@ -105,7 +105,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             OutlinedTextField(secret, { secret = it.take(1024) }, label = { Text("Hasło lub hasło aplikacji") },
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
-            Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór obsługuje IMAP; POP3 i wysyłanie SMTP pozostają nieaktywne.")
+            Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór korzysta z IMAP, a jeśli serwer IMAP jest pusty — z POP3. Wysyłanie wymaga skonfigurowanego SMTP. POP3 nie obsługuje zdalnych folderów.")
         }
         Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
