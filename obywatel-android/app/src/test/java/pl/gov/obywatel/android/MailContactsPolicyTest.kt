@@ -64,6 +64,22 @@ class MailContactsPolicyTest {
         assertFalse(mailHeaderHasAddress(message, "uro@example.org"))
     }
 
+    @Test fun cardDavDeltaRecognizesChangedAndDeletedResources() {
+        val report = parseCardDavSyncReport("""<d:multistatus xmlns:d="DAV:">
+            <d:response><d:href>/book/a.vcf</d:href><d:propstat><d:prop><d:getetag>"v2"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+            <d:response><d:href>/book/b.vcf</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>
+            <d:sync-token>urn:sync:2</d:sync-token></d:multistatus>""")
+        assertEquals("urn:sync:2", report.token)
+        assertEquals(listOf(MailCardDavChange("/book/a.vcf", false, "\"v2\""), MailCardDavChange("/book/b.vcf", true)), report.changes)
+    }
+
+    @Test fun cardDavDeltaRejectsTruncatedReportsAndMissingTokens() {
+        val truncated = """<d:multistatus xmlns:d="DAV:"><d:response><d:href>/book/</d:href><d:status>HTTP/1.1 507 Insufficient Storage</d:status></d:response><d:sync-token>new</d:sync-token></d:multistatus>"""
+        assertTrue(runCatching { parseCardDavSyncReport(truncated) }.isFailure)
+        assertTrue(runCatching { parseCardDavSyncReport("""<d:multistatus xmlns:d="DAV:"/>""") }.isFailure)
+        assertTrue(parseCardDavSyncReport("""<d:multistatus xmlns:d="DAV:"><d:sync-token>new</d:sync-token></d:multistatus>""").changes.isEmpty())
+    }
+
     @Test fun rejectsDoctypeInCardDav() {
         assertTrue(runCatching { parseCardDavResponses("<!DOCTYPE x><x/>") }.isFailure)
     }
