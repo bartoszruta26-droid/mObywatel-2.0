@@ -230,9 +230,50 @@ internal object MailImapRepository {
                 .also { save(context, account, it) }
         }
 
+    private fun <T> withMessage(account: MailAccountConfig, password: String, header: MailHeader, block: (Message) -> T): T =
+        if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
+            block(requireNotNull(folder.messages.firstOrNull { folder.getUID(it) == header.popUid }))
+        } else connected(account, password) { store ->
+            val folder = store.getFolder(header.folder) as IMAPFolder
+            try {
+                folder.open(Folder.READ_ONLY)
+                require(folder.uidValidity == header.validity)
+                block(requireNotNull(folder.getMessageByUID(header.uid)))
+            } finally { if (folder.isOpen) folder.close(false) }
+        }
+
+    private fun walkAttachments(part: Part, path: String, depth: Int, result: MutableList<Pair<String, Part>>) {
+        if (depth > 8 || result.size >= 40) return
+        if (!part.fileName.isNullOrBlank() || Part.ATTACHMENT.equals(part.disposition, true)) {
+            result.add(path to part)
+        } else if (part.isMimeType("multipart/*") && part.size in 0..(32 * 1024 * 1024)) {
+            val multi = part.content as? Multipart ?: return
+            for (i in 0 until minOf(multi.count, 40)) walkAttachments(multi.getBodyPart(i), "$path.$i", depth + 1, result)
+        }
+    }
+
+    private fun attachmentsOf(message: Message): List<Pair<String, Part>> =
+        mutableListOf<Pair<String, Part>>().also { walkAttachments(message, "0", 0, it) }
+
+    fun listAttachments(account: MailAccountConfig, password: String, header: MailHeader): List<MailAttachmentEntry> =
+        withMessage(account, password, header) { message ->
+            attachmentsOf(message).map { (id, part) ->
+                MailAttachmentEntry(id, safeMailFileName(part.fileName ?: "zalacznik"), part.size)
+            }
+        }
+
+    fun downloadAttachment(context: Context, account: MailAccountConfig, password: String, header: MailHeader,
+        id: String, destination: android.net.Uri) {
+        withMessage(account, password, header) { message ->
+            val part = requireNotNull(attachmentsOf(message).firstOrNull { it.first == id }?.second)
+            val bytes = part.inputStream.use { readMailBytes(it, MAX_ATTACHMENT_BYTES) }
+            requireNotNull(context.contentResolver.openOutputStream(destination, "wt")).use { it.write(bytes) }
+        }
+    }
+
     /** SMTP submission requires an explicit UI action. No automatic retries after uncertain delivery. */
     fun send(account: MailAccountConfig, password: String, to: String, subject: String, text: String,
-        replyToMessageId: String? = null) {
+        replyToMessageId: String? = null, attachments: List<OutgoingMailAttachment> = emptyList()) {
         require(account.smtpHost.isNotBlank() && password.isNotBlank()) { "Uzupełnij SMTP i hasło." }
         require(subject.length <= 1000 && '\r' !in subject && '\n' !in subject)
         require(text.length <= 128 * 1024)
@@ -255,7 +296,19 @@ internal object MailImapRepository {
             setFrom(jakarta.mail.internet.InternetAddress(account.address, true))
             setRecipients(Message.RecipientType.TO, recipients)
             setSubject(subject, "UTF-8")
-            setText(text, "UTF-8")
+            if (attachments.isEmpty()) setText(text, "UTF-8") else {
+                require(attachments.size <= 5 && attachments.sumOf { it.bytes.size.toLong() } <= MAX_ATTACHMENT_BYTES)
+                val multi = jakarta.mail.internet.MimeMultipart("mixed")
+                multi.addBodyPart(jakarta.mail.internet.MimeBodyPart().apply { setText(text, "UTF-8") })
+                attachments.forEach { attachment ->
+                    multi.addBodyPart(jakarta.mail.internet.MimeBodyPart().apply {
+                        dataHandler = jakarta.activation.DataHandler(jakarta.mail.util.ByteArrayDataSource(attachment.bytes, "application/octet-stream"))
+                        fileName = safeMailFileName(attachment.name)
+                        disposition = Part.ATTACHMENT
+                    })
+                }
+                setContent(multi)
+            }
             sentDate = java.util.Date()
             replyToMessageId?.takeIf { it.length <= 998 && it.matches(Regex("<[^<>\\s]+>")) }?.let {
                 setHeader("In-Reply-To", it); setHeader("References", it)
