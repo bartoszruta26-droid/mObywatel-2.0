@@ -213,6 +213,20 @@ object EditableDocumentEditor {
             block.copy(asset = asset, provenance = block.provenance.markCorrected())
         }
 
+    /** Review changes the assessment only; it never replaces recognized content or provenance. */
+    fun reviewOcrBlock(document: EditableDocument, blockId: String, state: BlockReviewState): EditableDocument {
+        require(state == BlockReviewState.APPROVED || state == BlockReviewState.NEEDS_REVIEW)
+        return document.mapBlock(blockId) { block ->
+            require(block.provenance.origin == BlockOrigin.OCR) { "Wybrany blok nie pochodzi z OCR." }
+            val provenance = block.provenance.copy(reviewState = state)
+            when (block) {
+                is TextDocumentBlock -> block.copy(provenance = provenance)
+                is TableDocumentBlock -> block.copy(provenance = provenance)
+                is ImageDocumentBlock -> block.copy(provenance = provenance)
+            }
+        }
+    }
+
     private fun EditableDocument.mapBlock(id: String, transform: (DocumentBlock) -> DocumentBlock): EditableDocument {
         require(pages.any { page -> page.blocks.any { it.id == id } }) { "Nie znaleziono elementu $id." }
         return copy(pages = pages.map { page ->

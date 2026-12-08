@@ -82,6 +82,38 @@ class EditableDocumentReviewProvenanceTest {
         assertEquals("35", block.rows.single()[1].text)
     }
 
+    @Test
+    fun reviewOcrBlockPreservesOriginalTextAndProvenance() {
+        val document = documentWith(TextDocumentBlock("text-1", "Pierwotny OCR",
+            provenance = BlockProvenance(BlockOrigin.OCR, provider = "ML Kit", confidence = 0.75f)))
+        val corrected = EditableDocumentEditor.replaceText(document, "text-1", "Poprawiony tekst")
+        val approved = EditableDocumentEditor.reviewOcrBlock(corrected, "text-1", BlockReviewState.APPROVED)
+        val block = approved.pages.single().blocks.single() as TextDocumentBlock
+        assertEquals("Poprawiony tekst", block.text)
+        assertEquals("Pierwotny OCR", block.provenance.originalText)
+        assertEquals(BlockOrigin.OCR, block.provenance.origin)
+        assertEquals(BlockOrigin.MANUAL, block.provenance.lastEditedBy)
+        assertEquals("ML Kit", block.provenance.provider)
+        assertEquals(0.75f, block.provenance.confidence!!, 0.001f)
+        assertEquals(BlockReviewState.APPROVED, block.provenance.reviewState)
+        val flagged = EditableDocumentEditor.reviewOcrBlock(approved, "text-1", BlockReviewState.NEEDS_REVIEW)
+        assertEquals(BlockReviewState.NEEDS_REVIEW, flagged.pages.single().blocks.single().provenance.reviewState)
+        assertEquals(BlockReviewState.CORRECTED, corrected.pages.single().blocks.single().provenance.reviewState)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun reviewRejectsNonOcrBlock() {
+        val document = documentWith(TextDocumentBlock("manual", "Tekst",
+            provenance = BlockProvenance(BlockOrigin.MANUAL)))
+        EditableDocumentEditor.reviewOcrBlock(document, "manual", BlockReviewState.APPROVED)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun reviewCannotFabricateCorrectionState() {
+        val document = documentWith(TextDocumentBlock("text-1", "OCR"))
+        EditableDocumentEditor.reviewOcrBlock(document, "text-1", BlockReviewState.CORRECTED)
+    }
+
     private fun documentWith(block: DocumentBlock) = EditableDocument(
         id = "doc-1",
         title = "Dokument testowy",

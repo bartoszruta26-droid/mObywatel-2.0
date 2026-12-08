@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ActivityHistoryStore
 import pl.gov.obywatel.android.documentprocessing.EditableDocument
+import pl.gov.obywatel.android.documentprocessing.BlockOrigin
+import pl.gov.obywatel.android.documentprocessing.BlockReviewState
 import pl.gov.obywatel.android.documentprocessing.EditableDocumentEditor
 import pl.gov.obywatel.android.documentprocessing.DocxExportMode
 import pl.gov.obywatel.android.documentprocessing.ImageDocumentBlock
@@ -86,6 +88,30 @@ internal fun EditableDocumentEditorPanel(
                             enabled = index < page.blocks.size - 1,
                             onClick = { moveBlock(current, page.number, index, index + 1, onDocumentChanged); ActivityHistoryStore.record(context, "Dokumenty", "Zmieniono kolejność bloków dokumentu", "Strona: ${page.number}") }
                         ) { Text("↓") }
+                    }
+                    if (block.provenance.origin == BlockOrigin.OCR) {
+                        val review = block.provenance.reviewState
+                        val label = when (review) {
+                            BlockReviewState.UNREVIEWED -> "niesprawdzony"
+                            BlockReviewState.NEEDS_REVIEW -> "wymaga sprawdzenia"
+                            BlockReviewState.CORRECTED -> "po korekcie"
+                            BlockReviewState.APPROVED -> "sprawdzony przez użytkownika"
+                        }
+                        Text("OCR: $label", style = MaterialTheme.typography.bodySmall)
+                        block.provenance.originalText?.let { original ->
+                            Text("Przed korektą: $original", style = MaterialTheme.typography.bodySmall)
+                        }
+                        block.provenance.confidence?.let { confidence ->
+                            Text("Pewność OCR: ${(confidence * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                        }
+                        OutlinedButton(enabled = review != BlockReviewState.APPROVED, onClick = {
+                            current = EditableDocumentEditor.reviewOcrBlock(current, block.id, BlockReviewState.APPROVED)
+                            onDocumentChanged(current)
+                        }) { Text("Oznacz jako sprawdzony") }
+                        OutlinedButton(enabled = review != BlockReviewState.NEEDS_REVIEW, onClick = {
+                            current = EditableDocumentEditor.reviewOcrBlock(current, block.id, BlockReviewState.NEEDS_REVIEW)
+                            onDocumentChanged(current)
+                        }) { Text("Wymaga sprawdzenia") }
                     }
                     when (block) {
                         is TextDocumentBlock -> {
