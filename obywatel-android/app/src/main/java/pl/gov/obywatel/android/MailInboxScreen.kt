@@ -167,7 +167,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                         val cachedCount = snapshot.headers.count { it.folder == entry.path }
                         Row(Modifier.fillMaxWidth().clickable(enabled = !busy) {
                             folder = entry.path; allFolders = false; foldersOpen = false
-                            if (cachedCount == 0) account?.let { config -> scope.launch { synchronize(config, entry.path) } }
+                            if (entry.syncedAt == 0L) account?.let { config -> scope.launch { synchronize(config, entry.path) } }
                         }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(10.dp))
@@ -175,7 +175,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                                 Text(mailFolderLabel(entry), fontWeight = if (folder == entry.path) FontWeight.Bold else FontWeight.Normal)
                                 Text(entry.path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(cachedCount.toString(), style = MaterialTheme.typography.labelMedium)
+                            Text(if (entry.syncedAt == 0L) "Nie pobrano" else cachedCount.toString(), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
