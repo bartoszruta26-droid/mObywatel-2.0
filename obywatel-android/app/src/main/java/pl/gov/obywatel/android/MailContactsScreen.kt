@@ -35,6 +35,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     var editor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<MailContact?>(null) }
     var davOpen by remember { mutableStateOf(false) }
+    var exportAndroidConfirm by remember { mutableStateOf(false) }
     var davUpload by remember { mutableStateOf<MailContact?>(null) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -84,6 +85,21 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                 requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(text.toByteArray(Charsets.UTF_8)) }
             }
         }
+    }
+    fun exportAndroid() {
+        val local = contacts.filter { it.source == "local" }
+        work {
+            MailAndroidContacts.exportMissing(context, local)
+            MailContactStore.replaceSource(context, account, MailAndroidContacts.SOURCE, MailAndroidContacts.read(context))
+        }
+    }
+
+    val writeAndroidPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val readGranted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CONTACTS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val writeGranted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_CONTACTS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (readGranted && writeGranted) exportAndroid() else status = "Nie przyznano uprawnień do kontaktów Androida."
     }
     val readAndroidPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) work {
@@ -138,6 +154,10 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                     work { MailContactStore.replaceSource(context, account, MailAndroidContacts.SOURCE, MailAndroidContacts.read(context)) }
                 } else readAndroidPermission.launch(android.Manifest.permission.READ_CONTACTS)
             }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Synchronizuj książkę Androida") }
+            OutlinedButton(onClick = { exportAndroidConfirm = true },
+                enabled = !busy && contacts.any { it.source == "local" }, modifier = Modifier.fillMaxWidth()) {
+                Text("Eksportuj brakujące lokalne kontakty do Androida")
+            }
             OutlinedButton(onClick = {
                 runCatching { pickAndroid.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Email.CONTENT_URI)) }
                     .onFailure { status = "Brak systemowego wyboru kontaktu." }
@@ -164,6 +184,16 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
             }
         }
     }
+    if (exportAndroidConfirm) AlertDialog(onDismissRequest = { exportAndroidConfirm = false },
+        title = { Text("Zapisz kontakty w Androidzie?") },
+        text = { Text("Zostaną dodane brakujące kontakty lokalne z adresami e-mail. Istniejące kontakty nie będą nadpisywane ani usuwane. System może synchronizować książkę adresową z kontem urządzenia.") },
+        confirmButton = { TextButton(onClick = {
+            exportAndroidConfirm = false
+            val permissions = arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS)
+            if (permissions.all { androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }) exportAndroid()
+            else writeAndroidPermissions.launch(permissions)
+        }) { Text("Potwierdź eksport") } },
+        dismissButton = { TextButton(onClick = { exportAndroidConfirm = false }) { Text("Anuluj") } })
     if (editor) AlertDialog(onDismissRequest = { editor = false }, title = { Text(if (editing == null) "Nowy kontakt" else "Edytuj kontakt") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(name, { name = it.take(200) }, label = { Text("Nazwa") })
