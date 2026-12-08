@@ -255,6 +255,7 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
         Text("‹  Powrót",Modifier.clickable(onClick=onBack),color=MaterialTheme.colorScheme.primary)
         Text("Rachunki",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
         Text("Wystaw rachunek według układu papierowego, zapisz go jako PDF lub zarządzaj zapisanymi plikami.")
+        CollapsibleGraphicSettingsSection("Dane rachunku i płatności") {
         OutlinedTextField(number,{number=it},label={Text("Rachunek nr")},modifier=Modifier.fillMaxWidth())
         OutlinedTextField(saleDate,{saleDate=it},label={Text("Data sprzedaży")},modifier=Modifier.fillMaxWidth())
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) { OutlinedTextField(seller,{seller=it},label={Text("Sprzedawca")},modifier=Modifier.weight(1f),minLines=2); Box { TextButton(onClick={sellerMenu=true}) { Text("Wybierz") }; DropdownMenu(expanded=sellerMenu,onDismissRequest={sellerMenu=false}) { parties.forEach { party-> DropdownMenuItem(text={Text(party.name)},onClick={seller=party.display();sellerMenu=false}) } } } }
@@ -262,9 +263,11 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
         OutlinedButton(onClick={showPartyManager=true},modifier=Modifier.fillMaxWidth()) { Text("Zarządzaj podmiotami: dodaj / edytuj / usuń") }
         OutlinedTextField(payment,{payment=it},label={Text("Sposób zapłaty")},modifier=Modifier.fillMaxWidth())
         OutlinedTextField(due,{due=it},label={Text("Termin zapłaty")},modifier=Modifier.fillMaxWidth())
-        Text("Pozycje rachunku",fontWeight=FontWeight.Bold)
+        }
+        CollapsibleGraphicSettingsSection("Pozycje rachunku") {
         repeat(3){i->
-            Text("Pozycja ${i+1}",fontWeight=FontWeight.SemiBold)
+            androidx.compose.runtime.key(i) {
+            CollapsibleGraphicSettingsSection("Pozycja ${i+1}") {
             OutlinedTextField(names[i],{v->names=names.toMutableList().also{it[i]=v}},label={Text("Nazwa towaru lub usługi")},modifier=Modifier.fillMaxWidth())
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(pkwiu[i],{v->pkwiu=pkwiu.toMutableList().also{it[i]=v}},label={Text("PKWiU")},modifier=Modifier.weight(1f))
@@ -279,8 +282,13 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
                 modifier=Modifier.fillMaxWidth(),
                 readOnly=true
             )
+            }
+            }
         }
+        }
+        CollapsibleGraphicSettingsSection("Osoba wystawiająca") {
         OutlinedTextField(signature,{signature=it},label={Text("Imię i nazwisko osoby wystawiającej")},modifier=Modifier.fillMaxWidth())
+        }
         val totalCents=names.indices.fold(0L) { acc,i -> acc+receiptLineAmountCents(quantities[i],prices[i]) }
         val total=totalCents/100.0
         val words=receiptAmountInWords(totalCents)
@@ -299,7 +307,7 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
             }.onFailure { status="Nie udało się zapisać rachunku PDF: ${it.message}" }
         },modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.PictureAsPdf,null); Spacer(Modifier.width(8.dp)); Text("Wystaw i zapisz rachunek PDF") }
         Divider()
-        Text("Zapisane rachunki PDF",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        CollapsibleGraphicSettingsSection("Zapisane rachunki PDF") {
         Text("Każdy zapisany rachunek ma własny kafelek podpisu. Podpis wymaga potwierdzenia przez użytkownika w usłudze rządowej.")
         OutlinedButton(onClick={photoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth()) { Icon(Icons.Filled.AddPhotoAlternate,null); Spacer(Modifier.width(8.dp)); Text("Dodaj zdjęcie ręcznie wypisanego rachunku") }
         OutlinedButton(onClick={replaceId=null;importPicker.launch(arrayOf("application/pdf"))},modifier=Modifier.fillMaxWidth()) { Text("Dodaj istniejący PDF") }
@@ -362,6 +370,7 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
                     TextButton(onClick = { pendingDelete = null }) { Text("Anuluj") }
                 }
             )
+        }
         }
         if(status.isNotBlank()) Text(status,color=MaterialTheme.colorScheme.primary)
         if(showPartyManager) AlertDialog(
