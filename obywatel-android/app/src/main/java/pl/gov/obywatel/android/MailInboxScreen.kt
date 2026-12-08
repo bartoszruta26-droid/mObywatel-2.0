@@ -1,0 +1,228 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+internal fun MailInboxScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var account by remember { mutableStateOf<MailAccountConfig?>(null) }
+    var snapshot by remember { mutableStateOf(MailSnapshot()) }
+    var folder by remember { mutableStateOf<String?>(null) }
+    var foldersOpen by remember { mutableStateOf(false) }
+    var settings by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var allFolders by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<MailHeader?>(null) }
+    var body by remember { mutableStateOf<MailBody?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Odczytywanie lokalnej poczty…") }
+
+    suspend fun synchronize(config: MailAccountConfig, target: String?) {
+        busy = true
+        status = "Synchronizacja nagłówków…"
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val password = MailAccountStore.password(context, config).orEmpty()
+                MailImapRepository.sync(context, config, password, target)
+            }
+            snapshot = result
+            folder = target?.takeIf { id -> result.folders.any { it.path == id } }
+                ?: result.folders.firstOrNull { it.role == "inbox" }?.path ?: result.folders.firstOrNull()?.path
+            status = "Zsynchronizowano: " + DateFormat.getDateTimeInstance().format(Date(result.updated))
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { status = "Nie udało się połączyć z IMAP. Sprawdź serwer, TLS i hasło aplikacji. Zachowano lokalną listę." }
+        finally { busy = false }
+    }
+
+    LaunchedEffect(settings) {
+        if (settings) return@LaunchedEffect
+        busy = true
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val config = MailAccountStore.load(context)
+                config to (config?.let { MailImapRepository.load(context, it) } ?: MailSnapshot())
+            }
+            account = result.first
+            snapshot = result.second
+            folder = snapshot.folders.firstOrNull { it.role == "inbox" }?.path ?: snapshot.folders.firstOrNull()?.path
+            selected = null; body = null; query = ""
+            val config = account
+            status = when {
+                config == null -> "Skonfiguruj konto pocztowe."
+                config.imapHost.isBlank() -> "Uzupełnij serwer IMAP w ustawieniach konta."
+                snapshot.updated > 0 -> "Pamięć lokalna: " + DateFormat.getDateTimeInstance().format(Date(snapshot.updated))
+                else -> "Brak lokalnej listy wiadomości."
+            }
+            if (config != null && config.imapHost.isNotBlank() && snapshot.updated == 0L) synchronize(config, null)
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { status = "Nie można odczytać lokalnej konfiguracji lub pamięci poczty." }
+        finally { busy = false }
+    }
+
+    fun openMessage(header: MailHeader) {
+        val config = account ?: return
+        selected = header
+        body = null
+        busy = true
+        status = "Odczytywanie wiadomości…"
+        scope.launch {
+            try {
+                body = withContext(Dispatchers.IO) {
+                    MailImapRepository.read(context, config, MailAccountStore.password(context, config).orEmpty(), header)
+                }
+                status = ""
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { status = "Treść nie jest dostępna. Sprawdź połączenie lub odśwież folder." }
+            finally { busy = false }
+        }
+    }
+
+    BackHandler(enabled = settings || selected != null || busy) {
+        if (!busy) {
+            if (settings) settings = false
+            else { selected = null; body = null; status = "" }
+        }
+    }
+    if (settings) {
+        MailSettingsScreen(onBack = { settings = false })
+        return
+    }
+
+    val message = selected
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (message != null) { selected = null; body = null; status = "" } else onBack() }, enabled = !busy) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Wróć")
+            }
+            Column(Modifier.weight(1f)) {
+                Text(if (message == null) "Poczta elektroniczna" else "Wiadomość", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(account?.address.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (message == null) {
+                IconButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder) } } }, enabled = !busy && account != null) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Synchronizuj")
+                }
+                IconButton(onClick = { settings = true }, enabled = !busy) { Icon(Icons.Default.Settings, contentDescription = "Ustawienia poczty") }
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (message != null) {
+            ElevatedCard(Modifier.fillMaxWidth().weight(1f)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(message.subject.ifBlank { "(Bez tematu)" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Od: " + message.sender, style = MaterialTheme.typography.bodyMedium)
+                    Text("Do: " + message.recipient, style = MaterialTheme.typography.bodySmall)
+                    if (message.date > 0) Text(DateFormat.getDateTimeInstance().format(Date(message.date)), style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider()
+                    body?.let {
+                        if (it.truncated) Text("Podgląd ograniczony — wiadomość może zawierać dalszą treść.", style = MaterialTheme.typography.labelMedium)
+                        Text(it.text, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+            return@Column
+        }
+        if (account == null) {
+            Button(onClick = { settings = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Skonfiguruj konto") }
+            return@Column
+        }
+
+        val currentFolder = snapshot.folders.firstOrNull { it.path == folder }
+        MoreTileSurface {
+            MoreTileHeading(currentFolder?.let { mailFolderLabel(it) } ?: "Foldery",
+                "Odebrane, wysłane, archiwum, spam, kosz i podfoldery",
+                modifier = Modifier.clickable(enabled = !busy) { foldersOpen = !foldersOpen },
+                leading = { Icon(Icons.Default.Folder, contentDescription = null) },
+                trailing = { Text(if (foldersOpen) "Zwiń ⌃" else "Rozwiń ⌄") })
+            if (foldersOpen) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
+                    snapshot.folders.forEach { entry ->
+                        val cachedCount = snapshot.headers.count { it.folder == entry.path }
+                        Row(Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                            folder = entry.path; allFolders = false; foldersOpen = false
+                            if (cachedCount == 0) account?.let { config -> scope.launch { synchronize(config, entry.path) } }
+                        }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(mailFolderLabel(entry), fontWeight = if (folder == entry.path) FontWeight.Bold else FontWeight.Normal)
+                                Text(entry.path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(cachedCount.toString(), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+        OutlinedTextField(query, { query = it.take(256) }, singleLine = true,
+            label = { Text("Szukaj wiadomości") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, contentDescription = "Wyczyść") } },
+            modifier = Modifier.fillMaxWidth().testTag("mail-search"))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(allFolders, { allFolders = it })
+            Text("Szukaj we wszystkich pobranych folderach", style = MaterialTheme.typography.bodySmall)
+        }
+        val visible = remember(snapshot, folder, query, allFolders) {
+            snapshot.headers.filter { (allFolders || it.folder == folder) && it.matches(query) }
+        }
+        Text("${visible.size} zapisanych wiadomości • najnowsze 150 na folder", style = MaterialTheme.typography.labelMedium)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (visible.isEmpty()) item { Text("Brak wiadomości w pamięci lokalnej lub brak wyników. Użyj synchronizacji.", style = MaterialTheme.typography.bodyMedium) }
+            items(visible, key = { it.key }) { header ->
+                Card(Modifier.fillMaxWidth().clickable(enabled = !busy) { openMessage(header) },
+                    colors = CardDefaults.cardColors(containerColor = if (header.seen) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                            Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                                Text(header.sender.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(header.sender.ifBlank { "Nieznany nadawca" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            Text(header.subject.ifBlank { "(Bez tematu)" }, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (header.seen) FontWeight.Normal else FontWeight.Bold)
+                            if (allFolders) Text(header.folder, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (header.date > 0) Text(DateFormat.getDateInstance(DateFormat.SHORT).format(Date(header.date)), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun mailFolderLabel(folder: MailFolderEntry): String = when (folder.role) {
+    "inbox" -> "Odebrane"
+    "sent" -> "Wysłane"
+    "drafts" -> "Szkice"
+    "archive" -> "Archiwum"
+    "spam" -> "Spam"
+    "trash" -> "Kosz"
+    else -> folder.label
+}
