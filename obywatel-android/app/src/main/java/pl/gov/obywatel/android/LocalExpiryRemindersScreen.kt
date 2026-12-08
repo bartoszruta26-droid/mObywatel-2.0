@@ -68,8 +68,8 @@ internal fun LocalExpiryRemindersScreen(onBack: () -> Unit) {
         Text("Terminy i powiadomienia", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Daty pochodzą z lokalnie zapisanych pól, nie z rejestrów wystawców. Lista nie potwierdza ważności ani autentyczności dokumentów.",
             style = MaterialTheme.typography.bodyMedium)
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        MoreTileSurface {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Przypomnienia lokalne", fontWeight = FontWeight.SemiBold)
                     Text("Okna: 90, 30, 7 i 1 dzień. Kontrola okresowa, bez gwarancji dokładnej godziny.",
@@ -103,8 +103,8 @@ internal fun LocalExpiryRemindersScreen(onBack: () -> Unit) {
         } else {
             val formatter = DateTimeFormatter.ofPattern("dd.MM.uuuu")
             current.forEach { entry ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MoreTileSurface {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(entry.label, fontWeight = FontWeight.SemiBold)
                         Text(entry.date.format(formatter))
                         Text(when {

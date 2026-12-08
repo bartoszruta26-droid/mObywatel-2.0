@@ -4,6 +4,7 @@
 package pl.gov.obywatel.android
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -44,21 +46,59 @@ internal fun CivicIllustrationBanner(imageRes: Int, description: String) {
     )
 }
 
+/** One vCard-inspired surface for navigation and nested settings tiles. */
+@Composable
+internal fun MoreTileSurface(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        content = content
+    )
+}
+
+@Composable
+internal fun MoreTileHeading(
+    title: String, subtitle: String, modifier: Modifier = Modifier,
+    leading: @Composable () -> Unit,
+    trailing: @Composable () -> Unit = {}
+) {
+    Row(modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        leading()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            if (subtitle.isNotBlank()) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
+        }
+        trailing()
+    }
+}
+
 @Composable
 internal fun ProfileActionCard(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
-            Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            Icon(Icons.Filled.MoreHoriz, contentDescription = "Otwórz", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    MoreTileSurface(Modifier.clickable(onClick = onClick)) {
+        MoreTileHeading(title, subtitle, leading = {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+        }, trailing = {
+            Text("Otwórz  ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        })
+    }
+}
+
+@Composable
+internal fun MoreResourceTile(title: String, subtitle: String, iconRes: Int, action: String,
+                              modifier: Modifier = Modifier, onClick: () -> Unit) {
+    MoreTileSurface(modifier.clickable(onClick = onClick)) {
+        MoreTileHeading(title, subtitle, leading = {
+            Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(32.dp),
+                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary))
+        }, trailing = {
+            Text(action, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        })
     }
 }
 

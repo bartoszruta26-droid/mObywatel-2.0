@@ -449,15 +449,15 @@ internal fun ApplicationAppearanceSettingsScreen(
 @Composable
 private fun AppearanceSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable () -> Unit) {
     val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(title == "Rozmiar kafelków dokumentów i usług" || title == "Motyw i kolory" || title == "Animacja kafelków dokumentów") }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().clickable { expanded.value = !expanded.value }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Text(if (expanded.value) "−" else "+", style = MaterialTheme.typography.titleLarge)
-            }
-            if (expanded.value) content()
-        }
+    MoreTileSurface {
+        MoreTileHeading(title, if (expanded.value) "Zwiń ustawienia" else "Rozwiń ustawienia",
+            modifier = Modifier.clickable { expanded.value = !expanded.value },
+            leading = { androidx.compose.material3.Icon(icon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp)) },
+            trailing = { Text(if (expanded.value) "⌃" else "⌄", color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleLarge) })
+        if (expanded.value) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
 

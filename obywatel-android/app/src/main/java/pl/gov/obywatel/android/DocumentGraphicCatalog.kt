@@ -139,17 +139,10 @@ internal fun DocumentGraphicCatalogScreen(
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(GraphicDocumentCatalog.definitions, key = { it.id }) { definition ->
-                Card(Modifier.fillMaxWidth().clickable { onSelect(definition.id) }) {
-                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(definition.title, fontWeight = FontWeight.SemiBold)
-                            Text(if (definition.kind == DocumentPreviewKind.CREDENTIAL) "Podgląd legitymacji / karty"
-                                else "Podgląd dokumentu ewidencyjnego",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("Edytuj  ›", color = MaterialTheme.colorScheme.primary)
-                    }
+                ProfileActionCard(definition.title,
+                    if (definition.kind == DocumentPreviewKind.CREDENTIAL) "Podgląd legitymacji / karty"
+                    else "Podgląd dokumentu ewidencyjnego", Icons.Filled.Description) {
+                    onSelect(definition.id)
                 }
             }
         }

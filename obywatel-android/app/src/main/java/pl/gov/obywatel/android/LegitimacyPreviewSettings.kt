@@ -1405,8 +1405,8 @@ internal fun LegitimacyPreviewSettingsPanel(
             Text("Możesz dodawać dowolną liczbę niezależnych elementów. Każdy może mieć własną grafikę, kolor, położenie, skalę, obrót i opcjonalny podpis.", style = MaterialTheme.typography.bodySmall)
             val editableGraphics = defaultCredentialGraphicElements(settings)
             editableGraphics.forEachIndexed { index, element ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                MoreTileSurface {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(when (element.id) {
                                 "graphic-1" -> "Flaga"
@@ -3895,9 +3895,9 @@ internal fun CredentialAppearanceDefaultsScreen(onBack: () -> Unit) {
 @Composable
 private fun CredentialAppearancePreset(documentKey: String, title: String) {
     val state = rememberLegitimacyPreviewSettings(documentKey)
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, fontWeight = FontWeight.Bold)
+    MoreTileSurface {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             LegitimacyPreviewSettingsPanel(
                 documentKey = documentKey,
                 settings = state.value,

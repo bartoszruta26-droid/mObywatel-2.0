@@ -1308,7 +1308,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showCredentialAppearanceEditor -> { showCredentialAppearanceEditor = false; showSettingsMenu = true }
             showTranslationLanguageSettings -> { showTranslationLanguageSettings = false; showSettingsMenu = true }
             showTorClientSettings -> { showTorClientSettings = false; showSettingsMenu = true }
-            showStudiaOnlineBulkDownload -> { showStudiaOnlineBulkDownload = false; selectedTab = 4 }
+            showStudiaOnlineBulkDownload -> { showStudiaOnlineBulkDownload = false; showSettingsMenu = true }
             showApplicationAppearanceSettings -> { showApplicationAppearanceSettings = false; showSettingsMenu = true }
             showIdentityDesigner -> { showIdentityDesigner = false; showSettingsMenu = true }
             showPublicServicesBrowser -> { showPublicServicesBrowser = false }
@@ -1435,7 +1435,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     showTranslationLanguageSettings -> MedicalTranslationLanguagesSettingsScreen(onBack = { showTranslationLanguageSettings = false; showSettingsMenu = true })
                     showTorClientSettings -> TorClientSettingsScreen(onBack = { showTorClientSettings = false; showSettingsMenu = true })
                     showStudiaOnlineBulkDownload -> StudiaOnlineBulkDownloadScreen(
-                        onBack = { showStudiaOnlineBulkDownload = false; selectedTab = 4 }
+                        onBack = { showStudiaOnlineBulkDownload = false; showSettingsMenu = true }
                     )
                     showApplicationAppearanceSettings -> ApplicationAppearanceSettingsScreen(
                         appearance = LocalApplicationAppearance.current,
@@ -1596,6 +1596,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         onManageTranslationLanguages = { showSettingsMenu = false; showTranslationLanguageSettings = true },
                         onManageTorClients = { showSettingsMenu = false; showTorClientSettings = true },
+                        onOpenStudiaOnlineArchive = { showSettingsMenu = false; showStudiaOnlineBulkDownload = true },
                         onManageCredentialAppearance = { showSettingsMenu = false; showCredentialAppearanceEditor = true },
                         onManageDocumentEditing = { showSettingsMenu = false; showDocumentEditorCatalog = true },
                         onOpenCertificates = { showSettingsMenu = false; showCertificates = true },
@@ -1736,6 +1737,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
+                    activeService == "Pomoc i informacje" -> AppHelpScreen(onBack = { activeService = null })
                     activeService == "Informacje prawne" -> LegalInformationScreen(
                         onBack = { activeService = null }
                     )
@@ -1862,7 +1864,6 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     selectedTab == 3 -> QrToolsScreen()
                     selectedTab == 4 -> MoreMenuScreen(
                         onOpenSettings = { showSettingsMenu = true },
-                        onOpenStudiaOnlineArchive = { showStudiaOnlineBulkDownload = true },
                         onOpenHelp = { activeService = "Pomoc i informacje" },
                         onOpenNotifications = { activeService = "Powiadomienia" },
                         onOpenHistory = { activeService = "Historia działań" },
@@ -2376,8 +2377,7 @@ private fun MoreMenuScreen(
     onOpenHelp: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenLegalInformation: () -> Unit,
-    onOpenStudiaOnlineArchive: () -> Unit
+    onOpenLegalInformation: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -2388,15 +2388,9 @@ private fun MoreMenuScreen(
         Text("Informacje, bezpieczeństwo i ustawienia", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Historia działań", "Lista czynności w aplikacji", Icons.Filled.CalendarMonth, onOpenHistory)
         ProfileActionCard("Powiadomienia", "Terminy i przypomnienia lokalne", Icons.Filled.NotificationsNone, onOpenNotifications)
-        ProfileActionCard(
-            "Archiwum materiałów – pobierz moje pliki",
-            "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
-            Icons.Filled.Description,
-            onOpenStudiaOnlineArchive
-        )
-        ProfileActionCard("Pomoc i informacje", "Instrukcje korzystania z aplikacji", Icons.Filled.Info, onOpenHelp)
         ProfileActionCard("Ustawienia", "Dane, wygląd i preferencje", Icons.Filled.Settings, onOpenSettings)
         ProfileActionCard("Informacje prawne", "Podstawy prawne, prawa obywatelskie i zasady działania aplikacji", Icons.Filled.Description, onOpenLegalInformation)
+        ProfileActionCard("Pomoc i informacje", "Instrukcje korzystania z aplikacji", Icons.Filled.Info, onOpenHelp)
     }
 }
 
@@ -2578,56 +2572,23 @@ private fun DocumentVisibilitySettingsScreen(
             val groupDocuments = groupedVisibilityDocuments[groupTitle].orEmpty()
             if (groupDocuments.isEmpty()) return@forEach
             val expanded = groupTitle in expandedVisibilityGroups
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                expandedVisibilityGroups = if (expanded) expandedVisibilityGroups - groupTitle
-                                else expandedVisibilityGroups + groupTitle
-                            }
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(documentGroupIconResource(groupTitle)),
-                            contentDescription = "Ikona grupy: $groupTitle",
-                            modifier = Modifier.size(34.dp)
-                        )
-                        Text(groupTitle, color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("${groupDocuments.size} dokumentów", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium)
-                        Text(if (expanded) "⌃" else "⌄", color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.titleLarge)
-                    }
-                    if (expanded) {
-                        groupDocuments.forEach { (id, title, iconRes) ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
+            MoreResourceTile(groupTitle, "${groupDocuments.size} dokumentów", documentGroupIconResource(groupTitle),
+                if (expanded) "Zwiń  ⌃" else "Rozwiń  ⌄") {
+                expandedVisibilityGroups = if (expanded) expandedVisibilityGroups - groupTitle else expandedVisibilityGroups + groupTitle
+            }
+            if (expanded) {
+                Column(Modifier.fillMaxWidth().padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    groupDocuments.forEach { (id, title, _) ->
+                        MoreTileSurface(Modifier.testTag("visibility-document-$id")) {
+                            val context = LocalContext.current
+                            MoreTileHeading(title, "Widoczność i ikona", leading = {
                                 Image(
-                                    painter = painterResource(resolveDocumentIconResource(
-                                        LocalContext.current, id, defaultDocumentIcon, documentIconOverrides
-                                    )),
+                                    painter = painterResource(resolveDocumentIconResource(context, id, defaultDocumentIcon, documentIconOverrides)),
                                     contentDescription = "Ikona: $title",
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(32.dp),
+                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.primary)
                                 )
-                                Text(
-                                    title,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Medium,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.weight(1f)
-                                )
+                            }, trailing = {
                                 Box {
                                     TextButton(
                                         onClick = { expandedDocumentIcon = if (expandedDocumentIcon == id) null else id },
@@ -2660,6 +2621,8 @@ private fun DocumentVisibilitySettingsScreen(
                                         }
                                     }
                                 }
+                            })
+                            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
                                 listOf("dashboard" to "Dokument", "other" to "Inny dokument", "hidden" to "Ukryj").forEach { (value, label) ->
                                     Row(
                                         modifier = Modifier.testTag("document-placement-$id-$value")
@@ -2978,33 +2941,15 @@ private fun DocumentEditorCatalogScreen(
                 .sortedBy { it.second.lowercase(java.util.Locale("pl", "PL")) }
             if (entries.isNotEmpty()) {
                 val expanded = group in expandedGroups
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .clickable { expandedGroups = if (expanded) expandedGroups - group else expandedGroups + group }
-                            .padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                painter = painterResource(documentGroupIconResource(group)),
-                                contentDescription = "Ikona grupy: $group",
-                                modifier = Modifier.size(34.dp),
-                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF1976D2))
-                            )
-                            Text(group, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                            Text("${entries.size} dokumentów", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                            Text(if (expanded) "⌃" else "⌄", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-                        }
-                        if (expanded) entries.forEach { (id, title, iconRes) ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { onOpenDocument(id) }
-                                .padding(horizontal = 8.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(32.dp),
-                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF1976D2)))
-                                Text(title, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                                TextButton(onClick = { onOpenDocument(id) }) { Text("Edytuj") }
-                            }
+                MoreResourceTile(group, "${entries.size} dokumentów", documentGroupIconResource(group),
+                    if (expanded) "Zwiń  ⌃" else "Rozwiń  ⌄") {
+                    expandedGroups = if (expanded) expandedGroups - group else expandedGroups + group
+                }
+                if (expanded) {
+                    Column(Modifier.fillMaxWidth().padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        entries.forEach { (id, title, iconRes) ->
+                            MoreResourceTile(title, "Dane i dokument", iconRes, "Edytuj  ›",
+                                modifier = Modifier.testTag("settings-document-$id")) { onOpenDocument(id) }
                         }
                     }
                 }
@@ -3022,6 +2967,7 @@ private fun SettingsMenuScreen(
     onManageApplicationAppearance: () -> Unit,
     onManageTranslationLanguages: () -> Unit,
     onManageTorClients: () -> Unit,
+    onOpenStudiaOnlineArchive: () -> Unit,
     onManageCredentialAppearance: () -> Unit,
     onManageDocumentEditing: () -> Unit,
     onOpenCertificates: () -> Unit,
@@ -3089,6 +3035,12 @@ private fun SettingsMenuScreen(
             onManageCredentialAppearance
         )
         Text("Narzędzia i dokumenty", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        ProfileActionCard(
+            "Archiwum materiałów – pobierz moje pliki",
+            "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
+            Icons.Filled.Description,
+            onOpenStudiaOnlineArchive
+        )
         ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
         ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.Description, onOpenIdentityDesigner)
         ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.Description, onOpenImportedDocuments)

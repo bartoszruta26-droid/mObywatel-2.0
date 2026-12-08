@@ -236,100 +236,6 @@ private fun QrBrandingControls(branding: String, onBrandingChange: (String) -> U
     }
 }
 
-private data class OwdDocumentGroup(
-    val id: String,
-    val title: String,
-    val fields: List<Pair<String, String>>
-)
-
-private fun owdDocumentGroups(): List<OwdDocumentGroup> = listOf(
-    OwdDocumentGroup("profile", "Profil kontaktowy i dane rodzinne", listOf(
-        "Telefon" to "contactPhone", "E-mail" to "contactEmail", "Organizacja" to "contactOrganization",
-        "Stanowisko" to "contactTitle", "Strona internetowa" to "contactUrl", "Adres kontaktowy" to "contactAddress",
-        "Imiona ojca" to "fatherNames", "Nazwisko ojca" to "fatherSurname",
-        "Imiona matki" to "motherNames", "Nazwisko rodowe matki" to "motherSurname"
-    ) + listOf("personExtra" to "Informacje dodatkowe").flatMap { (prefix, _) ->
-        listOf("Źródło danych" to "${prefix}Source", "Podstawa prawna" to "${prefix}LegalBasis",
-            "Data weryfikacji" to "${prefix}VerifiedAt", "Podmiot weryfikujący" to "${prefix}VerifiedBy",
-            "Uwagi" to "${prefix}Notes")
-    }),
-    OwdDocumentGroup("identity", "Dowód tożsamości", listOf(
-        "Imiona" to "firstNames", "Nazwisko" to "lastName", "Data urodzenia" to "birthDate",
-        "Miejsce urodzenia" to "birthPlace", "Obywatelstwo" to "citizenship", "Płeć" to "sex",
-        "Nazwisko rodowe" to "birthSurname", "PESEL" to "pesel",
-        "Numer dokumentu" to "idNumber", "Status" to "idStatus", "Poprzedni numer" to "idPreviousNumber",
-        "Data wydania" to "idIssueDate", "Data ważności" to "idExpiryDate", "Organ wydający" to "idIssuer",
-        "Data utraty / unieważnienia" to "idLossOrInvalidationDate"
-    ) + listOf("Źródło danych" to "idExtraSource", "Podstawa prawna" to "idExtraLegalBasis",
-        "Data weryfikacji" to "idExtraVerifiedAt", "Podmiot weryfikujący" to "idExtraVerifiedBy", "Uwagi" to "idExtraNotes")),
-    OwdDocumentGroup("passport", "Dane paszportowe", listOf(
-        "Numer paszportu" to "passportNumber", "Rodzaj dokumentu" to "passportType",
-        "Obywatelstwo" to "passportCitizenship", "Status" to "passportStatus",
-        "Państwo wydania" to "passportCountry", "Imiona i nazwisko" to "passportHolderNames",
-        "Miejsce urodzenia" to "passportBirthPlace", "Płeć" to "passportSex",
-        "Data wydania" to "passportIssueDate", "Data ważności" to "passportExpiryDate",
-        "Organ wydający" to "passportIssuer", "Data utraty" to "passportLossDate"
-    ) + listOf("Źródło danych" to "passportExtraSource", "Podstawa prawna" to "passportExtraLegalBasis",
-        "Data weryfikacji" to "passportExtraVerifiedAt", "Podmiot weryfikujący" to "passportExtraVerifiedBy", "Uwagi" to "passportExtraNotes")),
-    OwdDocumentGroup("family", "Dokument rodowy", listOf(
-        "Numer dokumentu" to "familyDocNumber", "Nazwa rodu" to "familyName", "Linia / gałąź" to "familyLine",
-        "Miejsce w strukturze rodu" to "familyRole", "Prowadzący ewidencję" to "familyRegistry",
-        "Data sporządzenia" to "familyIssueDate", "Data aktualizacji" to "familyExpiryDate",
-        "Miejsce ewidencji" to "familyRegistryPlace", "Miejsce zamieszkania" to "familyResidence",
-        "Linia ojca" to "familyFatherLine", "Linia matki" to "familyMotherLine",
-        "Podstawa wpisu" to "familySource", "Uwagi" to "familyNotes",
-        "Podpis posiadacza" to "familyHolderSignature", "Podpis wystawcy" to "familyRegistrarSignature"
-    ) + listOf("Źródło danych" to "familyExtraSource", "Podstawa prawna" to "familyExtraLegalBasis",
-        "Data weryfikacji" to "familyExtraVerifiedAt", "Podmiot weryfikujący" to "familyExtraVerifiedBy", "Uwagi dodatkowe" to "familyExtraNotes")),
-    OwdDocumentGroup("parliament", "Legitymacja poselska", listOf(
-        "Numer legitymacji" to "mpCardNumber", "Kadencja" to "mpTerm", "Wystawca" to "mpIssuer",
-        "Status" to "mpStatus", "Okręg wyborczy" to "mpDistrict", "Początek mandatu" to "mpStart",
-        "Koniec mandatu" to "mpEnd", "Data wydania legitymacji" to "mpCardIssueDate",
-        "Data ślubowania" to "mpOathDate", "Miejsce ślubowania" to "mpOathPlace",
-        "Źródło potwierdzenia ślubowania" to "mpOathEvidence", "Źródło potwierdzenia mandatu" to "mpMandateSource"
-    ) + listOf("Źródło danych" to "mpExtraSource", "Podstawa prawna" to "mpExtraLegalBasis",
-        "Data weryfikacji" to "mpExtraVerifiedAt", "Podmiot weryfikujący" to "mpExtraVerifiedBy", "Uwagi" to "mpExtraNotes")),
-    OwdDocumentGroup("training", "Legitymacja uczestnika kursu", listOf(
-        "Instytucja" to "trainingInstitution", "Adres instytucji" to "trainingInstitutionAddress",
-        "Numer rejestru instytucji" to "trainingInstitutionRegistry", "Numer legitymacji" to "trainingCardNumber",
-        "Nazwa kursu" to "trainingCourseName", "Kod kursu" to "trainingCourseCode",
-        "Data rozpoczęcia" to "trainingStartDate", "Data zakończenia" to "trainingEndDate",
-        "Data wydania legitymacji" to "trainingIssueDate", "Ważna do" to "trainingValidUntil",
-        "Status uczestnictwa" to "trainingStatus", "Wystawca" to "trainingIssuer",
-        "Podpis wystawcy" to "trainingSignature", "Data ukończenia" to "trainingCompletionDate",
-        "Liczba godzin" to "trainingHours", "Wynik" to "trainingAssessment",
-        "Numer zaświadczenia" to "trainingCertificateNumber", "Forma kształcenia" to "trainingForm"
-    ) + listOf("Źródło danych" to "trainingExtraSource", "Podstawa prawna" to "trainingExtraLegalBasis",
-        "Data weryfikacji" to "trainingExtraVerifiedAt", "Podmiot weryfikujący" to "trainingExtraVerifiedBy", "Uwagi" to "trainingExtraNotes")),
-    OwdDocumentGroup("student", "Legitymacja ucznia / studenta", listOf(
-        "Numer legitymacji" to "studentCardNumber", "Uczelnia" to "studentUniversity",
-        "Kierunek" to "studentProgramme", "Rok akademicki" to "studentAcademicYear",
-        "Adres uczelni" to "studentUniversityAddress", "Identyfikator uczelni" to "studentUniversityId",
-        "Imię i nazwisko" to "studentNames", "Wydział" to "studentFaculty",
-        "Poziom studiów" to "studentLevel", "Profil / forma" to "studentProfile",
-        "Rok i semestr" to "studentYear", "Data wydania" to "studentIssueDate",
-        "Status" to "studentStatus", "Ważność" to "studentValidity", "Wystawca" to "studentIssuer"
-    ) + listOf("Źródło danych" to "studentExtraSource", "Podstawa prawna" to "studentExtraLegalBasis",
-        "Data weryfikacji" to "studentExtraVerifiedAt", "Podmiot weryfikujący" to "studentExtraVerifiedBy", "Uwagi" to "studentExtraNotes")),
-    OwdDocumentGroup("disability", "Orzeczenia i zaświadczenia", listOf(
-        "Numer dokumentu / sprawy" to "disabilityDecisionNumber", "Wystawca" to "disabilityAuthorityName",
-        "Data dokumentu" to "disabilityDecisionDate", "Stopień / kategoria" to "disabilityDegree",
-        "Okres obowiązywania" to "disabilityValidity", "Rodzaj rozstrzygnięcia" to "disabilityDecisionType",
-        "Osoba wystawiająca" to "disabilityIssuerName", "Powiat / miasto" to "disabilityCounty",
-        "Podstawa prawna" to "disabilityLegalBasis", "Przepis określający skutki" to "disabilityLegalProvision",
-        "Zakres uznania" to "disabilityEquivalentEffect", "Podmiot prowadzący" to "disabilityFoundationName",
-        "Podstawa statutowa" to "disabilityFoundationStatute", "Kwalifikacje wystawiającego" to "disabilityMedicalQualification",
-        "Ocena medyczna" to "disabilityMedicalAssessment", "Skład zespołu" to "disabilityPanelMembers",
-        "Przewodniczący" to "disabilityChairperson", "Osoba zatwierdzająca" to "disabilitySignature",
-        "Tryb odwołania" to "disabilityAppealInfo", "Data wniosku" to "disabilityApplicationDate",
-        "Numer sprawy" to "disabilityCaseNumber", "Data doręczenia" to "disabilityDeliveryDate",
-        "Wynik odwołania" to "disabilityAppealOutcome", "Duplikat / zmiana" to "disabilityDuplicateInfo",
-        "Dokument źródłowy" to "disabilitySourceAttachment"
-    ) + listOf("Źródło danych" to "disabilityExtraSource", "Podstawa prawna" to "disabilityExtraLegalBasis",
-        "Data weryfikacji" to "disabilityExtraVerifiedAt", "Podmiot weryfikujący" to "disabilityExtraVerifiedBy", "Uwagi" to "disabilityExtraNotes"))
-)
-
-
 @Composable
 internal fun DocumentDetailsScreen(
     documentId: String,
@@ -437,36 +343,27 @@ internal fun DocumentDetailsScreen(
     }
 }
 
+/**
+ * Shared vCard-inspired action tile for every entry in the QR hub.
+ * Explicit actions create an offer or launch a scanner; rendering alone never shares data.
+ */
+@Composable
+private fun QrActionTile(title: String, subtitle: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
+    MoreTileSurface(Modifier.clickable(onClick = onClick).testTag(tag)) {
+        MoreTileHeading(title, subtitle, leading = {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+        }, trailing = {
+            Text("Otwórz  ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        })
+    }
+}
+
 @Composable
 private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onOpenContactBusinessCard: () -> Unit) {
     val context = LocalContext.current
-    val fields = remember { DemoIdentityStore.load(context) }
-    val shareable = fields.entries
-        .filter { it.value.isNotBlank() }
-        .sortedBy { it.key }
-        .map { it.key to it.key.replace(Regex("([a-z])([A-Z])"), "$1 $2").replaceFirstChar { ch -> ch.uppercase() } }
-    val populated = shareable.filter { fields[it.first].orEmpty().isNotBlank() }
-    val documentGroups = remember { owdDocumentGroups() }
-    val populatedByDocument = remember(populated, documentGroups) {
-        documentGroups.associate { group ->
-            group.id to group.fields.map { it.second }.filter { key -> fields[key].orEmpty().isNotBlank() && populated.any { it.first == key } }.toSet()
-        }
-    }
-    val allPopulatedKeys = populated.map { it.first }.toSet()
-    var selectionMode by remember { mutableStateOf("all") }
-    var selectedDocuments by remember { mutableStateOf(documentGroups.filter { populatedByDocument[it.id].orEmpty().isNotEmpty() }.map { it.id }.toSet()) }
-    var selectedDocumentId by remember { mutableStateOf(documentGroups.firstOrNull { populatedByDocument[it.id].orEmpty().isNotEmpty() }?.id ?: "profile") }
-    var selectedDocumentFields by remember { mutableStateOf(populatedByDocument[selectedDocumentId].orEmpty()) }
-    val selected = when (selectionMode) {
-        "documents" -> selectedDocuments.flatMap { populatedByDocument[it].orEmpty() }.toSet()
-        "document_fields" -> selectedDocumentFields.intersect(populatedByDocument[selectedDocumentId].orEmpty())
-        else -> allPopulatedKeys
-    }
-    var consent by remember { mutableStateOf(false) }
-    var purpose by remember { mutableStateOf("Przekazanie danych wskazanemu odbiorcy") }
     var offerQr by remember { mutableStateOf<Bitmap?>(null) }
     var offerQrRemainingSeconds by remember { mutableIntStateOf(0) }
-    var sessionMessage by remember { mutableStateOf("Wybierz zakres danych i zapoznaj się z informacją o ich pochodzeniu.") }
+    var sessionMessage by remember { mutableStateOf("") }
     LaunchedEffect(offerQr) {
         if (offerQr == null) {
             offerQrRemainingSeconds = 0
@@ -477,183 +374,75 @@ private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onO
                 offerQrRemainingSeconds = (offerQrRemainingSeconds - 1).coerceAtLeast(0)
             }
             offerQr = null
-            sessionMessage = "Oferta QR OWD wygasła po 180 sekundach. Utwórz nowy kod, aby rozpocząć kolejną sesję."
+            sessionMessage = "Oferta QR OWD wygasła. Utwórz nowy kod."
         }
-    }
-    var qrBranding by remember { mutableStateOf(QR_BRAND_NONE) }
-    var qrUploadedLogo by remember { mutableStateOf<Bitmap?>(null) }
-    val qrLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) runCatching { loadQrLogo(context, uri) }.onSuccess { qrUploadedLogo = it; offerQr = null }.onFailure { offerQr = null }
     }
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         val scanned = result.contents
         if (scanned != null) {
             sessionMessage = runCatching {
                 val offer = OwdSecurity.validateOffer(scanned)
-                "Rozpoznano ofertę OWD. Sesja: ${offer.getString("sessionId").take(12)}… Odbiorca musi jeszcze zaakceptować zakres i cel przed przyjęciem danych."
-            }.getOrElse { "Kod QR nie jest prawidłową lub aktywną ofertą OWD: ${it.message ?: "błąd walidacji"}" }
-        } else {
-            sessionMessage = "Skanowanie anulowano."
-        }
+                "Rozpoznano ofertę OWD. Sesja: ${offer.getString("sessionId").take(12)}… Dane nie zostały przesłane."
+            }.getOrElse { "Nieprawidłowa lub wygasła oferta OWD: ${it.message ?: "błąd walidacji"}" }
+        } else sessionMessage = "Skanowanie anulowano."
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Obywatelska Wymiana Danych", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("OWD • niezależna wymiana danych między zgodnymi aplikacjami", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        Text("Wybór danych do udostępnienia", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        if (populated.isEmpty()) {
-            Text("Brak zapisanych danych do udostępnienia. Uzupełnij je w Ustawieniach.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        } else {
-            Text("Zakres udostępnienia", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-            listOf(
-                "all" to "Wszystkie dane i dokumenty",
-                "documents" to "Wybrane dokumenty",
-                "document_fields" to "Dane z wybranego dokumentu"
-            ).forEach { (mode, label) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = selectionMode == mode, onClick = {
-                        selectionMode = mode
-                        offerQr = null
-                        consent = false
-                        if (mode == "document_fields") selectedDocumentFields = populatedByDocument[selectedDocumentId].orEmpty()
-                    })
-                    Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = if (selectionMode == mode) FontWeight.Bold else FontWeight.Medium)
-                }
-            }
-            when (selectionMode) {
-                "documents" -> {
-                    Text("Zaznacz dokumenty, których dane mają wejść do zakresu.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    documentGroups.filter { populatedByDocument[it.id].orEmpty().isNotEmpty() }.forEach { group ->
-                        val keys = populatedByDocument[group.id].orEmpty()
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Checkbox(checked = group.id in selectedDocuments, onCheckedChange = { checked ->
-                                selectedDocuments = if (checked) selectedDocuments + group.id else selectedDocuments - group.id
-                                offerQr = null
-                                consent = false
-                            })
-                            Column(Modifier.weight(1f)) {
-                                Text(group.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                                Text("${keys.size} dostępnych pól", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-                "document_fields" -> {
-                    Text("Wybierz jeden dokument, a następnie zaznacz konkretne pola.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    val availableGroups = documentGroups.filter { populatedByDocument[it.id].orEmpty().isNotEmpty() }
-                    availableGroups.forEach { group ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = selectedDocumentId == group.id, onClick = {
-                                selectedDocumentId = group.id
-                                selectedDocumentFields = populatedByDocument[group.id].orEmpty()
-                                offerQr = null
-                                consent = false
-                            })
-                            Text(group.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = if (selectedDocumentId == group.id) FontWeight.Bold else FontWeight.Medium)
-                        }
-                    }
-                    val currentGroup = documentGroups.firstOrNull { it.id == selectedDocumentId }
-                    currentGroup?.fields?.filter { it.second in populatedByDocument[selectedDocumentId].orEmpty() }?.forEach { (label, key) ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Checkbox(checked = key in selectedDocumentFields, onCheckedChange = { checked ->
-                                selectedDocumentFields = if (checked) selectedDocumentFields + key else selectedDocumentFields - key
-                                offerQr = null
-                                consent = false
-                            })
-                            Column(Modifier.weight(1f)) {
-                                Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
-                                Text(fields[key].orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-            }
-            Text("Wybrano ${selected.size} pól z ${allPopulatedKeys.size}. Zmiana zakresu unieważnia poprzednią zgodę i kod QR.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text("Kod QR", color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Generatory kodów i Obywatelska Wymiana Danych", color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall)
+        QrActionTile("Wizytówka kontaktowa vCard 4.0", "Dane osoby lub organizacji, zapis VCF i kod QR.",
+            Icons.Filled.Badge, "qr-contact-card", onOpenContactBusinessCard)
+        QrActionTile("Utwórz kod QR sesji OWD", "Jedno dotknięcie — oferta sesji ważna 180 sekund, bez danych osobowych.",
+            Icons.Filled.QrCode2, "qr-create-offer") {
+            offerQr = null
+            runCatching {
+                // An offer contains only protocol metadata, nonce and public key.
+                // No profile store is accessed and no transfer is performed here.
+                val (offer, _) = OwdSecurity.createOffer()
+                generateBrandedQr(context, offer.encodedQrPayload, QR_BRAND_NONE, null)
+            }.onSuccess {
+                offerQrRemainingSeconds = 180
+                offerQr = it
+                sessionMessage = "Utworzono ofertę sesji OWD."
+            }.onFailure { sessionMessage = it.message ?: "Nie udało się utworzyć sesji." }
         }
-        OutlinedTextField(value = purpose, onValueChange = { purpose = it; consent = false; offerQr = null },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Cel udostępnienia") }, minLines = 2)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Checkbox(checked = consent, onCheckedChange = { consent = it; offerQr = null })
-            Text("Potwierdzam świadomy wybór zakresu i celu udostępnienia danych.", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
-        }
-        QrBrandingControls(
-            branding = qrBranding,
-            onBrandingChange = { qrBranding = it; offerQr = null },
-            logoLoaded = qrUploadedLogo != null,
-            onChooseLogo = { qrLogoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) },
-            onClearLogo = { qrUploadedLogo = null; offerQr = null }
-        )
-        Button(
-            onClick = {
-                runCatching {
-                    require(selected.isNotEmpty()) { "Wybrany zakres nie zawiera żadnych uzupełnionych pól." }
-                    require(purpose.isNotBlank()) { "Podaj cel udostępnienia." }
-                    val (offer, _) = OwdSecurity.createOffer()
-                    generateBrandedQr(context, offer.encodedQrPayload, qrBranding, qrUploadedLogo)
-                }.onSuccess {
-                    offerQr = it
-                    sessionMessage = "Utworzono krótkotrwałą ofertę sesji. QR nie zawiera wybranych danych osobowych."
-                }.onFailure { sessionMessage = it.message ?: "Nie udało się utworzyć sesji." }
-            },
-            enabled = consent && selected.isNotEmpty() && purpose.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Utwórz kod QR sesji OWD") }
-        OutlinedButton(
-            onClick = {
-                val options = ScanOptions().apply {
-                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    setPrompt("Zeskanuj kod sesji OWD drugiego urządzenia")
-                    setBeepEnabled(false)
-                    setOrientationLocked(false)
-                }
-                scanLauncher.launch(options)
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Skanuj kod QR OWD") }
-        Text(sessionMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         offerQr?.let { bitmap ->
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Oferta sesji OWD • pozostało ${offerQrRemainingSeconds / 60}:${(offerQrRemainingSeconds % 60).toString().padStart(2, '0')}",
-                        color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold
-                    )
-                    Image(bitmap.asImageBitmap(), contentDescription = "Kod QR oferty sesji OWD", modifier = Modifier.size(250.dp))
-                     Text("To inicjuje sesję kryptograficzną. Skaner OWD potrafi rozpoznać i zweryfikować ofertę; wymiana kluczy, przesłanie rekordów i potwierdzenie odbioru wymagają jeszcze pełnego połączenia obu urządzeń.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenContactBusinessCard),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(Icons.Filled.Badge, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Wizytówka kontaktowa vCard 4.0", color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("Edytuj dane osoby lub organizacji, zapisz plik VCF i wygeneruj kod QR wizytówki.",
+                    Text("Oferta OWD • ${offerQrRemainingSeconds / 60}:${(offerQrRemainingSeconds % 60).toString().padStart(2, '0')}",
+                        fontWeight = FontWeight.Bold)
+                    Image(bitmap.asImageBitmap(), contentDescription = "Kod QR oferty sesji OWD",
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).testTag("qr-offer-image"), contentScale = ContentScale.Fit)
+                    Text("Kod nie zawiera danych osobowych. Obecna wersja rozpoznaje ofertę, ale nie realizuje jeszcze transferu rekordów.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { offerQr = null; sessionMessage = "Zamknięto ofertę OWD." },
+                        modifier = Modifier.fillMaxWidth()) { Text("Zamknij kod") }
                 }
-                Text("Otwórz  ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
         }
-        OutlinedButton(onClick = onOpenVCard, modifier = Modifier.fillMaxWidth()) { Text("Generator QR z istniejącego pliku vCard") }
-        OutlinedButton(onClick = onOpenWebsite, modifier = Modifier.fillMaxWidth()) { Text("Otwórz generator kodu strony internetowej") }
-        Text("Prywatność: dane nie są umieszczane w kodzie inicjującym. Odbiorca i cel muszą zostać zweryfikowani przed właściwym transferem. Dane rodzinne/rodowe są całkowicie wyłączone z obecnego zakresu OWD.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        QrActionTile("Skanuj kod QR OWD", "Rozpoznaj i zweryfikuj ofertę drugiego urządzenia.",
+            Icons.Filled.QrCode2, "qr-scan-offer") {
+            scanLauncher.launch(ScanOptions().apply {
+                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                setPrompt("Zeskanuj kod sesji OWD drugiego urządzenia")
+                setBeepEnabled(false)
+                setOrientationLocked(false)
+            })
+        }
+        QrActionTile("Generator QR z pliku vCard", "Wczytaj istniejący plik VCF lub użyj danych kontaktowych.",
+            Icons.Filled.Badge, "qr-vcard-generator", onOpenVCard)
+        QrActionTile("Kod QR strony internetowej", "Wprowadź adres URL i zapisz grafikę QR.",
+            Icons.Filled.Public, "qr-website-generator", onOpenWebsite)
+        if (sessionMessage.isNotBlank()) Text(sessionMessage, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall)
+        Text("Oferty OWD nie zawierają danych osobowych. Właściwy transfer wymaga osobnego bezpiecznego połączenia i autoryzacji odbiorcy.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 

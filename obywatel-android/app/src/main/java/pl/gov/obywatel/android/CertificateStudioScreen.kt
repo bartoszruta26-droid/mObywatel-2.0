@@ -446,7 +446,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
                 OutlinedButton(onClick = { importPicker.launch(arrayOf("image/svg+xml", "image/png", "image/jpeg", "image/webp", "application/pdf", "application/pkix-cert", "application/x-x509-ca-cert", "application/x-pem-file", "application/xml", "text/xml", "text/plain", "application/octet-stream")) },
                     modifier = Modifier.fillMaxWidth()) { Text("Dodaj zasób z pliku") }
                 assets.forEach { asset ->
-                    Card(Modifier.fillMaxWidth()) {
+                    MoreTileSurface {
                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             val preview = remember(asset.id) { DocumentBrandStore.preview(context, asset.id, asset) }
                             if (preview != null) Image(preview.asImageBitmap(), contentDescription = asset.label, modifier = Modifier.size(52.dp))
@@ -570,7 +570,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             }
         }
         if (previewPdfBitmap != null && section == "generator") {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            MoreTileSurface {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Podgląd wygenerowanego certyfikatu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Image(previewPdfBitmap!!.asImageBitmap(), contentDescription = "Podgląd certyfikatu PDF",
@@ -583,7 +583,7 @@ internal fun CertificateStudioScreen(onBack: () -> Unit, onOpenDigitalCertificat
             }
         }
         if (previewSvg != null && section in setOf("signature", "stamp")) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            MoreTileSurface {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Podgląd wygenerowanej grafiki", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(previewTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
