@@ -182,6 +182,43 @@ internal object DocumentTileStackState {
         return (y.toDouble() / stripHeight.toDouble()).toInt().coerceAtMost(memberCount - 1)
     }
 
+    /**
+     * All cards share a width and height; the entire staggered stack fits its grid cell.
+     * Reserve at most 22% of the cell width for the horizontal fan, even for long stacks.
+     * Coordinates are pixels, and offsets are rounded consistently with the Compose layout.
+     */
+    data class StaggeredGeometry(
+        val cardWidth: Float, val cardHeight: Float, val stepX: Float, val stepY: Float,
+        val memberCount: Int
+    ) {
+        fun left(index: Int): Float = kotlin.math.round(stepX * index)
+        fun top(index: Int): Float = kotlin.math.round(stepY * index)
+
+        /** The foremost overlapping card wins; the empty corners do not select a card. */
+        fun memberAt(x: Float, y: Float): Int? {
+            if (!x.isFinite() || !y.isFinite() || x < 0f || y < 0f) return null
+            for (index in memberCount - 1 downTo 0) {
+                val dx = x - left(index)
+                val dy = y - top(index)
+                if (dx >= 0f && dx < cardWidth && dy >= 0f && dy < cardHeight) return index
+            }
+            return null
+        }
+    }
+
+    fun staggeredGeometry(width: Float, height: Float, stripHeight: Float,
+                         preferredStepX: Float, memberCount: Int): StaggeredGeometry? {
+        if (memberCount <= 0 || !width.isFinite() || !height.isFinite() ||
+            !stripHeight.isFinite() || !preferredStepX.isFinite() ||
+            width < 1f || height < 1f || stripHeight <= 0f || preferredStepX < 0f) return null
+        val layers = memberCount - 1
+        val stepX = if (layers == 0) 0f else minOf(preferredStepX, width * 0.22f / layers)
+        val totalX = kotlin.math.round(stepX * layers)
+        val totalY = kotlin.math.round(stripHeight * layers)
+        if (!totalX.isFinite() || !totalY.isFinite() || totalY >= height || totalX >= width) return null
+        return StaggeredGeometry(width - totalX, height - totalY, stepX, stripHeight, memberCount)
+    }
+
     /** Split BEFORE the selected member. Index zero moves the complete stack instead. */
     fun splitAt(stacks: Map<String, List<String>>, rootId: String, memberIndex: Int): Map<String, List<String>> {
         val members = stacks[rootId] ?: return stacks
