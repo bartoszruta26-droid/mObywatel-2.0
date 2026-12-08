@@ -69,7 +69,9 @@ internal object NextcloudAccountStore {
 internal data class NextcloudItem(val label: String, val detail: String)
 internal data class NextcloudUser(val uid: String)
 internal data class NextcloudTable(val id: Long, val title: String, val rowsCount: Int)
-internal data class NextcloudTableColumn(val id: Long, val title: String, val type: String)
+internal data class NextcloudTableColumn(val id: Long, val title: String, val type: String, val subtype: String = "") {
+    val supportsNativeEdit: Boolean get() = type == "text" && subtype == "line"
+}
 internal data class NextcloudTableRow(val id: Long, val cells: Map<Long, String>)
 internal const val NEXTCLOUD_TABLE_PAGE_SIZE = 50
 
@@ -94,9 +96,21 @@ internal object NextcloudTablesCodec {
         require(a.length() <= 200) { "Tabela przekracza limit kolumn." }
         return (0 until a.length()).map { i ->
             val c = a.getJSONObject(i)
-            NextcloudTableColumn(c.getLong("id"), c.optString("title").take(200), c.optString("type").take(80))
+            NextcloudTableColumn(c.getLong("id"), c.optString("title").take(200), c.optString("type").take(80), c.optString("subtype").take(80))
         }.distinctBy { it.id }
     }
+    fun textChanges(columns: List<NextcloudTableColumn>, changes: Map<Long, String>): String {
+        require(changes.isNotEmpty() && changes.size <= 200)
+        val allowed = columns.filter { it.supportsNativeEdit }.map { it.id }.toSet()
+        val data = JSONObject()
+        changes.forEach { (id, value) ->
+            require(id > 0 && id in allowed && value.length <= 4000)
+            data.put(id.toString(), value)
+        }
+        // API v1 accepts a column-ID keyed map in the data parameter.
+        return JSONObject().put("data", data).toString()
+    }
+
     fun rows(raw: String): List<NextcloudTableRow> {
         val a = array(raw)
         require(a.length() <= NEXTCLOUD_TABLE_PAGE_SIZE) { "Serwer nie zastosował limitu wierszy." }
@@ -125,11 +139,11 @@ internal interface NextcloudGateway {
 internal class NextcloudClient(private val account: NextcloudAccount) : NextcloudGateway {
     private val base = NextcloudUrls.base(account.server)
     private val http = OkHttpClient.Builder()
-        .followRedirects(false).followSslRedirects(false)
+        .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(35, TimeUnit.SECONDS).build()
 
-    private fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false): String {
+    private fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false, json: String? = null): String {
         require(url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
             url.encodedPath.startsWith(base.encodedPath))
         val builder = Request.Builder().url(url)
@@ -138,7 +152,9 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
             .header("Cache-Control", "no-store")
         if (ocs) builder.header("OCS-APIRequest", "true")
         if (xml != null) builder.header("Depth", "1")
-        builder.method(method, xml?.toRequestBody("application/xml; charset=utf-8".toMediaType()))
+        require(xml == null || json == null)
+        builder.method(method, json?.toRequestBody("application/json; charset=utf-8".toMediaType())
+            ?: xml?.toRequestBody("application/xml; charset=utf-8".toMediaType()))
         http.newCall(builder.build()).execute().use { response ->
             check(response.isSuccessful) { "Serwer odpowiedział HTTP ${response.code}. Sprawdź adres, uprawnienia i dostępność modułu." }
             val body = requireNotNull(response.body)
@@ -205,6 +221,30 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
             .newBuilder().addQueryParameter("limit", NEXTCLOUD_TABLE_PAGE_SIZE.toString())
             .addQueryParameter("offset", offset.toString()).build()
         return NextcloudTablesCodec.rows(get(url))
+    }
+
+    fun createTableRow(tableId: Long, columns: List<NextcloudTableColumn>, changes: Map<Long, String>) {
+        require(tableId > 0)
+        val url = NextcloudUrls.endpoint(base, "index.php", "apps", "tables", "api", "1", "tables", tableId.toString(), "rows")
+        val response = JSONObject(get(url, method = "POST", json = NextcloudTablesCodec.textChanges(columns, changes)))
+        check(response.getLong("id") > 0 && response.getLong("tableId") == tableId)
+    }
+
+    fun updateTableRow(tableId: Long, rowId: Long, columns: List<NextcloudTableColumn>, changes: Map<Long, String>) {
+        require(tableId > 0 && rowId > 0)
+        val url = NextcloudUrls.endpoint(base, "index.php", "apps", "tables", "api", "1", "rows", rowId.toString())
+        val current = JSONObject(get(url))
+        check(current.getLong("id") == rowId && current.getLong("tableId") == tableId)
+        val response = JSONObject(get(url, method = "PUT", json = NextcloudTablesCodec.textChanges(columns, changes)))
+        check(response.getLong("id") == rowId && response.getLong("tableId") == tableId)
+    }
+
+    fun deleteTableRow(tableId: Long, rowId: Long) {
+        require(tableId > 0 && rowId > 0)
+        val url = NextcloudUrls.endpoint(base, "index.php", "apps", "tables", "api", "1", "rows", rowId.toString())
+        val current = JSONObject(get(url))
+        check(current.getLong("id") == rowId && current.getLong("tableId") == tableId)
+        get(url, method = "DELETE")
     }
 
     companion object {
