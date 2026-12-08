@@ -9,7 +9,11 @@ import android.graphics.Color
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +58,22 @@ private fun fileQrBitmap(payload: String, profile: QrFileProtocol.Profile): Bitm
         if (matrix[i % matrix.width, i / matrix.width]) Color.BLACK else Color.WHITE
     }
     return Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+}
+
+/** Integer-scale rendering avoids blurred QR modules on different screen resolutions. */
+@Composable
+private fun PixelAlignedQr(bitmap: Bitmap, description: String, modifier: Modifier) {
+    val image = remember(bitmap) { bitmap.asImageBitmap() }
+    Canvas(modifier.semantics { contentDescription = description }) {
+        drawRect(androidx.compose.ui.graphics.Color.White)
+        val scale = minOf(size.width.toInt() / image.width, size.height.toInt() / image.height)
+        if (scale >= 1) {
+            val width = image.width * scale
+            val height = image.height * scale
+            drawImage(image, dstOffset = IntOffset((size.width.toInt() - width) / 2, (size.height.toInt() - height) / 2),
+                dstSize = IntSize(width, height), filterQuality = FilterQuality.None)
+        }
+    }
 }
 
 @Composable
@@ -215,7 +235,7 @@ internal fun QrFileTransferScreen() {
                     Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
                         Text("Ramka ${index + 1} / ${repairSelection?.size ?: frames?.size ?: 0}")
-                        bitmap?.let { Image(it.asImageBitmap(), "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f), filterQuality = FilterQuality.None) }
+                        bitmap?.let { PixelAlignedQr(it, "Kod transferu pliku", Modifier.fillMaxWidth().weight(1f)) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Tempo: $interval ms")
                             TextButton(onClick = { interval = (interval + 100).coerceAtMost(900) }) { Text("Wolniej") }
@@ -267,7 +287,7 @@ internal fun QrFileTransferScreen() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Nadawca skanuje ten kod, aby ponowić brakujące bloki.")
-                        Image(request.asImageBitmap(), "Żądanie naprawy", Modifier.fillMaxWidth().weight(1f), filterQuality = FilterQuality.None)
+                        PixelAlignedQr(request, "Żądanie naprawy", Modifier.fillMaxWidth().weight(1f))
                         Button(onClick = { requestBitmap = null; receiving = true }) { Text("Wznów odbiór") }
                         TextButton(onClick = { requestBitmap = null }) { Text("Zamknij") }
                     }
