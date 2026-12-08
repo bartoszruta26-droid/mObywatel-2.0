@@ -92,6 +92,14 @@ class QrFileProtocolTest {
         assertFalse(unchanged.meta.compressed)
         assertEquals(random.size, unchanged.meta.wireSize)
     }
+    @Test fun evenSmallBeneficialCompressionIsRetained() {
+        val data = "ABCD".repeat(8).toByteArray()
+        val tx = QrFileProtocol.encode("short.md", "text/markdown", data, compress = true)
+        assertTrue(tx.meta.compressed)
+        assertTrue(tx.meta.wireSize < data.size)
+        assertTrue(data.size - tx.meta.wireSize < 32)
+        assertArrayEquals(data, requireNotNull(QrFileProtocol.Receiver().accept(tx.single())).bytes)
+    }
     @Test fun supportsMaximumWireSizeAndAllQrPayloadsFit() {
         val bytes = ByteArray(QrFileProtocol.MAX_WIRE_BYTES) { (33 + (it * 31 + it / 997) % 94).toByte() }
         val tx = QrFileProtocol.encode("../../żółć.txt", "text/plain", bytes, QrFileProtocol.Profile.DENSE)
