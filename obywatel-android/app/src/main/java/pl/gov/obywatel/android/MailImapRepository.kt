@@ -192,9 +192,17 @@ internal object MailImapRepository {
 
     @Synchronized
     fun read(context: Context, account: MailAccountConfig, password: String, header: MailHeader): MailBody {
+        val bodyAccount = "body:" + account.cacheIdentity()
+        MailIndexStore.readRecord(context, bodyAccount, header.key)?.let {
+            return MailBody(it.getValue("text"), it["truncated"].toBoolean())
+        }
         val existing = bodies.loadStrict(context)
-        val same = existing["meta"]?.get("account") == account.cacheIdentity()
-        if (same) existing[header.key]?.let { return MailBody(it.getValue("text"), it["truncated"].toBoolean()) }
+        if (existing["meta"]?.get("account") == account.cacheIdentity()) {
+            existing[header.key]?.let {
+                MailIndexStore.putRecord(context, bodyAccount, header.key, it)
+                return MailBody(it.getValue("text"), it["truncated"].toBoolean())
+            }
+        }
         val result = if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
             val msg = folder.messages.firstOrNull { folder.getUID(it) == header.popUid }
                 ?: error("Wiadomość nie jest już dostępna.")
@@ -208,12 +216,8 @@ internal object MailImapRepository {
                 extractBody(msg, 0) ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
             } finally { if (folder.isOpen) folder.close(false) }
         }
-        val retained = if (same) existing.filterKeys { it != "meta" && it != header.key }.entries.toList().takeLast(19) else emptyList()
-        bodies.save(context, buildMap {
-            put("meta", mapOf("account" to account.cacheIdentity()))
-            retained.forEach { put(it.key, it.value) }
-            put(header.key, mapOf("text" to result.text, "truncated" to result.truncated.toString()))
-        })
+        MailIndexStore.putRecord(context, bodyAccount, header.key,
+            mapOf("text" to result.text, "truncated" to result.truncated.toString()))
         return result
     }
 
