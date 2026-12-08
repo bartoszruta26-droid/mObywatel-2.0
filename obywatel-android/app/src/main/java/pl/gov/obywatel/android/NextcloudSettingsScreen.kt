@@ -184,7 +184,7 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
             when (selected) {
                 NextcloudModule.PASSWORDS -> Text("Własny magazyn haseł otwiera się w przeglądarce. Natywny adapter sesji, odblokowania i szyfrowania Passwords wymaga dalszej implementacji. Hasła nie są pobierane do AI, schowka ani powiadomień.")
                 NextcloudModule.FILES -> Text("Pierwszy etap: odczyt listy głównego katalogu WebDAV. Nawigacja folderów, pobieranie i zapisywanie plików wymagają dalszego wdrożenia.")
-                NextcloudModule.TABLES -> Text("Odczyt tabel, kolumn i stron wierszy. Edycja danych pozostaje dostępna w module WWW.")
+                NextcloudModule.TABLES -> Text("Odczyt tabel i wierszy oraz edycja zwykłych pól tekstowych. Złożone typy pól edytuj w module WWW.")
                 NextcloudModule.NOTES -> Text("Pierwszy etap: lista tytułów i kategorii. Edycja treści, wersjonowanie oraz synchronizacja wymagają dalszego wdrożenia.")
                 NextcloudModule.CALENDAR, NextcloudModule.TASKS -> {
                     Text("Pierwszy etap: odczyt kolekcji CalDAV. Import zdarzeń i zadań, cykliczność oraz synchronizacja wymagają dalszego wdrożenia.")
@@ -242,7 +242,7 @@ private fun OfficialDeadlinePanel() {
     }
 }
 
-/** Native read-only Tables browser; no rows are persisted or forwarded to other services. */
+/** Native Tables browser; no rows are persisted or forwarded to other services. */
 @Composable
 private fun NextcloudTablesPanel(account: NextcloudAccount) {
     val scope = rememberCoroutineScope()
@@ -254,6 +254,11 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
     var busy by remember(account) { mutableStateOf(false) }
     var status by remember(account) { mutableStateOf("") }
     var loaded by remember(account) { mutableStateOf(false) }
+    var editing by remember(account) { mutableStateOf(false) }
+    var editRow by remember(account) { mutableStateOf<NextcloudTableRow?>(null) }
+    var deleteRow by remember(account) { mutableStateOf<NextcloudTableRow?>(null) }
+    var draft by remember(account) { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var refreshRequired by remember(account) { mutableStateOf(false) }
 
     fun run(block: suspend () -> Unit) {
         if (busy) return
@@ -275,6 +280,25 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
         columns = result.first
         rows = result.second
         offset = start
+        refreshRequired = false
+    }
+
+    fun mutate(target: NextcloudTable, action: (NextcloudClient) -> Unit) = run {
+        refreshRequired = true
+        try {
+            withContext(Dispatchers.IO) { action(NextcloudClient(account)) }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) {
+            status = "Nie potwierdzono operacji. Odśwież tabelę przed ponowieniem; zapis mógł dotrzeć do serwera."
+            return@run
+        }
+        try {
+            val result = withContext(Dispatchers.IO) { NextcloudClient(account).tableRows(target.id, offset) }
+            rows = result
+            refreshRequired = false
+            status = "Serwer potwierdził operację. Odświeżono wiersze."
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { status = "Serwer potwierdził operację, ale odświeżenie nie powiodło się." }
     }
 
     CollapsibleGraphicSettingsSection("Dostępne tabele") {
@@ -282,7 +306,7 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
             run {
                 tables = withContext(Dispatchers.IO) { NextcloudClient(account).tables() }
                 loaded = true
-                table = null; columns = emptyList(); rows = emptyList(); offset = 0
+                table = null; columns = emptyList(); rows = emptyList(); offset = 0; refreshRequired = false
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("Pobierz listę tabel") }
         if (loaded && tables.isEmpty()) Text("Brak dostępnych tabel.")
@@ -296,11 +320,16 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
     if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
     table?.let { current ->
         Text(current.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        TextButton(enabled = !busy, onClick = { open(current, offset) }) { Text("Odśwież tabelę") }
+        if (refreshRequired) Text("Odśwież dane przed kolejną zmianą.", color = MaterialTheme.colorScheme.error)
         CollapsibleGraphicSettingsSection("Kolumny") {
             columns.forEach { column -> Text("${column.title} · ${column.type}") }
             if (columns.isEmpty()) Text("Brak kolumn.")
         }
         CollapsibleGraphicSettingsSection("Wiersze") {
+            Button(enabled = !busy && !refreshRequired && columns.any { it.supportsNativeEdit }, onClick = {
+                editRow = null; draft = emptyMap(); editing = true
+            }) { Text("Dodaj wiersz") }
             Text("Od: ${offset + 1} · na stronie: ${rows.size}")
             if (rows.isEmpty()) Text("Brak wierszy na tej stronie.")
             rows.forEach { row ->
@@ -310,6 +339,12 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
                             Text(column.title, fontWeight = FontWeight.SemiBold)
                             Text(row.cells[column.id].orEmpty().ifBlank { "—" })
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(enabled = !busy && !refreshRequired && columns.any { it.supportsNativeEdit }, onClick = {
+                                editRow = row; draft = emptyMap(); editing = true
+                            }) { Text("Edytuj") }
+                            TextButton(enabled = !busy && !refreshRequired, onClick = { deleteRow = row }) { Text("Usuń") }
+                        }
                     }
                 }
             }
@@ -318,5 +353,45 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
                 TextButton(enabled = !busy && rows.size == NEXTCLOUD_TABLE_PAGE_SIZE, onClick = { open(current, offset + NEXTCLOUD_TABLE_PAGE_SIZE) }) { Text("Następna") }
             }
         }
+        if (editing) {
+            val original = editRow
+            val editable = columns.filter { it.supportsNativeEdit }
+            AlertDialog(onDismissRequest = { editing = false; draft = emptyMap() },
+                title = { Text(if (original == null) "Nowy wiersz" else "Edytuj wiersz ${original.id}") },
+                text = {
+                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Edytor obsługuje zwykły tekst. Pozostałe kolumny nie będą zmieniane.")
+                        editable.forEach { column ->
+                            val old = original?.cells?.get(column.id).orEmpty()
+                            OutlinedTextField(draft[column.id] ?: old, { value ->
+                                if (value.length <= 4000) draft = draft + (column.id to value)
+                            }, label = { Text(column.title) }, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                },
+                confirmButton = {
+                    val changes = draft.filter { (id, value) -> original == null || value != original.cells[id].orEmpty() }
+                    TextButton(enabled = !busy && !refreshRequired && changes.isNotEmpty(), onClick = {
+                        editing = false; draft = emptyMap()
+                        mutate(current) { client ->
+                            if (original == null) client.createTableRow(current.id, columns, changes)
+                            else client.updateTableRow(current.id, original.id, columns, changes)
+                        }
+                    }) { Text("Zapisz na serwerze") }
+                },
+                dismissButton = { TextButton(onClick = { editing = false; draft = emptyMap() }) { Text("Anuluj") } }
+            )
+        }
+        deleteRow?.let { row ->
+            AlertDialog(onDismissRequest = { deleteRow = null }, title = { Text("Usunąć wiersz ${row.id}?") },
+                text = { Text("Wiersz zostanie usunięty z tabeli „${current.title}” na serwerze Nextcloud.") },
+                confirmButton = { TextButton(enabled = !busy && !refreshRequired, onClick = {
+                    deleteRow = null
+                    mutate(current) { it.deleteTableRow(current.id, row.id) }
+                }) { Text("Usuń z serwera") } },
+                dismissButton = { TextButton(onClick = { deleteRow = null }) { Text("Anuluj") } })
+        }
+
     }
 }
