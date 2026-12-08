@@ -6,6 +6,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MailImapPolicyTest {
+    @Test fun historyPagesCoverMoreThanPreviousFourThousandLimit() {
+        var end = 10453
+        val received = mutableListOf<Int>()
+        while (true) {
+            val page = mailPageRange(end, 150) ?: break
+            assertTrue(page.count() <= 150)
+            received.addAll(page.toList())
+            end = page.first - 1
+        }
+        assertEquals(10453, received.size)
+        assertEquals((1..10453).toSet(), received.toSet())
+        assertNull(mailPageRange(0, 150))
+        assertEquals(1..9, mailPageRange(9, 150))
+    }
+
     @Test fun folderRolesUseServerAttributesAndLocalizedNames() {
         assertEquals("inbox", MailImapRepository.classifyFolder("INBOX", emptyList()))
         assertEquals("trash", MailImapRepository.classifyFolder("INBOX/Kosz", emptyList()))
