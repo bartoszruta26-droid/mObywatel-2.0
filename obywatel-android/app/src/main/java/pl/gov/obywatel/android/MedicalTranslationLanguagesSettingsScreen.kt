@@ -160,7 +160,7 @@ internal fun MedicalTranslationLanguagesSettingsScreen(onBack: () -> Unit) {
         Text("Języki i tłumaczenia", style = MaterialTheme.typography.headlineSmall)
         Text("Modele tłumaczeniowe ML Kit są przechowywane lokalnie na urządzeniu. Treść zaświadczenia jest tłumaczona lokalnie.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card {
+        CollapsibleGraphicSettingsSection("Automatyczne pobieranie") {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = automatic, onCheckedChange = {
@@ -178,7 +178,7 @@ internal fun MedicalTranslationLanguagesSettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Text("Dostępne modele językowe", style = MaterialTheme.typography.titleMedium)
+        CollapsibleGraphicSettingsSection("Dostępne modele językowe") {
         if (inventory is MedicalTranslationModelInventory.ReadError) {
             Text(
                 "Nie udało się odczytać listy modeli. Statusów dostępności nie można teraz ustalić; nie oznaczają one braku modelu.",
@@ -218,6 +218,7 @@ internal fun MedicalTranslationLanguagesSettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
         Text(MedicalTranslationModelRepository.sizeDescription(), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
