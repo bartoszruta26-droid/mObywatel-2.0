@@ -1296,7 +1296,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments -> showDemoDocuments = false
             showDisabilitySettings -> { showDisabilitySettings = false; showSettingsMenu = true }
             showCertificates -> { showCertificates = false; showSettingsMenu = true }
-            activeService == "Ustawienia AI" || activeService == "Nextcloud" -> { activeService = null; showSettingsMenu = true }
+            activeService in setOf("Ustawienia AI", "Nextcloud", "Ustawienia poczty", "Ustawienia powiadomień") -> { activeService = null; showSettingsMenu = true }
             activeService != null -> activeService = null
             selectedTab == 1 || selectedTab == 2 || selectedTab == 3 || selectedTab == 4 -> selectedTab = 0
             // Na ekranie głównym pozostawiamy domyślne zachowanie Androida.
@@ -1565,6 +1565,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
+                        onManageMail = { showSettingsMenu = false; activeService = "Ustawienia poczty" },
+                        onManageNotifications = { showSettingsMenu = false; activeService = "Ustawienia powiadomień" },
                         onManageNextcloud = { showSettingsMenu = false; activeService = "Nextcloud" },
                         onManageTranslationLanguages = { showSettingsMenu = false; showTranslationLanguageSettings = true },
                         onManageTorClients = { showSettingsMenu = false; showTorClientSettings = true },
@@ -1673,6 +1675,10 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     }
                     showCertificates -> CertificateStudioScreen(onBack = { showCertificates = false; showSettingsMenu = true }, onOpenDigitalCertificates = { settingsDocumentEditor = "signed_pdf" })
                     activeService == "Powiadomienia" -> LocalExpiryRemindersScreen(onBack = { activeService = null })
+                    activeService == "Ostatnie powiadomienia" -> RecentNotificationsScreen(onBack = { activeService = null })
+                    activeService == "Ustawienia powiadomień" -> LocalExpiryRemindersScreen(onBack = { activeService = null; showSettingsMenu = true })
+                    activeService == "Wiadomości" -> MailInboxScreen(onBack = { activeService = null })
+                    activeService == "Ustawienia poczty" -> MailSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Historia działań" -> ActivityHistoryScreen(
                         onBack = { activeService = null }
                     )
@@ -1817,7 +1823,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 Header(
                                     onOpenAssistant = { activeService = "Asystent" },
                                     onOpenMessages = { activeService = "Wiadomości" },
-                                    onOpenNotifications = { activeService = "Powiadomienia" }
+                                    onOpenNotifications = { activeService = "Ostatnie powiadomienia" }
                                 )
                             }
                             Column(
@@ -2367,7 +2373,7 @@ private fun MoreMenuScreen(
         Text("Więcej", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Informacje, bezpieczeństwo i ustawienia", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Historia działań", "Lista czynności w aplikacji", Icons.Filled.CalendarMonth, onOpenHistory)
-        ProfileActionCard("Powiadomienia", "Terminy i przypomnienia lokalne", Icons.Filled.NotificationsNone, onOpenNotifications)
+        ProfileActionCard("Powiadomienia", "Ustawienia, historia i przypomnienia", Icons.Filled.NotificationsNone, onOpenNotifications)
         ProfileActionCard("Ustawienia", "Dane, wygląd i preferencje", Icons.Filled.Settings, onOpenSettings)
         ProfileActionCard("Informacje prawne", "Podstawy prawne, prawa obywatelskie i zasady działania aplikacji", Icons.Filled.Description, onOpenLegalInformation)
         ProfileActionCard("Pomoc i informacje", "Instrukcje korzystania z aplikacji", Icons.Filled.Info, onOpenHelp)
@@ -2948,6 +2954,8 @@ private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
     onManageAi: () -> Unit,
+    onManageMail: () -> Unit,
+    onManageNotifications: () -> Unit,
     onManageNextcloud: () -> Unit,
     onManageTranslationLanguages: () -> Unit,
     onManageTorClients: () -> Unit,
@@ -2990,8 +2998,13 @@ private fun SettingsMenuScreen(
             fontWeight = FontWeight.Bold)
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
-        ProfileActionCard("Ustawienia AI", "Tryb pracy, modele Qwen, pobieranie i instalacja", Icons.Filled.Settings, onManageAi)
+        CollapsibleGraphicSettingsSection("Komunikacja i integracje") {
+        ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
+        ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
+        ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
         ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy i notatki", Icons.Filled.Settings, onManageNextcloud)
+        }
+        CollapsibleGraphicSettingsSection("Bezpieczeństwo i wygląd aplikacji") {
         var showLocalPin by remember { mutableStateOf(false) }
         ProfileActionCard("PIN aplikacji", "Ustaw, zmień lub wyłącz PIN (0–8 cyfr)", Icons.Filled.Security) {
             showLocalPin = !showLocalPin
@@ -3027,7 +3040,8 @@ private fun SettingsMenuScreen(
             Icons.Filled.Badge,
             onManageCredentialAppearance
         )
-        Text("Narzędzia i dokumenty", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        }
+        CollapsibleGraphicSettingsSection("Narzędzia i dokumenty") {
         ProfileActionCard(
             "Archiwum materiałów – pobierz moje pliki",
             "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu",
@@ -3050,6 +3064,8 @@ private fun SettingsMenuScreen(
             Icons.Filled.Description,
             onManageDocumentBrandAssets
         )
+        }
+        CollapsibleGraphicSettingsSection("Kopie zapasowe i przenoszenie danych") {
         MoreResourceTile("Automatyczna kopia zaszyfrowana", "3 poddokumenty", R.drawable.lib_ic_lock,
             "Otwórz  ›", modifier = Modifier.testTag("settings-automatic-recovery")) { showRecovery = true }
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
@@ -3057,6 +3073,8 @@ private fun SettingsMenuScreen(
         ProfileActionCard("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", Icons.Filled.Description, onExportAll)
         ProfileActionCard("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", Icons.Filled.Description, onImportAll)
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        }
+        CollapsibleGraphicSettingsSection("Edycja danych i rachunków") {
         ProfileActionCard(
             "Edytuj dane dokumentów",
             "Otwórz katalog wszystkich dokumentów, uporządkowany w rozwijane grupy. Każdy dokument ma osobny formularz edycji.",
@@ -3064,6 +3082,7 @@ private fun SettingsMenuScreen(
             onManageDocumentEditing
         )
         ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
+        }
         Text("Dane możesz uzupełniać własnym oświadczeniem, wskazując ich źródło, podstawę i zakres odpowiedzialności.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
