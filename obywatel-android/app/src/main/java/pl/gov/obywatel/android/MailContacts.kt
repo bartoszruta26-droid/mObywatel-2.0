@@ -126,3 +126,22 @@ internal object MailContactStore {
         })
     }
 }
+
+internal fun mailAddresses(raw: String): List<String> = runCatching {
+    InternetAddress.parse(raw, true).mapNotNull { validContactEmail(it.address) }
+}.getOrDefault(emptyList())
+
+internal fun mailHeaderHasAddress(header: MailHeader, address: String): Boolean =
+    (mailAddresses(header.sender) + mailAddresses(header.recipient) + mailAddresses(header.cc))
+        .any { it.equals(address, true) }
+
+internal fun mailRecipientSuggestions(contacts: List<MailContact>, input: String): List<String> {
+    val term = input.substringAfterLast(',').trim()
+    if (term.isBlank()) return emptyList()
+    val already = mailAddresses(input.substringBeforeLast(',', "")).map { it.lowercase(Locale.ROOT) }.toSet()
+    return contacts.filter { it.matches(term) }.flatMap { it.emails }
+        .distinctBy { it.lowercase(Locale.ROOT) }.filter { it.lowercase(Locale.ROOT) !in already }.take(8)
+}
+
+internal fun mailApplySuggestion(input: String, suggestion: String): String =
+    if (',' in input) input.substringBeforeLast(',') + ", " + suggestion else suggestion
