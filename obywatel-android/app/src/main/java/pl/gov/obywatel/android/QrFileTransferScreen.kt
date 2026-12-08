@@ -146,7 +146,7 @@ internal fun QrFileTransferScreen() {
         if (file != null) {
             busy = true
             try {
-                frames = withContext(Dispatchers.Default) { QrFileProtocol.encode(file.first, file.second, file.third, profile) }
+                frames = withContext(Dispatchers.Default) { QrFileProtocol.encode(file.first, file.second, file.third, profile, compress = true) }
             } finally { busy = false }
         }
     }
@@ -186,6 +186,7 @@ internal fun QrFileTransferScreen() {
         }
         frames?.let { transmission ->
             Text("${transmission.meta.count} ramek danych, ${transmission.size - transmission.meta.count} naprawczych")
+            Text("Rozmiar danych: ${transmission.meta.size} B → ${transmission.meta.wireSize} B" + if (transmission.meta.compressed) " (kompresja bezstratna)" else " (bez kompresji)")
             Text("Interwał: $interval ms • cykl co najmniej ${(repairSelection?.size ?: transmission.size).toLong() * interval / 1000} s")
             OutlinedButton(enabled = !receiving && !running && !busy, onClick = {
                 repairScanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Zeskanuj żądanie brakujących bloków"))
