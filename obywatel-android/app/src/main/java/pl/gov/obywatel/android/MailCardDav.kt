@@ -16,6 +16,8 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 
+internal data class MailCardDavSnapshot(val contacts: List<MailContact>, val token: String?)
+
 internal class MailCardDavClient(endpoint: String, private val login: String, private val password: String) {
     private val base = requireNotNull(endpoint.trim().toHttpUrlOrNull()).also {
         require(it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null)
@@ -44,6 +46,40 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
         }
     }
 
+    /** RFC 6578 sync-collection: a token is committed only after every changed card was read. */
+    fun readIncremental(previous: List<MailContact>, token: String?): MailCardDavSnapshot {
+        require(token == null || token.length <= 8192)
+        val escaped = token.orEmpty().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val xml = """<?xml version="1.0"?><d:sync-collection xmlns:d="DAV:"><d:sync-token>$escaped</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"""
+        require(login.isNotBlank() && password.isNotBlank() && ':' !in login)
+        val req = Request.Builder().url(base).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+            .header("Depth", "1").header("Accept", "application/xml").header("Cache-Control", "no-store")
+            .method("REPORT", xml.toRequestBody("application/xml; charset=utf-8".toMediaType())).build()
+        val report = http.newCall(req).execute().use { response ->
+            // Unsupported REPORT or expired sync token: obtain a complete ETag snapshot instead.
+            if (response.code in setOf(400, 403, 405, 409, 501)) null else {
+                require(response.code == 207) { "CardDAV: HTTP ${response.code}" }
+                val bytes = requireNotNull(response.body).byteStream().use { readMailBytes(it, MailContactCodec.MAX_IMPORT_BYTES) }
+                parseCardDavSyncReport(String(bytes, Charsets.UTF_8))
+            }
+        } ?: return MailCardDavSnapshot(readBook(previous), null)
+        val cached = previous.filter { it.source == source }.associateBy { it.href }
+        val result = if (token == null) linkedMapOf<String, MailContact>() else cached.toMutableMap()
+        val seen = mutableSetOf<String>()
+        for (change in report.changes) {
+            val url = requireNotNull(base.resolve(change.href))
+            require(allowed(url) && url.encodedPath.trimEnd('/') != base.encodedPath.trimEnd('/'))
+            val key = url.toString()
+            require(seen.add(key)) { "Powtórzony zasób CardDAV." }
+            if (change.deleted) result.remove(key) else {
+                val old = cached[key]
+                result[key] = if (old != null && old.etag == change.etag) old else download(url, old?.id, change.etag)
+            }
+        }
+        require(result.size <= 10000)
+        return MailCardDavSnapshot(result.values.toList(), report.token)
+    }
+
     /** List ETags and download only changed/new cards. No server deletion is inferred from a failed listing. */
     fun readBook(previous: List<MailContact> = emptyList()): List<MailContact> = readBook(base, previous)
 
@@ -51,6 +87,14 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
         val xml = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>"""
         val entries = request(url, "PROPFIND", xml)
         require(entries.isNotEmpty()) { "Niepełna lista CardDAV." }
+        // A complete Depth:1 PROPFIND includes the collection itself; reject partial listings.
+        require(entries.any { response ->
+            val href = response.children("DAV:", "href").singleOrNull()?.textContent ?: return@any false
+            val resource = url.resolve(href) ?: return@any false
+            allowed(resource) && resource.encodedPath.trimEnd('/') == url.encodedPath.trimEnd('/') &&
+                successfulProperties(response).flatMap { it.children("DAV:", "resourcetype") }
+                    .any { it.children("DAV:", "collection").isNotEmpty() || it.children("urn:ietf:params:xml:ns:carddav", "addressbook").isNotEmpty() }
+        }) { "Brak potwierdzenia pełnej książki CardDAV." }
         val cached = previous.filter { it.source == source }.associateBy { it.href }
         return entries.mapNotNull { response ->
             val href = response.children("DAV:", "href").single().textContent
@@ -140,7 +184,7 @@ private fun successfulProperties(response: Element): List<Element> =
         state.children("DAV:", "status").singleOrNull()?.textContent?.trim()?.matches(Regex("HTTP/\\d(?:\\.\\d)? 200(?: .*)?")) == true
     }.flatMap { it.children("DAV:", "prop") }
 
-internal fun parseCardDavResponses(xml: String): List<Element> {
+private fun parseCardDavRoot(xml: String): Element {
     require(!xml.contains("<!DOCTYPE", ignoreCase = true) && !xml.contains("<!ENTITY", ignoreCase = true))
     val factory = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
@@ -150,5 +194,31 @@ internal fun parseCardDavResponses(xml: String): List<Element> {
     builder.setEntityResolver { _, _ -> throw org.xml.sax.SAXException("External entity forbidden") }
     val root = builder.parse(InputSource(StringReader(xml))).documentElement
     require(root.namespaceURI == "DAV:" && root.localName == "multistatus")
-    return root.children("DAV:", "response")
+    return root
+}
+
+internal fun parseCardDavResponses(xml: String): List<Element> = parseCardDavRoot(xml).children("DAV:", "response")
+
+internal data class MailCardDavChange(val href: String, val deleted: Boolean, val etag: String = "")
+internal data class MailCardDavReport(val token: String, val changes: List<MailCardDavChange>)
+
+internal fun parseCardDavSyncReport(xml: String): MailCardDavReport {
+    val root = parseCardDavRoot(xml)
+    val token = root.children("DAV:", "sync-token").single().textContent
+    require(token.isNotBlank() && token.length <= 8192)
+    val changes = root.children("DAV:", "response").map { response ->
+        val href = response.children("DAV:", "href").single().textContent
+        require(href.isNotBlank())
+        val status = response.children("DAV:", "status").singleOrNull()?.textContent?.trim()
+        val deleted = status?.matches(Regex("HTTP/\\d(?:\\.\\d)? 404(?: .*)?")) == true
+        if (deleted) MailCardDavChange(href, true) else {
+            // Reject 507/truncated reports and unexpected per-resource failures.
+            require(status == null || status.matches(Regex("HTTP/\\d(?:\\.\\d)? 200(?: .*)?")))
+            val tag = successfulProperties(response).flatMap { it.children("DAV:", "getetag") }.single().textContent
+            require(tag.isNotBlank())
+            MailCardDavChange(href, false, tag)
+        }
+    }
+    require(changes.size <= 10000 && changes.map { it.href }.distinct().size == changes.size)
+    return MailCardDavReport(token, changes)
 }
