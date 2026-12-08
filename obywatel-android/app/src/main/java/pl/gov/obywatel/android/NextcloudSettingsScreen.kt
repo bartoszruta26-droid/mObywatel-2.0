@@ -184,7 +184,7 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
             when (selected) {
                 NextcloudModule.PASSWORDS -> Text("Własny magazyn haseł otwiera się w przeglądarce. Natywny adapter sesji, odblokowania i szyfrowania Passwords wymaga dalszej implementacji. Hasła nie są pobierane do AI, schowka ani powiadomień.")
                 NextcloudModule.FILES -> Text("Pierwszy etap: odczyt listy głównego katalogu WebDAV. Nawigacja folderów, pobieranie i zapisywanie plików wymagają dalszego wdrożenia.")
-                NextcloudModule.TABLES -> Text("Odczyt tabel i wierszy oraz edycja zwykłych pól tekstowych. Złożone typy pól edytuj w module WWW.")
+                NextcloudModule.TABLES -> Text("Odczyt tabel i wierszy, edycja tekstu, liczb, dat, godzin i pól logicznych. Złożone typy pól edytuj w module WWW.")
                 NextcloudModule.NOTES -> Text("Pierwszy etap: lista tytułów i kategorii. Edycja treści, wersjonowanie oraz synchronizacja wymagają dalszego wdrożenia.")
                 NextcloudModule.CALENDAR, NextcloudModule.TASKS -> {
                     Text("Pierwszy etap: odczyt kolekcji CalDAV. Import zdarzeń i zadań, cykliczność oraz synchronizacja wymagają dalszego wdrożenia.")
@@ -386,18 +386,33 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
                 text = {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Edytor obsługuje zwykły tekst. Pozostałe kolumny nie będą zmieniane.")
+                        Text("Edytor obsługuje tekst, liczby, daty, godziny i pola logiczne. Pozostałe kolumny nie będą zmieniane.")
                         editable.forEach { column ->
                             val old = original?.cells?.get(column.id).orEmpty()
-                            OutlinedTextField(draft[column.id] ?: old, { value ->
-                                if (value.length <= 4000) draft = draft + (column.id to value)
-                            }, label = { Text(column.title) }, modifier = Modifier.fillMaxWidth())
+                            val value = draft[column.id] ?: old
+                            if (column.type == "selection" && column.subtype == "check") {
+                                Text(column.title, fontWeight = FontWeight.SemiBold)
+                                listOf("true" to "Tak", "false" to "Nie").forEach { (id, label) ->
+                                    Row {
+                                        RadioButton(selected = value == id, onClick = { draft = draft + (column.id to id) })
+                                        Text(label, modifier = Modifier.padding(top = 12.dp))
+                                    }
+                                }
+                            } else {
+                                val invalid = column.id in draft && runCatching { column.encodeInput(value) }.isFailure
+                                OutlinedTextField(value, { next ->
+                                    if (next.length <= 4000) draft = draft + (column.id to next)
+                                }, label = { Text(column.title) }, supportingText = {
+                                    Text(if (invalid) "Nieprawidłowa wartość. " + column.inputHint else column.inputHint)
+                                }, isError = invalid, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            }
                         }
                     }
                 },
                 confirmButton = {
                     val changes = draft.filter { (id, value) -> original == null || value != original.cells[id].orEmpty() }
-                    TextButton(enabled = !busy && !refreshRequired && changes.isNotEmpty(), onClick = {
+                    val valid = changes.isNotEmpty() && runCatching { NextcloudTablesCodec.textChanges(columns, changes) }.isSuccess
+                    TextButton(enabled = !busy && !refreshRequired && valid, onClick = {
                         editing = false; draft = emptyMap()
                         mutate(current) { client ->
                             if (original == null) client.createTableRow(current.id, columns, changes)
