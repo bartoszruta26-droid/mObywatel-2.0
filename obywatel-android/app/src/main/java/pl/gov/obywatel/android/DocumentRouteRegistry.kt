@@ -118,7 +118,8 @@ object DocumentRouteRegistry {
         churchGraphicDocumentTargets().map { (id, _) -> document(id) } +
         familyEntityGraphicDocumentTargets().map { (id, _) -> document(id) } +
         paymentAccountDocumentTargets().map { (id, _, _) -> document(id) } +
-        officialGraphicDocumentTargets().map { (id, _) -> document(id) }
+        officialGraphicDocumentTargets().map { (id, _) -> document(id) } +
+        privateSourceRecords.map { document(it.id) }
     ).distinctBy { it.first }.associate { it }
 
     fun find(documentId: String): DocumentRoute? = routes[documentId]
