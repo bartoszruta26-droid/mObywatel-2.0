@@ -106,6 +106,13 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
             MailContactStore.replaceSource(context, account, MailAndroidContacts.SOURCE, MailAndroidContacts.read(context))
         } else status = "Nie przyznano dostępu do kontaktów Androida."
     }
+    // Refresh the native snapshot after the system editor returns, even if it supplies no result URI.
+    val editAndroid = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CONTACTS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            work { MailContactStore.replaceSource(context, account, MailAndroidContacts.SOURCE, MailAndroidContacts.read(context)) }
+        }
+    }
     val pickAndroid = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) work {
@@ -278,7 +285,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                     }.onSuccess { selected = null; qr = it }.onFailure { status = "Wizytówka jest za duża do pojedynczego QR."; selected = null }
                 }) { Text("Pokaż vCard jako QR") }
                 if (contact.source == MailAndroidContacts.SOURCE && contact.href.isNotBlank()) OutlinedButton(onClick = {
-                    runCatching { context.startActivity(MailAndroidContacts.editIntent(contact)) }
+                    runCatching { editAndroid.launch(MailAndroidContacts.editIntent(contact)) }
                         .onFailure { status = "Nie można otworzyć oryginalnego kontaktu Androida." }
                     selected = null
                 }) { Text("Edytuj oryginał w Androidzie") }
@@ -290,7 +297,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                     val intent = Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE)
                         .putExtra(ContactsContract.Intents.Insert.NAME, contact.name)
                         .putExtra(ContactsContract.Intents.Insert.EMAIL, contact.emails.firstOrNull().orEmpty())
-                    runCatching { context.startActivity(intent) }.onFailure { status = "Brak systemowego edytora kontaktów." }
+                    runCatching { editAndroid.launch(intent) }.onFailure { status = "Brak systemowego edytora kontaktów." }
                     selected = null
                 }) { Text("Zapisz w kontaktach Androida") }
             }
