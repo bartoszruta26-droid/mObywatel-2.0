@@ -1,0 +1,42 @@
+{
+  "id": "higher_ed_kep_initial_statute",
+  "title": "Projekt przesłania pierwszego statutu szkoły kościelnej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat",
+    "Nazwa i status istniejącej szkoły",
+    "Podmiot prowadzący i reprezentacja",
+    "Akt utworzenia i jego data",
+    "Statut i akt przyjęcia",
+    "Plany studiów — jeśli prowadzone",
+    "Treść pisma przewodniego",
+    "Potwierdzenie przekazania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Minister właściwy do spraw szkolnictwa wyższego i nauki.",
+    "f3": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty status, bez domniemania objęcia umową]",
+    "f4": "[pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]; [uprawniony przedstawiciel i podstawa reprezentacji]",
+    "f5": "[autentyczny akt i rzeczywista data utworzenia]",
+    "f6": "Projekt statutu, 20 rozdziałów, 41 paragrafów; [ostateczny statut i akt jego prawnie skutecznego przyjęcia].",
+    "f7": "Projekt kursu nieformalnego 120 godzin; formalne plany studiów [jeśli rzeczywiście prowadzone zgodnie z prawem].",
+    "f8": "Projekt pisma przewodniego: Po potwierdzeniu statusu szkoły objętej § 1 umowy z 1 lipca 1999 r. przekazuję jej rzeczywiście przyjęty statut i dokumentację wymaganą przez § 6 ust. 2, adekwatną do prowadzonej działalności. [wykaz faktycznie dołączonych dokumentów]. Pismo nie zastępuje utworzenia uczelni ani decyzji dotyczącej kierunku studiów.",
+    "f9": "[data i dowód przekazania]; nie oznaczono jako wysłane.",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 6 ust. 2 dotyczy władz istniejącej szkoły; nie jest pozwoleniem na samo erygowanie. Niezależnie ustalić termin 7 dni dla konta POL-on.",
+  "group": "Służba szkolnictwa wyższego"
+}

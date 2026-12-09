@@ -1,0 +1,54 @@
+{
+  "id": "higher_ed_polon_church_account",
+  "title": "Projekt wniosku o konto POL-on — uczelnia kościelna",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat i kierownik podmiotu",
+    "Nazwa uczelni",
+    "Ulica, numer budynku i lokalu",
+    "Kod pocztowy i miejscowość",
+    "Województwo i jednostka podziału terytorialnego",
+    "Adres elektronicznej skrzynki podawczej",
+    "Adres do doręczeń elektronicznych",
+    "Data prawnie skutecznego utworzenia",
+    "REGON, NIP albo KRS — jeżeli nadany",
+    "Imiona i nazwisko administratora",
+    "Adres e-mail administratora",
+    "Podstawa statusu uczelni i dokumenty źródłowe",
+    "Treść projektu wniosku",
+    "Data złożenia i potwierdzenie doręczenia",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Minister właściwy do spraw szkolnictwa wyższego i nauki; [imię, nazwisko kierownika i podstawa reprezentacji]",
+    "f3": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana)",
+    "f4": "[ulica, numer budynku, numer lokalu]",
+    "f5": "[kod pocztowy i miejscowość]",
+    "f6": "[województwo i jednostka podziału terytorialnego wymagana w § 5 ust. 1 pkt 6 lit. e rozporządzenia]",
+    "f7": "[rzeczywisty adres elektronicznej skrzynki podawczej]",
+    "f8": "[rzeczywisty adres do doręczeń elektronicznych]",
+    "f9": "[data wynikająca z prawnie skutecznego aktu; nie wpisywać daty przygotowania projektu]",
+    "f10": "[nadany identyfikator; jeśli nie nadano — ustalić i udokumentować stan faktyczny oraz obowiązki]",
+    "f11": "[imiona i nazwisko rzeczywiście wyznaczonego administratora]",
+    "f12": "[rzeczywisty e-mail administratora]",
+    "f13": "[dokumenty potwierdzające status uczelni prowadzonej przez Kościół, umocowanie kierownika, właściwy akt i zgodę na nazwę]",
+    "f14": "Projekt wniosku do uzupełnienia po udokumentowaniu przesłanek: Wnoszę o założenie konta w systemie POL-on dla uczelni prowadzonej przez Kościół, której rzeczywisty status, nazwa, adresy, data utworzenia, identyfikator (jeżeli nadany) i administrator zostaną wskazane w powyższych polach. Podstawa: § 7 ust. 1 pkt 2, ust. 2 pkt 1, ust. 3 i 6 rozporządzenia z 16 czerwca 2026 r., Dz.U. poz. 811. Wniosek nie jest podstawą utworzenia uczelni. Nie składać przed zweryfikowaniem statusu i uzupełnieniem prawdziwych danych.",
+    "f15": "[data rzeczywistego złożenia i dowód doręczenia]. Termin: w ciągu 7 dni od prawnie skutecznego utworzenia. Przykład warunkowy: 9.12.2026 → 16.12.2026; nie jest to potwierdzenie daty utworzenia.",
+    "f16": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f17": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 7 ust. 1 pkt 2, ust. 2 pkt 1, ust. 3 i 6. Wniosek kierownika w terminie 7 dni od utworzenia; podpis zaufany, kwalifikowany lub osobisty i właściwy kanał elektroniczny. Rozporządzenie MNiSW z 16.06.2026 r., Dz.U. 2026 poz. 811: https://eli.gov.pl/eli/DU/2026/811/ogl",
+  "group": "Służba szkolnictwa wyższego"
+}

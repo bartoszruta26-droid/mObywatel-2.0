@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_honorary_record",
+  "title": "Rejestr wyróżnienia profesora honorowego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Osoba",
+    "Instytucja przyznająca",
+    "Regulamin i organ",
+    "Akt źródłowy",
+    "Uzasadnienie zasług",
+    "Okres i zakres wyróżnienia",
+    "Warunki używania nazwy",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Professor Honorarius — ewidencja rzeczywiście przyznanej godności honorowej; nie zastępuje stopnia, tytułu ani zatrudnienia.",
+  "group": "Służba szkolnictwa wyższego"
+}

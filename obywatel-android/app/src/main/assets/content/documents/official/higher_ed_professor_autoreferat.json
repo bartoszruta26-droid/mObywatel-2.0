@@ -1,0 +1,48 @@
+{
+  "id": "higher_ed_professor_autoreferat",
+  "title": "Autoreferat i dokumentacja wybitnych osiągnięć",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kandydat i dziedzina",
+    "Wykształcenie i stopnie",
+    "Najważniejsze osiągnięcia",
+    "Metody i wyniki badań",
+    "Indywidualny wkład",
+    "Znaczenie dla nauki",
+    "Publikacje i identyfikatory",
+    "Staże, projekty i współpraca",
+    "Dydaktyka i kierowanie zespołami",
+    "Dowody niezależne",
+    "Uzasadnienie jakości osiągnięć",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "[imię i nazwisko]; dziedzina według dorobku",
+    "f3": "[rzeczywiste kwalifikacje i dokumenty]",
+    "f4": "[opis każdego osiągnięcia wraz z datą i dowodem]",
+    "f5": "[metody, wyniki i ograniczenia]",
+    "f6": "[zakres wkładu autora]",
+    "f7": "[recepcja, cytowania, recenzje lub inne weryfikowalne dowody]",
+    "f8": "[bibliografia, DOI, ISBN i kopie]",
+    "f9": "[rzeczywiste staże i projekty; zaświadczenia]",
+    "f10": "[rzeczywiste osiągnięcia dydaktyczne]",
+    "f11": "[niezależne opinie i dokumenty]",
+    "f12": "[uzasadnienie odnoszące się do art. 25 lub art. 227, bez nieudokumentowanych twierdzeń]",
+    "f13": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f14": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Autoreferat kandydata, bez fikcyjnego dorobku.",
+  "group": "Służba szkolnictwa wyższego"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "higher_ed_rdn_professor_application_checklist",
+  "title": "Lista dokumentów wniosku do RDN — art. 227–228",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Tryb i dziedzina",
+    "Dokument stopnia",
+    "Wniosek przewodni",
+    "Autoreferat i wykaz dorobku",
+    "Publikacje i dowody osiągnięć",
+    "Staże, projekty i badania",
+    "Oświadczenia i załączniki",
+    "Kanał złożenia i aktualny wzór",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "Art. 227 ust. 1 albo ust. 2 — wyjątkowy tryb dla osoby posiadającej doktorat; [dziedzina i dyscyplina według dorobku]",
+    "f3": "[autentyczny dokument habilitacji lub doktoratu dla wyjątku]",
+    "f4": "Aktualny wzór RDN — nie zastępować własnym dokumentem.",
+    "f5": "[rzeczywisty autoreferat i wykaz osiągnięć]",
+    "f6": "[publikacje, kopie i dokumenty dowodowe]",
+    "f7": "[zaświadczenia i dowody stosownie do aktualnych wymagań]",
+    "f8": "[wymagane oświadczenia, w tym dotyczące wcześniejszych postępowań i lustracyjne, jeśli właściwe]",
+    "f9": "Aktualne wzory RDN: https://www.rdn.gov.pl/postepowanie-profesorskie.wymagania-dokumentacyjne-wnioskow-w-sprawie-nadania-tytulu-profesora.html ; sprawdzić aktualną wersję i kanał doręczenia przed złożeniem.",
+    "f10": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Państwowy tytuł profesora jest odrębnym trybem; wniosek do RDN, nie bezpośrednio do Prezydenta.",
+  "group": "Służba szkolnictwa wyższego"
+}

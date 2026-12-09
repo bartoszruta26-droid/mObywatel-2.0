@@ -1,0 +1,38 @@
+{
+  "id": "higher_ed_president_notification_attachments",
+  "title": "Lista kontrolna załączników do zawiadomienia Prezydenta",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Status szkoły i organu",
+    "Akt nadania",
+    "Kwalifikacje i dorobek",
+    "Recenzje, uchwały i przedstawienie kandydata",
+    "Podstawa aktualnego trybu",
+    "Pismo i dowód doręczenia",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "[dowody statusu, obowiązujący statut, umocowanie]",
+    "f3": "[autentyczny akt nadania, jeśli wydany zgodnie z prawem]",
+    "f4": "[autentyczne dokumenty stopni i udokumentowany dorobek]",
+    "f5": "[autentyczne akta postępowania]",
+    "f6": "[potwierdzenie właściwości i trybu przez właściwe organy]",
+    "f7": "[rzeczywiste zawiadomienie i potwierdzenie doręczenia]",
+    "f8": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f9": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 9 ust. 2 nie zawiera zamkniętego katalogu załączników. Lista proponowana do potwierdzenia z Kancelarią; nie dowodzi nadania.",
+  "group": "Służba szkolnictwa wyższego"
+}

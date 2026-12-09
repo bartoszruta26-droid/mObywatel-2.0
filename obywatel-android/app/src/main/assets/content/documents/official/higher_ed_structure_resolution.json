@@ -1,0 +1,40 @@
+{
+  "id": "higher_ed_structure_resolution",
+  "title": "Projekt uchwały o strukturze organizacyjnej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Organ właściwy",
+    "Podstawa statutowa",
+    "Jednostki i kierownicy",
+    "Zakres zadań",
+    "Podległość i reprezentacja",
+    "Data wejścia w życie",
+    "Plan zasobów",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[imię i nazwisko inicjatora; deklarowana posługa biskupa tytularnego Kościoła pierwotnego — właściwość do zweryfikowania] / właściwy organ po ustaleniu umocowania",
+    "f3": "Projekt statutu, rozdziały V–VII.",
+    "f4": "Rektor; rada naukowa (projekt min. 3 osób); zespół nauk teologicznych; zespół historii chrześcijaństwa i filozofii; sekretariat; biblioteka. [imiona i nazwiska po powołaniu]",
+    "f5": "Koordynacja, badania, programy, dokumentacja, dostęp do literatury.",
+    "f6": "Rektor kieruje działalnością; rada opiniuje; reprezentacja wyłącznie zgodnie z rzeczywistym umocowaniem.",
+    "f7": "[data właściwego aktu po spełnieniu przesłanek]",
+    "f8": "Zasoby własne i darowizny; wolontariusze po zawarciu porozumień; [inwentaryzacja i budżet].",
+    "f9": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f10": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Projektować rzeczywiste jednostki i zakres odpowiedzialności; nie przypisywać kompetencji ustawowych bez podstawy.",
+  "group": "Służba szkolnictwa wyższego"
+}

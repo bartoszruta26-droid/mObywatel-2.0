@@ -76,14 +76,15 @@ internal object OfficialDocumentContentRepository {
     private fun readLegalTexts(context: Context): JSONObject {
         legalTextsCached?.let { return it }
         val file = File(File(context.filesDir, "official-content").apply { mkdirs() }, "legal_reference_texts.json")
+        // Schema version alone cannot detect revised legal text in a new APK.
+        // This cache contains only bundled reference material, never user records.
+        val bundled = context.assets.open("content/legal_reference_texts.json").use { it.readBytes() }
         val stale = !file.exists() || runCatching {
-            JSONObject(file.readText(Charsets.UTF_8)).optInt("schemaVersion") != 4
+            !file.readBytes().contentEquals(bundled)
         }.getOrDefault(true)
         if (stale) {
             val temp = File(file.parentFile, "legal_reference_texts.json.tmp")
-            context.assets.open("content/legal_reference_texts.json").use { input ->
-                temp.outputStream().use { output -> input.copyTo(output) }
-            }
+            temp.writeBytes(bundled)
             if (!temp.renameTo(file)) { temp.copyTo(file, overwrite = true); temp.delete() }
         }
         return JSONObject(file.readText(Charsets.UTF_8)).also { legalTextsCached = it }

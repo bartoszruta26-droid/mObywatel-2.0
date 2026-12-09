@@ -1,0 +1,42 @@
+{
+  "id": "higher_ed_church_consent_request",
+  "title": "Wniosek o zgodę kościelną i nazwę katolicką",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Właściwa władza kościelna",
+    "Wnioskodawca i umocowanie",
+    "Nazwa i siedziba",
+    "Rodzaj instytucji",
+    "Projekt statutu i misja",
+    "Zakres wnioskowanej zgody",
+    "Warunki współpracy i nadzoru",
+    "Załączniki",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[właściwa władza kościelna ustalona według prawa kanonicznego]",
+    "f3": "[imię i nazwisko inicjatora; deklarowana posługa biskupa tytularnego Kościoła pierwotnego — właściwość do zweryfikowania]; [dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f4": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); Universitas Catholica Ecclesiae Primitivae; [adres siedziby na podstawie tytułu do lokalu]",
+    "f5": "Projekt uniwersytetu katolickiego z indywidualnej inicjatywy duchownego; nie wydział nadający stopnie kanoniczne.",
+    "f6": "Załączony projekt statutu, misja katolicka, nieodpłatne badania i nauczanie.",
+    "f7": "Rozpatrzenie projektu i zgoda na nazwę w rozumieniu kan. 808 i art. 3 § 3 Ex corde Ecclesiae; ustalenie formy więzi instytucjonalnej.",
+    "f8": "Uzgodnienie zakresu nadzoru, zasad doktrynalnych, kompetencji i trybu sprawozdawczości.",
+    "f9": "Projekt statutu, oświadczenie inicjatora, dokumentacja umocowania, plan kadrowy, dydaktyczny, badawczy i finansowy.",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Wnoszę o rozpatrzenie projektu i, jeżeli przesłanki są spełnione, udzielenie zgody w zakresie wynikającym z właściwego prawa. Ex corde Ecclesiae art. 3 oraz kan. 808 KPK.",
+  "group": "Służba szkolnictwa wyższego"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_discipline_declaration",
+  "title": "Projekt oświadczenia o reprezentowanej dyscyplinie",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Osoba i podmiot",
+    "Podstawa współpracy",
+    "Dyscyplina lub dyscypliny",
+    "Zakres rzeczywistej działalności",
+    "Data i okres obowiązywania",
+    "Treść oświadczenia",
+    "Weryfikacja wymagań",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f7": "Art. 343 PSWiN i właściwe przepisy o oświadczeniach. Wzór pomocniczy; zweryfikować obowiązujące wymagania, limity dyscyplin oraz właściwy tryb."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Art. 343 PSWiN i właściwe przepisy o oświadczeniach. Wzór pomocniczy; zweryfikować obowiązujące wymagania, limity dyscyplin oraz właściwy tryb.",
+  "group": "Służba szkolnictwa wyższego"
+}

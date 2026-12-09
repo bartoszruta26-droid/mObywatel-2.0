@@ -1,0 +1,42 @@
+{
+  "id": "higher_ed_professor_exception_assessment",
+  "title": "Karta przesłanek wyjątkowej profesury naukowej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kandydat i dziedzina",
+    "Dokument doktoratu lub habilitacji",
+    "Wybitne osiągnięcia i dowody",
+    "Indywidualny wkład i znaczenie",
+    "Dorobek dydaktyczny",
+    "Właściwa jednostka i jej uprawnienie habilitacyjne",
+    "Tryb historyczny i aktualny",
+    "Wynik oceny formalnej",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "[rzeczywista osoba]; nauki teologiczne — dziedzina, jeśli zgodna z dorobkiem",
+    "f3": "[autentyczny dokument stopnia i jego uznanie]; brak stopnia nie spełnia wyjątku w naukach teologicznych",
+    "f4": "[publikacje, recenzje, projekty, wyniki i źródła]",
+    "f5": "[własny wkład i dowody najwyższej jakości osiągnięć]",
+    "f6": "[udokumentowana dydaktyka, kształcenie kadr, kierowanie zespołami]",
+    "f7": "[rzeczywista jednostka uprawniona, dokument uprawnienia]",
+    "f8": "Wariant statyczny: art. 25 ust. 5 ustawy z 1990 r. wymaga doktoratu i dopuszczenia przez Centralną Komisję na wniosek uprawnionej rady. Aktualnie: art. 227 ust. 2 PSWiN, postępowanie przed RDN.",
+    "f9": "Nierozstrzygnięte — brak zweryfikowanych dowodów kwalifikacji i podstawy procedury.",
+    "f10": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Ocena przesłanek, nie nadanie tytułu.",
+  "group": "Służba szkolnictwa wyższego"
+}
