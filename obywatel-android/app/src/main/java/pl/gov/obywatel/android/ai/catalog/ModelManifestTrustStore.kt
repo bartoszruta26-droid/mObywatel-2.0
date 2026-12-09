@@ -15,6 +15,7 @@ import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.Collections
 
 enum class ModelSigningKeyStatus { ACTIVE, REVOKED }
 
@@ -75,18 +76,24 @@ data class ModelSigningKey(
  * capability. This does not establish chain continuity, scope, epoch/sequence
  * freshness, or acceptance of the transition into persistent state.
  */
-data class AuthorizedAiReleaseKeyTransitionSignature internal constructor(
-    val record: ParsedAiReleaseKeyTransitionRecord,
+class AuthorizedAiReleaseKeyTransitionSignature internal constructor(
+    record: ParsedAiReleaseKeyTransitionRecord,
     val trustBundleVersion: Long,
     val trustBundleSha256: String
-)
+) {
+    // Authorization covers this exact snapshot. A generated data-class copy()
+    // or a mutable list alias must not let callers replace signed fields.
+    val record: ParsedAiReleaseKeyTransitionRecord = record.copy(
+        usages = Collections.unmodifiableList(ArrayList(record.usages))
+    )
+}
 
 /**
  * A revocation signature accepted by the current trust bundle for the REVOCATION
  * capability. This does not establish chain continuity, target-state mutation,
  * scope, or freshness.
  */
-data class AuthorizedAiReleaseKeyRevocationSignature internal constructor(
+class AuthorizedAiReleaseKeyRevocationSignature internal constructor(
     val record: ParsedAiReleaseKeyRevocationRecord,
     val trustBundleVersion: Long,
     val trustBundleSha256: String

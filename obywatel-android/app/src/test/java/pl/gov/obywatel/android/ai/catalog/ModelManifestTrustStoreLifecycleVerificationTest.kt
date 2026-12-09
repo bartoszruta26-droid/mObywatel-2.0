@@ -5,6 +5,7 @@ package pl.gov.obywatel.android.ai.catalog
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -160,6 +161,54 @@ class ModelManifestTrustStoreLifecycleVerificationTest {
         assertEquals("release-authority", result.record.issuerKeyId)
         assertEquals(1L, result.trustBundleVersion)
         assertEquals(sha256(bytes), result.trustBundleSha256)
+    }
+
+    @Test
+    fun authorizedSignaturesDoNotExposePublicCopyFactories() {
+        listOf(
+            AuthorizedAiReleaseKeyTransitionSignature::class.java,
+            AuthorizedAiReleaseKeyRevocationSignature::class.java
+        ).forEach { type ->
+            assertFalse("Verified fields must not be replaceable through ${type.simpleName}.copy",
+                type.methods.any { it.name == "copy" || it.name.startsWith("copy\$") })
+        }
+    }
+
+    @Test
+    fun verifiedTransitionKeepsSignedUsagesReadOnly() {
+        val root = rsaKeyPair()
+        val issuer = rsaKeyPair()
+        val successor = rsaKeyPair()
+        val store = store("transition-immutable.json", root)
+        val bytes = bundle(1L,
+            JSONArray().put(entry("release-authority", issuer.public, listOf("manifest", "transition"))))
+        store.installSignedBundle(bytes, sign(bytes, root.private))
+        val payload = transitionPayload(issuer.public, successor.public,
+            delegatedUsages = "manifest,transition")
+        val result = store.verifyAuthorizedTransition(payload, sign(payload, issuer.private))
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (result.record.usages as MutableList<String>)[0] = "checkpoint"
+        }
+        assertEquals(listOf("manifest", "transition"), result.record.usages)
+        assertEquals(sha256(payload), result.record.payloadSha256)
+    }
+
+    @Test
+    fun authorizedTransitionSnapshotsCallerOwnedUsages() {
+        val issuer = rsaKeyPair()
+        val successor = rsaKeyPair()
+        val parsed = AiReleaseKeyLifecycleRecordParser.parseTransition(
+            transitionPayload(issuer.public, successor.public, delegatedUsages = "manifest,transition"))
+        val sourceUsages = mutableListOf("manifest", "transition")
+        val authorized = AuthorizedAiReleaseKeyTransitionSignature(
+            parsed.copy(usages = sourceUsages), 1L, "a".repeat(64))
+
+        sourceUsages[0] = "checkpoint"
+        sourceUsages.clear()
+
+        assertEquals(listOf("manifest", "transition"), authorized.record.usages)
+        assertEquals(parsed.payloadSha256, authorized.record.payloadSha256)
     }
 
     @Test
