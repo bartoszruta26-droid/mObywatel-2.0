@@ -77,7 +77,20 @@ data class ModelCompatibility(
 
 /** Conservative device gate; a runtime adapter may add stricter checks. */
 object ModelCompatibilityChecker {
-    fun check(model: AiModelDescriptor, device: DeviceModelProfile): ModelCompatibility {
+    /** Installation requires free space for the artifact that will be written. */
+    fun check(model: AiModelDescriptor, device: DeviceModelProfile): ModelCompatibility =
+        checkRequirements(model, device, requiresArtifactStorage = true)
+
+    /** The verified artifact already occupies disk space. Runtime-specific cache
+     * or scratch-space requirements remain the responsibility of the runtime. */
+    fun checkForActivation(model: AiModelDescriptor, device: DeviceModelProfile): ModelCompatibility =
+        checkRequirements(model, device, requiresArtifactStorage = false)
+
+    private fun checkRequirements(
+        model: AiModelDescriptor,
+        device: DeviceModelProfile,
+        requiresArtifactStorage: Boolean
+    ): ModelCompatibility {
         val reasons = buildList {
             if (model.requiredAbis.isNotEmpty() &&
                 model.requiredAbis.none { it in device.supportedAbis }) {
@@ -87,7 +100,7 @@ object ModelCompatibilityChecker {
             if (requiredRam != null && device.availableRamBytes < requiredRam) {
                 add("Za mało dostępnej pamięci RAM.")
             }
-            if (device.availableStorageBytes < model.artifactSizeBytes) {
+            if (requiresArtifactStorage && device.availableStorageBytes < model.artifactSizeBytes) {
                 add("Za mało wolnego miejsca na artefakt modelu.")
             }
         }
@@ -288,7 +301,8 @@ enum class ModelInstallState {
 object ModelInstallStateMachine {
     private val transitions = mapOf(
         ModelInstallState.AVAILABLE to setOf(ModelInstallState.QUEUED),
-        ModelInstallState.QUEUED to setOf(ModelInstallState.DOWNLOADING, ModelInstallState.AVAILABLE, ModelInstallState.FAILED),
+        // Recovery skips downloading, but never verification or compatibility.
+        ModelInstallState.QUEUED to setOf(ModelInstallState.DOWNLOADING, ModelInstallState.VERIFYING, ModelInstallState.AVAILABLE, ModelInstallState.FAILED),
         ModelInstallState.DOWNLOADING to setOf(ModelInstallState.PAUSED, ModelInstallState.VERIFYING, ModelInstallState.FAILED),
         ModelInstallState.PAUSED to setOf(ModelInstallState.DOWNLOADING, ModelInstallState.AVAILABLE, ModelInstallState.FAILED),
         ModelInstallState.VERIFYING to setOf(ModelInstallState.CHECKING_COMPATIBILITY, ModelInstallState.FAILED),
@@ -347,7 +361,9 @@ class FileModelArtifactStore(private val rootDirectory: File) {
             throw IllegalStateException("Nie można utworzyć katalogu wersji.")
         }
         val destination = File(versionDirectory, "model.bin")
-        if (destination.exists()) throw IllegalStateException("Ta wersja modelu jest już zainstalowana.")
+        if (java.nio.file.Files.exists(destination.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw IllegalStateException("Ta wersja modelu jest już zainstalowana lub jej ścieżka jest zajęta.")
+        }
         val temporary = File(versionDirectory, ".model-${System.nanoTime()}.part")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -390,6 +406,43 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         }
     }
 
+    /**
+     * Resolve only the artifact managed by this store. Registry metadata alone
+     * must never authorize opening an arbitrary file or following a symlink.
+     */
+    @Synchronized
+    internal fun requireInstalledArtifact(modelId: String, version: String, recordedPath: String): File {
+        val artifact = findManagedArtifact(modelId, version)
+            ?: throw ModelManifestException("Plik zainstalowanego modelu jest niedostępny.")
+        if (File(recordedPath).absoluteFile != artifact) {
+            throw ModelManifestException("Plik zainstalowanego modelu nie należy do oczekiwanego magazynu.")
+        }
+        return artifact
+    }
+
+    /** Path check only; recovery must still verify size, digest and current trust. */
+    @Synchronized
+    internal fun findManagedArtifact(modelId: String, version: String): File? {
+        requireSafeId(modelId)
+        requireSafeId(version)
+        val root = rootDirectory.canonicalFile
+        val modelDirectory = File(root, modelId)
+        val versionDirectory = File(modelDirectory, version)
+        val artifact = File(versionDirectory, "model.bin")
+        if (listOf(modelDirectory, versionDirectory, artifact).any {
+                java.nio.file.Files.isSymbolicLink(it.toPath())
+            } || artifact.canonicalFile != artifact ||
+            (modelDirectory.exists() && !modelDirectory.isDirectory) ||
+            (versionDirectory.exists() && !versionDirectory.isDirectory)) {
+            throw ModelManifestException("Nieprawidłowa ścieżka magazynu modelu.")
+        }
+        if (!java.nio.file.Files.exists(artifact.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null
+        if (!artifact.isFile || artifact.length() <= 0L) {
+            throw ModelManifestException("Plik modelu jest niedostępny lub uszkodzony.")
+        }
+        return artifact
+    }
+
     @Synchronized
     fun remove(modelId: String, version: String, isActive: Boolean): Boolean {
         requireSafeId(modelId)
@@ -406,7 +459,27 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
         if (!versionDirectory.exists()) return false
         require(versionDirectory.isDirectory) { "Ścieżka modelu nie jest katalogiem." }
-        return versionDirectory.deleteRecursively()
+        // Do not follow symlinks to directories outside the managed version.
+        java.nio.file.Files.walkFileTree(versionDirectory.toPath(),
+            object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                override fun visitFile(
+                    file: java.nio.file.Path,
+                    attrs: java.nio.file.attribute.BasicFileAttributes
+                ): java.nio.file.FileVisitResult {
+                    java.nio.file.Files.delete(file)
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+
+                override fun postVisitDirectory(
+                    dir: java.nio.file.Path,
+                    exc: java.io.IOException?
+                ): java.nio.file.FileVisitResult {
+                    if (exc != null) throw exc
+                    java.nio.file.Files.delete(dir)
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+            })
+        return true
     }
 
     private fun requireSafeId(value: String) {

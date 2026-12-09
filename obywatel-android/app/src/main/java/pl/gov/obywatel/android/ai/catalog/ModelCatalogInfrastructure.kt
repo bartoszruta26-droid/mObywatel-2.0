@@ -12,6 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.security.KeyFactory
+import java.security.MessageDigest
 import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
@@ -152,11 +153,13 @@ class FileInstalledModelRegistry(private val registryFile: File) {
             array.put(JSONObject()
                 .put("id", record.id)
                 .put("version", record.version)
-                .put("task", requireNotNull(record.task).name)
+                // Keep unclassified legacy records without guessing their task.
+                // New upserts still require an explicit task.
+                .put("task", record.task?.name ?: JSONObject.NULL)
                 .put("artifactPath", record.artifactPath)
                 .put("sha256", record.sha256.lowercase())
                 .put("installedAtEpochMillis", record.installedAtEpochMillis)
-                .put("active", record.active))
+                .put("active", record.task != null && record.active))
         }
         root.put("models", array)
         val temporary = File(parent, ".${registryFile.name}.${System.nanoTime()}.tmp")
@@ -199,54 +202,105 @@ interface ModelArtifactDownloader {
     fun discard(model: AiModelDescriptor)
 }
 
-/** Keeps the partial file and validator metadata when a transfer is interrupted. */
-class ResumableModelDownloader(
+/** Keeps only safely resumable partial transfers. Completed bytes remain
+ * subject to the signed manifest's size and digest checks before installation. */
+class ResumableModelDownloader internal constructor(
     private val workDirectory: File,
-    private val maximumBytes: Long = AiModelManifestParser.MAX_ARTIFACT_BYTES,
-    private val connectTimeoutMillis: Int = 15_000,
-    private val readTimeoutMillis: Int = 30_000
+    private val maximumBytes: Long,
+    private val connectTimeoutMillis: Int,
+    private val readTimeoutMillis: Int,
+    private val connectionFactory: (URL) -> HttpURLConnection
 ) : ModelArtifactDownloader {
+    constructor(
+        workDirectory: File,
+        maximumBytes: Long = AiModelManifestParser.MAX_ARTIFACT_BYTES,
+        connectTimeoutMillis: Int = 15_000,
+        readTimeoutMillis: Int = 30_000
+    ) : this(workDirectory, maximumBytes, connectTimeoutMillis, readTimeoutMillis,
+        { it.openConnection() as HttpURLConnection })
+
+    private data class Validator(val header: String, val value: String)
+
+    private fun validator(etag: String, lastModified: String): Validator? = when {
+        // Weak entity tags cannot be used in If-Range.
+        etag.length >= 2 && etag.startsWith('"') && etag.endsWith('"') &&
+            etag.substring(1, etag.lastIndex).none { it == '"' || it.isWhitespace() || it.isISOControl() } ->
+            Validator("ETag", etag)
+        lastModified.isNotBlank() -> Validator("Last-Modified", lastModified)
+        else -> null
+    }
+
+    private fun downloadKey(model: AiModelDescriptor): String {
+        // Length prefixes distinguish e.g. (a-b, c) from (a, b-c).
+        // A digest also keeps the filename within filesystem segment limits.
+        val identity = "${model.id.length}:${model.id}${model.version.length}:${model.version}"
+        return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
     @Synchronized
     override fun download(model: AiModelDescriptor): File {
         require(model.artifactSizeBytes in 1..maximumBytes) { "Nieprawidłowy rozmiar modelu." }
+        require(Regex("^[0-9a-fA-F]{64}$").matches(model.sha256))
         val source = URI(model.sourceUri)
         require(source.scheme.equals("https", true) && !source.host.isNullOrBlank() &&
             source.userInfo == null && source.fragment == null) { "Źródło musi być bezpiecznym adresem HTTPS." }
         if (!workDirectory.exists() && !workDirectory.mkdirs()) {
             throw IllegalStateException("Nie można utworzyć katalogu pobierania.")
         }
-        val safeName = "${model.id}-${model.version}".replace(Regex("[^A-Za-z0-9._+-]"), "_")
-        val partial = File(workDirectory, "$safeName.part")
-        val metadata = File(workDirectory, "$safeName.resume.json")
-        val saved = if (partial.exists() && metadata.exists()) runCatching {
-            JSONObject(metadata.readText()).takeIf { it.getString("source") == model.sourceUri }
-        }.getOrNull() else null
-        if (saved == null) {
-            partial.delete()
-            metadata.delete()
+        val key = downloadKey(model)
+        val partial = File(workDirectory, "$key.part")
+        val metadata = File(workDirectory, "$key.resume.json")
+        require(!java.nio.file.Files.isSymbolicLink(partial.toPath()) &&
+            !java.nio.file.Files.isSymbolicLink(metadata.toPath())) { "Nieprawidłowa ścieżka pliku tymczasowego." }
+
+        fun resetPartial() {
+            java.nio.file.Files.deleteIfExists(partial.toPath())
+            java.nio.file.Files.deleteIfExists(metadata.toPath())
         }
-        var offset = if (partial.exists()) partial.length() else 0L
-        if (offset > model.artifactSizeBytes) {
-            partial.delete()
-            metadata.delete()
+
+        // A process may have stopped after writing the last byte. Verify a
+        // complete local artifact rather than requesting an impossible range.
+        if (partial.isFile && partial.length() == model.artifactSizeBytes) {
+            val verified = ModelIntegrityVerifier.verify(
+                FileInputStream(partial), model.artifactSizeBytes, model.sha256, maximumBytes
+            )
+            if (verified.matchesExpectedDigest) return partial
+            resetPartial()
+        }
+
+        val saved = if (partial.isFile && metadata.isFile) runCatching {
+            JSONObject(metadata.readText()).takeIf {
+                it.getInt("schemaVersion") == 1 &&
+                    it.getString("source") == model.sourceUri &&
+                    it.getString("sha256").equals(model.sha256, ignoreCase = true) &&
+                    it.getLong("artifactSizeBytes") == model.artifactSizeBytes &&
+                    it.getString("resolvedSource").isNotBlank()
+            }
+        }.getOrNull() else null
+        val resumeValidator = saved?.let { validator(it.optString("etag"), it.optString("lastModified")) }
+        var offset = if (resumeValidator != null) partial.length() else 0L
+        if (offset <= 0L || offset >= model.artifactSizeBytes) {
+            resetPartial()
             offset = 0L
         }
-        val validator = saved?.optString("etag").orEmpty().ifBlank { saved?.optString("lastModified").orEmpty() }
+
         var connection: HttpURLConnection? = null
         try {
             var current = source.toURL()
+            val sourcePort = if (source.port >= 0) source.port else 443
             for (redirectCount in 0..5) {
-                val candidate = (current.openConnection() as HttpURLConnection).apply {
+                val candidate = connectionFactory(current)
+                connection = candidate // also close on connect, status or redirect validation failure
+                candidate.apply {
                     connectTimeout = connectTimeoutMillis
                     readTimeout = readTimeoutMillis
                     instanceFollowRedirects = false
                     setRequestProperty("Accept-Encoding", "identity")
                     setRequestProperty("User-Agent", "mObywatel-ModelCatalog/1.0")
-                    if (offset > 0 && validator.isNotBlank()) {
+                    if (offset > 0) {
                         setRequestProperty("Range", "bytes=$offset-")
-                        val ifRange = saved?.optString("etag").orEmpty()
-                            .ifBlank { saved?.optString("lastModified").orEmpty() }
-                        if (ifRange.isNotBlank()) setRequestProperty("If-Range", ifRange)
+                        setRequestProperty("If-Range", requireNotNull(resumeValidator).value)
                     }
                 }
                 candidate.connect()
@@ -255,14 +309,16 @@ class ResumableModelDownloader(
                     val location = candidate.getHeaderField("Location")
                         ?: throw ModelManifestException("Przekierowanie bez adresu docelowego.")
                     val redirected = URL(current, location)
+                    val redirectedPort = if (redirected.port >= 0) redirected.port else redirected.defaultPort
                     require(redirected.protocol.equals("https", true) &&
-                        redirected.host.equals(source.host, true) && redirected.port == source.port) {
-                        "Źródło przekierowuje poza zaufany host HTTPS."
+                        redirected.host.equals(source.host, true) && redirectedPort == sourcePort &&
+                        redirected.userInfo == null && redirected.ref == null) {
+                        "Źródło przekierowuje poza zaufany adres HTTPS."
                     }
                     candidate.disconnect()
+                    connection = null
                     current = redirected
                 } else {
-                    connection = candidate
                     break
                 }
             }
@@ -271,65 +327,74 @@ class ResumableModelDownloader(
             require(status == HttpURLConnection.HTTP_OK || status == HttpURLConnection.HTTP_PARTIAL) {
                 "Serwer zwrócił HTTP $status podczas pobierania modelu."
             }
-            val append = status == HttpURLConnection.HTTP_PARTIAL && offset > 0
-            if (append) {
+            val encoding = active.getHeaderField("Content-Encoding").orEmpty()
+            require(encoding.isBlank() || encoding.equals("identity", true)) {
+                "Serwer zwrócił nieobsługiwane kodowanie artefaktu."
+            }
+            val append = status == HttpURLConnection.HTTP_PARTIAL
+            val expectedResponseBytes = if (append) {
+                require(offset > 0 && resumeValidator != null && saved != null) {
+                    "Serwer zwrócił niezamówiony zakres częściowy."
+                }
+                require(saved.getString("resolvedSource") == current.toExternalForm() &&
+                    active.getHeaderField(resumeValidator.header) == resumeValidator.value) {
+                    "Zmieniło się źródło lub wersja artefaktu; wznowienie odrzucono."
+                }
                 val range = active.getHeaderField("Content-Range").orEmpty()
                 val match = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(range)
                     ?: throw ModelManifestException("Serwer zwrócił nieprawidłowy zakres wznowienia.")
-                val rangeStart = match.groupValues[1].toLong()
-                val rangeEnd = match.groupValues[2].toLong()
-                val rangeTotal = match.groupValues[3].toLong()
-                require(rangeStart == offset && rangeEnd >= rangeStart &&
-                    rangeTotal == model.artifactSizeBytes && rangeEnd < rangeTotal) {
+                val rangeStart = match.groupValues[1].toLongOrNull()
+                val rangeEnd = match.groupValues[2].toLongOrNull()
+                val rangeTotal = match.groupValues[3].toLongOrNull()
+                require(rangeStart == offset && rangeEnd != null && rangeEnd >= offset &&
+                    rangeTotal == model.artifactSizeBytes && rangeEnd < model.artifactSizeBytes) {
                     "Serwer zwrócił zakres niezgodny z manifestem."
                 }
+                rangeEnd - offset + 1
             } else {
+                // A 200 response to Range replaces, rather than appends to, the old transfer.
                 offset = 0L
-                partial.delete()
+                model.artifactSizeBytes
             }
-            val etag = active.getHeaderField("ETag").orEmpty()
-            val lastModified = active.getHeaderField("Last-Modified").orEmpty()
-            require(etag.isNotBlank() || lastModified.isNotBlank()) {
-                "Serwer nie udostępnia walidatora wymaganego do bezpiecznego wznowienia."
-            }
-            if (append) {
-                val previousEtag = saved?.optString("etag").orEmpty()
-                val previousLastModified = saved?.optString("lastModified").orEmpty()
-                val validatorUnchanged = if (previousEtag.isNotBlank()) {
-                    etag == previousEtag
-                } else {
-                    previousLastModified.isNotBlank() && lastModified == previousLastModified
-                }
-                require(validatorUnchanged) {
-                    "Wersja artefaktu na serwerze zmieniła się podczas pobierania; wznowienie odrzucono."
-                }
-            }
-            metadata.writeText(JSONObject().put("source", model.sourceUri)
-                .put("etag", etag).put("lastModified", lastModified).toString())
-            val expectedRemaining = model.artifactSizeBytes - offset
+
             val declaredLength = active.getHeaderFieldLong("Content-Length", -1L)
-            require(declaredLength < 0 || declaredLength <= expectedRemaining) {
-                "Serwer deklaruje większy rozmiar niż manifest."
+            require(declaredLength < 0 || declaredLength == expectedResponseBytes) {
+                "Rozmiar odpowiedzi HTTP nie odpowiada zakresowi artefaktu."
             }
+            if (!append) {
+                resetPartial()
+                val etag = active.getHeaderField("ETag").orEmpty()
+                val lastModified = active.getHeaderField("Last-Modified").orEmpty()
+                // A full transfer can be verified without a validator; if it is
+                // interrupted, it must restart from zero rather than be resumed.
+                if (validator(etag, lastModified) != null) {
+                    metadata.writeText(JSONObject().put("schemaVersion", 1)
+                        .put("source", model.sourceUri)
+                        .put("resolvedSource", current.toExternalForm())
+                        .put("sha256", model.sha256.lowercase())
+                        .put("artifactSizeBytes", model.artifactSizeBytes)
+                        .put("etag", etag).put("lastModified", lastModified).toString())
+                }
+            }
+            var received = 0L
             active.inputStream.use { input ->
                 FileOutputStream(partial, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
-                    var total = offset
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
                         if (count == 0) continue
-                        total += count
-                        require(total <= model.artifactSizeBytes && total <= maximumBytes) {
-                            "Pobrany plik przekracza rozmiar zadeklarowany w manifeście."
+                        require(count.toLong() <= expectedResponseBytes - received) {
+                            "Pobrane dane przekraczają zadeklarowany zakres HTTP."
                         }
+                        received += count
                         output.write(buffer, 0, count)
                     }
                     output.fd.sync()
                 }
             }
-            if (partial.length() != model.artifactSizeBytes) {
-                throw IOException("Pobieranie nie jest kompletne; plik tymczasowy zachowano do wznowienia.")
+            if (received != expectedResponseBytes || partial.length() != model.artifactSizeBytes) {
+                throw IOException("Pobieranie nie jest kompletne; ponowienie sprawdzi możliwość wznowienia.")
             }
             return partial
         } finally {
@@ -339,8 +404,8 @@ class ResumableModelDownloader(
 
     @Synchronized
     override fun discard(model: AiModelDescriptor) {
-        val safeName = "${model.id}-${model.version}".replace(Regex("[^A-Za-z0-9._+-]"), "_")
-        File(workDirectory, "$safeName.part").delete()
-        File(workDirectory, "$safeName.resume.json").delete()
+        val key = downloadKey(model)
+        File(workDirectory, "$key.part").delete()
+        File(workDirectory, "$key.resume.json").delete()
     }
 }
