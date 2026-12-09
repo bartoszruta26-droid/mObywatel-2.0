@@ -5,9 +5,21 @@ SPDX-License-Identifier: CC0-1.0
 
 # Audyt i uporządkowanie listy prac — 2026-12-09
 
-## Aktualizacja wykonania — 20:00:16 Europe/Warsaw
+## Aktualizacja wykonania — 21:34 Europe/Warsaw
 
-Poniższe sekcje 1 i dalsze zachowują pierwotną migawkę audytu z 19:14. Bieżące ustalenia wykonania są w tej aktualizacji oraz w nadrzędnej liście MD/JSON. Nie wykonano ponownego audytu całego kodu.
+Zbadana wersja main: `13c98bfe2b5216a865142add27126b8f74cf3065`. Ta migawka poprzedza scalenie aktualizacji dokumentacyjnej. Sekcja aktualizuje rozliczenie dostawy i kolejki; wcześniejsze sekcje pozostają datowanymi migawkami, a nie aktualnym statusem PR. Nie przeprowadzono ponownego pełnego audytu aplikacji ani odbioru na fizycznym telefonie.
+
+- [#392](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/392) scalono wraz z historiami #379 i #391; GitHub potwierdza ich formalne scalenie. Pełny formularz i anulowanie narzędzi AI mają odrębne ustalenia `PR379_TEMPLATE_MARKDOWN` oraz `AI_CANCEL_LATE_TOOL_EXECUTION`. Integracja przeszła pełne CI; kod jest na main `60652b76378561e20f45889a4d9b3a34da4248a2`.
+- Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. [#396](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/396), głowa `f3ba427c2a51a8d27da37ae54d12ef7d41f6b548`, obejmuje 23 nowych testów regresji. Prace dotyczą migracji rejestru, bezpiecznej aktywacji, wznawiania HTTP, odzyskania pliku po przerwaniu przed rejestracją i usuwania bez podążania za dowiązaniami.
+- Zbadana wersja main: komplet kontroli zakończony sukcesem. Wyniki: [Android GUI validation](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395687036) — success; [Android prototype build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395686948) — success; [Repository compliance (alfa)](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395686704) — success. Oddzielne wyniki #396: [Android prototype build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48393717242) — success; [Repository compliance (alfa)](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48393717219) — success; [Android GUI validation](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48393717154) — success.
+- debug-latest wskazuje `13c98bfe2b5216a865142add27126b8f74cf3065`; tryb podpisu: tymczasowy klucz debugowy GitHub Actions. Metadane i dowody artefaktu zachowano osobno. Nie potwierdzono zgodności aktualizacji oraz odtworzenia danych na fizycznym urządzeniu.
+- Zachowano 36 MASTER, 35 nieukończonych zadań, wszystkie źródłowe mapowania i zależności. Po dostawie szczególnego P1 formularza `MASTER-07-01` wraca do zwykłego P2; pierwszym rozwojowym zakresem pozostaje AI. `MASTER-01-02` i `MASTER-03-01` nadal są częściowe; nie oznaczono rzeczywistego LLM ani UI instalacji jako ukończonych.
+
+Dokładne SHA, wyniki i pozostałe kroki: [lista MD](../roadmaps/master-development-roadmap.md) oraz [JSON](../roadmaps/master-development-roadmap.json). Nie odtwarzać już odebranych napraw ani traktować wyniku innej głowy jako nowego CI. Odbiór techniczny formularza nie stanowi oceny prawnej; plan OpenMed nie stanowi walidacji klinicznej.
+
+## Historyczna aktualizacja wykonania — 20:00:16 Europe/Warsaw
+
+Poniższa aktualizacja zachowuje stan z 20:00; sekcje 1 i dalsze zachowują pierwotną migawkę audytu z 19:14. Bieżące ustalenia wykonania są w najnowszej aktualizacji na początku dokumentu oraz w nadrzędnej liście MD/JSON. Nie wykonano ponownego audytu całego kodu.
 
 - [#386](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/386) scalono; [#387](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/387) zamknięto jako duplikat po przeniesieniu wybranych uzupełnień.
 - [#389](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/389) dostarczył przejrzane #381, #383 i pełną naprawę #388. Wynikowy main: `18f3c7de4be888f0391a7675eff5b02d6449efcb`. JVM, instrumentacja, build i REUSE zakończyły się sukcesem dla integracji oraz tego main.
@@ -182,4 +194,15 @@ To częściowe rozliczenie, nie pełny audyt wszystkich historycznych PR.
 | [#87](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/87) | [Scalony #120](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/120) wdrożył selektywnie AtomicFile; wcześniejszy raport potwierdzał sumy i ponowienia. | Oddzielnie rozliczyć pozostałe zmiany katalogu SVG; nie scalać całej starej gałęzi. |
 
 Uzupełnienia sprawdzono względem przypiętych źródeł: 26 unikalnych ID blueprint, 18 odłożonych G i 2 wyłączenia, kompletność dotychczasowych 36 MASTER / 93 funkcji / 372 podzadań oraz spójność Markdown/JSON. Nie wykonano dodatkowej kompilacji Androida ani odbioru urządzenia.
+
+## Historyczny audyt kolejki — 9 grudnia 2026, 20:38 Europe/Warsaw
+
+Migawka głowy repozytorium: `73b2bc936ee8c32da60203758a0543ad9869d93b` (#390, tylko dokumentacja). Ostatnia pełna walidacja aplikacji i testowe APK dotyczą `18f3c7de4be888f0391a7675eff5b02d6449efcb`. [REUSE #390/main](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48381705937) przeszedł; brak nowego Android CI dla dokumentacyjnej głowy nie jest nowym wynikiem testów aplikacji.
+
+- W chwili odczytu trzy otwarte PR (#379, #391, #392), bez odrębnych otwartych issues w odczytanej kolekcji. #392 obejmuje historie obu wcześniejszych PR; porównania GitHub pokazują 0 behind, odpowiednio 21 i 2 ahead. Przeznaczyć jeden pakiet do odbioru, nie zamykać poprzedników przed potwierdzeniem integracji.
+- Końcowa głowa #392 `de5e88847892b8d4e847a870881a659174e06edf`: [REUSE success](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245829), [build w toku](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388246054), [GUI w toku](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245560). Nie przyznano statusu done. #391: GUI failure, build i REUSE success. Rozliczać osobno pełny wzór i anulowanie AI; #392 nie jest pełną integracją LLM.
+- [Ochrona main](https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/branches/main) jest wyłączona, [rulesets](https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/rulesets) puste. P0: wymagana decyzja polityki kontroli i zgodności podpisu/odtworzenia na urządzeniu; do tego czasu ręczna kontrola dokładnej głowy.
+- Kolejka wykonawcza została uzupełniona o wszystkie 35 nieukończonych MASTER (21 partial, 4 planned, 3 needs_verification, 1 device_validation_required, 6 deferred). MASTER-00-02 pozostaje done. Włączyć MASTER-00-01/03 i MASTER-11-01/02 jako stałe P0 / warunkową bramkę wydania, a nie blokadę całego rozwoju. UI, OpenMed, OWD/QR i pomiary urządzeń mają jawne miejsca w kolejce. MASTER-07-01 pozostaje P2 jako całość, jego bieżący finding jest P1. Zachowano wszystkie źródłowe identyfikatory, zależności, statusy i regułę AI_FIRST.
+
+Zakres: odczyt GitHub i kontrola spójności kolejki MD/JSON. Nie wykonano ponownego pełnego audytu kodu, Gradle, testu fizycznego telefonu, analizy logów #392 ani oceny prawnej lub klinicznej. Brak przydzielonych wykonawców i terminów. Żaden PR kodowy nie jest scalany przez niniejszą zmianę.
 
