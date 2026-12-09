@@ -12,6 +12,26 @@ Jeden wspólny silnik medyczny dla aplikacji mObywatel-2.0 (niezależny projekt,
 - NER identyfikuje pojęcia, nie potwierdza rozpoznania ani interakcji. Farmakologia, rehabilitacja, FHIR, OMOP, klasyfikacje i medycyna integracyjna to rozszerzenia wymagające osobnych źródeł i walidacji.
 - Stan: analiza projektowa, brak potwierdzonego działającego wdrożenia, brak testów modeli i infrastruktury; audyt konkretnego kodu Android, wersji Nextcloud i uprawnień jest pierwszym zadaniem.
 
+## Zasada nadrzędna: upstream-first — maksymalne wykorzystanie OpenMed
+Podstawą techniczną projektu jest **[maziyarpanahi/openmed](https://github.com/maziyarpanahi/openmed)**, a nie samodzielna implementacja analogicznego silnika. Dla każdej funkcji najpierw sprawdzić kod, dokumentację, przykłady, testy i licencję konkretnej wersji upstream; preferować gotową bibliotekę lub API, następnie cienki adapter, dopiero potem rozszerzenie lub utrzymywany fork, jeśli inne możliwości są niewystarczające. Nie zakładać, że wszystkie opisane niżej funkcje już istnieją.
+ 
+| Obszar | Preferowana podstawa z OpenMed (po weryfikacji) | Własna warstwa |
+|---|---|---|
+| Silnik serwerowy | Biblioteka Python, pipeline NLP/NER, gotowe modele, przetwarzanie wsadowe | Adapter, kolejka, reguły dostępu |
+| REST API | Istniejące API, schematy, przykłady klienta | Wersjonowana fasada, autoryzacja, limity |
+| MCP i ChatGPT/Codex | Istniejący serwer MCP, definicje narzędzi i skills, jeśli dostępne | Bezpieczny transport, manifest, integracja konta |
+| Android | OpenMedKit, przykłady Kotlin, modele ONNX, lokalna inferencja i OCR, jeśli dostępne | Centrum medyczne, nawigacja, integracja z istniejącym klientem Tables |
+| Nextcloud ExApp | Serwer OpenMed i dostępne konfiguracje kontenerów | AppAPI, panel, tożsamość użytkownika |
+| Nextcloud Tables/Files | Ustrukturyzowane wyniki ekstrakcji i metadane OpenMed | Mapowania rejestrów, synchronizacja, uprawnienia, magazyn kliniczny |
+| Anonimizacja i dokumenty | Dostępne modele PII/NER, mechanizmy ekstrakcji, przykłady | Walidacja języka polskiego, kontrola wycieku, obsługa dokumentacji |
+| Farmakologia, anatomia i choroby | Dostępne modele rozpoznawania encji i relacji medycznych | Wiarygodne źródła lekowe i weryfikacja kliniczna; NER nie potwierdza interakcji |
+| Rehabilitacja, masaż, biofeedback, medycyna integracyjna | Ekstrakcja terminologii i inne zweryfikowane modele ogólne/specjalistyczne | Domenowe adaptery, pomiary, źródła, walidacja specjalisty |
+| MMM i Book Parser X | Pipeline ekstrakcji pojęć, dokumentów i metadanych | Integracje dydaktyczne, cytowania, eksport |
+| FHIR, OMOP, klasyfikacje | Istniejące mapowania lub struktury wyjściowe, o ile potwierdzone | Walidowane mapowania standardów i licencje słowników |
+| Modele, język polski, ARM64/x86 | Katalog modeli, mechanizmy ładowania, testy i przykłady wdrożenia | Rejestr licencji, benchmarki, walidacja PL, bezpieczeństwo aktualizacji |
+
+W OM-001 utworzyć macierz ponownego użycia per zadanie OM-001–OM-026: ścieżka upstream, SHA/tag, komponent/API, licencja kodu i modelu, kompatybilność, status (reuse/adapt/extend/new/blocked), uzasadnienie oraz test akceptacyjny. Brak potwierdzonego komponentu oznaczyć jako brak, nie jako wdrożenie. Przypiąć wersje i sumy kontrolne; zachować informacje o autorach, LICENSE/NOTICE i SBOM. Zmiany własne utrzymywać poza upstream, a ewentualny fork uzasadnić, opisać strategię aktualizacji i testy regresji. Nie kopiować modeli do publicznego repo bez sprawdzenia licencji. Aktualizacje upstream podlegają testom, przeglądowi bezpieczeństwa i możliwości wycofania. W każdym PR odnotować, co wykorzystano z OpenMed i dlaczego ewentualnie napisano nowy kod. 
+
 ## Decyzja architektoniczna
 Wybrać osobną aplikację Nextcloud z integracją Tables przez oficjalne API oraz niezależną usługę OpenMed. Alternatywy: wyłącznie Tables (niewystarczające obliczenia), fork Tables (koszt aktualizacji), niezależny backend bez panelu (opcja awaryjna). Serwer obliczeniowy może początkowo działać na hoście Nextcloud, a następnie na osobnym urządzeniu. Żaden klient nie łączy się bezpośrednio z bazą danych ani z niezabezpieczonym MCP.
 
@@ -32,7 +52,7 @@ flowchart TD
 ## Komponenty i granice
 - Android: moduł Centrum medyczne, klient REST, repozytoria danych, lokalna kolejka offline, adapter Tables, opcjonalny lokalny ONNX. Nie umieszczać sekretów w APK. Android Keystore dla tokenów, szyfrowanie danych lokalnych, jawny wybór trybu i zgody na transfer.
 - Gateway: wersjonowane REST /v1, MCP, autoryzacja per użytkownik/zakres/rekord, TLS, limity, walidacja wejścia, identyfikatory żądań, kolejka zadań, idempotencja, jawne błędy; nie logować treści klinicznej ani tokenów.
-- Engine: przypięte zależności, adapter modeli OpenMed, NER, anonimizacja, metadane modelu i wersji, kontrola limitów, wyjście strukturalne. Brak automatycznego rozpoznania/ordynacji.
+- Engine: przede wszystkim oryginalny silnik maziyarpanahi/openmed jako przypięta zależność, adapter modeli OpenMed, NER, anonimizacja, metadane modelu i wersji, kontrola limitów, wyjście strukturalne. Brak automatycznego rozpoznania/ordynacji.
 - Nextcloud ExApp: panel, konfiguracja, uwierzytelnianie, zarządzanie analizami i integracja Files/Tables. Nie modyfikować upstream Tables ani bazy Nextcloud bezpośrednio.
 - ChatGPT: prywatny plugin, skills, zdalny MCP wyłącznie po zweryfikowaniu dostępności i bezpieczeństwa. Domyślnie odczyt danych syntetycznych lub skutecznie zanonimizowanych; zapis wyłącznie zatwierdzonych wyników. Bez sekretów w manifestach.
 - Integracje zewnętrzne: Biofeedback (pomiary), MMM (edukacja), Book Parser X (publikacje). Oddzielić zakresy dostępu od dokumentacji klinicznej.
