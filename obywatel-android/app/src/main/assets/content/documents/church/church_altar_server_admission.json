@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 2,
+  "id": "church_altar_server_admission",
+  "group": "Służba kościelna",
+  "title": "Akt dopuszczenia do służby liturgicznej ministranta",
+  "section": "1. Posługa kościelna i liturgiczna",
+  "kind": "church",
+  "note": "Ministrant wykonuje powierzone funkcje liturgiczne; nie jest to stopień święceń ani ustanowienie w stałym akolitacie. Formularz jest wzorem i ewidencją; nie zastępuje wymaganego obrzędu ani autentycznego dokumentu właściwego organu.",
+  "fields": [
+    "Imię i nazwisko ministranta",
+    "Parafia / wspólnota",
+    "Osoba dopuszczająca i podstawa jej kompetencji",
+    "Przygotowanie liturgiczne",
+    "Zgoda opiekuna (jeśli wymagana)",
+    "Data dopuszczenia / błogosławieństwa",
+    "Zakres czynności przy ołtarzu",
+    "Opiekun służby liturgicznej",
+    "Rodzaj dokumentu",
+    "Numer / znak dokumentu",
+    "Pełna nazwa Kościoła / jednostki",
+    "Tradycja / jurysdykcja / struktura kościelna",
+    "Wystawca / organ",
+    "Osoba podpisująca i jej funkcja",
+    "Adresat / osoba, której dotyczy",
+    "Miejscowość",
+    "Data sporządzenia",
+    "Data wejścia w życie",
+    "Okres obowiązywania od",
+    "Okres obowiązywania do",
+    "Podstawa kanoniczna / statutowa / organizacyjna",
+    "Zakres treści / kompetencji / rozstrzygnięcia",
+    "Podpisy",
+    "Rodzaj pieczęci i oznaczenie",
+    "Dokument źródłowy / załączniki",
+    "Status dokumentu",
+    "Uwagi"
+  ],
+  "fieldDefinitions": [
+    {
+      "key": "f0",
+      "label": "Imię i nazwisko ministranta",
+      "graphicKey": "churchField_0",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f1",
+      "label": "Parafia / wspólnota",
+      "graphicKey": "churchField_1",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f2",
+      "label": "Osoba dopuszczająca i podstawa jej kompetencji",
+      "graphicKey": "churchField_2",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f3",
+      "label": "Przygotowanie liturgiczne",
+      "graphicKey": "churchField_3",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f4",
+      "label": "Zgoda opiekuna (jeśli wymagana)",
+      "graphicKey": "churchField_4",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f5",
+      "label": "Data dopuszczenia / błogosławieństwa",
+      "graphicKey": "churchField_5",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f6",
+      "label": "Zakres czynności przy ołtarzu",
+      "graphicKey": "churchField_6",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f7",
+      "label": "Opiekun służby liturgicznej",
+      "graphicKey": "churchField_7",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f8",
+      "label": "Rodzaj dokumentu",
+      "graphicKey": "churchField_8",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f9",
+      "label": "Numer / znak dokumentu",
+      "graphicKey": "churchField_9",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f10",
+      "label": "Pełna nazwa Kościoła / jednostki",
+      "graphicKey": "churchField_10",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f11",
+      "label": "Tradycja / jurysdykcja / struktura kościelna",
+      "graphicKey": "churchField_11",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f12",
+      "label": "Wystawca / organ",
+      "graphicKey": "churchField_12",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f13",
+      "label": "Osoba podpisująca i jej funkcja",
+      "graphicKey": "churchField_13",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f14",
+      "label": "Adresat / osoba, której dotyczy",
+      "graphicKey": "churchField_14",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f15",
+      "label": "Miejscowość",
+      "graphicKey": "churchField_15",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f16",
+      "label": "Data sporządzenia",
+      "graphicKey": "churchField_16",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f17",
+      "label": "Data wejścia w życie",
+      "graphicKey": "churchField_17",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f18",
+      "label": "Okres obowiązywania od",
+      "graphicKey": "churchField_18",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f19",
+      "label": "Okres obowiązywania do",
+      "graphicKey": "churchField_19",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f20",
+      "label": "Podstawa kanoniczna / statutowa / organizacyjna",
+      "graphicKey": "churchField_20",
+      "placeholder": "",
+      "default": "KPK kan. 230 § 2; OWMR nr 100 i 107; normy diecezjalne"
+    },
+    {
+      "key": "f21",
+      "label": "Zakres treści / kompetencji / rozstrzygnięcia",
+      "graphicKey": "churchField_21",
+      "placeholder": "Służba przy ołtarzu w zakresie zleconym zgodnie z normami liturgicznymi.",
+      "default": ""
+    },
+    {
+      "key": "f22",
+      "label": "Podpisy",
+      "graphicKey": "churchField_22",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f23",
+      "label": "Rodzaj pieczęci i oznaczenie",
+      "graphicKey": "churchField_23",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f24",
+      "label": "Dokument źródłowy / załączniki",
+      "graphicKey": "churchField_24",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f25",
+      "label": "Status dokumentu",
+      "graphicKey": "churchField_25",
+      "placeholder": "",
+      "default": "Wzór do uzupełnienia — niepotwierdzony"
+    },
+    {
+      "key": "f26",
+      "label": "Uwagi",
+      "graphicKey": "churchField_26",
+      "placeholder": "",
+      "default": ""
+    }
+  ],
+  "defaults": {
+    "f0": "",
+    "f1": "",
+    "f2": "",
+    "f3": "",
+    "f4": "",
+    "f5": "",
+    "f6": "",
+    "f7": "",
+    "f8": "",
+    "f9": "",
+    "f10": "",
+    "f11": "",
+    "f12": "",
+    "f13": "",
+    "f14": "",
+    "f15": "",
+    "f16": "",
+    "f17": "",
+    "f18": "",
+    "f19": "",
+    "f20": "KPK kan. 230 § 2; OWMR nr 100 i 107; normy diecezjalne",
+    "f21": "",
+    "f22": "",
+    "f23": "",
+    "f24": "",
+    "f25": "Wzór do uzupełnienia — niepotwierdzony",
+    "f26": ""
+  }
+}
