@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_kep_historical_requirements",
+  "title": "Analiza przesłanek uznania kościelnych stopni i tytułu",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Status i uprawnienia szkoły",
+    "Zakres § 8–10 umowy",
+    "Historyczne brzmienie art. 3–4 i przepisy z 1990 r.",
+    "Wykładnia statyczna — argumenty",
+    "Wykładnia dynamiczna — argumenty",
+    "Aktualne kompetencje RDN i innych organów",
+    "Zatrudnienie i kwalifikacje kadry",
+    "Dokumenty uprawnień i postępowań",
+    "Stanowisko właściwych organów",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Nie przyjmować automatycznej ciągłości ani wygaśnięcia odesłań. Pierwotny art. 3: doktorat 8 pełnoetatowych habilitowanych lub profesorów, habilitacja 12, w tym 6 profesorów, 5 w dyscyplinie; art. 4: nadanie uprawnień przez Centralną Komisję. Ustalić brzmienie właściwe czasowo i współczesną wykonalność.",
+  "group": "Służba szkolnictwa wyższego"
+}

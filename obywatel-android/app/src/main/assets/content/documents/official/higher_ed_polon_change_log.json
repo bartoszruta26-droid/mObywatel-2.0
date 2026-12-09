@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_polon_change_log",
+  "title": "Rejestr aktualizacji danych POL-on",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Moduł i zakres danych",
+    "Data zdarzenia",
+    "Data uzyskania informacji",
+    "Podstawa i termin aktualizacji",
+    "Osoba odpowiedzialna",
+    "Opis rzeczywistej zmiany",
+    "Data wprowadzenia",
+    "Potwierdzenie i status",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 8: pierwsze dane w odpowiednich bazach w 30 dni od konta; § 9: dane zatrudnienia, zmiany i archiwizacja co do zasady 30 dni; § 12: odpowiednie zmiany 21 dni. Stosować wyłącznie terminy i pola właściwe dla podmiotu. Rozporządzenie MNiSW z 16.06.2026 r., Dz.U. 2026 poz. 811: https://eli.gov.pl/eli/DU/2026/811/ogl",
+  "group": "Służba szkolnictwa wyższego"
+}

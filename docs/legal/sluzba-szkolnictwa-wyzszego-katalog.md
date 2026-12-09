@@ -1,6 +1,6 @@
 # Służba szkolnictwa wyższego
 
-Katalog 39 formularzy. Źródło: oddzielne pliki JSON w `obywatel-android/app/src/main/assets/content/documents/official/`. Dokumenty są projektami, listami kontrolnymi lub rejestrami rzeczywistych aktów; nie są dokumentami publicznymi ani aktami nadającymi status akademicki. Szczegóły prawne: [katolicki uniwersytet i instytut](katolicki-uniwersytet-instytut-naukowy.md).
+Katalog 59 formularzy. Źródło: oddzielne pliki JSON w `obywatel-android/app/src/main/assets/content/documents/official/`. Dokumenty są projektami, listami kontrolnymi lub rejestrami rzeczywistych aktów; nie są dokumentami publicznymi ani aktami nadającymi status akademicki. Szczegóły prawne: [katolicki uniwersytet i instytut](katolicki-uniwersytet-instytut-naukowy.md).
 
 1. Oświadczenie woli utworzenia instytucji teologicznej — `higher_ed_founding_intent`
 2. Dokumentacja kompetencji organu założycielskiego — `higher_ed_authority_dossier`
@@ -41,5 +41,25 @@ Katalog 39 formularzy. Źródło: oddzielne pliki JSON w `obywatel-android/app/s
 37. Lista kontrolna statusu instytucji i obowiązków — `higher_ed_legal_checklist`
 38. Projekt petycji w sprawie uznawania tytułów profesorskich — `higher_ed_international_recognition_petition`
 39. Projekt uchwały o stanowisku profesora praktyki zawodowej — `higher_ed_practice_professor_resolution`
+40. Projekt wniosku o konto POL-on — uczelnia kościelna — `higher_ed_polon_church_account`
+41. Projekt wniosku o konto POL-on — inny podmiot naukowy — `higher_ed_polon_other_account`
+42. Charakterystyka działalności naukowej podmiotu — `higher_ed_research_characterization`
+43. Projekt upoważnienia administratora POL-on — `higher_ed_polon_admin_authorization`
+44. Rejestr aktualizacji danych POL-on — `higher_ed_polon_change_log`
+45. Projekt oświadczenia o reprezentowanej dyscyplinie — `higher_ed_discipline_declaration`
+46. Projekt oświadczenia o zaliczeniu do liczby N — `higher_ed_number_n_declaration`
+47. Projekt oświadczenia o wykazywaniu osiągnięć naukowych — `higher_ed_achievements_declaration`
+48. Ewidencja etatów przeliczeniowych naukowych — `higher_ed_fte_register`
+49. Dokumentacja sprawozdawczości GUS B+R — `higher_ed_gus_rd_reporting`
+50. Projekt wniosku o przeprowadzenie ewaluacji naukowej — `higher_ed_evaluation_application`
+51. Rejestr kategorii naukowych — `higher_ed_science_category_register`
+52. Roczny wykaz kadry — § 6 ust. 2 umowy z KEP — `higher_ed_kep_annual_staff`
+53. Projekt zawiadomienia o zmianie organu jednoosobowego — `higher_ed_kep_single_body_change`
+54. Projekt zawiadomienia o zmianie statutu — `higher_ed_kep_statute_change`
+55. Projekt zawiadomienia o zmianie planów studiów — `higher_ed_kep_study_plan_change`
+56. Projekt przesłania pierwszego statutu szkoły kościelnej — `higher_ed_kep_initial_statute`
+57. Analiza przesłanek uznania kościelnych stopni i tytułu — `higher_ed_kep_historical_requirements`
+58. Rejestr zawiadomienia Prezydenta RP — § 9 ust. 2 — `higher_ed_kep_professor_notice_record`
+59. Karta programu kursu nieformalnego i kwalifikacji — `higher_ed_informal_course_status`
 
 Kotlin zawiera wygenerowany indeks kompatybilności z istniejącymi trasami, polami i podglądem. JSON zawiera wartości domyślne, sugestie, pola i noty; test sprawdza ich zgodność. Dział domyślnie widoczny w pozostałych dokumentach, nie na pulpicie.

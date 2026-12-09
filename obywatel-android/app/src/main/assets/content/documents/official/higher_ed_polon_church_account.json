@@ -1,0 +1,40 @@
+{
+  "id": "higher_ed_polon_church_account",
+  "title": "Projekt wniosku o konto POL-on — uczelnia kościelna",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat i kierownik podmiotu",
+    "Nazwa uczelni",
+    "Ulica, numer budynku i lokalu",
+    "Kod pocztowy i miejscowość",
+    "Województwo i jednostka podziału terytorialnego",
+    "Adres elektronicznej skrzynki podawczej",
+    "Adres do doręczeń elektronicznych",
+    "Data prawnie skutecznego utworzenia",
+    "REGON, NIP albo KRS — jeżeli nadany",
+    "Imiona i nazwisko administratora",
+    "Adres e-mail administratora",
+    "Podstawa statusu uczelni i dokumenty źródłowe",
+    "Treść projektu wniosku",
+    "Data złożenia i potwierdzenie doręczenia",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f16": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f14": "§ 7 ust. 1 pkt 2, ust. 2 pkt 1, ust. 3 i 6. Wniosek kierownika w terminie 7 dni od utworzenia; podpis zaufany, kwalifikowany lub osobisty i właściwy kanał elektroniczny. Rozporządzenie MNiSW z 16.06.2026 r., Dz.U. 2026 poz. 811: https://eli.gov.pl/eli/DU/2026/811/ogl"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 7 ust. 1 pkt 2, ust. 2 pkt 1, ust. 3 i 6. Wniosek kierownika w terminie 7 dni od utworzenia; podpis zaufany, kwalifikowany lub osobisty i właściwy kanał elektroniczny. Rozporządzenie MNiSW z 16.06.2026 r., Dz.U. 2026 poz. 811: https://eli.gov.pl/eli/DU/2026/811/ogl",
+  "group": "Służba szkolnictwa wyższego"
+}

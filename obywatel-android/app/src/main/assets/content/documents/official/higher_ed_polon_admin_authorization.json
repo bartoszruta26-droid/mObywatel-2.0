@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_polon_admin_authorization",
+  "title": "Projekt upoważnienia administratora POL-on",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kierownik i umocowanie",
+    "Imiona i nazwisko administratora",
+    "Adres e-mail służbowy",
+    "Zakres uprawnień",
+    "Okres upoważnienia",
+    "Obowiązki bezpieczeństwa i poufności",
+    "Tryb zmiany lub odwołania",
+    "Akt źródłowy i weryfikacja",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Upoważnienie wewnętrzne nie zakłada konta i nie nadaje uprawnień w systemie. Nie zapisywać haseł, tokenów ani kluczy.",
+  "group": "Służba szkolnictwa wyższego"
+}

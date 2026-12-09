@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_informal_course_status",
+  "title": "Karta programu kursu nieformalnego i kwalifikacji",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Organizator i jego status",
+    "Nazwa kursu",
+    "Adresaci i warunki udziału",
+    "Program, czas trwania i efekty",
+    "Kompetencje prowadzących i forma współpracy",
+    "Metody oceny",
+    "Rodzaj wydawanego zaświadczenia",
+    "Granice kwalifikacji zawodowych i uprawnień",
+    "Treść informacji dla uczestnika",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Kurs nieformalny może potwierdzać faktyczne ukończenie i umiejętności; nie nadaje ustawowego tytułu zawodowego, stopnia naukowego lub regulowanych uprawnień.",
+  "group": "Służba szkolnictwa wyższego"
+}

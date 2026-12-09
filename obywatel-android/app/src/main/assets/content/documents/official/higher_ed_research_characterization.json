@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_research_characterization",
+  "title": "Charakterystyka działalności naukowej podmiotu",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Dyscypliny",
+    "Opis badań i metod",
+    "Dowody głównego charakteru działalności naukowej",
+    "Dowody samodzielności organizacyjnej",
+    "Dowody ciągłości: okres i projekty",
+    "Publikacje i recenzje",
+    "Kadra zatrudniona i współpracownicy osobno",
+    "Infrastruktura i finansowanie",
+    "Wykaz materiałów źródłowych",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Art. 7 ust. 1 pkt 8 PSWiN; § 7 ust. 4 pkt 6 rozporządzenia POL-on. Nie utożsamiać opisu z decyzją o statusie.",
+  "group": "Służba szkolnictwa wyższego"
+}

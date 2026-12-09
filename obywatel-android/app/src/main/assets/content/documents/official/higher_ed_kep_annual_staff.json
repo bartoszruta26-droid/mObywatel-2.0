@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_kep_annual_staff",
+  "title": "Roczny wykaz kadry — § 6 ust. 2 umowy z KEP",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Szkoła i rok",
+    "Kierunek, poziom i profil studiów",
+    "Wykaz nauczycieli akademickich",
+    "Stanowiska, kwalifikacje i zatrudnienie",
+    "Wykładane przedmioty i wymiar",
+    "Inne osoby prowadzące zajęcia — odrębnie",
+    "Wolontariusze — odrębnie",
+    "Data przekazania ministrowi i potwierdzenie",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 6 ust. 2: coroczny wykaz kadry dla poszczególnych prowadzonych kierunków. Nie wykazywać fikcyjnych kierunków ani zatrudnienia. Umowa Rządu RP z KEP z 1.07.1999 r., Dz.U. 1999 nr 63 poz. 727: https://eli.gov.pl/api/acts/DU/1999/727/text.html",
+  "group": "Służba szkolnictwa wyższego"
+}

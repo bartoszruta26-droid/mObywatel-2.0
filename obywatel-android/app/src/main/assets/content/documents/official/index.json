@@ -295,6 +295,26 @@
     "higher_ed_infrastructure_plan",
     "higher_ed_legal_checklist",
     "higher_ed_international_recognition_petition",
-    "higher_ed_practice_professor_resolution"
+    "higher_ed_practice_professor_resolution",
+    "higher_ed_polon_church_account",
+    "higher_ed_polon_other_account",
+    "higher_ed_research_characterization",
+    "higher_ed_polon_admin_authorization",
+    "higher_ed_polon_change_log",
+    "higher_ed_discipline_declaration",
+    "higher_ed_number_n_declaration",
+    "higher_ed_achievements_declaration",
+    "higher_ed_fte_register",
+    "higher_ed_gus_rd_reporting",
+    "higher_ed_evaluation_application",
+    "higher_ed_science_category_register",
+    "higher_ed_kep_annual_staff",
+    "higher_ed_kep_single_body_change",
+    "higher_ed_kep_statute_change",
+    "higher_ed_kep_study_plan_change",
+    "higher_ed_kep_initial_statute",
+    "higher_ed_kep_historical_requirements",
+    "higher_ed_kep_professor_notice_record",
+    "higher_ed_informal_course_status"
   ]
 }
