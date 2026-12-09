@@ -2,7 +2,7 @@
 SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
 SPDX-License-Identifier: EUPL-1.2
 -->
-# obywatel-android
+# mObywatelska 2.0
 
 Niezależny prototyp Android w Kotlinie i Jetpack Compose, przeznaczony do lokalnego porządkowania dokumentów i identyfikatorów rejestru. Interfejs wykorzystuje wybrane, opublikowane przez Centralny Ośrodek Informatyki elementy systemu projektowego mObywatela jako punkt odniesienia wizualnego.
 
@@ -10,7 +10,7 @@ Niezależny prototyp Android w Kotlinie i Jetpack Compose, przeznaczony do lokal
 
 ### Cel i deklaracja zasad
 
-Obywatelski mObywatel jest niezależnym narzędziem cyfrowym służącym człowiekowi: porządkowaniu jego dokumentów, informacji, oświadczeń i spraw oraz ułatwianiu świadomego korzystania z praw. Projekt wyrasta z przekonania, że technologia ma pozostawać w służbie osoby ludzkiej, jej godności, wolności, odpowiedzialności, rodziny i dobra wspólnego.
+mObywatelska 2.0 jest niezależnym narzędziem cyfrowym służącym człowiekowi: porządkowaniu jego dokumentów, informacji, oświadczeń i spraw oraz ułatwianiu świadomego korzystania z praw. Projekt wyrasta z przekonania, że technologia ma pozostawać w służbie osoby ludzkiej, jej godności, wolności, odpowiedzialności, rodziny i dobra wspólnego.
 
 Aplikacja przyjmuje następującą deklarację etyczną:
 

@@ -2,7 +2,11 @@
 SPDX-License-Identifier: EUPL-1.2
 SPDX-FileCopyrightText: 2025-2026 Damian Fajfer <damian@fajfer.org>
 -->
-# mObywatel mobilny
+# mObywatelska 2.0
+
+Projekt aplikacji Android: [mObywatelska 2.0](obywatel-android/README.md). Pod ikoną uruchomieniową widnieje nazwa „mObywatelska”. Poniższe materiały historyczne dotyczą pierwotnego repozytorium i oficjalnej aplikacji mObywatel.
+
+## Materiały źródłowe: mObywatel mobilny
 **🇬🇧English version [HERE](README-en.md)**
 
 Dnia 29.12.2025 zostało hucznie ogłoszone opublikowanie kodu źródłowego mObywatela
