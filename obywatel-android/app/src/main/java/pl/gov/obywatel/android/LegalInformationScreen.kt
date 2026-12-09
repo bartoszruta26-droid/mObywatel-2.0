@@ -49,6 +49,7 @@ internal val legalInformationEntries = listOf(
     LegalInformationEntry("legal_information", "Informacje prawne — podstawy ogólne", "Podstawy prawne, prawa obywatelskie i zasady działania aplikacji", "Informacje prawne — podstawy ogólne"),
     LegalInformationEntry("identity_evidence_guide", "Dowody tożsamości — rodzaje i moc dowodowa", "Dokumenty stwierdzające i potwierdzające tożsamość, akty urodzenia, oświadczenia i legitymacje", "Dowody tożsamości — rodzaje i moc dowodowa"),
     LegalInformationEntry("academic_professorship_guide", "Stopnie, tytuły i stanowiska profesorskie", "Profesura bez doktoratu, autonomia uczelni, zagraniczne tytuły i umowy międzynarodowe", "Stopnie, tytuły i stanowiska profesorskie"),
+    LegalInformationEntry("catholic_university_legal_framework", "Katolicki uniwersytet i instytut naukowy", "Erygowanie, statut, wolontariat, profesura i uprawnienia naukowe", "Katolicki uniwersytet i instytut naukowy"),
     LegalInformationEntry("vat", "Służba VAT — podstawy prawne", "Eksport 0%, odliczenie, zwrot i pomoc humanitarna", "VAT — eksport, odliczenie i zwrot"),
     LegalInformationEntry("non_parliamentary_mandate", "Mandat Posła z Powołania — koncepcja mandatu nieparlamentarnego", "Powołanie do służby Narodowi, ślubowanie i obywatelskie uczestnictwo w sprawach publicznych", "Interpretacja prawna mandatu nieparlamentarnego"),
     LegalInformationEntry("mandate_competency", "Schemat kompetencyjny mandatu nieparlamentarnego", "Osiem sekcji: źródła mandatu, kolejność czynności, zakres zadań, granice kompetencji, role i kontrola finansowa.", "Schemat kompetencyjny mandatu nieparlamentarnego"),
@@ -128,7 +129,7 @@ Informacja ogólna, nie decyzja podatkowa. Przed transakcją należy zweryfikowa
                             if (selected.id == "legal_information") "Treść informacji prawnych nie jest dostępna."
                             else "Treść opracowania nie jest dostępna.")
                     }
-                    val displayedText = if (selected.id in setOf("mandate_statute", "pfc_legal_framework_summary", "detailed_pfc_model"))
+                    val displayedText = if (selected.id in setOf("mandate_statute", "pfc_legal_framework_summary", "detailed_pfc_model", "catholic_university_legal_framework"))
                         markdownToDisplayText(rawText) else rawText
                     LegalPdfExportButton(selected, displayedText)
                     Card(
