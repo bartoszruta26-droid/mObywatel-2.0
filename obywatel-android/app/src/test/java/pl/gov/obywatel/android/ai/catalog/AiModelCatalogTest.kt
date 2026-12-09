@@ -246,6 +246,24 @@ class AiModelCatalogTest {
     }
 
     @Test
+    fun artifactStoreRemovalDoesNotFollowNestedDirectorySymlink() {
+        val descriptor = AiModelManifestParser.parse(manifest(modelJson())).models.single()
+        val store = FileModelArtifactStore(temporaryFolder.newFolder("models-safe-removal"))
+        val installed = store.install(descriptor, ByteArrayInputStream(artifact))
+        val outside = temporaryFolder.newFolder("outside-model-store")
+        val protectedFile = File(outside, "preserve.txt").apply { writeText("keep") }
+        val link = File(installed.parentFile, "linked-directory")
+        java.nio.file.Files.createSymbolicLink(link.toPath(), outside.toPath())
+        try {
+            assertTrue(store.remove(descriptor.id, descriptor.version, isActive = false))
+            assertEquals("keep", protectedFile.readText())
+            assertFalse(installed.parentFile!!.exists())
+        } finally {
+            java.nio.file.Files.deleteIfExists(link.toPath())
+        }
+    }
+
+    @Test
     fun artifactStoreRemovesOnlyInactiveVersion() {
         val descriptor = AiModelManifestParser.parse(manifest(modelJson())).models.single()
         val store = FileModelArtifactStore(temporaryFolder.newFolder("models"))

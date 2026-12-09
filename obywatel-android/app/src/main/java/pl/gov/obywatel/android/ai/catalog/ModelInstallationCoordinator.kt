@@ -41,15 +41,23 @@ class ModelInstallationCoordinator(
         }
 
         var downloadedFile: File? = null
+        var downloadStarted = false
         var downloadCompleted = false
         var preservePartialDownload = false
+        var installationCommitted = false
         move(ModelInstallState.QUEUED)
         try {
-            move(ModelInstallState.DOWNLOADING)
-            downloadedFile = downloader.download(model)
-            downloadCompleted = true
+            val recovered = artifactStore.findManagedArtifact(model.id, model.version)
+            val payload = recovered ?: run {
+                move(ModelInstallState.DOWNLOADING)
+                downloadStarted = true
+                downloader.download(model).also {
+                    downloadedFile = it
+                    downloadCompleted = true
+                }
+            }
             move(ModelInstallState.VERIFYING)
-            FileInputStream(downloadedFile).use { input ->
+            FileInputStream(payload).use { input ->
                 val verification = ModelIntegrityVerifier.verify(
                     input,
                     expectedSizeBytes = model.artifactSizeBytes,
@@ -60,7 +68,12 @@ class ModelInstallationCoordinator(
                 }
             }
             move(ModelInstallState.CHECKING_COMPATIBILITY)
-            val compatibility = ModelCompatibilityChecker.check(model, deviceProfile())
+            val profile = deviceProfile()
+            val compatibility = if (recovered != null) {
+                ModelCompatibilityChecker.checkForActivation(model, profile)
+            } else {
+                ModelCompatibilityChecker.check(model, profile)
+            }
             if (!compatibility.compatible) {
                 throw ModelManifestException(
                     "Urządzenie nie spełnia wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
@@ -68,7 +81,7 @@ class ModelInstallationCoordinator(
             }
             // Recheck after the network transfer and immediately before writing the artifact.
             catalog.assertCurrent()
-            val installedFile = FileInputStream(downloadedFile).use { input ->
+            val installedFile = recovered ?: FileInputStream(payload).use { input ->
                 artifactStore.install(model, input)
             }
             val record = InstalledModelRecord(
@@ -83,8 +96,16 @@ class ModelInstallationCoordinator(
                 // The trust-store lock prevents a key revocation/rotation from racing
                 // the short local commit that makes the artifact visible as installed.
                 catalog.withCurrentProof { registry.upsert(record) }
+                installationCommitted = true
             } catch (failure: Throwable) {
-                artifactStore.remove(model.id, model.version, isActive = false)
+                // A failed recovery never deletes the pre-existing artifact.
+                if (recovered == null) {
+                    try {
+                        artifactStore.remove(model.id, model.version, isActive = false)
+                    } catch (cleanupFailure: Exception) {
+                        failure.addSuppressed(cleanupFailure)
+                    }
+                }
                 throw failure
             }
             move(ModelInstallState.INSTALLED)
@@ -92,7 +113,7 @@ class ModelInstallationCoordinator(
         } catch (failure: Throwable) {
             // A transient I/O failure before download completion must keep the
             // .part file and validator metadata so the next attempt can resume.
-            if (failure is IOException && !downloadCompleted) {
+            if (failure is IOException && downloadStarted && !downloadCompleted) {
                 preservePartialDownload = true
             }
             if (state != ModelInstallState.FAILED &&
@@ -102,7 +123,7 @@ class ModelInstallationCoordinator(
             throw failure
         } finally {
             downloadedFile?.delete()
-            if (!preservePartialDownload) downloader.discard(model)
+            if ((downloadStarted || installationCommitted) && !preservePartialDownload) downloader.discard(model)
         }
     }
 
@@ -111,15 +132,17 @@ class ModelInstallationCoordinator(
         catalog.assertCurrent()
         val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
             ?: throw IllegalArgumentException("Model nie jest zainstalowany.")
-        val artifact = File(record.artifactPath)
-        require(artifact.isFile && artifact.length() > 0L) {
-            "Plik zainstalowanego modelu jest niedostępny."
-        }
         val descriptor = catalog.find(modelId, version)
             ?: throw ModelManifestException("Model nie występuje już w uwierzytelnionym katalogu.")
+        // The registry is local metadata, not an authority for a model's task.
+        // Never activate a legacy or misclassified record under another task.
+        if (record.task != descriptor.task) {
+            throw ModelManifestException("Zadanie modelu w rejestrze nie odpowiada uwierzytelnionemu katalogowi; wymagana jest ponowna instalacja.")
+        }
         require(descriptor.sha256.equals(record.sha256, ignoreCase = true)) {
             "Suma kontrolna rekordu instalacji nie odpowiada uwierzytelnionemu katalogowi."
         }
+        val artifact = artifactStore.requireInstalledArtifact(modelId, version, record.artifactPath)
         val verification = FileInputStream(artifact).use { input ->
             ModelIntegrityVerifier.verify(
                 input,
@@ -130,7 +153,7 @@ class ModelInstallationCoordinator(
         if (!verification.matchesExpectedDigest) {
             throw ModelManifestException("Plik modelu zmienił się po instalacji; aktywacja została odrzucona.")
         }
-        val compatibility = ModelCompatibilityChecker.check(descriptor, deviceProfile())
+        val compatibility = ModelCompatibilityChecker.checkForActivation(descriptor, deviceProfile())
         if (!compatibility.compatible) {
             throw ModelManifestException(
                 "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
@@ -145,8 +168,10 @@ class ModelInstallationCoordinator(
         val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
             ?: return false
         require(!record.active) { "Najpierw dezaktywuj model." }
-        val removed = artifactStore.remove(modelId, version, isActive = false)
-        if (removed) registry.remove(modelId, version)
-        return removed
+        // A missing directory may be the result of an interrupted removal.
+        // An actual deletion failure throws and leaves the record intact.
+        artifactStore.remove(modelId, version, isActive = false)
+        registry.remove(modelId, version)
+        return true
     }
 }
