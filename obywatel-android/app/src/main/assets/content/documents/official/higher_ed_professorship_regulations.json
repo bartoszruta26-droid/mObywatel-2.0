@@ -1,0 +1,44 @@
+{
+  "id": "higher_ed_professorship_regulations",
+  "title": "Projekt regulaminu stanowisk i wyróżnień profesorskich",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podstawa statutowa",
+    "Profesor instytutu / uczelni",
+    "Profesor zwyczajny i nadzwyczajny",
+    "Profesor wizytujący",
+    "Profesor honorowy",
+    "Warunki kwalifikacyjne",
+    "Tryb oceny i decyzji",
+    "Sposób używania nazwy i okres",
+    "Zasady odwołania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Projekt statutu, rozdziały VIII–XI; art. 116 i art. 8 PSWiN stosownie do statusu instytucji.",
+    "f3": "Professor Instituti / Professor Universitatis — wewnętrzne funkcje, jeśli dopuszcza właściwe prawo; rzeczywisty zakres badań i nauczania.",
+    "f4": "Professor Ordinarius / Professor Extraordinarius — odrębne rangi instytucjonalne, bez automatycznego utożsamiania z tytułem państwowym.",
+    "f5": "Professor Invitatus — czasowa, udokumentowana współpraca na określony okres.",
+    "f6": "Professor Honorarius — wyróżnienie za rzeczywiste zasługi, nie stanowisko pracy ani stopień.",
+    "f7": "Dorobek naukowy lub zawodowy, doświadczenie dydaktyczne, kwalifikacje wymagane prawem, ocena etyczna.",
+    "f8": "Ocena portfolio przez bezstronnych recenzentów; decyzja właściwego organu po weryfikacji podstawy.",
+    "f9": "Wskazywać pełną nazwę instytucji i charakter funkcji. Okres według rzeczywistego aktu; proponowane przeglądy roczne.",
+    "f10": "Zgodnie ze statutem i podstawą współpracy; uzasadnienie, możliwość złożenia zastrzeżeń.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Nazwy łacińskie: Professor Instituti, Professor Universitatis, Professor Ordinarius, Professor Extraordinarius, Professor Invitatus, Professor Honorarius. Wewnętrzne funkcje i wyróżnienia nie są państwowym tytułem profesora.",
+  "group": "Służba szkolnictwa wyższego"
+}

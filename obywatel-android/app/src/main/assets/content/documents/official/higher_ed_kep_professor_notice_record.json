@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_kep_professor_notice_record",
+  "title": "Rejestr zawiadomienia Prezydenta RP — § 9 ust. 2",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Szkoła i właściwa władza kościelna",
+    "Podstawa statutowa i kompetencja",
+    "Kandydat i rzeczywiste kwalifikacje",
+    "Dokumentacja przeprowadzonego postępowania",
+    "Autentyczny akt nadania — jeśli istnieje",
+    "Podstawa współczesnego zastosowania § 9",
+    "Data i dowód zawiadomienia",
+    "Stan weryfikacji skutków prawnych",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rejestr autentycznej dokumentacji, nie akt nadania ani gotowe zawiadomienie o fikcyjnym tytule. § 9 przewiduje zawiadomienie; nie potwierdzono samodzielnej wykonalności dawnego trybu.",
+  "group": "Służba szkolnictwa wyższego"
+}

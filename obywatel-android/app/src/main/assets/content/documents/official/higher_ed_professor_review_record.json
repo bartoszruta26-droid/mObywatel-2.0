@@ -1,0 +1,40 @@
+{
+  "id": "higher_ed_professor_review_record",
+  "title": "Rejestr recenzji w postępowaniu profesorskim",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kandydat i jednostka",
+    "Podstawa wszczęcia",
+    "Recenzenci i tytuły",
+    "Treść i daty recenzji",
+    "Niezależność recenzentów",
+    "Wnioski recenzentów",
+    "Stan postępowania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "[kandydat i uprawniona jednostka]",
+    "f3": "[autentyczny akt i tryb]",
+    "f4": "[rzeczywiście wyznaczeni recenzenci]",
+    "f5": "[autentyczne recenzje]",
+    "f6": "W wariancie historycznym art. 26 ust. 4: co najmniej 3 recenzentów, ograniczenia zatrudnienia i członkostwa rady; sprawdzić właściwe brzmienie.",
+    "f7": "[wnioski wynikające z rzeczywistych recenzji]",
+    "f8": "Nie wszczęto ani nie zakończono postępowania w ramach projektu.",
+    "f9": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f10": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rejestr autentycznych recenzji; nie zastępuje niezależnej oceny.",
+  "group": "Służba szkolnictwa wyższego"
+}

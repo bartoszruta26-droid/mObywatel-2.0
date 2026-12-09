@@ -223,7 +223,7 @@ class DocumentCatalogTest {
             assertTrue("Brak pól wystawcy, organu, procedury lub wzoru dla $id",
                 schema.map { it.key }.containsAll(workflowKeys))
         }
-        assertEquals(19, existingGroups.size)
+        assertEquals(20, existingGroups.size)
         assertTrue("Brak grupy budowlanej", "służba budownictwu" in existingGroups)
         assertTrue(MIGRATION_GROUP in existingGroups)
         assertTrue("Służba VAT" in existingGroups)

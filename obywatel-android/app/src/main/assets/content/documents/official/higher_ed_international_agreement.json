@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_international_agreement",
+  "title": "Projekt porozumienia współpracy akademickiej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Strony i umocowanie",
+    "Cel współpracy",
+    "Wymiana kadry i uczestników",
+    "Wspólne badania",
+    "Finansowanie i prawa autorskie",
+    "Ochrona danych",
+    "Okres i rozwiązanie",
+    "Treść projektu",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f9": "Porozumienie instytucji nie tworzy równoważności państwowych tytułów. Umowa międzynarodowa wiążąca RP wymaga właściwego trybu państwowego."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Porozumienie instytucji nie tworzy równoważności państwowych tytułów. Umowa międzynarodowa wiążąca RP wymaga właściwego trybu państwowego.",
+  "group": "Służba szkolnictwa wyższego"
+}

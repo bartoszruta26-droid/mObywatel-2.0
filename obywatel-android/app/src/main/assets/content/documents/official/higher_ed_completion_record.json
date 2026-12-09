@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_completion_record",
+  "title": "Rejestr ukończenia kształcenia nieformalnego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Uczestnik",
+    "Organizator",
+    "Program i okres",
+    "Wymiar i zakres zajęć",
+    "Wynik oceny",
+    "Dokument źródłowy",
+    "Charakter zaświadczenia",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Dotyczy wyłącznie rzeczywiście ukończonego kształcenia nieformalnego; nie jest dyplomem ani stopniem akademickim.",
+  "group": "Służba szkolnictwa wyższego"
+}

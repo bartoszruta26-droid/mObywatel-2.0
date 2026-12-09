@@ -1,0 +1,42 @@
+{
+  "id": "higher_ed_finance_plan",
+  "title": "Plan finansowy działalności nieodpłatnej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podmiot i okres",
+    "Źródła finansowania",
+    "Darowizny i zasoby",
+    "Koszty infrastruktury",
+    "Koszty nauczania i badań",
+    "Zasady ewidencji",
+    "Obowiązki podatkowe i identyfikacyjne",
+    "Kontrola i rozliczenia",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); plan pierwszych 12 miesięcy od rzeczywistego rozpoczęcia.",
+    "f3": "Dobrowolne darowizny, zasoby własne, nieodpłatna współpraca; brak założenia otrzymania dotacji publicznych.",
+    "f4": "[potwierdzone darowizny, środki i tytuł do zasobów]; nie wpisywać przewidywanych kwot jako otrzymanych.",
+    "f5": "Przykładowy wariant planistyczny: dostęp do lokalu, media, biblioteka, sprzęt i hosting; [kosztorys na podstawie ofert].",
+    "f6": "Materiały, dostęp do baz, wydawnictwa, ubezpieczenia i zwroty kosztów wolontariuszy; [wycena po ustaleniu zasobów].",
+    "f7": "Odrębna ewidencja przychodów, wydatków, majątku, umów i zobowiązań prowadzona przez rzeczywisty podmiot.",
+    "f8": "Ustalić rzeczywiste obowiązki NIP, REGON, rachunkowe, podatkowe i statystyczne; brak odpłatności nie stanowi zwolnienia.",
+    "f9": "Zatwierdzony budżet, kontrola dokumentów, rozliczenie roczne, zakaz zaciągania niezabezpieczonych zobowiązań.",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Nieodpłatność nie znosi automatycznie obowiązków NIP, REGON, rachunkowości ani podatkowych.",
+  "group": "Służba szkolnictwa wyższego"
+}

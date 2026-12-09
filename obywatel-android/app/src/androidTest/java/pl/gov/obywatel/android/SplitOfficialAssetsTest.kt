@@ -17,7 +17,22 @@ class SplitOfficialAssetsTest {
             JSONObject(it.readText()).getJSONObject("documents")
         }
         val split = BundledOfficialContent.documents(context)
-        assertEquals(old.keys().asSequence().toSet(), split.keys().asSequence().toSet())
+        // The aggregate is a frozen migration fixture. New split-only documents
+        // are valid, but every historical entry must still be preserved.
+        val legacyIds = old.keys().asSequence().toSet()
+        val splitIds = split.keys().asSequence().toSet()
+        assertTrue("Missing historical documents: ${legacyIds - splitIds}", splitIds.containsAll(legacyIds))
+        val index = context.assets.open("content/documents/official/index.json").bufferedReader().use {
+            JSONObject(it.readText()).getJSONArray("documents")
+        }
+        val indexedIds = (0 until index.length()).map { index.getString(it) }
+        assertEquals(indexedIds.size, indexedIds.toSet().size)
+        assertEquals(indexedIds.toSet(), splitIds)
+        (splitIds - legacyIds).forEach { id ->
+            val entry = split.getJSONObject(id)
+            assertTrue("Empty title for $id", entry.getString("title").isNotBlank())
+            assertTrue("Empty fields for $id", entry.getJSONArray("fields").length() > 0)
+        }
         old.keys().forEach { id ->
             assertTrue("Different content for $id", old.getJSONObject(id).toString() == split.getJSONObject(id).toString())
         }

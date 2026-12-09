@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_gus_rd_reporting",
+  "title": "Dokumentacja sprawozdawczości GUS B+R",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podmiot i rok sprawozdawczy",
+    "Podstawa obowiązku i właściwy formularz",
+    "Informacja o objęciu badaniem statystycznym",
+    "Dane B+R i źródła",
+    "Data złożenia",
+    "Potwierdzenie GUS",
+    "Brak obowiązku — podstawa i wyjaśnienie",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 7 ust. 5 rozporządzenia POL-on oraz art. 30 ust. 1 pkt 3 ustawy o statystyce publicznej. Do wniosku innego podmiotu dołączyć informację o realizacji obowiązku za poprzedni rok.",
+  "group": "Służba szkolnictwa wyższego"
+}

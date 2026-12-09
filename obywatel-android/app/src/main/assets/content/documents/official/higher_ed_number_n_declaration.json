@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_number_n_declaration",
+  "title": "Projekt oświadczenia o zaliczeniu do liczby N",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Osoba i podmiot zatrudniający",
+    "Podstawa zatrudnienia i wymiar",
+    "Dyscyplina",
+    "Zakres działalności naukowej",
+    "Okres",
+    "Treść oświadczenia",
+    "Inne zatrudnienie i weryfikacja",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f7": "Art. 265 PSWiN. Nie wliczać wolontariuszy do liczby pracowników etatowych; sprawdzić przesłanki i ograniczenia ustawowe."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Art. 265 PSWiN. Nie wliczać wolontariuszy do liczby pracowników etatowych; sprawdzić przesłanki i ograniczenia ustawowe.",
+  "group": "Służba szkolnictwa wyższego"
+}
