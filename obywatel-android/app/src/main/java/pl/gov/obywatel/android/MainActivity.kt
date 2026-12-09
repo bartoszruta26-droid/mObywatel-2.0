@@ -832,6 +832,7 @@ internal fun documentVisibilityGroup(id: String): String = when {
     id == MINISTRY_RECORD_ID -> "Służba kościelna"
     id.startsWith("migration_") -> MIGRATION_GROUP
     id.startsWith("construction_") -> "służba budownictwu"
+    id.startsWith("higher_ed_") -> HIGHER_EDUCATION_GROUP
     id.startsWith("vat_") -> "Służba VAT"
     id.startsWith("un_") || id.startsWith("who_") || id.startsWith("ohchr_") || id.startsWith("nations_") -> "Służba międzynarodowa"
     id.startsWith("common_rights_") -> "Bez szczególnej formy prawnej"
@@ -943,7 +944,7 @@ internal fun documentVisibilityGroup(id: String): String = when {
 }
 internal val documentVisibilityGroupOrder = listOf(
     "Bez szczególnej formy prawnej", "Służba osobista", "Służba rodowa", "Służba cywilna", "Służba państwowa",
-    "Służba kościelna", "Służba międzynarodowa", MIGRATION_GROUP, "Służba zbrojna", "Służba zawodowa", "służba budownictwu",
+    "Służba kościelna", "Służba międzynarodowa", MIGRATION_GROUP, "Służba zbrojna", "Służba zawodowa", HIGHER_EDUCATION_GROUP, "służba budownictwu",
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna",
     "Służba finansowa", "Służba VAT", "Służba zdrowotna", "Zasoby i dokumenty własne"
 )
@@ -955,7 +956,7 @@ private fun documentGroupIconResource(group: String): Int = when (group) {
     "Służba kościelna" -> R.drawable.tile_ic_church_outline
     "Służba zbrojna" -> R.drawable.tile_ic_armed_service_outline
     "służba budownictwu" -> R.drawable.tile_ic_business_outline
-    "Służba zawodowa" -> R.drawable.tile_ic_student_outline
+    "Służba zawodowa", HIGHER_EDUCATION_GROUP -> R.drawable.tile_ic_student_outline
     "Służba fundacyjna", "Służba gospodarcza", "Służba stowarzyszeniowa", "Służba społeczna" -> R.drawable.tile_ic_business_outline
     "Służba finansowa" -> R.drawable.lib_ic_wallet
     "Służba zdrowotna" -> R.drawable.tile_ic_disability_outline
@@ -969,7 +970,11 @@ private val armedServiceDocumentIds = setOf(
     "historical_reenactment", "reenactment_qualification", "reenactment_event"
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
-    id to if (id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions")) "dashboard" else "hidden"
+    id to when {
+        id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions") -> "dashboard"
+        id.startsWith("higher_ed_") -> "other"
+        else -> "hidden"
+    }
 }
 private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "minimal_dashboard_visibility_v2"
 private const val DOCUMENT_CARD_STYLE_KEY = "document_card_style"

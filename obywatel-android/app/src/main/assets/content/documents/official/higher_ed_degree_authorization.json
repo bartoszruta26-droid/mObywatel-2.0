@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_degree_authorization",
+  "title": "Dokumentacja uprawnień do nadawania stopni",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podmiot i dyscyplina",
+    "Rodzaj wnioskowanego uprawnienia",
+    "Podstawa prawna",
+    "Kategoria naukowa lub tryb szczególny",
+    "Kadra i wyniki ewaluacji",
+    "Decyzje i dokumenty źródłowe",
+    "Status postępowania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Art. 185 i 218 PSWiN; brak wpisanej decyzji nie oznacza istnienia uprawnienia.",
+  "group": "Służba szkolnictwa wyższego"
+}

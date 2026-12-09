@@ -1,0 +1,35 @@
+{
+  "id": "higher_ed_volunteer_agreement",
+  "title": "Projekt porozumienia wolontariackiego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Uprawniony korzystający i reprezentant",
+    "Wolontariusz",
+    "Zakres świadczeń",
+    "Miejsce i okres",
+    "Zasady organizacji oraz kwalifikacje",
+    "BHP i ubezpieczenie",
+    "Koszty i zwrot wydatków",
+    "Zasady rozwiązania",
+    "Treść projektu i podpisy",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f10": "Strony uzgadniają dobrowolne, nieodpłatne świadczenia w granicach art. 42–50 ustawy o wolontariacie. Projekt wymaga weryfikacji korzystającego, zakresu i zabezpieczeń."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Strony uzgadniają dobrowolne, nieodpłatne świadczenia w granicach art. 42–50 ustawy o wolontariacie. Projekt wymaga weryfikacji korzystającego, zakresu i zabezpieczeń.",
+  "group": "Służba szkolnictwa wyższego"
+}

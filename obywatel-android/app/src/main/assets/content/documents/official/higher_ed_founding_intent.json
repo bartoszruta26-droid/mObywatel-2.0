@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_founding_intent",
+  "title": "Oświadczenie woli utworzenia instytucji teologicznej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Inicjator i dane kontaktowe",
+    "Projektowana nazwa i siedziba",
+    "Cel i misja",
+    "Planowana forma organizacyjna",
+    "Zakres badań i nauczania",
+    "Plan finansowania",
+    "Treść oświadczenia",
+    "Dalsze działania i warunki",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f8": "Wyrażam wolę podjęcia działań organizacyjnych zmierzających do utworzenia instytucji naukowo-dydaktycznej o charakterze teologicznym. Deklaracja nie zastępuje wymaganego aktu właściwej władzy ani uzyskania uprawnień akademickich."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Wyrażam wolę podjęcia działań organizacyjnych zmierzających do utworzenia instytucji naukowo-dydaktycznej o charakterze teologicznym. Deklaracja nie zastępuje wymaganego aktu właściwej władzy ani uzyskania uprawnień akademickich.",
+  "group": "Służba szkolnictwa wyższego"
+}

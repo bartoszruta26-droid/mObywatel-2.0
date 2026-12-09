@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_study_program",
+  "title": "Projekt programu nauczania teologicznego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Nazwa programu i status",
+    "Cele i efekty uczenia",
+    "Warunki przyjęcia",
+    "Moduły i przedmioty",
+    "Wymiar zajęć",
+    "Metody i materiały",
+    "Kadra i kwalifikacje",
+    "Ocena wiedzy",
+    "Zasady ukończenia",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Do uzyskania właściwych uprawnień program ma charakter nieformalnego kształcenia, nie akredytowanych studiów.",
+  "group": "Służba szkolnictwa wyższego"
+}

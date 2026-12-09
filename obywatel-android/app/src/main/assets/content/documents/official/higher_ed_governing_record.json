@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_governing_record",
+  "title": "Rejestr powołań organów i kadencji",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podmiot i organ",
+    "Osoba i funkcja",
+    "Podstawa powołania",
+    "Akt źródłowy, numer i data",
+    "Kadencja",
+    "Zakres kompetencji",
+    "Status i zmiany",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Zapisać wyłącznie istniejące powołanie na podstawie dokumentu źródłowego.",
+  "group": "Służba szkolnictwa wyższego"
+}

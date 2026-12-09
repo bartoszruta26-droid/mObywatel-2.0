@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_structure_resolution",
+  "title": "Projekt uchwały o strukturze organizacyjnej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Organ właściwy",
+    "Podstawa statutowa",
+    "Jednostki i kierownicy",
+    "Zakres zadań",
+    "Podległość i reprezentacja",
+    "Data wejścia w życie",
+    "Plan zasobów",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Projektować rzeczywiste jednostki i zakres odpowiedzialności; nie przypisywać kompetencji ustawowych bez podstawy.",
+  "group": "Służba szkolnictwa wyższego"
+}

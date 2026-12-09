@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_academic_regulations",
+  "title": "Projekt regulaminu kadry naukowej i dydaktycznej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kategorie funkcji",
+    "Kryteria kwalifikacji",
+    "Ocena dorobku",
+    "Tryb wyboru i powierzenia zadań",
+    "Obowiązki i etyka",
+    "Ocena okresowa",
+    "Zakończenie współpracy",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rozdzielić zatrudnienie, wolontariat, afiliację i godność honorową; wskazać szczególne wymagania kwalifikacyjne.",
+  "group": "Służba szkolnictwa wyższego"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_professorship_regulations",
+  "title": "Projekt regulaminu stanowisk i wyróżnień profesorskich",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podstawa statutowa",
+    "Profesor instytutu / uczelni",
+    "Profesor zwyczajny i nadzwyczajny",
+    "Profesor wizytujący",
+    "Profesor honorowy",
+    "Warunki kwalifikacyjne",
+    "Tryb oceny i decyzji",
+    "Sposób używania nazwy i okres",
+    "Zasady odwołania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Nazwy łacińskie: Professor Instituti, Professor Universitatis, Professor Ordinarius, Professor Extraordinarius, Professor Invitatus, Professor Honorarius. Wewnętrzne funkcje i wyróżnienia nie są państwowym tytułem profesora.",
+  "group": "Służba szkolnictwa wyższego"
+}

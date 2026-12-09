@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_legal_checklist",
+  "title": "Lista kontrolna statusu instytucji i obowiązków",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Rodzaj planowanej jednostki",
+    "Podmiot prowadzący i właściwa władza",
+    "Status nazwy katolickiej",
+    "Podstawa art. 7 lub 8 PSWiN",
+    "Status osobowości prawnej",
+    "Właściwe zgłoszenia i dokumenty",
+    "Uprawnienia akademickie",
+    "Wolontariat i zatrudnienie",
+    "Źródła i nierozstrzygnięte kwestie",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rozdzielić inicjatywę prywatną od prawnie skutecznego erygowania i uprawnień. Zob. informacje prawne: catholic_university_legal_framework.",
+  "group": "Służba szkolnictwa wyższego"
+}

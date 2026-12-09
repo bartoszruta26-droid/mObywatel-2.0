@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_church_consent_request",
+  "title": "Wniosek o zgodę kościelną i nazwę katolicką",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Właściwa władza kościelna",
+    "Wnioskodawca i umocowanie",
+    "Nazwa i siedziba",
+    "Rodzaj instytucji",
+    "Projekt statutu i misja",
+    "Zakres wnioskowanej zgody",
+    "Warunki współpracy i nadzoru",
+    "Załączniki",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Wnoszę o rozpatrzenie projektu i, jeżeli przesłanki są spełnione, udzielenie zgody w zakresie wynikającym z właściwego prawa. Ex corde Ecclesiae art. 3 oraz kan. 808 KPK.",
+  "group": "Służba szkolnictwa wyższego"
+}

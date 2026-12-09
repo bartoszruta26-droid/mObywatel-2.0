@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_authority_dossier",
+  "title": "Dokumentacja kompetencji organu założycielskiego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podmiot prowadzący",
+    "Organ i urząd",
+    "Zakres właściwości",
+    "Podstawa prawna i statutowa",
+    "Akt powierzenia urzędu lub mandatu",
+    "Zakres i okres umocowania",
+    "Ocena kompetencji do erygowania",
+    "Załączniki i weryfikacja",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Wykazać kompetencję do konkretnej czynności, nie tylko godność lub deklarację osobistą.",
+  "group": "Służba szkolnictwa wyższego"
+}

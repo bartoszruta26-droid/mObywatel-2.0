@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_staff_register",
+  "title": "Wykaz kadry naukowo-dydaktycznej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Jednostka i okres",
+    "Osoby i kwalifikacje",
+    "Dyscypliny",
+    "Rodzaj współpracy i wymiar",
+    "Dokumenty źródłowe",
+    "Prowadzone zajęcia i badania",
+    "Zmiany i status",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rozdzielić pracowników, współpracowników, wolontariuszy i osoby honorowo afiliowane.",
+  "group": "Służba szkolnictwa wyższego"
+}

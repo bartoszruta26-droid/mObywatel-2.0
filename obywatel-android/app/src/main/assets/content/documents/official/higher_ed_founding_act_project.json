@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_founding_act_project",
+  "title": "Projekt aktu ustanowienia instytucji",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Właściwy organ i podstawa kompetencji",
+    "Nazwa i rodzaj jednostki",
+    "Podmiot prowadzący",
+    "Siedziba i cele",
+    "Zakres zadań i majątku",
+    "Organizacja i nadzór",
+    "Treść projektu aktu",
+    "Warunki wejścia w życie",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f8": "Projekt do rozpatrzenia przez kompetentny organ; nie jest wydanym dekretem erygującym. Art. 23 ust. 5 ustawy katolickiej dotyczy instytutów, nie przyznaje im automatycznie uprawnień uczelni."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Projekt do rozpatrzenia przez kompetentny organ; nie jest wydanym dekretem erygującym. Art. 23 ust. 5 ustawy katolickiej dotyczy instytutów, nie przyznaje im automatycznie uprawnień uczelni.",
+  "group": "Służba szkolnictwa wyższego"
+}

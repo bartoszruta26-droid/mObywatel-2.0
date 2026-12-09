@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_research_plan",
+  "title": "Program badań naukowych",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Dyscyplina i temat",
+    "Pytania badawcze",
+    "Metodologia",
+    "Zespół i kwalifikacje",
+    "Harmonogram",
+    "Etyka i dane",
+    "Zasoby i koszty",
+    "Plan publikacji",
+    "Mierniki wyników",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Program służy wykazaniu rzeczywistej, ciągłej i samodzielnej działalności naukowej.",
+  "group": "Służba szkolnictwa wyższego"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "higher_ed_admission_record",
+  "title": "Dokumentacja przyjęcia uczestnika kształcenia",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Uczestnik",
+    "Program i jego status",
+    "Warunki przyjęcia",
+    "Dokumentacja kwalifikacji",
+    "Data przyjęcia",
+    "Zgody i informacje organizacyjne",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f8": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Nie nadawać statusu studenta w rozumieniu ustawy bez właściwej podstawy.",
+  "group": "Służba szkolnictwa wyższego"
+}
