@@ -4,8 +4,12 @@ package pl.gov.obywatel.android.ai.assistant.domain
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -572,5 +576,132 @@ class AssistantToolRegistryTest {
         val result = registry.dispatch(proposal("document.read"), policy(selected = targets.toSet()))
         assertEquals(AssistantToolDispatchResult.Rejected(AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED), result)
         assertEquals(0, tool.executionCount)
+    }
+
+    @Test(timeout = 5000)
+    fun alreadyCancelledDispatchDoesNotConsumeTheSessionCallLimit() = runBlocking {
+        val tool = FakeTool(
+            descriptor(risk = AssistantToolRisk.READ_PUBLIC, permission = null, requiresSelectedDocument = false)
+        )
+        val guardedRegistry = registry(listOf(tool), ToolConfirmationGateway { true }, maxCallsPerSession = 1)
+        val session = policy()
+        var invokedDispatch = false
+        var returnedNormally = false
+
+        val cancelledCaller = launch {
+            // Enter an active child first, then call dispatch directly after cancellation.
+            // withContext(anAlreadyCancelledJob) could skip dispatch and hide the regression.
+            currentCoroutineContext().cancel()
+            invokedDispatch = true
+            guardedRegistry.dispatch(proposal("document.read", "cancelled-call"), session)
+            returnedNormally = true
+        }
+        cancelledCaller.join()
+
+        assertTrue(invokedDispatch)
+        assertTrue(cancelledCaller.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(0, tool.executionCount)
+        assertTrue(
+            guardedRegistry.dispatch(proposal("document.read", "active-call"), session)
+                is AssistantToolDispatchResult.Executed
+        )
+        assertEquals(1, tool.executionCount)
+        assertEquals(
+            AssistantToolDispatchResult.Rejected(AssistantToolRejection.CALL_LIMIT_REACHED),
+            guardedRegistry.dispatch(proposal("document.read", "over-limit"), session)
+        )
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationDuringConfirmationDoesNotReachAuthorizationOrReturnAConsentResult() = runBlocking {
+        for (approved in listOf(true, false)) {
+            val tool = FakeTool(
+                descriptor("document.save", AssistantToolRisk.WRITE_LOCAL, "documents.write", false)
+            )
+            var confirmationCalls = 0
+            var authorizationCalls = 0
+            val gateway = ToolConfirmationGateway {
+                confirmationCalls++
+                currentCoroutineContext().cancel()
+                approved
+            }
+            val authorization = AssistantToolExecutionAuthorization { _, _, _, action ->
+                authorizationCalls++
+                AssistantToolExecutionAuthorizationResult.Executed(action())
+            }
+            val guardedRegistry = AssistantToolRegistry(listOf(tool), gateway, authorization)
+            val session = policy(allowed = setOf("document.save"), permissions = setOf("documents.write"))
+            var returnedNormally = false
+
+            val cancelledCaller = launch {
+                guardedRegistry.dispatch(proposal("document.save"), session)
+                returnedNormally = true
+            }
+            cancelledCaller.join()
+
+            assertTrue(cancelledCaller.isCancelled)
+            assertFalse(returnedNormally)
+            assertEquals(1, confirmationCalls)
+            assertEquals(0, authorizationCalls)
+            assertEquals(0, tool.executionCount)
+        }
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationInsideAuthorizationStopsTheToolBeforeItsActionStarts() = runBlocking {
+        val tool = FakeTool(
+            descriptor("document.save", AssistantToolRisk.WRITE_LOCAL, "documents.write", false)
+        )
+        val gateway = RecordingConfirmationGateway(approved = true)
+        var authorizationCalls = 0
+        val authorization = AssistantToolExecutionAuthorization { _, _, _, action ->
+            authorizationCalls++
+            currentCoroutineContext().cancel()
+            AssistantToolExecutionAuthorizationResult.Executed(action())
+        }
+        val guardedRegistry = AssistantToolRegistry(listOf(tool), gateway, authorization)
+        val session = policy(allowed = setOf("document.save"), permissions = setOf("documents.write"))
+        var returnedNormally = false
+
+        val cancelledCaller = launch {
+            guardedRegistry.dispatch(proposal("document.save"), session)
+            returnedNormally = true
+        }
+        cancelledCaller.join()
+
+        assertTrue(cancelledCaller.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(1, gateway.calls)
+        assertEquals(1, authorizationCalls)
+        assertEquals(0, tool.executionCount)
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationAfterTheAuthorizedActionDoesNotReturnAnOrdinarySuccess() = runBlocking {
+        val tool = FakeTool(
+            descriptor("document.save", AssistantToolRisk.WRITE_LOCAL, "documents.write", false)
+        )
+        val gateway = RecordingConfirmationGateway(approved = true)
+        val authorization = AssistantToolExecutionAuthorization { _, _, _, action ->
+            val result = action()
+            currentCoroutineContext().cancel()
+            AssistantToolExecutionAuthorizationResult.Executed(result)
+        }
+        val guardedRegistry = AssistantToolRegistry(listOf(tool), gateway, authorization)
+        val session = policy(allowed = setOf("document.save"), permissions = setOf("documents.write"))
+        var returnedNormally = false
+
+        val cancelledCaller = launch {
+            guardedRegistry.dispatch(proposal("document.save"), session)
+            returnedNormally = true
+        }
+        cancelledCaller.join()
+
+        assertTrue(cancelledCaller.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(1, gateway.calls)
+        // Cancellation cannot roll back an action that completed before the callback cancelled.
+        assertEquals(1, tool.executionCount)
     }
 }

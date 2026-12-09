@@ -193,7 +193,10 @@ internal object JsonDocumentCatalog {
             if (alternatives.isNotEmpty()) json.put("variants", JSONObject().apply {
                 alternatives.forEach { put(it.kind, it.json(group)) }
             })
-            if (definition.kind == "official") asset.optJSONObject(definition.id)?.optJSONObject("suggestions")?.let { json.put("suggestions", it) }
+            if (definition.kind == "official") asset.optJSONObject(definition.id)?.let { source ->
+                source.optJSONObject("suggestions")?.let { json.put("suggestions", it) }
+                if (source.has("templateMarkdown")) json.put("templateMarkdown", source.get("templateMarkdown"))
+            }
             atomicWrite(file(builtin(context), definition.id), json)
             JsonDocumentTemplate(definition.id, group, definition.title, definition.fields.map { it.label },
                 definition.fields.associate { it.key to it.defaultValue }, definition.note)

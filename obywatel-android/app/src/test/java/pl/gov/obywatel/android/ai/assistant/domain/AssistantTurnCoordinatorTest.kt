@@ -2,10 +2,14 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.domain
 
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,9 +42,12 @@ class AssistantTurnCoordinatorTest {
         override suspend fun release() = Unit
     }
 
-    private class FakeTool(private val output: String = "Szkic przygotowany.") : AssistantTool {
+    private class FakeTool(
+        private val output: String = "Szkic przygotowany.",
+        id: String = "document.prepare"
+    ) : AssistantTool {
         override val descriptor = AssistantToolDescriptor(
-            id = "document.prepare",
+            id = id,
             description = "Przygotuj szkic dokumentu",
             risk = AssistantToolRisk.PREPARE_LOCAL_CHANGE
         )
@@ -89,9 +96,9 @@ class AssistantTurnCoordinatorTest {
         LlmEvent.Completed(requestId, LlmFinishReason.STOP)
     )
 
-    private fun registry(tool: FakeTool) =
+    private fun registry(vararg tools: FakeTool) =
         AssistantToolRegistry(
-            listOf(tool),
+            tools.toList(),
             ToolConfirmationGateway { true },
             AssistantToolExecutionAuthorization { _, _, _, action ->
                 AssistantToolExecutionAuthorizationResult.Executed(action())
@@ -309,5 +316,73 @@ class AssistantTurnCoordinatorTest {
         val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(input, policy())
         assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED), result)
         assertTrue(provider.requests.isEmpty())
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationAfterFirstToolFinishedStopsTheSecondToolAndNextRound() = runBlocking {
+        val firstTool = FakeTool(id = "document.first")
+        val secondTool = FakeTool(id = "document.second")
+        val provider = FakeProvider(mutableListOf(
+            listOf(
+                LlmEvent.Started("turn-1"),
+                LlmEvent.ToolCallProposed("turn-1", toolProposal("one").copy(toolId = "document.first")),
+                LlmEvent.ToolCallProposed("turn-1", toolProposal("two").copy(toolId = "document.second")),
+                LlmEvent.Completed("turn-1", LlmFinishReason.TOOL_PROPOSAL)
+            ),
+            finalRound()
+        ))
+        val coordinator = AssistantTurnCoordinator(provider, registry(firstTool, secondTool))
+        val completedCalls = mutableListOf<String>()
+        var returnedNormally = false
+
+        val turnJob = launch {
+            coordinator.run(request(), policy(setOf("document.first", "document.second"))) { event ->
+                if (event is AssistantTurnEvent.ToolFinished) {
+                    completedCalls += event.proposal.callId
+                    if (event.proposal.callId == "one") {
+                        // The legal provider flow has already completed. Do not throw manually:
+                        // synchronous dispatch must notice that this caller has cancelled the turn.
+                        currentCoroutineContext().cancel()
+                    }
+                }
+            }
+            returnedNormally = true
+        }
+        turnJob.join()
+
+        assertTrue(turnJob.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(listOf("one"), completedCalls)
+        assertEquals(1, firstTool.executions)
+        assertEquals(0, secondTool.executions)
+        assertEquals(1, provider.requests.size)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationAfterTheLastToolDoesNotStartAnotherProviderRound() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(toolRound(), finalRound()))
+        val coordinator = AssistantTurnCoordinator(provider, registry(tool))
+        var finishedEvents = 0
+        var returnedNormally = false
+
+        val turnJob = launch {
+            coordinator.run(request(), policy()) { event ->
+                if (event is AssistantTurnEvent.ToolFinished) {
+                    finishedEvents++
+                    currentCoroutineContext().cancel()
+                }
+            }
+            returnedNormally = true
+        }
+        turnJob.join()
+
+        assertTrue(turnJob.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(1, finishedEvents)
+        assertEquals(1, tool.executions)
+        assertEquals(1, provider.requests.size)
+        assertEquals(1, provider.cancelCount)
     }
 }
