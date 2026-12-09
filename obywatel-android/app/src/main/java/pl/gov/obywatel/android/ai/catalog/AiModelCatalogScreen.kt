@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.catalog
 
-import java.io.File
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,9 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -52,12 +52,14 @@ internal class VerifiedModelManagement(
     private val coordinator: ModelInstallationCoordinator,
     private val registry: FileInstalledModelRegistry,
     private val runtimeReady: (AiModelDescriptor) -> Boolean
-) {
+) : InstalledModelMaintenance {
     fun available(): List<AiModelDescriptor> {
         catalog.assertCurrent()
         return catalog.list(AiModelTask.LLM).sortedBy { it.artifactSizeBytes }
     }
-    fun installed(): List<InstalledModelRecord> = registry.list()
+    override fun installed(): List<InstalledModelRecord> = registry.list()
+    override fun remove(modelId: String, version: String): Boolean =
+        coordinator.remove(modelId, version)
     fun install(id: String, version: String) {
         require(catalog.find(id, version)?.task == AiModelTask.LLM)
         coordinator.install(id, version)
@@ -78,32 +80,43 @@ internal class VerifiedModelManagement(
 }
 
 @Composable
-fun AiModelCatalogScreen(onBack: () -> Unit) = AiModelCatalogContent(null, onBack)
+fun AiModelCatalogScreen(onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val maintenance = remember(context) { FileInstalledModelMaintenance.forAppFiles(context.filesDir) }
+    AiModelCatalogContent(null, maintenance, onBack)
+}
 
 @Composable
 internal fun AiModelCatalogScreen(management: VerifiedModelManagement, onBack: () -> Unit) =
-    AiModelCatalogContent(management, onBack)
+    AiModelCatalogContent(management, management, onBack)
 
 @Composable
-private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: () -> Unit) {
-    val context = LocalContext.current
+internal fun AiModelCatalogScreen(maintenance: InstalledModelMaintenance, onBack: () -> Unit) =
+    AiModelCatalogContent(null, maintenance, onBack)
+
+@Composable
+private fun AiModelCatalogContent(
+    management: VerifiedModelManagement?,
+    maintenance: InstalledModelMaintenance,
+    onBack: () -> Unit
+) {
     val scope = rememberCoroutineScope()
     var installed by remember { mutableStateOf<List<InstalledModelRecord>>(emptyList()) }
     var available by remember { mutableStateOf<List<AiModelDescriptor>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var pendingRemoval by remember { mutableStateOf<InstalledModelRecord?>(null) }
 
     suspend fun refresh() {
         loading = true
         error = null
         try {
-            val result = withContext(Dispatchers.IO) {
-                val records = management?.installed() ?: FileInstalledModelRegistry(File(context.filesDir, "ai-models/installed-models.json")).list()
-                records to (management?.available() ?: emptyList())
-            }
-            installed = result.first
-            available = result.second
+            installed = withContext(Dispatchers.IO) { maintenance.installed() }
+            // Catalog revocation or unavailability must not prevent local
+            // maintenance of already installed, inactive versions.
+            available = emptyList()
+            available = withContext(Dispatchers.IO) { management?.available() ?: emptyList() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -131,7 +144,40 @@ private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: 
             } finally { busy = false }
         }
     }
-    LaunchedEffect(management) { refresh() }
+    fun remove(record: InstalledModelRecord) {
+        if (busy) return
+        pendingRemoval = null
+        busy = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { maintenance.remove(record.id, record.version) }
+                refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                refresh()
+                error = failure.localizedMessage ?: "Nie można usunąć modelu."
+            } finally { busy = false }
+        }
+    }
+    LaunchedEffect(management, maintenance) { refresh() }
+
+    pendingRemoval?.let { record ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            modifier = Modifier.testTag("model-remove-dialog"),
+            title = { Text("Usunąć tę wersję modelu?") },
+            text = { Text("${record.id} • ${record.version}\nUsunięty zostanie plik tej wersji i jej wpis na liście instalacji.") },
+            confirmButton = {
+                TextButton(onClick = { remove(record) }, enabled = !busy,
+                    modifier = Modifier.testTag("model-remove-confirm")) { Text("Usuń") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null },
+                    modifier = Modifier.testTag("model-remove-cancel")) { Text("Anuluj") }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -151,26 +197,28 @@ private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: 
                     Icon(Icons.Default.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text("  Modele na urządzeniu", style = MaterialTheme.typography.titleMedium)
                 }
-                Text("Katalog rozdziela modele językowe, rozpoznawanie mowy, syntezę mowy, grafikę, animację i reprezentacje wektorowe.")
-                Text("Przed udostępnieniem modelu wymagane są: zaufany podpis manifestu, zgodność licencji, kontrola integralności oraz zgodność urządzenia.",
+                Text("Usuń nieużywane wersje, aby zwolnić miejsce. Nowe modele instaluj ze zweryfikowanego katalogu.",
                     style = MaterialTheme.typography.bodySmall)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Zainstalowane: ${installed.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
+            OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading && !busy) {
                 Text("Odśwież")
             }
         }
-        if (busy) Text("Trwa pobieranie, instalacja lub konfiguracja modelu.")
-        if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Instalacja i aktywacja są niedostępne.",
+        if (busy) Text("Trwa operacja na modelu.")
+        if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Możesz przeglądać instalacje i usuwać nieaktywne wersje.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (error != null) {
+            Text(error!!, color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("model-operation-error"))
+        }
         if (loading || busy) {
             CircularProgressIndicator()
-        } else if (error != null) {
-            Text(error!!, color = MaterialTheme.colorScheme.error)
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f).testTag("model-catalog-list"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (available.isEmpty() && installed.isEmpty()) item {
                     Text("Brak zainstalowanych modeli i zweryfikowanych ofert instalacji.")
                 }
@@ -186,6 +234,9 @@ private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: 
                                 OutlinedButton(onClick = { perform(false, model) }, enabled = !busy) { Text("Tylko pobierz i zainstaluj") }
                             }
                             else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy) { Text("Aktywuj model") }
+                            if (record != null) {
+                                RemoveModelButton(record, enabled = !busy) { pendingRemoval = record }
+                            }
                         }
                     }
                 }
@@ -197,13 +248,24 @@ private fun AiModelCatalogContent(management: VerifiedModelManagement?, onBack: 
                             Text("Wersja ${model.version}")
                             Text(if (model.active) "Wybrany w rejestrze — stan silnika niepotwierdzony" else "Zarejestrowany")
                             Text("Brak aktualnego dowodu katalogu dla aktywacji.", style = MaterialTheme.typography.bodySmall)
+                            RemoveModelButton(model, enabled = !busy) { pendingRemoval = model }
                         }
                     }
                 }
             }
         }
         Spacer(Modifier.height(2.dp))
-        Text("Pobieranie, weryfikacja podpisu i instalacja są realizowane przez warstwę usług; ekran katalogu nie wykonuje kodu dostarczonego w paczkach modeli.",
+        Text("Aktywnej wersji nie można usunąć. Wybierz wcześniej inną wersję modelu.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+@Composable
+private fun RemoveModelButton(record: InstalledModelRecord, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled && !record.active,
+        modifier = Modifier.testTag("model-remove:${record.id}:${record.version}")
+    ) { Text("Usuń wersję") }
+}
+
