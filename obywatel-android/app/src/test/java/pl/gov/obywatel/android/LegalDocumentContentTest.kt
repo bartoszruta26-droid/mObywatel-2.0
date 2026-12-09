@@ -202,7 +202,7 @@ class LegalDocumentContentTest {
     @Test
     fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
         val text = legalText("civic_protection_audit")
-        assertTrue(text.length > 15_000)
+        assertTrue(text.length > 30_000)
         assertTrue(text.contains("STANOWISKO USTROJOWE PROJEKTU"))
         assertTrue(text.contains("OCENA PRAWA OBOWIĄZUJĄCEGO"))
         assertTrue(text.contains("Art. 7 wyklucza domniemanie kompetencji władczych"))
@@ -213,6 +213,17 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("nie jest równoznaczna z mianowaniem", ignoreCase = true))
         assertTrue(text.contains("Nie jest to prawo do dowolnego przetrzymywania"))
         assertTrue(text.contains("22. WDROŻENIE I OGRANICZENIA"))
+        assertTrue(text.contains("23. WYSTĘPOWANIE PRZED SĄDEM W INTERESIE SPOŁECZNYM"))
+        assertTrue(text.contains("Art. 90–91 KPK"))
+        assertTrue(text.contains("Art. 27 § 2 KPW"))
+        assertTrue(text.contains("art. 56a KPW"))
+        assertTrue(text.contains("24. ZWROT UZASADNIONYCH KOSZTÓW INTERWENCJI OBYWATELSKIEJ"))
+        assertTrue(text.contains("art. 753 § 2"))
+        assertTrue(text.contains("Art. 45 ustawy o działalności pożytku publicznego"))
+        assertTrue(text.contains("art. 95 § 1 KPW"))
+        assertTrue(text.contains("postulat autorski, nie istniejący w prawie rodzaj mandatu"))
+        assertTrue(text.contains("Nie wolno uzależniać pomocy, zwolnienia osoby ujętej"))
+        assertTrue(text.contains("26. ŹRÓDŁA UZUPEŁNIENIA I WNIOSKI"))
     }
 
 }
