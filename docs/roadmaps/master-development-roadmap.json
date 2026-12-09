@@ -200,7 +200,7 @@
           "focus": "Uruchomić istniejące zarządzanie i instalację zweryfikowanych modeli",
           "status": "partial",
           "existing": "Istnieją podpisy manifestów, SHA-256, instalator, wznowienie i rejestr. Główna ścieżka AiSettingsScreen nie otrzymuje VerifiedModelManagement. Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. Pakiet obejmuje 23 nowych regresji oraz migrację, walidację aktywacji, wznowienie HTTP, odzyskiwanie artefaktu po przerwaniu i usuwanie bez podążania za dowiązaniami.",
-          "nextStep": "Dostarczyć zaufany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady; podłączyć istniejący serwis do UI. Osobno odebrać aktualizację i rollback oraz uruchomić rzeczywisty LLM. Dwa odrębne P2: sprzątanie .model-*.part po zakończeniu procesu z kontrolą własności oraz oddzielenie błędów callbacku/sprzątania od wyniku instalacji; oba istniały przed #396.",
+          "nextStep": "Dostarczyć zaufany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady; podłączyć istniejący serwis do UI. Osobno odebrać aktualizację i rollback oraz uruchomić rzeczywisty LLM. Dwa odrębne P2 zaimplementowano w kandydacie #398: odzyskiwanie plików nowego protokołu po zakończeniu procesu oraz zachowanie wyniku przy błędach obserwatora, sprzątania i logowania. Lokalnie 76/76; pełne CI i scalenie pozostają do odbioru. Stare pliki bez dowodu własności pozostają nietknięte.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -3476,24 +3476,32 @@
       {
         "key": "MODEL_STAGING_AFTER_PROCESS_KILL",
         "priority": "P2",
-        "status": "planned",
+        "status": "needs_verification",
         "ownerTask": "MASTER-01-02",
         "presentBeforePr396": true,
         "deliveryBlocker": false,
         "summary": "Zakończenie procesu przed atomową zmianą nazwy może pozostawić .model-*.part w magazynie instalatora.",
-        "nextStep": "Dodać sprzątanie osieroconych plików roboczych z jednoznacznym właścicielem i koordynacją aktywnych instalacji; nie usuwać pliku należącego do trwającej operacji ani innej wersji.",
-        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt"
+        "nextStep": "Odebrać PR #398 w pełnym CI i scalić. Nowy protokół sprząta potwierdzony plik przy ponowieniu tej samej wersji pod wspólną blokadą magazynu. Nieidentyfikowane stare pliki pozostają do osobnego rozpoznania; nie stosować usuwania według wieku ani wzorca nazwy.",
+        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt",
+        "candidatePr": 398,
+        "candidateStatus": "local_regression_passed_ci_pending",
+        "implementationSha": "30ac7ecf3bc389ff195d799d99623f0a1790fec8",
+        "validationRef": "progress.installationFollowup"
       },
       {
         "key": "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS",
         "priority": "P2",
-        "status": "planned",
+        "status": "needs_verification",
         "ownerTask": "MASTER-01-02",
         "presentBeforePr396": true,
         "deliveryBlocker": false,
         "summary": "Wyjątek callbacku stanu lub sprzątania może przesłonić pierwotny błąd albo zgłosić niepowodzenie już zatwierdzonej instalacji.",
-        "nextStep": "Oddzielić wynik zatwierdzenia od powiadomienia i sprzątania; zachować pierwotny wyjątek oraz dodatkowe błędy i dodać regresje dla zatwierdzonego sukcesu i nieudanej instalacji.",
-        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt"
+        "nextStep": "Odebrać PR #398 w pełnym CI i scalić. Wspólny lokalny przebieg potwierdza zachowanie zatwierdzonego wyniku także przy błędzie logowania; błędy wtórne nie przesłaniają pierwotnego niepowodzenia.",
+        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
+        "candidatePr": 398,
+        "candidateStatus": "local_regression_passed_ci_pending",
+        "implementationSha": "30ac7ecf3bc389ff195d799d99623f0a1790fec8",
+        "validationRef": "progress.installationFollowup"
       }
     ],
     "androidPlanDelivery": {
@@ -3673,6 +3681,73 @@
       "followupFindingRefs": [
         "MODEL_STAGING_AFTER_PROCESS_KILL",
         "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS"
+      ]
+    },
+    "installationFollowup": {
+      "ownerTask": "MASTER-01-02",
+      "executor": "ChatGPT — kontynuacja napraw na polecenie właściciela",
+      "observedAt": "2026-12-09T21:59:04Z",
+      "candidatePr": 398,
+      "candidateBranch": "fix/master-01-02-install-outcome",
+      "baseMainSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+      "previousCandidateHead": "f286f8c215780da84dcbd34122de66dc658fa79f",
+      "implementationSha": "30ac7ecf3bc389ff195d799d99623f0a1790fec8",
+      "status": "needs_verification",
+      "merged": false,
+      "fullCiStatus": "pending_for_updated_head",
+      "fullMasterTaskCompleted": false,
+      "scope": [
+        "Wyjątek loggera po zatwierdzonej instalacji nie zmienia jej wyniku. Fatalne Error nadal propagują się.",
+        "Wspólna blokada JVM i trwały plik blokady systemowej wykluczają zapis, zmianę nazwy i usuwanie tej samej wersji magazynu przez aktywną operację.",
+        "Ponowienie instalacji odzyskuje wyłącznie plik nowego protokołu z dokładnym potwierdzeniem właściciela i wersji; brak usuwania według wieku lub wildcard.",
+        "Znacznik własności jest zapisywany i synchronizowany w unikalnym pliku, następnie publikowany atomowo przed rozpoczęciem zapisu modelu."
+      ],
+      "localValidation": {
+        "implementationSha": "30ac7ecf3bc389ff195d799d99623f0a1790fec8",
+        "testsRun": 76,
+        "failures": 0,
+        "kotlinVersion": "2.2.21",
+        "junitVersion": "4.13.2",
+        "jvmTarget": 17,
+        "executionJavaVersion": 21,
+        "productionFiles": 13,
+        "testClasses": [
+          "AiModelCatalogTest",
+          "ModelCatalogInfrastructureTest",
+          "ResumableModelDownloaderTest",
+          "FileModelStagingRecoveryTest",
+          "InstalledModelMaintenanceTest"
+        ],
+        "newTestsInThisContinuation": 9,
+        "includesActualProcessTermination": true,
+        "loggerRegressionBeforeFix": {
+          "head": "f286f8c215780da84dcbd34122de66dc658fa79f",
+          "testsRun": 32,
+          "failures": 1
+        },
+        "stagingRegressionBeforeFix": {
+          "productionSourceRef": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+          "testsRun": 8,
+          "failures": 6
+        },
+        "method": "Odizolowany runner JVM skompilował rzeczywiste pliki produkcyjne i pięć klas testów; wynik nie zastępuje pełnego CI Androida.",
+        "localExecutionCommit": "259a7ad57fc34d4a810a0e94f6f2accb2ab86045",
+        "verifiedTreeSha": "c707411bc32057c8990be31d172987dd619d14b3",
+        "publishedCodeTreeEqualsLocallyTestedTree": true
+      },
+      "review": "Niezależny przegląd usunął okno niepełnego znacznika i wymaga atomowej publikacji; brak pozostałych istotnych blokad w odebranym zakresie.",
+      "limitations": [
+        "Stare .model-<nanoTime>.part bez potwierdzenia własności nie są usuwane automatycznie.",
+        "Niedokończone małe pliki publikacji znacznika pozostają nierozpoznane, lecz nie blokują ponowienia.",
+        "Sprzątanie następuje przy ponowieniu tej samej wersji, bez globalnego skanowania magazynu.",
+        "Blokada dotyczy magazynu plików; nie jest transakcją całego rejestru między procesami.",
+        "Odbiór pełnego MASTER-01-02, runtime i publikacji APK pozostaje odrębny."
+      ],
+      "evidencePaths": [
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/FileModelStagingRecoveryTest.kt",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructureTest.kt"
       ]
     }
   },

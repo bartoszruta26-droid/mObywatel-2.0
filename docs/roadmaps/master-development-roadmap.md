@@ -75,12 +75,16 @@ Czasowe odpowiedzi HTTP 408/429/500/502/503/504 zachowują poprawną część po
 
 ### Dalsze naprawy instalatora w MASTER-01-02
 
-Przegląd wskazał dwa istniejące wcześniej P2, które nie blokują dostawy #396 i nie tworzą nowych zadań MASTER:
+Przegląd wskazał dwa istniejące wcześniej P2, które nie blokują dostawy #396 i nie tworzą nowych zadań MASTER. Kontynuacja z 9 grudnia 2026, 22:59 Europe/Warsaw dostarcza ich implementację w kandydacie [#398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/398), na bazie main `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Historyczna migawka pełnego audytu i jej dowody pozostają wyżej.
 
-| Ustalenie | Następna zmiana |
+| Ustalenie | Implementacja do odbioru w #398 |
 |---|---|
-| MODEL_STAGING_AFTER_PROCESS_KILL | Usunąć osierocone .model-*.part po zakończeniu procesu wyłącznie po rozpoznaniu właściciela i wykluczeniu aktywnej instalacji. |
-| MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS | Zachować wynik zatwierdzenia i pierwotny błąd, gdy callback stanu lub sprzątanie zgłosi wyjątek; dodać regresje obu ścieżek. |
+| MODEL_STAGING_AFTER_PROCESS_KILL | Wspólna blokada magazynu dla instancji i procesów; dokładny znacznik modelu i wersji publikowany atomowo. Ponowienie usuwa tylko rozpoznany plik nieaktywnej operacji. |
+| MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS | Zatwierdzony wynik zachowany przy błędach obserwatora, sprzątania i loggera; pierwotny błąd nieudanej instalacji pozostaje główny. |
+
+**Weryfikacja kodu `30ac7ecf3bc389ff195d799d99623f0a1790fec8`: 76/76 testów JVM**, Kotlin 2.2.21, 13 plików produkcyjnych i pięć klas testów. Drzewo kodu opublikowanego commitu jest identyczne z lokalnie testowanym (`c707411bc32057c8990be31d172987dd619d14b3`). W tej kontynuacji dodano dziewięć regresji. Testy obejmują wymuszone zakończenie osobnego procesu, odzyskanie pliku przy ponowieniu, ochronę aktywnego zapisu, zachowanie blokady po odrzuconej operacji innej instancji, dowiązania i pliki obcego właściciela. Przed poprawką nowa regresja loggera nie przechodziła; podłożenie wcześniejszego magazynu odtwarzało sześć niepowodzeń w ośmiu nowych przypadkach. Pełne CI nowej głowy i scalenie pozostają do odbioru; MASTER-01-02 nadal jest częściowo wykonane.
+
+Stare `.model-<nanoTime>.part` bez dowodu własności oraz małe niedokończone pliki publikacji znacznika pozostają nietknięte; te ostatnie nie blokują ponowienia. Sprzątanie działa przy ponowieniu tej samej wersji. Blokada obejmuje magazyn plików, bez deklarowania transakcyjności całego rejestru między procesami. Brak obsługi atomowej publikacji znacznika zatrzymuje instalację przed zapisem modelu. Dowody i ograniczenia: `progress.installationFollowup` w JSON.
 
 ## Jak czytać i utrzymywać listę
 
@@ -151,7 +155,7 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Już istnieje / ustalono:** Istnieją podpisy manifestów, SHA-256, instalator, wznowienie i rejestr. Główna ścieżka AiSettingsScreen nie otrzymuje VerifiedModelManagement. Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. Pakiet obejmuje 23 nowych regresji oraz migrację, walidację aktywacji, wznowienie HTTP, odzyskiwanie artefaktu po przerwaniu i usuwanie bez podążania za dowiązaniami.
 
-**Następny krok:** Dostarczyć zaufany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady; podłączyć istniejący serwis do UI. Osobno odebrać aktualizację i rollback oraz uruchomić rzeczywisty LLM. Dwa odrębne P2: sprzątanie .model-*.part po zakończeniu procesu z kontrolą własności oraz oddzielenie błędów callbacku/sprzątania od wyniku instalacji; oba istniały przed #396.
+**Następny krok:** Dostarczyć zaufany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady; podłączyć istniejący serwis do UI. Osobno odebrać aktualizację i rollback oraz uruchomić rzeczywisty LLM. Dwa odrębne P2 zaimplementowano w kandydacie #398: odzyskiwanie plików nowego protokołu po zakończeniu procesu oraz zachowanie wyniku przy błędach obserwatora, sprzątania i logowania. Lokalnie 76/76; pełne CI i scalenie pozostają do odbioru. Stare pliki bez dowodu własności pozostają nietknięte.
 
 **Odbiór:** Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.
 
