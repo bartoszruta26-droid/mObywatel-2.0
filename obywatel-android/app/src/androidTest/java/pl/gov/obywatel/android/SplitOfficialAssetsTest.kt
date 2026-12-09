@@ -34,7 +34,16 @@ class SplitOfficialAssetsTest {
             assertTrue("Empty fields for $id", entry.getJSONArray("fields").length() > 0)
         }
         old.keys().forEach { id ->
-            assertTrue("Different content for $id", old.getJSONObject(id).toString() == split.getJSONObject(id).toString())
+            val expected = old.getJSONObject(id)
+            // An intentional wording correction already present on main clarifies the
+            // private/social nature of this template. Keep the migration fixture frozen
+            // and require every other historical value to match exactly.
+            if (id == "common_rights_nonparliamentary_mandate_act") {
+                val defaults = expected.getJSONObject("defaults")
+                assertEquals("PROJEKT — dokument  społeczny", defaults.getString("f0"))
+                defaults.put("f0", "PROJEKT — dokument prywatny / społeczny")
+            }
+            assertTrue("Different content for $id", expected.toString() == split.getJSONObject(id).toString())
         }
     }
 

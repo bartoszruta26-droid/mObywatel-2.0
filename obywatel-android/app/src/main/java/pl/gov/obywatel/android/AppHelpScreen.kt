@@ -63,7 +63,7 @@ internal val appHelpTopics = listOf(
         "Nie udostępniaj danych wrażliwych, haseł ani numerów dokumentów osobom nieuprawnionym. Aktualizuj aplikację wyłącznie z zaufanego źródła."
     )),
     AppHelpTopic("Status aplikacji i informacje prawne", listOf(
-        "mObywatel 2.0 jest niezależnym projektem ewidencji danych, a nie oficjalną usługą państwową. Podgląd nie stanowi dowodu wydania dokumentu przez urząd i nie nadaje uprawnień.",
+        "mObywatelska 2.0 jest niezależnym projektem ewidencji danych, a nie oficjalną usługą państwową. Podgląd nie stanowi dowodu wydania dokumentu przez urząd i nie nadaje uprawnień.",
         "W dziale Informacje prawne znajdziesz opracowania. Wymogi prawne i skutki czynności weryfikuj w aktualnych źródłach urzędowych."
     )),
     AppHelpTopic("Rozwiązywanie problemów", listOf(
@@ -102,7 +102,7 @@ internal fun AppHelpScreen(onBack: () -> Unit) {
         Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
         Text("Pomoc i informacje", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("mObywatel 2.0 — niezależny projekt" + (version?.let { " • wersja " + it } ?: ""),
+        Text("mObywatelska 2.0 — niezależny projekt" + (version?.let { " • wersja " + it } ?: ""),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         appHelpTopics.forEachIndexed { index, topic ->
             MoreResourceTile(topic.title, "Instrukcja obsługi",

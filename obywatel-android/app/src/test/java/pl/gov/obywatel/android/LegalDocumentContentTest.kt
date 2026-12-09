@@ -200,6 +200,37 @@ class LegalDocumentContentTest {
     }
 
     @Test
+    fun catholicUniversityGuideCoversFoundingAndLimits() {
+        val guide = legalText("catholic_university_legal_framework")
+        listOf("Art. 8 ust. 1", "Art. 7 ust. 1 pkt 8", "Art. 23", "Ex corde Ecclesiae", "Kan. 808", "Professor Extraordinarius Instituti", "WOLONTARIAT", "§ 6 ust. 2", "§ 8–9", "nie państwowy tytuł naukowy").forEach { marker ->
+            assertTrue("Brak: $marker", guide.contains(marker))
+        }
+        assertTrue(guide.contains("nie potwierdza posiadania takiej kompetencji"))
+    }
+
+    @Test
+    fun catholicUniversityGuideSeparatesPersonalCompetenceAndLegalAuthority() {
+        val guide = legalText("catholic_university_legal_framework")
+        listOf("INDYWIDUALNA INICJATYWA KATOLICKA", "competens auctoritas ecclesiastica",
+            "suprema auctoritas Ecclesiae", "Art. 2 § 2", "Art. 3 § 3",
+            "Faktycznie nabyte kompetencje", "Samostanowienie", "Kan. 808",
+            "Nie ustalono, że sama przynależność wyznaniowa").forEach { marker ->
+            assertTrue("Brak: $marker", guide.contains(marker))
+        }
+    }
+
+    @Test
+    fun instituteProfessorGuideExplainsIndividualStateTitleProcedure() {
+        val guide = legalText("catholic_university_legal_framework")
+        listOf("PROFESOR NADZWYCZAJNY INSTYTUTU A INDYWIDUALNY WNIOSEK",
+            "art. 227 ust. 2", "kategorii naukowej B+, A lub A+",
+            "pięciu recenzentów", "21 dni", "art. 230 ust. 1",
+            "Nie rozciąga się automatycznie na wszystkie kościelne instytuty naukowe",
+            "Pozytywna ocena RDN nie jest jeszcze aktem nadania tytułu").forEach { marker ->
+            assertTrue("Brak: $marker", guide.contains(marker))
+        }
+    }
+    @Test
     fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
         val text = legalText("civic_protection_audit")
         assertTrue(text.length > 57_000)

@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_portfolio",
+  "title": "Karta oceny kwalifikacji i dorobku",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kandydat",
+    "Dyscyplina",
+    "Wykształcenie i źródłowe dokumenty",
+    "Publikacje i badania",
+    "Doświadczenie dydaktyczne",
+    "Osiągnięcia zawodowe",
+    "Praktyczne zastosowanie dorobku",
+    "Recenzje i konflikty interesów",
+    "Ocena i rekomendacja",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Ocena oparta na dokumentach i rzeczywistych osiągnięciach; dawny art. 30 ust. 4 jest argumentem historycznym, nie podstawą nadawania tytułu.",
+  "group": "Służba szkolnictwa wyższego"
+}

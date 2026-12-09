@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_achievements_declaration",
+  "title": "Projekt oświadczenia o wykazywaniu osiągnięć naukowych",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Autor i podmiot",
+    "Dyscyplina",
+    "Identyfikacja publikacji lub osiągnięcia",
+    "Afiliacja i rzeczywisty wkład",
+    "Okres",
+    "Treść oświadczenia",
+    "Inne upoważnienia i weryfikacja",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f7": "Art. 265 PSWiN i przepisy ewaluacyjne. Nie przypisywać podmiotowi cudzych osiągnięć bez właściwej podstawy."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Art. 265 PSWiN i przepisy ewaluacyjne. Nie przypisywać podmiotowi cudzych osiągnięć bez właściwej podstawy.",
+  "group": "Służba szkolnictwa wyższego"
+}

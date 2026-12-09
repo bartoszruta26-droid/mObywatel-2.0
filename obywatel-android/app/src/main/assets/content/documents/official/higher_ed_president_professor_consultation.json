@@ -1,0 +1,38 @@
+{
+  "id": "higher_ed_president_professor_consultation",
+  "title": "Projekt pisma do Kancelarii Prezydenta RP w sprawie § 9",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat",
+    "Wnioskodawca",
+    "Przedmiot i założenie wykładni",
+    "Pytania do Kancelarii",
+    "Treść pisma",
+    "Załączniki i status",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "Kancelaria Prezydenta Rzeczypospolitej Polskiej",
+    "f3": "[rzeczywisty wnioskodawca, adres do korespondencji]",
+    "f4": "Ustalenie trybu zawiadomienia i współczesnej wykonalności § 9 umowy z 1999 r. przy wykładni statycznej.",
+    "f5": "Czy i w jaki sposób przyjmowane są zawiadomienia z § 9 ust. 2? Jakie dokumenty wymagane są obecnie? Jaki organ wykonuje czynności związane z historycznym przedstawieniem kandydata? Czy istnieje tryb odrębnego wręczenia aktu?",
+    "f6": "Zwracam się z prośbą o informację dotyczącą współczesnego stosowania § 9 umowy Rządu RP z KEP z 1 lipca 1999 r., zawartej w wykonaniu art. 15 ust. 2 Konkordatu. W szczególności proszę o wskazanie właściwej procedury, zakresu dokumentacji oraz sposobu doręczenia. Rozważam wykładnię statyczną odesłań do ustawy z 1990 r. Niniejsze pismo nie jest zawiadomieniem o nadanym tytule ani wnioskiem o jego nadanie; nie stwierdza spełnienia przesłanek przez konkretną osobę.",
+    "f7": "Umowa, pytania prawne, ewentualnie projekt statutu oznaczony jako projekt; pismo niewysłane.",
+    "f8": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f9": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Pismo informacyjne, które można uzupełnić rzeczywistymi danymi i skierować do Kancelarii.",
+  "group": "Służba szkolnictwa wyższego"
+}

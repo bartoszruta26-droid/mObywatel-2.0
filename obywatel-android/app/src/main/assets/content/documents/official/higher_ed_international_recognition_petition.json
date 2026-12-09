@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_international_recognition_petition",
+  "title": "Projekt petycji w sprawie uznawania tytułów profesorskich",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat właściwy do rozpatrzenia",
+    "Wnioskodawca",
+    "Państwo i rodzaj tytułu",
+    "Opis luki prawnej",
+    "Proponowany zakres regulacji",
+    "Uzasadnienie i źródła",
+    "Załączniki",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Petycja o rozważenie właściwego rozwiązania, nie umowa międzynarodowa ani akt uznania.",
+  "group": "Służba szkolnictwa wyższego"
+}

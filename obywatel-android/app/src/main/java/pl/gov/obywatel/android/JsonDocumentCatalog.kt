@@ -139,6 +139,19 @@ internal object JsonDocumentCatalog {
     private fun groupKey(name: String): String = MessageDigest.getInstance("SHA-256")
         .digest(name.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
 
+    /** Shipped church templates retain the compiled storage and graphic identities. */
+    private fun bundledChurchDefinition(context: Context, fallback: BuiltinCatalogDefinition): BuiltinCatalogDefinition {
+        return runCatching {
+            val path = "content/documents/church/${fallback.id}.json"
+            val root = context.assets.open(path).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+            val parsed = BuiltinCatalogDefinition.parse(root)
+            require(parsed.id == fallback.id && parsed.kind == fallback.kind && parsed.section == fallback.section)
+            require(parsed.fields.map { Triple(it.key, it.label, it.graphicKey) } ==
+                fallback.fields.map { Triple(it.key, it.label, it.graphicKey) })
+            parsed
+        }.getOrDefault(fallback)
+    }
+
     /** Materialize every legacy generic catalog; specialized workflows retain dedicated code.
      * Files are materialized from shipped metadata, never from saved user records.
      * Static compatibility sources remain until build-time asset generation is completed. */
@@ -161,7 +174,7 @@ internal object JsonDocumentCatalog {
             definitions.add(BuiltinCatalogDefinition.positional(record.id, record.title, "", "source",
                 record.fields, record.note, defaults = record.defaults))
         }
-        definitions.addAll(churchBuiltinCatalogDefinitions())
+        definitions.addAll(churchBuiltinCatalogDefinitions().map { bundledChurchDefinition(context, it) })
         definitions.addAll(familyBuiltinCatalogDefinitions())
         val known = definitions.map { it.id }.toSet()
         documentDisplayOptions.distinctBy { it.first }.filterNot { it.first in known }.forEach { (id, title, _) ->

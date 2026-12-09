@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 2,
+  "id": "church_lector_institution",
+  "group": "Służba kościelna",
+  "title": "Akt / zaświadczenie ustanowienia w posłudze lektora",
+  "section": "1. Posługa kościelna i liturgiczna",
+  "kind": "church",
+  "note": "Stały lektorat jest ustanawiany przepisanym obrzędem; dostępny odpowiednio przygotowanym kobietom i mężczyznom. Nie jest święceniem; odróżnić od czasowego powierzenia czytań. Formularz jest wzorem i ewidencją; nie zastępuje wymaganego obrzędu ani autentycznego dokumentu właściwego organu.",
+  "fields": [
+    "Imię i nazwisko osoby ustanowionej",
+    "Wniosek kandydata / kandydatki",
+    "Potwierdzenie wieku i przymiotów",
+    "Zaświadczenie o formacji",
+    "Właściwy ordynariusz / szafarz ustanowienia",
+    "Data i miejsce obrzędu ustanowienia",
+    "Numer wpisu do ewidencji posług",
+    "Wspólnota wykonywania posługi",
+    "Rodzaj dokumentu",
+    "Numer / znak dokumentu",
+    "Pełna nazwa Kościoła / jednostki",
+    "Tradycja / jurysdykcja / struktura kościelna",
+    "Wystawca / organ",
+    "Osoba podpisująca i jej funkcja",
+    "Adresat / osoba, której dotyczy",
+    "Miejscowość",
+    "Data sporządzenia",
+    "Data wejścia w życie",
+    "Okres obowiązywania od",
+    "Okres obowiązywania do",
+    "Podstawa kanoniczna / statutowa / organizacyjna",
+    "Zakres treści / kompetencji / rozstrzygnięcia",
+    "Podpisy",
+    "Rodzaj pieczęci i oznaczenie",
+    "Dokument źródłowy / załączniki",
+    "Status dokumentu",
+    "Uwagi"
+  ],
+  "fieldDefinitions": [
+    {
+      "key": "f0",
+      "label": "Imię i nazwisko osoby ustanowionej",
+      "graphicKey": "churchField_0",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f1",
+      "label": "Wniosek kandydata / kandydatki",
+      "graphicKey": "churchField_1",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f2",
+      "label": "Potwierdzenie wieku i przymiotów",
+      "graphicKey": "churchField_2",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f3",
+      "label": "Zaświadczenie o formacji",
+      "graphicKey": "churchField_3",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f4",
+      "label": "Właściwy ordynariusz / szafarz ustanowienia",
+      "graphicKey": "churchField_4",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f5",
+      "label": "Data i miejsce obrzędu ustanowienia",
+      "graphicKey": "churchField_5",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f6",
+      "label": "Numer wpisu do ewidencji posług",
+      "graphicKey": "churchField_6",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f7",
+      "label": "Wspólnota wykonywania posługi",
+      "graphicKey": "churchField_7",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f8",
+      "label": "Rodzaj dokumentu",
+      "graphicKey": "churchField_8",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f9",
+      "label": "Numer / znak dokumentu",
+      "graphicKey": "churchField_9",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f10",
+      "label": "Pełna nazwa Kościoła / jednostki",
+      "graphicKey": "churchField_10",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f11",
+      "label": "Tradycja / jurysdykcja / struktura kościelna",
+      "graphicKey": "churchField_11",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f12",
+      "label": "Wystawca / organ",
+      "graphicKey": "churchField_12",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f13",
+      "label": "Osoba podpisująca i jej funkcja",
+      "graphicKey": "churchField_13",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f14",
+      "label": "Adresat / osoba, której dotyczy",
+      "graphicKey": "churchField_14",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f15",
+      "label": "Miejscowość",
+      "graphicKey": "churchField_15",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f16",
+      "label": "Data sporządzenia",
+      "graphicKey": "churchField_16",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f17",
+      "label": "Data wejścia w życie",
+      "graphicKey": "churchField_17",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f18",
+      "label": "Okres obowiązywania od",
+      "graphicKey": "churchField_18",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f19",
+      "label": "Okres obowiązywania do",
+      "graphicKey": "churchField_19",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f20",
+      "label": "Podstawa kanoniczna / statutowa / organizacyjna",
+      "graphicKey": "churchField_20",
+      "placeholder": "",
+      "default": "KPK kan. 230 § 1, 1035 (dla kandydatów do święceń); Ministeria quaedam; Spiritus Domini (10.01.2021); dekret KEP z 11.06.2021 dla stałych posług świeckich"
+    },
+    {
+      "key": "f21",
+      "label": "Zakres treści / kompetencji / rozstrzygnięcia",
+      "graphicKey": "churchField_21",
+      "placeholder": "Czytania liturgiczne z wyjątkiem Ewangelii oraz inne czynności zgodne z księgami liturgicznymi.",
+      "default": ""
+    },
+    {
+      "key": "f22",
+      "label": "Podpisy",
+      "graphicKey": "churchField_22",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f23",
+      "label": "Rodzaj pieczęci i oznaczenie",
+      "graphicKey": "churchField_23",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f24",
+      "label": "Dokument źródłowy / załączniki",
+      "graphicKey": "churchField_24",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f25",
+      "label": "Status dokumentu",
+      "graphicKey": "churchField_25",
+      "placeholder": "",
+      "default": "Wzór do uzupełnienia — niepotwierdzony"
+    },
+    {
+      "key": "f26",
+      "label": "Uwagi",
+      "graphicKey": "churchField_26",
+      "placeholder": "",
+      "default": ""
+    }
+  ],
+  "defaults": {
+    "f0": "",
+    "f1": "",
+    "f2": "",
+    "f3": "",
+    "f4": "",
+    "f5": "",
+    "f6": "",
+    "f7": "",
+    "f8": "",
+    "f9": "",
+    "f10": "",
+    "f11": "",
+    "f12": "",
+    "f13": "",
+    "f14": "",
+    "f15": "",
+    "f16": "",
+    "f17": "",
+    "f18": "",
+    "f19": "",
+    "f20": "KPK kan. 230 § 1, 1035 (dla kandydatów do święceń); Ministeria quaedam; Spiritus Domini (10.01.2021); dekret KEP z 11.06.2021 dla stałych posług świeckich",
+    "f21": "",
+    "f22": "",
+    "f23": "",
+    "f24": "",
+    "f25": "Wzór do uzupełnienia — niepotwierdzony",
+    "f26": ""
+  }
+}

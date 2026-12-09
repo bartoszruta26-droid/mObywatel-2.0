@@ -1,0 +1,42 @@
+{
+  "id": "higher_ed_founding_intent",
+  "title": "Oświadczenie woli utworzenia instytucji teologicznej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Inicjator i dane kontaktowe",
+    "Projektowana nazwa i siedziba",
+    "Cel i misja",
+    "Planowana forma organizacyjna",
+    "Zakres badań i nauczania",
+    "Plan finansowania",
+    "Treść oświadczenia",
+    "Dalsze działania i warunki",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[imię i nazwisko inicjatora; deklarowana posługa biskupa tytularnego Kościoła pierwotnego — właściwość do zweryfikowania]; [adres do korespondencji, e-mail]",
+    "f3": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); Universitas Catholica Ecclesiae Primitivae; [adres siedziby na podstawie tytułu do lokalu]",
+    "f4": "Rozwijanie nauk teologicznych, badań nad chrześcijaństwem pierwotnym, etyki, filozofii i historii; nieodpłatne upowszechnianie wiedzy i służba dobru wspólnemu.",
+    "f5": "Projekt niediecezjalnej i niezakonnej uczelni z indywidualnej inicjatywy duchownego, działającej w ramach uprawnionego podmiotu; [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f6": "Badania naukowe; seminaria, wykłady i kursy nieformalne; formalne studia oraz awanse naukowe wyłącznie po uzyskaniu odpowiedniej podstawy prawnej.",
+    "f7": "Nieodpłatność kształcenia nieformalnego; dobrowolne darowizny, zasoby własne i współpraca; bez deklarowania nieistniejących środków.",
+    "f8": "Wyrażam wolę podjęcia działań organizacyjnych zmierzających do utworzenia instytucji teologicznej pod projektowaną nazwą Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana). Zobowiązuję się do przygotowania statutu, programów, udokumentowania kompetencji i uzyskania wymaganych zgód. Oświadczenie nie jest aktem erygowania ani decyzją o uznaniu uczelni.",
+    "f9": "Ustalić rzeczywistego prowadzącego i właściwość organu; zgodę na nazwę, status prawny, siedzibę, kadrę, zasoby i datę skutecznego utworzenia. Następnie wykonać właściwe obowiązki informacyjne.",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Wyrażam wolę podjęcia działań organizacyjnych zmierzających do utworzenia instytucji naukowo-dydaktycznej o charakterze teologicznym. Deklaracja nie zastępuje wymaganego aktu właściwej władzy ani uzyskania uprawnień akademickich.",
+  "group": "Służba szkolnictwa wyższego"
+}

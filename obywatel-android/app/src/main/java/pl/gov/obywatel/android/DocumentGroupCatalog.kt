@@ -123,7 +123,7 @@ internal fun parseDocumentGroupConfiguration(raw: String): DocumentGroupConfigur
     require(groups.isNotEmpty() && groups.all { it.isNotBlank() } && groups.distinct().size == groups.size) {
         "Archiwum zawiera nieprawidłową listę grup dokumentów."
     }
-    require(documentVisibilityGroupOrder.all { it in groups }) {
+    require(documentVisibilityGroupOrder.filterNot { it == HIGHER_EDUCATION_GROUP }.all { it in groups }) {
         "Archiwum nie zawiera wszystkich standardowych grup dokumentów."
     }
     val rawAssignments = root.optJSONObject("assignments")
@@ -138,7 +138,7 @@ internal fun parseDocumentGroupConfiguration(raw: String): DocumentGroupConfigur
             put(id, group)
         }
     }
-    return DocumentGroupConfiguration(groups, assignments)
+    return DocumentGroupConfiguration((groups + HIGHER_EDUCATION_GROUP).distinct(), assignments)
 }
 
 internal fun importDocumentGroupConfiguration(context: Context, raw: String) {

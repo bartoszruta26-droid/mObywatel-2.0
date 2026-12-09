@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_practice_professor_resolution",
+  "title": "Projekt uchwały o stanowisku profesora praktyki zawodowej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Uprawniony organ uczelni",
+    "Podstawa ustawowa i statutowa",
+    "Nazwa odrębnego stanowiska",
+    "Kryteria dorobku i kwalifikacji",
+    "Obowiązki",
+    "Tryb oceny i zatrudniania",
+    "Treść projektu",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f8": "Rozważyć art. 116 ust. 4 pkt 1 lub właściwe przepisy szczególne. Nie omijać wymogów ustawowych dla profesora uczelni."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rozważyć art. 116 ust. 4 pkt 1 lub właściwe przepisy szczególne. Nie omijać wymogów ustawowych dla profesora uczelni.",
+  "group": "Służba szkolnictwa wyższego"
+}

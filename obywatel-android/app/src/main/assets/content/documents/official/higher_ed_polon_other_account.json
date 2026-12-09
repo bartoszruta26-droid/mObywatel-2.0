@@ -1,0 +1,49 @@
+{
+  "id": "higher_ed_polon_other_account",
+  "title": "Projekt wniosku o konto POL-on — inny podmiot naukowy",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat i kierownik podmiotu",
+    "Nazwa podmiotu",
+    "Ulica, numer budynku i lokalu",
+    "Kod pocztowy i miejscowość",
+    "Województwo i jednostka podziału terytorialnego",
+    "Adres elektronicznej skrzynki podawczej",
+    "Adres do doręczeń elektronicznych",
+    "Data utworzenia i upływ roku",
+    "REGON, NIP albo KRS — jeżeli nadany",
+    "Imiona i nazwisko administratora",
+    "E-mail administratora",
+    "Dyscypliny naukowe",
+    "Opis działalności",
+    "Dowody głównej, samodzielnej i ciągłej działalności",
+    "Pracownicy naukowi na stosunku pracy — etaty",
+    "Artykuły i monografie zatrudnionych z 24 miesięcy",
+    "Patenty i inne wymienione prawa zatrudnionych z 24 miesięcy",
+    "Aparatura i infrastruktura informatyczna powyżej 500 000 zł jednostkowo",
+    "Projekty z 24 miesięcy: tytuł, okres, finansowanie, samodzielność i partnerzy",
+    "Przychody poprzedniego roku i udział komercjalizacji",
+    "Informacja o obowiązku sprawozdawczym GUS B+R za poprzedni rok",
+    "Treść projektu wniosku",
+    "Data złożenia i potwierdzenie doręczenia",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f25": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f23": "§ 7 ust. 1 pkt 10 oraz ust. 2 pkt 2, ust. 4–6. Nie wcześniej niż po roku od utworzenia; podmiot ma siedzibę w RP. Wpisać rzeczywiste wartości, w tym zero i brak danych z uzasadnieniem; nie zaliczać wolontariuszy do etatów. Rozporządzenie MNiSW z 16.06.2026 r., Dz.U. 2026 poz. 811: https://eli.gov.pl/eli/DU/2026/811/ogl"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 7 ust. 1 pkt 10 oraz ust. 2 pkt 2, ust. 4–6. Nie wcześniej niż po roku od utworzenia; podmiot ma siedzibę w RP. Wpisać rzeczywiste wartości, w tym zero i brak danych z uzasadnieniem; nie zaliczać wolontariuszy do etatów. Rozporządzenie MNiSW z 16.06.2026 r., Dz.U. 2026 poz. 811: https://eli.gov.pl/eli/DU/2026/811/ogl",
+  "group": "Służba szkolnictwa wyższego"
+}

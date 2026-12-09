@@ -1,0 +1,1570 @@
+{
+  "schemaVersion": 1,
+  "project": "mObywatelska 2.0",
+  "baseline": "2bf48a980269c2d967fff423f487018d66875ecd",
+  "priority": "AI_FIRST",
+  "homeScreenExcluded": true,
+  "mode": "planning_only",
+  "sourceRefs": [
+    {
+      "pr": 383,
+      "sha": "65a52c99196d591c80ece5a45c73cf15ca7f9727",
+      "path": "obywatel-android/app/src/main/assets/content/android_integration_backlog.json"
+    },
+    {
+      "pr": 384,
+      "sha": "1c31f0ecc1927433bcc1c4f8d0983fe6c82caf7d",
+      "path": "docs/openmed/ANDROID_AI_CONVERGENCE_MATRIX.json"
+    },
+    {
+      "path": "docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md",
+      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+    },
+    {
+      "path": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+    },
+    {
+      "path": "docs/roadmaps/local-preview-motion-validation.md",
+      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+    },
+    {
+      "path": "docs/roadmaps/document-processing-engine-test-plan.md",
+      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+    },
+    {
+      "path": "docs/architecture/mail-imap-client.md",
+      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+    },
+    {
+      "path": "docs/architecture/nextcloud-integration.md",
+      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+    },
+    {
+      "path": "docs/AUTOMATIC_ENCRYPTED_RECOVERY.md",
+      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+    }
+  ],
+  "groups": [
+    {
+      "id": "MASTER-00",
+      "title": "Stabilizacja i odzyskanie prac",
+      "priority": "P0",
+      "dependsOn": [],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-00-01",
+          "scope": "Inwentaryzacja otwartych i zamkniętych niescalonych PR, porównanie diff z main; nie przywracać niebezpiecznych lub zastąpionych zmian.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-00-02",
+          "scope": "Naprawa CI #378–384, rozwiązywanie konfliktów, testy katalogu i czterech domyślnych kafelków po #381; nazwa po #382.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-00-03",
+          "scope": "Test kompilacji, emulatora, REUSE; rejestr dowodów i APK z main po zatwierdzonym scaleniu.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-01",
+      "title": "AI: modele i wspólny runtime",
+      "priority": "P1",
+      "dependsOn": [
+        "MASTER-00"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-01-01",
+          "scope": "LLM lokalny i zdalny, strumieniowanie, anulowanie, limity, wybór modelu, zarządzanie pamięcią.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-01-02",
+          "scope": "Katalog modeli, podpisy manifestów, integralność, instalacja, aktualizacje, rollback; ONNX i benchmark ARM64.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-01-03",
+          "scope": "Jedna polityka trybów lokalny/zdalny/hybrydowy; brak cichego transferu.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-02",
+      "title": "AI: ASR, TTS i rozmowa głosowa",
+      "priority": "P1",
+      "dependsOn": [
+        "MASTER-01"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-02-01",
+          "scope": "ASR offline i online, VAD, mikrofon, uprawnienia, polska terminologia, przerwania.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-02-02",
+          "scope": "Polski TTS: normalizacja, odmiana liczebników, prozodia, gatunki tekstu, głosy, eksport WAV, klonowanie wyłącznie za zgodą.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-02-03",
+          "scope": "Rozmowa dwukierunkowa, sterowanie głosowe, dostępność, benchmark jakości i opóźnienia.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-03",
+      "title": "AI: asystent i narzędzia",
+      "priority": "P1",
+      "dependsOn": [
+        "MASTER-01",
+        "MASTER-02"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-03-01",
+          "scope": "Historia, projekty, kontekst, narzędzia i potwierdzanie operacji; odseparowanie danych klinicznych.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-03-02",
+          "scope": "Asystent dokumentów i korespondencji, logowanie do usług wyłącznie za zgodą, OCR/PDF/DOCX i tłumaczenia.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-03-03",
+          "scope": "AI Graphic Studio: logo, animacje, znaki wodne; bez podszywania się pod oficjalne dokumenty.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-03-04",
+          "scope": "AutoPilot/Julia: wspólne kontrakty, bezpieczna kolejka, status, anulowanie, odzyskanie, ograniczenia uprawnień.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-04",
+      "title": "Wspólny nowoczesny wygląd",
+      "priority": "P1",
+      "dependsOn": [
+        "MASTER-00"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-04-01",
+          "scope": "Neutralne komponenty z #383: karty, ilustracje, piktogramy, diagramy, wyszukiwarki, strony szczegółów i statusy.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-04-02",
+          "scope": "Motywy, kontrast, TalkBack, duża czcionka, telefon/tablet, nawigacja; zachować główne okno i istniejące preferencje.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-04-03",
+          "scope": "12 zadań UI zachować w źródle; wdrażać przy pracach AI i następnych modułach, bez masowego przepisywania.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-05",
+      "title": "OpenMed: fundament i lokalny MVP",
+      "priority": "P1",
+      "dependsOn": [
+        "MASTER-01",
+        "MASTER-03",
+        "MASTER-04"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-05-01",
+          "scope": "OM-001/002/019/022/024: upstream v4.0.0, kontrakty, licencje, walidacja PL, prywatność; audyt można zacząć wraz z AI.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-05-02",
+          "scope": "12 kafelków Centrum medycznego, strony W przygotowaniu; wspólne OCR i rejestr modeli.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-05-03",
+          "scope": "OM-010/011/012/020: lokalny OpenMedKit, syntetyczny tekst, ekstrakcja, anonimizacja, podgląd pochodzenia; brak automatycznej diagnozy.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-06",
+      "title": "OpenMed: serwer i specjalizacje",
+      "priority": "P2",
+      "dependsOn": [
+        "MASTER-05"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-06-01",
+          "scope": "Gateway, izolowany magazyn, ACL, 18 rejestrów Tables, ExApp, MCP; realne dane dopiero po bramkach prawnych i klinicznych.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-06-02",
+          "scope": "Farmakologia, fizjoterapia, masaż, biofeedback, medycyna integracyjna, wiedza, FHIR/OMOP, MMM i Book Parser X.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-06-03",
+          "scope": "Testy ARM64/x86, walidacja specjalistyczna, wydanie techniczne i rollback.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-07",
+      "title": "Dokumenty, rachunki, podpisy i OWD",
+      "priority": "P2",
+      "dependsOn": [
+        "MASTER-03",
+        "MASTER-04"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-07-01",
+          "scope": "Katalog JSON i widoczność, dokumenty prawne/kościelne/akademickie jako zweryfikowane wzory; nie sugerować urzędowego uznania.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-07-02",
+          "scope": "Rachunki PDF, podpisy PAdES, weryfikacja, OCR, edycja, załączniki, import/eksport, druk.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-07-03",
+          "scope": "OWD, wielokanałowe QR 1x2/2x2, FEC, rotacja, równoległy dekoder; testy integralności i prywatności.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-08",
+      "title": "Animacje 3D, gesty i czujniki",
+      "priority": "P2",
+      "dependsOn": [
+        "MASTER-04",
+        "MASTER-03"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-08-01",
+          "scope": "Odzyskać wcześniejszą kolejkę 24 zadań i zweryfikować faktyczne braki; nie odtwarzać ukończonych PR.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-08-02",
+          "scope": "Lokalne podglądy, stosy kart, gesty, żyroskop, akcelerometr, płynność, ograniczenie ruchu.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-08-03",
+          "scope": "Naprawy awarii, zdjęć, ikon i układu; testy fizyczne według local-preview-motion-validation.md.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-09",
+      "title": "Nextcloud, poczta i kopie",
+      "priority": "P2",
+      "dependsOn": [
+        "MASTER-03",
+        "MASTER-07"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-09-01",
+          "scope": "Files, Tables, CardDAV, CalDAV, synchronizacja, konflikty i uprawnienia.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-09-02",
+          "scope": "IMAP/SMTP, szkice, odpowiedz wszystkim, przekazanie, DW/UDW, przeczytane, powiadomienia, kontakty Android/Nextcloud, vCard 2.1/3/4, duplikaty, grupy, QR, historia.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-09-03",
+          "scope": "Kopie szyfrowane, automatyczne odzyskiwanie, test odtworzenia; oddzielna polityka kliniczna.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-10",
+      "title": "Android: pozostałe integracje systemowe",
+      "priority": "P3",
+      "dependsOn": [
+        "MASTER-03",
+        "MASTER-04",
+        "MASTER-07",
+        "MASTER-09"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-10-01",
+          "scope": "AND-01–06: FileProvider, SAF, DocumentsProvider, import, eksport, druk; wspólne mechanizmy z dokumentami.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-10-02",
+          "scope": "AND-07–16: kontakty, kalendarz, skróty, widżety, TileService, biometria, Keystore, WorkManager, autofill, BLE/NFC, deep links.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-10-03",
+          "scope": "AND-18–20: aplikacje zewnętrzne, Nextcloud, IPC/AIDL, automatyzacja; AND-17 wykonuje faza 02, nie powielać.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    },
+    {
+      "id": "MASTER-11",
+      "title": "Wydanie i optymalizacja",
+      "priority": "P0",
+      "dependsOn": [
+        "MASTER-06",
+        "MASTER-08",
+        "MASTER-10"
+      ],
+      "status": "planned_review_required",
+      "tasks": [
+        {
+          "id": "MASTER-11-01",
+          "scope": "Testy regresji, wydajność, dostępność, bezpieczeństwo, SBOM, migracje i rollback.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        },
+        {
+          "id": "MASTER-11-02",
+          "scope": "Kompilacja main, testy urządzeń, APK i instrukcja; bez fikcyjnego statusu ukończenia.",
+          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+        }
+      ]
+    }
+  ],
+  "androidCapabilityOwners": [
+    {
+      "id": "share_single",
+      "parentId": "AND-01",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-share_single-A",
+        "AND-share_single-B",
+        "AND-share_single-C",
+        "AND-share_single-D"
+      ]
+    },
+    {
+      "id": "share_multiple",
+      "parentId": "AND-01",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-share_multiple-A",
+        "AND-share_multiple-B",
+        "AND-share_multiple-C",
+        "AND-share_multiple-D"
+      ]
+    },
+    {
+      "id": "view_external",
+      "parentId": "AND-01",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-view_external-A",
+        "AND-view_external-B",
+        "AND-view_external-C",
+        "AND-view_external-D"
+      ]
+    },
+    {
+      "id": "file_provider",
+      "parentId": "AND-01",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-file_provider-A",
+        "AND-file_provider-B",
+        "AND-file_provider-C",
+        "AND-file_provider-D"
+      ]
+    },
+    {
+      "id": "documents_provider",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-documents_provider-A",
+        "AND-documents_provider-B",
+        "AND-documents_provider-C",
+        "AND-documents_provider-D"
+      ]
+    },
+    {
+      "id": "saf",
+      "parentId": "AND-06",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-saf-A",
+        "AND-saf-B",
+        "AND-saf-C",
+        "AND-saf-D"
+      ]
+    },
+    {
+      "id": "create_document",
+      "parentId": "AND-01",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-create_document-A",
+        "AND-create_document-B",
+        "AND-create_document-C",
+        "AND-create_document-D"
+      ]
+    },
+    {
+      "id": "open_document",
+      "parentId": "AND-06",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-open_document-A",
+        "AND-open_document-B",
+        "AND-open_document-C",
+        "AND-open_document-D"
+      ]
+    },
+    {
+      "id": "open_tree",
+      "parentId": "AND-06",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-open_tree-A",
+        "AND-open_tree-B",
+        "AND-open_tree-C",
+        "AND-open_tree-D"
+      ]
+    },
+    {
+      "id": "share_receipt",
+      "parentId": "AND-01",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-share_receipt-A",
+        "AND-share_receipt-B",
+        "AND-share_receipt-C",
+        "AND-share_receipt-D"
+      ]
+    },
+    {
+      "id": "share_mail",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-share_mail-A",
+        "AND-share_mail-B",
+        "AND-share_mail-C",
+        "AND-share_mail-D"
+      ]
+    },
+    {
+      "id": "share_cloud",
+      "parentId": "AND-18",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-share_cloud-A",
+        "AND-share_cloud-B",
+        "AND-share_cloud-C",
+        "AND-share_cloud-D"
+      ]
+    },
+    {
+      "id": "share_messenger",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-share_messenger-A",
+        "AND-share_messenger-B",
+        "AND-share_messenger-C",
+        "AND-share_messenger-D"
+      ]
+    },
+    {
+      "id": "share_print",
+      "parentId": "AND-04",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-share_print-A",
+        "AND-share_print-B",
+        "AND-share_print-C",
+        "AND-share_print-D"
+      ]
+    },
+    {
+      "id": "provider_root",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_root-A",
+        "AND-provider_root-B",
+        "AND-provider_root-C",
+        "AND-provider_root-D"
+      ]
+    },
+    {
+      "id": "provider_recent",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_recent-A",
+        "AND-provider_recent-B",
+        "AND-provider_recent-C",
+        "AND-provider_recent-D"
+      ]
+    },
+    {
+      "id": "provider_search",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_search-A",
+        "AND-provider_search-B",
+        "AND-provider_search-C",
+        "AND-provider_search-D"
+      ]
+    },
+    {
+      "id": "provider_receipts",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_receipts-A",
+        "AND-provider_receipts-B",
+        "AND-provider_receipts-C",
+        "AND-provider_receipts-D"
+      ]
+    },
+    {
+      "id": "provider_signed",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_signed-A",
+        "AND-provider_signed-B",
+        "AND-provider_signed-C",
+        "AND-provider_signed-D"
+      ]
+    },
+    {
+      "id": "provider_personal",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_personal-A",
+        "AND-provider_personal-B",
+        "AND-provider_personal-C",
+        "AND-provider_personal-D"
+      ]
+    },
+    {
+      "id": "provider_church",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_church-A",
+        "AND-provider_church-B",
+        "AND-provider_church-C",
+        "AND-provider_church-D"
+      ]
+    },
+    {
+      "id": "provider_professional",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_professional-A",
+        "AND-provider_professional-B",
+        "AND-provider_professional-C",
+        "AND-provider_professional-D"
+      ]
+    },
+    {
+      "id": "provider_foundation",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_foundation-A",
+        "AND-provider_foundation-B",
+        "AND-provider_foundation-C",
+        "AND-provider_foundation-D"
+      ]
+    },
+    {
+      "id": "provider_medical",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_medical-A",
+        "AND-provider_medical-B",
+        "AND-provider_medical-C",
+        "AND-provider_medical-D"
+      ]
+    },
+    {
+      "id": "provider_certificates",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_certificates-A",
+        "AND-provider_certificates-B",
+        "AND-provider_certificates-C",
+        "AND-provider_certificates-D"
+      ]
+    },
+    {
+      "id": "provider_archive",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_archive-A",
+        "AND-provider_archive-B",
+        "AND-provider_archive-C",
+        "AND-provider_archive-D"
+      ]
+    },
+    {
+      "id": "provider_attachment",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_attachment-A",
+        "AND-provider_attachment-B",
+        "AND-provider_attachment-C",
+        "AND-provider_attachment-D"
+      ]
+    },
+    {
+      "id": "provider_revoke",
+      "parentId": "AND-03",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-provider_revoke-A",
+        "AND-provider_revoke-B",
+        "AND-provider_revoke-C",
+        "AND-provider_revoke-D"
+      ]
+    },
+    {
+      "id": "receive_send",
+      "parentId": "AND-02",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_send-A",
+        "AND-receive_send-B",
+        "AND-receive_send-C",
+        "AND-receive_send-D"
+      ]
+    },
+    {
+      "id": "receive_multiple",
+      "parentId": "AND-02",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_multiple-A",
+        "AND-receive_multiple-B",
+        "AND-receive_multiple-C",
+        "AND-receive_multiple-D"
+      ]
+    },
+    {
+      "id": "receive_view",
+      "parentId": "AND-02",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_view-A",
+        "AND-receive_view-B",
+        "AND-receive_view-C",
+        "AND-receive_view-D"
+      ]
+    },
+    {
+      "id": "receive_save",
+      "parentId": "AND-02",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_save-A",
+        "AND-receive_save-B",
+        "AND-receive_save-C",
+        "AND-receive_save-D"
+      ]
+    },
+    {
+      "id": "receive_ocr",
+      "parentId": "AND-06",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_ocr-A",
+        "AND-receive_ocr-B",
+        "AND-receive_ocr-C",
+        "AND-receive_ocr-D"
+      ]
+    },
+    {
+      "id": "receive_sign",
+      "parentId": "AND-05",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_sign-A",
+        "AND-receive_sign-B",
+        "AND-receive_sign-C",
+        "AND-receive_sign-D"
+      ]
+    },
+    {
+      "id": "receive_verify",
+      "parentId": "AND-05",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_verify-A",
+        "AND-receive_verify-B",
+        "AND-receive_verify-C",
+        "AND-receive_verify-D"
+      ]
+    },
+    {
+      "id": "receive_edit",
+      "parentId": "AND-06",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_edit-A",
+        "AND-receive_edit-B",
+        "AND-receive_edit-C",
+        "AND-receive_edit-D"
+      ]
+    },
+    {
+      "id": "receive_print",
+      "parentId": "AND-04",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_print-A",
+        "AND-receive_print-B",
+        "AND-receive_print-C",
+        "AND-receive_print-D"
+      ]
+    },
+    {
+      "id": "receive_qr",
+      "parentId": "AND-15",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-receive_qr-A",
+        "AND-receive_qr-B",
+        "AND-receive_qr-C",
+        "AND-receive_qr-D"
+      ]
+    },
+    {
+      "id": "print_framework",
+      "parentId": "AND-04",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-print_framework-A",
+        "AND-print_framework-B",
+        "AND-print_framework-C",
+        "AND-print_framework-D"
+      ]
+    },
+    {
+      "id": "pdf_sign",
+      "parentId": "AND-05",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-pdf_sign-A",
+        "AND-pdf_sign-B",
+        "AND-pdf_sign-C",
+        "AND-pdf_sign-D"
+      ]
+    },
+    {
+      "id": "pdf_verify",
+      "parentId": "AND-05",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-pdf_verify-A",
+        "AND-pdf_verify-B",
+        "AND-pdf_verify-C",
+        "AND-pdf_verify-D"
+      ]
+    },
+    {
+      "id": "photo_picker",
+      "parentId": "AND-06",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-photo_picker-A",
+        "AND-photo_picker-B",
+        "AND-photo_picker-C",
+        "AND-photo_picker-D"
+      ]
+    },
+    {
+      "id": "camera_scan",
+      "parentId": "AND-06",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-camera_scan-A",
+        "AND-camera_scan-B",
+        "AND-camera_scan-C",
+        "AND-camera_scan-D"
+      ]
+    },
+    {
+      "id": "contacts",
+      "parentId": "AND-07",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-contacts-A",
+        "AND-contacts-B",
+        "AND-contacts-C",
+        "AND-contacts-D"
+      ]
+    },
+    {
+      "id": "vcard",
+      "parentId": "AND-07",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-vcard-A",
+        "AND-vcard-B",
+        "AND-vcard-C",
+        "AND-vcard-D"
+      ]
+    },
+    {
+      "id": "calendar",
+      "parentId": "AND-08",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-calendar-A",
+        "AND-calendar-B",
+        "AND-calendar-C",
+        "AND-calendar-D"
+      ]
+    },
+    {
+      "id": "autofill",
+      "parentId": "AND-14",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-autofill-A",
+        "AND-autofill-B",
+        "AND-autofill-C",
+        "AND-autofill-D"
+      ]
+    },
+    {
+      "id": "credential_manager",
+      "parentId": "AND-14",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-credential_manager-A",
+        "AND-credential_manager-B",
+        "AND-credential_manager-C",
+        "AND-credential_manager-D"
+      ]
+    },
+    {
+      "id": "shortcuts",
+      "parentId": "AND-09",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-shortcuts-A",
+        "AND-shortcuts-B",
+        "AND-shortcuts-C",
+        "AND-shortcuts-D"
+      ]
+    },
+    {
+      "id": "widgets",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widgets-A",
+        "AND-widgets-B",
+        "AND-widgets-C",
+        "AND-widgets-D"
+      ]
+    },
+    {
+      "id": "quick_settings",
+      "parentId": "AND-11",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-quick_settings-A",
+        "AND-quick_settings-B",
+        "AND-quick_settings-C",
+        "AND-quick_settings-D"
+      ]
+    },
+    {
+      "id": "biometric",
+      "parentId": "AND-12",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-biometric-A",
+        "AND-biometric-B",
+        "AND-biometric-C",
+        "AND-biometric-D"
+      ]
+    },
+    {
+      "id": "keystore",
+      "parentId": "AND-12",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-keystore-A",
+        "AND-keystore-B",
+        "AND-keystore-C",
+        "AND-keystore-D"
+      ]
+    },
+    {
+      "id": "work_manager",
+      "parentId": "AND-13",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-work_manager-A",
+        "AND-work_manager-B",
+        "AND-work_manager-C",
+        "AND-work_manager-D"
+      ]
+    },
+    {
+      "id": "bluetooth",
+      "parentId": "AND-15",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-bluetooth-A",
+        "AND-bluetooth-B",
+        "AND-bluetooth-C",
+        "AND-bluetooth-D"
+      ]
+    },
+    {
+      "id": "ble",
+      "parentId": "AND-15",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-ble-A",
+        "AND-ble-B",
+        "AND-ble-C",
+        "AND-ble-D"
+      ]
+    },
+    {
+      "id": "nfc",
+      "parentId": "AND-15",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-nfc-A",
+        "AND-nfc-B",
+        "AND-nfc-C",
+        "AND-nfc-D"
+      ]
+    },
+    {
+      "id": "app_links",
+      "parentId": "AND-16",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-app_links-A",
+        "AND-app_links-B",
+        "AND-app_links-C",
+        "AND-app_links-D"
+      ]
+    },
+    {
+      "id": "deep_links",
+      "parentId": "AND-16",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-deep_links-A",
+        "AND-deep_links-B",
+        "AND-deep_links-C",
+        "AND-deep_links-D"
+      ]
+    },
+    {
+      "id": "asr",
+      "parentId": "AND-17",
+      "owner": "MASTER-02",
+      "subtaskIds": [
+        "AND-asr-A",
+        "AND-asr-B",
+        "AND-asr-C",
+        "AND-asr-D"
+      ]
+    },
+    {
+      "id": "tts",
+      "parentId": "AND-17",
+      "owner": "MASTER-02",
+      "subtaskIds": [
+        "AND-tts-A",
+        "AND-tts-B",
+        "AND-tts-C",
+        "AND-tts-D"
+      ]
+    },
+    {
+      "id": "content_provider",
+      "parentId": "AND-20",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-content_provider-A",
+        "AND-content_provider-B",
+        "AND-content_provider-C",
+        "AND-content_provider-D"
+      ]
+    },
+    {
+      "id": "aidl",
+      "parentId": "AND-20",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-aidl-A",
+        "AND-aidl-B",
+        "AND-aidl-C",
+        "AND-aidl-D"
+      ]
+    },
+    {
+      "id": "notifications",
+      "parentId": "AND-13",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-notifications-A",
+        "AND-notifications-B",
+        "AND-notifications-C",
+        "AND-notifications-D"
+      ]
+    },
+    {
+      "id": "maps",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-maps-A",
+        "AND-maps-B",
+        "AND-maps-C",
+        "AND-maps-D"
+      ]
+    },
+    {
+      "id": "editors",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-editors-A",
+        "AND-editors-B",
+        "AND-editors-C",
+        "AND-editors-D"
+      ]
+    },
+    {
+      "id": "widget_identity",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_identity-A",
+        "AND-widget_identity-B",
+        "AND-widget_identity-C",
+        "AND-widget_identity-D"
+      ]
+    },
+    {
+      "id": "widget_receipt",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_receipt-A",
+        "AND-widget_receipt-B",
+        "AND-widget_receipt-C",
+        "AND-widget_receipt-D"
+      ]
+    },
+    {
+      "id": "widget_scan",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_scan-A",
+        "AND-widget_scan-B",
+        "AND-widget_scan-C",
+        "AND-widget_scan-D"
+      ]
+    },
+    {
+      "id": "widget_sign",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_sign-A",
+        "AND-widget_sign-B",
+        "AND-widget_sign-C",
+        "AND-widget_sign-D"
+      ]
+    },
+    {
+      "id": "widget_owd",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_owd-A",
+        "AND-widget_owd-B",
+        "AND-widget_owd-C",
+        "AND-widget_owd-D"
+      ]
+    },
+    {
+      "id": "widget_mail",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_mail-A",
+        "AND-widget_mail-B",
+        "AND-widget_mail-C",
+        "AND-widget_mail-D"
+      ]
+    },
+    {
+      "id": "widget_transactions",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_transactions-A",
+        "AND-widget_transactions-B",
+        "AND-widget_transactions-C",
+        "AND-widget_transactions-D"
+      ]
+    },
+    {
+      "id": "widget_documents",
+      "parentId": "AND-10",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-widget_documents-A",
+        "AND-widget_documents-B",
+        "AND-widget_documents-C",
+        "AND-widget_documents-D"
+      ]
+    },
+    {
+      "id": "shortcut_receipt",
+      "parentId": "AND-09",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-shortcut_receipt-A",
+        "AND-shortcut_receipt-B",
+        "AND-shortcut_receipt-C",
+        "AND-shortcut_receipt-D"
+      ]
+    },
+    {
+      "id": "shortcut_scan",
+      "parentId": "AND-09",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-shortcut_scan-A",
+        "AND-shortcut_scan-B",
+        "AND-shortcut_scan-C",
+        "AND-shortcut_scan-D"
+      ]
+    },
+    {
+      "id": "shortcut_sign",
+      "parentId": "AND-09",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-shortcut_sign-A",
+        "AND-shortcut_sign-B",
+        "AND-shortcut_sign-C",
+        "AND-shortcut_sign-D"
+      ]
+    },
+    {
+      "id": "shortcut_identity",
+      "parentId": "AND-09",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-shortcut_identity-A",
+        "AND-shortcut_identity-B",
+        "AND-shortcut_identity-C",
+        "AND-shortcut_identity-D"
+      ]
+    },
+    {
+      "id": "nextcloud_files",
+      "parentId": "AND-18",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-nextcloud_files-A",
+        "AND-nextcloud_files-B",
+        "AND-nextcloud_files-C",
+        "AND-nextcloud_files-D"
+      ]
+    },
+    {
+      "id": "nextcloud_contacts",
+      "parentId": "AND-07",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-nextcloud_contacts-A",
+        "AND-nextcloud_contacts-B",
+        "AND-nextcloud_contacts-C",
+        "AND-nextcloud_contacts-D"
+      ]
+    },
+    {
+      "id": "nextcloud_calendar",
+      "parentId": "AND-08",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-nextcloud_calendar-A",
+        "AND-nextcloud_calendar-B",
+        "AND-nextcloud_calendar-C",
+        "AND-nextcloud_calendar-D"
+      ]
+    },
+    {
+      "id": "nextcloud_tables",
+      "parentId": "AND-18",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-nextcloud_tables-A",
+        "AND-nextcloud_tables-B",
+        "AND-nextcloud_tables-C",
+        "AND-nextcloud_tables-D"
+      ]
+    },
+    {
+      "id": "gmail",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-gmail-A",
+        "AND-gmail-B",
+        "AND-gmail-C",
+        "AND-gmail-D"
+      ]
+    },
+    {
+      "id": "thunderbird",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-thunderbird-A",
+        "AND-thunderbird-B",
+        "AND-thunderbird-C",
+        "AND-thunderbird-D"
+      ]
+    },
+    {
+      "id": "word",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-word-A",
+        "AND-word-B",
+        "AND-word-C",
+        "AND-word-D"
+      ]
+    },
+    {
+      "id": "collabora",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-collabora-A",
+        "AND-collabora-B",
+        "AND-collabora-C",
+        "AND-collabora-D"
+      ]
+    },
+    {
+      "id": "acrobat",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-acrobat-A",
+        "AND-acrobat-B",
+        "AND-acrobat-C",
+        "AND-acrobat-D"
+      ]
+    },
+    {
+      "id": "termux",
+      "parentId": "AND-18",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-termux-A",
+        "AND-termux-B",
+        "AND-termux-C",
+        "AND-termux-D"
+      ]
+    },
+    {
+      "id": "tasker",
+      "parentId": "AND-18",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-tasker-A",
+        "AND-tasker-B",
+        "AND-tasker-C",
+        "AND-tasker-D"
+      ]
+    },
+    {
+      "id": "macrodroid",
+      "parentId": "AND-18",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-macrodroid-A",
+        "AND-macrodroid-B",
+        "AND-macrodroid-C",
+        "AND-macrodroid-D"
+      ]
+    },
+    {
+      "id": "quick_share",
+      "parentId": "AND-15",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-quick_share-A",
+        "AND-quick_share-B",
+        "AND-quick_share-C",
+        "AND-quick_share-D"
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "parentId": "AND-19",
+      "owner": "MASTER-10",
+      "subtaskIds": [
+        "AND-chatgpt-A",
+        "AND-chatgpt-B",
+        "AND-chatgpt-C",
+        "AND-chatgpt-D"
+      ]
+    },
+    {
+      "id": "autopilot",
+      "parentId": "AND-18",
+      "owner": "MASTER-03",
+      "subtaskIds": [
+        "AND-autopilot-A",
+        "AND-autopilot-B",
+        "AND-autopilot-C",
+        "AND-autopilot-D"
+      ]
+    }
+  ],
+  "openmedOwners": [
+    {
+      "id": "OM-001",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-002",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-003",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-004",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-005",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-006",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-007",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-008",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-009",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-010",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-011",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-012",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-013",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-014",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-015",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-016",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-017",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-018",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-019",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-020",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-021",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-022",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-023",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-024",
+      "owner": "MASTER-05"
+    },
+    {
+      "id": "OM-025",
+      "owner": "MASTER-06"
+    },
+    {
+      "id": "OM-026",
+      "owner": "MASTER-06"
+    }
+  ],
+  "bridgeOwner": "MASTER-03",
+  "uiOwner": "MASTER-04",
+  "executionRules": [
+    "P0 safety and CI apply continuously; MASTER-11 is final gate, not prerequisite for AI.",
+    "MASTER-04 reusable UI may accompany AI; no dashboard redesign.",
+    "No duplicate implementation; source task IDs and acceptance remain authoritative.",
+    "No clinical real data before privacy and clinical gates.",
+    "No automatic schedule or merge; check CI and current source revisions before execution."
+  ],
+  "progress": {
+    "baseline": "c7387b58b81af94091f1a8c4736b7a987863d533",
+    "verifiedAt": "2026-12-09",
+    "pullRequests": [
+      {
+        "pr": 378,
+        "merged": true,
+        "head": "5cb882453f74baedb67c538247fe50baf3a04d90",
+        "mergeSha": "5558bb1892edff0294c942f02995573fc7f0fbe6",
+        "state": "closed"
+      },
+      {
+        "pr": 379,
+        "merged": false,
+        "head": "577d0c60694e55b4e2b44dbb3dd657de0ed460b3",
+        "mergeSha": null,
+        "state": "open"
+      },
+      {
+        "pr": 381,
+        "merged": false,
+        "head": "67ca608826baa56c41b17e7ab25f41f332e23fbe",
+        "mergeSha": null,
+        "state": "open"
+      },
+      {
+        "pr": 382,
+        "merged": true,
+        "head": "8a848fa131d19cf310713b14cfdba49d9404f7ba",
+        "mergeSha": "7cc17ea46c0ec36292a7157bbb28a76cf85e9a9a",
+        "state": "closed"
+      },
+      {
+        "pr": 383,
+        "merged": false,
+        "head": "65a52c99196d591c80ece5a45c73cf15ca7f9727",
+        "mergeSha": null,
+        "state": "open"
+      },
+      {
+        "pr": 384,
+        "merged": true,
+        "head": "71e2150b7cb4b8d57551c2badaa793ee9f304016",
+        "mergeSha": "c7387b58b81af94091f1a8c4736b7a987863d533",
+        "state": "closed"
+      }
+    ],
+    "master00": "in_progress",
+    "blockers": [
+      "#379: konflikt katalogu i informacji prawnych; zachować aktualne ograniczenia prawne.",
+      "#381: konflikt rozwiązany; ponowna walidacja CI po korekcie licencji na main.",
+      "#383: błąd SplitOfficialAssetsTest — rozbieżność pola f0 w historycznym wzorze; potrzebna jawna migracja testowa oraz integracja z aktualnym main."
+    ],
+    "next": [
+      "Dokończyć MASTER-00 bez pomijania testów.",
+      "MASTER-01/02/03: audyt braków na podstawie aktualnego main, zachować istniejące kontrakty AI.",
+      "MASTER-04: neutralne komponenty ekranów; MASTER-05: przygotować kontrakty OpenMed bez danych rzeczywistych."
+    ]
+  }
+}

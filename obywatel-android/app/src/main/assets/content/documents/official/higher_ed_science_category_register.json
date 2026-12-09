@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_science_category_register",
+  "title": "Rejestr kategorii naukowych",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Podmiot",
+    "Dyscyplina",
+    "Okres ewaluacji",
+    "Kategoria wynikająca z decyzji",
+    "Organ, numer i data decyzji",
+    "Ostateczność i środki odwoławcze",
+    "Skutki dla uprawnień — odrębna weryfikacja",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. A+, A, B+, B, C — wpisywać wyłącznie kategorię wynikającą z autentycznej decyzji. Sam status z art. 7 ust. 1 pkt 8 nie daje uprawnienia do nadawania stopni.",
+  "group": "Służba szkolnictwa wyższego"
+}
