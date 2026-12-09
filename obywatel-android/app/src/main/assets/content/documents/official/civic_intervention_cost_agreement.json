@@ -1,0 +1,42 @@
+{
+  "title": "Mandat zwrotu kosztów interwencji obywatelskiej — porozumienie cywilnoprawne",
+  "fields": [
+    "Numer dokumentu",
+    "Miejscowość",
+    "Data",
+    "Strona A – imię i nazwisko",
+    "Nazwa reprezentowanej organizacji",
+    "Pełniona funkcja społeczna",
+    "Adres do korespondencji strony A",
+    "Strona B – imię i nazwisko",
+    "Adres do korespondencji strony B",
+    "Data i miejsce zdarzenia",
+    "Opis okoliczności zdarzenia",
+    "Czynności ochronne, pomocowe, kontrolne lub interwencyjne",
+    "Indywidualna podstawa prawna i faktyczna roszczenia wobec strony B",
+    "Wykorzystane materiały i środki – kwota",
+    "Uzasadnione koszty transportu – kwota",
+    "Szkody majątkowe podlegające naprawieniu – kwota",
+    "Inne udokumentowane wydatki objęte roszczeniem – kwota",
+    "Odliczenie otrzymanych refundacji – kwota",
+    "Łączna uzgodniona kwota",
+    "Kwota słownie",
+    "Termin zapłaty",
+    "Sposób zapłaty",
+    "Numer rachunku bankowego",
+    "Tytuł płatności",
+    "Załączniki – dokumentacja wydatków",
+    "Podpis strony A",
+    "Podpis strony B"
+  ],
+  "defaults": {},
+  "suggestions": {
+    "f21": [
+      "przelew",
+      "gotówka za pokwitowaniem",
+      "inny uzgodniony sposób"
+    ]
+  },
+  "note": "Porozumienie prywatnoprawne, nie mandat karny ani akt organu państwa. Wyłącznie rzeczywiste, indywidualnie uzasadnione roszczenia; dobrowolne podpisanie obu stron. Zapłata nie jest warunkiem zwolnienia, pomocy ani zaniechania zawiadomienia.",
+  "templateMarkdown": "# MANDAT ZWROTU KOSZTÓW INTERWENCJI OBYWATELSKIEJ\n\n## POROZUMIENIE CYWILNOPRAWNE\n\nNumer dokumentu: ................................................\n\nMiejscowość: ................................................\n\nData: ................................................\n\n### § 1. Strony porozumienia\n\n**Strona A – osoba wykonująca społeczną służbę obywatelską:**\n\nImię i nazwisko: ................................................\n\nNazwa reprezentowanej organizacji: ................................................\n\nPełniona funkcja społeczna: ................................................\n\nAdres do korespondencji: ................................................\n\n**Strona B – uczestnik zdarzenia:**\n\nImię i nazwisko: ................................................\n\nAdres do korespondencji: ................................................\n\n### § 2. Przedmiot porozumienia\n\n1. Porozumienie dotyczy zdarzenia zaistniałego dnia .................... w miejscowości ....................\n2. Opis okoliczności zdarzenia:\n\n................................................................................\n\n................................................................................\n\n3. W związku ze zdarzeniem strona A podjęła następujące czynności ochronne, pomocowe, kontrolne lub interwencyjne:\n\n................................................................................\n\n................................................................................\n\n4. Strony postanawiają uregulować roszczenia cywilne związane ze zdarzeniem, naprawieniem szkody oraz uzasadnionymi wydatkami poniesionymi podczas interwencji.\n\n### § 3. Podstawa prawna\n\nPorozumienie uwzględnia następujące przepisy:\n\n- art. 353¹ Kodeksu cywilnego – swoboda zawierania umów;\n- art. 361 Kodeksu cywilnego – zakres odpowiedzialności odszkodowawczej;\n- art. 415 Kodeksu cywilnego – odpowiedzialność za wyrządzoną szkodę;\n- art. 752–753 Kodeksu cywilnego – prowadzenie cudzych spraw bez zlecenia i zwrot uzasadnionych wydatków, po spełnieniu ustawowych przesłanek;\n- art. 917 Kodeksu cywilnego – ugoda, jeżeli porozumienie obejmuje wzajemne ustępstwa stron.\n\nIndywidualna podstawa prawna i faktyczna roszczenia wobec strony B:\n\n................................................................................\n\n................................................................................\n\n### § 4. Zestawienie uzasadnionych kosztów interwencji\n\n| Rodzaj kosztu | Kwota |\n| --- | ---: |\n| Wykorzystane materiały i środki | ........ zł |\n| Uzasadnione koszty transportu | ........ zł |\n| Szkody majątkowe podlegające naprawieniu | ........ zł |\n| Inne udokumentowane wydatki objęte roszczeniem | ........ zł |\n| Odliczenie otrzymanych refundacji | − ........ zł |\n| **Łączna uzgodniona kwota** | **........ zł** |\n\nDokumentacja poniesionych wydatków stanowi załącznik do porozumienia. Uwzględnia się wyłącznie koszty posiadające podstawę prawną i faktyczną.\n\n### § 5. Zobowiązanie strony B\n\n1. Strona B, po zapoznaniu się z okolicznościami zdarzenia, podstawą roszczenia i zestawieniem wydatków, przyjmuje odpowiedzialność cywilną w uzgodnionym zakresie oraz zobowiązuje się do zapłaty ustalonej kwoty.\n2. Kwota zobowiązania: ................................ zł.\n3. Słownie: ................................................................................\n4. Termin zapłaty: ................................................\n5. Sposób zapłaty: ................................................\n6. Numer rachunku bankowego: ................................................\n7. Tytuł płatności: Rozliczenie kosztów interwencji nr ................................................\n\n### § 6. Rozstrzyganie spraw spornych\n\n1. W przypadku niezawarcia porozumienia albo niewykonania wynikającego z niego zobowiązania strona uprawniona może dochodzić istniejącego roszczenia przed właściwym sądem cywilnym.\n2. Niezależnie od porozumienia każda ze stron zachowuje przysługujące jej ustawowo uprawnienia do zawiadomienia właściwych organów.\n3. Pokrzywdzony może skorzystać z prawa wniesienia wniosku o ukaranie na zasadach określonych w art. 27 Kodeksu postępowania w sprawach o wykroczenia.\n4. Odmowa podpisania porozumienia nie stanowi dowodu winy ani samodzielnej podstawy odpowiedzialności karnej.\n\n### § 7. Postanowienia końcowe\n\n1. Strony zawierają porozumienie świadomie, dobrowolnie i bez przymusu.\n2. Zapłata nie może stanowić warunku odzyskania wolności, udzielenia pomocy ani zaniechania zawiadomienia właściwych organów.\n3. Porozumienie dotyczy wyłącznie zobowiązań cywilnoprawnych.\n4. Dokument zostaje sporządzony w dwóch jednobrzmiących egzemplarzach, po jednym dla każdej ze stron.\n\n**Podpis strony A**\n\n................................................\n\n**Podpis strony B**\n\n................................................"
+}
