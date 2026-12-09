@@ -3070,6 +3070,7 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
             ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
         }
+        AndroidIntegrationPlanSection()
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
             LocalAccessSettings()
         }
