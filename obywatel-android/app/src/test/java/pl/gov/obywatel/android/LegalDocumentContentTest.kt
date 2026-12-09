@@ -202,7 +202,7 @@ class LegalDocumentContentTest {
     @Test
     fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
         val text = legalText("civic_protection_audit")
-        assertTrue(text.length > 35_000)
+        assertTrue(text.length > 39_000)
         assertTrue(text.contains("STANOWISKO USTROJOWE PROJEKTU"))
         assertTrue(text.contains("OCENA PRAWA OBOWIĄZUJĄCEGO"))
         assertTrue(text.contains("Art. 7 wyklucza domniemanie kompetencji władczych"))
@@ -230,6 +230,12 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("27. WZÓR CYWILNEGO WNIOSKU O ZWROT KOSZTÓW INTERWENCJI SPOŁECZNEJ"))
         assertTrue(text.contains("Dokument prywatny – nie jest mandatem karnym, grzywną ani decyzją urzędową."))
         assertTrue(text.contains("nie tworzy samoistnie obowiązku zapłaty"))
+        assertTrue(text.contains("23.3.1. Art. 45 § 2 KPK i art. 17 § 3–4 KPW"))
+        assertTrue(text.contains("Art. 17 § 4 KPW przewiduje możliwość nadania przez Radę Ministrów"))
+        assertTrue(text.contains("szczególna podstawa ustawowa przyznająca kompetencję"))
+        assertTrue(text.contains("Art. 5 § 1 pkt 9 KPW i art. 17 § 1 pkt 9 KPK"))
+        assertTrue(text.contains("Nie potwierdzono istnienia rozporządzenia"))
+        assertTrue(text.contains("Prawo do ujęcia obywatelskiego pozostaje odrębnym uprawnieniem"))
     }
 
 }
