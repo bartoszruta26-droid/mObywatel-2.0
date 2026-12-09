@@ -971,7 +971,7 @@ private val armedServiceDocumentIds = setOf(
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
     id to when {
-        id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions") -> "dashboard"
+        id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions", "receipts") -> "dashboard"
         else -> "hidden"
     }
 }
@@ -3051,12 +3051,20 @@ private fun SettingsMenuScreen(
     importStatus: String
 ) {
     var showRecovery by remember { mutableStateOf(false) }
+    var selectedAndroidIntegration by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedCapability = AndroidIntegrationPlan.findCapability(selectedAndroidIntegration)
+    val settingsScrollState = rememberScrollState()
+    if (selectedCapability != null) {
+        BackHandler { selectedAndroidIntegration = null }
+        AndroidIntegrationPreparationScreen(selectedCapability, onBack = { selectedAndroidIntegration = null })
+        return
+    }
     if (showRecovery) {
         AutomaticRecoverySettingsScreen(onAutomaticRestore, recoveryRestored, onBack = { showRecovery = false })
         return
     }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier = Modifier.fillMaxSize().verticalScroll(settingsScrollState)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -3074,6 +3082,7 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
             ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
         }
+        AndroidIntegrationPlanSection(onOpenCapability = { selectedAndroidIntegration = it })
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
             LocalAccessSettings()
         }

@@ -6,8 +6,8 @@ import org.junit.Test
 
 class DocumentCatalogTest {
     @Test
-    fun onlyThreeDocumentsAreVisibleByDefault() {
-        assertEquals(setOf("identity", MINISTRY_RECORD_ID, "payment_transactions"),
+    fun onlyFourDocumentsAreVisibleByDefault() {
+        assertEquals(setOf("identity", MINISTRY_RECORD_ID, "payment_transactions", "receipts"),
             defaultDocumentPlacements.filterValues { it == "dashboard" }.keys)
         assertTrue(defaultDocumentPlacements.values.none { it == "other" })
     }

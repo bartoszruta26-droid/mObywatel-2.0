@@ -1,0 +1,3314 @@
+{
+  "schemaVersion": 1,
+  "project": "mObywatelska 2.0",
+  "mode": "planning_only",
+  "priority": "AI",
+  "homeScreenExcluded": true,
+  "prerequisites": {
+    "AND-10": [
+      "AND-09"
+    ],
+    "AND-11": [
+      "AND-16"
+    ],
+    "AND-12": [],
+    "AND-13": [],
+    "AND-14": [
+      "AND-12"
+    ],
+    "AND-15": [
+      "AND-01",
+      "AND-02"
+    ],
+    "AND-16": [],
+    "AND-17": [],
+    "AND-18": [
+      "AND-20"
+    ],
+    "AND-19": [
+      "AND-01",
+      "AND-02"
+    ],
+    "AND-20": [
+      "AND-12",
+      "AND-16"
+    ],
+    "AND-01": [],
+    "AND-02": [],
+    "AND-03": [
+      "AND-01"
+    ],
+    "AND-04": [
+      "AND-01"
+    ],
+    "AND-05": [
+      "AND-02",
+      "AND-06"
+    ],
+    "AND-06": [
+      "AND-02"
+    ],
+    "AND-07": [],
+    "AND-08": [],
+    "AND-09": [
+      "AND-16"
+    ]
+  },
+  "capabilities": [
+    {
+      "id": "share_single",
+      "title": "Udostępnij jeden dokument",
+      "parentId": "AND-01",
+      "technology": "ACTION_SEND",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybór jednego pliku; odbiorca odczyta wyłącznie wskazany URI.",
+      "tasks": [
+        {
+          "id": "AND-share_single-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_single-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_single-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_single-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "share_multiple",
+      "title": "Udostępnij wiele dokumentów",
+      "parentId": "AND-01",
+      "technology": "ACTION_SEND_MULTIPLE",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Dwa różne pliki i poprawne typy; brak dostępu do plików spoza wyboru.",
+      "tasks": [
+        {
+          "id": "AND-share_multiple-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_multiple-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_multiple-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_multiple-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "view_external",
+      "title": "Otwórz dokument w innej aplikacji",
+      "parentId": "AND-01",
+      "technology": "ACTION_VIEW",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Odbiorca zgodny z MIME; brak odbiorcy nie powoduje awarii.",
+      "tasks": [
+        {
+          "id": "AND-view_external-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-view_external-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-view_external-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-view_external-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "file_provider",
+      "title": "Bezpieczne udostępnianie plików",
+      "parentId": "AND-01",
+      "technology": "FileProvider; tymczasowe uprawnienia URI",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "URI spoza dozwolonego katalogu i próba odczytu bez zgody są odrzucane.",
+      "tasks": [
+        {
+          "id": "AND-file_provider-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-file_provider-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-file_provider-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-file_provider-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "documents_provider",
+      "title": "Systemowy dostawca dokumentów",
+      "parentId": "AND-03",
+      "technology": "DocumentsProvider",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Systemowy picker widzi wyłącznie jawnie udostępnione zasoby.",
+      "tasks": [
+        {
+          "id": "AND-documents_provider-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-documents_provider-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-documents_provider-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-documents_provider-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "saf",
+      "title": "Dostęp do plików lokalnych i chmurowych",
+      "parentId": "AND-06",
+      "technology": "Storage Access Framework",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Import z lokalnego oraz chmurowego dostawcy; anulowanie niczego nie zapisuje.",
+      "tasks": [
+        {
+          "id": "AND-saf-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-saf-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-saf-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-saf-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "create_document",
+      "title": "Zapisz dokument w wybranym miejscu",
+      "parentId": "AND-01",
+      "technology": "ACTION_CREATE_DOCUMENT",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Użytkownik wybiera nazwę i miejsce; błąd zapisu nie niszczy oryginału.",
+      "tasks": [
+        {
+          "id": "AND-create_document-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-create_document-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-create_document-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-create_document-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "open_document",
+      "title": "Wybierz pojedynczy plik",
+      "parentId": "AND-06",
+      "technology": "ACTION_OPEN_DOCUMENT",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybór jednego pliku z kontrolą MIME i limitu rozmiaru.",
+      "tasks": [
+        {
+          "id": "AND-open_document-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-open_document-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-open_document-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-open_document-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "open_tree",
+      "title": "Wybierz katalog dokumentów",
+      "parentId": "AND-06",
+      "technology": "ACTION_OPEN_DOCUMENT_TREE",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Dostęp tylko do wybranego drzewa, cofnięcie uprawnienia obsłużone.",
+      "tasks": [
+        {
+          "id": "AND-open_tree-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-open_tree-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-open_tree-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-open_tree-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "share_receipt",
+      "title": "Przekaż wystawiony rachunek PDF",
+      "parentId": "AND-01",
+      "technology": "Sharesheet: poczta, chmura, komunikator",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybrany rachunek PDF pozostaje niezmieniony i trafia tylko do wybranego odbiorcy.",
+      "tasks": [
+        {
+          "id": "AND-share_receipt-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_receipt-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_receipt-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_receipt-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "share_mail",
+      "title": "Przekaż dokument do poczty",
+      "parentId": "AND-19",
+      "technology": "Sharesheet",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Załącznik poczty jest czytelny, ale wiadomość nie wysyła się automatycznie.",
+      "tasks": [
+        {
+          "id": "AND-share_mail-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_mail-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_mail-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_mail-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "share_cloud",
+      "title": "Przekaż dokument do chmury",
+      "parentId": "AND-18",
+      "technology": "Sharesheet / SAF",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Użytkownik wybiera dostawcę i plik, odmowa lub anulowanie kończy operację.",
+      "tasks": [
+        {
+          "id": "AND-share_cloud-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_cloud-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_cloud-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_cloud-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "share_messenger",
+      "title": "Przekaż dokument do komunikatora",
+      "parentId": "AND-19",
+      "technology": "Sharesheet",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Przekazany jest wyłącznie wskazany plik, bez automatycznej wysyłki.",
+      "tasks": [
+        {
+          "id": "AND-share_messenger-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_messenger-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_messenger-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_messenger-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "share_print",
+      "title": "Przekaż dokument do drukowania",
+      "parentId": "AND-04",
+      "technology": "Print Framework",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Druk obejmuje wskazany dokument po zatwierdzeniu podglądu.",
+      "tasks": [
+        {
+          "id": "AND-share_print-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_print-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_print-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-share_print-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_root",
+      "title": "mObywatelska 2.0 w systemowym wyborze plików",
+      "parentId": "AND-03",
+      "technology": "DocumentsProvider; tylko świadomie udostępnione zasoby",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Katalog systemowy nie pokazuje prywatnych danych przy braku zgody.",
+      "tasks": [
+        {
+          "id": "AND-provider_root-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_root-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_root-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_root-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_recent",
+      "title": "Ostatnio udostępnione dokumenty",
+      "parentId": "AND-03",
+      "technology": "queryRecentDocuments; wyłącznie dozwolone zasoby",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Lista ostatnich obejmuje wyłącznie dokumenty nadal dopuszczone do udostępnienia.",
+      "tasks": [
+        {
+          "id": "AND-provider_recent-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_recent-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_recent-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_recent-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_search",
+      "title": "Wyszukaj udostępnione dokumenty",
+      "parentId": "AND-03",
+      "technology": "querySearchDocuments",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyniki wyszukiwania nie ujawniają nazw ani treści dokumentów niedostępnych.",
+      "tasks": [
+        {
+          "id": "AND-provider_search-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_search-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_search-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_search-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_receipts",
+      "title": "Rachunki",
+      "parentId": "AND-03",
+      "technology": "Katalog udostępniania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybrane rachunki można odczytać bez ujawniania pozostałych.",
+      "tasks": [
+        {
+          "id": "AND-provider_receipts-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_receipts-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_receipts-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_receipts-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_signed",
+      "title": "Dokumenty podpisane",
+      "parentId": "AND-03",
+      "technology": "Katalog udostępniania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Udostępnienie zachowuje bajty podpisanego dokumentu i jego podpis.",
+      "tasks": [
+        {
+          "id": "AND-provider_signed-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_signed-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_signed-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_signed-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_personal",
+      "title": "Dokumenty osobiste",
+      "parentId": "AND-03",
+      "technology": "Katalog udostępniania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Brak domyślnego eksportu dokumentów osobistych; wymagany jawny wybór.",
+      "tasks": [
+        {
+          "id": "AND-provider_personal-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_personal-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_personal-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_personal-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_church",
+      "title": "Dokumenty kościelne",
+      "parentId": "AND-03",
+      "technology": "Katalog udostępniania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie wskazane dokumenty kościelne; brak dostępu do innych grup.",
+      "tasks": [
+        {
+          "id": "AND-provider_church-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_church-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_church-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_church-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_professional",
+      "title": "Dokumenty zawodowe",
+      "parentId": "AND-03",
+      "technology": "Katalog udostępniania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie wskazane dokumenty zawodowe; zachowane źródło dokumentu.",
+      "tasks": [
+        {
+          "id": "AND-provider_professional-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_professional-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_professional-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_professional-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_foundation",
+      "title": "Dokumenty fundacji",
+      "parentId": "AND-03",
+      "technology": "Katalog udostępniania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Zakres ograniczony do wybranych plików fundacji, bez danych innych osób.",
+      "tasks": [
+        {
+          "id": "AND-provider_foundation-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_foundation-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_foundation-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_foundation-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_medical",
+      "title": "Dokumenty medyczne",
+      "parentId": "AND-03",
+      "technology": "Katalog udostępniania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Brak domyślnego dostępu do danych zdrowotnych; jawna zgoda na konkretny dokument.",
+      "tasks": [
+        {
+          "id": "AND-provider_medical-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_medical-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_medical-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_medical-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_certificates",
+      "title": "Certyfikaty publiczne",
+      "parentId": "AND-03",
+      "technology": "Bez kluczy prywatnych i sekretów",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie certyfikaty publiczne; klucze prywatne i hasła nigdy nie są eksportowane.",
+      "tasks": [
+        {
+          "id": "AND-provider_certificates-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_certificates-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_certificates-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_certificates-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_archive",
+      "title": "Archiwum",
+      "parentId": "AND-03",
+      "technology": "Tylko jawnie wybrane pliki; bez automatycznego eksportu kopii",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie wybrane pliki; całe kopie zapasowe nie są automatycznie udostępniane.",
+      "tasks": [
+        {
+          "id": "AND-provider_archive-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_archive-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_archive-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_archive-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_attachment",
+      "title": "Wybierz dokument jako załącznik w innej aplikacji",
+      "parentId": "AND-03",
+      "technology": "SAF / ACTION_OPEN_DOCUMENT",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Załącznik dostępny w systemowym pickerze wyłącznie w dozwolonym zakresie.",
+      "tasks": [
+        {
+          "id": "AND-provider_attachment-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_attachment-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_attachment-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_attachment-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "provider_revoke",
+      "title": "Cofnij dostęp do udostępnionych dokumentów",
+      "parentId": "AND-03",
+      "technology": "Polityka dostępu i unieważnianie uprawnień",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Po cofnięciu zgody kolejne próby odczytu przez dostawcę są odrzucane.",
+      "tasks": [
+        {
+          "id": "AND-provider_revoke-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_revoke-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_revoke-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-provider_revoke-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_send",
+      "title": "Odbierz pojedynczy udostępniony plik",
+      "parentId": "AND-02",
+      "technology": "ACTION_SEND",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Pojedynczy plik trafia do podglądu, nie do trwałej ewidencji przed zgodą.",
+      "tasks": [
+        {
+          "id": "AND-receive_send-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_send-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_send-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_send-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_multiple",
+      "title": "Odbierz wiele udostępnionych plików",
+      "parentId": "AND-02",
+      "technology": "ACTION_SEND_MULTIPLE",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wiele plików można zaakceptować wybiórczo; wadliwy element nie blokuje pozostałych.",
+      "tasks": [
+        {
+          "id": "AND-receive_multiple-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_multiple-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_multiple-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_multiple-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_view",
+      "title": "Otwórz za pomocą mObywatelskiej 2.0",
+      "parentId": "AND-02",
+      "technology": "ACTION_VIEW",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Obsługiwany typ otwiera podgląd; nieprawidłowy URI jest odrzucany.",
+      "tasks": [
+        {
+          "id": "AND-receive_view-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_view-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_view-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_view-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_save",
+      "title": "Zapisz odebrany dokument w katalogu",
+      "parentId": "AND-02",
+      "technology": "Potwierdzony import",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Zapis dopiero po wyborze kategorii i zatwierdzeniu; duplikat jest wykrywany.",
+      "tasks": [
+        {
+          "id": "AND-receive_save-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_save-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_save-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_save-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_ocr",
+      "title": "Rozpoznaj tekst OCR odebranego dokumentu",
+      "parentId": "AND-06",
+      "technology": "OCR i podgląd",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Rozpoznane pola są propozycją i wymagają sprawdzenia przed zapisem.",
+      "tasks": [
+        {
+          "id": "AND-receive_ocr-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_ocr-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_ocr-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_ocr-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_sign",
+      "title": "Podpisz odebrany PDF",
+      "parentId": "AND-05",
+      "technology": "PAdES",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Podpisanie odebranego PDF wymaga wyboru certyfikatu i potwierdzenia.",
+      "tasks": [
+        {
+          "id": "AND-receive_sign-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_sign-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_sign-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_sign-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_verify",
+      "title": "Zweryfikuj podpis odebranego PDF",
+      "parentId": "AND-05",
+      "technology": "PAdES / walidacja",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Raport odróżnia podpis poprawny, niepoprawny i niezweryfikowany.",
+      "tasks": [
+        {
+          "id": "AND-receive_verify-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_verify-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_verify-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_verify-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_edit",
+      "title": "Uzupełnij dokument",
+      "parentId": "AND-06",
+      "technology": "Edytor i zatwierdzenie pól",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Zmiany wymagają zatwierdzenia, oryginał pozostaje dostępny.",
+      "tasks": [
+        {
+          "id": "AND-receive_edit-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_edit-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_edit-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_edit-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_print",
+      "title": "Wydrukuj odebrany dokument",
+      "parentId": "AND-04",
+      "technology": "Print Framework",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Podgląd i wybór stron przed drukiem; anulowanie bez skutków.",
+      "tasks": [
+        {
+          "id": "AND-receive_print-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_print-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_print-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_print-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "receive_qr",
+      "title": "Prześlij odebrany dokument kodem QR",
+      "parentId": "AND-15",
+      "technology": "Istniejący transfer QR; integralność i zgoda",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Transfer sprawdza integralność, odbiorcę, rozmiar i jawne potwierdzenie.",
+      "tasks": [
+        {
+          "id": "AND-receive_qr-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_qr-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_qr-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-receive_qr-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "print_framework",
+      "title": "Systemowe drukowanie dokumentów",
+      "parentId": "AND-04",
+      "technology": "Print Framework / PrintDocumentAdapter",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Adapter drukowania poprawnie obsługuje zakres stron i anulowanie.",
+      "tasks": [
+        {
+          "id": "AND-print_framework-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-print_framework-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-print_framework-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-print_framework-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "pdf_sign",
+      "title": "Podpis elektroniczny PDF",
+      "parentId": "AND-05",
+      "technology": "PAdES i kontrola dostępu do klucza",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "PAdES nie ujawnia klucza, a podpisany PDF przechodzi niezależną walidację.",
+      "tasks": [
+        {
+          "id": "AND-pdf_sign-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-pdf_sign-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-pdf_sign-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-pdf_sign-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "pdf_verify",
+      "title": "Weryfikacja podpisów PDF",
+      "parentId": "AND-05",
+      "technology": "Walidacja",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Uszkodzony lub niezweryfikowany podpis nie jest oznaczany jako poprawny.",
+      "tasks": [
+        {
+          "id": "AND-pdf_verify-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-pdf_verify-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-pdf_verify-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-pdf_verify-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "photo_picker",
+      "title": "Wybierz zdjęcia i skany",
+      "parentId": "AND-06",
+      "technology": "Photo Picker",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Dostęp tylko do wskazanego obrazu, bez zbędnych uprawnień do galerii.",
+      "tasks": [
+        {
+          "id": "AND-photo_picker-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-photo_picker-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-photo_picker-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-photo_picker-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "camera_scan",
+      "title": "Skanowanie aparatem",
+      "parentId": "AND-06",
+      "technology": "Aparat / OCR",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Odmowa aparatu i przerwanie skanu nie zapisują pustego dokumentu.",
+      "tasks": [
+        {
+          "id": "AND-camera_scan-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-camera_scan-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-camera_scan-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-camera_scan-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "contacts",
+      "title": "Kontakty Androida",
+      "parentId": "AND-07",
+      "technology": "Contacts Provider",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybiórczy import/eksport z potwierdzeniem; brak dostępu przy odmowie.",
+      "tasks": [
+        {
+          "id": "AND-contacts-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-contacts-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-contacts-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-contacts-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "vcard",
+      "title": "Import i eksport vCard",
+      "parentId": "AND-07",
+      "technology": "SAF / Contacts Provider",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Test importu i eksportu vCard, znaków polskich i wykrywania duplikatów.",
+      "tasks": [
+        {
+          "id": "AND-vcard-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-vcard-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-vcard-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-vcard-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "title": "Kalendarz Androida",
+      "parentId": "AND-08",
+      "technology": "Calendar Provider / ACTION_INSERT",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wydarzenie zawiera prawidłowe daty i strefę; zapis dopiero po akceptacji.",
+      "tasks": [
+        {
+          "id": "AND-calendar-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-calendar-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-calendar-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-calendar-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "autofill",
+      "title": "Automatyczne uzupełnianie formularzy",
+      "parentId": "AND-14",
+      "technology": "Autofill Framework",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie rozpoznane pola i potwierdzony odbiorca; brak automatycznego ujawnienia.",
+      "tasks": [
+        {
+          "id": "AND-autofill-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-autofill-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-autofill-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-autofill-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "credential_manager",
+      "title": "Hasła i klucze dostępu",
+      "parentId": "AND-14",
+      "technology": "Credential Manager; bez eksportu sekretów",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Sprawdzenie wersji Androida i dostawcy; sekrety nie trafiają do logów.",
+      "tasks": [
+        {
+          "id": "AND-credential_manager-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-credential_manager-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-credential_manager-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-credential_manager-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shortcuts",
+      "title": "Skróty do dokumentów",
+      "parentId": "AND-09",
+      "technology": "App Shortcuts",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Dozwolone trasy działają po odblokowaniu; nieznane trasy odrzucone.",
+      "tasks": [
+        {
+          "id": "AND-shortcuts-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcuts-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcuts-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcuts-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widgets",
+      "title": "Widżety ekranu głównego",
+      "parentId": "AND-10",
+      "technology": "App Widgets",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Widżet zmienia rozmiar i respektuje motyw, nie pokazuje danych osobowych.",
+      "tasks": [
+        {
+          "id": "AND-widgets-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widgets-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widgets-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widgets-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "quick_settings",
+      "title": "Kafelki szybkich ustawień",
+      "parentId": "AND-11",
+      "technology": "TileService",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Kafelek nie obchodzi blokady; stan nieaktywnej usługi jest czytelny.",
+      "tasks": [
+        {
+          "id": "AND-quick_settings-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-quick_settings-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-quick_settings-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-quick_settings-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "biometric",
+      "title": "Uwierzytelnianie biometryczne",
+      "parentId": "AND-12",
+      "technology": "BiometricPrompt",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Odmowa, anulowanie i brak biometrii zachowują dotychczasową blokadę.",
+      "tasks": [
+        {
+          "id": "AND-biometric-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-biometric-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-biometric-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-biometric-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "keystore",
+      "title": "Bezpieczne przechowywanie kluczy",
+      "parentId": "AND-12",
+      "technology": "Android Keystore",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Klucze nieeksportowalne, obsługa unieważnienia bez utraty kontroli dostępu.",
+      "tasks": [
+        {
+          "id": "AND-keystore-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-keystore-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-keystore-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-keystore-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "work_manager",
+      "title": "Zadania okresowe",
+      "parentId": "AND-13",
+      "technology": "WorkManager",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Unikalna praca z ograniczeniami i ponawianiem; brak duplikacji skutków.",
+      "tasks": [
+        {
+          "id": "AND-work_manager-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-work_manager-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-work_manager-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-work_manager-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "bluetooth",
+      "title": "Bluetooth",
+      "parentId": "AND-15",
+      "technology": "Uprawnienia i wybór odbiorcy",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Jawny odbiorca i zgoda; brak uprawnień nie uruchamia transferu.",
+      "tasks": [
+        {
+          "id": "AND-bluetooth-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-bluetooth-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-bluetooth-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-bluetooth-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "ble",
+      "title": "Bluetooth Low Energy",
+      "parentId": "AND-15",
+      "technology": "BLE",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Walidacja sesji i odbiorcy, obsługa przerwania i limitów danych.",
+      "tasks": [
+        {
+          "id": "AND-ble-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-ble-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-ble-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-ble-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "nfc",
+      "title": "Komunikacja NFC",
+      "parentId": "AND-15",
+      "technology": "NFC",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Jawne potwierdzenie wymiany, brak przesyłania prywatnych danych w tle.",
+      "tasks": [
+        {
+          "id": "AND-nfc-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nfc-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nfc-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nfc-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "app_links",
+      "title": "Zweryfikowane odnośniki aplikacji",
+      "parentId": "AND-16",
+      "technology": "App Links",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Zweryfikowana domena i dozwolona trasa; bez automatycznych skutków.",
+      "tasks": [
+        {
+          "id": "AND-app_links-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-app_links-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-app_links-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-app_links-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "deep_links",
+      "title": "Bezpośrednie otwieranie funkcji",
+      "parentId": "AND-16",
+      "technology": "Deep Links",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Niepoprawne argumenty i prywatne trasy bez odblokowania są odrzucane.",
+      "tasks": [
+        {
+          "id": "AND-deep_links-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-deep_links-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-deep_links-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-deep_links-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "asr",
+      "title": "Polecenia głosowe i rozpoznawanie mowy",
+      "parentId": "AND-17",
+      "technology": "SpeechRecognizer / ASR; istniejąca ścieżka AI",
+      "priority": "AI",
+      "status": "planned",
+      "acceptance": "Transkrypcja po zgodzie na mikrofon; anulowanie i niedostępny silnik obsłużone.",
+      "tasks": [
+        {
+          "id": "AND-asr-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-asr-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-asr-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-asr-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "tts",
+      "title": "Synteza mowy i odczytywanie tekstu",
+      "parentId": "AND-17",
+      "technology": "TTS; istniejąca ścieżka AI",
+      "priority": "AI",
+      "status": "planned",
+      "acceptance": "Odczyt tekstu, przerwanie odtwarzania i stan niedostępnego silnika obsłużone.",
+      "tasks": [
+        {
+          "id": "AND-tts-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-tts-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-tts-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-tts-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "content_provider",
+      "title": "Kontrolowana wymiana danych",
+      "parentId": "AND-20",
+      "technology": "ContentProvider",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Brak nieautoryzowanego odczytu, zapisu i ujawnienia metadanych.",
+      "tasks": [
+        {
+          "id": "AND-content_provider-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-content_provider-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-content_provider-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-content_provider-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "aidl",
+      "title": "Komunikacja między procesami",
+      "parentId": "AND-20",
+      "technology": "AIDL",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie autoryzowany klient i dozwolone operacje; brak dowolnego wykonania.",
+      "tasks": [
+        {
+          "id": "AND-aidl-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-aidl-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-aidl-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-aidl-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "Powiadomienia systemowe",
+      "parentId": "AND-13",
+      "technology": "NotificationManager",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Powiadomienie nie ujawnia treści wrażliwych na ekranie blokady.",
+      "tasks": [
+        {
+          "id": "AND-notifications-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-notifications-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-notifications-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-notifications-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "maps",
+      "title": "Otwieranie map",
+      "parentId": "AND-19",
+      "technology": "Intents",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Przekazywany jest wyłącznie jawnie wybrany adres; brak aplikacji obsłużony.",
+      "tasks": [
+        {
+          "id": "AND-maps-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-maps-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-maps-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-maps-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "editors",
+      "title": "Otwieranie edytorów dokumentów",
+      "parentId": "AND-19",
+      "technology": "Intents",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Edytor otrzymuje wybrany plik; zmieniony wynik importowany po zatwierdzeniu.",
+      "tasks": [
+        {
+          "id": "AND-editors-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-editors-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-editors-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-editors-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_identity",
+      "title": "Widżet: Tożsamość",
+      "parentId": "AND-10",
+      "technology": "Skrót bez danych osobowych",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Na pulpicie wyłącznie ikona i etykieta, dokument po odblokowaniu.",
+      "tasks": [
+        {
+          "id": "AND-widget_identity-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_identity-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_identity-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_identity-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_receipt",
+      "title": "Widżet: Wystaw rachunek",
+      "parentId": "AND-10",
+      "technology": "Skrót",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera formularz rachunku, nie wystawia go samodzielnie.",
+      "tasks": [
+        {
+          "id": "AND-widget_receipt-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_receipt-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_receipt-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_receipt-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_scan",
+      "title": "Widżet: Skanuj",
+      "parentId": "AND-10",
+      "technology": "Skrót",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera skanowanie z kontrolą uprawnień aparatu.",
+      "tasks": [
+        {
+          "id": "AND-widget_scan-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_scan-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_scan-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_scan-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_sign",
+      "title": "Widżet: Podpisz PDF",
+      "parentId": "AND-10",
+      "technology": "Skrót",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera wybór PDF; podpis wyłącznie po potwierdzeniu.",
+      "tasks": [
+        {
+          "id": "AND-widget_sign-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_sign-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_sign-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_sign-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_owd",
+      "title": "Widżet: Wymiana OWD",
+      "parentId": "AND-10",
+      "technology": "Skrót",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera ekran OWD; transfer wymaga jawnego wyboru.",
+      "tasks": [
+        {
+          "id": "AND-widget_owd-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_owd-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_owd-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_owd-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_mail",
+      "title": "Widżet: Poczta",
+      "parentId": "AND-10",
+      "technology": "Skrót",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera pocztę po blokadzie, bez treści na pulpicie.",
+      "tasks": [
+        {
+          "id": "AND-widget_mail-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_mail-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_mail-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_mail-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_transactions",
+      "title": "Widżet: Transakcje",
+      "parentId": "AND-10",
+      "technology": "Skrót",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera rejestr po odblokowaniu, bez ujawniania salda.",
+      "tasks": [
+        {
+          "id": "AND-widget_transactions-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_transactions-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_transactions-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_transactions-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "widget_documents",
+      "title": "Widżet: Dokumenty",
+      "parentId": "AND-10",
+      "technology": "Skrót",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera katalog po odblokowaniu, bez nazw dokumentów na pulpicie.",
+      "tasks": [
+        {
+          "id": "AND-widget_documents-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_documents-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_documents-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-widget_documents-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shortcut_receipt",
+      "title": "Skrót pod ikoną: Wystaw rachunek",
+      "parentId": "AND-09",
+      "technology": "App Shortcuts",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Przytrzymanie ikony umożliwia przejście do formularza rachunku.",
+      "tasks": [
+        {
+          "id": "AND-shortcut_receipt-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_receipt-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_receipt-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_receipt-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shortcut_scan",
+      "title": "Skrót pod ikoną: Zeskanuj dokument",
+      "parentId": "AND-09",
+      "technology": "App Shortcuts",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót uruchamia ekran skanowania, nie aparat bez kontroli uprawnień.",
+      "tasks": [
+        {
+          "id": "AND-shortcut_scan-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_scan-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_scan-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_scan-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shortcut_sign",
+      "title": "Skrót pod ikoną: Podpisz PDF",
+      "parentId": "AND-09",
+      "technology": "App Shortcuts",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera wybór PDF, bez automatycznego podpisywania.",
+      "tasks": [
+        {
+          "id": "AND-shortcut_sign-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_sign-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_sign-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_sign-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shortcut_identity",
+      "title": "Skrót pod ikoną: Dokument tożsamości",
+      "parentId": "AND-09",
+      "technology": "App Shortcuts",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Skrót otwiera dokument tożsamości dopiero po odblokowaniu.",
+      "tasks": [
+        {
+          "id": "AND-shortcut_identity-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_identity-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_identity-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-shortcut_identity-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "nextcloud_files",
+      "title": "Nextcloud Files",
+      "parentId": "AND-18",
+      "technology": "Dokumenty i synchronizacja",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybrany plik jest synchronizowany tylko z autoryzowanym serwerem.",
+      "tasks": [
+        {
+          "id": "AND-nextcloud_files-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_files-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_files-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_files-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "nextcloud_contacts",
+      "title": "Nextcloud Contacts",
+      "parentId": "AND-07",
+      "technology": "CardDAV",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "CardDAV: wykrywanie duplikatów i konfliktów, bez cichego nadpisania.",
+      "tasks": [
+        {
+          "id": "AND-nextcloud_contacts-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_contacts-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_contacts-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_contacts-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "nextcloud_calendar",
+      "title": "Nextcloud Calendar",
+      "parentId": "AND-08",
+      "technology": "CalDAV",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "CalDAV: test stref czasowych, konfliktu i duplikatu wydarzenia.",
+      "tasks": [
+        {
+          "id": "AND-nextcloud_calendar-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_calendar-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_calendar-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_calendar-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "nextcloud_tables",
+      "title": "Nextcloud Tables",
+      "parentId": "AND-18",
+      "technology": "Rejestry i zestawienia",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Odczyt i zatwierdzony zapis tylko do wybranej tabeli; obsługa konfliktu.",
+      "tasks": [
+        {
+          "id": "AND-nextcloud_tables-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_tables-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_tables-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-nextcloud_tables-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "gmail",
+      "title": "Gmail",
+      "parentId": "AND-19",
+      "technology": "Wiadomości i załączniki",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybrany załącznik trafia do szkicu; brak automatycznego wysłania.",
+      "tasks": [
+        {
+          "id": "AND-gmail-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-gmail-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-gmail-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-gmail-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "thunderbird",
+      "title": "Thunderbird",
+      "parentId": "AND-19",
+      "technology": "Dokumenty i korespondencja",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybrany załącznik przekazywany przez obsługiwany intent; brak klienta obsłużony.",
+      "tasks": [
+        {
+          "id": "AND-thunderbird-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-thunderbird-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-thunderbird-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-thunderbird-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "word",
+      "title": "Microsoft Word",
+      "parentId": "AND-19",
+      "technology": "Edycja dokumentów",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Plik otwiera się w zgodnym edytorze, wynik wymaga ponownego zatwierdzenia.",
+      "tasks": [
+        {
+          "id": "AND-word-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-word-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-word-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-word-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "collabora",
+      "title": "Collabora Office",
+      "parentId": "AND-19",
+      "technology": "Edycja dokumentów lokalnych",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Plik lokalny otwierany przez URI o minimalnym zakresie; oryginał zachowany.",
+      "tasks": [
+        {
+          "id": "AND-collabora-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-collabora-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-collabora-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-collabora-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "acrobat",
+      "title": "Adobe Acrobat",
+      "parentId": "AND-19",
+      "technology": "Obsługa PDF",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "PDF otwiera się w zgodnym czytniku bez modyfikacji oryginalnego pliku.",
+      "tasks": [
+        {
+          "id": "AND-acrobat-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-acrobat-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-acrobat-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-acrobat-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "termux",
+      "title": "Termux",
+      "parentId": "AND-18",
+      "technology": "Jawny ograniczony kontrakt; bez dowolnych poleceń",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie jawnie dozwolone operacje; brak arbitralnych poleceń powłoki.",
+      "tasks": [
+        {
+          "id": "AND-termux-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-termux-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-termux-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-termux-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "tasker",
+      "title": "Tasker",
+      "parentId": "AND-18",
+      "technology": "Autoryzowana automatyzacja",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Jawna zgoda i lista dozwolonych operacji, odwołanie blokuje kolejne żądania.",
+      "tasks": [
+        {
+          "id": "AND-tasker-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-tasker-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-tasker-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-tasker-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "macrodroid",
+      "title": "MacroDroid",
+      "parentId": "AND-18",
+      "technology": "Autoryzowana automatyzacja",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Autoryzowane wyzwalacze bez dostępu do prywatnych dokumentów domyślnie.",
+      "tasks": [
+        {
+          "id": "AND-macrodroid-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-macrodroid-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-macrodroid-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-macrodroid-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "quick_share",
+      "title": "Quick Share",
+      "parentId": "AND-15",
+      "technology": "Bezpośrednie udostępnianie plików przez system",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wybór odbiorcy przez system; anulowanie i brak usługi obsłużone.",
+      "tasks": [
+        {
+          "id": "AND-quick_share-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-quick_share-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-quick_share-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-quick_share-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "title": "ChatGPT",
+      "parentId": "AND-19",
+      "technology": "Przekazywanie wybranych dokumentów za zgodą",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wyłącznie wybrane dane po potwierdzeniu; brak automatycznego przekazywania dokumentów.",
+      "tasks": [
+        {
+          "id": "AND-chatgpt-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-chatgpt-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-chatgpt-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-chatgpt-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "autopilot",
+      "title": "AutoPilot",
+      "parentId": "AND-18",
+      "technology": "Istniejący backlog Bridge; bez dublowania",
+      "priority": "after_AI",
+      "status": "planned",
+      "acceptance": "Wykorzystanie istniejącego kontraktu Bridge, autoryzacja i ochrona przed replay.",
+      "tasks": [
+        {
+          "id": "AND-autopilot-A",
+          "title": "Audyt",
+          "description": "Ustalić istniejący zakres, źródła i ograniczenia urządzenia.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-autopilot-B",
+          "title": "Kontrakt i implementacja",
+          "description": "Uzupełnić brakujący zakres bez dublowania istniejącego kodu.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-autopilot-C",
+          "title": "Testy i bezpieczeństwo",
+          "description": "Zweryfikować pozytywne, negatywne i graniczne scenariusze.",
+          "status": "planned"
+        },
+        {
+          "id": "AND-autopilot-D",
+          "title": "Aktywacja",
+          "description": "Włączyć funkcję dopiero po testach, przeglądzie i zgodzie na etap.",
+          "status": "planned"
+        }
+      ]
+    }
+  ]
+}

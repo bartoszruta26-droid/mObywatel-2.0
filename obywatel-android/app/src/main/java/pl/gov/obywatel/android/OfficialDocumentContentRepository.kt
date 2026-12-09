@@ -11,8 +11,9 @@ import java.io.File
  * Source JSON is bundled as an asset and copied atomically to filesDir on first use.
  * User-entered values are never stored here; they remain in OfficialDocumentStore.
  */
-/** The split bundled assets are the canonical content source. The historical
- * aggregate is kept as a migration fixture for compatibility tests only. */
+/** The split bundled assets are the canonical content source. The frozen
+ * migration snapshot lives in androidTest/assets; the legacy aggregate in main
+ * assets is archival and is not read by this runtime. */
 internal object BundledOfficialContent {
     private const val DIR = "content/documents/official"
     @Volatile private var cached: JSONObject? = null
@@ -112,3 +113,4 @@ internal object OfficialDocumentContentRepository {
         JsonDocumentCatalog.synchronizeBuiltins(context)
     }
 }
+
