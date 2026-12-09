@@ -202,7 +202,7 @@ class LegalDocumentContentTest {
     @Test
     fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
         val text = legalText("civic_protection_audit")
-        assertTrue(text.length > 39_000)
+        assertTrue(text.length > 44_000)
         assertTrue(text.contains("STANOWISKO USTROJOWE PROJEKTU"))
         assertTrue(text.contains("OCENA PRAWA OBOWIĄZUJĄCEGO"))
         assertTrue(text.contains("Art. 7 wyklucza domniemanie kompetencji władczych"))
@@ -236,6 +236,12 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("Art. 5 § 1 pkt 9 KPW i art. 17 § 1 pkt 9 KPK"))
         assertTrue(text.contains("Nie potwierdzono istnienia rozporządzenia"))
         assertTrue(text.contains("Prawo do ujęcia obywatelskiego pozostaje odrębnym uprawnieniem"))
+        assertTrue(text.contains("23.3.2. Kontrola obywatelska, kontrola państwowa i legitymacja do wniesienia wniosku o ukaranie"))
+        assertTrue(text.contains("Art. 202 ust. 1 Konstytucji"))
+        assertTrue(text.contains("Art. 25 § 1 KPW uzależnia status pokrzywdzonego"))
+        assertTrue(text.contains("Art. 27 § 1: pokrzywdzony"))
+        assertTrue(text.contains("Art. 27 § 2: w pozostałych sprawach"))
+        assertTrue(text.contains("W tym trybie występuje jako oskarżyciel posiłkowy, nie publiczny."))
     }
 
 }
