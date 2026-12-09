@@ -41,6 +41,23 @@ jobs:
           cmdline-tools-version: latest
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0
 
+      - name: Locate pinned Android native toolchain
+        id: native-toolchain
+        run: |
+          echo "ndk=${ANDROID_HOME:?}/ndk/29.0.13113456" >> "$GITHUB_OUTPUT"
+          echo "cmake=${ANDROID_HOME:?}/cmake/3.31.6" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pinned Android native toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.native-toolchain.outputs.ndk }}
+            ${{ steps.native-toolchain.outputs.cmake }}
+          key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
+
+      - name: Install pinned Android native toolchain
+        run: sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -100,3 +117,4 @@ jobs:
 
 # Validation rerun: 2026-11-12 — build current integrated main.
 # Main build refresh: 2026-11-13 — compile APK from post-merge main.
+
