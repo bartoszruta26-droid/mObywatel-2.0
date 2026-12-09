@@ -1,48 +1,79 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "project": "mObywatelska 2.0",
-  "baseline": "2bf48a980269c2d967fff423f487018d66875ecd",
+  "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
   "priority": "AI_FIRST",
   "homeScreenExcluded": true,
   "mode": "planning_only",
   "sourceRefs": [
     {
       "pr": 383,
-      "sha": "65a52c99196d591c80ece5a45c73cf15ca7f9727",
-      "path": "obywatel-android/app/src/main/assets/content/android_integration_backlog.json"
+      "sha": "51174103cf98c9afbbf242574a3882c80faf9206",
+      "path": "obywatel-android/app/src/main/assets/content/android_integration_backlog.json",
+      "availability": "open_pr_only",
+      "contentUnchangedSince": "65a52c99196d591c80ece5a45c73cf15ca7f9727"
     },
     {
       "pr": 384,
-      "sha": "1c31f0ecc1927433bcc1c4f8d0983fe6c82caf7d",
-      "path": "docs/openmed/ANDROID_AI_CONVERGENCE_MATRIX.json"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "path": "docs/openmed/ANDROID_AI_CONVERGENCE_MATRIX.json",
+      "availability": "on_main"
     },
     {
       "path": "docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md",
-      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
     },
     {
       "path": "docs/architecture/ai-platform-implementation-blueprint.md",
-      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
     },
     {
       "path": "docs/roadmaps/local-preview-motion-validation.md",
-      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
     },
     {
       "path": "docs/roadmaps/document-processing-engine-test-plan.md",
-      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
     },
     {
       "path": "docs/architecture/mail-imap-client.md",
-      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
     },
     {
       "path": "docs/architecture/nextcloud-integration.md",
-      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
     },
     {
       "path": "docs/AUTOMATIC_ENCRYPTED_RECOVERY.md",
-      "sha": "2bf48a980269c2d967fff423f487018d66875ecd"
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
+    },
+    {
+      "path": "docs/roadmaps/android-system-integration.md",
+      "sha": "51174103cf98c9afbbf242574a3882c80faf9206",
+      "pr": 383,
+      "availability": "open_pr_only"
+    },
+    {
+      "path": "docs/openmed/ROADMAP.md",
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
+    },
+    {
+      "path": "docs/tasks/polski-silnik-tts-offline-android.md",
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
+    },
+    {
+      "path": "docs/tasks/ai-graphic-studio-logo-animation-watermarks.md",
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main"
     }
   ],
   "groups": [
@@ -51,24 +82,61 @@
       "title": "Stabilizacja i odzyskanie prac",
       "priority": "P0",
       "dependsOn": [],
-      "status": "planned_review_required",
+      "status": "blocked",
       "tasks": [
         {
           "id": "MASTER-00-01",
           "scope": "Inwentaryzacja otwartych i zamkniętych niescalonych PR, porównanie diff z main; nie przywracać niebezpiecznych lub zastąpionych zmian.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Każdy rozpatrywany PR ma porównanie z aktualnym main i rozstrzygnięcie: obecne, brak, zastąpione lub odłożone. Zamknięcie PR nie jest dowodem wdrożenia. Nie blokować naprawy P0 pełnym przeglądem całej historii.",
+          "focus": "Rozliczyć aktualną kolejkę PR i wybrane pozostałości historyczne",
+          "status": "partial",
+          "existing": "Sprawdzono trzy otwarte PR, ostatnie scalenia oraz źródła #285/#288. Historyczny audyt z 8 grudnia jest częściowy.",
+          "nextStep": "Prowadzić rejestr: PR, aktualny SHA, brakująca zmiana, odpowiednik na main, decyzja i dowód; badać tylko nierozliczone różnice.",
+          "dependsOn": [],
+          "evidencePaths": [
+            "docs/audits/historical-pr-reconciliation-2026-12-08.md"
+          ],
+          "priority": "P0",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-00-02",
-          "scope": "Naprawa CI #378–384, rozwiązywanie konfliktów, testy katalogu i czterech domyślnych kafelków po #381; nazwa po #382.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "scope": "Wspólna naprawa SplitOfficialAssetsTest i spójności zasobów; następnie przegląd i ponowna walidacja otwartych #379/#381/#383. #378/#380/#382/#384/#385 są już scalone.",
+          "acceptance": "Wyjaśnione wszystkie różnice, zachowane historyczne ID i kompletność zasobów, bez usuwania asercji dla uzyskania zielonego wyniku. Pełne JVM, instrumentacja i REUSE przechodzą dla sprawdzanych SHA; po każdym scaleniu ponownie sprawdzić bazę pozostałych PR.",
+          "focus": "Usunąć wspólny błąd zgodności zasobów blokujący instrumentację",
+          "status": "blocked",
+          "existing": "Kompilacja i testy JVM przechodzą. SplitOfficialAssetsTest pada na ostatnim aplikacyjnym main oraz w #379/#381/#383; PR mają tę samą częściową korektę testu.",
+          "nextStep": "Porównać historyczny agregat i wszystkie podzielone zasoby, ustalić zamierzone migracje oraz poprawić wspólną podstawę. Następnie odświeżyć i przejrzeć każdy PR.",
+          "dependsOn": [],
+          "evidencePaths": [
+            "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/SplitOfficialAssetsTest.kt",
+            "obywatel-android/app/src/main/assets/content/official_document_content.json"
+          ],
+          "priority": "P0",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "previousScope": "Naprawa CI #378–384, rozwiązywanie konfliktów, testy katalogu i czterech domyślnych kafelków po #381; nazwa po #382."
         },
         {
           "id": "MASTER-00-03",
           "scope": "Test kompilacji, emulatora, REUSE; rejestr dowodów i APK z main po zatwierdzonym scaleniu.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Rejestr wskazuje dokładny commit, zakończone kontrole, artefakt i podpis. Udany test aktualizacji/odtworzenia bez utraty danych; brak kontroli nie jest sukcesem. Wyzwalacz REUSE obejmuje main, a polityka wymaganych kontroli jest jawnie ustalona.",
+          "focus": "Potwierdzić sprawdzoną podstawę i pochodzenie APK",
+          "status": "blocked",
+          "existing": "Main e44ec430 nie ma własnego przebiegu Androida po zmianach dokumentacji. debug-latest wskazuje wcześniejszy 746e2649 i deklaruje tymczasowy klucz debugowy.",
+          "nextStep": "Po naprawie P0 uzyskać komplet wyników dla konkretnego main; odnotować SHA APK, sumę kontrolną, podpis i wynik aktualizacji istniejącej instalacji. Uzgodnić REUSE push main i wymagane kontrole.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [
+            ".github/workflows/android-gui.yml",
+            ".github/workflows/android-build.yml",
+            ".github/workflows/reuse.yaml"
+          ],
+          "priority": "P0",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-01",
@@ -77,24 +145,66 @@
       "dependsOn": [
         "MASTER-00"
       ],
-      "status": "planned_review_required",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-01-01",
           "scope": "LLM lokalny i zdalny, strumieniowanie, anulowanie, limity, wybór modelu, zarządzanie pamięcią.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Na ARM64 rzeczywisty model generuje strumień odpowiedzi; anulowanie kończy generację bez późniejszych zdarzeń. Zapisane wersje, urządzenie, RAM i opóźnienie. Ścieżka lokalna nie korzysta z sieci.",
+          "focus": "Podłączyć rzeczywisty LLM do istniejącego kontraktu i rozmowy",
+          "status": "partial",
+          "existing": "LlmProvider i testy kontraktowe istnieją. submit() na ekranie rozmowy wywołuje localAssistantHelp(), bez inferencji.",
+          "nextStep": "Przypiąć artefakt silnika, dodać adapter i wstrzyknąć go do rozmowy; objąć strumień, anulowanie, limity i pamięć.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantConversationScreen.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/LlmProvider.kt"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-01-02",
           "scope": "Katalog modeli, podpisy manifestów, integralność, instalacja, aktualizacje, rollback; ONNX i benchmark ARM64.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.",
+          "focus": "Uruchomić istniejące zarządzanie i instalację zweryfikowanych modeli",
+          "status": "partial",
+          "existing": "Istnieją podpisy manifestów, SHA-256, instalator, wznowienie i rejestr. Główna ścieżka AiSettingsScreen nie otrzymuje VerifiedModelManagement.",
+          "nextStep": "Dostarczyć zaufany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady; podłączyć istniejący serwis do UI.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AiSettingsScreen.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/MainActivity.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalogScreen.kt"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-01-03",
           "scope": "Jedna polityka trybów lokalny/zdalny/hybrydowy; brak cichego transferu.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Testy braku modelu, odmowy, awarii i cofnięcia zgody zachowują LOCAL_ONLY. Zdalne żądanie ma konkretny zakres i zgodę; brak cichego przełączenia do sieci.",
+          "focus": "Powiązać lokalność i zgodę z rzeczywistym wykonaniem",
+          "status": "partial",
+          "existing": "Preferencje trybu pracy i kontrakty LlmExecutionMode istnieją; nie dowodzą aktywnego routingu inferencji.",
+          "nextStep": "Użyć istniejącej polityki w adapterach i koordynatorze; oddzielić preferencję UI, dostępność silnika i zgodę na transfer.",
+          "dependsOn": [
+            "MASTER-01-01"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AiSettingsScreen.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantTurnCoordinator.kt"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-02",
@@ -103,56 +213,156 @@
       "dependsOn": [
         "MASTER-01"
       ],
-      "status": "planned_review_required",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-02-01",
           "scope": "ASR offline i online, VAD, mikrofon, uprawnienia, polska terminologia, przerwania.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Macierz API 26/30/31+ obejmuje kontrolowaną niedostępność, brak polskiego modelu, odmowę mikrofonu i anulowanie. Dla obsługiwanej ścieżki zapisany test polskiego tekstu; brak cichego fallbacku do sieci.",
+          "focus": "Rozszerzyć istniejące dyktowanie o pełny kontrakt ASR",
+          "status": "partial",
+          "existing": "Systemowe dyktowanie offline istnieje dla API 31+ z lokalną usługą. minSdk wynosi 26; to nie pełny ASR/VAD ani rozmowa.",
+          "nextStep": "Zachować adapter dyktowania, połączyć go z AsrEngine i opisać obsługę API/usług; potem wdrażać wymagany model, VAD i częściowe wyniki.",
+          "dependsOn": [
+            "MASTER-01-02",
+            "MASTER-01-03"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/speech/dictation/OnDeviceDictation.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/speech/asr/AsrEngine.kt"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-02-02",
           "scope": "Polski TTS: normalizacja, odmiana liczebników, prozodia, gatunki tekstu, głosy, eksport WAV, klonowanie wyłącznie za zgodą.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Urządzenie odtwarza polski tekst offline, także długi dokument z liczbami i pauzami; przerwanie zwalnia zasoby. Eksport WAV pochodzi z rzeczywistego PCM. Pozostałe głosy, benchmark i klonowanie zachowują pełne kryteria źródłowej listy.",
+          "focus": "Podłączyć polski silnik TTS i odtwarzanie",
+          "status": "partial",
+          "existing": "Normalizacja, odmiana liczebników, planowanie, prozodia i interfejs WAV istnieją. TTS/Lektor w UI przygotowuje tylko tekst.",
+          "nextStep": "Podłączyć jeden silnik i porcjowane odtwarzanie z audio focus, przerwaniem i wznowieniem; zachować istniejące reguły językowe.",
+          "dependsOn": [
+            "MASTER-01-02",
+            "MASTER-01-03"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AiToolScreen.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/tts/domain/TtsEngine.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/tts/domain/TtsReadingPlanner.kt",
+            "docs/tasks/polski-silnik-tts-offline-android.md"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-02-03",
           "scope": "Rozmowa dwukierunkowa, sterowanie głosowe, dostępność, benchmark jakości i opóźnienia.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Scenariusz mowa → odpowiedź → odczyt przechodzi na urządzeniu, z przerwaniem przez użytkownika, utratą audio focus, cofnięciem mikrofonu i przejściem aplikacji do tła. Raport zawiera opóźnienia i błędy.",
+          "focus": "Połączyć ASR, rozmowę i TTS w sesję głosową",
+          "status": "planned",
+          "existing": "Istnieją odrębne kontrakty oraz węższa funkcja dyktowania; pełna sesja dwukierunkowa nie została potwierdzona.",
+          "nextStep": "Po odbiorze silników połączyć nasłuch, generację i audio; ustalić przerwania, stany oraz sterowanie dostępne z TalkBack.",
+          "dependsOn": [
+            "MASTER-02-01",
+            "MASTER-02-02",
+            "MASTER-03-01"
+          ],
+          "evidencePaths": [],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-03",
       "title": "AI: asystent i narzędzia",
       "priority": "P1",
       "dependsOn": [
-        "MASTER-01",
-        "MASTER-02"
+        "MASTER-01"
       ],
-      "status": "planned_review_required",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-03-01",
           "scope": "Historia, projekty, kontekst, narzędzia i potwierdzanie operacji; odseparowanie danych klinicznych.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Pełny przepływ zachowuje historię/projekt po restarcie i respektuje zakres oraz cofnięcie zgody podczas potwierdzenia. Żadna operacja zewnętrzna nie wykonuje się bez autoryzacji; dane kliniczne są odseparowane.",
+          "focus": "Połączyć tekstową rozmowę, historię i koordynator narzędzi",
+          "status": "partial",
+          "existing": "Historia, projekty, szyfrowany magazyn, AssistantTurnCoordinator i rejestr narzędzi istnieją; ekran nie używa ich do generowania.",
+          "nextStep": "Podłączyć tekstowy przepływ z LLM, zakresem kontekstu i autoryzacją; rozwijać równolegle z głosem.",
+          "dependsOn": [
+            "MASTER-01-01",
+            "MASTER-01-03"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistoryStore.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantTurnCoordinator.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantToolRegistry.kt"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-03-02",
           "scope": "Asystent dokumentów i korespondencji, logowanie do usług wyłącznie za zgodą, OCR/PDF/DOCX i tłumaczenia.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.",
+          "focus": "Domknąć jeden przepływ dokumentu przez asystenta",
+          "status": "partial",
+          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty.",
+          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów.",
+          "dependsOn": [
+            "MASTER-03-01",
+            "MASTER-01-02"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftAssistantWorkflow.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/DocumentProcessingEngine.kt",
+            "docs/architecture/assistant-document-draft-workflow.md"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-03-03",
           "scope": "AI Graphic Studio: logo, animacje, znaki wodne; bez podszywania się pod oficjalne dokumenty.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Każda podjęta funkcja ma mapowanie do źródła, pochodzenie zasobów, podgląd, zapis/eksport i wynik regresji. Generowane materiały nie sugerują urzędowej autentyczności; pozostałych pozycji nie zamykać zbiorczo.",
+          "focus": "Wdrożyć brakujący przepływ AI Graphic Studio",
+          "status": "needs_verification",
+          "existing": "Istnieje odrębny szczegółowy plan grafiki; sam plan nie dowodzi wykonania wszystkich funkcji studia.",
+          "nextStep": "Rozliczyć aktualny kod względem źródłowych zadań, wybrać pierwszy brakujący przepływ logo/animacji/znaku wodnego i użyć wspólnych modeli oraz edytora.",
+          "dependsOn": [
+            "MASTER-03-01",
+            "MASTER-04-01"
+          ],
+          "evidencePaths": [
+            "docs/tasks/ai-graphic-studio-logo-animation-watermarks.md"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-03-04",
           "scope": "AutoPilot/Julia: wspólne kontrakty, bezpieczna kolejka, status, anulowanie, odzyskanie, ograniczenia uprawnień.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Testy sesji, replay, zakresu zgód, ponowień, utraty łączności, statusu i anulowania przechodzą. Brak transportu nigdy nie jest komunikowany jako sukces; źródłowe AB pozostają pojedynczą listą.",
+          "focus": "Domknąć most AutoPilot/Julia według AB-01–36",
+          "status": "partial",
+          "existing": "Kontrakty i model lokalnej sesji istnieją; UI wskazuje brak bezpośredniego kanału. AB-01/25 są historycznie zaznaczonymi audytami.",
+          "nextStep": "Porównać każdy AB z kodem, podłączyć autoryzowany transport i kolejkę, zachowując istniejące stany i reguły sesji.",
+          "dependsOn": [
+            "MASTER-03-01",
+            "MASTER-01-03"
+          ],
+          "evidencePaths": [
+            "docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AiToolScreen.kt"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-04",
@@ -161,52 +371,118 @@
       "dependsOn": [
         "MASTER-00"
       ],
-      "status": "planned_review_required",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-04-01",
           "scope": "Neutralne komponenty z #383: karty, ilustracje, piktogramy, diagramy, wyszukiwarki, strony szczegółów i statusy.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Odebrane komponenty są w scalonym kodzie z aktualnym CI i obsługują jasny/ciemny motyw oraz dostępność. Nie aktywują odłożonych integracji systemowych ani nie przebudowują głównego okna.",
+          "focus": "Odebrać i wykorzystać minimalne wspólne komponenty UI",
+          "status": "partial",
+          "existing": "UI-01–03 są zaznaczone w źródle #383, ale PR pozostaje otwarty i nie przeszedł instrumentacji.",
+          "nextStep": "Po wspólnej naprawie zweryfikować komponenty #383 i użyć tylko potrzebnych kart, statusów i stron w bieżącym przepływie AI.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-04-02",
           "scope": "Motywy, kontrast, TalkBack, duża czcionka, telefon/tablet, nawigacja; zachować główne okno i istniejące preferencje.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Dla zakresu wydania zapisane wyniki TalkBack, 200% czcionki, obrotu i obu motywów. Brak utraty preferencji i niedostępnych kontrolek; udokumentowane wyjątki nie są oznaczane jako ukończenie całości.",
+          "focus": "Potwierdzić dostępność i spójność zmienianych ekranów",
+          "status": "needs_verification",
+          "existing": "Zmiany motywów i ustawień są w main; brak kompletnego odbioru wszystkich ekranów i urządzeń.",
+          "nextStep": "Badać konkretny ekran przy każdej funkcji: TalkBack, kontrast, duża czcionka, telefon/tablet, nawigacja i zachowanie preferencji.",
+          "dependsOn": [
+            "MASTER-04-01"
+          ],
+          "evidencePaths": [],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-04-03",
           "scope": "12 zadań UI zachować w źródle; wdrażać przy pracach AI i następnych modułach, bez masowego przepisywania.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Wszystkie 12 ID ma odniesienie do źródła, status integracji i dowód odbioru. Zaznaczenie w otwartym PR nie jest stanem main; nie powstaje druga lista tych samych zadań.",
+          "focus": "Prowadzić jedną kolejkę UI-01–12",
+          "status": "partial",
+          "existing": "Odnaleziono wszystkie 12 ID. UI-01–03 są na gałęzi #383, UI-04–12 pozostają otwarte w źródle.",
+          "nextStep": "Aktualizować stan źródła i odbioru osobno; UI-09 towarzyszy AI, pozostałe migracje następują przy właściwych modułach.",
+          "dependsOn": [
+            "MASTER-04-01"
+          ],
+          "evidencePaths": [],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-05",
       "title": "OpenMed: fundament i lokalny MVP",
       "priority": "P1",
-      "dependsOn": [
-        "MASTER-01",
-        "MASTER-03",
-        "MASTER-04"
-      ],
-      "status": "planned_review_required",
+      "dependsOn": [],
+      "status": "planned",
       "tasks": [
         {
           "id": "MASTER-05-01",
           "scope": "OM-001/002/019/022/024: upstream v4.0.0, kontrakty, licencje, walidacja PL, prywatność; audyt można zacząć wraz z AI.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Przypięte artefakty i licencje, zgodność Gradle/ABI/ARM64 oraz testy kontraktów i izolacji. Przygotowania używają danych syntetycznych; bramka OM-024 obowiązuje przed danymi rzeczywistymi.",
+          "focus": "Zweryfikować artefakty i kontrakty OpenMed równolegle z AI",
+          "status": "planned",
+          "existing": "Scalone są dokumenty audytu/architektury. Nie potwierdzono wpiętego SDK ani działającego Centrum medycznego.",
+          "nextStep": "Wykonać kryteria OM-001/002/019/022/024: wersja i źródło artefaktu, licencje, kontrakty, walidacja PL oraz odseparowanie danych. Kontrakt/mock REST można przygotować bez uruchamiania serwera.",
+          "dependsOn": [],
+          "evidencePaths": [
+            "docs/openmed/ROADMAP.md",
+            "docs/openmed/ANDROID_AI_CONVERGENCE_AUDIT.md"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-05-02",
           "scope": "12 kafelków Centrum medycznego, strony W przygotowaniu; wspólne OCR i rejestr modeli.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Każdy kafelek ma prawdziwy stan dostępności, poprawny powrót i dostępność; brak pozornie działających analiz. Odbiór minimalnego UI nie wymaga zakończenia całej migracji UI-01–12.",
+          "focus": "Przygotować Centrum medyczne na odebranych komponentach",
+          "status": "planned",
+          "existing": "12 kafelków Centrum medycznego jest zakresem planu, nie potwierdzonym ekranem main.",
+          "nextStep": "Utworzyć strony statusu i nawigację dla 12 kafelków, używając minimalnych komponentów UI i wspólnych kontraktów OCR/modeli.",
+          "dependsOn": [
+            "MASTER-05-01",
+            "MASTER-04-01"
+          ],
+          "evidencePaths": [],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-05-03",
-          "scope": "OM-010/011/012/020: lokalny OpenMedKit, syntetyczny tekst, ekstrakcja, anonimizacja, podgląd pochodzenia; brak automatycznej diagnozy.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "scope": "OM-010/012 oraz lokalna część OM-020: lokalny OpenMedKit, syntetyczny tekst, ekstrakcja, anonimizacja i podgląd pochodzenia. OM-011 jest klientem REST w MASTER-06.",
+          "acceptance": "Raport ARM64 potwierdza lokalność, offsety/pochodzenie, anulowanie i izolację magazynu. Ukończenie części OFFLINE nie zamyka OM-020 obejmującego także tryby zdalne/hybrydowe; brak automatycznej diagnozy.",
+          "focus": "Uruchomić lokalny przepływ OpenMed na danych syntetycznych",
+          "status": "planned",
+          "existing": "Źródłowe OM-010/012 i lokalna część OM-020 są planowane. OM-011 jest klientem REST i należy do etapu serwerowego.",
+          "nextStep": "Zbudować jeden przepływ syntetyczny tekst → lokalna ekstrakcja/anonimizacja → podgląd encji i pochodzenia; wykorzystać wspólny rejestr modeli oraz OCR.",
+          "dependsOn": [
+            "MASTER-05-01",
+            "MASTER-05-02",
+            "MASTER-01-02",
+            "MASTER-01-03"
+          ],
+          "evidencePaths": [
+            "docs/openmed/ROADMAP.md"
+          ],
+          "priority": "P1",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "previousScope": "OM-010/011/012/020: lokalny OpenMedKit, syntetyczny tekst, ekstrakcja, anonimizacja, podgląd pochodzenia; brak automatycznej diagnozy."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-06",
@@ -215,24 +491,61 @@
       "dependsOn": [
         "MASTER-05"
       ],
-      "status": "planned_review_required",
+      "status": "deferred",
       "tasks": [
         {
           "id": "MASTER-06-01",
-          "scope": "Gateway, izolowany magazyn, ACL, 18 rejestrów Tables, ExApp, MCP; realne dane dopiero po bramkach prawnych i klinicznych.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "scope": "Gateway, izolowany magazyn, ACL, 18 rejestrów Tables, ExApp, MCP i klient REST OM-011 po OM-003/004; rzeczywiste dane po bramkach źródłowych.",
+          "acceptance": "OM-003/004 i klient OM-011 przechodzą testy mock oraz rzeczywistego testowego gateway: osobne poświadczenia, ACL, błędy, anulowanie i status. Tryby NEXTCLOUD/CHATGPT/HYBRID OM-020 mają osobny odbiór; dane rzeczywiste wymagają spełnienia bramek źródłowych.",
+          "focus": "Dostarczyć gateway, autoryzację i klienta REST OpenMed",
+          "status": "deferred",
+          "existing": "Gateway, ACL, 18 rejestrów i adaptery są opisane w planie. Pełny OM-011 wymaga OM-003/004.",
+          "nextStep": "Po lokalnym odbiorze wdrożyć gateway, izolowany magazyn, Tables, ExApp/MCP i klienta Android REST; współdzielić wcześniejsze mechanizmy transportu.",
+          "dependsOn": [
+            "MASTER-05-01",
+            "MASTER-05-03"
+          ],
+          "evidencePaths": [
+            "docs/openmed/ROADMAP.md"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "previousScope": "Gateway, izolowany magazyn, ACL, 18 rejestrów Tables, ExApp, MCP; realne dane dopiero po bramkach prawnych i klinicznych."
         },
         {
           "id": "MASTER-06-02",
           "scope": "Farmakologia, fizjoterapia, masaż, biofeedback, medycyna integracyjna, wiedza, FHIR/OMOP, MMM i Book Parser X.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Każdy realizowany OM ma test przepływu, źródło wiedzy/danych i odbiór właściwego specjalisty. Gotowość jednego modułu nie zamyka pozostałych ani nie daje automatycznej zgody na użycie kliniczne.",
+          "focus": "Rozwijać specjalizacje OpenMed według źródłowych OM",
+          "status": "deferred",
+          "existing": "Zakres specjalizacji, FHIR/OMOP, MMM i Book Parser X jest dokumentacyjny.",
+          "nextStep": "Wybierać po jednym przepływie specjalistycznym i rozliczać własne dane, kontrakty, licencje oraz kryteria walidacji.",
+          "dependsOn": [
+            "MASTER-06-01"
+          ],
+          "evidencePaths": [
+            "docs/openmed/ROADMAP.md"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-06-03",
           "scope": "Testy ARM64/x86, walidacja specjalistyczna, wydanie techniczne i rollback.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Zapisane SHA, wersje modeli, urządzenia, wyniki, ograniczenia zastosowań i skuteczny rollback. Odbiór obejmuje tylko specjalizacje wybrane do wydania z MASTER-06-02; pozostałe nie blokują wydania i pozostają niewłączone. Niespełniona bramka konkretnej funkcji wyłącza ją z zakresu wydania.",
+          "focus": "Odebrać techniczne wydanie OpenMed i rollback",
+          "status": "deferred",
+          "existing": "Nie potwierdzono działającego wydania OpenMed ani pomiarów jego runtime.",
+          "nextStep": "Dla wybranego zakresu wykonać ARM64/x86, regresję danych i trybów, walidację specjalistyczną, migrację i odtworzenie.",
+          "dependsOn": [
+            "MASTER-06-01"
+          ],
+          "evidencePaths": [],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-07",
@@ -242,24 +555,63 @@
         "MASTER-03",
         "MASTER-04"
       ],
-      "status": "planned_review_required",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-07-01",
           "scope": "Katalog JSON i widoczność, dokumenty prawne/kościelne/akademickie jako zweryfikowane wzory; nie sugerować urzędowego uznania.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Brak utraconych ID/pól, domyślność testowana osobno od preferencji istniejącej instalacji, renderowanie i eksport wzorów sprawdzone. Odbiór treści prawnej/kościelnej jest odrębny od CI i nie wynika z samego scalenia.",
+          "focus": "Uzgodnić katalog i widoczność istniejących dokumentów",
+          "status": "partial",
+          "existing": "Katalog i rozdzielone JSON istnieją; #378/#380/#382 są scalone. #379/#381 pozostają w otwartej kolejce.",
+          "nextStep": "Po naprawie zgodności odebrać treść, schematy, indeks i cztery domyślne kafelki z #381 z zachowaniem wyborów użytkownika.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-07-02",
           "scope": "Rachunki PDF, podpisy PAdES, weryfikacja, OCR, edycja, załączniki, import/eksport, druk.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Syntetyczne wielostronicowe PDF/DOCX przechodzą import/edycję/eksport bez utraty pól. Urządzenie wykonuje prepare/sign/complete i walidację ważnych/błędnych próbek PAdES, z jawnym stanem brakujących dowodów zaufania.",
+          "focus": "Domknąć istniejące PDF/OCR/DOCX i PAdES",
+          "status": "partial",
+          "existing": "Silnik dokumentów, adapter OCR, rachunki oraz moduły DSS/PAdES istnieją. PAdES Android jest oznaczony jako eksperymentalna integracja.",
+          "nextStep": "Weryfikować brakujące przepływy importu, edycji, podpisu, eksportu i druku; przeprowadzić rzeczywisty test PAdES na Androidzie zamiast ponownie budować wspólne moduły.",
+          "dependsOn": [
+            "MASTER-03-02"
+          ],
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/DocumentProcessingEngine.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/LocalPadesSigner.kt",
+            "obywatel-android/pades-android/README.md",
+            "obywatel-android/pades-validator/README.md"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-07-03",
           "scope": "OWD, wielokanałowe QR 1x2/2x2, FEC, rotacja, równoległy dekoder; testy integralności i prywatności.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Testy syntetyczne obejmują utracone/powtórzone/przestawione ramki, przerwanie transferu, integralność i rozdzielenie kontaktów od OWD. Każdy deklarowany wariant ma dowód na urządzeniu.",
+          "focus": "Zweryfikować brakujący zakres OWD i wielokanałowego QR",
+          "status": "needs_verification",
+          "existing": "OWD, schematy, transport, QR i weryfikatory mają kod; zakres 1x2/2x2/FEC wymaga porównania z implementacją.",
+          "nextStep": "Rozliczyć bieżący transport i dekoder, następnie realizować tylko brakujące warianty i integralność.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [
+            "docs/obywatelska-wymiana-danych.md",
+            "docs/owd-vcard-profile.md"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-08",
@@ -269,24 +621,62 @@
         "MASTER-04",
         "MASTER-03"
       ],
-      "status": "planned_review_required",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-08-01",
-          "scope": "Odzyskać wcześniejszą kolejkę 24 zadań i zweryfikować faktyczne braki; nie odtwarzać ukończonych PR.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "scope": "Rozliczyć odzyskaną kolejkę 24 pozycji #288 i odrębne 25 VIS z #285 względem main; nie odtwarzać ukończonych PR.",
+          "acceptance": "Każda z 24 pozycji ma stan na aktualnym main i wskazany dowód lub brak dowodu. Osobne 25 VIS nie zwiększa liczby zadań #288 i nie powoduje odtwarzania już odzyskanych zmian.",
+          "focus": "Rozliczyć odzyskane 24 zadania ruchu i oddzielną kolejkę VIS",
+          "status": "partial",
+          "existing": "Odnaleziono 24 pozycje w scalonym #288 oraz odrębne 25 VIS z #285. Zachowano oryginalne numery i historyczne statusy.",
+          "nextStep": "Porównać odzyskane pozycje z bieżącym kodem/testami; odnotować odpowiedniki odzyskane z #285 i pozostałe pomiary.",
+          "dependsOn": [],
+          "evidencePaths": [
+            "docs/roadmaps/local-preview-motion-validation.md",
+            "docs/audits/historical-pr-reconciliation-2026-12-08.md"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "previousScope": "Odzyskać wcześniejszą kolejkę 24 zadań i zweryfikować faktyczne braki; nie odtwarzać ukończonych PR."
         },
         {
           "id": "MASTER-08-02",
           "scope": "Lokalne podglądy, stosy kart, gesty, żyroskop, akcelerometr, płynność, ograniczenie ruchu.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Regresje odtworzone przed zmianą i zweryfikowane po zmianie; tryb bez czujnika, tło/powrót i wyłączone animacje działają. Oznaczenie lokalnego podglądu pozostaje czytelne.",
+          "focus": "Uzupełnić potwierdzone braki gestów i lokalnego podglądu",
+          "status": "partial",
+          "existing": "Istnieją mechanizmy ruchu, ograniczenia animacji i testy; scalenie #288 nie dowodzi wszystkich pomiarów urządzeń.",
+          "nextStep": "Realizować tylko różnice wskazane przez MASTER-08-01; zachować cykl życia, osie, czujniki, ograniczenie ruchu i preferencje.",
+          "dependsOn": [
+            "MASTER-08-01",
+            "MASTER-04-01"
+          ],
+          "evidencePaths": [
+            "docs/roadmaps/local-preview-motion-validation.md"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-08-03",
           "scope": "Naprawy awarii, zdjęć, ikon i układu; testy fizyczne według local-preview-motion-validation.md.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Raport zawiera SHA, urządzenie i surowe wyniki zgodnie z procedurą. Brak czujnika/narzędzia oznacza brak pomiaru, nie wynik zero; test JVM/emulatora nie zastępuje pomiarów fizycznych.",
+          "focus": "Zebrać brakujące pomiary i odbiór na urządzeniu",
+          "status": "device_validation_required",
+          "existing": "Procedura pomiarów istnieje i jawnie wskazuje brak wyników fizycznego sprzętu.",
+          "nextStep": "Wykonać scenariusze obrotu, czujnika, długiej sesji, CPU/GPU, TalkBack, dużej czcionki i rozmiaru okna na autoryzowanym urządzeniu testowym.",
+          "dependsOn": [
+            "MASTER-08-02"
+          ],
+          "evidencePaths": [
+            "docs/roadmaps/local-preview-motion-validation.md"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-09",
@@ -296,24 +686,66 @@
         "MASTER-03",
         "MASTER-07"
       ],
-      "status": "planned_review_required",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-09-01",
           "scope": "Files, Tables, CardDAV, CalDAV, synchronizacja, konflikty i uprawnienia.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Każda włączana usługa ma test poprawnej operacji, konfliktu, cofnięcia hasła aplikacji, nieprawidłowego TLS i zbyt dużej odpowiedzi. Nie deklarować natywnej synchronizacji sejfu ani pełnego kalendarza na podstawie listowania.",
+          "focus": "Domknąć częściowo wdrożone usługi Nextcloud",
+          "status": "partial",
+          "existing": "Istnieje klient ustawień, listowanie WebDAV/CalDAV, część Notes/Tables i odrębne mechanizmy CardDAV. Dokumentacja wskazuje konkretne luki.",
+          "nextStep": "Na testowej instancji odebrać bezpieczne ścieżki plików, strumieniowanie, ETag/konflikty, REPORT i uprawnienia dla wybranego modułu.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [
+            "docs/architecture/nextcloud-integration.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/NextcloudIntegration.kt"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-09-02",
           "scope": "IMAP/SMTP, szkice, odpowiedz wszystkim, przekazanie, DW/UDW, przeczytane, powiadomienia, kontakty Android/Nextcloud, vCard 2.1/3/4, duplikaty, grupy, QR, historia.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Odbiór/wysyłka po potwierdzeniu, odpowiedz wszystkim, załączniki, UIDVALIDITY, tryb offline, konflikty kontaktów i praca w tle mają wyniki testów. Monitor ma realne źródło i deduplikację; e-mail nie jest oznaczany jako dowód urzędowego doręczenia.",
+          "focus": "Odebrać istniejącą pocztę i podłączyć monitor powiadomień urzędowych",
+          "status": "partial",
+          "existing": "IMAP/POP3/SMTP, szkice, DW/UDW, kontakty/vCard/CardDAV i synchronizacja w tle są zaimplementowane. OfficialMailNotificationScreen nadal wskazuje niepodłączony monitor.",
+          "nextStep": "Przeprowadzić interoperacyjność na koncie testowym; uzupełnić monitor kandydatów i brakujące przypadki powiadomień/kontaktów bez przepisywania klienta.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [
+            "docs/architecture/mail-imap-client.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/MailImapRepository.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialMailNotificationScreen.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/MailBackgroundSync.kt"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-09-03",
           "scope": "Kopie szyfrowane, automatyczne odzyskiwanie, test odtworzenia; oddzielna polityka kliniczna.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Macierz magazynów ma pokrycie/wyłączenia i testy. Poprawnie rozpoznawane błędny sekret, uszkodzona najnowsza kopia i przerwanie; reinstalacja odtwarza zadeklarowany zakres. Opis siły ochrony i wyłączeń nie przeczy rzeczywistemu trybowi PIN.",
+          "focus": "Domknąć zakres kopii i rzeczywiste odtworzenie",
+          "status": "partial",
+          "existing": "Szyfrowane generacje, SAF, preflight i dziennik odtwarzania istnieją. Dokumentacja wskazuje niepełną inwentaryzację magazynów i brak testu reinstalacji.",
+          "nextStep": "Spisać pokrycie danych i załączników, sprawdzić spójność zapisu oraz odtworzenie po reinstalacji. Ujednolicić opis polityki PIN/sekretu z istniejącym kodem i decyzjami użytkownika.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [
+            "docs/AUTOMATIC_ENCRYPTED_RECOVERY.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AutomaticRecoveryStore.kt"
+          ],
+          "priority": "P2",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-10",
@@ -325,47 +757,96 @@
         "MASTER-07",
         "MASTER-09"
       ],
-      "status": "planned_review_required",
+      "status": "deferred",
       "tasks": [
         {
           "id": "MASTER-10-01",
           "scope": "AND-01–06: FileProvider, SAF, DocumentsProvider, import, eksport, druk; wspólne mechanizmy z dokumentami.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Każda capability ma tylko jeden owner i zachowane cztery podzadania. Testy URI/uprawnień, MIME, wielkości, anulowania i wywołania z innej aplikacji przechodzą; istniejących mechanizmów nie implementuje się drugi raz.",
+          "focus": "Rozszerzyć integrację plików Androida po odbiorze AI",
+          "status": "deferred",
+          "existing": "Podstawowe mechanizmy dokumentów już istnieją; źródłowe AND-01–06 opisują ich dalszą ekspozycję w systemie.",
+          "nextStep": "Po bramce AI realizować źródłowe rozszerzenia udostępniania, przyjmowania plików, SAF/DocumentProvider i druku, korzystając z wcześniejszych modułów.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [],
+          "priority": "P3",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-10-02",
           "scope": "AND-07–16: kontakty, kalendarz, skróty, widżety, TileService, biometria, Keystore, WorkManager, autofill, BLE/NFC, deep links.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Odbiór każdej włączanej integracji obejmuje wersje Androida, odmowę/cofnięcie uprawnień, cykl życia i brak funkcji na urządzeniu. Brak uprawnienia nie powoduje awarii ani pozornego sukcesu.",
+          "focus": "Rozszerzyć pozostałe możliwości systemowe Androida",
+          "status": "deferred",
+          "existing": "Część kontaktów, bezpieczeństwa i zadań w tle jest już używana przez aplikację; całe AND-07–16 nie są przez to zamknięte.",
+          "nextStep": "Po AI rozliczyć każdą capability wobec kodu, następnie uruchamiać skróty, widżety, kafelki systemowe, autofill, BLE/NFC i pozostałe rozszerzenia zgodnie ze źródłem.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [],
+          "priority": "P3",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-10-03",
           "scope": "AND-18–20: aplikacje zewnętrzne, Nextcloud, IPC/AIDL, automatyzacja; AND-17 wykonuje faza 02, nie powielać.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Źródłowe zależności AND zachowane; testy wywołującego, zakresu uprawnień, odmowy, replay i anulowania przechodzą. reuseFromTasks nie staje się zależnością ukończenia całego wcześniejszego modułu.",
+          "focus": "Dodać ekspozycję zewnętrzną i IPC bez dublowania transportów",
+          "status": "deferred",
+          "existing": "AND-18–20 obejmują rozszerzenia systemowe; autopilot ma już osobnego właściciela MASTER-03-04, a Nextcloud mechanizmy w MASTER-09.",
+          "nextStep": "Po AI wdrażać wyłącznie brakujące adaptery zewnętrzne, IPC/AIDL i automatyzację z ponownym użyciem istniejących domen.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [],
+          "priority": "P3",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     },
     {
       "id": "MASTER-11",
       "title": "Wydanie i optymalizacja",
       "priority": "P0",
-      "dependsOn": [
-        "MASTER-06",
-        "MASTER-08",
-        "MASTER-10"
-      ],
-      "status": "planned_review_required",
+      "dependsOn": [],
+      "status": "blocked",
       "tasks": [
         {
           "id": "MASTER-11-01",
           "scope": "Testy regresji, wydajność, dostępność, bezpieczeństwo, SBOM, migracje i rollback.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Bramka ma konkretny zakres i SHA; brak wyników oznacza stan otwarty. Wydanie AI nie wymaga wszystkich przyszłych specjalizacji OpenMed ani 93 integracji Androida, lecz wymaga odbioru faktycznie włączonych funkcji.",
+          "focus": "Stosować bramkę jakości przy każdym wybranym wydaniu",
+          "status": "blocked",
+          "existing": "Istnieją CI i testy, ale wspólna instrumentacja jest czerwona, a komplet pomiarów urządzeń nie został potwierdzony.",
+          "nextStep": "Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback.",
+          "dependsOn": [
+            "MASTER-00-02"
+          ],
+          "evidencePaths": [],
+          "priority": "P0",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         },
         {
           "id": "MASTER-11-02",
           "scope": "Kompilacja main, testy urządzeń, APK i instrukcja; bez fikcyjnego statusu ukończenia.",
-          "acceptance": "Sprawdzić istniejący kod i źródłową kolejkę; wykonać tylko brak; udokumentować testy, SHA i decyzję o aktywacji."
+          "acceptance": "Wydanie wskazuje commit, sumę kontrolną, rodzaj podpisu, urządzenia i znane ograniczenia. Instrukcja aktualizacji zachowuje dane; tag i artefakt są spójne. Publikacja następuje dopiero po odrębnej decyzji wykonawczej.",
+          "focus": "Wydać APK odpowiadające odebranemu zakresowi",
+          "status": "blocked",
+          "existing": "Obecny debug-latest jest wcześniejszy od main i nie jest dowodem gotowości najnowszych funkcji.",
+          "nextStep": "Po bramkach zbudować i sprawdzić APK z konkretnego main, instrukcję instalacji/aktualizacji oraz mechanizm powrotu do wcześniejszej wersji.",
+          "dependsOn": [
+            "MASTER-00-03",
+            "MASTER-11-01"
+          ],
+          "evidencePaths": [],
+          "priority": "P0",
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
         }
-      ]
+      ],
+      "dependencyType": "coordination_only"
     }
   ],
   "androidCapabilityOwners": [
@@ -378,7 +859,12 @@
         "AND-share_single-B",
         "AND-share_single-C",
         "AND-share_single-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "share_multiple",
@@ -389,7 +875,12 @@
         "AND-share_multiple-B",
         "AND-share_multiple-C",
         "AND-share_multiple-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "view_external",
@@ -400,7 +891,12 @@
         "AND-view_external-B",
         "AND-view_external-C",
         "AND-view_external-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "file_provider",
@@ -411,7 +907,12 @@
         "AND-file_provider-B",
         "AND-file_provider-C",
         "AND-file_provider-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "documents_provider",
@@ -422,7 +923,13 @@
         "AND-documents_provider-B",
         "AND-documents_provider-C",
         "AND-documents_provider-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "saf",
@@ -433,7 +940,12 @@
         "AND-saf-B",
         "AND-saf-C",
         "AND-saf-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "create_document",
@@ -444,7 +956,12 @@
         "AND-create_document-B",
         "AND-create_document-C",
         "AND-create_document-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "open_document",
@@ -455,7 +972,12 @@
         "AND-open_document-B",
         "AND-open_document-C",
         "AND-open_document-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "open_tree",
@@ -466,7 +988,12 @@
         "AND-open_tree-B",
         "AND-open_tree-C",
         "AND-open_tree-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "share_receipt",
@@ -477,7 +1004,12 @@
         "AND-share_receipt-B",
         "AND-share_receipt-C",
         "AND-share_receipt-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "share_mail",
@@ -488,7 +1020,13 @@
         "AND-share_mail-B",
         "AND-share_mail-C",
         "AND-share_mail-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02",
+        "MASTER-09-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "share_cloud",
@@ -499,7 +1037,12 @@
         "AND-share_cloud-B",
         "AND-share_cloud-C",
         "AND-share_cloud-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-09-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "share_messenger",
@@ -510,7 +1053,12 @@
         "AND-share_messenger-B",
         "AND-share_messenger-C",
         "AND-share_messenger-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "share_print",
@@ -521,7 +1069,12 @@
         "AND-share_print-B",
         "AND-share_print-C",
         "AND-share_print-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_root",
@@ -532,7 +1085,13 @@
         "AND-provider_root-B",
         "AND-provider_root-C",
         "AND-provider_root-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_recent",
@@ -543,7 +1102,13 @@
         "AND-provider_recent-B",
         "AND-provider_recent-C",
         "AND-provider_recent-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_search",
@@ -554,7 +1119,13 @@
         "AND-provider_search-B",
         "AND-provider_search-C",
         "AND-provider_search-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_receipts",
@@ -565,7 +1136,13 @@
         "AND-provider_receipts-B",
         "AND-provider_receipts-C",
         "AND-provider_receipts-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_signed",
@@ -576,7 +1153,13 @@
         "AND-provider_signed-B",
         "AND-provider_signed-C",
         "AND-provider_signed-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_personal",
@@ -587,7 +1170,13 @@
         "AND-provider_personal-B",
         "AND-provider_personal-C",
         "AND-provider_personal-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_church",
@@ -598,7 +1187,13 @@
         "AND-provider_church-B",
         "AND-provider_church-C",
         "AND-provider_church-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_professional",
@@ -609,7 +1204,13 @@
         "AND-provider_professional-B",
         "AND-provider_professional-C",
         "AND-provider_professional-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_foundation",
@@ -620,7 +1221,13 @@
         "AND-provider_foundation-B",
         "AND-provider_foundation-C",
         "AND-provider_foundation-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_medical",
@@ -631,7 +1238,13 @@
         "AND-provider_medical-B",
         "AND-provider_medical-C",
         "AND-provider_medical-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_certificates",
@@ -642,7 +1255,13 @@
         "AND-provider_certificates-B",
         "AND-provider_certificates-C",
         "AND-provider_certificates-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_archive",
@@ -653,7 +1272,13 @@
         "AND-provider_archive-B",
         "AND-provider_archive-C",
         "AND-provider_archive-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_attachment",
@@ -664,7 +1289,13 @@
         "AND-provider_attachment-B",
         "AND-provider_attachment-C",
         "AND-provider_attachment-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "provider_revoke",
@@ -675,7 +1306,13 @@
         "AND-provider_revoke-B",
         "AND-provider_revoke-C",
         "AND-provider_revoke-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-01",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_send",
@@ -686,7 +1323,12 @@
         "AND-receive_send-B",
         "AND-receive_send-C",
         "AND-receive_send-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_multiple",
@@ -697,7 +1339,12 @@
         "AND-receive_multiple-B",
         "AND-receive_multiple-C",
         "AND-receive_multiple-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_view",
@@ -708,7 +1355,12 @@
         "AND-receive_view-B",
         "AND-receive_view-C",
         "AND-receive_view-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_save",
@@ -719,7 +1371,12 @@
         "AND-receive_save-B",
         "AND-receive_save-C",
         "AND-receive_save-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_ocr",
@@ -730,7 +1387,13 @@
         "AND-receive_ocr-B",
         "AND-receive_ocr-C",
         "AND-receive_ocr-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-03-02",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_sign",
@@ -741,7 +1404,12 @@
         "AND-receive_sign-B",
         "AND-receive_sign-C",
         "AND-receive_sign-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_verify",
@@ -752,7 +1420,12 @@
         "AND-receive_verify-B",
         "AND-receive_verify-C",
         "AND-receive_verify-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_edit",
@@ -763,7 +1436,12 @@
         "AND-receive_edit-B",
         "AND-receive_edit-C",
         "AND-receive_edit-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_print",
@@ -774,7 +1452,12 @@
         "AND-receive_print-B",
         "AND-receive_print-C",
         "AND-receive_print-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "receive_qr",
@@ -785,7 +1468,12 @@
         "AND-receive_qr-B",
         "AND-receive_qr-C",
         "AND-receive_qr-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-03"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "print_framework",
@@ -796,7 +1484,12 @@
         "AND-print_framework-B",
         "AND-print_framework-C",
         "AND-print_framework-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "pdf_sign",
@@ -807,7 +1500,12 @@
         "AND-pdf_sign-B",
         "AND-pdf_sign-C",
         "AND-pdf_sign-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "pdf_verify",
@@ -818,7 +1516,12 @@
         "AND-pdf_verify-B",
         "AND-pdf_verify-C",
         "AND-pdf_verify-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "photo_picker",
@@ -829,7 +1532,12 @@
         "AND-photo_picker-B",
         "AND-photo_picker-C",
         "AND-photo_picker-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "camera_scan",
@@ -840,7 +1548,13 @@
         "AND-camera_scan-B",
         "AND-camera_scan-C",
         "AND-camera_scan-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-01",
+      "reuseFromTasks": [
+        "MASTER-03-02",
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "contacts",
@@ -851,7 +1565,12 @@
         "AND-contacts-B",
         "AND-contacts-C",
         "AND-contacts-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "vcard",
@@ -862,7 +1581,12 @@
         "AND-vcard-B",
         "AND-vcard-C",
         "AND-vcard-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "calendar",
@@ -873,7 +1597,12 @@
         "AND-calendar-B",
         "AND-calendar-C",
         "AND-calendar-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "autofill",
@@ -884,7 +1613,10 @@
         "AND-autofill-B",
         "AND-autofill-C",
         "AND-autofill-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "credential_manager",
@@ -895,7 +1627,10 @@
         "AND-credential_manager-B",
         "AND-credential_manager-C",
         "AND-credential_manager-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "shortcuts",
@@ -906,7 +1641,10 @@
         "AND-shortcuts-B",
         "AND-shortcuts-C",
         "AND-shortcuts-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widgets",
@@ -917,7 +1655,10 @@
         "AND-widgets-B",
         "AND-widgets-C",
         "AND-widgets-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "quick_settings",
@@ -928,7 +1669,10 @@
         "AND-quick_settings-B",
         "AND-quick_settings-C",
         "AND-quick_settings-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "biometric",
@@ -939,7 +1683,10 @@
         "AND-biometric-B",
         "AND-biometric-C",
         "AND-biometric-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "keystore",
@@ -950,7 +1697,10 @@
         "AND-keystore-B",
         "AND-keystore-C",
         "AND-keystore-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "work_manager",
@@ -961,7 +1711,13 @@
         "AND-work_manager-B",
         "AND-work_manager-C",
         "AND-work_manager-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-02",
+        "MASTER-09-03"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "bluetooth",
@@ -972,7 +1728,12 @@
         "AND-bluetooth-B",
         "AND-bluetooth-C",
         "AND-bluetooth-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-03"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "ble",
@@ -983,7 +1744,12 @@
         "AND-ble-B",
         "AND-ble-C",
         "AND-ble-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-03"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "nfc",
@@ -994,7 +1760,12 @@
         "AND-nfc-B",
         "AND-nfc-C",
         "AND-nfc-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-03"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "app_links",
@@ -1005,7 +1776,10 @@
         "AND-app_links-B",
         "AND-app_links-C",
         "AND-app_links-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "deep_links",
@@ -1016,7 +1790,10 @@
         "AND-deep_links-B",
         "AND-deep_links-C",
         "AND-deep_links-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "asr",
@@ -1027,7 +1804,10 @@
         "AND-asr-B",
         "AND-asr-C",
         "AND-asr-D"
-      ]
+      ],
+      "ownerTask": "MASTER-02-01",
+      "reuseFromTasks": [],
+      "activationGate": "AI_PATH"
     },
     {
       "id": "tts",
@@ -1038,7 +1818,10 @@
         "AND-tts-B",
         "AND-tts-C",
         "AND-tts-D"
-      ]
+      ],
+      "ownerTask": "MASTER-02-02",
+      "reuseFromTasks": [],
+      "activationGate": "AI_PATH"
     },
     {
       "id": "content_provider",
@@ -1049,7 +1832,12 @@
         "AND-content_provider-B",
         "AND-content_provider-C",
         "AND-content_provider-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-03-04"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "aidl",
@@ -1060,7 +1848,12 @@
         "AND-aidl-B",
         "AND-aidl-C",
         "AND-aidl-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-03-04"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "notifications",
@@ -1071,7 +1864,13 @@
         "AND-notifications-B",
         "AND-notifications-C",
         "AND-notifications-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-02",
+        "MASTER-09-03"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "maps",
@@ -1082,7 +1881,10 @@
         "AND-maps-B",
         "AND-maps-C",
         "AND-maps-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "editors",
@@ -1093,7 +1895,12 @@
         "AND-editors-B",
         "AND-editors-C",
         "AND-editors-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_identity",
@@ -1104,7 +1911,12 @@
         "AND-widget_identity-B",
         "AND-widget_identity-C",
         "AND-widget_identity-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_receipt",
@@ -1115,7 +1927,12 @@
         "AND-widget_receipt-B",
         "AND-widget_receipt-C",
         "AND-widget_receipt-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_scan",
@@ -1126,7 +1943,12 @@
         "AND-widget_scan-B",
         "AND-widget_scan-C",
         "AND-widget_scan-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_sign",
@@ -1137,7 +1959,12 @@
         "AND-widget_sign-B",
         "AND-widget_sign-C",
         "AND-widget_sign-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_owd",
@@ -1148,7 +1975,12 @@
         "AND-widget_owd-B",
         "AND-widget_owd-C",
         "AND-widget_owd-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-03"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_mail",
@@ -1159,7 +1991,12 @@
         "AND-widget_mail-B",
         "AND-widget_mail-C",
         "AND-widget_mail-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_transactions",
@@ -1170,7 +2007,10 @@
         "AND-widget_transactions-B",
         "AND-widget_transactions-C",
         "AND-widget_transactions-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "widget_documents",
@@ -1181,7 +2021,12 @@
         "AND-widget_documents-B",
         "AND-widget_documents-C",
         "AND-widget_documents-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "shortcut_receipt",
@@ -1192,7 +2037,12 @@
         "AND-shortcut_receipt-B",
         "AND-shortcut_receipt-C",
         "AND-shortcut_receipt-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "shortcut_scan",
@@ -1203,7 +2053,12 @@
         "AND-shortcut_scan-B",
         "AND-shortcut_scan-C",
         "AND-shortcut_scan-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "shortcut_sign",
@@ -1214,7 +2069,12 @@
         "AND-shortcut_sign-B",
         "AND-shortcut_sign-C",
         "AND-shortcut_sign-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "shortcut_identity",
@@ -1225,7 +2085,12 @@
         "AND-shortcut_identity-B",
         "AND-shortcut_identity-C",
         "AND-shortcut_identity-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "nextcloud_files",
@@ -1236,7 +2101,12 @@
         "AND-nextcloud_files-B",
         "AND-nextcloud_files-C",
         "AND-nextcloud_files-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-09-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "nextcloud_contacts",
@@ -1247,7 +2117,12 @@
         "AND-nextcloud_contacts-B",
         "AND-nextcloud_contacts-C",
         "AND-nextcloud_contacts-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "nextcloud_calendar",
@@ -1258,7 +2133,12 @@
         "AND-nextcloud_calendar-B",
         "AND-nextcloud_calendar-C",
         "AND-nextcloud_calendar-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-09-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "nextcloud_tables",
@@ -1269,7 +2149,12 @@
         "AND-nextcloud_tables-B",
         "AND-nextcloud_tables-C",
         "AND-nextcloud_tables-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-09-01"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "gmail",
@@ -1280,7 +2165,13 @@
         "AND-gmail-B",
         "AND-gmail-C",
         "AND-gmail-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02",
+        "MASTER-09-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "thunderbird",
@@ -1291,7 +2182,13 @@
         "AND-thunderbird-B",
         "AND-thunderbird-C",
         "AND-thunderbird-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02",
+        "MASTER-09-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "word",
@@ -1302,7 +2199,12 @@
         "AND-word-B",
         "AND-word-C",
         "AND-word-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "collabora",
@@ -1313,7 +2215,12 @@
         "AND-collabora-B",
         "AND-collabora-C",
         "AND-collabora-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "acrobat",
@@ -1324,7 +2231,12 @@
         "AND-acrobat-B",
         "AND-acrobat-C",
         "AND-acrobat-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "termux",
@@ -1335,7 +2247,12 @@
         "AND-termux-B",
         "AND-termux-C",
         "AND-termux-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-03-04"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "tasker",
@@ -1346,7 +2263,12 @@
         "AND-tasker-B",
         "AND-tasker-C",
         "AND-tasker-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-03-04"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "macrodroid",
@@ -1357,7 +2279,12 @@
         "AND-macrodroid-B",
         "AND-macrodroid-C",
         "AND-macrodroid-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-03-04"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "quick_share",
@@ -1368,7 +2295,12 @@
         "AND-quick_share-B",
         "AND-quick_share-C",
         "AND-quick_share-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-02",
+      "reuseFromTasks": [
+        "MASTER-07-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "chatgpt",
@@ -1379,7 +2311,12 @@
         "AND-chatgpt-B",
         "AND-chatgpt-C",
         "AND-chatgpt-D"
-      ]
+      ],
+      "ownerTask": "MASTER-10-03",
+      "reuseFromTasks": [
+        "MASTER-03-02"
+      ],
+      "activationGate": "AFTER_AI_SYSTEM_EXTENSION"
     },
     {
       "id": "autopilot",
@@ -1390,7 +2327,10 @@
         "AND-autopilot-B",
         "AND-autopilot-C",
         "AND-autopilot-D"
-      ]
+      ],
+      "ownerTask": "MASTER-03-04",
+      "reuseFromTasks": [],
+      "activationGate": "AI_PATH"
     }
   ],
   "openmedOwners": [
@@ -1436,7 +2376,13 @@
     },
     {
       "id": "OM-011",
-      "owner": "MASTER-05"
+      "owner": "MASTER-06",
+      "ownerTask": "MASTER-06-01",
+      "sourceDependsOn": [
+        "OM-003",
+        "OM-004"
+      ],
+      "completionRule": "Źródłowy OM-011 jest klientem Android REST, testowanym zarówno na mocku, jak i gateway. Wymaga OM-003/004 z MASTER-06; nie jest częścią kompletnego lokalnego MVP. Kontrakt klienta / mock można przygotować wcześniej, integrację z rzeczywistym gateway utrzymać w MASTER-06."
     },
     {
       "id": "OM-012",
@@ -1472,7 +2418,27 @@
     },
     {
       "id": "OM-020",
-      "owner": "MASTER-05"
+      "owner": "MASTER-05",
+      "completionGates": [
+        {
+          "scope": "OFFLINE",
+          "ownerTask": "MASTER-05-03",
+          "status": "planned"
+        },
+        {
+          "scope": "NEXTCLOUD/CHATGPT/HYBRID",
+          "ownerTask": "MASTER-06-01",
+          "status": "deferred",
+          "sourceDependsOn": [
+            "OM-003",
+            "OM-004",
+            "OM-007",
+            "OM-008",
+            "OM-011"
+          ]
+        }
+      ],
+      "completionRule": "Zachować jeden ID, lecz rozdzielić localGate i remoteHybridGate. Lokalny brak cichego fallbacku można sprawdzić w MASTER-05; pełne OFFLINE/NEXTCLOUD/CHATGPT/HYBRID ukończyć dopiero po OM-003/004/007/008/011. Nie zamykać OM-020 po teście tylko offline."
     },
     {
       "id": "OM-021",
@@ -1502,15 +2468,19 @@
   "bridgeOwner": "MASTER-03",
   "uiOwner": "MASTER-04",
   "executionRules": [
-    "P0 safety and CI apply continuously; MASTER-11 is final gate, not prerequisite for AI.",
-    "MASTER-04 reusable UI may accompany AI; no dashboard redesign.",
-    "No duplicate implementation; source task IDs and acceptance remain authoritative.",
-    "No clinical real data before privacy and clinical gates.",
-    "No automatic schedule or merge; check CI and current source revisions before execution."
+    "P0 bezpieczeństwa, spójność danych i CI obowiązują stale.",
+    "Zachować pierwszeństwo AI; pozostałe rozszerzenia Androida po odbiorze priorytetowego zakresu AI albo jawnej decyzji właściciela.",
+    "Wspólne UI rozwijać przy funkcji; zachować główne okno i indywidualne preferencje.",
+    "Jeden identyfikator źródłowy oznacza jedno zadanie; ponowne użycie kodu nie tworzy duplikatu.",
+    "Do done potrzebne są kryteria, SHA i dowody; status źródła, scalenie, przejście CI i publikacja APK są odrębne.",
+    "Rzeczywiste dane kliniczne dopiero po bramkach prywatności i walidacji źródłowej OM-024.",
+    "Nie uruchamiać harmonogramu, automatycznego scalenia ani wdrożenia na podstawie samego planu; sprawdzić bieżący kod i CI.",
+    "Przy podjęciu pracy przypisać wykonawcę i konkretny zakres. Nie wymyślać terminów ani deklaracji ukończenia.",
+    "Zalecany limit równoległości: jedna nowa ścieżka funkcjonalna, z towarzyszącą naprawą P0 i koniecznymi komponentami wspólnymi."
   ],
   "progress": {
-    "baseline": "c7387b58b81af94091f1a8c4736b7a987863d533",
-    "verifiedAt": "2026-12-09",
+    "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+    "verifiedAt": "2026-12-09T18:14:37Z",
     "pullRequests": [
       {
         "pr": 378,
@@ -1522,16 +2492,115 @@
       {
         "pr": 379,
         "merged": false,
-        "head": "577d0c60694e55b4e2b44dbb3dd657de0ed460b3",
+        "head": "4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a",
         "mergeSha": null,
-        "state": "open"
+        "state": "open",
+        "mergeable": true,
+        "mergeableState": "unstable",
+        "unitTests": "success",
+        "checks": [
+          {
+            "name": "assemble-debug",
+            "id": 148527927050,
+            "headSha": "4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a",
+            "status": "completed",
+            "conclusion": "success",
+            "startedAt": "2026-12-09T17:51:57Z",
+            "completedAt": "2026-12-09T17:57:25Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823638/job/148527927050"
+          },
+          {
+            "name": "reuse-compliance-check",
+            "id": 148527926670,
+            "headSha": "4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a",
+            "status": "completed",
+            "conclusion": "success",
+            "startedAt": "2026-12-09T17:51:56Z",
+            "completedAt": "2026-12-09T17:52:14Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823643/job/148527926670"
+          },
+          {
+            "name": "Android tests and debug APK",
+            "id": 148527925961,
+            "headSha": "4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-12-09T17:51:56Z",
+            "completedAt": "2026-12-09T18:02:17Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823602/job/148527925961"
+          }
+        ],
+        "instrumentationFailure": {
+          "test": "pl.gov.obywatel.android.SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture",
+          "message": "Different content for common_rights_nonparliamentary_competency_scheme",
+          "line": 46
+        },
+        "formalReviewCount": 0,
+        "automatedReview": {
+          "status": "not_completed",
+          "reason": "Codex code-review usage limit reached",
+          "commentUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/379#issuecomment-7547061792"
+        }
+      },
+      {
+        "pr": 380,
+        "merged": true,
+        "head": "fa9650c5cda68a51ce5acfbc1318c10e9a956eb5",
+        "mergeSha": "746e2649ddb4d82f9d3b382c0eadf354892c69d8",
+        "state": "closed"
       },
       {
         "pr": 381,
         "merged": false,
-        "head": "67ca608826baa56c41b17e7ab25f41f332e23fbe",
+        "head": "f0528b9e88fa23b4bcf31ea8d4a6edb0edb59622",
         "mergeSha": null,
-        "state": "open"
+        "state": "open",
+        "mergeable": true,
+        "mergeableState": "unstable",
+        "unitTests": "success",
+        "checks": [
+          {
+            "name": "assemble-debug",
+            "id": 148526985622,
+            "headSha": "f0528b9e88fa23b4bcf31ea8d4a6edb0edb59622",
+            "status": "completed",
+            "conclusion": "success",
+            "startedAt": "2026-12-09T17:50:38Z",
+            "completedAt": "2026-12-09T17:54:48Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366502972/job/148526985622"
+          },
+          {
+            "name": "Android tests and debug APK",
+            "id": 148526835710,
+            "headSha": "f0528b9e88fa23b4bcf31ea8d4a6edb0edb59622",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-12-09T17:50:25Z",
+            "completedAt": "2026-12-09T17:59:43Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366503186/job/148526835710"
+          },
+          {
+            "name": "reuse-compliance-check",
+            "id": 148526784684,
+            "headSha": "f0528b9e88fa23b4bcf31ea8d4a6edb0edb59622",
+            "status": "completed",
+            "conclusion": "success",
+            "startedAt": "2026-12-09T17:50:21Z",
+            "completedAt": "2026-12-09T17:50:36Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366502958/job/148526784684"
+          }
+        ],
+        "instrumentationFailure": {
+          "test": "pl.gov.obywatel.android.SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture",
+          "message": "Different content for common_rights_nonparliamentary_competency_scheme",
+          "line": 46
+        },
+        "formalReviewCount": 0,
+        "automatedReview": {
+          "status": "not_completed",
+          "reason": "Codex code-review usage limit reached",
+          "commentUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/381#issuecomment-7554324953"
+        }
       },
       {
         "pr": 382,
@@ -1543,9 +2612,55 @@
       {
         "pr": 383,
         "merged": false,
-        "head": "65a52c99196d591c80ece5a45c73cf15ca7f9727",
+        "head": "51174103cf98c9afbbf242574a3882c80faf9206",
         "mergeSha": null,
-        "state": "open"
+        "state": "open",
+        "mergeable": true,
+        "mergeableState": "unstable",
+        "unitTests": "success",
+        "checks": [
+          {
+            "name": "assemble-debug",
+            "id": 148526158780,
+            "headSha": "51174103cf98c9afbbf242574a3882c80faf9206",
+            "status": "completed",
+            "conclusion": "success",
+            "startedAt": "2026-12-09T17:49:28Z",
+            "completedAt": "2026-12-09T17:53:39Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324627/job/148526158780"
+          },
+          {
+            "name": "Android tests and debug APK",
+            "id": 148526156796,
+            "headSha": "51174103cf98c9afbbf242574a3882c80faf9206",
+            "status": "completed",
+            "conclusion": "failure",
+            "startedAt": "2026-12-09T17:49:28Z",
+            "completedAt": "2026-12-09T18:02:30Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324198/job/148526156796"
+          },
+          {
+            "name": "reuse-compliance-check",
+            "id": 148526156608,
+            "headSha": "51174103cf98c9afbbf242574a3882c80faf9206",
+            "status": "completed",
+            "conclusion": "success",
+            "startedAt": "2026-12-09T17:49:28Z",
+            "completedAt": "2026-12-09T17:49:49Z",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324102/job/148526156608"
+          }
+        ],
+        "instrumentationFailure": {
+          "test": "pl.gov.obywatel.android.SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture",
+          "message": "Different content for common_rights_nonparliamentary_competency_scheme",
+          "line": 46
+        },
+        "formalReviewCount": 0,
+        "automatedReview": {
+          "status": "not_completed",
+          "reason": "Codex code-review usage limit reached",
+          "commentUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/383#issuecomment-7556966186"
+        }
       },
       {
         "pr": 384,
@@ -1553,18 +2668,680 @@
         "head": "71e2150b7cb4b8d57551c2badaa793ee9f304016",
         "mergeSha": "c7387b58b81af94091f1a8c4736b7a987863d533",
         "state": "closed"
+      },
+      {
+        "pr": 385,
+        "merged": true,
+        "head": "eece3e4e05b1357614a1d112185c5ef5b1425fae",
+        "mergeSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+        "state": "closed"
       }
     ],
-    "master00": "in_progress",
+    "master00": "blocked",
+    "mainCi": {
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "exactHeadChecks": {
+        "checkRunCount": 0,
+        "pushRunCount": 0,
+        "commitStatusCount": 0,
+        "combinedStatus": "pending",
+        "interpretation": "No checks reported; pending is the empty combined-status response, not an executing test."
+      },
+      "latestApplicationCommit": {
+        "sha": "7cc17ea46c0ec36292a7157bbb28a76cf85e9a9a",
+        "prototypeBuild": {
+          "conclusion": "success",
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597147"
+        },
+        "gui": {
+          "conclusion": "failure",
+          "unitTests": "success",
+          "instrumentation": "failure",
+          "runUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597120",
+          "jobUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597120/job/148523651648",
+          "test": "pl.gov.obywatel.android.SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture",
+          "message": "Different content for common_rights_nonparliamentary_mandate_act",
+          "line": 37
+        },
+        "publication": "skipped_after_instrumentation_failure"
+      },
+      "absentHeadAndroidRunsExplainedByPathFilters": true,
+      "androidWorkflowPaths": [
+        "obywatel-android/**",
+        ".github/workflows/android-gui.yml",
+        ".github/workflows/android-build.yml"
+      ]
+    },
+    "publishedApk": {
+      "tag": "debug-latest",
+      "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/tag/debug-latest",
+      "targetCommitish": "746e2649ddb4d82f9d3b382c0eadf354892c69d8",
+      "actualTagSha": "746e2649ddb4d82f9d3b382c0eadf354892c69d8",
+      "tagObjectType": "commit",
+      "signingMode": "temporary GitHub Actions runner debug key, as declared in release body",
+      "assets": [
+        {
+          "name": "app-debug.apk",
+          "createdAt": "2026-12-09T14:18:33Z",
+          "updatedAt": "2026-12-09T14:18:50Z",
+          "sizeBytes": 424467670,
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk"
+        },
+        {
+          "name": "app-debug.apk.sha256",
+          "createdAt": "2026-12-09T14:18:33Z",
+          "updatedAt": "2026-12-09T14:18:34Z",
+          "sizeBytes": 125,
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk.sha256"
+        }
+      ],
+      "notIncludedMergedPr": [
+        378,
+        382,
+        384,
+        385
+      ],
+      "note": "The release object itself was created earlier; asset timestamps and actual tag SHA identify the current APK. Do not equate release published_at with the current APK build time."
+    },
+    "qualityGates": {
+      "mainProtected": false,
+      "requiredStatusChecks": {
+        "enforcement_level": "off",
+        "contexts": [],
+        "checks": []
+      },
+      "rulesets": [],
+      "reusePushBranches": [
+        "master"
+      ],
+      "defaultBranch": "main",
+      "reusePullRequestTrigger": true,
+      "sources": [
+        "https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/branches/main",
+        "https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/rulesets",
+        "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/.github/workflows/reuse.yaml"
+      ]
+    },
     "blockers": [
-      "#379: konflikt katalogu i informacji prawnych; zachować aktualne ograniczenia prawne.",
-      "#381: konflikt rozwiązany; ponowna walidacja CI po korekcie licencji na main.",
-      "#383: błąd SplitOfficialAssetsTest — rozbieżność pola f0 w historycznym wzorze; potrzebna jawna migracja testowa oraz integracja z aktualnym main."
-    ],
-    "next": [
-      "Dokończyć MASTER-00 bez pomijania testów.",
-      "MASTER-01/02/03: audyt braków na podstawie aktualnego main, zachować istniejące kontrakty AI.",
-      "MASTER-04: neutralne komponenty ekranów; MASTER-05: przygotować kontrakty OpenMed bez danych rzeczywistych."
+      "Wspólna instrumentacja: SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture — różnice agregatu i podzielonych zasobów.",
+      "Brak odebranej integracji rzeczywistego LLM i TTS; fundamenty są obecne.",
+      "Brak pełnych dowodów fizycznego urządzenia i zgodności najnowszego main z opublikowanym APK."
     ]
-  }
+  },
+  "previousBaseline": "2bf48a980269c2d967fff423f487018d66875ecd",
+  "statusDefinitions": {
+    "blocked": "Znany niespełniony warunek techniczny blokuje odbiór.",
+    "partial": "Istnieje część kodu lub potwierdzona część pracy; cały zakres nie jest odebrany.",
+    "planned": "Plan/kontrakt; brak potwierdzonej kompletnej implementacji.",
+    "deferred": "Zakres zachowany do późniejszego etapu zgodnie z priorytetem AI.",
+    "needs_verification": "Potrzebne porównanie z kodem lub dowody odbioru; nie jest to dowód braku funkcji.",
+    "device_validation_required": "Procedura istnieje, ale brak wymaganego potwierdzenia na urządzeniu.",
+    "done": "Dopuszczalne dopiero po scaleniu implementacji i spełnieniu kryteriów z dowodami dla właściwego SHA."
+  },
+  "dependencyModel": {
+    "authoritative": "tasks[].dependsOn: warunki odbioru konkretnych zadań. Nie zabraniają analizy i przygotowania wcześniej.",
+    "groupDependsOn": "Relacje koordynacji i współdzielenia; nie są poleceniem ukończenia całych grup przed rozpoczęciem zadania.",
+    "reuseFromTasks": "Relacja użycia wspólnego mechanizmu; nie dodatkowe zadanie ani bezwarunkowa zależność całego zakresu.",
+    "sourceDependencies": "Szczegółowe zależności AND/OM/AB zachowują moc. MASTER nie oznacza odbioru całego zadania źródłowego po częściowym teście.",
+    "priorityGate": "Nowe pozostałe rozszerzenia Androida pozostają odłożone do odbioru priorytetowego zakresu AI lub jawnej decyzji właściciela. P0 i naprawy regresji obowiązują stale.",
+    "releaseGate": "MASTER-11 stosuje się do zakresu konkretnego wydania; nie wymaga realizacji całego wieloetapowego planu."
+  },
+  "audit": {
+    "date": "2026-12-09",
+    "timezone": "Europe/Warsaw",
+    "ciSnapshotUtc": "2026-12-09T18:14:37Z",
+    "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+    "report": "docs/audits/work-plan-audit-2026-12-09.md",
+    "counts": {
+      "masterGroups": 12,
+      "masterTasks": 36,
+      "androidCapabilities": 93,
+      "androidSubtasks": 372,
+      "androidGroups": 20,
+      "openmedTasks": 26,
+      "bridgeTasks": 36,
+      "uiTasks": 12,
+      "motion288Tasks": 24,
+      "visual285Tasks": 25
+    },
+    "sourceIntegrity": {
+      "androidIdsExactMatch": true,
+      "androidParentIdsExactMatch": true,
+      "androidSubtaskIdsExactMatch": true,
+      "androidDependencyDagValid": true,
+      "openmedIdsExactMatch": true,
+      "duplicates": []
+    },
+    "scope": [
+      "Statyczny przegląd wskazanych modułów i dokumentacji na przypiętym main.",
+      "Odczyt istniejących wyników CI, PR i wydania; bez uruchamiania Gradle/emulatora.",
+      "Porównanie kompletnych ID Android/OM oraz odzyskanie źródeł UI, AB i animacji."
+    ],
+    "limits": [
+      "Nie jest to pełny audyt bezpieczeństwa całego repozytorium ani certyfikacja APK.",
+      "Nie potwierdzono wszystkich historycznych PR i wszystkich funkcji na urządzeniu.",
+      "Nie przeprowadzano oceny prawnej treści dokumentów ani walidacji klinicznej.",
+      "Nie przyznaje się statusu done na podstawie nazwy pliku, kompilacji, checkboxa lub scalenia dokumentacji."
+    ]
+  },
+  "androidOwnershipSemantics": "Zachować owner jako właściciela rozszerzenia / aktywacji. reuseFromTasks wskazuje wcześniejszy wspólny mechanizm domenowy. Nie zamieniać tych relacji w twarde zależności całych epików ani aktywować odłożonych funkcji Androida przed AI. W razie przyszłej zmiany semantyki owner na właściciela mechanizmu trzeba dodać osobne activationOwner; sam transfer owner wywołuje zależności wstecz.",
+  "ownershipChanges": [
+    {
+      "id": "OM-011",
+      "previousOwner": "MASTER-05",
+      "owner": "MASTER-06",
+      "reason": "Klient REST wymaga gateway i autoryzacji OM-003/004; kontrakt/mock może powstać wcześniej."
+    }
+  ],
+  "uiSourceState": [
+    {
+      "id": "UI-01",
+      "owner": "MASTER-04",
+      "sourceChecked": true,
+      "sourceText": "Zapis czterech odpowiedników SVG jako zasobów lokalnych, z oznaczeniem planowanego zakresu.",
+      "currentIntegrationStatus": "BRANCH_ONLY",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-02",
+      "owner": "MASTER-04",
+      "sourceChecked": true,
+      "sourceText": "Wspólny komponent kafelka i karty informacyjnej z ikoną, typografią i kolorem zależnym od motywu.",
+      "currentIntegrationStatus": "BRANCH_ONLY",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-03",
+      "owner": "MASTER-04",
+      "sourceChecked": true,
+      "sourceText": "Natywny schemat przebiegu funkcji, osobna strona statusu i możliwość rozwinięcia ilustracji SVG.",
+      "currentIntegrationStatus": "BRANCH_ONLY",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-04",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Przenieść oryginalne cztery PNG z archiwum ZIP do repozytorium (przez autoryzowany upload), zachować SVG i zweryfikować zgodność oraz rozmiar.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-05",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Audyt ekranów istniejących, zrzuty referencyjne i lista migracji z wyłączeniem głównego okna i podglądów legitymacji.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-06",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Migracja ekranów pomocy, informacji i ustawień, bez zmiany tras.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-07",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Migracja ekranów plików, rachunków, podpisów PDF, OCR i dokumentów bez zmiany formularzy.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-08",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Migracja poczty, Nextcloud, kontaktów i kalendarza.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-09",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Migracja ekranów AI wyłącznie w ramach bieżących prac AI i bez blokowania ich funkcjonalności.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-10",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Dostosowanie do jasnego/ciemnego motywu, wysokiego kontrastu, skalowania tekstu, TalkBack, landscape i tabletów.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-11",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Testy renderowania grafik i nawigacji, pomiar płynności i zużycia pamięci; porównanie zrzutów okna głównego przed/po.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    },
+    {
+      "id": "UI-12",
+      "owner": "MASTER-04",
+      "sourceChecked": false,
+      "sourceText": "Wdrażanie małymi PR po akceptacji; żadnej globalnej zmiany motywu wpływającej na okno główne.",
+      "currentIntegrationStatus": "PLANNED",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+    }
+  ],
+  "bridgeSourceState": {
+    "owner": "MASTER-03",
+    "ownerTask": "MASTER-03-04",
+    "ids": [
+      "AB-01",
+      "AB-02",
+      "AB-03",
+      "AB-04",
+      "AB-05",
+      "AB-06",
+      "AB-07",
+      "AB-08",
+      "AB-09",
+      "AB-10",
+      "AB-11",
+      "AB-12",
+      "AB-13",
+      "AB-14",
+      "AB-15",
+      "AB-16",
+      "AB-17",
+      "AB-18",
+      "AB-19",
+      "AB-20",
+      "AB-21",
+      "AB-22",
+      "AB-23",
+      "AB-24",
+      "AB-25",
+      "AB-26",
+      "AB-27",
+      "AB-28",
+      "AB-29",
+      "AB-30",
+      "AB-31",
+      "AB-32",
+      "AB-33",
+      "AB-34",
+      "AB-35",
+      "AB-36"
+    ],
+    "sourceChecked": [
+      "AB-01",
+      "AB-25"
+    ],
+    "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md",
+    "note": "AB-01/25 to historycznie wykonane audyty; pozostałych 34 pustych pól nie traktować jako dowodu braku kodu bez porównania z main."
+  },
+  "motionSourceState": {
+    "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/288",
+    "headSha": "c6805f8405928e8c610b846e78faf9f45a3e165f",
+    "mergeSha": "c6805f8405928e8c610b846e78faf9f45a3e165f",
+    "merged": true,
+    "mergedAt": "2026-12-07T11:48:04Z",
+    "updatedAt": "2026-12-07T11:48:05Z",
+    "owner": "MASTER-08",
+    "note": "Numery 01–04 normalizują numerację 1.–4. tabeli pakietów; oryginalny sourceLabel i sourceText zachowano. Treść PR zawiera historyczne statusy sprzed scalenia, nie stan main. Status scalony nie zamyka pomiarów fizycznych.",
+    "tasks": [
+      {
+        "id": "01",
+        "sourceLabel": "1.",
+        "sourceText": "Względna orientacja, filtr czasowy, odrzucanie niepoprawnych próbek",
+        "sourceCommitPrefix": "fca17be",
+        "historicalIsolatedCases": 18,
+        "sourceStatus": "IMPLEMENTED_HISTORICAL",
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION"
+      },
+      {
+        "id": "02",
+        "sourceLabel": "2.",
+        "sourceText": "Cykl życia i bezpieczna rejestracja/wyrejestrowanie",
+        "sourceCommitPrefix": "5d17446",
+        "historicalIsolatedCases": 10,
+        "sourceStatus": "IMPLEMENTED_HISTORICAL",
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION"
+      },
+      {
+        "id": "03",
+        "sourceLabel": "3.",
+        "sourceText": "Osie ekranu i ponowna kalibracja po zmianie orientacji",
+        "sourceCommitPrefix": "1b15136",
+        "historicalIsolatedCases": 9,
+        "sourceStatus": "IMPLEMENTED_HISTORICAL",
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION"
+      },
+      {
+        "id": "04",
+        "sourceLabel": "4.",
+        "sourceText": "Fallback czujnika i komunikat dla podglądu bez czujnika",
+        "sourceCommitPrefix": "6a7c846",
+        "historicalIsolatedCases": 8,
+        "sourceStatus": "IMPLEMENTED_HISTORICAL",
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION"
+      },
+      {
+        "id": "05",
+        "sourceLabel": "05.",
+        "sourceText": "Zweryfikowano pełną kompilację i testy JVM oraz GUI dla 6a7c846 (Actions: 47065431698, 47065431716, 47065431668).",
+        "sourceChecked": true,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "06",
+        "sourceLabel": "06.",
+        "sourceText": "Testy remapCoordinateSystem z 1afa8d1 objęte pomyślną walidacją GUI 844ab8f.",
+        "sourceChecked": true,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "07",
+        "sourceLabel": "07.",
+        "sourceText": "READY_DEVICE: procedura obrotu i dowody w docs/roadmaps/local-preview-motion-validation.md; nie wykonano fizycznego obrotu.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "08",
+        "sourceLabel": "08.",
+        "sourceText": "BLOCKED_DEVICE: procedura przygotowana w 1b74e00, brak autoryzowanego urządzenia fizycznego.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "09",
+        "sourceLabel": "09.",
+        "sourceText": "Testy komponentu bez czujnika z cf65a35 objęte pomyślną walidacją GUI 844ab8f; nie oznacza testu fizycznego sprzętu.",
+        "sourceChecked": true,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "10",
+        "sourceLabel": "10.",
+        "sourceText": "Test UI przełączania objęty pomyślną walidacją GUI 844ab8f.",
+        "sourceChecked": true,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "11",
+        "sourceLabel": "11.",
+        "sourceText": "VERIFY: 851fdef (reguła 8/8) i 3991f0e (3 testy instrumentalne LifecycleRegistry/ActivityScenario). Oczekiwanie na emulator.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "12",
+        "sourceLabel": "12.",
+        "sourceText": "VERIFY: test przełączania fikcyjnych próbek w 022f01c; osobne testy izolacji stanu w 94c114d. Aktywne przełączanie pod obciążeniem nadal otwarte.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "13",
+        "sourceLabel": "13.",
+        "sourceText": "VERIFY: 94c114d publikuje spójną parę osi w jednej wartości Compose; 5 testów Snapshot oczekuje na emulator. Nie jest to pomiar czasu klatek.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "14",
+        "sourceLabel": "14.",
+        "sourceText": "READY_DEVICE: procedura ADB i trzy próby porównawcze w 1b74e00, brak wyników urządzenia.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "15",
+        "sourceLabel": "15.",
+        "sourceText": "BLOCKED_DEVICE: procedura System Trace/Perfetto i liczniki GPU w 1b74e00; brak urządzenia i pomiarów.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "16",
+        "sourceLabel": "16.",
+        "sourceText": "VERIFY: 6/6 testów lokalnych modelu, 90 000 próbek oraz 1000 cykli w 844ab8f. Pełny pomiar UI pozostaje otwarty.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "17",
+        "sourceLabel": "17.",
+        "sourceText": "READY_DEVICE: osobny przebieg z Layout Inspector opisany w 1b74e00; brak pomiarów.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "18",
+        "sourceLabel": "18.",
+        "sourceText": "VERIFY: cf65a35 (semantyka, CI 844ab8f), c6805f8 (kontrast kontrolki 4,36:1 → 5,65:1, test regresji). Ręczny TalkBack nadal otwarty.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "19",
+        "sourceLabel": "19.",
+        "sourceText": "VERIFY: aff8f27 respektuje systemowy animator_duration_scale, zatrzymuje ruch i czytelnie blokuje przełącznik; lokalny test czystej reguły 9/9, Android CI oczekuje.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "20",
+        "sourceLabel": "20.",
+        "sourceText": "VERIFY: test 200% fontScale oraz 220 dp w 9788422.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "21",
+        "sourceLabel": "21.",
+        "sourceText": "VERIFY: 022f01c dodaje testy pełnego statycznego podglądu fikcyjnego wzoru w obu układach oraz zmianę orientacji karty.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "22",
+        "sourceLabel": "22.",
+        "sourceText": "VERIFY: testy zmiany motywu i szerokości komponentu w 9788422 oraz pełnego statycznego podglądu w 022f01c; rzeczywisty resize okna Activity nadal otwarty.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": true
+      },
+      {
+        "id": "23",
+        "sourceLabel": "23.",
+        "sourceText": "Wykonać przegląd zmian i usunąć potwierdzone regresje.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      },
+      {
+        "id": "24",
+        "sourceLabel": "24.",
+        "sourceText": "Zweryfikować końcowy HEAD, kompletne CI i artefakty testowe przed decyzją o scaleniu.",
+        "sourceChecked": false,
+        "currentStatus": "REQUIRES_MAIN_VERIFICATION",
+        "deviceEvidenceMissing": false
+      }
+    ]
+  },
+  "visualSourceState": {
+    "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/285#issuecomment-7360773440",
+    "sourceHeadSha": "1f5bf699fd06080b0dbc6d4fb4511b41f7f0d646",
+    "sourceTaskCount": 25,
+    "sourceAdaptationTarget": 24,
+    "taskIds": [
+      "VIS-CERT-NAV",
+      "VIS-STACK-UI",
+      "VIS-EDITOR",
+      "VIS-APPEARANCE-PERSIST",
+      "VIS-STACK-MODEL",
+      "VIS-AGSL-PIXELS",
+      "VIS-EDITOR-CALLBACKS",
+      "VIS-CERT-ACCESS",
+      "VIS-CERT-REPAIR",
+      "VIS-CERT-BACK",
+      "VIS-STACK-PARTIAL",
+      "VIS-OPTICS-COVERAGE",
+      "VIS-OCR-REVIEW",
+      "VIS-EDITOR-REORDER",
+      "VIS-EDITOR-A11Y",
+      "VIS-DEVICE-GESTURES",
+      "VIS-GPU-CPU-ACCEPT",
+      "VIS-OCR-SOURCE",
+      "VIS-FINAL-ACCEPT",
+      "VIS-CERT-SCROLL",
+      "VIS-FRAME-PACING",
+      "VIS-RELIEF-GRID",
+      "VIS-EDITOR-VIEWPORT",
+      "VIS-OCR-STATUS",
+      "VIS-DRAG-ROW-GEOMETRY"
+    ],
+    "owner": "MASTER-08",
+    "reconciliationUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/285#issuecomment-7521936231",
+    "note": "Odrębne 25 zadań VIS; target=24 jest parametrem checkpointu, nie liczbą zadań. Nie łączyć z kolejką 24 z #288."
+  },
+  "nextActions": [
+    {
+      "order": 1,
+      "priority": "P0",
+      "taskIds": [
+        "MASTER-00-02"
+      ],
+      "result": "Jedna wspólna naprawa zasobów, pełna instrumentacja, przegląd i ponowna walidacja trzech PR."
+    },
+    {
+      "order": 2,
+      "priority": "P0",
+      "taskIds": [
+        "MASTER-00-03"
+      ],
+      "result": "Potwierdzona podstawa i pochodzenie artefaktu; REUSE main, dowody podpisu/aktualizacji."
+    },
+    {
+      "order": 3,
+      "priority": "P1",
+      "taskIds": [
+        "MASTER-01-01",
+        "MASTER-01-02"
+      ],
+      "result": "Rzeczywisty LLM i podłączone bezpieczne zarządzanie modelami.",
+      "parallelCompanions": [
+        "MASTER-04-01",
+        "MASTER-05-01"
+      ]
+    },
+    {
+      "order": 4,
+      "priority": "P1",
+      "taskIds": [
+        "MASTER-01-03",
+        "MASTER-03-01",
+        "MASTER-03-02"
+      ],
+      "result": "Tekstowa rozmowa i jeden pełny przepływ dokumentu; bez czekania na całą ścieżkę głosową."
+    },
+    {
+      "order": 5,
+      "priority": "P1",
+      "taskIds": [
+        "MASTER-02-01",
+        "MASTER-02-02",
+        "MASTER-02-03",
+        "MASTER-03-04",
+        "MASTER-03-03"
+      ],
+      "result": "Rzeczywiste audio, rozmowa, most oraz zweryfikowane braki studia; odrębne dowody odbioru."
+    },
+    {
+      "order": 6,
+      "priority": "P1",
+      "taskIds": [
+        "MASTER-05-02",
+        "MASTER-05-03"
+      ],
+      "result": "Lokalny przepływ OpenMed na danych syntetycznych, z minimalnym odebranym UI."
+    },
+    {
+      "order": 7,
+      "priority": "P2/P3",
+      "taskIds": [
+        "MASTER-06-01",
+        "MASTER-07-02",
+        "MASTER-08-02",
+        "MASTER-09-01",
+        "MASTER-09-02",
+        "MASTER-09-03",
+        "MASTER-10-01",
+        "MASTER-10-02",
+        "MASTER-10-03"
+      ],
+      "result": "Dalsze moduły po właściwych zależnościach i bramce AI; P0 naprawiać niezależnie od tej kolejności."
+    }
+  ],
+  "releaseMilestones": [
+    {
+      "id": "STABILIZATION",
+      "scopeTasks": [
+        "MASTER-00-02",
+        "MASTER-00-03"
+      ],
+      "gateTasks": [
+        "MASTER-11-01",
+        "MASTER-11-02"
+      ],
+      "note": "Odbiór aktualnego zakresu; pozostałe nowe funkcje nie są domyślnie aktywowane."
+    },
+    {
+      "id": "AI_TEXT",
+      "scopeTasks": [
+        "MASTER-01-01",
+        "MASTER-01-02",
+        "MASTER-01-03",
+        "MASTER-03-01",
+        "MASTER-03-02"
+      ],
+      "gateTasks": [
+        "MASTER-11-01",
+        "MASTER-11-02"
+      ],
+      "note": "Możliwe wydanie tekstowe bez twierdzenia, że głos, całe AI lub późniejsze integracje są ukończone."
+    },
+    {
+      "id": "OPENMED_LOCAL",
+      "scopeTasks": [
+        "MASTER-05-01",
+        "MASTER-05-02",
+        "MASTER-05-03"
+      ],
+      "gateTasks": [
+        "MASTER-11-01",
+        "MASTER-11-02"
+      ],
+      "note": "Zakres syntetyczny/offline; OM-011 i pełny OM-020 nie są zamykane przez ten kamień milowy."
+    }
+  ]
 }

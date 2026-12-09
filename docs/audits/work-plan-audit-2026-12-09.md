@@ -1,0 +1,133 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# Audyt i uporządkowanie listy prac — 2026-12-09
+
+## 1. Wniosek i zakres
+
+Najpierw trzeba usunąć wspólny błąd testu zgodności zasobów, następnie podłączyć istniejące fundamenty AI do rzeczywistego silnika i jednego pełnego przepływu użytkownika. Projekt ma dużo zaimplementowanych elementów, których ogólna lista prac nie odróżnia od planów. Samo scalenie dokumentacji, obecność klasy albo zaznaczenie pola w historycznym PR nie potwierdzają działania funkcji w aktualnym APK.
+
+Raport uzasadnia porządek w [nadrzędnej liście prac](../roadmaps/master-development-roadmap.md) i jej [wersji JSON](../roadmaps/master-development-roadmap.json). Zachowuje kierunek „AI pierwsze”, źródłowe identyfikatory oraz odroczenie pozostałych integracji Androida. Nie wprowadza zmian aplikacji, nie zamyka zadań wykonawczych i nie zastępuje testów urządzenia. Nie przeprowadzono oceny prawnej treści formularzy ani walidacji klinicznej.
+
+| Element odniesienia | Migawka |
+|---|---|
+| Kod i dokumentacja main | `e44ec4300dbc4c54419b333b421b80a1b2e9a3d4` |
+| Najnowszy scalony plan | PR #385, nadrzędna roadmapa AI/UI/OpenMed |
+| Odczyt stanu PR, CI i APK | 2026-12-09, 19:14:37 Europe/Warsaw; 18:14:37 UTC |
+| Źródłowy spis Android/UI | PR #383, przypięta rewizja `65a52c99196d591c80ece5a45c73cf15ca7f9727` |
+| Metoda | Porównanie planów, kodu, istniejących testów, metadanych i logów GitHub Actions |
+| Wykonanie w audycie | Bez nowych uruchomień Gradle, emulatora, urządzenia, kont pocztowych i prywatnych serwerów |
+
+Głowy otwartych PR sprawdzono oddzielnie od przypiętej wersji spisu. Ponowny odczyt spisu Androida i dokumentu UI z aktualnej głowy #383 (`51174103cf98c9afbbf242574a3882c80faf9206`) potwierdził identyczność ich treści z powyższą rewizją; nadrzędna lista wskazuje nowszą głowę. Poniższe wyniki dotyczą wskazanej migawki, a nie każdej późniejszej zmiany. Podstawą odniesienia jest [commit main](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4).
+
+## 2. P0: wspólny błąd testów blokuje odbiór aplikacji
+
+Wszystkie trzy otwarte PR mają `mergeable=true`, ale stan `unstable` i negatywny wynik zadania „Android tests and debug APK”. Kompilacja, testy JVM oraz REUSE przechodzą; zatrzymuje się część instrumentalna. Dawne wpisy o konflikcie tekstowym #379 i konieczności naprawy licencji nie opisują już całego bieżącego problemu.
+
+| PR | Głowa sprawdzona w migawce | Wynik i dowód |
+|---|---|---|
+| [#379 — opracowanie prawne](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/379) | `4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a` | [Instrumentacja: failure](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823602/job/148527925961) |
+| [#381 — domyślne Rachunki](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/381) | `f0528b9e88fa23b4bcf31ea8d4a6edb0edb59622` | [Instrumentacja: failure](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366503186/job/148526835710) |
+| [#383 — integracje Androida](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/383) | `51174103cf98c9afbbf242574a3882c80faf9206` | [Instrumentacja: failure](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324198/job/148526156796) |
+
+W każdym przypadku zawodzi `SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture`, zgłaszając różnicę dla `common_rights_nonparliamentary_competency_scheme`. Wszystkie głowy zawierają tę samą częściową korektę testu. Na ostatnim przebiegu main obejmującym zmianę aplikacji, dla `7cc17ea46c0ec36292a7157bbb28a76cf85e9a9a`, ten sam test zatrzymał się wcześniej na `common_rights_nonparliamentary_mandate_act`. Zobacz [przebieg main](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597120/job/148523651648).
+
+To dowód niespójności porównywanych zasobów, a nie dowód awarii konkretnego gestu lub ekranu. Naprawa powinna wyjaśnić wszystkie różnice między historycznym wzorcem a aktualnymi dokumentami: odróżnić zamierzone migracje od regresji, zachować identyfikatory i nie wyciszać asercji. Następnie trzeba przenieść wspólną korektę do aktualnych baz i ponownie sprawdzić każdą głowę. PR-y zmieniają wspólne pliki, w tym `MainActivity.kt` i test zasobów, więc wynik jednego nie zastąpi weryfikacji pozostałych.
+
+Dla samego `e44ec43` nie było zarejestrowanych check runs, przebiegów push ani statusów commitów. Zwrócone `pending` jest pustym wynikiem zbiorczym, nie trwającym testem. Filtry ścieżek workflow Androida wyjaśniają brak uruchomienia po zmianach dokumentacyjnych. Nie wolno przypisać temu commitowi zielonego CI ani przenieść na niego wyniku starszej rewizji bez wskazania ograniczenia.
+
+## 3. Scalenie, przegląd i APK to różne stany
+
+PR #378, #382, #384 i #385 są scalone. Oznacza to obecność ich zmian w main; nie zamyka automatycznie funkcji opisanych w planach. W szczególności PR #384 i #385 dostarczyły audyt i dokumentację, a nie uruchomiony moduł OpenMed.
+
+Migawka [debug-latest](https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/tag/debug-latest) wskazuje commit `746e2649ddb4d82f9d3b382c0eadf354892c69d8`. APK zaktualizowano 2026-12-09 o 14:18:50 UTC. Nie obejmuje późniejszych scaleń #378, #382, #384 i #385; zmiana nazwy aplikacji z #382 jest zatem scalona, lecz nie znajduje się w tym opublikowanym pakiecie. Publikacja po późniejszym przebiegu została pominięta po niepowodzeniu instrumentacji. Ruchomy tag trzeba zawsze odczytywać wraz z konkretnym SHA i datą pliku.
+
+Przeglądy automatyczne trzech otwartych PR nie zostały ukończone z powodu limitu usługi; brak formalnych recenzji nie jest pozytywną recenzją ani sam w sobie błędem kodu. Metadane repozytorium wskazywały niechronione main, brak wymaganych statusów i pusty zbiór rulesets. Dodatkowo [workflow REUSE](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/.github/workflows/reuse.yaml) uruchamia push dla `master`, podczas gdy domyślną gałęzią jest `main`; kontrola PR działa. Kolejka stabilizacji powinna zawierać uzgodnienie wyzwalaczy i zasad odbioru.
+
+Wydanie deklaruje tymczasowy klucz debug środowiska Actions. Przed następnym pakietem potrzebny jest sprawdzony scenariusz aktualizacji i zachowania danych dla zamierzonego klucza podpisującego. Sam plik APK nie dowodzi bezpiecznej aktualizacji istniejącej instalacji.
+
+## 4. AI: istnieją fundamenty, brakuje połączenia z wykonaniem
+
+### Modele i rozmowa
+
+[AssistantConversationScreen](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantConversationScreen.kt) w `submit()` wywołuje `localAssistantHelp()`, czyli deterministyczne odpowiedzi o obsłudze aplikacji. Ekran jawnie pokazuje brak aktywnego LLM. [LlmProvider](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/LlmProvider.kt) definiuje strumień, błędy, lokalność i granice żądania, ale sam kontrakt nie generuje odpowiedzi.
+
+[ModelInstallationCoordinator](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt) ma instalację, aktywację i usuwanie, weryfikację SHA, zgodności urządzenia oraz ponowne sprawdzenie zaufania przed zatwierdzeniem. Infrastruktura zawiera podpisane manifesty, rejestr i wznowienie pobierania. Tymczasem [MainActivity](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/MainActivity.kt) wywołuje ustawienia AI bez `VerifiedModelManagement`; [katalog](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalogScreen.kt) otrzymuje domyślnie brak usługi i blokuje instalację oraz aktywację.
+
+MASTER-01 powinien więc prowadzić do przypiętego runtime, wstrzyknięcia istniejącego katalogu i rzeczywistej rozmowy. Odbiór wymaga strumienia tokenów, anulowania, pomiaru pamięci, zgodności urządzenia i odmowy transferu w trybie lokalnym. Zapis preferowanego modelu oraz trybu w ustawieniach nie wystarcza.
+
+### Mowa i asystent dokumentów
+
+[AiToolScreen](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/AiToolScreen.kt) dla TTS i Lektora uruchamia planowanie oraz normalizację tekstu; odtwarzanie głosu nie jest podłączone. Należy zachować rozbudowany polski normalizator, prozodię, segmentację i eksport WAV, a dodać silnik oraz odtwarzacz. Pierwsze kryterium jest proste: rzeczywisty polski dźwięk offline na urządzeniu, z przerwaniem i wznowieniem długiego tekstu.
+
+[OnDeviceDictation](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/speech/dictation/OnDeviceDictation.kt) jest rzeczywistą integracją systemowego rozpoznawania mowy. Wymaga API 31 i dostępnej lokalnej usługi, podczas gdy aplikacja ma minSdk 26. Zwraca końcowy tekst, bez wyników częściowych. To częściowa implementacja ASR; nadal potrzeba macierzy obsługiwanych urządzeń, integracji kontraktu, kontroli mikrofonu, VAD i osobnego odbioru rozmowy dwukierunkowej.
+
+[AssistantHistoryStore](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistoryStore.kt) zawiera szyfrowaną historię i projekty. [AssistantTurnCoordinator](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantTurnCoordinator.kt), rejestr narzędzi i przepływ szkicu dokumentu mają ograniczenia kontekstu, zakresu i zgód. Należy je połączyć, a nie odtwarzać. Pierwszy przepływ odbioru: wybrany dokument → wynik roboczy → podgląd → zatwierdzenie, wraz z odmową dostępu poza wyborem i cofnięciem uprawnień.
+
+Julia/ChatGPT/AutoPilot pozostają na ścieżce ręcznego przekazywania. Obecność lokalnego modelu sesji nie oznacza aktywnego transportu. Zadania AB muszą zachować odrębne dowody dla komunikacji, zgód, ponowień, statusu i anulowania.
+
+## 5. Poczta, Nextcloud, kopie i podpisy: rozszerzać istniejący kod
+
+[Opis klienta poczty](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/architecture/mail-imap-client.md) i kod obejmują IMAP/POP3, indeks, ograniczony podgląd treści, SMTP z potwierdzeniem, załączniki, szkice, DW/UDW, odpowiedź wszystkim, kontakty i opcjonalną synchronizację w tle. MASTER-09 nie powinien przedstawiać tych elementów jako niewykonanych od podstaw. Pozostają testy interoperacyjności, duże skrzynki, zachowanie urządzenia w tle oraz konkretne brakujące rozszerzenia.
+
+Oddzielny [OfficialMailNotificationScreen](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialMailNotificationScreen.kt) jest szkieletem: interfejs źródła istnieje, lecz monitor IMAP i rejestr nie są podłączone. Nie można utożsamić gotowego klienta pocztowego z ukończonym monitorowaniem korespondencji urzędowej. Wymagany jest jawnie włączany adapter, kontrola źródła, deduplikacja oraz testy bez automatycznego potwierdzania odbioru.
+
+[NextcloudIntegration](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/NextcloudIntegration.kt) ma klienta HTTPS, szyfrowane konto, obsługę części zasobów oraz kodowanie Tables. [Dokumentacja](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/architecture/nextcloud-integration.md) rozróżnia listowanie Files/CalDAV, tytuły Notes i odsyłacze do interfejsu serwera od pełnej synchronizacji. Odbiór powinien dotyczyć konkretnych operacji, ETag, konfliktów, odwołania dostępu i zachowania po błędzie; otwarcie strony serwera nie zastępuje natywnej funkcji.
+
+[AutomaticRecoveryStore](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/AutomaticRecoveryStore.kt) implementuje generacje archiwów, weryfikację zapisu i odtwarzanie. Nadal trzeba potwierdzić kompletność objętych magazynów, spójność między nimi i odtworzenie po reinstalacji. [Opis odzyskiwania](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/AUTOMATIC_ENCRYPTED_RECOVERY.md) wymaga uzgodnienia: początek deklaruje niezależny sekret i wyłączenie PIN-u, a końcowa sekcja oraz kod dopuszczają wariant oparty na aktualnym PIN-ie. Porządkowanie planu rejestruje tę rozbieżność; nie zmienia samodzielnie przyjętej konfiguracji.
+
+[LocalPadesSigner](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/obywatel-android/app/src/main/java/pl/gov/obywatel/android/LocalPadesSigner.kt) wykonuje dwa etapy podpisu z kluczem Keystore. Komentarz kodu wymaga testów wykonania PDF na urządzeniu przed ekspozycją produkcyjną. Status powinien brzmieć „implementacja do odbioru”, z testem podpisania, niezależnej weryfikacji i zachowania po modyfikacji PDF; nie „brak podpisów” ani „gotowe PAdES”.
+
+## 6. Integralność listy i poprawki mapowania
+
+Porównanie źródłowego spisu z dotychczasową macierzą potwierdziło zachowanie identyfikatorów Androida, rodziców i podzadań oraz identyfikatorów OM. Nie wykryto duplikatów w tych porównywanych zbiorach; zależności źródłowego spisu Androida nie tworzą cyklu. To wynik inwentaryzacji danych wejściowych, nie walidacja nowej wersji planu.
+
+| Zbiór | Liczba | Znaczenie |
+|---|---:|---|
+| Grupy MASTER / zadania nadrzędne | 12 / 36 | Koordynacja, nie suma wszystkich funkcji |
+| Grupy Android / funkcje / podzadania | 20 / 93 / 372 | Identyfikatory źródłowe bez renumeracji |
+| OpenMed | 26 | OM-001–026 |
+| Most AutoPilot | 36 | AB-01–36 |
+| Wspólne UI | 12 | UI-01–12 |
+| Ruch podglądu z #288 | 24 | Pakiety 01–04 i pozycje 05–24 |
+| Kolejka VIS z #285 | 25 | Osobny zbiór prac wizualnych |
+
+Źródła: [spis Android](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/65a52c99196d591c80ece5a45c73cf15ca7f9727/obywatel-android/app/src/main/assets/content/android_integration_backlog.json), [OM](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/openmed/ROADMAP.md), [AB](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md), [UI](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/65a52c99196d591c80ece5a45c73cf15ca7f9727/docs/roadmaps/android-system-integration.md).
+
+Właściciel funkcji Androida powinien oznaczać etap jej rozszerzenia lub aktywacji. Ponowne użycie OCR, podpisów czy kontaktów należy wskazać osobną relacją do wcześniejszego zadania. Samo przenoszenie właściciela całej grupy tworzyłoby zależności wstecz i mogłoby znosić odroczenie integracji systemowych.
+
+OM-011 jest klientem Android REST wymagającym gateway i autoryzacji OM-003/004. Docelową integrację należy przypisać MASTER-06; kontrakt i atrapę serwera można przygotować wcześniej. Nie zalicza się pełnego OM-011 do lokalnego MVP. OM-020 zachowuje jeden identyfikator, lecz wymaga osobnego odbioru trybu lokalnego oraz późniejszych trybów zdalnych/hybrydowych.
+
+UI-01–03 są zaznaczone w źródle PR #383, ale w migawce pozostają na gałęzi. W szczególności UI-03 nie jest jeszcze gotowym wspólnym komponentem main. OpenMed powinien zależeć od odebranego minimalnego zestawu UI, nie od całej migracji dwunastu zadań. [Audyt OpenMed](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/openmed/ANDROID_AI_CONVERGENCE_AUDIT.md) pozostaje planem; nie potwierdza działającego OpenMedKit ani centrum medycznego.
+
+## 7. Odzyskane kolejki historyczne i zależności
+
+Źródłem **24 prac ruchu** jest [PR #288](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/288), scalony jako `c6805f8405928e8c610b846e78faf9f45a3e165f`. Nie należy odtwarzać całej gałęzi. Część kodu i testów istnieje; [procedura walidacji](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/roadmaps/local-preview-motion-validation.md) nadal oznacza fizyczne pomiary jako niewykonane. Statusy historyczne zachowują wartość dowodową dla własnych rewizji, ale wymagają odniesienia do obecnego main.
+
+[Komentarz w #285](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/285#issuecomment-7360773440) zawiera **25 identyfikatorów VIS**. Występujące tam `target=24` nie jest liczbą zadań. [Uzgodnienie historyczne](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/285#issuecomment-7521936231) wskazuje odzyskanie wybranych ulepszeń przez #339, #348, #353, #357, #359, #360 i #361 oraz brak potwierdzonego odbioru fizycznego. Oba zbiory trzeba zachować oddzielnie. Także puste pola AB nie dowodzą braku kodu; AB-01 i AB-25 mają historycznie odnotowane audyty.
+
+Zależności wymagają czterech korekt: tekstowy asystent nie czeka na całą mowę; audyt kontraktów OpenMed może towarzyszyć AI; lokalny przepływ medyczny potrzebuje konkretnych runtime/OCR/polityki, a nie całego Graphic Studio i mostu; MASTER-11 jest bramką wybranego wydania, a nie warunkiem ukończenia wszystkich przyszłych specjalizacji przed jakimkolwiek wydaniem.
+
+## 8. Kolejność wykonania i zasady odbioru
+
+1. **MASTER-00:** uzgodnić zasoby i historyczny wzorzec testu, usunąć wspólny błąd, odświeżyć PR, wykonać przegląd i pełne CI dla wskazanych SHA.
+2. **MASTER-01:** podłączyć zaufany katalog i jeden rzeczywisty runtime, następnie ekran rozmowy, strumień, anulowanie i politykę lokalności.
+3. **MASTER-03 w wersji tekstowej:** uruchomić jeden kontrolowany przepływ dokumentu przez istniejący koordynator i rejestr narzędzi. Nie uzależniać go od całej ścieżki głosowej.
+4. **MASTER-02 i minimalny MASTER-04:** dołączyć głos oraz wspólne komponenty przy konkretnych ekranach; zachować bieżące preferencje i ograniczenia zakresu UI.
+5. **MASTER-05:** zweryfikować artefakty i kontrakty OpenMed, potem lokalny przepływ na danych syntetycznych. Warunki użycia rzeczywistych danych obowiązują przed takim użyciem.
+6. **Kolejne zakresy i MASTER-11:** rozwijać potwierdzone braki dokumentów, poczty, kopii, animacji i integracji, a wydawać tylko wybrany zakres z aktualnymi dowodami.
+
+Każde zadanie powinno mieć własny rezultat, zależności, stan, dowód implementacji i mierzalne kryterium odbioru. Osobno zapisuje się obecność na gałęzi, scalenie, wynik testu, pomiar sprzętowy i publikację APK. Brak dowodu pozostaje brakiem dowodu; nie zamienia się w zero błędów ani w wykonanie zadania.
+
+Raport nie dowodzi kompletności wszystkich historycznych PR, interoperacyjności usług, bezpieczeństwa każdej ścieżki ani wydajności urządzeń.
+
+## 9. Sprawdzenie uporządkowanej listy
+
+Po przygotowaniu plików wykonano walidację strukturalną i niezależny przegląd mapowań. Potwierdzono poprawność JSON, zachowanie wszystkich 12 grup i 36 ID MASTER, 36 odrębnych kryteriów odbioru, zgodność statusów i kolejności Markdown/JSON oraz brak cykli i nieistniejących ID w zależnościach. Wszystkie 93 funkcje Androida zachowują dotychczasowe ID, rodziców, właścicieli i 372 podzadania; zachowano 26 OM, 12 UI, 36 AB, 24 pozycje #288 i 25 VIS z #285.
+
+Zweryfikowano ścieżki dowodów i nowo wprowadzone względne odsyłacze. Historyczne odsyłacze w niezmienionej części README nie należały do tej walidacji. Przegląd skorygował dwie relacje ponownego użycia: mapy nie zależą od silnika PDF, natomiast systemowe udostępnianie `quick_share` używa mechanizmów plików/dokumentów, a nie protokołu OWD.
+
+JSON ma `schemaVersion: 2`: dodano jawne stany, zależności zadań, kroki, dowody oraz mapowania ponownego użycia; zachowano istniejące identyfikatory źródłowe. Obecne 36 szerokich zadań ma 18 stanów częściowych, 4 blokady, 4 plany, 3 pozycje do weryfikacji, 6 odłożonych i 1 wymagającą urządzenia. Te liczby opisują kolejkę, nie procent ukończenia aplikacji. Kontrole plików planu nie zastępują nieudanej instrumentacji Androida ani odbioru na urządzeniu.
+
