@@ -6,6 +6,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.util.concurrent.CancellationException
+import java.util.logging.Logger
 
 enum class ModelInstallDiagnosticPhase { STATE_OBSERVER, DOWNLOAD_CLEANUP }
 
@@ -62,7 +63,21 @@ class ModelInstallationCoordinator(
         modelId: String,
         version: String,
         onState: (ModelInstallState) -> Unit = {}
-    ): InstalledModelRecord = installWithDiagnostics(modelId, version, onState).record
+    ): InstalledModelRecord {
+        val report = installWithDiagnostics(modelId, version, onState)
+        if (report.diagnostics.isNotEmpty()) {
+            try {
+                // Legacy callers receive one warning without callback or model data.
+                Logger.getLogger(ModelInstallationCoordinator::class.java.name)
+                    .warning("Model installation committed; notification or cleanup failed.")
+            } catch (failure: Exception) {
+                if (failure is InterruptedException) Thread.currentThread().interrupt()
+                if (failure.isInstallationControlFailure()) throw failure
+                // Ordinary logging failures cannot change the committed result.
+            }
+        }
+        return report.record
+    }
 
     /**
      * State observers only report progress. Their ordinary exceptions, and

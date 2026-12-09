@@ -19,6 +19,10 @@ import java.security.PrivateKey
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.util.Base64
+import java.util.logging.Handler
+import java.util.logging.Level
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 
 class ModelCatalogInfrastructureTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
@@ -749,6 +753,117 @@ class ModelCatalogInfrastructureTest {
         assertArrayEquals(bytes, File(record.artifactPath).readBytes())
         assertEquals(record, FileInstalledModelRegistry(
             File(temporaryFolder.root, "registry-legacy-cleanup.json")).list().single())
+    }
+
+    @Test
+    fun legacyInstallEmitsOneRedactedWarningForCommittedDiagnostics() {
+        val bytes = "model with private diagnostic details".toByteArray()
+        val model = descriptorFor(bytes).copy(
+            id = "private-model-123",
+            displayName = "Confidential model name",
+            sourceUri = "https://models.example.org/private-model.gguf"
+        )
+        val delegate = TestDownloader(temporaryFolder.newFolder("redacted-legacy-work"), bytes, false)
+        val privateDetails = "${model.id} ${model.displayName} ${model.sourceUri} ${delegate.partial.absolutePath}"
+        val observerFailure = IllegalStateException("observer secret: $privateDetails")
+        val cleanupFailure = IOException("cleanup secret: $privateDetails")
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun discard(model: AiModelDescriptor) {
+                delegate.discard(model)
+                throw cleanupFailure
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "redacted-legacy")
+        val warnings = mutableListOf<LogRecord>()
+        val handler = object : Handler() {
+            override fun publish(record: LogRecord?) { warnings += checkNotNull(record) }
+            override fun flush() {}
+            override fun close() {}
+        }
+
+        val installed = withModelInstallLogger(handler) {
+            coordinator.install(model.id, model.version) {
+                if (it == ModelInstallState.INSTALLED) throw observerFailure
+            }
+        }
+
+        assertEquals(1, warnings.size)
+        val warning = warnings.single()
+        assertEquals(Level.WARNING, warning.level)
+        assertTrue(warning.message.isNotBlank())
+        assertNull(warning.thrown)
+        assertNull(warning.parameters)
+        listOf(model.id, model.displayName, model.sourceUri, delegate.partial.absolutePath,
+            observerFailure.message.orEmpty(), cleanupFailure.message.orEmpty()).forEach { privateValue ->
+            assertFalse(warning.message.contains(privateValue))
+        }
+        assertEquals(1, delegate.discardCalls)
+        assertEquals(installed, FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-redacted-legacy.json")).list().single())
+        assertArrayEquals(bytes, File(installed.artifactPath).readBytes())
+    }
+
+    @Test
+    fun legacyInstallKeepsCommittedSuccessWhenWarningLoggerThrows() {
+        val bytes = "committed installation with unavailable logger".toByteArray()
+        val model = descriptorFor(bytes)
+        val delegate = TestDownloader(temporaryFolder.newFolder("failed-logger-work"), bytes, false)
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun discard(model: AiModelDescriptor) {
+                delegate.discard(model)
+                throw IOException("cleanup failed")
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "failed-logger")
+        var warningAttempts = 0
+        val handler = object : Handler() {
+            override fun publish(record: LogRecord?) {
+                warningAttempts++
+                throw IllegalStateException("logger failed")
+            }
+            override fun flush() {}
+            override fun close() {}
+        }
+        val states = mutableListOf<ModelInstallState>()
+
+        val installed = withModelInstallLogger(handler) {
+            coordinator.install(model.id, model.version) {
+                states += it
+                if (it == ModelInstallState.INSTALLED) throw IllegalStateException("observer failed")
+            }
+        }
+
+        assertEquals(1, warningAttempts)
+        assertEquals(ModelInstallState.INSTALLED, states.last())
+        assertFalse(states.contains(ModelInstallState.FAILED))
+        assertEquals(1, delegate.discardCalls)
+        assertFalse(delegate.partial.exists())
+        assertFalse(delegate.metadata.exists())
+        assertEquals(installed, FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-failed-logger.json")).list().single())
+        assertArrayEquals(bytes, File(installed.artifactPath).readBytes())
+    }
+
+    private fun <T> withModelInstallLogger(handler: Handler, action: () -> T): T {
+        val logger = Logger.getLogger(ModelInstallationCoordinator::class.java.name)
+        val previousLevel = logger.level
+        val previousFilter = logger.filter
+        val previousUseParentHandlers = logger.useParentHandlers
+        val previousHandlers = logger.handlers
+        try {
+            logger.level = Level.ALL
+            logger.filter = null
+            logger.useParentHandlers = false
+            previousHandlers.forEach { logger.removeHandler(it) }
+            logger.addHandler(handler)
+            return action()
+        } finally {
+            logger.removeHandler(handler)
+            previousHandlers.forEach { logger.addHandler(it) }
+            logger.useParentHandlers = previousUseParentHandlers
+            logger.filter = previousFilter
+            logger.level = previousLevel
+        }
     }
 
     @Test
