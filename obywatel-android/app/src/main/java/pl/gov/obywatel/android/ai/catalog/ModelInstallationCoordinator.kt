@@ -111,10 +111,6 @@ class ModelInstallationCoordinator(
         catalog.assertCurrent()
         val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
             ?: throw IllegalArgumentException("Model nie jest zainstalowany.")
-        val artifact = File(record.artifactPath)
-        require(artifact.isFile && artifact.length() > 0L) {
-            "Plik zainstalowanego modelu jest niedostępny."
-        }
         val descriptor = catalog.find(modelId, version)
             ?: throw ModelManifestException("Model nie występuje już w uwierzytelnionym katalogu.")
         // The registry is local metadata, not an authority for a model's task.
@@ -125,6 +121,7 @@ class ModelInstallationCoordinator(
         require(descriptor.sha256.equals(record.sha256, ignoreCase = true)) {
             "Suma kontrolna rekordu instalacji nie odpowiada uwierzytelnionemu katalogowi."
         }
+        val artifact = artifactStore.requireInstalledArtifact(modelId, version, record.artifactPath)
         val verification = FileInputStream(artifact).use { input ->
             ModelIntegrityVerifier.verify(
                 input,
@@ -135,7 +132,7 @@ class ModelInstallationCoordinator(
         if (!verification.matchesExpectedDigest) {
             throw ModelManifestException("Plik modelu zmienił się po instalacji; aktywacja została odrzucona.")
         }
-        val compatibility = ModelCompatibilityChecker.check(descriptor, deviceProfile())
+        val compatibility = ModelCompatibilityChecker.checkForActivation(descriptor, deviceProfile())
         if (!compatibility.compatible) {
             throw ModelManifestException(
                 "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"

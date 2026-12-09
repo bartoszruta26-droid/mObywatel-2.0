@@ -77,7 +77,20 @@ data class ModelCompatibility(
 
 /** Conservative device gate; a runtime adapter may add stricter checks. */
 object ModelCompatibilityChecker {
-    fun check(model: AiModelDescriptor, device: DeviceModelProfile): ModelCompatibility {
+    /** Installation requires free space for the artifact that will be written. */
+    fun check(model: AiModelDescriptor, device: DeviceModelProfile): ModelCompatibility =
+        checkRequirements(model, device, requiresArtifactStorage = true)
+
+    /** The verified artifact already occupies disk space. Runtime-specific cache
+     * or scratch-space requirements remain the responsibility of the runtime. */
+    fun checkForActivation(model: AiModelDescriptor, device: DeviceModelProfile): ModelCompatibility =
+        checkRequirements(model, device, requiresArtifactStorage = false)
+
+    private fun checkRequirements(
+        model: AiModelDescriptor,
+        device: DeviceModelProfile,
+        requiresArtifactStorage: Boolean
+    ): ModelCompatibility {
         val reasons = buildList {
             if (model.requiredAbis.isNotEmpty() &&
                 model.requiredAbis.none { it in device.supportedAbis }) {
@@ -87,7 +100,7 @@ object ModelCompatibilityChecker {
             if (requiredRam != null && device.availableRamBytes < requiredRam) {
                 add("Za mało dostępnej pamięci RAM.")
             }
-            if (device.availableStorageBytes < model.artifactSizeBytes) {
+            if (requiresArtifactStorage && device.availableStorageBytes < model.artifactSizeBytes) {
                 add("Za mało wolnego miejsca na artefakt modelu.")
             }
         }
@@ -388,6 +401,27 @@ class FileModelArtifactStore(private val rootDirectory: File) {
             temporary.delete()
             throw failure
         }
+    }
+
+    /**
+     * Resolve only the artifact managed by this store. Registry metadata alone
+     * must never authorize opening an arbitrary file or following a symlink.
+     */
+    @Synchronized
+    internal fun requireInstalledArtifact(modelId: String, version: String, recordedPath: String): File {
+        requireSafeId(modelId)
+        requireSafeId(version)
+        val root = rootDirectory.canonicalFile
+        val modelDirectory = File(root, modelId)
+        val versionDirectory = File(modelDirectory, version)
+        val artifact = File(versionDirectory, "model.bin")
+        if (listOf(modelDirectory, versionDirectory, artifact).any {
+                java.nio.file.Files.isSymbolicLink(it.toPath())
+            } || File(recordedPath).absoluteFile != artifact ||
+            artifact.canonicalFile != artifact || !artifact.isFile || artifact.length() <= 0L) {
+            throw ModelManifestException("Plik zainstalowanego modelu nie należy do oczekiwanego magazynu lub jest niedostępny.")
+        }
+        return artifact
     }
 
     @Synchronized

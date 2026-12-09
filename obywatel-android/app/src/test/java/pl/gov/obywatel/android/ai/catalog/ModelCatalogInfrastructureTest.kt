@@ -276,6 +276,91 @@ class ModelCatalogInfrastructureTest {
     }
 
     @Test
+    fun activationDoesNotRequireSpaceForSecondArtifactButStillChecksRamAndAbi() {
+        val bytes = "verified model payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("activation-storage-work"), bytes, interrupt = false
+        )
+        var profile = DeviceModelProfile(
+            supportedAbis = setOf("arm64-v8a"),
+            availableRamBytes = 8L * 1024 * 1024 * 1024,
+            availableStorageBytes = 8L * 1024 * 1024 * 1024
+        )
+        val coordinator = createCoordinator(model, downloader, "activation-storage",
+            deviceProfile = { profile })
+        coordinator.install(model.id, model.version)
+        val file = File(temporaryFolder.root, "registry-activation-storage.json")
+        val registry = FileInstalledModelRegistry(file)
+        val before = file.readBytes()
+
+        profile = profile.copy(availableStorageBytes = 0L, availableRamBytes = 0L)
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.activate(model.id, model.version)
+        }
+        assertArrayEquals(before, file.readBytes())
+
+        profile = profile.copy(availableRamBytes = 8L * 1024 * 1024 * 1024, supportedAbis = setOf("x86"))
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.activate(model.id, model.version)
+        }
+        assertArrayEquals(before, file.readBytes())
+
+        profile = profile.copy(supportedAbis = setOf("arm64-v8a"))
+        coordinator.activate(model.id, model.version)
+        assertTrue(registry.list().single().active)
+    }
+
+    @Test
+    fun activationRejectsValidBytesOutsideManagedArtifactPath() {
+        val bytes = "verified model payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("activation-path-work"), bytes, interrupt = false
+        )
+        val coordinator = createCoordinator(model, downloader, "activation-path")
+        val installed = coordinator.install(model.id, model.version)
+        val external = temporaryFolder.newFile("external-artifact.bin").apply { writeBytes(bytes) }
+        val file = File(temporaryFolder.root, "registry-activation-path.json")
+        val registry = FileInstalledModelRegistry(file)
+        registry.upsert(installed.copy(artifactPath = external.absolutePath))
+        val before = file.readBytes()
+
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.activate(model.id, model.version)
+        }
+        assertArrayEquals(before, file.readBytes())
+        assertArrayEquals(bytes, external.readBytes())
+        assertTrue(File(installed.artifactPath).isFile)
+    }
+
+    @Test
+    fun activationRejectsSymlinkAtExpectedArtifactPathEvenWithValidBytes() {
+        val bytes = "verified model payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("activation-symlink-work"), bytes, interrupt = false
+        )
+        val coordinator = createCoordinator(model, downloader, "activation-symlink")
+        val installed = coordinator.install(model.id, model.version)
+        val artifact = File(installed.artifactPath)
+        val external = temporaryFolder.newFile("external-link-target.bin").apply { writeBytes(bytes) }
+        assertTrue(artifact.delete())
+        java.nio.file.Files.createSymbolicLink(artifact.toPath(), external.toPath())
+        try {
+            val file = File(temporaryFolder.root, "registry-activation-symlink.json")
+            val before = file.readBytes()
+            assertThrows(ModelManifestException::class.java) {
+                coordinator.activate(model.id, model.version)
+            }
+            assertArrayEquals(before, file.readBytes())
+            assertArrayEquals(bytes, external.readBytes())
+        } finally {
+            java.nio.file.Files.deleteIfExists(artifact.toPath())
+        }
+    }
+
+    @Test
     fun successfulInstallDiscardsTemporaryDownloadAndPersistsTask() {
         val bytes = "verified local model bytes".toByteArray()
         val model = descriptorFor(bytes)
@@ -442,19 +527,20 @@ class ModelCatalogInfrastructureTest {
         model: AiModelDescriptor,
         downloader: ModelArtifactDownloader,
         suffix: String,
-        catalog: VerifiedAiModelCatalog = createVerifiedCatalog(model, suffix).catalog
-    ) = ModelInstallationCoordinator(
-        catalog = catalog,
-        downloader = downloader,
-        artifactStore = FileModelArtifactStore(temporaryFolder.newFolder("models-$suffix")),
-        registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-$suffix.json")),
-        deviceProfile = {
+        catalog: VerifiedAiModelCatalog = createVerifiedCatalog(model, suffix).catalog,
+        deviceProfile: () -> DeviceModelProfile = {
             DeviceModelProfile(
                 supportedAbis = setOf("arm64-v8a"),
                 availableRamBytes = 8L * 1024 * 1024 * 1024,
                 availableStorageBytes = 8L * 1024 * 1024 * 1024
             )
-        },
+        }
+    ) = ModelInstallationCoordinator(
+        catalog = catalog,
+        downloader = downloader,
+        artifactStore = FileModelArtifactStore(temporaryFolder.newFolder("models-$suffix")),
+        registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-$suffix.json")),
+        deviceProfile = deviceProfile,
         nowEpochMillis = { 123L }
     )
 
