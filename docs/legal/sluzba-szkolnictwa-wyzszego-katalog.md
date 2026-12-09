@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
 # Służba szkolnictwa wyższego
 
 Katalog 69 formularzy. Źródło: oddzielne pliki JSON w `obywatel-android/app/src/main/assets/content/documents/official/`. Dokumenty są projektami, listami kontrolnymi lub rejestrami rzeczywistych aktów; nie są dokumentami publicznymi ani aktami nadającymi status akademicki. Szczegóły prawne: [katolicki uniwersytet i instytut](katolicki-uniwersytet-instytut-naukowy.md).

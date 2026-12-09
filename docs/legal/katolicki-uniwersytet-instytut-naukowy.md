@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
 # KATOLICKI UNIWERSYTET I INSTYTUT NAUKOWO-DYDAKTYCZNY
 
 Podsumowanie analizy prawnej — 9 grudnia 2026 r. Opracowanie informacyjne, nie akt erygowania, decyzja administracyjna, urzędowa wykładnia ani potwierdzenie jurysdykcji kościelnej.

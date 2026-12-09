@@ -972,7 +972,6 @@ private val armedServiceDocumentIds = setOf(
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
     id to when {
         id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions") -> "dashboard"
-        id.startsWith("higher_ed_") -> "other"
         else -> "hidden"
     }
 }

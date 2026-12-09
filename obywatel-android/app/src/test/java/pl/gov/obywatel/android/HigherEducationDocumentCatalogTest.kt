@@ -26,7 +26,7 @@ class HigherEducationDocumentCatalogTest {
             assertTrue(documentDisplayOptions.any { it.first == id })
             assertTrue(officialGraphicDocumentFields(id).isNotEmpty())
             assertEquals(DocumentRouteType.DOCUMENT, DocumentRouteRegistry.find(id)?.type)
-            assertEquals("other", defaultDocumentPlacements[id])
+            assertEquals("hidden", defaultDocumentPlacements[id])
             assertTrue(json.getJSONObject("defaults").getString("f0").contains("PROJEKT / REJESTR WEWNĘTRZNY"))
         }
     }
