@@ -207,4 +207,15 @@ class LegalDocumentContentTest {
         }
         assertTrue(guide.contains("nie potwierdza posiadania takiej kompetencji"))
     }
+
+    @Test
+    fun catholicUniversityGuideSeparatesPersonalCompetenceAndLegalAuthority() {
+        val guide = legalText("catholic_university_legal_framework")
+        listOf("INDYWIDUALNA INICJATYWA KATOLICKA", "competens auctoritas ecclesiastica",
+            "suprema auctoritas Ecclesiae", "Art. 2 § 2", "Art. 3 § 3",
+            "Faktycznie nabyte kompetencje", "Samostanowienie", "Kan. 808",
+            "Nie ustalono, że sama przynależność wyznaniowa").forEach { marker ->
+            assertTrue("Brak: $marker", guide.contains(marker))
+        }
+    }
 }

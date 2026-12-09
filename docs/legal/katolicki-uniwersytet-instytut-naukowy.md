@@ -148,3 +148,36 @@ Konkordat art. 15 ust. 2 stanowi podstawę umowy z 1999 r.; to § 8–10 umowy, 
 - Ustawa z 1990 r. (tekst pierwotny): https://api.sejm.gov.pl/eli/acts/DU/1990/386/text.html
 - Umowa Rządu RP z KEP z 1.07.1999 r., Dz.U. 1999 nr 63 poz. 727: https://eli.gov.pl/api/acts/DU/1999/727/text.html
 - PSWiN: https://eli.gov.pl/eli/DU/2026/1362/ogl
+
+## 14. INDYWIDUALNA INICJATYWA KATOLICKA, KOMPETENCJE I WŁAŚCIWOŚĆ WŁADZY
+
+### 14.1. Kompetentna władza kościelna a najwyższa władza
+
+Pojęcia competens auctoritas ecclesiastica (właściwa, kompetentna władza kościelna) oraz suprema auctoritas Ecclesiae (najwyższa władza Kościoła) nie są tożsame. Właściwość ocenia się w odniesieniu do konkretnej czynności. Nie każda inicjatywa naukowa, religijna lub organizacyjna wymaga decyzji najwyższej władzy kościelnej. Potestas ordinaria oznacza władzę zwyczajną związaną z urzędem, a potestas delegata — władzę delegowaną; zob. kan. 131 KPK.
+
+### 14.2. Kościół jako wspólnota wiernych i indywidualna inicjatywa
+
+Kościoła katolickiego nie należy utożsamiać wyłącznie z hierarchią. Kan. 204 i 208 KPK dotyczą wiernych i ich równej godności; kan. 215–216 dotyczą inicjatyw i zrzeszania się, przy czym użycie nazwy katolickiej podlega właściwym wymaganiom. Art. 2 § 2 Ex corde Ecclesiae rozróżnia formalną więź konstytutywną i statutową z Kościołem oraz instytucjonalne zobowiązanie podjęte przez osoby odpowiedzialne. Art. 3 § 3 dopuszcza zakładanie uniwersytetów z inicjatywy indywidualnych duchownych i świeckich, przy zachowaniu zgody właściwej władzy kościelnej na określenie uniwersytetu jako katolickiego, zgodnie z uzgodnionymi warunkami.
+
+§ 1 ust. 1 umowy Rządu RP z KEP stanowi szerszą kategorię niż szczególna regulacja szkół diecezjalnych i zakonnych w § 1 ust. 2. Można rozważać model uczelni niediecezjalnej i niezakonnej, z indywidualną inicjatywą założycielską. Sama przynależność do Kościoła, motywacja religijna lub osobista deklaracja nie przesądza jednak o spełnieniu warunku prowadzenia szkoły przez Kościół w rozumieniu umowy i art. 8 PSWiN.
+
+### 14.3. Faktycznie nabyte kompetencje a ich potwierdzenie
+
+Wiedza, umiejętności naukowe, dydaktyczne, zawodowe i organizacyjne mogą istnieć niezależnie od dokumentu potwierdzającego ich nabycie. Dokument może mieć charakter dowodowy, a nie konstytutywny. Nie należy utożsamiać braku urzędowego potwierdzenia z brakiem rzeczywistych umiejętności. W ocenie dorobku należy uwzględniać rzeczywiste osiągnięcia, publikacje, doświadczenie i zdolność do wykonywania zadań, w granicach właściwych wymagań prawnych.
+
+Kompetencja prawna do reprezentacji podmiotu, wykonywania jurysdykcji lub nadawania uznawanych stopni jest odrębnym zagadnieniem. Może wynikać bezpośrednio z prawa lub z właściwego aktu, urzędu albo delegacji; nie wystarcza do jej nabycia samo posiadanie wiedzy czy zdolności organizacyjnych. Ustalenie właściwości nie musi oznaczać uzyskania dodatkowego dokumentu konstytutywnego, jeżeli uprawnienie rzeczywiście istnieje z mocy prawa.
+
+### 14.4. Samostanowienie i wolność nauczania
+
+Art. 30, 31, 53 i 73 Konstytucji RP chronią godność, wolność człowieka, wolność sumienia i religii oraz wolność badań naukowych i nauczania. Człowiek może podejmować decyzje dotyczące własnej działalności i inicjować przedsięwzięcia naukowe, edukacyjne lub religijne w granicach prawa. Samostanowienie nie jest jednak równoznaczne z kompetencją do podejmowania wiążących decyzji w imieniu innych osób lub instytucji. Kan. 808 KPK rozróżnia katolicki charakter uniwersytetu od zgody właściwej władzy na używanie nazwy uniwersytetu katolickiego. Kan. 807 dotyczy prawa Kościoła do zakładania uniwersytetów.
+
+### 14.5. Wniosek dla modelu organizacyjnego
+
+Do rozważenia pozostaje uniwersytet z indywidualnej inicjatywy katolickiej, niediecezjalny i niezakonny, z autonomiczną strukturą organizacyjną, instytucjonalnym zobowiązaniem do zachowania charakteru katolickiego, nieodpłatną działalnością badawczą i dydaktyczną oraz rzeczywiście kompetentnymi współpracownikami. Model ten należy odróżniać od prywatnej inicjatywy inspirowanej katolicyzmem bez potwierdzonego statusu kościelnej szkoły wyższej. Nie ustalono, że sama przynależność wyznaniowa i faktyczne kompetencje naukowo-organizacyjne zastępują wymaganą zgodę z kan. 808 albo uprawnienie do nadawania stopni. Opracowanie nie potwierdza jurysdykcji żadnej konkretnej osoby.
+
+Podstawy do weryfikacji:
+- Konstytucja RP, art. 25, 30, 31, 53, 73: https://eli.gov.pl/eli/DU/1997/483/ogl
+- KPK, kan. 131, 204, 208, 215–216, 807–808: https://www.vatican.va/archive/cod-iuris-canonici/cic_index_en.html
+- Ex corde Ecclesiae, normy ogólne, art. 2 § 2 i art. 3 § 3: https://www.vatican.va/content/john-paul-ii/la/apost_constitutions/documents/hf_jp-ii_apc_15081990_ex-corde-ecclesiae.html
+- Konkordat, art. 15: https://eli.gov.pl/eli/DU/1998/318/ogl
+- Umowa Rządu RP z KEP z 1.07.1999 r., § 1: https://eli.gov.pl/api/acts/DU/1999/727/text.html
