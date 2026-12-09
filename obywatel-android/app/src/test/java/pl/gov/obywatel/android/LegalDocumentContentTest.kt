@@ -199,4 +199,12 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("statusu konsultacyjnego ECOSOC"))
     }
 
+    @Test
+    fun catholicUniversityGuideCoversFoundingAndLimits() {
+        val guide = legalText("catholic_university_legal_framework")
+        listOf("Art. 8 ust. 1", "Art. 7 ust. 1 pkt 8", "Art. 23", "Ex corde Ecclesiae", "Kan. 808", "Professor Extraordinarius Instituti", "WOLONTARIAT", "§ 6 ust. 2", "§ 8–9", "nie państwowy tytuł naukowy").forEach { marker ->
+            assertTrue("Brak: $marker", guide.contains(marker))
+        }
+        assertTrue(guide.contains("nie potwierdza posiadania takiej kompetencji"))
+    }
 }
