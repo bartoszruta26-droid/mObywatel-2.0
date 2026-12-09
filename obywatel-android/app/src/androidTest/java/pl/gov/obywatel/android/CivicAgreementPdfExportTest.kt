@@ -67,7 +67,15 @@ class CivicAgreementPdfExportTest {
                 assertTrue(pdf.numberOfPages >= 1)
                 val text = extractedText(pdf)
                 val normalized = compact(text)
-                fields.values.forEach { assertTrue("Missing value: $it", normalized.contains(compact(it))) }
+                fields.values.forEach { value ->
+                    var previousPosition = -1
+                    value.lineSequence().forEach { inputLine ->
+                        val position = normalized.indexOf(compact(inputLine))
+                        assertTrue("Missing value line: $inputLine", position >= 0)
+                        assertTrue("Value lines are out of order: $value", position > previousPosition)
+                        previousPosition = position
+                    }
+                }
                 (0..26).forEach {
                     assertEquals("Duplicated or missing field f$it",
                         if (it == 18) 2 else 1, occurrences(normalized, marker(it)))
@@ -76,7 +84,11 @@ class CivicAgreementPdfExportTest {
                     assertEquals("Duplicated or missing section $it", 1, occurrences(normalized, "§$it."))
                 }
                 assertTrue(normalized.contains(compact(asset.getString("note"))))
-                assertTrue(text.contains("LINIAPIERWSZA\nLINIADRUGA"))
+                // A page header/footer may separate input lines. Each input newline
+                // must still produce its own line, exactly once and in input order.
+                val extractedLines = text.lineSequence().map { it.trim() }.toList()
+                assertEquals(1, extractedLines.count { it == "LINIAPIERWSZA" })
+                assertEquals(1, extractedLines.count { it == "LINIADRUGA" })
                 assertEquals(1, occurrences(normalized, "PodpisstronyA"))
                 assertEquals(1, occurrences(normalized, "PodpisstronyB"))
                 assertTrue(normalized.indexOf("PodpisstronyA") < normalized.indexOf(marker(25)))

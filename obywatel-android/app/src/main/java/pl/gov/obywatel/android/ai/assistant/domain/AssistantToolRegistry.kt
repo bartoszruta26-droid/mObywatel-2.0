@@ -5,6 +5,8 @@ package pl.gov.obywatel.android.ai.assistant.domain
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 enum class AssistantToolRisk(val requiresConfirmation: Boolean) {
     READ_PUBLIC(false),
@@ -241,6 +243,7 @@ class AssistantToolRegistry(
         proposal: LlmToolCallProposal,
         policy: AssistantToolSessionPolicy
     ): AssistantToolDispatchResult {
+        currentCoroutineContext().ensureActive()
         val calls = sessionCalls.computeIfAbsent(policy.sessionId) { SessionCalls() }
         if (calls.attempts.getAndUpdate { if (it < maxCallsPerSession) it + 1 else it } >= maxCallsPerSession) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.CALL_LIMIT_REACHED)
@@ -315,6 +318,7 @@ class AssistantToolRegistry(
                     AssistantToolRejection.CONFIRMATION_UNAVAILABLE
                 )
             }
+            currentCoroutineContext().ensureActive()
             if (!approved) return AssistantToolDispatchResult.ConfirmationDeclined
         }
 
@@ -325,6 +329,7 @@ class AssistantToolRegistry(
                 referencedDocumentIds = referencedDocumentIds
             ) {
                 try {
+                    currentCoroutineContext().ensureActive()
                     tool.execute(proposal.argumentsJson)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -340,6 +345,7 @@ class AssistantToolRegistry(
             )
         }
 
+        currentCoroutineContext().ensureActive()
         return when (authorizationResult) {
             is AssistantToolExecutionAuthorizationResult.Executed ->
                 AssistantToolDispatchResult.Executed(authorizationResult.result)
