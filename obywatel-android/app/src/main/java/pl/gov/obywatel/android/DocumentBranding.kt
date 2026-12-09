@@ -26,6 +26,9 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -37,7 +40,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -1730,33 +1735,90 @@ internal fun DocumentBrandAssetsScreen(onBack: () -> Unit, fixedTarget: String? 
     }
 }
 
+private data class DocumentPdfExportSnapshot(
+    val title: String,
+    val owner: String,
+    val documentType: String,
+    val values: Map<String, String>,
+    val templateText: OfficialTemplateText?
+)
+
 @Composable
-internal fun DocumentPdfExportButton(title: String, values: Map<String,String>, modifier: Modifier = Modifier, documentType: String = "official", ownerDefault: String = "") {
-    val context= LocalContext.current
+internal fun DocumentPdfExportButton(
+    title: String,
+    values: Map<String, String>,
+    modifier: Modifier = Modifier,
+    documentType: String = "official",
+    ownerDefault: String = "",
+    templateText: OfficialTemplateText? = null,
+    enabled: Boolean = true
+) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var owner by remember(title, ownerDefault) { mutableStateOf(ownerDefault) }
     var status by remember { mutableStateOf("") }
     var exporting by remember { mutableStateOf(false) }
-    val create= rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        if(uri!=null) runCatching { DocumentPdfRenderer.write(context,uri,title,owner,documentType,values) }
-            .onSuccess { status="Utworzono PDF. Plik można teraz podpisać obsługiwanym podpisem elektronicznym." }
-            .onFailure { status="Eksport PDF nie powiódł się: "+(it.message ?: "błąd") }
-    }
-    OutlinedTextField(owner,{owner=it},label={Text("Zestaw identyfikacji podmiotu (nazwa)")},modifier=Modifier.fillMaxWidth())
-    Button(onClick={
-        scope.launch {
-            exporting = true
-            status = "Sprawdzanie przypisanych grafik i pobieranie pełnych plików…"
-            runCatching { DocumentBrandStore.ensureFullGraphicsForPdf(context, documentType, owner) }
-                .onSuccess {
-                    status = "Grafiki gotowe. Wybierz miejsce zapisu PDF."
-                    create.launch(title.replace(Regex("[^A-Za-z0-9_-]"),"_").take(50).ifBlank { "dokument" }+".pdf")
-                }
-                .onFailure { status = "Nie można przygotować grafik do PDF: "+(it.message ?: "błąd") }
+    var pendingExport by remember { mutableStateOf<DocumentPdfExportSnapshot?>(null) }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val snapshot = pendingExport
+        pendingExport = null
+        if (uri == null) {
             exporting = false
+        } else if (snapshot == null) {
+            // A recreated screen must not write newer/different fields to an older picker result.
+            exporting = false
+            status = "Nie zachowano danych eksportu. Rozpocznij eksport ponownie."
+        } else {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        DocumentPdfRenderer.write(context, uri, snapshot.title, snapshot.owner,
+                            snapshot.documentType, snapshot.values, snapshot.templateText)
+                    }
+                    status = "Utworzono PDF. Plik można teraz podpisać obsługiwanym podpisem elektronicznym."
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    status = "Eksport PDF nie powiódł się: " + (e.message ?: "błąd")
+                } finally {
+                    exporting = false
+                }
+            }
         }
-    },modifier=modifier.fillMaxWidth(), enabled=!exporting) { Text(if(exporting) "Przygotowywanie…" else "Eksportuj dokument do PDF") }
-    if(status.isNotBlank()) Text(status,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+    }
+    OutlinedTextField(owner, { owner = it }, label = { Text("Zestaw identyfikacji podmiotu (nazwa)") },
+        modifier = Modifier.fillMaxWidth())
+    Button(onClick = {
+        val snapshot = DocumentPdfExportSnapshot(title, owner, documentType, values.toMap(), templateText)
+        pendingExport = snapshot
+        exporting = true
+        scope.launch {
+            try {
+                if (snapshot.documentType == CivicInterventionAgreementRenderer.DOCUMENT_ID) {
+                    require(!snapshot.templateText?.text.isNullOrBlank()) {
+                        "Brak pełnego tekstu porozumienia. Eksport jest niedostępny."
+                    }
+                }
+                status = "Sprawdzanie przypisanych grafik i pobieranie pełnych plików…"
+                DocumentBrandStore.ensureFullGraphicsForPdf(context, snapshot.documentType, snapshot.owner)
+                status = "Grafiki gotowe. Wybierz miejsce zapisu PDF."
+                create.launch(snapshot.title.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                    .take(50).ifBlank { "dokument" } + ".pdf")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                pendingExport = null
+                exporting = false
+                throw e
+            } catch (e: Exception) {
+                pendingExport = null
+                exporting = false
+                status = "Nie można przygotować PDF: " + (e.message ?: "błąd")
+            }
+        }
+    }, modifier = modifier.fillMaxWidth(), enabled = enabled && !exporting) {
+        Text(if (exporting) "Przygotowywanie…" else "Eksportuj dokument do PDF")
+    }
+    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary)
 }
 
 private data class PdfBrandElement(val id:String,val x:Float,val y:Float,val width:Float,val height:Float)
@@ -1782,8 +1844,15 @@ private fun drawPdfBrandImage(canvas:android.graphics.Canvas,bitmap:Bitmap,eleme
     )
     canvas.drawBitmap(bitmap,null,target,paint)
 }
-private object DocumentPdfRenderer {
-    fun write(context: Context, uri: Uri, title: String, owner: String, documentType: String, values: Map<String,String>) {
+internal object DocumentPdfRenderer {
+    fun write(context: Context, uri: Uri, title: String, owner: String, documentType: String,
+              values: Map<String,String>, templateText: OfficialTemplateText? = null) {
+        if (documentType == CivicInterventionAgreementRenderer.DOCUMENT_ID) {
+            val document = requireNotNull(templateText) { "Brak pełnego tekstu porozumienia." }
+            require(document.text.isNotBlank()) { "Pełny tekst porozumienia jest pusty." }
+            writeTemplate(context, uri, title, owner, documentType, document)
+            return
+        }
         val pdf=PdfDocument()
         // Authority-issued originals are never reproduced by the app.
         val renderedTitle = pdfDocumentDisplayTitle(documentType, title)
@@ -1856,5 +1925,107 @@ private object DocumentPdfRenderer {
         finishPage()
         context.contentResolver.openOutputStream(uri)?.use { pdf.writeTo(it) } ?: error("Nie można zapisać wybranego pliku PDF.")
         pdf.close()
+    }
+
+    /** Full agreement body, shared with both previews; no automatic signature/seal footer. */
+    private fun writeTemplate(context: Context, uri: Uri, title: String, owner: String,
+                              documentType: String, document: OfficialTemplateText) {
+        val pageWidth = 595
+        val pageHeight = 842
+        val margin = 48
+        val contentWidth = pageWidth - 2 * margin
+        val contentBottom = pageHeight - 60
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(35, 48, 60)
+            textSize = 11f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        fun layout(text: String, start: Int = 0, end: Int = text.length, textPaint: TextPaint = paint) =
+            StaticLayout.Builder.obtain(text, start, end, textPaint, contentWidth)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false)
+                .setLineSpacing(3f, 1f).setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
+                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
+        val text = document.text
+        val body = layout(text)
+        val titlePaint = TextPaint(paint).apply {
+            textSize = 13f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val titleLayout = layout(pdfDocumentDisplayTitle(documentType, title), textPaint = titlePaint)
+        val titleTop = 118
+        val contentTop = maxOf(158, titleTop + titleLayout.height + 18)
+        require(contentTop + paint.fontSpacing <= contentBottom) { "Nagłówek dokumentu jest zbyt długi." }
+        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(95, 108, 120)
+            textSize = 8f
+        }
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(210, 220, 230)
+            strokeWidth = 0.7f
+        }
+        val flag = DocumentBrandStore.authorizedImageForDocument(context, documentType, owner, "Flaga")
+        val logo = DocumentBrandStore.authorizedImageForDocument(context, documentType, owner, "Logo")
+        val crest = DocumentBrandStore.authorizedImageForDocument(context, documentType, owner, "Herb")
+            ?: DocumentBrandStore.authorizedImageForDocument(context, documentType, owner, "Godło")
+        val background = DocumentBrandStore.authorizedImageForDocument(context, documentType, owner, "Tło dokumentu")
+        val watermark = DocumentBrandStore.authorizedImageForDocument(context, documentType, owner, "Znak wodny")
+        val pdf = PdfDocument()
+        try {
+            var startLine = 0
+            var pageNo = 1
+            while (startLine < body.lineCount) {
+                val offset = body.getLineTop(startLine)
+                var endLine = startLine + 1
+                while (endLine < body.lineCount &&
+                    body.getLineBottom(endLine) - offset <= contentBottom - contentTop) endLine++
+                val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNo).create())
+                val canvas = page.canvas
+                background?.let {
+                    canvas.drawBitmap(it, null, Rect(0, 0, pageWidth, pageHeight),
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 42 })
+                }
+                watermark?.let {
+                    canvas.save()
+                    canvas.rotate(-28f, pageWidth / 2f, pageHeight / 2f)
+                    canvas.drawBitmap(it, null, Rect(95, 330, 500, 735),
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 24 })
+                    canvas.restore()
+                }
+                fun drawAsset(bitmap: Bitmap?, id: String) {
+                    bitmap?.let {
+                        drawPdfBrandImage(canvas, it, PdfBrandLayout.elements.first { element -> element.id == id },
+                            Paint(Paint.ANTI_ALIAS_FLAG))
+                    }
+                }
+                drawAsset(flag, "flag")
+                drawAsset(crest, "crest")
+                drawAsset(logo, "logo")
+                canvas.drawText(owner.ifBlank { "Dokument" }, margin.toFloat(), 98f, small)
+                canvas.save()
+                canvas.translate(margin.toFloat(), titleTop.toFloat())
+                titleLayout.draw(canvas)
+                canvas.restore()
+                canvas.drawLine(margin.toFloat(), (contentTop - 12).toFloat(),
+                    (pageWidth - margin).toFloat(), (contentTop - 12).toFloat(), line)
+
+                // Draw only this page's character range. A clip of the full layout can
+                // leave invisible text from other pages in an extractable PDF stream.
+                val pageBody = layout(text, body.getLineStart(startLine), body.getLineEnd(endLine - 1))
+                canvas.save()
+                canvas.translate(margin.toFloat(), contentTop.toFloat())
+                pageBody.draw(canvas)
+                canvas.restore()
+                canvas.drawLine(margin.toFloat(), (pageHeight - 49).toFloat(),
+                    (pageWidth - margin).toFloat(), (pageHeight - 49).toFloat(), line)
+                canvas.drawText("Strona $pageNo", margin.toFloat(), (pageHeight - 35).toFloat(), small)
+                pdf.finishPage(page)
+                startLine = endLine
+                pageNo++
+            }
+            context.contentResolver.openOutputStream(uri, "wt")?.use { pdf.writeTo(it) }
+                ?: error("Nie można zapisać wybranego pliku PDF.")
+        } finally {
+            pdf.close()
+        }
     }
 }
