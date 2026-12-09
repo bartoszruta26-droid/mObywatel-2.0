@@ -202,7 +202,7 @@ class LegalDocumentContentTest {
     @Test
     fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
         val text = legalText("civic_protection_audit")
-        assertTrue(text.length > 30_000)
+        assertTrue(text.length > 35_000)
         assertTrue(text.contains("STANOWISKO USTROJOWE PROJEKTU"))
         assertTrue(text.contains("OCENA PRAWA OBOWIĄZUJĄCEGO"))
         assertTrue(text.contains("Art. 7 wyklucza domniemanie kompetencji władczych"))
@@ -224,6 +224,12 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("postulat autorski, nie istniejący w prawie rodzaj mandatu"))
         assertTrue(text.contains("Nie wolno uzależniać pomocy, zwolnienia osoby ujętej"))
         assertTrue(text.contains("26. ŹRÓDŁA UZUPEŁNIENIA I WNIOSKI"))
+        assertTrue(text.contains("23.2.1. Materialny charakter oskarżycielski i obronny a status procesowy"))
+        assertTrue(text.contains("Art. 167 KPK"))
+        assertTrue(text.contains("nie przekształca przedstawiciela społecznego w oskarżyciela publicznego ani obrońcę"))
+        assertTrue(text.contains("27. WZÓR CYWILNEGO WNIOSKU O ZWROT KOSZTÓW INTERWENCJI SPOŁECZNEJ"))
+        assertTrue(text.contains("Dokument prywatny – nie jest mandatem karnym, grzywną ani decyzją urzędową."))
+        assertTrue(text.contains("nie tworzy samoistnie obowiązku zapłaty"))
     }
 
 }
