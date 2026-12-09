@@ -15,9 +15,17 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[adres siedziby na podstawie tytułu do lokalu]; [dokument prawa korzystania, warunki lokalowe, dostępność].",
+    "f3": "Proponowana biblioteka cyfrowa: otwarte wydania źródeł biblijnych i patrystycznych, katalogi bibliotek, publikacje dostępne legalnie; [wykaz faktycznych zasobów].",
+    "f4": "Komputer, łącze internetowe, dostępne materiały dydaktyczne, bezpieczna przestrzeń spotkań; [inwentaryzacja].",
+    "f5": "Proponowana platforma e-learningowa z indywidualnymi kontami, ochroną danych i materiałami; wybór po weryfikacji zasobów.",
+    "f6": "Regulamin bezpieczeństwa, kopie zapasowe, ochrona danych, dostępność; weryfikacja wymagań dla lokalu.",
+    "f7": "[koordynator, administrator, prowadzący i bibliotekarz — rzeczywiste osoby po ustaleniu].",
+    "f8": "Plan etapowy: audyt zasobów, uzupełnienie braków, uruchomienie i przegląd; [terminy i budżet].",
+    "f9": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f10": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

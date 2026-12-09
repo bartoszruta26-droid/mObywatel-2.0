@@ -16,10 +16,18 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
-    "f8": "§ 6 ust. 2 dotyczy władz istniejącej szkoły; nie jest pozwoleniem na samo erygowanie. Niezależnie ustalić termin 7 dni dla konta POL-on."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Minister właściwy do spraw szkolnictwa wyższego i nauki.",
+    "f3": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty status, bez domniemania objęcia umową]",
+    "f4": "[pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]; [uprawniony przedstawiciel i podstawa reprezentacji]",
+    "f5": "[autentyczny akt i rzeczywista data utworzenia]",
+    "f6": "Projekt statutu, 20 rozdziałów, 41 paragrafów; [ostateczny statut i akt jego prawnie skutecznego przyjęcia].",
+    "f7": "Projekt kursu nieformalnego 120 godzin; formalne plany studiów [jeśli rzeczywiście prowadzone zgodnie z prawem].",
+    "f8": "Projekt pisma przewodniego: Po potwierdzeniu statusu szkoły objętej § 1 umowy z 1 lipca 1999 r. przekazuję jej rzeczywiście przyjęty statut i dokumentację wymaganą przez § 6 ust. 2, adekwatną do prowadzonej działalności. [wykaz faktycznie dołączonych dokumentów]. Pismo nie zastępuje utworzenia uczelni ani decyzji dotyczącej kierunku studiów.",
+    "f9": "[data i dowód przekazania]; nie oznaczono jako wysłane.",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

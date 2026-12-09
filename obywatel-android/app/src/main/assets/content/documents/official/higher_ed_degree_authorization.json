@@ -15,9 +15,17 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); nauki teologiczne (projekt).",
+    "f3": "Docelowo stopień doktora i doktora habilitowanego; odrębnie kwestia tytułu profesora. Nie przewiduje się stopni kanonicznych.",
+    "f4": "Art. 185 i 218 PSWiN; § 8–9 umowy z 1999 r. — aktualne zastosowanie wymaga odrębnego rozstrzygnięcia.",
+    "f5": "[rzeczywista kategoria naukowa albo udokumentowana podstawa szczególna]; nie przypisano kategorii.",
+    "f6": "[rzeczywista kadra, etaty, wyniki i decyzje]; wolontariat nie jest etatem.",
+    "f7": "[autentyczne decyzje, dokumenty uprawnień i stanowiska właściwych organów].",
+    "f8": "Plan przyszły; nie potwierdzono żadnego uprawnienia do nadawania stopni; nie wszczynać procedur przed jego nabyciem.",
+    "f9": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f10": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

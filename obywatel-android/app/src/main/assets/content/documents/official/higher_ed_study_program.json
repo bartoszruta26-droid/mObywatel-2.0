@@ -17,9 +17,19 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Podstawy teologii i chrześcijaństwa pierwotnego — projekt kursu nieformalnego, nie formalne studia.",
+    "f3": "Poznanie źródeł biblijnych i patrystycznych, metod interpretacji, historii wspólnot, podstaw teologii i etyki; umiejętność krytycznej analizy źródeł.",
+    "f4": "Osoby zainteresowane pełnoletnie; zgłoszenie i akceptacja regulaminu, bez fikcyjnego wymogu posiadania statusu studenta.",
+    "f5": "1. Wprowadzenie do teologii (12 h); 2. Biblia i hermeneutyka (24 h); 3. Patrologia i historia Kościoła (24 h); 4. Teologia systematyczna (24 h); 5. Etyka i antropologia (12 h); 6. Metodologia i seminarium (24 h).",
+    "f6": "Proponowane 120 godzin w 24 tygodniach: średnio 5 h tygodniowo. Harmonogram uzgodnić z kadrą.",
+    "f7": "Wykłady, seminaria, analiza źródeł, bibliografia, dyskusje i nauczanie zdalne po zapewnieniu dostępności.",
+    "f8": "[prowadzący, udokumentowane kwalifikacje, rzeczywiste podstawy współpracy i zgody wymagane przy nauczaniu teologii].",
+    "f9": "Prace źródłowe, dyskusje, sprawdziany i końcowy projekt; proponowane zaliczenie wszystkich modułów oraz 80% uczestnictwa.",
+    "f10": "Zaświadczenie o rzeczywistym ukończeniu kursu i efektach, bez nadawania ustawowego tytułu zawodowego, stopnia ani uprawnień.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

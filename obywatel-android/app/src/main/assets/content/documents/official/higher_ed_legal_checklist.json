@@ -17,9 +17,19 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Projekt niediecezjalnej, niezakonnej uczelni katolickiej z indywidualnej inicjatywy duchownego; alternatywnie instytucja naukowo-dydaktyczna bez statusu uczelni.",
+    "f3": "[pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]; [imię i nazwisko inicjatora; deklarowana posługa biskupa tytularnego Kościoła pierwotnego — właściwość do zweryfikowania]; [dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f4": "Projektowana nazwa; zgoda z kan. 808 i art. 3 § 3 Ex corde Ecclesiae: [nieudokumentowana w projekcie].",
+    "f5": "Art. 8 PSWiN — wyłącznie po ustaleniu rzeczywistego statusu uczelni prowadzonej przez Kościół. Art. 7 ust. 1 pkt 8 — odrębna ścieżka dla podmiotu faktycznie prowadzącego głównie samodzielną i ciągłą działalność naukową.",
+    "f6": "[status i podstawa prawna]; ustalić reprezentację, ewentualne powiadomienia i identyfikatory; nie zakładać zwolnienia.",
+    "f7": "§ 6 ust. 2 umowy z KEP — stosownie do statusu i zakresu; § 7 rozporządzenia POL-on: dla uczelni kościelnej 7 dni od skutecznego utworzenia; dla innego podmiotu naukowego nie wcześniej niż po roku.",
+    "f8": "Brak potwierdzonych w projekcie uprawnień do stopni i formalnych studiów; § 8–9 umowy i aktualne PSWiN wymagają odrębnego ustalenia. Stopnie kanoniczne nieprzewidziane.",
+    "f9": "Plan wolontariatu; uprawniony korzystający, rzeczywiste porozumienia i kwalifikacje. Pracownicy etatowi i wolontariusze wykazywani osobno.",
+    "f10": "Do rozstrzygnięcia: umocowanie, zgoda, podmiot prowadzący, siedziba, akt i data, status akademicki, administrator POL-on, identyfikatory i adresy. Opracowanie: catholic_university_legal_framework.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

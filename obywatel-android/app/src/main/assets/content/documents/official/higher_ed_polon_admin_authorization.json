@@ -16,9 +16,18 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[rzeczywisty kierownik, akt powołania i umocowanie]",
+    "f3": "[imiona i nazwisko administratora]",
+    "f4": "[e-mail administratora]",
+    "f5": "Obsługa konta po przyznaniu dostępu, przydzielanie ról zgodnie z zasadą minimalnych uprawnień, aktualizowanie prawdziwych danych.",
+    "f6": "Od rzeczywistego upoważnienia do odwołania lub ustania funkcji; [daty].",
+    "f7": "Poufność, indywidualne konta, zabezpieczenie dostępu, nieudostępnianie haseł, rejestrowanie zmian i incydentów.",
+    "f8": "Odwołanie przez właściwego kierownika; niezwłoczne odebranie uprawnień po ustaniu podstawy.",
+    "f9": "[autentyczne upoważnienie, akt powołania i potwierdzenie przydzielenia roli przez system]",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

@@ -16,9 +16,18 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Konto, wykaz instytucji i pozostałe właściwe moduły; stosować adekwatnie do statusu.",
+    "f3": "[data rzeczywistego zdarzenia]",
+    "f4": "[data uzyskania informacji]",
+    "f5": "§ 7 ust. 2: 7 dni dla uczelni kościelnej od utworzenia; § 8: 30 dni od konta na odpowiednie dane; dalsze terminy wg § 9–16 w zakresie właściwym dla podmiotu.",
+    "f6": "[uprawniony kierownik lub administrator]",
+    "f7": "[opis faktycznej zmiany i dokument źródłowy]",
+    "f8": "[data wprowadzenia w systemie]",
+    "f9": "[dowód wykonania, status; projekt nie potwierdza założenia konta].",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [
