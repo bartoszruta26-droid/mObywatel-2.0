@@ -16,10 +16,18 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
-    "f8": "Wyrażam wolę podjęcia działań organizacyjnych zmierzających do utworzenia instytucji naukowo-dydaktycznej o charakterze teologicznym. Deklaracja nie zastępuje wymaganego aktu właściwej władzy ani uzyskania uprawnień akademickich."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[imię i nazwisko inicjatora; deklarowana posługa biskupa tytularnego Kościoła pierwotnego — właściwość do zweryfikowania]; [adres do korespondencji, e-mail]",
+    "f3": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); Universitas Catholica Ecclesiae Primitivae; [adres siedziby na podstawie tytułu do lokalu]",
+    "f4": "Rozwijanie nauk teologicznych, badań nad chrześcijaństwem pierwotnym, etyki, filozofii i historii; nieodpłatne upowszechnianie wiedzy i służba dobru wspólnemu.",
+    "f5": "Projekt niediecezjalnej i niezakonnej uczelni z indywidualnej inicjatywy duchownego, działającej w ramach uprawnionego podmiotu; [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f6": "Badania naukowe; seminaria, wykłady i kursy nieformalne; formalne studia oraz awanse naukowe wyłącznie po uzyskaniu odpowiedniej podstawy prawnej.",
+    "f7": "Nieodpłatność kształcenia nieformalnego; dobrowolne darowizny, zasoby własne i współpraca; bez deklarowania nieistniejących środków.",
+    "f8": "Wyrażam wolę podjęcia działań organizacyjnych zmierzających do utworzenia instytucji teologicznej pod projektowaną nazwą Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana). Zobowiązuję się do przygotowania statutu, programów, udokumentowania kompetencji i uzyskania wymaganych zgód. Oświadczenie nie jest aktem erygowania ani decyzją o uznaniu uczelni.",
+    "f9": "Ustalić rzeczywistego prowadzącego i właściwość organu; zgodę na nazwę, status prawny, siedzibę, kadrę, zasoby i datę skutecznego utworzenia. Następnie wykonać właściwe obowiązki informacyjne.",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

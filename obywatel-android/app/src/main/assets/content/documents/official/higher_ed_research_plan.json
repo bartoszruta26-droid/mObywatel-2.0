@@ -17,9 +17,19 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Nauki teologiczne — źródła chrześcijaństwa pierwotnego, teologia systematyczna, etyka i recepcja tradycji.",
+    "f3": "Jak źródła biblijne i patrystyczne kształtowały wspólnoty? Jak interpretacje tradycji wpływają na współczesną refleksję etyczną?",
+    "f4": "Analiza źródeł, krytyka historyczna, hermeneutyka, przegląd literatury, recenzja koleżeńska; rozróżnienie twierdzeń teologicznych i empirycznych.",
+    "f5": "[rzeczywiści badacze i dorobek], proponowany koordynator i recenzenci; wolontariat odrębnie.",
+    "f6": "12 miesięcy od rzeczywistego rozpoczęcia: 1–3 bibliografia, 4–6 analiza, 7–9 seminaria, 10–12 redakcja i recenzja.",
+    "f7": "Cytowanie źródeł, ochrona danych, prawa autorskie, jawność metod; uzyskanie zgód gdy wymagane.",
+    "f8": "Biblioteka, dostęp do źródeł i sprzętu; [rzeczywiste koszty i finansowanie].",
+    "f9": "Proponowane: 2 opracowania przeglądowe, 4 seminaria, raport roczny; wyniki i recenzje dokumentować dopiero po wykonaniu.",
+    "f10": "Liczba ukończonych opracowań, seminariów, recenzji, dostępnych źródeł i rzeczywistych publikacji.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

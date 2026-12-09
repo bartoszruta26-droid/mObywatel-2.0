@@ -17,9 +17,19 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f11": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Projekt statutu, rozdziały VIII–XI; art. 116 i art. 8 PSWiN stosownie do statusu instytucji.",
+    "f3": "Professor Instituti / Professor Universitatis — wewnętrzne funkcje, jeśli dopuszcza właściwe prawo; rzeczywisty zakres badań i nauczania.",
+    "f4": "Professor Ordinarius / Professor Extraordinarius — odrębne rangi instytucjonalne, bez automatycznego utożsamiania z tytułem państwowym.",
+    "f5": "Professor Invitatus — czasowa, udokumentowana współpraca na określony okres.",
+    "f6": "Professor Honorarius — wyróżnienie za rzeczywiste zasługi, nie stanowisko pracy ani stopień.",
+    "f7": "Dorobek naukowy lub zawodowy, doświadczenie dydaktyczne, kwalifikacje wymagane prawem, ocena etyczna.",
+    "f8": "Ocena portfolio przez bezstronnych recenzentów; decyzja właściwego organu po weryfikacji podstawy.",
+    "f9": "Wskazywać pełną nazwę instytucji i charakter funkcji. Okres według rzeczywistego aktu; proponowane przeglądy roczne.",
+    "f10": "Zgodnie ze statutem i podstawą współpracy; uzasadnienie, możliwość złożenia zastrzeżeń.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

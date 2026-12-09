@@ -16,9 +16,18 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f3": "[imię i nazwisko inicjatora; deklarowana posługa biskupa tytularnego Kościoła pierwotnego — właściwość do zweryfikowania]",
+    "f4": "Projektowana inicjatywa i organizacja naukowo-dydaktyczna; kompetencja do erygowania i reprezentacji wymaga odrębnego ustalenia.",
+    "f5": "Art. 15 Konkordatu; § 1 umowy z 1999 r.; kan. 807–808; Ex corde Ecclesiae, normy ogólne art. 2 § 2 i 3 § 3; właściwy akt i statut podmiotu do wskazania.",
+    "f6": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f7": "[zakres przedmiotowy, terytorialny i czasowy wynikający z rzeczywistej podstawy prawnej]",
+    "f8": "Niezweryfikowana; kwalifikacje osobiste nie są tożsame z jurysdykcją ani zgodą na nazwę.",
+    "f9": "[oryginały lub kopie dokumentów, weryfikacja ich autentyczności, stanowisko właściwej władzy]",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

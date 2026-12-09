@@ -15,9 +15,17 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Pracownik, współpracownik, wolontariusz, profesor wizytujący, osoba afiliowana; statusy rozłączne w ewidencji.",
+    "f3": "Udokumentowana wiedza, kompetencje dydaktyczne, dorobek, doświadczenie, wymagania prawne i kościelne odpowiednie dla dyscypliny.",
+    "f4": "Portfolio, publikacje, próbny wykład, recenzje, weryfikacja kwalifikacji; wyłączenie konfliktu interesów.",
+    "f5": "Wniosek, ocena merytoryczna, uzasadniona decyzja właściwego organu, odrębna umowa lub porozumienie.",
+    "f6": "Rzetelność badań, etyka, ochrona danych, prawa autorskie, bezpieczeństwo uczestników.",
+    "f7": "Proponowana coroczna ocena; udokumentowane zadania i rezultaty.",
+    "f8": "Wygaśnięcie okresu, wypowiedzenie lub rozwiązanie na zasadach właściwej umowy; protokół przekazania dokumentacji.",
+    "f9": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f10": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [

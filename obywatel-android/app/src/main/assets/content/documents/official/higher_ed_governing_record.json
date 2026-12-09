@@ -15,9 +15,17 @@
     "Data, miejscowość i podpis — jeśli właściwe"
   ],
   "defaults": {
-    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
-    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
-    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); projektowany organ założycielski / rektor / rada naukowa",
+    "f3": "[osoba i rzeczywiście powierzona funkcja]",
+    "f4": "[podstawa statutowa i kompetencja organu]",
+    "f5": "[numer i data autentycznego aktu — nie nadano]",
+    "f6": "Projekt 4 lata dla rektora; rzeczywisty okres zgodnie z aktem.",
+    "f7": "Kierowanie działalnością i dokumentacją w granicach umocowania; rada opiniodawcza.",
+    "f8": "Nieobsadzone w dokumentacji projektu; uzupełnić wyłącznie po rzeczywistym powołaniu.",
+    "f9": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f10": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
   },
   "suggestions": {
     "f0": [
