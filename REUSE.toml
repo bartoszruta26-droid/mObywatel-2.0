@@ -64,3 +64,9 @@ path = ["docs/legal/wniosek-zwrot-vat-mngo-fundacja-aria.md"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 bartoszruta26-droid"
 SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["docs/openmed/ANDROID_AI_CONVERGENCE_MATRIX.json"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 bartoszruta26-droid"
+SPDX-License-Identifier = "CC0-1.0"

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
 # OpenMed Clinical AI — lista prac
 
 Data: 2026-12-09. Wszystkie zadania: **planowane**. P0 = bramka bezpieczeństwa/niezbędna zależność, P1 = podstawowa funkcja, P2 = rozszerzenie. Numeracja wersji dotyczy projektu OpenMed, nie wersji APK.
