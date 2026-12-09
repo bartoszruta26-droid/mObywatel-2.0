@@ -51,6 +51,8 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | [#395](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/395) | scalony | `19dd1c18a303e8576a09be6d43903c9448faeb15` | Historia zachowana w #396; odbiór tego pakietu nie zastępuje testu UI ani podłączenia runtime. |
 | [#396](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/396) | scalony | `f3ba427c2a51a8d27da37ae54d12ef7d41f6b548` | Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. |
 | [#397](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/397) | scalony | `58babeace5f84b6fb9ac0e4e495497ba3fb41500` | Main `131eb29fa719bcadd2bd0a3376a885081f47c83e`; drzewo identyczne z testowanym połączeniem. Sześć kontroli PR i trzy kontrole push/main zakończone sukcesem; nowe APK wskazuje ten sam commit. |
+| [#398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/398) | otwarty; źródło nieuzgodnione | `55deb7ebee39f2b60a8f0414b4549f57d6250b68` | Historia zachowana w kandydacie P2 `d3db3d52069d0982ffe61a8225d64653bac2de48` na osobnej gałęzi. Opis PR wskazuje kandydata, lecz źródło nadal ma alternatywną głowę; potrzebne świeże odczyty HEAD i uzgodnienie bez dublowania PR. |
+| [#399](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/399) | otwarty | `b01fe144ee4d1891872a710d6a916fd61d744cb5` | Niezależny niemutowalny dowód klucza; pozostaje otwarty i niezmieniany, poza integracją instalatora P2. |
 
 Wcześniejsze #381/#383/#388 dostarczono przez #389; #386 i #390 rozliczają dokumentację, a #387 jest zamkniętym duplikatem. Ich historyczne wyniki zachowano w JSON. Wynik integracji nie zastępuje wyniku własnej historycznej głowy PR.
 
@@ -112,31 +114,52 @@ Pakiet pozostaje podpisany tymczasowym kluczem debugowym runnera; brak stałych 
 
 ### Dalsze naprawy instalatora w MASTER-01-02
 
-**Stan: `implemented_on_branch_pending_integration`.** Gałąź źródłowa `fix/model-installer-outcome-and-staging-20261209` powstała z main `131eb29fa719bcadd2bd0a3376a885081f47c83e`. Zawiera dwa commity: [obserwator i sprzątanie — `1d7910c407bba58d9d38e1561a17c7dcd812b4ea`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/1d7910c407bba58d9d38e1561a17c7dcd812b4ea) oraz [pliki robocze z rozpoznaniem właściciela — `457c3836ecdd83cfc7d54c7581c5a1c78499fb5c`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/457c3836ecdd83cfc7d54c7581c5a1c78499fb5c). Bieżące drzewo gałęzi: `8ff50e93f606afc34cf2a5976675564aaf11feb2`; łącznie zmieniono cztery pliki kodu i testów. Nie utworzono jeszcze PR tej dostawy i nie scalono jej do main. Szczegóły: `progress.modelInstallerResilience` w JSON.
+**Stan: `implemented_on_branch_pending_integration`.** Gałąź `fix/model-installer-outcome-and-staging-20261209` pochodzi z main `131eb29fa719bcadd2bd0a3376a885081f47c83e`. Jej zapisany kandydat to [commit scalający `d3db3d52069d0982ffe61a8225d64653bac2de48`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/d3db3d52069d0982ffe61a8225d64653bac2de48), drzewo `ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80`, rodzice `457c3836ecdd83cfc7d54c7581c5a1c78499fb5c` i `55deb7ebee39f2b60a8f0414b4549f57d6250b68`. API potwierdziło drzewo, obu rodziców, dokładnie cztery zmienione pliki wobec main oraz zgodność czterech blobów z lokalnie zweryfikowanym kodem. Lista blobów: `progress.modelInstallerResilience.sourceBlobs` w JSON.
+
+Pierwotne commity [obserwatora i sprzątania — `1d7910c407bba58d9d38e1561a17c7dcd812b4ea`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/1d7910c407bba58d9d38e1561a17c7dcd812b4ea) oraz [plików roboczych — `457c3836ecdd83cfc7d54c7581c5a1c78499fb5c`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/457c3836ecdd83cfc7d54c7581c5a1c78499fb5c) pozostają w historii. **Main i APK po #397 nie zawierają tych poprawek P2.** Istniejący PR #398 nadal wskazuje alternatywną głowę `55deb7eb…`; opis PR wskazuje wspólnego kandydata, ale jego źródło nie zostało przesunięte. Nie utworzono drugiego PR tej dostawy.
 
 Oba wcześniejsze ustalenia P2 pozostają otwarte w `MASTER-01-02` jako **`implemented_pending_integration`**. Nie blokują historycznej dostawy #396 i nie tworzą nowych zadań MASTER.
 
-| Ustalenie | Wykonany zakres | Następny krok |
+| Ustalenie | Wykonany zakres na gałęzi | Następny krok |
 |---|---|---|
-| MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS | Zwykłe wyjątki obserwatora i sprzątania nie zmieniają zatwierdzonego sukcesu; raport przechowuje diagnostykę, a nieudana instalacja dodatkowe przyczyny. | Integracja zapisanej gałęzi i odrębny odbiór. |
-| MODEL_STAGING_AFTER_PROCESS_KILL | Własność plików roboczych i blokada chronią działającą instalację; sprzątanie usuwa rozpoznane osierocone pliki po zakończeniu procesu. Zdrowy model.bin jest odczytywany bez tworzenia metadanych blokady. | Integracja zapisanej gałęzi i odrębny odbiór, z zachowaniem ograniczeń plików historycznych. |
+| MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS | Zwykłe wyjątki wszystkich obserwatorów są informacyjne; błędy sprzątania nie maskują zatwierdzonego sukcesu. `installWithDiagnostics` zachowuje raport, a starsze `install` automatycznie zapisuje zanonimizowaną diagnostykę. | Uzgodnienie źródła istniejącego #398, integracja i odrębny odbiór. |
+| MODEL_STAGING_AFTER_PROCESS_KILL | UUID, rozpoznanie właściciela i oczekująca blokada chronią działającą instalację; sprzątanie usuwa rozpoznane osierocone pliki po zakończeniu procesu. Zdrowy `model.bin` jest odczytywany bez tworzenia metadanych blokady. | Uzgodnienie istniejącego #398 i odbiór integracji, z zachowaniem ograniczeń plików historycznych. |
 
-Koordynator nadaje pierwszeństwo fatalnemu `Throwable`, następnie anulowaniu lub przerwaniu, następnie zwykłemu wyjątkowi; wcześniejszą przyczynę zachowuje jako `suppressed`. Zabezpiecza samosupresję, podejmuje oba działania sprzątające niezależnie i zachowuje możliwość wznowienia po przerwanym transferze I/O. Przegląd poprawki magazynu potwierdził obsługę model.bin tylko do odczytu oraz zachowanie pierwotnych i kontrolnych wyjątków. Sprzątanie działa przy odzyskiwaniu nieopublikowanego modelu oraz jawnym install/remove.
+Koordynator nadaje pierwszeństwo fatalnemu `Throwable`, następnie anulowaniu lub przerwaniu, następnie zwykłemu wyjątkowi; wcześniejszą przyczynę zachowuje jako `suppressed`, którego kolejność nie jest częścią kontraktu. Zabezpiecza samosupresję, podejmuje oba działania sprzątające niezależnie i zachowuje możliwość wznowienia po przerwanym transferze I/O. Zdrowa instalacja działa także przy dostępie tylko do odczytu; sprzątanie uruchamia się przy odzyskiwaniu nieopublikowanego modelu oraz jawnym install/remove. Zanonimizowane logowanie ze starszego API zostało wdrożone i niezależnie zaakceptowane.
 
-**Wspólna walidacja lokalna: 59/59 testów JVM — 15 nowych regresji i 44 dotychczasowe.** Kompilacja Kotlin obejmuje 18 plików produkcyjnych i cztery testowe:
+**Aktualna walidacja lokalna: 61/61 testów JVM — 17 nowych regresji i 44 dotychczasowe, 10,325 s.** Wynik dotyczy dokładnie `d3db3d52069d0982ffe61a8225d64653bac2de48`; kompilacja Kotlin obejmuje 18 plików produkcyjnych i cztery testowe:
 
 | Zestaw | Testy | Nowe regresje |
 |---|---:|---:|
-| ModelCatalogInfrastructureTest | 36 | 8 |
+| ModelCatalogInfrastructureTest | 38 | 10 |
 | FileModelArtifactStagingTest | 7 | 7 |
 | InstalledModelMaintenanceTest | 7 | 0 |
 | VerifiedLlamaModelSourceTest | 9 | 0 |
 
-Osobny przebieg **7/7 testów magazynu** obejmuje rzeczywisty proces JVM: ochronę blokadą podczas jego życia oraz sprzątanie po `destroyForcibly`. To te same siedem regresji uwzględnione w wyniku 59/59. Historyczny, celowany odbiór pierwszego commitu wynosił 36/36. Nie uruchomiono kolejnych emulatorów. Wyniki CI #397 dotyczą wcześniejszego kodu i nie stanowią dowodu odbioru tej gałęzi.
+**Poprzedni dowód zachowano w historii:** 59/59 JVM, 15 nowych regresji i 44 dotychczasowe, dotyczyło `457c3836ecdd83cfc7d54c7581c5a1c78499fb5c`, drzewa `8ff50e93f606afc34cf2a5976675564aaf11feb2` i klas 36 + 7 + 7 + 9. Historyczny, celowany odbiór pierwszego commitu `1d7910c4…` wynosił 36/36. Osobny przebieg 7/7 testów magazynu obejmował rzeczywisty proces JVM: ochronę blokadą podczas jego życia oraz sprzątanie po `destroyForcibly`; te same siedem regresji wchodzi w 59/59 oraz aktualne 61/61. Historie: `validationHistory`, `sourceHistory` i historie walidacji obu ustaleń w JSON.
 
-**Ograniczenie:** nieoznaczone historyczne `.model-<nanoTime>.part` i pliki z nieprawidłowymi rekordami owner nie są automatycznie kasowane, ponieważ brak jednoznacznego dowodu własności.
+Nie uruchomiono nowego Android CI ani emulatorów. Wyniki CI #397 dotyczą wcześniejszego kodu; testy alternatywnego #398 nie zostały przeniesione, a jego CI nie stanowi dowodu odbioru wybranego wariantu P2.
 
-**Następny krok:** zintegrować już zapisaną gałąź po odrębnym odbiorze właściwego zakresu, przypiąć dowody do dokładnej głowy i wynikowego main, a dopiero potem zamknąć oba ustalenia. Te poprawki nie są częścią main ani testowego APK po #397.
+**Ograniczenie:** nieoznaczone historyczne `.model-<nanoTime>.part`, pliki z nieprawidłowymi rekordami owner i pliki w odmiennym formacie #398 nie są automatycznie migrowane ani kasowane, ponieważ brak rozpoznanej własności.
+
+#### Porównanie z równoległym PR #398 i zachowanie historii
+
+Porównano [PR #398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/398), gałąź `fix/master-01-02-install-outcome`, głowę `55deb7ebee39f2b60a8f0414b4549f57d6250b68`, z gałęzią P2. **Wybrano wariant P2 z automatycznym, zanonimizowanym logowaniem diagnostyki starszego API `install` z #398.** Rozstrzygnięcie jest zapisane w `d3db3d5…`, którego drugi rodzic zachowuje historię #398.
+
+| Obszar porównania | Wybrany kontrakt i rozstrzygnięcie |
+|---|---|
+| Pliki robocze i współbieżność | UUID, rozpoznanie właściciela i oczekująca blokada z wariantu P2; ochrona plików działającej instalacji. |
+| Zdrowa instalacja | Odczyt `model.bin` bez tworzenia metadanych blokady, także przy dostępie tylko do odczytu. |
+| Wynik instalacji i obserwatorzy | `installWithDiagnostics`; zwykłe błędy wszystkich obserwatorów są informacyjne. Zwykłe błędy sprzątania nie maskują zatwierdzonego sukcesu. |
+| Wyjątki kontrolne i fatalne | Pierwszeństwo fatalnego `Throwable`, następnie anulowania/przerwania, następnie zwykłych wyjątków. Kolejność `suppressed` nie jest częścią kontraktu. |
+| Diagnostyka starszego API | Automatyczne, zanonimizowane logowanie z #398 dla wywołujących `install`, którzy nie odbierają raportu `installWithDiagnostics`; wdrożone i niezależnie zaakceptowane. |
+| Zgodność plików roboczych | Bez migracji i usuwania nieoznaczonych plików historycznych oraz plików w odmiennym formacie #398. |
+
+**Istniejący PR #398 pozostaje otwarty na alternatywnej głowie `55deb7eb…`.** Jego opis zaktualizowano 9 grudnia o 23:16:12 Europe/Warsaw, wskazując wspólnego kandydata `d3db3d5…` i potrzebę uzgodnienia źródła przed scaleniem. Zmiana opisu nie przesuwa gałęzi ani nie zmienia kodu objętego CI tego PR. [PR #399](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/399), głowa `b01fe144ee4d1891872a710d6a916fd61d744cb5`, dotyczy niezależnego niemutowalnego dowodu klucza; pozostaje otwarty i niezmieniany, poza tą integracją.
+
+**Techniczny następny krok:** ponownie odczytać aktualne HEAD gałęzi P2, źródłowej gałęzi #398 i main. Następnie uzgodnić przesunięcie źródła istniejącego #398 do aktualnego kandydata zawierającego obie historie, bez tworzenia drugiego PR i bez utraty ewentualnych nowszych zmian. Dopiero rzeczywista integracja i odbiór właściwego zakresu pozwolą zamknąć oba ustalenia. **Nie wykonywać przesunięcia automatycznie w obecnym trybie prac kodowych bez nowego Android CI.** Main i APK po #397 pozostają osobnym, wcześniejszym checkpointem.
+
+**Tryb dalszej kontynuacji:** istniejący cogodzinny harmonogram został dostosowany do dalszych zmian kodu, zapisu gałęzi i krótkiej lokalnej weryfikacji. Nie uruchamia nowych workflow Androida ani emulatorów i nie czeka na ich zakończenie; istniejące bramki jakości pozostają włączone. Ten zapis nie uruchamia harmonogramu ani żadnego zadania CI.
 
 ## Jak czytać i utrzymywać listę
 

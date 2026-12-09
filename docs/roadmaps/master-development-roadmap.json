@@ -2996,6 +2996,27 @@
         "mergedAt": "2026-12-09T21:33:59Z",
         "validationRef": "progress.localLlmAndModelMaintenance",
         "notes": "Rzeczywisty adapter LLM i lokalną obsługę instalacji odebrano w sześciu workflow PR i trzech workflow wynikowego main; testowe APK wskazuje ten sam commit. MASTER-01-01/02 pozostają częściowe."
+      },
+      {
+        "pr": 398,
+        "head": "55deb7ebee39f2b60a8f0414b4549f57d6250b68",
+        "sourceBranch": "fix/master-01-02-install-outcome",
+        "state": "open",
+        "merged": false,
+        "comparisonRef": "progress.modelInstallerResilience.comparison",
+        "integrationPlanRef": "progress.modelInstallerResilience.integrationPlan",
+        "notes": "PR pozostaje otwarty na alternatywnej głowie 55deb7ebee39f2b60a8f0414b4549f57d6250b68. Historia #398 jest zachowana w d3db3d52069d0982ffe61a8225d64653bac2de48 na osobnej gałęzi P2; wybrany wariant zawiera zanonimizowane logowanie i ma lokalny odbiór 61/61 JVM. Opis #398 wskazuje tego kandydata, lecz źródło nie zostało przesunięte. Następny krok wymaga świeżego odczytu HEAD i uzgodnienia źródła istniejącego PR; nie wykonywać automatycznie przy obecnym poleceniu bez nowego Android CI. Testy i CI alternatywnej głowy #398 nie są dowodem tego wariantu.",
+        "updatedAt": "2026-12-09T22:16:12Z",
+        "canonicalCandidate": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+        "sourceBranchChanged": false,
+        "containsCanonicalCandidate": false
+      },
+      {
+        "pr": 399,
+        "head": "b01fe144ee4d1891872a710d6a916fd61d744cb5",
+        "state": "open",
+        "merged": false,
+        "notes": "Niezależny zakres: niemutowalny dowód klucza. PR pozostaje otwarty i niezmieniany; nie jest częścią integracji poprawek instalatora P2."
       }
     ],
     "master00": "partial",
@@ -3668,10 +3689,15 @@
         "presentBeforePr396": true,
         "deliveryBlocker": false,
         "summary": "Zakończenie procesu przed atomową zmianą nazwy może pozostawić .model-*.part w magazynie instalatora.",
-        "nextStep": "Zintegrować zapisaną poprawkę z gałęzi źródłowej i odebrać dokładną głowę oraz wynikowe main. Ustalenie pozostaje otwarte; legacy pliki bez owner i nieprawidłowe rekordy owner nie są automatycznie kasowane z powodu braku jednoznacznej własności.",
+        "nextStep": "Po świeżym odczycie aktualnych HEAD uzgodnić źródło istniejącego PR #398 z kandydatem d3db3d52069d0982ffe61a8225d64653bac2de48, zachowując obie historie i nie dublując PR. Nie wykonywać tego automatycznie w trybie prac kodowych bez nowego Android CI; ustalenie pozostaje otwarte do integracji i właściwego odbioru main. Nieoznaczone pliki historyczne, nieprawidłowe rekordy owner i odmienny format #398 nie podlegają automatycznej migracji ani usunięciu.",
         "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt",
         "deliveryRef": "progress.modelInstallerResilience",
-        "implementationCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c"
+        "implementationCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+        "originalImplementationCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+        "implementationTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
+        "localValidationRef": "progress.modelInstallerResilience.localValidation",
+        "integrationPr": 398,
+        "integrationPrContainsImplementation": false
       },
       {
         "key": "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS",
@@ -3681,10 +3707,15 @@
         "presentBeforePr396": true,
         "deliveryBlocker": false,
         "summary": "Wyjątek callbacku stanu lub sprzątania może przesłonić pierwotny błąd albo zgłosić niepowodzenie już zatwierdzonej instalacji.",
-        "nextStep": "Zintegrować poprawkę z gałęzi źródłowej, potwierdzić dokładną głowę i wynikowe main. Ustalenie pozostaje otwarte do odbioru integracji; wyniki CI #397 nie obejmują tego commitu.",
+        "nextStep": "Po świeżym odczycie aktualnych HEAD uzgodnić źródło istniejącego PR #398 z kandydatem d3db3d52069d0982ffe61a8225d64653bac2de48, zachowując obie historie i nie dublując PR. Nie wykonywać tego automatycznie w trybie prac kodowych bez nowego Android CI; ustalenie pozostaje otwarte do integracji i właściwego odbioru main.",
         "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
         "deliveryRef": "progress.modelInstallerResilience",
-        "implementationCommit": "1d7910c407bba58d9d38e1561a17c7dcd812b4ea"
+        "implementationCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+        "originalImplementationCommit": "1d7910c407bba58d9d38e1561a17c7dcd812b4ea",
+        "implementationTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
+        "localValidationRef": "progress.modelInstallerResilience.localValidation",
+        "integrationPr": 398,
+        "integrationPrContainsImplementation": false
       }
     ],
     "androidPlanDelivery": {
@@ -4353,17 +4384,17 @@
       "status": "implemented_on_branch_pending_integration",
       "baseMainSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
       "sourceBranch": "fix/model-installer-outcome-and-staging-20261209",
-      "sourceCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
-      "sourceTreeSha": "8ff50e93f606afc34cf2a5976675564aaf11feb2",
-      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
-      "integrationPr": null,
+      "sourceCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+      "sourceTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/d3db3d52069d0982ffe61a8225d64653bac2de48",
+      "integrationPr": 398,
       "merged": false,
       "resultingMainSha": null,
       "workflowRuns": [],
       "fixes": {
         "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS": {
           "status": "implemented_pending_integration",
-          "commit": "1d7910c407bba58d9d38e1561a17c7dcd812b4ea",
+          "commit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
           "evidencePaths": [
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
             "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructureTest.kt"
@@ -4372,24 +4403,40 @@
             "install deleguje do installWithDiagnostics; zwykłe wyjątki obserwatora i sprzątania nie zmieniają wyniku zatwierdzonej instalacji, a raport zachowuje diagnostykę.",
             "Błąd instalacji zachowuje dodatkowe przyczyny w suppressed, z ochroną przed samosupresją i ponownym dodaniem tej samej instancji.",
             "Fatalny Throwable ma pierwszeństwo przed CancellationException/InterruptedException, a te przed zwykłym wyjątkiem; wcześniejsza przyczyna pozostaje suppressed.",
-            "Oba działania sprzątające są podejmowane niezależnie; przerwany transfer I/O zachowuje plik częściowy i metadane wznowienia."
+            "Oba działania sprzątające są podejmowane niezależnie; przerwany transfer I/O zachowuje plik częściowy i metadane wznowienia.",
+            "Starsze API install automatycznie zapisuje zanonimizowaną diagnostykę; zachowanie z PR #398 wdrożono i niezależnie zaakceptowano w wybranym wariancie P2. Zwykłe błędy wszystkich obserwatorów pozostają informacyjne, a kolejność suppressed nie jest kontraktem."
           ],
           "localValidation": {
-            "scope": "targeted_local_jvm",
-            "sourceCommit": "1d7910c407bba58d9d38e1561a17c7dcd812b4ea",
+            "scope": "class_in_combined_targeted_local_jvm",
+            "sourceCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
             "kotlinCompilation": "success",
             "testClass": "ModelCatalogInfrastructureTest",
-            "testsRun": 36,
+            "testsRun": 38,
             "existingTests": 28,
-            "newRegressionTests": 8,
+            "newRegressionTests": 10,
             "failures": 0,
+            "includedInCombinedValidation": true,
             "androidInstrumentationRun": false
           },
-          "independentCodeReview": "accepted"
+          "independentCodeReview": "accepted",
+          "originalCommit": "1d7910c407bba58d9d38e1561a17c7dcd812b4ea",
+          "localValidationHistory": [
+            {
+              "scope": "targeted_local_jvm",
+              "sourceCommit": "1d7910c407bba58d9d38e1561a17c7dcd812b4ea",
+              "kotlinCompilation": "success",
+              "testClass": "ModelCatalogInfrastructureTest",
+              "testsRun": 36,
+              "existingTests": 28,
+              "newRegressionTests": 8,
+              "failures": 0,
+              "androidInstrumentationRun": false
+            }
+          ]
         },
         "MODEL_STAGING_AFTER_PROCESS_KILL": {
           "status": "implemented_pending_integration",
-          "commit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+          "commit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
           "evidencePaths": [
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt",
             "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/FileModelArtifactStagingTest.kt"
@@ -4400,7 +4447,7 @@
             "Obsłużono model.bin tylko do odczytu oraz zachowanie pierwotnych i kontrolnych wyjątków."
           ],
           "localValidation": {
-            "scope": "standalone_local_jvm",
+            "scope": "class_in_combined_targeted_local_jvm",
             "testClass": "FileModelArtifactStagingTest",
             "testsRun": 7,
             "newRegressionTests": 7,
@@ -4408,42 +4455,63 @@
             "realJvmSubprocess": true,
             "processTermination": "destroyForcibly",
             "scenarios": "Blokada podczas życia rzeczywistego procesu JVM oraz odzyskanie/sprzątanie po jego wymuszonym zakończeniu.",
-            "includedInCombinedValidation": true
+            "includedInCombinedValidation": true,
+            "sourceCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+            "existingTests": 0,
+            "androidInstrumentationRun": false
           },
           "independentCodeReview": "accepted",
           "limitations": [
             "Nieoznaczone historyczne .model-<nanoTime>.part nie są automatycznie usuwane, ponieważ nie ma jednoznacznego dowodu własności.",
-            "Nieprawidłowe rekordy owner nie uprawniają do automatycznego usunięcia pliku."
+            "Nieprawidłowe rekordy owner nie uprawniają do automatycznego usunięcia pliku.",
+            "Pliki w odmiennym formacie PR #398 nie są automatycznie migrowane ani usuwane."
+          ],
+          "originalCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+          "localValidationHistory": [
+            {
+              "scope": "standalone_local_jvm",
+              "testClass": "FileModelArtifactStagingTest",
+              "testsRun": 7,
+              "newRegressionTests": 7,
+              "failures": 0,
+              "realJvmSubprocess": true,
+              "processTermination": "destroyForcibly",
+              "scenarios": "Blokada podczas życia rzeczywistego procesu JVM oraz odzyskanie/sprzątanie po jego wymuszonym zakończeniu.",
+              "includedInCombinedValidation": true,
+              "sourceCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c"
+            }
           ]
         }
       },
-      "validationBoundary": "Dowody dotyczą osobnego commitu gałęzi źródłowej. Zmiana nie jest częścią main ani potwierdzonego APK; wyniki CI PR #397 nie są dowodem odbioru tych poprawek. Dla tej dostawy nie uruchomiono kolejnych emulatorów.",
+      "validationBoundary": "Lokalny odbiór 61/61 JVM dotyczy dokładnego commitu d3db3d52069d0982ffe61a8225d64653bac2de48 i jego czterech zweryfikowanych blobów. Poprawki pozostają na osobnej gałęzi: nie są częścią main 131eb29fa719bcadd2bd0a3376a885081f47c83e ani opublikowanego APK. PR #398 nadal wskazuje alternatywną głowę 55deb7ebee39f2b60a8f0414b4549f57d6250b68; jego opis wskazuje wspólnego kandydata, ale źródło nie zostało przesunięte. Testy i CI #398 oraz historyczne CI #397 nie są dowodem odbioru tej głowy P2. Nie uruchomiono nowego Android CI ani emulatorów.",
       "remaining": [
-        "Zintegrować już zapisaną gałąź fix/model-installer-outcome-and-staging-20261209 po odrębnym odbiorze właściwego zakresu; przypiąć dowody do jej dokładnej głowy i wynikowego main.",
-        "Dopiero po potwierdzonym odbiorze integracji zamknąć oba ustalenia; nie przypisywać tych zmian do main ani APK po #397."
+        "Po świeżym odczycie HEAD gałęzi P2, źródłowej gałęzi PR #398 i main uzgodnić przesunięcie istniejącego źródła #398 do aktualnego kandydata zachowującego obie historie, bez tworzenia drugiego PR i bez utraty ewentualnych nowszych zmian.",
+        "Nie wykonywać przesunięcia automatycznie w obecnym trybie prac kodowych bez nowego Android CI; aktualne bramki pozostają włączone. Sam opis PR #398 nie zmienia jego testowanej głowy.",
+        "Dopiero po rzeczywistej integracji i odbiorze właściwego zakresu zamknąć oba ustalenia; wynikowe main i ewentualne APK przypiąć do odrębnych dowodów."
       ],
       "fullMasterTaskCompleted": false,
       "commits": {
         "observerAndCleanup": "1d7910c407bba58d9d38e1561a17c7dcd812b4ea",
-        "ownedStaging": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c"
+        "ownedStaging": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+        "historyMergeAndLegacyLogging": "d3db3d52069d0982ffe61a8225d64653bac2de48"
       },
       "changedCodeAndTestFiles": 4,
       "localValidation": {
         "scope": "combined_targeted_local_jvm",
-        "sourceCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+        "sourceCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
         "kotlinCompilation": "success",
         "productionFiles": 18,
         "testFiles": 4,
-        "testsRun": 59,
+        "testsRun": 61,
         "existingTests": 44,
-        "newRegressionTests": 15,
+        "newRegressionTests": 17,
         "failures": 0,
         "testClasses": [
           {
             "name": "ModelCatalogInfrastructureTest",
-            "testsRun": 36,
+            "testsRun": 38,
             "existingTests": 28,
-            "newRegressionTests": 8
+            "newRegressionTests": 10
           },
           {
             "name": "FileModelArtifactStagingTest",
@@ -4464,8 +4532,201 @@
             "newRegressionTests": 0
           }
         ],
-        "androidInstrumentationRun": false
-      }
+        "androidInstrumentationRun": false,
+        "sourceTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
+        "durationSeconds": 10.325,
+        "evidenceNote": "61/61 po zachowaniu historii #398 i dołączeniu zanonimizowanego logowania; testy #398 nie zostały przeniesione, a dowód pochodzi z lokalnej kompilacji i wykonania wybranego wariantu."
+      },
+      "comparison": {
+        "status": "decision_implemented_in_preserved_history_merge",
+        "parallelPullRequest": {
+          "pr": 398,
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/398",
+          "sourceBranch": "fix/master-01-02-install-outcome",
+          "headSha": "55deb7ebee39f2b60a8f0414b4549f57d6250b68",
+          "state": "open",
+          "merged": false,
+          "descriptionUpdatedAt": "2026-12-09T22:16:12Z",
+          "canonicalCandidateInDescription": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+          "sourceBranchChanged": false
+        },
+        "selectedImplementation": "Wariant P2 z gałęzi fix/model-installer-outcome-and-staging-20261209, uzupełniony o zanonimizowane logowanie starszego API install z PR #398; zapisany w d3db3d52069d0982ffe61a8225d64653bac2de48.",
+        "decisions": [
+          {
+            "area": "staging_and_locking",
+            "selected": "Pliki robocze z UUID, jednoznaczne oznaczenie właściciela i blokada oczekująca na zwolnienie; zachować ochronę żyjącego procesu i sprzątanie rozpoznanych osieroconych plików."
+          },
+          {
+            "area": "healthy_model_read",
+            "selected": "Zdrowy model.bin pozostaje dostępny ścieżką tylko do odczytu, bez tworzenia metadanych blokady."
+          },
+          {
+            "area": "observer_and_install_result",
+            "selected": "Zachować installWithDiagnostics. Zwykłe błędy wszystkich obserwatorów mają charakter informacyjny i nie zmieniają wyniku instalacji; zwykłe błędy sprzątania nie maskują zatwierdzonego sukcesu."
+          },
+          {
+            "area": "exception_priority",
+            "selected": "Zachować pierwszeństwo fatalnego Throwable, następnie CancellationException/InterruptedException, następnie zwykłych wyjątków; kolejność dodatkowych przyczyn suppressed nie jest częścią kontraktu."
+          }
+        ],
+        "retainedFromParallelPr": {
+          "sourcePr": 398,
+          "behavior": "Automatyczne, zanonimizowane logowanie diagnostyki przez starsze API install, również dla wywołujących, którzy nie odbierają raportu installWithDiagnostics.",
+          "status": "implemented_and_independently_accepted",
+          "sourceCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+          "independentCodeReview": "accepted"
+        },
+        "stagingCompatibility": {
+          "automaticMigration": false,
+          "automaticDeletion": false,
+          "unmanagedFormats": [
+            "unmarked_legacy",
+            "pr398_staging_format"
+          ],
+          "note": "Nieoznaczone pliki historyczne ani pliki w odmiennym formacie PR #398 nie są migrowane lub usuwane przez wybrany mechanizm; brak rozpoznanej własności nie uprawnia do kasowania."
+        },
+        "testEvidenceBoundary": {
+          "pr398TestsTransferred": false,
+          "pr398CiValidatesSelectedImplementation": false,
+          "existingValidationRef": "progress.modelInstallerResilience.validationHistory[0]",
+          "note": "Historyczny zapis 59/59 JVM dotyczy commitu 457c3836ecdd83cfc7d54c7581c5a1c78499fb5c. Aktualny odbiór 61/61 dotyczy d3db3d52069d0982ffe61a8225d64653bac2de48, obejmuje 17 nowych regresji i 44 dotychczasowe. Testy równoległego PR #398 nie zostały przeniesione; jego CI nie jest dowodem odbioru wybranego wariantu P2.",
+          "currentValidationRef": "progress.modelInstallerResilience.localValidation"
+        },
+        "sourceCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48"
+      },
+      "integrationPlan": {
+        "status": "history_merged_pending_pr_source_alignment",
+        "targetBranch": "fix/model-installer-outcome-and-staging-20261209",
+        "preserveHistoryOfPr": 398,
+        "historyMethod": "merge_commit_on_target_branch",
+        "parallelSourceBranchChanged": false,
+        "plannedIntegrationPr": 398,
+        "mergeCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+        "mergeTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
+        "finalLocalValidation": {
+          "ref": "progress.modelInstallerResilience.localValidation",
+          "sourceCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+          "sourceTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
+          "testsRun": 61,
+          "newRegressionTests": 17,
+          "existingTests": 44,
+          "failures": 0,
+          "durationSeconds": 10.325,
+          "androidInstrumentationRun": false
+        },
+        "androidCiRequested": false,
+        "steps": [
+          "Po świeżym odczycie HEAD gałęzi P2, źródłowej gałęzi PR #398 i main uzgodnić przesunięcie istniejącego źródła #398 do aktualnego kandydata zachowującego obie historie, bez tworzenia drugiego PR i bez utraty ewentualnych nowszych zmian.",
+          "Nie wykonywać przesunięcia automatycznie w obecnym trybie prac kodowych bez nowego Android CI; aktualne bramki pozostają włączone. Sam opis PR #398 nie zmienia jego testowanej głowy.",
+          "Dopiero po rzeczywistej integracji i odbiorze właściwego zakresu zamknąć oba ustalenia; wynikowe main i ewentualne APK przypiąć do odrębnych dowodów."
+        ],
+        "independentPullRequests": [
+          {
+            "pr": 399,
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/399",
+            "headSha": "b01fe144ee4d1891872a710d6a916fd61d744cb5",
+            "scope": "Niemutowalny dowód klucza (immutable key proof).",
+            "state": "open",
+            "includedInThisIntegration": false,
+            "action": "Pozostawić otwarty i niezmieniany; odrębny zakres i odbiór."
+          }
+        ],
+        "historyPreserved": true,
+        "mergeParents": [
+          "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+          "55deb7ebee39f2b60a8f0414b4549f57d6250b68"
+        ],
+        "observedIntegrationPrHeadSha": "55deb7ebee39f2b60a8f0414b4549f57d6250b68",
+        "integrationPrSourceAligned": false,
+        "automaticPrSourceUpdate": false,
+        "prDescriptionUpdatedAt": "2026-12-09T22:16:12Z",
+        "completedSteps": [
+          "Zanonimizowane logowanie starszego API install z PR #398 wdrożono i niezależnie zaakceptowano w wybranym wariancie P2; lokalna kompilacja 18 plików produkcyjnych i czterech testowych oraz 61/61 JVM zakończyły się powodzeniem.",
+          "Historia głowy 55deb7ebee39f2b60a8f0414b4549f57d6250b68 została zachowana w commicie scalającym d3db3d52069d0982ffe61a8225d64653bac2de48 na gałęzi P2; źródłowa gałąź PR #398 nie została przesunięta.",
+          "Opis istniejącego PR #398 wskazuje wspólnego kandydata d3db3d52069d0982ffe61a8225d64653bac2de48 i potrzebę uzgodnienia źródła przed scaleniem."
+        ]
+      },
+      "sourceHistory": [
+        {
+          "sourceCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+          "sourceTreeSha": "8ff50e93f606afc34cf2a5976675564aaf11feb2",
+          "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+          "localValidationRef": "progress.modelInstallerResilience.validationHistory[0]",
+          "note": "Poprzedni zapis gałęzi P2: 59/59 JVM przed dołączeniem zanonimizowanego logowania i zachowaniem historii PR #398."
+        }
+      ],
+      "validationHistory": [
+        {
+          "scope": "combined_targeted_local_jvm",
+          "sourceCommit": "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+          "kotlinCompilation": "success",
+          "productionFiles": 18,
+          "testFiles": 4,
+          "testsRun": 59,
+          "existingTests": 44,
+          "newRegressionTests": 15,
+          "failures": 0,
+          "testClasses": [
+            {
+              "name": "ModelCatalogInfrastructureTest",
+              "testsRun": 36,
+              "existingTests": 28,
+              "newRegressionTests": 8
+            },
+            {
+              "name": "FileModelArtifactStagingTest",
+              "testsRun": 7,
+              "existingTests": 0,
+              "newRegressionTests": 7
+            },
+            {
+              "name": "InstalledModelMaintenanceTest",
+              "testsRun": 7,
+              "existingTests": 7,
+              "newRegressionTests": 0
+            },
+            {
+              "name": "VerifiedLlamaModelSourceTest",
+              "testsRun": 9,
+              "existingTests": 9,
+              "newRegressionTests": 0
+            }
+          ],
+          "androidInstrumentationRun": false
+        }
+      ],
+      "sourceParents": [
+        "457c3836ecdd83cfc7d54c7581c5a1c78499fb5c",
+        "55deb7ebee39f2b60a8f0414b4549f57d6250b68"
+      ],
+      "sourceBlobs": [
+        {
+          "path": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt",
+          "sha": "880b6fb86d3dd56887aab03022cd07c497142ae7"
+        },
+        {
+          "path": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
+          "sha": "a9590fa2aea8c232dbb8dcf944f69f07e02ba83d"
+        },
+        {
+          "path": "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/FileModelArtifactStagingTest.kt",
+          "sha": "29255640b43fa70b268ccdc2defb825e63ba35fc"
+        },
+        {
+          "path": "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructureTest.kt",
+          "sha": "f182573712ba1c4fad5983855546a29c5db78cf4"
+        }
+      ],
+      "sourceVerification": {
+        "commitTreeAndParents": "confirmed_by_github_api",
+        "changedFilesAgainstBaseMain": 4,
+        "allFourBlobsMatchLocallyValidatedCode": true
+      },
+      "integrationPrRole": "existing_alternate_head_pending_alignment",
+      "integrationPrHeadSha": "55deb7ebee39f2b60a8f0414b4549f57d6250b68",
+      "integrationPrContainsSourceCommit": false,
+      "integrationPrDescriptionContainsSourceCommit": true,
+      "integrationPrDescriptionUpdatedAt": "2026-12-09T22:16:12Z"
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
