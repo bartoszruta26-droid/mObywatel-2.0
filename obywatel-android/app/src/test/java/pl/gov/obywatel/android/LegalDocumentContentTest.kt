@@ -202,7 +202,7 @@ class LegalDocumentContentTest {
     @Test
     fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
         val text = legalText("civic_protection_audit")
-        assertTrue(text.length > 48_000)
+        assertTrue(text.length > 57_000)
         assertTrue(text.contains("STANOWISKO USTROJOWE PROJEKTU"))
         assertTrue(text.contains("OCENA PRAWA OBOWIĄZUJĄCEGO"))
         assertTrue(text.contains("Art. 7 wyklucza domniemanie kompetencji władczych"))
@@ -248,6 +248,17 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("Art. 353¹ KC"))
         assertTrue(text.contains("sama ugoda lub zapłata nie powoduje automatycznego umorzenia"))
         assertTrue(text.contains("Nie wolno wiązać zapłaty ze zwolnieniem osoby ujętej"))
+        assertTrue(text.contains("29. OBYWATEL JAKO UCZESTNIK SPRAWOWANIA WŁADZY ZWIERZCHNIEJ NARODU"))
+        assertTrue(text.contains("30. OSOBOWE PIASTOWANIE ORGANU WŁADZY PAŃSTWOWEJ"))
+        assertTrue(text.contains("31. STAŁE I CZASOWE PEŁNIENIE FUNKCJI PUBLICZNEJ"))
+        assertTrue(text.contains("32. SPOŁECZNA SŁUŻBA OCHRONNA W RELACJI DO MANDATU"))
+        assertTrue(text.contains("godności Posła z Powołania z mandatem nieparlamentarnym"))
+        assertTrue(text.contains("Nie należy automatycznie wykluczać statusu funkcjonariusza"))
+        assertTrue(text.contains("Brak stałej funkcji nie wyklucza zastosowania ochrony ustawowej"))
+        assertTrue(text.contains("Nie ograniczać też ustawowych praw osoby tylko z powodu braku dokumentu projektowego"))
+        assertTrue(legalText("non_parliamentary_mandate").contains("rozdziały 29–32 (civic_protection_audit)"))
+        assertTrue(legalText("legal_information").contains("rozdziały 29–32 (civic_protection_audit)"))
+        assertTrue(legalText("public_authority_pfc").contains("rozdziały 29–32 (civic_protection_audit)"))
     }
 
 }
