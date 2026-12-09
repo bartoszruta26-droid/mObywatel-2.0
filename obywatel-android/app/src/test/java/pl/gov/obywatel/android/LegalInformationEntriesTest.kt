@@ -21,6 +21,6 @@ class LegalInformationEntriesTest {
     @Test fun academicProfessorshipGuideContainsLegalDistinctions() {
         val paths = listOf(File("src/main/assets/content/academic_professorship_guide.txt"), File("obywatel-android/app/src/main/assets/content/academic_professorship_guide.txt"))
         val guide = paths.firstOrNull { it.isFile }?.readText(Charsets.UTF_8) ?: error("Brak opracowania o profesurze")
-        listOf("Art. 30 ust. 4", "Art. 41 ust. 3", "Art. 116 ust. 2a", "Art. 116 ust. 4 pkt 1", "1.06.2016", "Assoc. Prof.", "mikronacja", "nie nadaje stopnia").forEach { assertTrue("Brak: $it", guide.contains(it)) }
+        listOf("Art. 30 ust. 4", "Art. 41 ust. 3", "Art. 116 ust. 2a", "Art. 116 ust. 4 pkt 1", "1.06.2016", "Assoc. Prof.", "mikronacja", "nie nadaje stopnia", "3 000 000 zł", "REGON", "art. 2–3 ustawy o NIP", "Professor Invitatus", "Professor Honorarius", "Professor Extraordinarius", "University of Bristol", "UNISA", "Art. 116 ust. 2a").forEach { assertTrue("Brak: $it", guide.contains(it)) }
     }
 }
