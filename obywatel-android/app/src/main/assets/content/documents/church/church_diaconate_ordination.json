@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 2,
+  "id": "church_diaconate_ordination",
+  "group": "Służba kościelna",
+  "title": "Zaświadczenie / protokół święceń diakonatu",
+  "section": "1. Posługa kościelna i liturgiczna",
+  "kind": "church",
+  "note": "Diakonat jest pierwszym stopniem sakramentu święceń. Wymaga rzeczywistego obrzędu; odnotować warunki właściwe diakonatowi stałemu albo przejściowemu i autentyczny wpis. Formularz jest wzorem i ewidencją; nie zastępuje wymaganego obrzędu ani autentycznego dokumentu właściwego organu.",
+  "fields": [
+    "Imię i nazwisko przyjmującego święcenia",
+    "Data i miejsce święceń",
+    "Biskup udzielający święceń",
+    "Dokument chrztu",
+    "Dokumentacja zdatności i wymaganych dyspens",
+    "Numer księgi święceń / wpisu",
+    "Świadkowie / dokument źródłowy",
+    "Powiadomienie parafii chrztu",
+    "Diakonat stały / przejściowy",
+    "Dokument bierzmowania",
+    "Potwierdzenie lektoratu i akolitatu oraz odstępu",
+    "Formacja i skrutynium",
+    "Oświadczenie kan. 1036",
+    "Dokument zobowiązania do celibatu albo małżeństwa i zgody żony (stosownie do przypadku)",
+    "Dopuszczenie / dymisorie (jeśli wymagane)",
+    "Inkardynacja",
+    "Rodzaj dokumentu",
+    "Numer / znak dokumentu",
+    "Pełna nazwa Kościoła / jednostki",
+    "Tradycja / jurysdykcja / struktura kościelna",
+    "Wystawca / organ",
+    "Osoba podpisująca i jej funkcja",
+    "Adresat / osoba, której dotyczy",
+    "Miejscowość",
+    "Data sporządzenia",
+    "Data wejścia w życie",
+    "Okres obowiązywania od",
+    "Okres obowiązywania do",
+    "Podstawa kanoniczna / statutowa / organizacyjna",
+    "Zakres treści / kompetencji / rozstrzygnięcia",
+    "Podpisy",
+    "Rodzaj pieczęci i oznaczenie",
+    "Dokument źródłowy / załączniki",
+    "Status dokumentu",
+    "Uwagi"
+  ],
+  "fieldDefinitions": [
+    {
+      "key": "f0",
+      "label": "Imię i nazwisko przyjmującego święcenia",
+      "graphicKey": "churchField_0",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f1",
+      "label": "Data i miejsce święceń",
+      "graphicKey": "churchField_1",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f2",
+      "label": "Biskup udzielający święceń",
+      "graphicKey": "churchField_2",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f3",
+      "label": "Dokument chrztu",
+      "graphicKey": "churchField_3",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f4",
+      "label": "Dokumentacja zdatności i wymaganych dyspens",
+      "graphicKey": "churchField_4",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f5",
+      "label": "Numer księgi święceń / wpisu",
+      "graphicKey": "churchField_5",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f6",
+      "label": "Świadkowie / dokument źródłowy",
+      "graphicKey": "churchField_6",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f7",
+      "label": "Powiadomienie parafii chrztu",
+      "graphicKey": "churchField_7",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f8",
+      "label": "Diakonat stały / przejściowy",
+      "graphicKey": "churchField_8",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f9",
+      "label": "Dokument bierzmowania",
+      "graphicKey": "churchField_9",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f10",
+      "label": "Potwierdzenie lektoratu i akolitatu oraz odstępu",
+      "graphicKey": "churchField_10",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f11",
+      "label": "Formacja i skrutynium",
+      "graphicKey": "churchField_11",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f12",
+      "label": "Oświadczenie kan. 1036",
+      "graphicKey": "churchField_12",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f13",
+      "label": "Dokument zobowiązania do celibatu albo małżeństwa i zgody żony (stosownie do przypadku)",
+      "graphicKey": "churchField_13",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f14",
+      "label": "Dopuszczenie / dymisorie (jeśli wymagane)",
+      "graphicKey": "churchField_14",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f15",
+      "label": "Inkardynacja",
+      "graphicKey": "churchField_15",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f16",
+      "label": "Rodzaj dokumentu",
+      "graphicKey": "churchField_16",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f17",
+      "label": "Numer / znak dokumentu",
+      "graphicKey": "churchField_17",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f18",
+      "label": "Pełna nazwa Kościoła / jednostki",
+      "graphicKey": "churchField_18",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f19",
+      "label": "Tradycja / jurysdykcja / struktura kościelna",
+      "graphicKey": "churchField_19",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f20",
+      "label": "Wystawca / organ",
+      "graphicKey": "churchField_20",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f21",
+      "label": "Osoba podpisująca i jej funkcja",
+      "graphicKey": "churchField_21",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f22",
+      "label": "Adresat / osoba, której dotyczy",
+      "graphicKey": "churchField_22",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f23",
+      "label": "Miejscowość",
+      "graphicKey": "churchField_23",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f24",
+      "label": "Data sporządzenia",
+      "graphicKey": "churchField_24",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f25",
+      "label": "Data wejścia w życie",
+      "graphicKey": "churchField_25",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f26",
+      "label": "Okres obowiązywania od",
+      "graphicKey": "churchField_26",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f27",
+      "label": "Okres obowiązywania do",
+      "graphicKey": "churchField_27",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f28",
+      "label": "Podstawa kanoniczna / statutowa / organizacyjna",
+      "graphicKey": "churchField_28",
+      "placeholder": "",
+      "default": "KPK kan. 1008–1009, 1012, 1015–1023, 1024–1054, 266"
+    },
+    {
+      "key": "f29",
+      "label": "Zakres treści / kompetencji / rozstrzygnięcia",
+      "graphicKey": "churchField_29",
+      "placeholder": "Posługa słowa, liturgii i miłości w zakresie diakonatu oraz konkretnych uprawnień.",
+      "default": ""
+    },
+    {
+      "key": "f30",
+      "label": "Podpisy",
+      "graphicKey": "churchField_30",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f31",
+      "label": "Rodzaj pieczęci i oznaczenie",
+      "graphicKey": "churchField_31",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f32",
+      "label": "Dokument źródłowy / załączniki",
+      "graphicKey": "churchField_32",
+      "placeholder": "",
+      "default": ""
+    },
+    {
+      "key": "f33",
+      "label": "Status dokumentu",
+      "graphicKey": "churchField_33",
+      "placeholder": "",
+      "default": "Wzór do uzupełnienia — niepotwierdzony"
+    },
+    {
+      "key": "f34",
+      "label": "Uwagi",
+      "graphicKey": "churchField_34",
+      "placeholder": "",
+      "default": ""
+    }
+  ],
+  "defaults": {
+    "f0": "",
+    "f1": "",
+    "f2": "",
+    "f3": "",
+    "f4": "",
+    "f5": "",
+    "f6": "",
+    "f7": "",
+    "f8": "",
+    "f9": "",
+    "f10": "",
+    "f11": "",
+    "f12": "",
+    "f13": "",
+    "f14": "",
+    "f15": "",
+    "f16": "",
+    "f17": "",
+    "f18": "",
+    "f19": "",
+    "f20": "",
+    "f21": "",
+    "f22": "",
+    "f23": "",
+    "f24": "",
+    "f25": "",
+    "f26": "",
+    "f27": "",
+    "f28": "KPK kan. 1008–1009, 1012, 1015–1023, 1024–1054, 266",
+    "f29": "",
+    "f30": "",
+    "f31": "",
+    "f32": "",
+    "f33": "Wzór do uzupełnienia — niepotwierdzony",
+    "f34": ""
+  }
+}
