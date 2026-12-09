@@ -1,0 +1,44 @@
+{
+  "id": "higher_ed_professor_proceeding_record",
+  "title": "Rejestr uchwał i przedstawienia kandydata",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Jednostka i uprawnienia",
+    "Kandydat i zgoda",
+    "Uchwała o wszczęciu",
+    "Uchwała o recenzentach",
+    "Uchwała popierająca lub odmowna",
+    "Głosowanie, kworum i protokół",
+    "Przekazanie akt właściwemu organowi",
+    "Rozstrzygnięcie o przedstawieniu",
+    "Weryfikacja współczesnej właściwości",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "[uprawniona jednostka i dowód uprawnienia]",
+    "f3": "[kandydat i rzeczywista zgoda]",
+    "f4": "[autentyczna uchwała]",
+    "f5": "[autentyczna uchwała]",
+    "f6": "[autentyczna uchwała]",
+    "f7": "[rzeczywisty protokół]; historycznie tajne głosowanie, bezwzględna większość i wymagane kworum",
+    "f8": "[data i dowód rzeczywistego przekazania akt]",
+    "f9": "[autentyczne rozstrzygnięcie właściwego organu]",
+    "f10": "Art. 26–27 ustawy z 1990 r.; nie zastępować Centralnej Komisji własną radą bez podstawy. Ustalić aktualny tryb i właściwość.",
+    "f11": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Wariant historyczny wymaga postępowania i przedstawienia kandydata.",
+  "group": "Służba szkolnictwa wyższego"
+}

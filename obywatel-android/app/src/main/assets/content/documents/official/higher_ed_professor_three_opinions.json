@@ -1,0 +1,38 @@
+{
+  "id": "higher_ed_professor_three_opinions",
+  "title": "Rejestr trzech opinii profesorskich",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kandydat",
+    "Dziedzina",
+    "Opinia 1 i kwalifikacja autora",
+    "Opinia 2 i kwalifikacja autora",
+    "Opinia 3 i kwalifikacja autora",
+    "Autentyczność i konflikty interesów",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "[kandydat]",
+    "f3": "[dziedzina]",
+    "f4": "[rzeczywista podpisana opinia i tytuł autora]",
+    "f5": "[rzeczywista podpisana opinia i tytuł autora]",
+    "f6": "[rzeczywista podpisana opinia i tytuł autora]",
+    "f7": "Sprawdzić autentyczność, właściwość dziedziny i niezależność. Nie generować podpisów ani opinii za inne osoby.",
+    "f8": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f9": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Art. 26 ust. 1 ustawy z 1990 r. — opinie dla wniosku indywidualnego.",
+  "group": "Służba szkolnictwa wyższego"
+}

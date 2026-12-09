@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_minister_notice",
+  "title": "Projekt zawiadomienia i wykazu dokumentacji dla ministra",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat i właściwość",
+    "Podmiot i reprezentacja",
+    "Podstawa i cel przekazania",
+    "Statut i zmiany",
+    "Plany studiów i zmiany",
+    "Organy jednoosobowe",
+    "Wykaz kadry",
+    "Załączniki i data",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Ocenić zakres § 1 i § 6 umowy Rządu RP z KEP z 1999 r.; projekt nie potwierdza przyjęcia zgłoszenia.",
+  "group": "Służba szkolnictwa wyższego"
+}

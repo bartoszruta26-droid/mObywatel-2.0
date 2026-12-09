@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_foreign_recognition",
+  "title": "Dokumentacja uznawania zagranicznej kwalifikacji",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Osoba",
+    "Kwalifikacja i oryginalna nazwa",
+    "Państwo i instytucja",
+    "Dokument źródłowy",
+    "Cel uznania",
+    "Podstawa prawna lub umowa",
+    "Właściwy organ i rozstrzygnięcie",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Nie utożsamiać stanowiska z tytułem państwowym; brak nostryfikacji zagranicznego tytułu profesora poza właściwą umową.",
+  "group": "Służba szkolnictwa wyższego"
+}

@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "project": "mObywatelska 2.0",
+  "mode": "planning_only",
+  "mainSha": "2bf48a980269c2d967fff423f487018d66875ecd",
+  "upstream": {
+    "repository": "maziyarpanahi/openmed",
+    "tag": "v4.0.0",
+    "sha": "5b79cae5df6bc22b0fcdc799be480ee4ffc23c57",
+    "published": "2026-11-27",
+    "verified": "source_presence_only"
+  },
+  "androidPlan": {
+    "pr": 383,
+    "capabilities": 93,
+    "subtasks": 372,
+    "groups": 20
+  },
+  "priority": "AI_FIRST",
+  "homeScreenExcluded": true,
+  "clinicalDataDefault": "synthetic_only",
+  "tasks": [
+    {
+      "id": "OM-001",
+      "strategy": "adapt",
+      "upstreamCandidate": "docs/feature-map.md; android/openmedkit; openmed/service; openmed/mcp",
+      "localReuse": "AI catalog, OCR, Bridge, Nextcloud, local medical archives",
+      "relatedBacklog": "—",
+      "acceptance": "Pin v4.0.0; verify artifact, model licenses and environment; build and record remaining gaps.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-002",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/core/schemas/; openmed/service/",
+      "localReuse": "LlmProvider.kt; DocumentProcessingContracts.kt; Bridge wire contracts",
+      "relatedBacklog": "AND-20",
+      "acceptance": "Clinical DTO and error/provenance contract; isolate from generic document and LLM contracts.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-003",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/service/app.py; openmed/core/pipeline.py; Dockerfile",
+      "localReuse": "Existing Bridge is NOT a medical backend",
+      "relatedBacklog": "AND-20",
+      "acceptance": "Reuse upstream REST and engine; thin clinical policy gateway, no second inference backend.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-004",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/service/auth.py; openmed/mcp/authorization_conformance.py",
+      "localReuse": "BridgeConsentRegistry.kt; encrypted stores",
+      "relatedBacklog": "AND-12,16,20",
+      "acceptance": "Clinical record ACL, role/tenant isolation, separate tokens and deny-by-default; negative tests.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-005",
+      "strategy": "adapt",
+      "upstreamCandidate": "skills/ask-openmed/SKILL.md; openmed/mcp/server.py",
+      "localReuse": "AssistantToolRegistry.kt; AutoPilot contract",
+      "relatedBacklog": "AND-18,20",
+      "acceptance": "Adapt upstream skills; verify private connector access; synthetic data only initially.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-006",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/mcp/server.py; openmed/mcp/authorization_conformance.py",
+      "localReuse": "AssistantToolRegistry.kt; AssistantTurnCoordinator.kt",
+      "relatedBacklog": "AND-20",
+      "acceptance": "Read/write scopes separate; reject unapproved writes, PHI and prompt injection.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-007",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/core/schemas/",
+      "localReuse": "NextcloudIntegration.kt; NextcloudSettingsScreen.kt; NextcloudTablesCodecTest.kt",
+      "relatedBacklog": "AND-18",
+      "acceptance": "18 logical registries through gateway, idempotent migrations, no direct uncontrolled table access.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-008",
+      "strategy": "new",
+      "upstreamCandidate": "openmed/core/pii.py (supporting component)",
+      "localReuse": "MedicalHistoryRecords.kt; FamilyHealthRecords.kt; InternationalMedicalCertificateStore.kt; encrypted stores",
+      "relatedBacklog": "AND-03,12",
+      "acceptance": "Separate clinical vault, ACL, retention, recovery; existing personal archives not automatically migrated.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-009",
+      "strategy": "adapt",
+      "upstreamCandidate": "Dockerfile; openmed/service/",
+      "localReuse": "Nextcloud existing client; no verified ExApp",
+      "relatedBacklog": "AND-18",
+      "acceptance": "Separate ExApp panel; no fork of Tables; test deployment.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-010",
+      "strategy": "adapt",
+      "upstreamCandidate": "android/openmedkit",
+      "localReuse": "Existing settings/health navigation; PR #383 IntegrationFeatureStyle.kt",
+      "relatedBacklog": "UI-02,03",
+      "acceptance": "12 tiles in secondary Centre; reuse style after #383 passes; no dashboard edits.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-011",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/service/app.py; service client contract",
+      "localReuse": "Existing HTTPS and token handling in NextcloudIntegration.kt",
+      "relatedBacklog": "AND-12,20",
+      "acceptance": "Separate clinical API client, explicit modes; no reused Nextcloud credentials for unrelated service.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-012",
+      "strategy": "adapt",
+      "upstreamCandidate": "android/openmedkit/; ModelCatalog.kt; DocumentIntake.kt; ONNX runtime",
+      "localReuse": "documentprocessing/DocumentProcessingEngine.kt; contracts; OCR adapters",
+      "relatedBacklog": "AND-06,17",
+      "acceptance": "OCR once; map offsets/provenance; test ARM64, RAM, ABI conflicts and offline operation.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-013",
+      "strategy": "extend",
+      "upstreamCandidate": "openmed/clinical/ (extraction support only)",
+      "localReuse": "Biofeedback external project (not audited)",
+      "relatedBacklog": "AND-15,18",
+      "acceptance": "Measurement contract with units and provenance; no diagnosis; synthetic test.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-014",
+      "strategy": "extend",
+      "upstreamCandidate": "openmed/clinical/; clinical NER",
+      "localReuse": "Existing medical certificate/history screens",
+      "relatedBacklog": "AND-05,06",
+      "acceptance": "Drafts and rehab documentation, clinician review; validated contraindication sources.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-015",
+      "strategy": "extend",
+      "upstreamCandidate": "openmed/clinical/; NER (terminology only)",
+      "localReuse": "No verified dedicated module",
+      "relatedBacklog": "—",
+      "acceptance": "Separate evidence levels, risks and conventional/complementary/traditional knowledge.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-016",
+      "strategy": "extend",
+      "upstreamCandidate": "openmed/clinical/relations/; clinical NER",
+      "localReuse": "ForeignPrescription.kt (document handling only)",
+      "relatedBacklog": "AND-17",
+      "acceptance": "Independent licensed drug/interaction evidence; unknown != safe.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-017",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/core/pipeline.py; skills/",
+      "localReuse": "MMM external project (not audited)",
+      "relatedBacklog": "AND-18",
+      "acceptance": "Education-only scope; no patient records, sources and citations.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-018",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed document intake and multimodal components",
+      "localReuse": "DocumentProcessingEngine.kt; Book Parser X external project (not audited)",
+      "relatedBacklog": "AND-06,18",
+      "acceptance": "Publication-only scope; preserve license and provenance.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-019",
+      "strategy": "adapt",
+      "upstreamCandidate": "docs/clinical/language-matrix.md; openmed/core/pii_i18n.py; openmed/eval/",
+      "localReuse": "MlKitMedicalTranslationProvider.kt; MedicalTranslationLanguagesSettingsScreen.kt",
+      "relatedBacklog": "AND-06,17",
+      "acceptance": "Polish PII support is not clinical validation; synthetic gold corpus, predefined recall/precision gates.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-020",
+      "strategy": "adapt",
+      "upstreamCandidate": "android/openmedkit; openmed/service/",
+      "localReuse": "LlmProvider execution modes; Bridge; Nextcloud client",
+      "relatedBacklog": "AND-13,17,18,20",
+      "acceptance": "Explicit local/remote modes; OFFLINE fail closed, no silent fallback, conflict and queue tests.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-021",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/clinical/exporters/fhir/; openmed/clinical/exporters/omop/; openmed/interop/omop/",
+      "localReuse": "Existing document JSON catalogs (not FHIR records)",
+      "relatedBacklog": "AND-20",
+      "acceptance": "Reuse upstream exporters, Polish profiles/terminologies and license validation; separate from generic documents.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-022",
+      "strategy": "adapt",
+      "upstreamCandidate": "models.jsonl; openmed/core/model_registry.py; Android ModelCatalog.kt",
+      "localReuse": "ai/catalog/AiModelCatalog.kt; VerifiedAiModelCatalog.kt; ModelInstallationCoordinator.kt",
+      "relatedBacklog": "AND-17",
+      "acceptance": "One artifact integrity/installation infrastructure; medical manifest namespace, separate clinical validation.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-023",
+      "strategy": "adapt",
+      "upstreamCandidate": "Dockerfile; Dockerfile.mcp; android/openmedkit/build.gradle.kts",
+      "localReuse": "Android build minSdk 26; existing CI",
+      "relatedBacklog": "—",
+      "acceptance": "ARM64/x86 smoke and memory/energy benchmark, no automatic model download.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-024",
+      "strategy": "new",
+      "upstreamCandidate": "openmed/core/pii.py; openmed/core/policy.py (partial controls)",
+      "localReuse": "Existing personal medical stores, AssistantHistoryStore.kt and AutomaticRecoveryStore.kt",
+      "relatedBacklog": "AND-01,02,03,12,20",
+      "acceptance": "Separate clinical data governance, backups and history; scope DPIA, MDR/AI Act review, before real patient data.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-025",
+      "strategy": "adapt",
+      "upstreamCandidate": "openmed/eval/; upstream tests",
+      "localReuse": "DocumentProcessingEngineTest.kt; AssistantToolRegistryTest.kt; BridgeConsentRegistryTest.kt; Nextcloud tests",
+      "relatedBacklog": "All relevant AND / UI",
+      "acceptance": "Clinical benchmark, redaction leakage, ACL, e2e synthetic, UI regression.",
+      "status": "planned_not_implemented"
+    },
+    {
+      "id": "OM-026",
+      "strategy": "new",
+      "upstreamCandidate": "LICENSE; release and supply-chain docs",
+      "localReuse": "Existing CI and APK release process",
+      "relatedBacklog": "UI-11,12",
+      "acceptance": "Separate technical release from clinical authorization; SBOM, rollback, migration rehearsal.",
+      "status": "planned_not_implemented"
+    }
+  ]
+}

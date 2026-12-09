@@ -1,0 +1,44 @@
+{
+  "id": "higher_ed_informal_course_status",
+  "title": "Karta programu kursu nieformalnego i kwalifikacji",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Organizator i jego status",
+    "Nazwa kursu",
+    "Adresaci i warunki udziału",
+    "Program, czas trwania i efekty",
+    "Kompetencje prowadzących i forma współpracy",
+    "Metody oceny",
+    "Rodzaj wydawanego zaświadczenia",
+    "Granice kwalifikacji zawodowych i uprawnień",
+    "Treść informacji dla uczestnika",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty organizator i podstawa działalności]",
+    "f3": "Podstawy teologii i chrześcijaństwa pierwotnego — kurs nieformalny.",
+    "f4": "Osoby pełnoletnie zainteresowane teologią; dobrowolny udział, bez czesnego.",
+    "f5": "120 godzin/24 tygodnie: teologia 12 h, Biblia 24 h, patrologia 24 h, teologia systematyczna 24 h, etyka 12 h, metodologia 24 h. Cele: analiza źródeł i rozumienie podstaw tradycji.",
+    "f6": "[rzeczywiści prowadzący z kwalifikacjami i właściwą podstawą współpracy]; plan wolontariatu.",
+    "f7": "Zadania, analiza źródeł i projekt; proponowana frekwencja 80% i zaliczenie wszystkich modułów.",
+    "f8": "Zaświadczenie o rzeczywiście ukończonym kursie i jego zakresie, nie dyplom ukończenia studiów.",
+    "f9": "Nie nadaje tytułu zawodowego w rozumieniu PSWiN, stopnia naukowego ani uprawnień do zawodu regulowanego.",
+    "f10": "Udział w kursie jest dobrowolny i nieodpłatny. Zaświadczenie opisuje rzeczywiście osiągnięte efekty kształcenia nieformalnego; nie stanowi państwowo uznawanego dyplomu ani tytułu.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Kurs nieformalny może potwierdzać faktyczne ukończenie i umiejętności; nie nadaje ustawowego tytułu zawodowego, stopnia naukowego lub regulowanych uprawnień.",
+  "group": "Służba szkolnictwa wyższego"
+}

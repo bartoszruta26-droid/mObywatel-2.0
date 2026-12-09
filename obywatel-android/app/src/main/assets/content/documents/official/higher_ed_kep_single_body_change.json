@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_kep_single_body_change",
+  "title": "Projekt zawiadomienia o zmianie organu jednoosobowego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat",
+    "Nazwa szkoły",
+    "Stanowisko organu",
+    "Osoba dotychczasowa i nowa",
+    "Podstawa i akt źródłowy",
+    "Data zmiany",
+    "Treść projektu zawiadomienia",
+    "Potwierdzenie przekazania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f8": "§ 6 ust. 2 umowy z KEP nakazuje informować o zmianach; nie określa liczby dni. Nie zastępuje innych obowiązków ewidencyjnych."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 6 ust. 2 umowy z KEP nakazuje informować o zmianach; nie określa liczby dni. Nie zastępuje innych obowiązków ewidencyjnych.",
+  "group": "Służba szkolnictwa wyższego"
+}

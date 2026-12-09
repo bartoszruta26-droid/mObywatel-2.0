@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_institute_professor_record",
+  "title": "Rejestr funkcji profesora instytutu",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Osoba",
+    "Instytut",
+    "Rodzaj funkcji",
+    "Organ i podstawa",
+    "Akt źródłowy",
+    "Dyscyplina i zadania",
+    "Okres współpracy",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Professor Instituti — rejestr rzeczywistego powierzenia funkcji przez kompetentny organ.",
+  "group": "Służba szkolnictwa wyższego"
+}
