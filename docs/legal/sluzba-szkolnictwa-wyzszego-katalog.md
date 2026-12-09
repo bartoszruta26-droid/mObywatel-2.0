@@ -1,6 +1,6 @@
 # Służba szkolnictwa wyższego
 
-Katalog 59 formularzy. Źródło: oddzielne pliki JSON w `obywatel-android/app/src/main/assets/content/documents/official/`. Dokumenty są projektami, listami kontrolnymi lub rejestrami rzeczywistych aktów; nie są dokumentami publicznymi ani aktami nadającymi status akademicki. Szczegóły prawne: [katolicki uniwersytet i instytut](katolicki-uniwersytet-instytut-naukowy.md).
+Katalog 69 formularzy. Źródło: oddzielne pliki JSON w `obywatel-android/app/src/main/assets/content/documents/official/`. Dokumenty są projektami, listami kontrolnymi lub rejestrami rzeczywistych aktów; nie są dokumentami publicznymi ani aktami nadającymi status akademicki. Szczegóły prawne: [katolicki uniwersytet i instytut](katolicki-uniwersytet-instytut-naukowy.md).
 
 1. Oświadczenie woli utworzenia instytucji teologicznej — `higher_ed_founding_intent`
 2. Dokumentacja kompetencji organu założycielskiego — `higher_ed_authority_dossier`
@@ -61,5 +61,15 @@ Katalog 59 formularzy. Źródło: oddzielne pliki JSON w `obywatel-android/app/s
 57. Analiza przesłanek uznania kościelnych stopni i tytułu — `higher_ed_kep_historical_requirements`
 58. Rejestr zawiadomienia Prezydenta RP — § 9 ust. 2 — `higher_ed_kep_professor_notice_record`
 59. Karta programu kursu nieformalnego i kwalifikacji — `higher_ed_informal_course_status`
+60. Karta przesłanek wyjątkowej profesury naukowej — `higher_ed_professor_exception_assessment`
+61. Autoreferat i dokumentacja wybitnych osiągnięć — `higher_ed_professor_autoreferat`
+62. Rejestr trzech opinii profesorskich — `higher_ed_professor_three_opinions`
+63. Rejestr recenzji w postępowaniu profesorskim — `higher_ed_professor_review_record`
+64. Rejestr uchwał i przedstawienia kandydata — `higher_ed_professor_proceeding_record`
+65. Dokumentacja nadania kościelnego tytułu naukowego profesora — `higher_ed_professor_church_award_dossier`
+66. Projekt pisma do Kancelarii Prezydenta RP w sprawie § 9 — `higher_ed_president_professor_consultation`
+67. Lista kontrolna załączników do zawiadomienia Prezydenta — `higher_ed_president_notification_attachments`
+68. Lista dokumentów wniosku do RDN — art. 227–228 — `higher_ed_rdn_professor_application_checklist`
+69. Lista kontrolna gotowości do utworzenia i zgłoszenia uczelni — `higher_ed_founding_readiness_register`
 
 Kotlin zawiera wygenerowany indeks kompatybilności z istniejącymi trasami, polami i podglądem. JSON zawiera wartości domyślne, sugestie, pola i noty; test sprawdza ich zgodność. Dział domyślnie widoczny w pozostałych dokumentach, nie na pulpicie.

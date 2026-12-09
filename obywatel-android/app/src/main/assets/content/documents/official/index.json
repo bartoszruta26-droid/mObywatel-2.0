@@ -315,6 +315,16 @@
     "higher_ed_kep_initial_statute",
     "higher_ed_kep_historical_requirements",
     "higher_ed_kep_professor_notice_record",
-    "higher_ed_informal_course_status"
+    "higher_ed_informal_course_status",
+    "higher_ed_professor_exception_assessment",
+    "higher_ed_professor_autoreferat",
+    "higher_ed_professor_three_opinions",
+    "higher_ed_professor_review_record",
+    "higher_ed_professor_proceeding_record",
+    "higher_ed_professor_church_award_dossier",
+    "higher_ed_president_professor_consultation",
+    "higher_ed_president_notification_attachments",
+    "higher_ed_rdn_professor_application_checklist",
+    "higher_ed_founding_readiness_register"
   ]
 }

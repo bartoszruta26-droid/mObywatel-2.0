@@ -12,7 +12,7 @@ class HigherEducationDocumentCatalogTest {
     @Test fun everyJsonTemplateHasMatchingRouteGroupAndFields() {
         val index = JSONObject(File(dir, "index.json").readText()).getJSONArray("documents")
         val ids = (0 until index.length()).map { index.getString(it) }.filter { it.startsWith("higher_ed_") }
-        assertEquals(59, ids.size)
+        assertEquals(69, ids.size)
         assertEquals(ids.toSet(), higherEducationDocumentTypes.map { it.id }.toSet())
         ids.forEach { id ->
             val json = JSONObject(File(dir, "$id.json").readText())

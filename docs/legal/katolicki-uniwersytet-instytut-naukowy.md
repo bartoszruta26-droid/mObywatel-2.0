@@ -181,3 +181,34 @@ Podstawy do weryfikacji:
 - Ex corde Ecclesiae, normy ogólne, art. 2 § 2 i art. 3 § 3: https://www.vatican.va/content/john-paul-ii/la/apost_constitutions/documents/hf_jp-ii_apc_15081990_ex-corde-ecclesiae.html
 - Konkordat, art. 15: https://eli.gov.pl/eli/DU/1998/318/ogl
 - Umowa Rządu RP z KEP z 1.07.1999 r., § 1: https://eli.gov.pl/api/acts/DU/1999/727/text.html
+
+## 15. KOŚCIELNY TYTUŁ NAUKOWY PROFESORA — WYJĄTEK I KORESPONDENCJA Z PREZYDENTEM
+
+### 15.1. Założenie interpretacyjne
+
+Rozpatrywany wariant przyjmuje statyczną wykładnię odesłań § 8–10 umowy z 1 lipca 1999 r. do ustawy z 12 września 1990 r. o tytule naukowym i stopniach naukowych (Dz.U. nr 65 poz. 386). Uchylenie ustawy nie jest równoznaczne z uchyleniem umowy. Hipoteza statyczna zakłada zachowanie znaczenia inkorporowanych przesłanek; nie dowodzi jednak współczesnej wykonalności całej procedury ani właściwości organu. Ustalić brzmienie przepisów na właściwą datę, w tym nowelizacje, przepisy przejściowe i stanowisko właściwych organów.
+
+### 15.2. Historyczne przesłanki
+
+W pierwotnym tekście ustawy art. 23 określa tytuł profesora danej dziedziny; art. 24 przewiduje nadanie przez Prezydenta i dożywotność. Art. 25 ust. 1 wymagał habilitacji, znacznego powiększenia dorobku po jej uzyskaniu i poważnych osiągnięć dydaktycznych. Ust. 2 obejmował wybitne zrealizowane osiągnięcia projektowe, konstrukcyjne lub technologiczne; ust. 3 uwzględniał kształcenie kadr i kierowanie zespołami badawczymi. Ust. 4 dotyczył odrębnego wyjątku w sztuce, nie nauk teologicznych. Art. 25 ust. 5 pozwalał Centralnej Komisji wyjątkowo dopuścić doktora z wybitnymi osiągnięciami do postępowania na wniosek rady jednostki uprawnionej do habilitowania. Wyjątek nie obejmuje osoby bez doktoratu w naukach teologicznych. Dawny art. 30 ust. 4 ustawy z 1965 r. w tekście ogłoszonym w 1985 r. dopuszczał profesurę bez stopnia przy szczególnych osiągnięciach, lecz nie jest przepisem, do którego odsyła § 9 umowy.
+
+### 15.3. Postępowanie historyczne i warunki § 9
+
+Art. 26 przewidywał zgodę zainteresowanego, wniosek rady lub wniosek indywidualny poparty trzema opiniami profesorów danej dziedziny, złożony do jednostki uprawnionej do habilitowania, uchwały o wszczęciu, recenzentach i poparciu oraz co najmniej trzy recenzje z ustawowymi ograniczeniami. Art. 18 ust. 1–2 stosowany odpowiednio wymagał właściwego głosowania i kworum; art. 19 dotyczył odwołań. Art. 27 przewidywał przekazanie akt Centralnej Komisji, postępowanie w przedmiocie przedstawienia kandydata oraz wniosek Komisji do Prezydenta. § 9 ust. 1 umowy przewiduje nadanie przez władzę kościelną wskazaną w statucie szkoły, pod warunkiem zgodnego z ustawą postępowania profesorskiego i przedstawienia kandydata. Nie można pomijać tych warunków ani zastępować historycznej Komisji organem wewnętrznym bez podstawy.
+
+### 15.4. Prezydent RP: zawiadomienie a państwowy tytuł
+
+§ 9 ust. 2 przewiduje zawiadomienie Prezydenta przez władzę szkoły o rzeczywiście nadanym tytule. Nie ustanawia obowiązku ponownego nadania przez Prezydenta ani prawa do osobistego wręczenia aktu. Nie wskazuje zamkniętej listy załączników. Przed zastosowaniem szczególnego trybu należy zwrócić się do właściwych organów o informację dotyczącą procedury i aktualnej właściwości. Proponowane załączniki do przyszłego zawiadomienia, jeśli rzeczywiście nastąpi prawidłowe nadanie: dokument statusu szkoły, obowiązujący statut, kompetencja władzy, autentyczny akt, dokumenty kwalifikacji, recenzje, uchwały i przedstawienie kandydata oraz dowód doręczenia. Nie sporządzać zawiadomienia potwierdzającego nieistniejące nadanie.
+
+Odrębnie art. 178, 227 i 228 PSWiN regulują państwowy tytuł profesora: wniosek składa kandydat do RDN; wyjątek z art. 227 ust. 2 wymaga doktoratu i najwyższej jakości osiągnięć. Aktualne wymagania i wzory RDN obejmują m.in. dokument stopnia, wniosek przewodni, autoreferat, dorobek i dokumenty dowodowe, stosowne zaświadczenia i oświadczenia. Nie zastępować aktualnych wzorów RDN formularzem aplikacji. Nadanie przez Prezydenta nie jest tożsame z zawiadomieniem z § 9.
+
+### 15.5. Dokumentacja projektu
+
+W dziale Służba szkolnictwa wyższego dostępne są karty przesłanek, autoreferatu, opinii, recenzji, uchwał i przedstawienia, dokumentacji rzeczywistego nadania, lista załączników oraz projekt pisma informacyjnego do Kancelarii Prezydenta RP. Wszystkie pozostają projektami lub rejestrami; nie potwierdzają rzeczywistego nadania, dorobku ani jurysdykcji. Wniosek POL-on dla uczelni kościelnej w ciągu 7 dni od prawnie skutecznego utworzenia nie nadaje statusu ani uprawnień akademickich.
+
+Źródła:
+- Umowa, § 9–10: https://eli.gov.pl/api/acts/DU/1999/727/text.html
+- Ustawa z 1990 r., art. 23–27: https://api.sejm.gov.pl/eli/acts/DU/1990/386/text.html
+- Historyczny tekst z 1985 r.: https://eli.gov.pl/api/acts/DU/1985/202/text.html
+- PSWiN: https://eli.gov.pl/eli/DU/2026/1362/ogl
+- RDN — aktualne dokumenty: https://www.rdn.gov.pl/postepowanie-profesorskie.wymagania-dokumentacyjne-wnioskow-w-sprawie-nadania-tytulu-profesora.html
