@@ -8,8 +8,11 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.security.KeyPair
 import java.security.PrivateKey
@@ -251,6 +254,70 @@ class ModelCatalogInfrastructureTest {
         assertTrue(downloader.partial.isFile)
         assertTrue(downloader.metadata.isFile)
         assertEquals(0, downloader.discardCalls)
+    }
+
+    @Test
+    fun transientHttpErrorsPreserveCoordinatorResumeUntilSuccessfulInstall() {
+        val bytes = "abcdef".toByteArray()
+        val prefix = bytes.copyOf(2)
+        val model = descriptorFor(bytes)
+        val workDirectory = temporaryFolder.newFolder("retry-http-work")
+        val tag = "\"revision-1\""
+        val source = URL(model.sourceUri)
+        val responses = listOf(
+            ModelDownloadConnection(source, 200,
+                mapOf("ETag" to tag, "Content-Length" to bytes.size.toString()), prefix),
+            ModelDownloadConnection(source, 503, emptyMap(), byteArrayOf()),
+            ModelDownloadConnection(source, 429, emptyMap(), byteArrayOf()),
+            ModelDownloadConnection(source, 206,
+                mapOf("ETag" to tag, "Content-Range" to "bytes 2-5/6",
+                    "Content-Length" to "4"), bytes.copyOfRange(2, bytes.size))
+        )
+        var requestCount = 0
+        val downloader = ResumableModelDownloader(workDirectory, 1024L, 1000, 1000) { url ->
+            assertEquals(model.sourceUri, url.toExternalForm())
+            responses[requestCount++]
+        }
+        val coordinator = createCoordinator(model, downloader, "retry-http")
+        val registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-retry-http.json"))
+
+        assertThrows(IOException::class.java) {
+            coordinator.install(model.id, model.version)
+        }
+        val partial = workDirectory.listFiles().orEmpty().single { it.name.endsWith(".part") }
+        val metadata = workDirectory.listFiles().orEmpty().single { it.name.endsWith(".resume.json") }
+        val savedPartial = partial.readBytes()
+        val savedMetadata = metadata.readBytes()
+        assertArrayEquals(prefix, savedPartial)
+        assertTrue(savedMetadata.isNotEmpty())
+        assertTrue(registry.list().isEmpty())
+        assertTrue(responses[0].disconnected)
+        assertNull(responses[0].getRequestProperty("Range"))
+
+        for (attempt in 1..2) {
+            assertThrows(IOException::class.java) {
+                coordinator.install(model.id, model.version)
+            }
+            assertArrayEquals(savedPartial, partial.readBytes())
+            assertArrayEquals(savedMetadata, metadata.readBytes())
+            assertTrue(registry.list().isEmpty())
+            assertEquals("bytes=2-", responses[attempt].getRequestProperty("Range"))
+            assertEquals(tag, responses[attempt].getRequestProperty("If-Range"))
+            assertTrue(responses.take(requestCount).all { it.disconnected })
+        }
+
+        val installed = coordinator.install(model.id, model.version)
+
+        assertEquals(4, requestCount)
+        assertEquals("bytes=2-", responses.last().getRequestProperty("Range"))
+        assertEquals(tag, responses.last().getRequestProperty("If-Range"))
+        assertTrue(responses.all { it.disconnected })
+        assertArrayEquals(bytes, File(installed.artifactPath).readBytes())
+        assertEquals(installed, registry.list().single())
+        assertFalse(installed.active)
+        assertFalse(partial.exists())
+        assertFalse(metadata.exists())
+        assertTrue(workDirectory.listFiles().orEmpty().isEmpty())
     }
 
     @Test
@@ -648,6 +715,24 @@ class ModelCatalogInfrastructureTest {
         nowEpochMillis = { 123L }
     )
 
+    private class ModelDownloadConnection(
+        url: URL,
+        private val status: Int,
+        private val headers: Map<String, String>,
+        private val payload: ByteArray
+    ) : HttpURLConnection(url) {
+        var disconnected = false
+            private set
+
+        override fun connect() = Unit
+        override fun disconnect() { disconnected = true }
+        override fun usingProxy() = false
+        override fun getResponseCode() = status
+        override fun getHeaderField(name: String?): String? =
+            headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+        override fun getInputStream() = ByteArrayInputStream(payload)
+    }
+
     private class TestDownloader(
         private val workDirectory: File,
         private val bytes: ByteArray,
@@ -900,3 +985,4 @@ class ModelCatalogInfrastructureTest {
         }
     }
 }
+

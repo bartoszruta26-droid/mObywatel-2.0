@@ -69,6 +69,46 @@ class ResumableModelDownloaderTest {
     }
 
     @Test
+    fun transientHttpFailurePreservesPartialForNextResume() {
+        for (status in listOf(408, 429, 500, 502, 503, 504)) {
+            val directory = folder.newFolder("transient-$status")
+            val f = Fixture(directory, full(bytes.copyOf(2)),
+                Response(status, emptyMap(), "temporary failure".toByteArray()), remainder())
+            assertThrows(IOException::class.java) { f.downloader.download(model()) }
+            val partial = directory.listFiles()!!.single { it.name.endsWith(".part") }
+            val metadata = directory.listFiles()!!.single { it.name.endsWith(".resume.json") }
+            val savedMetadata = metadata.readText()
+
+            // IOException is the coordinator's contract for keeping resumable data.
+            assertThrows(IOException::class.java) { f.downloader.download(model()) }
+            assertEquals(2, f.calls.size)
+            assertArrayEquals(bytes.copyOf(2), partial.readBytes())
+            assertEquals(savedMetadata, metadata.readText())
+
+            assertArrayEquals(bytes, f.downloader.download(model()).readBytes())
+            for (call in f.calls.drop(1)) {
+                assertEquals("bytes=2-", call.getRequestProperty("Range"))
+                assertEquals(strongTag, call.getRequestProperty("If-Range"))
+            }
+            assertTrue(f.calls.all { it.disconnected })
+        }
+    }
+
+    @Test
+    fun permanentHttpFailuresRemainNonResumableErrors() {
+        for (status in listOf(401, 403, 404, 410, 501, 505)) {
+            val directory = folder.newFolder("permanent-$status")
+            val f = Fixture(directory, full(bytes.copyOf(2)),
+                Response(status, emptyMap(), "permanent failure".toByteArray()))
+            assertThrows(IOException::class.java) { f.downloader.download(model()) }
+
+            assertThrows(IllegalArgumentException::class.java) { f.downloader.download(model()) }
+            assertEquals(2, f.calls.size)
+            assertTrue(f.calls.all { it.disconnected })
+        }
+    }
+
+    @Test
     fun ambiguousOldFilenamesCannotMixOrDiscardAnotherModelsPartial() {
         val f = Fixture(folder.root, full(bytes.copyOf(2)), full(), remainder())
         val first = model(id = "a-b", version = "c")

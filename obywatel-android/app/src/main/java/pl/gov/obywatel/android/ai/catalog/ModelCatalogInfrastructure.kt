@@ -324,6 +324,13 @@ class ResumableModelDownloader internal constructor(
             }
             val active = connection ?: throw ModelManifestException("Zbyt wiele przekierowań źródła modelu.")
             val status = active.responseCode
+            // The coordinator keeps resumable bytes on I/O failures. Temporary
+            // server failures must not discard an otherwise valid partial file.
+            // Leave retry timing to the caller; this method makes no automatic retry.
+            when (status) {
+                408, 429, 500, 502, 503, 504 ->
+                    throw IOException("Przejściowy błąd HTTP $status podczas pobierania modelu.")
+            }
             require(status == HttpURLConnection.HTTP_OK || status == HttpURLConnection.HTTP_PARTIAL) {
                 "Serwer zwrócił HTTP $status podczas pobierania modelu."
             }
