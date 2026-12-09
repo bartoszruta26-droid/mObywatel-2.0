@@ -8,8 +8,20 @@ import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.channels.OverlappingFileLockException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardOpenOption.READ
+import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 
 /** A model task is independent from the runtime that happens to execute it. */
 enum class AiModelTask { LLM, ASR, TTS, IMAGE, ANIMATION, EMBEDDING }
@@ -357,19 +369,51 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
             throw IllegalStateException("Nie można utworzyć katalogu modelu.")
         }
-        if (!versionDirectory.exists() && !versionDirectory.mkdirs()) {
-            throw IllegalStateException("Nie można utworzyć katalogu wersji.")
+        return withVersionLock(versionDirectory) {
+            require(!Files.isSymbolicLink(versionDirectory.toPath()) &&
+                versionDirectory.canonicalFile == versionDirectory) { "Nieprawidłowa ścieżka wersji modelu." }
+            Files.createDirectories(versionDirectory.toPath())
+            installLocked(model, input, maximumBytes, versionDirectory)
         }
+    }
+
+    private fun installLocked(
+        model: AiModelDescriptor,
+        input: InputStream,
+        maximumBytes: Long,
+        versionDirectory: File
+    ): File {
+        val temporary = File(versionDirectory, STAGING_FILE)
+        val owner = File(versionDirectory, STAGING_OWNER)
+        val ownership = stagingOwnership(model.id, model.version)
+        cleanOwnedStaging(temporary, owner, ownership)
         val destination = File(versionDirectory, "model.bin")
         if (java.nio.file.Files.exists(destination.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             throw IllegalStateException("Ta wersja modelu jest już zainstalowana lub jej ścieżka jest zajęta.")
         }
-        val temporary = File(versionDirectory, ".model-${System.nanoTime()}.part")
+        val markerTemporary = File(versionDirectory, ".model-owner-${UUID.randomUUID()}.tmp")
+        var ownsMarkerTemporary = false
+        var ownsMarker = false
+        var ownsTemporary = false
+        var primaryFailure: Throwable? = null
         try {
+            FileChannel.open(markerTemporary.toPath(), CREATE_NEW, WRITE, NOFOLLOW_LINKS).use { channel ->
+                ownsMarkerTemporary = true
+                val bytes = ByteBuffer.wrap(ownership)
+                while (bytes.hasRemaining()) channel.write(bytes)
+                // Ownership must be durable before any large staging payload is written.
+                channel.force(true)
+            }
+            // Publish only a complete marker. A kill during its write leaves a tiny,
+            // unidentified .tmp file, which is preserved and does not block retry.
+            Files.move(markerTemporary.toPath(), owner.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            ownsMarkerTemporary = false
+            ownsMarker = true
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
             input.use { source ->
-                temporary.outputStream().buffered().use { output ->
+                Files.newOutputStream(temporary.toPath(), CREATE_NEW, WRITE, NOFOLLOW_LINKS)
+                    .also { ownsTemporary = true }.buffered().use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
                         val count = source.read(buffer)
@@ -391,19 +435,97 @@ class FileModelArtifactStore(private val rootDirectory: File) {
             if (!actualSha.equals(model.sha256, ignoreCase = true)) {
                 throw ModelManifestException("Suma SHA-256 pobranego artefaktu jest niezgodna.")
             }
-            try {
-                java.nio.file.Files.move(
-                    temporary.toPath(), destination.toPath(),
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
-                )
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                java.nio.file.Files.move(temporary.toPath(), destination.toPath())
-            }
+            moveStagedFile(temporary, destination)
             return destination
         } catch (failure: Throwable) {
-            temporary.delete()
+            primaryFailure = failure
             throw failure
+        } finally {
+            try {
+                if (ownsMarker) {
+                    if (ownsTemporary) Files.deleteIfExists(temporary.toPath())
+                    Files.deleteIfExists(owner.toPath())
+                }
+                if (ownsMarkerTemporary) Files.deleteIfExists(markerTemporary.toPath())
+            } catch (cleanupFailure: Exception) {
+                // Keep the marker if bytes could not be removed. A later retry
+                // can recover them; cleanup must not mask a committed artifact.
+                primaryFailure?.takeIf { it !== cleanupFailure }?.addSuppressed(cleanupFailure)
+            }
         }
+    }
+
+    private fun moveStagedFile(source: File, target: File) {
+        try {
+            Files.move(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), target.toPath())
+        }
+    }
+
+    /**
+     * The lock inode is deliberately persistent and outside the removable version
+     * directory. tryLock also excludes other JVMs; overlapping locks in this JVM
+     * are a busy operation, never permission to clean another install's payload.
+     */
+    private fun <T> withVersionLock(versionDirectory: File, action: () -> T): T {
+        val lockFile = File(versionDirectory.parentFile, ".model-install-${versionDirectory.name}.lock")
+        // Do not open a second channel while this process owns the lock: closing
+        // that channel can release process-scoped OS locks on some filesystems.
+        val localLock = versionLocks.computeIfAbsent(lockFile.absolutePath) { ReentrantLock() }
+        check(!localLock.isHeldByCurrentThread && localLock.tryLock()) {
+            "Trwa inna operacja dla tej wersji modelu."
+        }
+        try {
+            return FileChannel.open(lockFile.toPath(), CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
+                val lock = try {
+                    channel.tryLock()
+                } catch (_: OverlappingFileLockException) {
+                    null
+                } ?: throw IllegalStateException("Trwa inna operacja dla tej wersji modelu.")
+                lock.use { action() }
+            }
+        } finally {
+            localLock.unlock()
+        }
+    }
+
+    private fun stagingOwnership(modelId: String, version: String): ByteArray =
+        "mObywatel-model-staging-v1\n$modelId\n$version\n".toByteArray(Charsets.UTF_8)
+
+    /** Called only while owning the version lock; no timestamps or wildcard deletion. */
+    private fun cleanOwnedStaging(temporary: File, owner: File, expected: ByteArray) {
+        if (!Files.exists(owner.toPath(), NOFOLLOW_LINKS)) {
+            require(!Files.exists(temporary.toPath(), NOFOLLOW_LINKS)) {
+                "Plik tymczasowy modelu nie ma potwierdzenia własności."
+            }
+            return
+        }
+        require(Files.isRegularFile(owner.toPath(), NOFOLLOW_LINKS)) {
+            "Nieprawidłowe potwierdzenie własności pliku tymczasowego."
+        }
+        // Bound the read and reject symlinks even if the entry changed after the check.
+        val actual = ByteBuffer.allocate(expected.size + 1)
+        FileChannel.open(owner.toPath(), READ, NOFOLLOW_LINKS).use { channel ->
+            while (actual.hasRemaining() && channel.read(actual) >= 0) { /* bounded */ }
+        }
+        require(actual.position() == expected.size &&
+            actual.array().copyOf(actual.position()).contentEquals(expected)) {
+            "Plik tymczasowy należy do innej instalacji albo wersji protokołu."
+        }
+        if (Files.exists(temporary.toPath(), NOFOLLOW_LINKS)) {
+            require(Files.isRegularFile(temporary.toPath(), NOFOLLOW_LINKS)) {
+                "Plik tymczasowy modelu nie jest zwykłym plikiem."
+            }
+            Files.delete(temporary.toPath())
+        }
+        Files.delete(owner.toPath())
+    }
+
+    private companion object {
+        const val STAGING_FILE = ".model-owned-v1.part"
+        const val STAGING_OWNER = ".model-owned-v1.owner"
+        val versionLocks = ConcurrentHashMap<String, ReentrantLock>()
     }
 
     /**
@@ -469,27 +591,29 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
         if (!versionDirectory.exists()) return false
         require(versionDirectory.isDirectory) { "Ścieżka modelu nie jest katalogiem." }
-        // Do not follow symlinks to directories outside the managed version.
-        java.nio.file.Files.walkFileTree(versionDirectory.toPath(),
-            object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
-                override fun visitFile(
-                    file: java.nio.file.Path,
-                    attrs: java.nio.file.attribute.BasicFileAttributes
-                ): java.nio.file.FileVisitResult {
-                    java.nio.file.Files.delete(file)
-                    return java.nio.file.FileVisitResult.CONTINUE
-                }
+        return withVersionLock(versionDirectory) {
+            // Do not follow symlinks to directories outside the managed version.
+            java.nio.file.Files.walkFileTree(versionDirectory.toPath(),
+                object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                    override fun visitFile(
+                        file: java.nio.file.Path,
+                        attrs: java.nio.file.attribute.BasicFileAttributes
+                    ): java.nio.file.FileVisitResult {
+                        java.nio.file.Files.delete(file)
+                        return java.nio.file.FileVisitResult.CONTINUE
+                    }
 
-                override fun postVisitDirectory(
-                    dir: java.nio.file.Path,
-                    exc: java.io.IOException?
-                ): java.nio.file.FileVisitResult {
-                    if (exc != null) throw exc
-                    java.nio.file.Files.delete(dir)
-                    return java.nio.file.FileVisitResult.CONTINUE
-                }
-            })
-        return true
+                    override fun postVisitDirectory(
+                        dir: java.nio.file.Path,
+                        exc: java.io.IOException?
+                    ): java.nio.file.FileVisitResult {
+                        if (exc != null) throw exc
+                        java.nio.file.Files.delete(dir)
+                        return java.nio.file.FileVisitResult.CONTINUE
+                    }
+                })
+            true
+        }
     }
 
     private fun requireSafeId(value: String) {
