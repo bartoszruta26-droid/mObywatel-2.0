@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -162,11 +164,34 @@ internal fun AndroidIntegrationPlanSection(onOpenCapability: (String) -> Unit) {
     CollapsibleGraphicSettingsSection("Integracja z Androidem — w przygotowaniu") {
         Text("Priorytet rozwoju: AI. Poniższe rozszerzenia są zaplanowane; istniejące funkcje pozostają dostępne.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        AndroidIntegrationPlan.sections.forEach { section ->
+        var query by rememberSaveable { mutableStateOf("") }
+        OutlinedTextField(value = query, onValueChange = { query = it },
+            label = { Text("Szukaj integracji") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("android-integration-search"))
+        val filtered = AndroidIntegrationPlan.sections.map { section ->
+            section.copy(capabilities = section.capabilities.filter {
+                query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) ||
+                    it.technology.contains(query.trim(), ignoreCase = true) ||
+                    it.id.contains(query.trim(), ignoreCase = true)
+            })
+        }.filter { it.capabilities.isNotEmpty() }
+        Text("Funkcje: ${filtered.sumOf { it.capabilities.size }} / ${AndroidIntegrationPlan.capabilities.size}",
+            style = MaterialTheme.typography.bodySmall)
+        if (filtered.isEmpty()) Text("Nie znaleziono funkcji.")
+        filtered.forEach { section ->
             CollapsibleGraphicSettingsSection(section.title) {
                 section.capabilities.forEach { capability ->
                     IntegrationFeatureTile(capability.title, capability.technology,
                         modifier = Modifier.testTag("android-integration-${capability.id}"),
+                        iconRes = when (section.number) {
+                            1 -> R.drawable.lib_ic_document
+                            2 -> R.drawable.lib_ic_folder
+                            3 -> R.drawable.lib_ic_download
+                            4 -> R.drawable.lib_ic_settings
+                            5 -> R.drawable.lib_ic_wallet
+                            6 -> R.drawable.lib_ic_cloud
+                            else -> R.drawable.lib_ic_document
+                        },
                         onClick = { onOpenCapability(capability.id) })
                 }
             }
@@ -211,9 +236,21 @@ internal fun AndroidIntegrationPreparationScreen(capability: AndroidIntegrationC
             Text(spec.security)
         }
         IntegrationInfoCard("Warunki uruchomienia funkcji") {
-            Text(spec.acceptance)
-            Text("Audyt → projekt → implementacja → przegląd bezpieczeństwa → testy",
+            Text(AndroidIntegrationExecutionPlan.acceptanceFor(capability.id),
+                modifier = Modifier.testTag("android-integration-acceptance"))
+            Text("Bramka wspólna: ${spec.acceptance}", style = MaterialTheme.typography.bodySmall)
+            val prerequisites = AndroidIntegrationExecutionPlan.prerequisitesFor(capability.parentId)
+            Text("Zależności: " + if (prerequisites.isEmpty()) "brak dodatkowych" else prerequisites.sorted().joinToString(),
                 style = MaterialTheme.typography.bodySmall)
+        }
+        IntegrationInfoCard("Lista prac do wykonania") {
+            val ids = AndroidIntegrationExecutionPlan.taskIds(capability.id)
+            AndroidIntegrationExecutionPlan.stages.forEachIndexed { index, stage ->
+                Text("${stage.title} · ${ids[index]}", style = MaterialTheme.typography.titleSmall)
+                Text(stage.description, style = MaterialTheme.typography.bodySmall)
+                Text("Zaplanowane", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

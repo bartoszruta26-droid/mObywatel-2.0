@@ -505,3 +505,128 @@ Każda pozycja zachowuje identyfikator z katalogu. Etapy: A — audyt i kontrakt
 - [ ] UI-12: Wdrażanie małymi PR po akceptacji; żadnej globalnej zmiany motywu wpływającej na okno główne.
 
 Priorytet nadal AI. UI-04–UI-12, z wyjątkiem UI-09 w bieżącym zakresie AI, są odłożone. Szkielet nie rejestruje komponentów systemowych i nie wykonuje transferów. Ilustracje są opcjonalne, a brak renderowania SVG nie blokuje tekstu i natywnego schematu.
+
+## Wykonawcza kolejka zadań — 93 × 4
+
+Źródło maszynowe: `obywatel-android/app/src/main/assets/content/android_integration_backlog.json`. Każda z 93 pozycji ma własne kryterium akceptacji i cztery podzadania (A: audyt, B: kontrakt i implementacja, C: testy i bezpieczeństwo, D: aktywacja), łącznie 372 pozycje planistyczne. Nie są to odrębne silniki ani wykonane prace. AND-17 jest częścią bieżącego AI, reszta jest odłożona. Zależności oznaczają planowane bramki wykonawcze, a nie potwierdzone gotowe moduły.
+
+| Grupa | Zależności |
+|---|---|
+| AND-01 | Brak dodatkowych |
+| AND-02 | Brak dodatkowych |
+| AND-03 | AND-01 |
+| AND-04 | AND-01 |
+| AND-05 | AND-02, AND-06 |
+| AND-06 | AND-02 |
+| AND-07 | Brak dodatkowych |
+| AND-08 | Brak dodatkowych |
+| AND-09 | AND-16 |
+| AND-10 | AND-09 |
+| AND-11 | AND-16 |
+| AND-12 | Brak dodatkowych |
+| AND-13 | Brak dodatkowych |
+| AND-14 | AND-12 |
+| AND-15 | AND-01, AND-02 |
+| AND-16 | Brak dodatkowych |
+| AND-17 | Brak dodatkowych |
+| AND-18 | AND-20 |
+| AND-19 | AND-01, AND-02 |
+| AND-20 | AND-12, AND-16 |
+
+### Kryteria poszczególnych funkcji
+
+- [ ] `share_single` — Wybór jednego pliku; odbiorca odczyta wyłącznie wskazany URI.
+- [ ] `share_multiple` — Dwa różne pliki i poprawne typy; brak dostępu do plików spoza wyboru.
+- [ ] `view_external` — Odbiorca zgodny z MIME; brak odbiorcy nie powoduje awarii.
+- [ ] `file_provider` — URI spoza dozwolonego katalogu i próba odczytu bez zgody są odrzucane.
+- [ ] `documents_provider` — Systemowy picker widzi wyłącznie jawnie udostępnione zasoby.
+- [ ] `saf` — Import z lokalnego oraz chmurowego dostawcy; anulowanie niczego nie zapisuje.
+- [ ] `create_document` — Użytkownik wybiera nazwę i miejsce; błąd zapisu nie niszczy oryginału.
+- [ ] `open_document` — Wybór jednego pliku z kontrolą MIME i limitu rozmiaru.
+- [ ] `open_tree` — Dostęp tylko do wybranego drzewa, cofnięcie uprawnienia obsłużone.
+- [ ] `share_receipt` — Wybrany rachunek PDF pozostaje niezmieniony i trafia tylko do wybranego odbiorcy.
+- [ ] `share_mail` — Załącznik poczty jest czytelny, ale wiadomość nie wysyła się automatycznie.
+- [ ] `share_cloud` — Użytkownik wybiera dostawcę i plik, odmowa lub anulowanie kończy operację.
+- [ ] `share_messenger` — Przekazany jest wyłącznie wskazany plik, bez automatycznej wysyłki.
+- [ ] `share_print` — Druk obejmuje wskazany dokument po zatwierdzeniu podglądu.
+- [ ] `provider_root` — Katalog systemowy nie pokazuje prywatnych danych przy braku zgody.
+- [ ] `provider_recent` — Lista ostatnich obejmuje wyłącznie dokumenty nadal dopuszczone do udostępnienia.
+- [ ] `provider_search` — Wyniki wyszukiwania nie ujawniają nazw ani treści dokumentów niedostępnych.
+- [ ] `provider_receipts` — Wybrane rachunki można odczytać bez ujawniania pozostałych.
+- [ ] `provider_signed` — Udostępnienie zachowuje bajty podpisanego dokumentu i jego podpis.
+- [ ] `provider_personal` — Brak domyślnego eksportu dokumentów osobistych; wymagany jawny wybór.
+- [ ] `provider_church` — Wyłącznie wskazane dokumenty kościelne; brak dostępu do innych grup.
+- [ ] `provider_professional` — Wyłącznie wskazane dokumenty zawodowe; zachowane źródło dokumentu.
+- [ ] `provider_foundation` — Zakres ograniczony do wybranych plików fundacji, bez danych innych osób.
+- [ ] `provider_medical` — Brak domyślnego dostępu do danych zdrowotnych; jawna zgoda na konkretny dokument.
+- [ ] `provider_certificates` — Wyłącznie certyfikaty publiczne; klucze prywatne i hasła nigdy nie są eksportowane.
+- [ ] `provider_archive` — Wyłącznie wybrane pliki; całe kopie zapasowe nie są automatycznie udostępniane.
+- [ ] `provider_attachment` — Załącznik dostępny w systemowym pickerze wyłącznie w dozwolonym zakresie.
+- [ ] `provider_revoke` — Po cofnięciu zgody kolejne próby odczytu przez dostawcę są odrzucane.
+- [ ] `receive_send` — Pojedynczy plik trafia do podglądu, nie do trwałej ewidencji przed zgodą.
+- [ ] `receive_multiple` — Wiele plików można zaakceptować wybiórczo; wadliwy element nie blokuje pozostałych.
+- [ ] `receive_view` — Obsługiwany typ otwiera podgląd; nieprawidłowy URI jest odrzucany.
+- [ ] `receive_save` — Zapis dopiero po wyborze kategorii i zatwierdzeniu; duplikat jest wykrywany.
+- [ ] `receive_ocr` — Rozpoznane pola są propozycją i wymagają sprawdzenia przed zapisem.
+- [ ] `receive_sign` — Podpisanie odebranego PDF wymaga wyboru certyfikatu i potwierdzenia.
+- [ ] `receive_verify` — Raport odróżnia podpis poprawny, niepoprawny i niezweryfikowany.
+- [ ] `receive_edit` — Zmiany wymagają zatwierdzenia, oryginał pozostaje dostępny.
+- [ ] `receive_print` — Podgląd i wybór stron przed drukiem; anulowanie bez skutków.
+- [ ] `receive_qr` — Transfer sprawdza integralność, odbiorcę, rozmiar i jawne potwierdzenie.
+- [ ] `print_framework` — Adapter drukowania poprawnie obsługuje zakres stron i anulowanie.
+- [ ] `pdf_sign` — PAdES nie ujawnia klucza, a podpisany PDF przechodzi niezależną walidację.
+- [ ] `pdf_verify` — Uszkodzony lub niezweryfikowany podpis nie jest oznaczany jako poprawny.
+- [ ] `photo_picker` — Dostęp tylko do wskazanego obrazu, bez zbędnych uprawnień do galerii.
+- [ ] `camera_scan` — Odmowa aparatu i przerwanie skanu nie zapisują pustego dokumentu.
+- [ ] `contacts` — Wybiórczy import/eksport z potwierdzeniem; brak dostępu przy odmowie.
+- [ ] `vcard` — Test importu i eksportu vCard, znaków polskich i wykrywania duplikatów.
+- [ ] `calendar` — Wydarzenie zawiera prawidłowe daty i strefę; zapis dopiero po akceptacji.
+- [ ] `autofill` — Wyłącznie rozpoznane pola i potwierdzony odbiorca; brak automatycznego ujawnienia.
+- [ ] `credential_manager` — Sprawdzenie wersji Androida i dostawcy; sekrety nie trafiają do logów.
+- [ ] `shortcuts` — Dozwolone trasy działają po odblokowaniu; nieznane trasy odrzucone.
+- [ ] `widgets` — Widżet zmienia rozmiar i respektuje motyw, nie pokazuje danych osobowych.
+- [ ] `quick_settings` — Kafelek nie obchodzi blokady; stan nieaktywnej usługi jest czytelny.
+- [ ] `biometric` — Odmowa, anulowanie i brak biometrii zachowują dotychczasową blokadę.
+- [ ] `keystore` — Klucze nieeksportowalne, obsługa unieważnienia bez utraty kontroli dostępu.
+- [ ] `work_manager` — Unikalna praca z ograniczeniami i ponawianiem; brak duplikacji skutków.
+- [ ] `bluetooth` — Jawny odbiorca i zgoda; brak uprawnień nie uruchamia transferu.
+- [ ] `ble` — Walidacja sesji i odbiorcy, obsługa przerwania i limitów danych.
+- [ ] `nfc` — Jawne potwierdzenie wymiany, brak przesyłania prywatnych danych w tle.
+- [ ] `app_links` — Zweryfikowana domena i dozwolona trasa; bez automatycznych skutków.
+- [ ] `deep_links` — Niepoprawne argumenty i prywatne trasy bez odblokowania są odrzucane.
+- [ ] `asr` — Transkrypcja po zgodzie na mikrofon; anulowanie i niedostępny silnik obsłużone.
+- [ ] `tts` — Odczyt tekstu, przerwanie odtwarzania i stan niedostępnego silnika obsłużone.
+- [ ] `content_provider` — Brak nieautoryzowanego odczytu, zapisu i ujawnienia metadanych.
+- [ ] `aidl` — Wyłącznie autoryzowany klient i dozwolone operacje; brak dowolnego wykonania.
+- [ ] `notifications` — Powiadomienie nie ujawnia treści wrażliwych na ekranie blokady.
+- [ ] `maps` — Przekazywany jest wyłącznie jawnie wybrany adres; brak aplikacji obsłużony.
+- [ ] `editors` — Edytor otrzymuje wybrany plik; zmieniony wynik importowany po zatwierdzeniu.
+- [ ] `widget_identity` — Na pulpicie wyłącznie ikona i etykieta, dokument po odblokowaniu.
+- [ ] `widget_receipt` — Skrót otwiera formularz rachunku, nie wystawia go samodzielnie.
+- [ ] `widget_scan` — Skrót otwiera skanowanie z kontrolą uprawnień aparatu.
+- [ ] `widget_sign` — Skrót otwiera wybór PDF; podpis wyłącznie po potwierdzeniu.
+- [ ] `widget_owd` — Skrót otwiera ekran OWD; transfer wymaga jawnego wyboru.
+- [ ] `widget_mail` — Skrót otwiera pocztę po blokadzie, bez treści na pulpicie.
+- [ ] `widget_transactions` — Skrót otwiera rejestr po odblokowaniu, bez ujawniania salda.
+- [ ] `widget_documents` — Skrót otwiera katalog po odblokowaniu, bez nazw dokumentów na pulpicie.
+- [ ] `shortcut_receipt` — Przytrzymanie ikony umożliwia przejście do formularza rachunku.
+- [ ] `shortcut_scan` — Skrót uruchamia ekran skanowania, nie aparat bez kontroli uprawnień.
+- [ ] `shortcut_sign` — Skrót otwiera wybór PDF, bez automatycznego podpisywania.
+- [ ] `shortcut_identity` — Skrót otwiera dokument tożsamości dopiero po odblokowaniu.
+- [ ] `nextcloud_files` — Wybrany plik jest synchronizowany tylko z autoryzowanym serwerem.
+- [ ] `nextcloud_contacts` — CardDAV: wykrywanie duplikatów i konfliktów, bez cichego nadpisania.
+- [ ] `nextcloud_calendar` — CalDAV: test stref czasowych, konfliktu i duplikatu wydarzenia.
+- [ ] `nextcloud_tables` — Odczyt i zatwierdzony zapis tylko do wybranej tabeli; obsługa konfliktu.
+- [ ] `gmail` — Wybrany załącznik trafia do szkicu; brak automatycznego wysłania.
+- [ ] `thunderbird` — Wybrany załącznik przekazywany przez obsługiwany intent; brak klienta obsłużony.
+- [ ] `word` — Plik otwiera się w zgodnym edytorze, wynik wymaga ponownego zatwierdzenia.
+- [ ] `collabora` — Plik lokalny otwierany przez URI o minimalnym zakresie; oryginał zachowany.
+- [ ] `acrobat` — PDF otwiera się w zgodnym czytniku bez modyfikacji oryginalnego pliku.
+- [ ] `termux` — Wyłącznie jawnie dozwolone operacje; brak arbitralnych poleceń powłoki.
+- [ ] `tasker` — Jawna zgoda i lista dozwolonych operacji, odwołanie blokuje kolejne żądania.
+- [ ] `macrodroid` — Autoryzowane wyzwalacze bez dostępu do prywatnych dokumentów domyślnie.
+- [ ] `quick_share` — Wybór odbiorcy przez system; anulowanie i brak usługi obsłużone.
+- [ ] `chatgpt` — Wyłącznie wybrane dane po potwierdzeniu; brak automatycznego przekazywania dokumentów.
+- [ ] `autopilot` — Wykorzystanie istniejącego kontraktu Bridge, autoryzacja i ochrona przed replay.
+
+Szkielet: wyszukiwarka integracji, licznik pasujących funkcji, ikony sześciu kategorii, indywidualne kryteria, zależności i cztery etapy pracy na stronach „W przygotowaniu”. Żadna funkcja nie jest aktywowana. Ekran główny pozostaje poza zakresem.

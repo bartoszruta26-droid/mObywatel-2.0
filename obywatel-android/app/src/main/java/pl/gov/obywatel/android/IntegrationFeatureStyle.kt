@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun IntegrationFeatureTile(
     title: String, subtitle: String, modifier: Modifier = Modifier,
+    iconRes: Int = R.drawable.lib_ic_document,
     onClick: () -> Unit
 ) {
     Card(onClick = onClick, modifier = modifier.fillMaxWidth(),
@@ -33,7 +34,7 @@ internal fun IntegrationFeatureTile(
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(painterResource(R.drawable.lib_ic_document), contentDescription = null,
+                Icon(painterResource(iconRes), contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(12.dp).size(28.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
