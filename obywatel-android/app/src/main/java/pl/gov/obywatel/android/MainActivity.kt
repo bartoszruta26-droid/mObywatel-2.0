@@ -969,7 +969,7 @@ private val armedServiceDocumentIds = setOf(
     "historical_reenactment", "reenactment_qualification", "reenactment_event"
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
-    id to if (id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions")) "dashboard" else "hidden"
+    id to if (id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions", "receipts")) "dashboard" else "hidden"
 }
 private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "minimal_dashboard_visibility_v2"
 private const val DOCUMENT_CARD_STYLE_KEY = "document_card_style"
