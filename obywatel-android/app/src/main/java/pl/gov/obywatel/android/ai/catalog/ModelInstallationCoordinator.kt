@@ -5,6 +5,7 @@ package pl.gov.obywatel.android.ai.catalog
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.logging.Logger
 
 /**
  * Orchestrates installation from an already authenticated catalog entry.
@@ -47,8 +48,20 @@ class ModelInstallationCoordinator(
         var downloadCompleted = false
         var preservePartialDownload = false
         var installationCommitted = false
-        move(ModelInstallState.QUEUED)
+        var primaryFailure: Throwable? = null
+        // Reporting and cleanup must not replace the authoritative install outcome.
+        fun reportSecondaryFailure(failure: Exception) {
+            val primary = primaryFailure
+            if (primary != null) {
+                if (primary !== failure) primary.addSuppressed(failure)
+            } else {
+                // Do not log paths, URLs or exception messages from external callbacks.
+                Logger.getLogger(ModelInstallationCoordinator::class.java.name)
+                    .warning("Model installation committed; notification or cleanup failed.")
+            }
+        }
         try {
+            move(ModelInstallState.QUEUED)
             val recovered = artifactStore.findManagedArtifact(model.id, model.version)
             val payload = recovered ?: run {
                 move(ModelInstallState.DOWNLOADING)
@@ -110,9 +123,14 @@ class ModelInstallationCoordinator(
                 }
                 throw failure
             }
-            move(ModelInstallState.INSTALLED)
+            try {
+                move(ModelInstallState.INSTALLED)
+            } catch (notificationFailure: Exception) {
+                reportSecondaryFailure(notificationFailure)
+            }
             return record
         } catch (failure: Throwable) {
+            primaryFailure = failure
             // A transient I/O failure before download completion must keep the
             // .part file and validator metadata so the next attempt can resume.
             if (failure is IOException && downloadStarted && !downloadCompleted) {
@@ -120,12 +138,26 @@ class ModelInstallationCoordinator(
             }
             if (state != ModelInstallState.FAILED &&
                 ModelInstallStateMachine.canTransition(state, ModelInstallState.FAILED)) {
-                move(ModelInstallState.FAILED)
+                try {
+                    move(ModelInstallState.FAILED)
+                } catch (notificationFailure: Exception) {
+                    reportSecondaryFailure(notificationFailure)
+                }
             }
             throw failure
         } finally {
-            downloadedFile?.delete()
-            if ((downloadStarted || installationCommitted) && !preservePartialDownload) downloader.discard(model)
+            try {
+                downloadedFile?.delete()
+            } catch (cleanupFailure: Exception) {
+                reportSecondaryFailure(cleanupFailure)
+            }
+            if ((downloadStarted || installationCommitted) && !preservePartialDownload) {
+                try {
+                    downloader.discard(model)
+                } catch (cleanupFailure: Exception) {
+                    reportSecondaryFailure(cleanupFailure)
+                }
+            }
         }
     }
 
