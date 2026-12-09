@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
 # OpenMed Clinical AI — audyt architektury i założenia integracji
 Data: 2026-12-09 | Status: projekt, nie wdrożenie | ADR: OPENMED-001
 

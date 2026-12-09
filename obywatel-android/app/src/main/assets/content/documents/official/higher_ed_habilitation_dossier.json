@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_habilitation_dossier",
+  "title": "Rejestr postępowania habilitacyjnego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Uprawniony podmiot i dyscyplina",
+    "Kandydat i doktorat",
+    "Dorobek",
+    "Podstawa uprawnień",
+    "Komisja i recenzje",
+    "Przebieg postępowania",
+    "Akt źródłowy i status",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Wyłącznie dokumentacja rzeczywistego postępowania. Nie nadaje stopnia doktora habilitowanego.",
+  "group": "Służba szkolnictwa wyższego"
+}

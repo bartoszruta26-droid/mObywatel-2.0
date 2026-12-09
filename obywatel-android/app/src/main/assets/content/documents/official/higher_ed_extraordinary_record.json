@@ -1,0 +1,33 @@
+{
+  "id": "higher_ed_extraordinary_record",
+  "title": "Rejestr powierzenia funkcji profesora nadzwyczajnego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Osoba",
+    "Instytucja",
+    "Nazwa funkcji zgodna z aktem",
+    "Podstawa i organ",
+    "Akt źródłowy",
+    "Zakres obowiązków",
+    "Okres i forma współpracy",
+    "Udokumentowany dorobek",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Professor Extraordinarius — ewidencja rzeczywistej funkcji wewnętrznej, a nie dyplom lub państwowy tytuł.",
+  "group": "Służba szkolnictwa wyższego"
+}

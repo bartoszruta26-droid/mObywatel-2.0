@@ -1507,5 +1507,64 @@
     "No duplicate implementation; source task IDs and acceptance remain authoritative.",
     "No clinical real data before privacy and clinical gates.",
     "No automatic schedule or merge; check CI and current source revisions before execution."
-  ]
+  ],
+  "progress": {
+    "baseline": "c7387b58b81af94091f1a8c4736b7a987863d533",
+    "verifiedAt": "2026-12-09",
+    "pullRequests": [
+      {
+        "pr": 378,
+        "merged": true,
+        "head": "5cb882453f74baedb67c538247fe50baf3a04d90",
+        "mergeSha": "5558bb1892edff0294c942f02995573fc7f0fbe6",
+        "state": "closed"
+      },
+      {
+        "pr": 379,
+        "merged": false,
+        "head": "577d0c60694e55b4e2b44dbb3dd657de0ed460b3",
+        "mergeSha": null,
+        "state": "open"
+      },
+      {
+        "pr": 381,
+        "merged": false,
+        "head": "67ca608826baa56c41b17e7ab25f41f332e23fbe",
+        "mergeSha": null,
+        "state": "open"
+      },
+      {
+        "pr": 382,
+        "merged": true,
+        "head": "8a848fa131d19cf310713b14cfdba49d9404f7ba",
+        "mergeSha": "7cc17ea46c0ec36292a7157bbb28a76cf85e9a9a",
+        "state": "closed"
+      },
+      {
+        "pr": 383,
+        "merged": false,
+        "head": "65a52c99196d591c80ece5a45c73cf15ca7f9727",
+        "mergeSha": null,
+        "state": "open"
+      },
+      {
+        "pr": 384,
+        "merged": true,
+        "head": "71e2150b7cb4b8d57551c2badaa793ee9f304016",
+        "mergeSha": "c7387b58b81af94091f1a8c4736b7a987863d533",
+        "state": "closed"
+      }
+    ],
+    "master00": "in_progress",
+    "blockers": [
+      "#379: konflikt katalogu i informacji prawnych; zachować aktualne ograniczenia prawne.",
+      "#381: konflikt rozwiązany; ponowna walidacja CI po korekcie licencji na main.",
+      "#383: błąd SplitOfficialAssetsTest — rozbieżność pola f0 w historycznym wzorze; potrzebna jawna migracja testowa oraz integracja z aktualnym main."
+    ],
+    "next": [
+      "Dokończyć MASTER-00 bez pomijania testów.",
+      "MASTER-01/02/03: audyt braków na podstawie aktualnego main, zachować istniejące kontrakty AI.",
+      "MASTER-04: neutralne komponenty ekranów; MASTER-05: przygotować kontrakty OpenMed bez danych rzeczywistych."
+    ]
+  }
 }

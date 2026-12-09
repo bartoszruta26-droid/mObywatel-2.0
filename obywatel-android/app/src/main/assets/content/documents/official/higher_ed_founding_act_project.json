@@ -1,0 +1,42 @@
+{
+  "id": "higher_ed_founding_act_project",
+  "title": "Projekt aktu ustanowienia instytucji",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Właściwy organ i podstawa kompetencji",
+    "Nazwa i rodzaj jednostki",
+    "Podmiot prowadzący",
+    "Siedziba i cele",
+    "Zakres zadań i majątku",
+    "Organizacja i nadzór",
+    "Treść projektu aktu",
+    "Warunki wejścia w życie",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[imię i nazwisko inicjatora; deklarowana posługa biskupa tytularnego Kościoła pierwotnego — właściwość do zweryfikowania]; [dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f3": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); Universitas Catholica Ecclesiae Primitivae; projekt niediecezjalnej i niezakonnej uczelni.",
+    "f4": "[pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f5": "[adres siedziby na podstawie tytułu do lokalu]; nauki teologiczne, badania, nauczanie, publikacje i służba społeczna.",
+    "f6": "Zakres: organizacja naukowa, dydaktyczna i administracyjna; [rzeczywiście dostępny majątek i tytuł do korzystania z niego].",
+    "f7": "Projekt: organ założycielski, rektor, rada naukowa, sekretariat; nadzór według uzgodnionych warunków.",
+    "f8": "PROJEKT POSTANOWIEŃ DO ROZPATRZENIA PRZEZ WŁAŚCIWY ORGAN\n§ 1. Przedmiotem projektu jest ustanowienie jednostki naukowo-dydaktycznej o nazwie projektowanej Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana).\n§ 2. Celem jest nieodpłatna działalność teologiczna i badawcza.\n§ 3. Organizację określa załączony projekt statutu.\n§ 4. Podmiot prowadzący i zakres reprezentacji wymagają udokumentowania.\n§ 5. Skuteczność aktu zależy od rzeczywistej kompetencji organu, właściwego statusu i wymaganych zgód. Projekt nie jest wydanym dekretem.",
+    "f9": "Dopiero po ustaleniu umocowania, uzyskaniu wymaganej zgody i wydaniu właściwego aktu. [data skuteczności wynikająca z aktu]",
+    "f10": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f11": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Projekt do rozpatrzenia przez kompetentny organ; nie jest wydanym dekretem erygującym. Art. 23 ust. 5 ustawy katolickiej dotyczy instytutów, nie przyznaje im automatycznie uprawnień uczelni.",
+  "group": "Służba szkolnictwa wyższego"
+}

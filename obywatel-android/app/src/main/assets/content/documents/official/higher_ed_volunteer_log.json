@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_volunteer_log",
+  "title": "Ewidencja pracy wolontariackiej",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Instytucja i wolontariusz",
+    "Porozumienie źródłowe",
+    "Okres",
+    "Zadania",
+    "Daty i liczba godzin",
+    "Potwierdzenie wykonania",
+    "Uwagi BHP",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rejestrować rzeczywiście wykonane świadczenia; nie utożsamiać godzin wolontariatu z etatem.",
+  "group": "Służba szkolnictwa wyższego"
+}

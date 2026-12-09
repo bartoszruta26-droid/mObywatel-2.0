@@ -1,0 +1,44 @@
+{
+  "id": "higher_ed_volunteer_agreement",
+  "title": "Projekt porozumienia wolontariackiego",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Uprawniony korzystający i reprezentant",
+    "Wolontariusz",
+    "Zakres świadczeń",
+    "Miejsce i okres",
+    "Zasady organizacji oraz kwalifikacje",
+    "BHP i ubezpieczenie",
+    "Koszty i zwrot wydatków",
+    "Zasady rozwiązania",
+    "Treść projektu i podpisy",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "[pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]; [uprawniony reprezentant]",
+    "f3": "[imię i nazwisko wolontariusza, dane niezbędne do porozumienia]",
+    "f4": "Badania, wykłady, seminaria, opracowanie materiałów, recenzje lub pomoc administracyjna — uzgodnić konkretny zakres.",
+    "f5": "[miejsce] / zdalnie według uzgodnień; [data od–do], proponowany okres 12 miesięcy.",
+    "f6": "Dobrowolne i nieodpłatne świadczenia; dokumentacja kwalifikacji, koordynator, harmonogram uzgodniony z wolontariuszem.",
+    "f7": "Informacja o ryzyku, bezpieczne warunki, zabezpieczenie wypadkowe i ubezpieczenia zgodnie z ustawą.",
+    "f8": "Koszty i zwrot wydatków zgodnie z art. 45 ustawy; ewentualne zrzeczenie zwrotu w wymaganej formie.",
+    "f9": "Proponowane wypowiedzenie 14 dni; rozwiązanie za porozumieniem lub niezwłocznie w razie zagrożenia; z poszanowaniem prawa.",
+    "f10": "Projekt: korzystający i wolontariusz uzgadniają dobrowolne świadczenia w wymienionym zakresie. Porozumienie staje się skuteczne po weryfikacji uprawnionego korzystającego i podpisaniu przez obie strony. Nie zastępuje stosunku pracy tam, gdzie jest wymagany.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Strony uzgadniają dobrowolne, nieodpłatne świadczenia w granicach art. 42–50 ustawy o wolontariacie. Projekt wymaga weryfikacji korzystającego, zakresu i zabezpieczeń.",
+  "group": "Służba szkolnictwa wyższego"
+}

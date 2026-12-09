@@ -1,0 +1,44 @@
+{
+  "id": "higher_ed_research_characterization",
+  "title": "Charakterystyka działalności naukowej podmiotu",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Dyscypliny",
+    "Opis badań i metod",
+    "Dowody głównego charakteru działalności naukowej",
+    "Dowody samodzielności organizacyjnej",
+    "Dowody ciągłości: okres i projekty",
+    "Publikacje i recenzje",
+    "Kadra zatrudniona i współpracownicy osobno",
+    "Infrastruktura i finansowanie",
+    "Wykaz materiałów źródłowych",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Nauki teologiczne — planowana podstawowa dyscyplina.",
+    "f3": "Projekt badań źródeł chrześcijaństwa pierwotnego, teologii systematycznej i etyki; krytyka źródeł, hermeneutyka, przegląd literatury.",
+    "f4": "[rzeczywiste wyniki i udział działalności naukowej — do wykazania po rozpoczęciu].",
+    "f5": "Projekt własnego programu, kierownictwa i dokumentacji; [dowody faktycznej samodzielności].",
+    "f6": "Projekt roczny; [rzeczywiste daty, projekty, sprawozdania].",
+    "f7": "[autentyczne publikacje, monografie, recenzje i identyfikatory; nie wpisano fikcyjnych].",
+    "f8": "[rzeczywiste etaty, współpracownicy i wolontariusze osobno].",
+    "f9": "Plan nieodpłatnej działalności i biblioteki; [rzeczywiste zasoby i finansowanie].",
+    "f10": "Projekt programu badań, plan zasobów, rejestr publikacji i sprawozdań; dowody uzupełniać po realizacji.",
+    "f11": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f12": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Art. 7 ust. 1 pkt 8 PSWiN; § 7 ust. 4 pkt 6 rozporządzenia POL-on. Nie utożsamiać opisu z decyzją o statusie.",
+  "group": "Służba szkolnictwa wyższego"
+}

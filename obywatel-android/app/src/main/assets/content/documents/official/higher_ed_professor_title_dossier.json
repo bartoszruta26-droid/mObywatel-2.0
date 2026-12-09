@@ -1,0 +1,32 @@
+{
+  "id": "higher_ed_professor_title_dossier",
+  "title": "Rejestr postępowania dotyczącego tytułu profesora",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Kandydat",
+    "Stopień i dorobek",
+    "Podstawa prawna i tryb",
+    "Właściwy organ",
+    "Przebieg i dokumenty",
+    "Akt nadania — jeśli istnieje",
+    "Status i weryfikacja",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f9": "Wskazać autentyczne dokumenty, numery, daty i źródła."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Nie generuje aktu nadania tytułu; art. 177–178 i 227–228 PSWiN. Współczesne zastosowanie § 9 umowy z 1999 r. wymaga rozstrzygnięcia.",
+  "group": "Służba szkolnictwa wyższego"
+}

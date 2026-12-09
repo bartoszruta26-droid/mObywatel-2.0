@@ -120,3 +120,18 @@ Zależności: MASTER-06, MASTER-08, MASTER-10.
 - [docs/AUTOMATIC_ENCRYPTED_RECOVERY.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/2bf48a980269c2d967fff423f487018d66875ecd/docs/AUTOMATIC_ENCRYPTED_RECOVERY.md)
 
 93 funkcje Androida i 372 podzadania, 26 OM, AB-01–36 oraz 12 UI pozostają w źródłowych kolejkach; nadrzędna macierz wskazuje właścicieli, nie tworzy duplikatów. Wcześniejsze 24 zadania animacji wymagają odzyskania dokładnych identyfikatorów z historycznych PR. Nie potwierdzono kompletności wszystkich historycznych PR ani statusu każdej funkcji. MASTER-00 jest bramką inwentaryzacji. MASTER-04 może towarzyszyć AI, nie blokuje go pełną migracją UI. MASTER-11 jest bramką końcową, testy i bezpieczeństwo obowiązują od pierwszego commitu. Nie uruchamiać harmonogramu ani wdrożenia na podstawie samego planu.
+
+## Rejestr wykonania — 2026-12-09
+
+Baza weryfikacji: `c7387b58b81af94091f1a8c4736b7a987863d533`.
+
+| PR | Stan | SHA scalania / głowy |
+|---|---|---|
+| #378 | Scalony | `5558bb1892edff0294c942f02995573fc7f0fbe6` |
+| #379 | Otwarte; wymaga CI/przeglądu | `577d0c60694e55b4e2b44dbb3dd657de0ed460b3` |
+| #381 | Otwarte; wymaga CI/przeglądu | `67ca608826baa56c41b17e7ab25f41f332e23fbe` |
+| #382 | Scalony | `7cc17ea46c0ec36292a7157bbb28a76cf85e9a9a` |
+| #383 | Otwarte; wymaga CI/przeglądu | `65a52c99196d591c80ece5a45c73cf15ca7f9727` |
+| #384 | Scalony | `c7387b58b81af94091f1a8c4736b7a987863d533` |
+
+MASTER-00 rozpoczęty. #379: konflikt katalogu i informacji prawnych; zachować aktualne ograniczenia prawne. #381: konflikt rozwiązany; ponowna walidacja CI po korekcie licencji na main. #383: błąd SplitOfficialAssetsTest — rozbieżność pola f0 w historycznym wzorze; potrzebna jawna migracja testowa oraz integracja z aktualnym main. W następnej kolejności Dokończyć MASTER-00 bez pomijania testów. MASTER-01/02/03: audyt braków na podstawie aktualnego main, zachować istniejące kontrakty AI. MASTER-04: neutralne komponenty ekranów; MASTER-05: przygotować kontrakty OpenMed bez danych rzeczywistych. Nie oznaczać kolejki jako ukończonej przed dowodami. 

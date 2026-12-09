@@ -1,0 +1,34 @@
+{
+  "id": "higher_ed_kep_study_plan_change",
+  "title": "Projekt zawiadomienia o zmianie planów studiów",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Adresat",
+    "Szkoła i kierunek",
+    "Dotychczasowy plan",
+    "Nowy plan i efekty uczenia",
+    "Akt zatwierdzenia i data",
+    "Kadra i warunki prowadzenia",
+    "Treść projektu zawiadomienia",
+    "Potwierdzenie przekazania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Uzupełnić rzeczywistą nazwę i status podmiotu.",
+    "f10": "Wskazać autentyczne dokumenty, numery, daty i źródła.",
+    "f8": "§ 6 ust. 1–3 umowy z KEP. Rozróżnić formalne studia i kursy nieformalne; nie sugerować uznawanych tytułów zawodowych przed uzyskaniem właściwej podstawy."
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. § 6 ust. 1–3 umowy z KEP. Rozróżnić formalne studia i kursy nieformalne; nie sugerować uznawanych tytułów zawodowych przed uzyskaniem właściwej podstawy.",
+  "group": "Służba szkolnictwa wyższego"
+}

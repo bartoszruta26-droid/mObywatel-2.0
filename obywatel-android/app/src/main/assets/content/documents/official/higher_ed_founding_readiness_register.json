@@ -1,0 +1,46 @@
+{
+  "id": "higher_ed_founding_readiness_register",
+  "title": "Lista kontrolna gotowości do utworzenia i zgłoszenia uczelni",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Status projektu i nazwy",
+    "Podmiot prowadzący i właściwość",
+    "Zgoda kościelna",
+    "Akt utworzenia i data skuteczności",
+    "Statut i rzeczywiste organy",
+    "Siedziba i zasoby",
+    "Kadra i porozumienia",
+    "Identyfikatory i adresy elektroniczne",
+    "Wniosek POL-on i termin",
+    "Dokumentacja ministerialna",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [rzeczywisty podmiot prowadzący i podstawa statusu — do ustalenia]",
+    "f2": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana)",
+    "f3": "[ustalić i udokumentować rzeczywistą podstawę]",
+    "f4": "[zgoda, jeśli wymagana; nie potwierdzono]",
+    "f5": "[autentyczny akt i data; nie wpisywać daty projektu]",
+    "f6": "Projekt 20 rozdziałów i 41 paragrafów; [rzeczywiste przyjęcie i obsada]",
+    "f7": "[adres, tytuł do lokalu i rzeczywiste zasoby]",
+    "f8": "[rzeczywiste osoby i porozumienia]",
+    "f9": "[rzeczywiste dane, jeżeli nadane; ustalić obowiązki]",
+    "f10": "7 dni od skutecznego utworzenia uczelni, a nie od projektu; [data i dowód złożenia]",
+    "f11": "§ 6 ust. 2 umowy w zakresie właściwym; [statut, plany, informacje i wykazy]",
+    "f12": "[autentyczne dokumenty, numery, daty i źródła — do uzupełnienia]",
+    "f13": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Lista przygotowawcza, nie potwierdzenie spełnienia warunków.",
+  "group": "Służba szkolnictwa wyższego"
+}

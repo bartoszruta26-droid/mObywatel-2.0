@@ -1,0 +1,40 @@
+{
+  "id": "higher_ed_document_register",
+  "title": "Rejestr dokumentów założycielskich i naukowych",
+  "fields": [
+    "Status i charakter dokumentu",
+    "Instytucja / podmiot prowadzący",
+    "Rodzaj dokumentu",
+    "Numer i data dokumentu źródłowego",
+    "Wystawca i umocowanie",
+    "Przedmiot",
+    "Wersja i stan",
+    "Miejsce przechowania oryginału",
+    "Weryfikacja i powiązania",
+    "Dokument źródłowy / załączniki",
+    "Data, miejscowość i podpis — jeśli właściwe"
+  ],
+  "defaults": {
+    "f0": "PROJEKT / REJESTR WEWNĘTRZNY — nie jest dokumentem urzędowym. Nie potwierdza erygowania ani uprawnień.",
+    "f1": "Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana); [pełna nazwa i status rzeczywistego podmiotu prowadzącego — do ustalenia]",
+    "f2": "Pakiet projektów założycielskich: oświadczenie woli, dokumentacja umocowania, zgoda kościelna, akt, statut, struktura, regulaminy, program, budżet, POL-on.",
+    "f3": "[numery i daty autentycznych aktów — projekt nie nadaje numeracji urzędowej].",
+    "f4": "[rzeczywiści wystawcy i podstawy ich umocowania].",
+    "f5": "Przygotowanie i udokumentowanie inicjatywy naukowo-dydaktycznej Katolicki Uniwersytet Kościoła Pierwotnego (nazwa projektowana).",
+    "f6": "Wersja robocza 1.0; data opracowania 9.12.2026; nie jest datą erygowania.",
+    "f7": "[miejsce przechowania oryginałów i kontrola dostępu]; publiczne repozytorium zawiera wyłącznie wzory bez danych osobowych.",
+    "f8": "Zweryfikować status każdego aktu, podpisy, daty i kompletność; dołączyć tylko istniejące dokumenty.",
+    "f9": "[dokumenty źródłowe właściwości, zgody i umocowania — do uzupełnienia]",
+    "f10": "[rzeczywista data, miejscowość i podpis uprawnionej osoby]"
+  },
+  "suggestions": {
+    "f0": [
+      "projekt",
+      "rejestr rzeczywistego dokumentu",
+      "do weryfikacji",
+      "wycofany"
+    ]
+  },
+  "note": "Wzór roboczy lub rejestr dokumentacji instytucjonalnej. Nie jest dokumentem państwowym, nie potwierdza jurysdykcji kościelnej, akredytacji, zatrudnienia, stopnia ani tytułu naukowego. Skutki prawne wyłącznie na podstawie właściwego aktu i rzeczywistych uprawnień. Rejestrować pochodzenie i status dokumentów; nie zastępować oryginałów.",
+  "group": "Służba szkolnictwa wyższego"
+}
