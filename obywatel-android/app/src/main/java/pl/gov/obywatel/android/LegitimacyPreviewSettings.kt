@@ -1158,6 +1158,11 @@ private fun previewThumbnail(context: Context, assetId: String): Bitmap? {
 }
 /** Descriptive, topic-specific icons for expandable settings tiles. */
 internal fun settingsSectionPresentation(title: String): Pair<Int, String> = when (title) {
+    "Rozmowy i historia" -> R.drawable.lib_ic_clock to "Zapisane rozmowy i projekty"
+    "Tryb pracy" -> R.drawable.lib_ic_settings to "Wybór lokalnego lub zewnętrznego asystenta"
+    "Instalacja i aktywacja modeli" -> R.drawable.lib_ic_download to "Zweryfikowany katalog i instalacje"
+    "Wyszukiwanie modeli" -> R.drawable.lib_ic_search to "Modele według możliwości urządzenia"
+    "Modele Qwen • GGUF" -> R.drawable.lib_ic_database to "Warianty lokalnych modeli językowych"
     "Komunikacja i integracje" -> R.drawable.lib_ic_cloud to "Asystent, poczta, serwery i języki"
     "Bezpieczeństwo" -> R.drawable.lib_ic_shield to "Hasło i PIN aplikacji"
     "Wygląd aplikacji" -> R.drawable.lib_ic_image to "Motywy, widoczność, układ i wzory"
@@ -1203,8 +1208,8 @@ internal fun CollapsibleGraphicSettingsSection(title: String, content: @Composab
                     Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary)
+                Text(if (expanded) "Zwiń ⌃" else "Rozwiń ⌄", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
             if (expanded) Column(Modifier.fillMaxWidth().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
@@ -1506,7 +1511,7 @@ internal fun LegitimacyPreviewSettingsPanel(
                             }, enabled = index < editableGraphics.lastIndex) { Text("↓") }
                             TextButton(onClick = {
                                 expandedGraphicId = if (expandedGraphicId == element.id) null else element.id
-                            }) { Text(if (expandedGraphicId == element.id) "Zwiń" else "Edytuj") }
+                            }) { Text(if (expandedGraphicId == element.id) "Zwiń" else "Rozwiń") }
                             Checkbox(checked = element.visible, onCheckedChange = { checked ->
                                 update(settings.copy(graphicElements = editableGraphics.map { if (it.id == element.id) it.copy(visible = checked) else it }))
                             })

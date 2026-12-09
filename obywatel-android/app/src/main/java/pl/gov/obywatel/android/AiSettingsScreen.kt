@@ -18,6 +18,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
+import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal enum class AssistantWorkMode(val label: String, val local: Boolean, val autoPilot: Boolean) {
     LLM_ONLY("Tylko LLM", true, false),
@@ -71,18 +76,18 @@ internal object AssistantPreferences {
 }
 
 @Composable
-internal fun AiSettingsScreen(onBack: () -> Unit) {
+internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManagement? = null) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var operationModelId by remember { mutableStateOf<String?>(null) }
     var mode by remember { mutableStateOf(AssistantPreferences.mode(context)) }
     var selected by remember { mutableStateOf(AssistantPreferences.preferredModel(context)) }
     var showInstalled by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var lightweightOnly by remember { mutableStateOf(true) }
-    var showMode by remember { mutableStateOf(false) }
-    var showDiscovery by remember { mutableStateOf(false) }
-    var showQwen by remember { mutableStateOf(false) }
     if (showHistory) {
         androidx.activity.compose.BackHandler { showHistory = false }
         AssistantConversationScreen(onBack = { showHistory = false }, settingsMode = true)
@@ -90,7 +95,8 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
     }
     if (showInstalled) {
         androidx.activity.compose.BackHandler { showInstalled = false }
-        AiModelCatalogScreen(onBack = { showInstalled = false })
+        if (management == null) AiModelCatalogScreen(onBack = { showInstalled = false })
+        else AiModelCatalogScreen(management, onBack = { showInstalled = false })
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
@@ -101,8 +107,7 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
         CollapsibleGraphicSettingsSection("Rozmowy i historia") {
             ProfileActionCard("Historia rozmów, projekty i rozmowa domyślna", "Utwórz, otwórz lub wybierz rozmowę domyślną", androidx.compose.material.icons.Icons.Filled.Description) { showHistory = true }
         }
-        ProfileActionCard("Tryb pracy", "Rozwiń ustawienia trybu pracy", androidx.compose.material.icons.Icons.Filled.Description) { showMode = !showMode }
-        if (showMode) Card(Modifier.fillMaxWidth()) {
+        CollapsibleGraphicSettingsSection("Tryb pracy") { Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Tryb pracy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 AssistantWorkMode.entries.forEach { option ->
@@ -117,16 +122,14 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
                 Text("Tryb zapisuje preferencję. Silnik LLM i bezpośredni transport AutoPilot nie są obecnie aktywne.",
                     style = MaterialTheme.typography.bodySmall)
             }
-        }
+        } }
         CollapsibleGraphicSettingsSection("Instalacja i aktywacja modeli") {
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
                 androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
         }
-        ProfileActionCard("Wyszukiwanie modeli", "Rozwiń wyszukiwanie modeli dla urządzenia", androidx.compose.material.icons.Icons.Filled.Description) { showDiscovery = !showDiscovery }
-        if (showDiscovery) TabletModelDiscoveryPanel()
+        CollapsibleGraphicSettingsSection("Wyszukiwanie modeli") { TabletModelDiscoveryPanel() }
         HorizontalDivider()
-        ProfileActionCard("Modele Qwen • GGUF", "Rozwiń listę modeli", androidx.compose.material.icons.Icons.Filled.Description) { showQwen = !showQwen }
-        if (showQwen) {
+        CollapsibleGraphicSettingsSection("Modele Qwen • GGUF") {
         Text("Źródło: oficjalne repozytoria Qwen, licencja Apache-2.0. Rozmiary plików są przybliżone; wymagania RAM są wyższe od rozmiaru pliku. Wybór nie oznacza aktywacji.",
             style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,21 +142,45 @@ internal fun AiSettingsScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(variant.family.removeSuffix("-GGUF"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("${variant.quantization} • około ${variant.approxMb} MB", style = MaterialTheme.typography.bodySmall)
-                    if (variant.id == selected) Text("Wybrany do przyszłej aktywacji", color = MaterialTheme.colorScheme.primary)
-                    OutlinedButton(onClick = {
-                        runCatching { AssistantPreferences.setPreferredModel(context, variant.id) }
-                            .onSuccess { selected = variant.id }.onFailure { message = "Nie zapisano wyboru." }
-                    }, modifier = Modifier.fillMaxWidth(), enabled = selected != variant.id) { Text("Wybierz model") }
-                    OutlinedButton(onClick = {
-                        message = if (runCatching { uriHandler.openUri(variant.download) }.isSuccess)
-                            "Przekazano pobieranie przeglądarce. Plik nie jest jeszcze zainstalowany w aplikacji."
-                            else "Nie udało się otworzyć pobierania."
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Pobierz GGUF w przeglądarce") }
+                    if (variant.id == selected) Text("Preferowany model", color = MaterialTheme.colorScheme.primary)
+                    Button(onClick = {
+                        if (busy) return@Button
+                        busy = true
+                        operationModelId = variant.id
+                        message = "Sprawdzanie możliwości instalacji…"
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    AssistantPreferences.setPreferredModel(context, variant.id)
+                                    val service = requireNotNull(management) {
+                                        "Brak zaufanego katalogu instalacyjnego i skonfigurowanego silnika LLM."
+                                    }
+                                    val model = service.available().filter { it.id == variant.id }.singleOrNull()
+                                        ?: error("Brak jednoznacznego, zweryfikowanego wariantu w katalogu.")
+                                    service.installAndActivate(model.id, model.version)
+                                }
+                                selected = variant.id
+                                message = "Model zainstalowany i aktywowany w rejestrze. Stan rozmowy zależy od gotowości silnika."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                selected = AssistantPreferences.preferredModel(context)
+                                message = failure.localizedMessage ?: "Instalacja nie została zakończona."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Wybierz i skonfiguruj") }
+                    if (operationModelId == variant.id) {
+                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
                     TextButton(onClick = { runCatching { uriHandler.openUri(variant.source) }.onFailure { message = "Nie udało się otworzyć źródła." } }) { Text("Źródło i metadane") }
                 }
             }
         }
         }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
         Text("Instalacja i aktywacja wymagają podpisanego manifestu, sprawdzenia SHA-256 i dostępnego zgodnego silnika. Pobrany plik sam w sobie nie jest aktywnym modelem.",
             style = MaterialTheme.typography.bodySmall)

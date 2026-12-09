@@ -41,8 +41,33 @@ internal fun localAssistantHelp(input: String): String {
     }
 }
 
+/** Floating conversation surface: the underlying dashboard remains in composition. */
 @Composable
-internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boolean = false) {
+internal fun AssistantConversationPopup(onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+        )
+    ) {
+        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Surface(
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().fillMaxHeight(0.78f)
+                    .testTag("assistant-conversation-popup"),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp
+            ) {
+                AssistantConversationScreen(onBack = onDismiss, popupMode = true)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boolean = false, popupMode: Boolean = false) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val mode = remember(context) { AssistantPreferences.mode(context) }
@@ -126,8 +151,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(enabled = !busy) { if (settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
+        Text(if (popupMode) "Zamknij rozmowę ×" else "‹  Powrót", color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag("assistant-close").clickable(enabled = !busy) { if (settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
         Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
@@ -180,11 +205,21 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (chat?.messages.isNullOrEmpty() && mode.local) Text("W czym mogę pomóc? Wpisz pytanie dotyczące aplikacji.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         (if (settingsMode) chat?.messages.orEmpty() else chat?.messages.orEmpty().takeLast(12)).forEach { message ->
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor =
-                if (message.user) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
-                    Text(message.text, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.user) Arrangement.End else Arrangement.Start) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(0.88f),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                        topStart = 16.dp, topEnd = 16.dp,
+                        bottomStart = if (message.user) 16.dp else 4.dp,
+                        bottomEnd = if (message.user) 4.dp else 16.dp
+                    ),
+                    color = if (message.user) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (message.user) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
+                        Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }

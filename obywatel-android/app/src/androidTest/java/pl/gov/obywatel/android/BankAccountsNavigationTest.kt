@@ -389,7 +389,7 @@ class BankAccountsNavigationTest {
         }
         // Elementy są domyślnie zwinięte; rozwiń pierwszy, aby sprawdzić
         // rzeczywiste kontrolki geometrii zamiast oczekiwać ich poza edytorem.
-        composeRule.onAllNodesWithText("Edytuj", substring = false).get(0)
+        composeRule.onAllNodesWithText("Rozwiń", substring = false).get(0)
             .performScrollToWithClock().performClick()
         advanceAfterInteraction()
         listOf("Rozmiar grafiki:", "Przesunięcie poziome:", "Obrót:").forEach { label ->
