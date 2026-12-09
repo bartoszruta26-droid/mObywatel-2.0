@@ -202,7 +202,7 @@ class LegalDocumentContentTest {
     @Test
     fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
         val text = legalText("civic_protection_audit")
-        assertTrue(text.length > 44_000)
+        assertTrue(text.length > 48_000)
         assertTrue(text.contains("STANOWISKO USTROJOWE PROJEKTU"))
         assertTrue(text.contains("OCENA PRAWA OBOWIĄZUJĄCEGO"))
         assertTrue(text.contains("Art. 7 wyklucza domniemanie kompetencji władczych"))
@@ -242,6 +242,12 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("Art. 27 § 1: pokrzywdzony"))
         assertTrue(text.contains("Art. 27 § 2: w pozostałych sprawach"))
         assertTrue(text.contains("W tym trybie występuje jako oskarżyciel posiłkowy, nie publiczny."))
+        assertTrue(text.contains("28. SAMOSTANOWIENIE, DOBROWOLNE NAPRAWIENIE SZKODY I WNIOSEK O UKARANIE"))
+        assertTrue(text.contains("Wniosek o ukaranie jest skargą procesową"))
+        assertTrue(text.contains("Art. 58 § 1 KPW"))
+        assertTrue(text.contains("Art. 353¹ KC"))
+        assertTrue(text.contains("sama ugoda lub zapłata nie powoduje automatycznego umorzenia"))
+        assertTrue(text.contains("Nie wolno wiązać zapłaty ze zwolnieniem osoby ujętej"))
     }
 
 }
