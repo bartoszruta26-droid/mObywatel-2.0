@@ -6,6 +6,10 @@ SPDX-FileCopyrightText: 2025-2026 Damian Fajfer <damian@fajfer.org>
 
 Projekt aplikacji Android: [mObywatelska 2.0](obywatel-android/README.md). Pod ikoną uruchomieniową widnieje nazwa „mObywatelska”. Poniższe materiały historyczne dotyczą pierwotnego repozytorium i oficjalnej aplikacji mObywatel.
 
+## Lista prac i stan projektu
+
+[Nadrzędna lista prac](docs/roadmaps/master-development-roadmap.md) zawiera kolejność, statusy, zależności i kryteria odbioru. [Audyt listy z 9 grudnia 2026](docs/audits/work-plan-audit-2026-12-09.md) dokumentuje rozbieżności, stan PR/CI i źródła.
+
 ## Materiały źródłowe: mObywatel mobilny
 **🇬🇧English version [HERE](README-en.md)**
 
