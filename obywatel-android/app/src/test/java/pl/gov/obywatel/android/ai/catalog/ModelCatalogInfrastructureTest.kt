@@ -694,6 +694,218 @@ class ModelCatalogInfrastructureTest {
         )
     }
 
+    @Test
+    fun committedInstallRetainsObserverAndCleanupDiagnosticsWithoutReportingFailure() {
+        val bytes = "installed despite ancillary failures".toByteArray()
+        val model = descriptorFor(bytes)
+        val delegate = TestDownloader(temporaryFolder.newFolder("diagnostic-work"), bytes, false)
+        val earlyObserver = IllegalStateException("queued observer")
+        val installedObserver = IllegalStateException("installed observer")
+        val cleanupFailure = IOException("discard failed")
+        var discardCalls = 0
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun discard(model: AiModelDescriptor) {
+                discardCalls++
+                throw cleanupFailure
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "diagnostics")
+        val states = mutableListOf<ModelInstallState>()
+
+        val report = coordinator.installWithDiagnostics(model.id, model.version) { state ->
+            states += state
+            when (state) {
+                ModelInstallState.QUEUED -> throw earlyObserver
+                ModelInstallState.INSTALLED -> throw installedObserver
+                else -> Unit
+            }
+        }
+
+        assertEquals(listOf(ModelInstallState.QUEUED, ModelInstallState.DOWNLOADING,
+            ModelInstallState.VERIFYING, ModelInstallState.CHECKING_COMPATIBILITY,
+            ModelInstallState.INSTALLED), states)
+        assertEquals(listOf(earlyObserver, installedObserver, cleanupFailure),
+            report.diagnostics.map { it.failure })
+        assertEquals(listOf(ModelInstallDiagnosticPhase.STATE_OBSERVER,
+            ModelInstallDiagnosticPhase.STATE_OBSERVER, ModelInstallDiagnosticPhase.DOWNLOAD_CLEANUP),
+            report.diagnostics.map { it.phase })
+        assertEquals(report.record, FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-diagnostics.json")).list().single())
+        assertArrayEquals(bytes, File(report.record.artifactPath).readBytes())
+        assertFalse(delegate.partial.exists())
+        assertEquals(1, discardCalls)
+    }
+
+    @Test
+    fun legacyInstallReturnsCommittedRecordWhenDiscardFails() {
+        val bytes = "legacy successful installation".toByteArray()
+        val model = descriptorFor(bytes)
+        val delegate = TestDownloader(temporaryFolder.newFolder("legacy-cleanup-work"), bytes, false)
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun discard(model: AiModelDescriptor) { throw IOException("cleanup only") }
+        }
+        val coordinator = createCoordinator(model, downloader, "legacy-cleanup")
+        val record = coordinator.install(model.id, model.version)
+        assertArrayEquals(bytes, File(record.artifactPath).readBytes())
+        assertEquals(record, FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-legacy-cleanup.json")).list().single())
+    }
+
+    @Test
+    fun originalInstallFailureSurvivesFailedNotificationAndDiscard() {
+        val model = descriptorFor("expected model".toByteArray())
+        val primary = IllegalStateException("original download failure")
+        val observer = IllegalArgumentException("failed-state observer")
+        val cleanup = IOException("discard failure")
+        var discardCalls = 0
+        val downloader = object : ModelArtifactDownloader {
+            override fun download(model: AiModelDescriptor): File = throw primary
+            override fun discard(model: AiModelDescriptor) {
+                discardCalls++
+                throw cleanup
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "primary-failure")
+        val failure = assertThrows(IllegalStateException::class.java) {
+            coordinator.install(model.id, model.version) {
+                if (it == ModelInstallState.FAILED) throw observer
+            }
+        }
+        assertSame(primary, failure)
+        assertEquals(setOf(observer, cleanup), failure.suppressed.toSet())
+        assertEquals(1, discardCalls)
+        assertTrue(FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-primary-failure.json")).list().isEmpty())
+    }
+
+    @Test
+    fun failedObserverDoesNotDiscardResumableInterruptedTransfer() {
+        val model = descriptorFor("resumable model bytes".toByteArray())
+        val delegate = TestDownloader(temporaryFolder.newFolder("observer-resume-work"),
+            "resumable model bytes".toByteArray(), true)
+        val observer = IllegalStateException("failed observer")
+        var original: IOException? = null
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun download(model: AiModelDescriptor): File = try {
+                delegate.download(model)
+            } catch (failure: IOException) {
+                original = failure
+                throw failure
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "observer-resume")
+        val failure = assertThrows(IOException::class.java) {
+            coordinator.install(model.id, model.version) {
+                if (it == ModelInstallState.FAILED) throw observer
+            }
+        }
+        assertSame(original, failure)
+        assertEquals(listOf(observer), failure.suppressed.toList())
+        assertTrue(delegate.partial.exists())
+        assertTrue(delegate.metadata.exists())
+        assertEquals(0, delegate.discardCalls)
+    }
+
+    @Test
+    fun repeatedExceptionInstanceDoesNotCauseSelfSuppression() {
+        val model = descriptorFor("same failure".toByteArray())
+        val primary = IllegalStateException("shared failure")
+        val downloader = object : ModelArtifactDownloader {
+            override fun download(model: AiModelDescriptor): File = throw primary
+            override fun discard(model: AiModelDescriptor) { throw primary }
+        }
+        val coordinator = createCoordinator(model, downloader, "same-failure")
+        val failure = assertThrows(IllegalStateException::class.java) {
+            coordinator.install(model.id, model.version) {
+                if (it == ModelInstallState.FAILED) throw primary
+            }
+        }
+        assertSame(primary, failure)
+        assertTrue(failure.suppressed.isEmpty())
+    }
+
+    @Test
+    fun observerCancellationStillStopsBeforeDownload() {
+        val model = descriptorFor("cancelled model".toByteArray())
+        val cancelled = java.util.concurrent.CancellationException("cancelled")
+        var downloadCalls = 0
+        val downloader = object : ModelArtifactDownloader {
+            override fun download(model: AiModelDescriptor): File {
+                downloadCalls++
+                throw AssertionError("Download must not start after cancellation")
+            }
+            override fun discard(model: AiModelDescriptor) {
+                throw AssertionError("No download to discard")
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "observer-cancel")
+        val failure = assertThrows(java.util.concurrent.CancellationException::class.java) {
+            coordinator.install(model.id, model.version) {
+                if (it == ModelInstallState.QUEUED) throw cancelled
+            }
+        }
+        assertSame(cancelled, failure)
+        assertEquals(0, downloadCalls)
+        assertTrue(FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-observer-cancel.json")).list().isEmpty())
+    }
+
+    @Test
+    fun secondaryControlFailurePropagatesAndRetainsTheOriginalInstallFailure() {
+        val scenarios = listOf(
+            "observer-cancel" to java.util.concurrent.CancellationException("observer cancellation"),
+            "cleanup-cancel" to java.util.concurrent.CancellationException("cleanup cancellation"),
+            "observer-fatal" to AssertionError("observer fatal failure"),
+            "cleanup-fatal" to AssertionError("cleanup fatal failure")
+        )
+        for ((suffix, controlFailure) in scenarios) {
+            val model = descriptorFor("control failure model".toByteArray())
+            val original = IllegalStateException("original install failure")
+            val downloader = object : ModelArtifactDownloader {
+                override fun download(model: AiModelDescriptor): File = throw original
+                override fun discard(model: AiModelDescriptor) {
+                    if (suffix.startsWith("cleanup")) throw controlFailure
+                }
+            }
+            val coordinator = createCoordinator(model, downloader, suffix)
+            val failure = assertThrows(Throwable::class.java) {
+                coordinator.install(model.id, model.version) {
+                    if (it == ModelInstallState.FAILED && suffix.startsWith("observer")) throw controlFailure
+                }
+            }
+            assertSame(suffix, controlFailure, failure)
+            assertEquals(suffix, listOf(original), failure.suppressed.toList())
+            assertTrue(FileInstalledModelRegistry(
+                File(temporaryFolder.root, "registry-$suffix.json")).list().isEmpty())
+        }
+    }
+
+    @Test
+    fun failedPayloadDeletionStillAttemptsDownloaderCleanup() {
+        val bytes = "verified temporary payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val payload = File(temporaryFolder.newFolder("payload-cleanup-work"), "payload.part")
+            .apply { writeBytes(bytes) }
+        val undeletableView = object : File(payload.absolutePath) {
+            override fun delete(): Boolean = false
+        }
+        var discardCalls = 0
+        val downloader = object : ModelArtifactDownloader {
+            override fun download(model: AiModelDescriptor): File = undeletableView
+            override fun discard(model: AiModelDescriptor) {
+                discardCalls++
+                payload.delete()
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "payload-cleanup")
+        val report = coordinator.installWithDiagnostics(model.id, model.version)
+        assertEquals(1, discardCalls)
+        assertFalse(payload.exists())
+        assertArrayEquals(bytes, File(report.record.artifactPath).readBytes())
+        assertEquals(ModelInstallDiagnosticPhase.DOWNLOAD_CLEANUP, report.diagnostics.single().phase)
+        assertTrue(report.diagnostics.single().failure is IOException)
+    }
+
     private fun createCoordinator(
         model: AiModelDescriptor,
         downloader: ModelArtifactDownloader,

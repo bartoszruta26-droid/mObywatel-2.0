@@ -5,6 +5,41 @@ package pl.gov.obywatel.android.ai.catalog
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.concurrent.CancellationException
+
+enum class ModelInstallDiagnosticPhase { STATE_OBSERVER, DOWNLOAD_CLEANUP }
+
+/** Ancillary failure; it does not undo an already committed installation. */
+data class ModelInstallDiagnostic(
+    val phase: ModelInstallDiagnosticPhase,
+    val failure: Exception,
+    val state: ModelInstallState? = null
+)
+
+data class ModelInstallationReport(
+    val record: InstalledModelRecord,
+    val diagnostics: List<ModelInstallDiagnostic>
+)
+
+private fun Throwable.keepInstallationSecondary(secondary: Throwable) {
+    // A callback/downloader may throw the same exception instance again.
+    if (secondary !== this && suppressed.none { it === secondary }) addSuppressed(secondary)
+}
+
+private fun Throwable.installationFailurePriority(): Int = when {
+    this !is Exception -> 2
+    this is CancellationException || this is InterruptedException -> 1
+    else -> 0
+}
+
+private fun Throwable.isInstallationControlFailure(): Boolean = installationFailurePriority() > 0
+
+private fun Throwable.withInstallationSecondary(secondary: Throwable): Throwable =
+    if (secondary.installationFailurePriority() > installationFailurePriority()) {
+        secondary.apply { keepInstallationSecondary(this@withInstallationSecondary) }
+    } else {
+        apply { keepInstallationSecondary(secondary) }
+    }
 
 /**
  * Orchestrates installation from an already authenticated catalog entry.
@@ -23,12 +58,27 @@ class ModelInstallationCoordinator(
 ) {
     private val maintenance = FileInstalledModelMaintenance(registry, artifactStore)
 
-    @Synchronized
     fun install(
         modelId: String,
         version: String,
         onState: (ModelInstallState) -> Unit = {}
-    ): InstalledModelRecord {
+    ): InstalledModelRecord = installWithDiagnostics(modelId, version, onState).record
+
+    /**
+     * State observers only report progress. Their ordinary exceptions, and
+     * best-effort download cleanup failures, cannot turn a committed record
+     * into a failed installation. Successful callers can inspect them here;
+     * failed callers receive the original failure with ordinary secondary
+     * failures suppressed. Cancellation/interruption takes precedence over
+     * ordinary failures; fatal errors take precedence over either. Earlier
+     * failures remain available as suppressed exceptions.
+     */
+    @Synchronized
+    fun installWithDiagnostics(
+        modelId: String,
+        version: String,
+        onState: (ModelInstallState) -> Unit = {}
+    ): ModelInstallationReport {
         catalog.assertCurrent()
         val model = catalog.find(modelId, version)
             ?: throw ModelManifestException("Model nie występuje w uwierzytelnionym katalogu.")
@@ -36,10 +86,18 @@ class ModelInstallationCoordinator(
             "Ta wersja modelu jest już zarejestrowana."
         }
 
+        val diagnostics = mutableListOf<ModelInstallDiagnostic>()
         var state = ModelInstallState.AVAILABLE
         fun move(next: ModelInstallState) {
             state = ModelInstallStateMachine.transition(state, next)
-            onState(state)
+            try {
+                onState(state)
+            } catch (failure: Exception) {
+                if (failure.isInstallationControlFailure()) throw failure
+                diagnostics += ModelInstallDiagnostic(
+                    ModelInstallDiagnosticPhase.STATE_OBSERVER, failure, state
+                )
+            }
         }
 
         var downloadedFile: File? = null
@@ -47,8 +105,25 @@ class ModelInstallationCoordinator(
         var downloadCompleted = false
         var preservePartialDownload = false
         var installationCommitted = false
-        move(ModelInstallState.QUEUED)
+        var installedRecord: InstalledModelRecord? = null
+        var primaryFailure: Throwable? = null
+        fun cleanup(action: () -> Unit) {
+            try {
+                action()
+            } catch (failure: Throwable) {
+                if (failure is InterruptedException) Thread.currentThread().interrupt()
+                val primary = primaryFailure
+                when {
+                    primary != null -> primaryFailure = primary.withInstallationSecondary(failure)
+                    failure.isInstallationControlFailure() -> primaryFailure = failure
+                    else -> diagnostics += ModelInstallDiagnostic(
+                        ModelInstallDiagnosticPhase.DOWNLOAD_CLEANUP, failure as Exception
+                    )
+                }
+            }
+        }
         try {
+            move(ModelInstallState.QUEUED)
             val recovered = artifactStore.findManagedArtifact(model.id, model.version)
             val payload = recovered ?: run {
                 move(ModelInstallState.DOWNLOADING)
@@ -99,34 +174,57 @@ class ModelInstallationCoordinator(
                 // the short local commit that makes the artifact visible as installed.
                 catalog.withCurrentProof { registry.upsert(record) }
                 installationCommitted = true
+                installedRecord = record
             } catch (failure: Throwable) {
+                var commitFailure = failure
                 // A failed recovery never deletes the pre-existing artifact.
                 if (recovered == null) {
                     try {
                         artifactStore.remove(model.id, model.version, isActive = false)
-                    } catch (cleanupFailure: Exception) {
-                        failure.addSuppressed(cleanupFailure)
+                    } catch (cleanupFailure: Throwable) {
+                        if (cleanupFailure is InterruptedException) Thread.currentThread().interrupt()
+                        commitFailure = commitFailure.withInstallationSecondary(cleanupFailure)
                     }
                 }
-                throw failure
+                throw commitFailure
             }
             move(ModelInstallState.INSTALLED)
-            return record
         } catch (failure: Throwable) {
+            primaryFailure = failure
+            if (failure is InterruptedException) Thread.currentThread().interrupt()
             // A transient I/O failure before download completion must keep the
             // .part file and validator metadata so the next attempt can resume.
             if (failure is IOException && downloadStarted && !downloadCompleted) {
                 preservePartialDownload = true
             }
-            if (state != ModelInstallState.FAILED &&
+            if (!installationCommitted && state != ModelInstallState.FAILED &&
                 ModelInstallStateMachine.canTransition(state, ModelInstallState.FAILED)) {
-                move(ModelInstallState.FAILED)
+                try {
+                    move(ModelInstallState.FAILED)
+                } catch (notificationFailure: Throwable) {
+                    if (notificationFailure is InterruptedException) Thread.currentThread().interrupt()
+                    primaryFailure = failure.withInstallationSecondary(notificationFailure)
+                }
             }
-            throw failure
         } finally {
-            downloadedFile?.delete()
-            if ((downloadStarted || installationCommitted) && !preservePartialDownload) downloader.discard(model)
+            // Attempt both independent cleanup operations even if one fails.
+            // No finally exception may replace the original install failure.
+            downloadedFile?.let { file ->
+                cleanup {
+                    if (!file.delete() && file.exists()) {
+                        throw IOException("Nie można usunąć pliku roboczego modelu.")
+                    }
+                }
+            }
+            if ((downloadStarted || installationCommitted) && !preservePartialDownload) {
+                cleanup { downloader.discard(model) }
+            }
         }
+        primaryFailure?.let { failure ->
+            diagnostics.forEach { failure.keepInstallationSecondary(it.failure) }
+            throw failure
+        }
+        return ModelInstallationReport(checkNotNull(installedRecord), diagnostics.toList())
     }
 
     @Synchronized
