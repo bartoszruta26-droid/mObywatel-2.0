@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt: 9 grudnia 2026; aktualizacja wykonania: 21:34 Europe/Warsaw. Zbadana wersja main:** `13c98bfe2b5216a865142add27126b8f74cf3065`. **Ostatnia w pełni zweryfikowana baza aplikacji:** `13c98bfe2b5216a865142add27126b8f74cf3065`. Baza kodu, wynik testów i opublikowane APK mają osobne SHA. Ta migawka poprzedza scalenie aktualizacji dokumentacyjnej; dawne wyniki pozostają w raporcie i historii JSON.
+**Audyt: 9 grudnia 2026; odbiór main i APK potwierdzony o 23:00:59 Europe/Warsaw. Bieżąca migawka main i ostatnia w pełni zweryfikowana baza aplikacji:** `131eb29fa719bcadd2bd0a3376a885081f47c83e`, po scaleniu #397. Wszystkie trzy workflow push zakończyły się sukcesem; testowe `debug-latest` wskazuje ten sam commit. Baza kodu, wynik testów i opublikowane APK pozostają zapisane oddzielnie. Migawka opisuje aplikację przed osobnym commitem dokumentacji; pierwotny audyt i poprzednie dowody zachowano w historiach JSON. Dalsze dwie poprawki instalatora są na osobnej gałęzi i nie należą do tego main ani APK.
 
 [Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json)
 
@@ -16,7 +16,7 @@ SPDX-License-Identifier: CC0-1.0
 | Kolejność | Priorytet | Zadania | Wynik do odebrania |
 |---|---|---|---|
 | 1 | P0 | `MASTER-00-01`, `MASTER-00-03`, `MASTER-11-01`, `MASTER-11-02` | Rozliczyć aktywną kolejkę PR; utrzymać bramkę jakości stale, potwierdzić podpis i bezstratne odtworzenie na urządzeniu, a wydanie dopuścić dopiero po spełnieniu zależności. Nie wstrzymywać niezależnego rozwoju AI. |
-| 2 | P1 | `MASTER-01-01`, `MASTER-01-02`; równolegle `MASTER-04-01`, `MASTER-05-01` | Rzeczywisty LLM i podłączone bezpieczne zarządzanie modelami. Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. |
+| 2 | P1 | `MASTER-01-01`, `MASTER-01-02`; równolegle `MASTER-04-01`, `MASTER-05-01` | Podłączyć dostarczony w #397 adapter LLM do rozmowy: dostarczyć produkcyjny katalog i aktualne dowody zaufania, profil urządzenia oraz runtimeReady; odebrać strumień, anulowanie i zasoby na fizycznym ARM64. Wcześniejsze naprawy instalatora #396 z historiami #394/#395 pozostają dostarczone. |
 | 3 | P1 | `MASTER-01-03`, `MASTER-03-01`, `MASTER-03-02`, `MASTER-04-02`, `MASTER-04-03` | Tekstowa rozmowa i jeden pełny przepływ dokumentu; dostępność i wspólną kolejkę UI odbierać przy zmienianych ekranach, bez czekania na całą ścieżkę głosową. |
 | 4 | P1 | `MASTER-02-01`, `MASTER-02-02`, `MASTER-02-03`, `MASTER-03-04`, `MASTER-03-03` | Rzeczywiste audio, rozmowa, most oraz zweryfikowane braki studia; odrębne dowody odbioru. |
 | 5 | P1 | `MASTER-05-02`, `MASTER-05-03` | Lokalny przepływ OpenMed na danych syntetycznych, z minimalnym odebranym UI. |
@@ -33,9 +33,9 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | Lista prac | #386 i #390 scalone; #387 skonsolidowany. Zachowano 12 grup / 36 MASTER, zależności i mapowania źródłowe. |
 | Wspólna regresja | MASTER-00-02 ukończony przez #389: zamrożony wzorzec 255 dokumentów i pełne porównanie pól. |
 | Formularz i anulowanie AI | #392 scalony wraz z historiami #379/#391. Oba ustalenia mają osobne kryteria i dowody. |
-| Modele AI | Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. Pełny MASTER-01-02 i runtime LLM pozostają nieukończone. |
-| Zbadana wersja main | `13c98bfe2b5216a865142add27126b8f74cf3065`: komplet kontroli zakończony sukcesem. |
-| APK | debug-latest wskazuje `13c98bfe2b5216a865142add27126b8f74cf3065`; tymczasowy klucz debugowy GitHub Actions. Aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
+| Modele AI | #396 dostarczył naprawy instalatora, a #397 rzeczywisty adapter LLM i lokalną obsługę instalacji w UI. PR i wynikowe main mają pełny odbiór CI. MASTER-01-01/02 pozostają częściowe. |
+| Bieżąca wersja main | `131eb29fa719bcadd2bd0a3376a885081f47c83e`: PR przeszedł 6/6 workflow; wynikowe main przeszło 3/3 workflow push, API 26 7/7 i GUI API 34 322 app + 4 PAdES. |
+| APK | debug-latest wskazuje `131eb29fa719bcadd2bd0a3376a885081f47c83e`; 417 767 692 bajty, SHA-256 potwierdzony przez API/log/checksum. Tymczasowy klucz debugowy GitHub Actions; aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
 | Ochrona main | Brak wymuszonych kontroli pozostaje P0 w MASTER-00-03/MASTER-11-01. |
 | Android | 93 możliwości / 372 podzadania nadal planning_only; informacyjne strony i plan nie oznaczają 93 aktywnych integracji. |
 | OpenMed | Audyt i plan są scalone; nie potwierdzono działającego SDK ani Centrum medycznego. |
@@ -50,6 +50,7 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | [#394](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/394) | scalony | `1c4252af6308b251f707755fc8abbdbf92f0ba13` | Historia zachowana w #396; odbiór tego pakietu nie zastępuje testu UI ani podłączenia runtime. |
 | [#395](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/395) | scalony | `19dd1c18a303e8576a09be6d43903c9448faeb15` | Historia zachowana w #396; odbiór tego pakietu nie zastępuje testu UI ani podłączenia runtime. |
 | [#396](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/396) | scalony | `f3ba427c2a51a8d27da37ae54d12ef7d41f6b548` | Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. |
+| [#397](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/397) | scalony | `58babeace5f84b6fb9ac0e4e495497ba3fb41500` | Main `131eb29fa719bcadd2bd0a3376a885081f47c83e`; drzewo identyczne z testowanym połączeniem. Sześć kontroli PR i trzy kontrole push/main zakończone sukcesem; nowe APK wskazuje ten sam commit. |
 
 Wcześniejsze #381/#383/#388 dostarczono przez #389; #386 i #390 rozliczają dokumentację, a #387 jest zamkniętym duplikatem. Ich historyczne wyniki zachowano w JSON. Wynik integracji nie zastępuje wyniku własnej historycznej głowy PR.
 
@@ -59,7 +60,8 @@ Wcześniejsze #381/#383/#388 dostarczono przez #389; #386 i #390 rozliczają dok
 |---|---|---|
 | Integracja #392 | Głowa `de5e88847892b8d4e847a870881a659174e06edf`, testowane połączenie `193bd03f60e7037d364efdefbffe1d3050cca63a`; wynikowy main `60652b76378561e20f45889a4d9b3a34da4248a2` ma tę samą zawartość drzewa | [Repository compliance (alfa)](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245829) — success; [Android prototype build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388246054) — success; [Android GUI validation](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245560) — success |
 | Integracja #396 | Głowa `f3ba427c2a51a8d27da37ae54d12ef7d41f6b548`; testowane połączenie `ed9288c198b13353e076843600caea53d3f51204` z bazą | [Android prototype build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48393717242) — success; [Repository compliance (alfa)](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48393717219) — success; [Android GUI validation](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48393717154) — success |
-| Push do zbadanej wersji main | `13c98bfe2b5216a865142add27126b8f74cf3065` | [Android GUI validation](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395687036) — success; [Android prototype build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395686948) — success; [Repository compliance (alfa)](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395686704) — success |
+| Poprzedni pełny odbiór main | `13c98bfe2b5216a865142add27126b8f74cf3065` | [Android GUI validation](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395687036) — success; [Android prototype build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395686948) — success; [Repository compliance (alfa)](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48395686704) — success |
+| Bieżący pełny odbiór main po #397 | `131eb29fa719bcadd2bd0a3376a885081f47c83e` — dokładny checkout potwierdzony w logu każdego joba | [Compliance](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584250) — success; [build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584134) — success, JVM/DOCX/oba ABI/APK; [GUI](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159) — success, API 26 7/7 i pełny API 34 322 app + 4 PAdES |
 
 ### Rozliczone naprawy i pozostały zakres
 
@@ -73,14 +75,68 @@ Wcześniejsze #381/#383/#388 dostarczono przez #389; #386 i #390 rozliczają dok
 
 Czasowe odpowiedzi HTTP 408/429/500/502/503/504 zachowują poprawną część pobrania do ponowienia. Poprawkę obejmują trzy nowe regresje downloadera i koordynatora. Osobny przebieg JVM: 40 testów, 0 błędów; Kotlin 2.2.21, 12 plików produkcyjnych katalogu i dwie klasy testowe. Na poprzedniej głowie dwie nowe regresje odtworzyły błąd. Pełne CI Androida pozostaje odrębną bramką.
 
+### Kontynuacja P1: lokalny LLM i obsługa instalacji
+
+**Dostarczono i odebrano #397; stan: `merged_verified_on_main`.** [PR #397](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/397) scalono 9 grudnia o 22:33:59 Europe/Warsaw do `131eb29fa719bcadd2bd0a3376a885081f47c83e`. Głowa `58babeace5f84b6fb9ac0e4e495497ba3fb41500`, testowane połączenie `771716fb59daaedcd977d6a1c7dc2f01d9d46212` i wynikowy main mają identyczne drzewo `ac0e0116d0bdd036805515a29115fae345c19564`. Rodzice scalenia: `e950157cdc61c9b0b8790d8333030726f2c31415` i głowa PR. Szczegóły: `progress.localLlmAndModelMaintenance` w JSON.
+
+Historia poprzedniej głowy `d69de98b937781aec34cb90e6c95c9aabb2f5822`: [Android prototype build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48403852381) przeszedł JVM, walidację DOCX i kompilację APK obu ABI; [natywny job API 26](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48403852339/job/148660623259) zakończył 7/7 testów sukcesem. Trzy osobne workflow przeglądarki, mostu i ruchu podglądu nie przeszły: logi wykazały `CXX1300`, brak CMake 3.31.6. Nie uznano tych awarii za pominięte lub zaliczone testy.
+
+Trzeci commit `58babeace5f84b6fb9ac0e4e495497ba3fb41500` dodaje wyłącznie przypięcie NDK/CMake w tych trzech workflow (**+51/−0**). Ponowny odbiór wszystkich sześciu workflow dla tej głowy zakończył się sukcesem. Wyniki wcześniejszej głowy pozostają historyczne; wynikowe main przeszło także odrębny odbiór trzech workflow push.
+
+| Zakres | Dostarczona zmiana | Nadal do odebrania |
+|---|---|---|
+| MASTER-01-01 | Rzeczywisty `LlamaCppProvider`, własny JNI i llama.cpp v1.1.1 przypięty do `1579b02545274244eb159d204218d8dfab37baf0`; podpisany katalog, aktywny rekord, SHA-256, ścieżka i ABI/RAM są sprawdzane przed użyciem modelu. | Produkcyjne zaufanie, rozmowa w UI oraz pomiary na fizycznym ARM64. |
+| MASTER-01-02 | Lokalne usuwanie z potwierdzeniem, ochrona aktywnej wersji i wspólny monitor rejestru; Qwen zapisuje preferencję bez błędnego dopasowania publicznego ID do manifestu. | Produkcyjna instalacja/aktywacja, aktualizacja, rollback i odrębna integracja dalszych poprawek instalatora. |
+| MASTER-11-01 | Nowy natywny job API 26 x86_64 poprzedza pełny GUI i publikację APK. | Pozostałe kryteria wybranego wydania, w tym podpis i aktualizacja na fizycznym urządzeniu. |
+
+Walidacja lokalna: **32 nowe testy JVM** (16 dostawcy, 9 źródła zweryfikowanego modelu, 7 obsługi instalacji) oraz **40 wcześniejszych regresji katalogu**, bez błędów. **Trzy testy rzeczywistej inferencji** Qwen2.5-0.5B Q4_0 przeszły osobno w Release i Debug na hoście x86_64: strumień i ponowne żądanie, anulowanie oraz odrzucenie tokenu zmieniającego rolę. Wagi mają SHA-256 `7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed`; [pełne przypięcie i warunki testu](../architecture/llama-cpp-runtime-v1.1.1.md) są zapisane odrębnie. Wagi nie są częścią APK ani repozytorium.
+
+**Odbiór PR: 6/6 workflow.** [GUI](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48405873711): API 26 **7/7**, pełny API 34 **322/322 app + 4/4 PAdES**, zakończony o 22:33:13 Europe/Warsaw; [build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48405873254): JVM, DOCX i APK obu ABI; [compliance](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48405873376), [ruch podglądu](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48405873263), [przeglądarka](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48405873421) i [most](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48405873228) także zakończone sukcesem. Wyspecjalizowane kontrole obejmują odpowiednio 18, 9 i 22 testy — są podzbiorami pełnej instrumentacji, nie dodatkowymi unikatowymi testami. Wszystkie logi wskazują checkout `771716fb59daaedcd977d6a1c7dc2f01d9d46212`.
+
+**Main: odbiór zakończony, 3/3 workflow push.** [Compliance](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584250) (job 148684749850), [build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584134) (job 148684748961: JVM, DOCX i APK obu ABI) oraz [GUI](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159) zakończyły się sukcesem. Natywny [job API 26](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159/job/148684750795) przeszedł **7/7** testów, a [pełny job GUI API 34](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159/job/148690103309) **322 testy app + 4 PAdES**. GUI zakończono o 22:59:51 Europe/Warsaw. Log każdego joba potwierdza dokładnie checkout `131eb29fa719bcadd2bd0a3376a885081f47c83e`. Trzy kontrole wyspecjalizowane mają wyłącznie trigger `pull_request`; nie dopisujemy ich do przebiegów main. Odczyt całości potwierdzono o 23:00:59 Europe/Warsaw.
+
+Pięć nowych testów UI oraz siedem natywnych scenariuszy odebrano w PR i wynikowym main. Ekran rozmowy nadal wywołuje `localAssistantHelp()`; nie skonfigurowano produkcyjnego katalogu zaufania. Wszystkie trzy zadania pozostają **częściowo wykonane**. Liczba zadań, ich właściciele, zależności i kolejka pozostają bez zmian.
+
+### Testowe APK po #397
+
+[Wydanie debug-latest](https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/tag/debug-latest), identyfikator **440004972**, było gotowe 9 grudnia o **22:59:29 Europe/Warsaw**. Tag i `target_commitish` wskazują dokładnie `131eb29fa719bcadd2bd0a3376a885081f47c83e`.
+
+| Zasób | Identyfikator | Rozmiar | SHA-256 |
+|---|---|---:|---|
+| [app-debug.apk](https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk) | 857442429 | 417 767 692 bajty | `e99f221bee73422b8444ac078315e2f1d82e29cbabf04059b4bdbc3586636b33` |
+| [app-debug.apk.sha256](https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk.sha256) | 857442434 | 125 bajtów | `64df0bc8f27ed7bb2e160196166c2ec790cf0c79bd924cee9279bd7daf24f532` — skrót samego pliku checksum |
+
+Treść pobranego pliku checksum zawiera identyczny SHA-256 APK jak API GitHub i log upload. Skrót samego pobranego pliku checksum także zgadza się z API. Zasób APK zaktualizowano o 22:59:29, a checksum o 22:59:13 Europe/Warsaw. **Całego APK nie pobierano ani nie hashowano lokalnie**; potwierdzono zgodność pochodzenia i opublikowanych sum.
+
+Pakiet pozostaje podpisany tymczasowym kluczem debugowym runnera; brak stałych sekretów podpisujących i potwierdzenia ciągłości aktualizacji istniejącej instalacji. Dwie kolejne poprawki instalatora opisane niżej nie są częścią tego APK.
+
 ### Dalsze naprawy instalatora w MASTER-01-02
 
-Przegląd wskazał dwa istniejące wcześniej P2, które nie blokują dostawy #396 i nie tworzą nowych zadań MASTER:
+**Stan: `implemented_on_branch_pending_integration`.** Gałąź źródłowa `fix/model-installer-outcome-and-staging-20261209` powstała z main `131eb29fa719bcadd2bd0a3376a885081f47c83e`. Zawiera dwa commity: [obserwator i sprzątanie — `1d7910c407bba58d9d38e1561a17c7dcd812b4ea`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/1d7910c407bba58d9d38e1561a17c7dcd812b4ea) oraz [pliki robocze z rozpoznaniem właściciela — `457c3836ecdd83cfc7d54c7581c5a1c78499fb5c`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/457c3836ecdd83cfc7d54c7581c5a1c78499fb5c). Bieżące drzewo gałęzi: `8ff50e93f606afc34cf2a5976675564aaf11feb2`; łącznie zmieniono cztery pliki kodu i testów. Nie utworzono jeszcze PR tej dostawy i nie scalono jej do main. Szczegóły: `progress.modelInstallerResilience` w JSON.
 
-| Ustalenie | Następna zmiana |
-|---|---|
-| MODEL_STAGING_AFTER_PROCESS_KILL | Usunąć osierocone .model-*.part po zakończeniu procesu wyłącznie po rozpoznaniu właściciela i wykluczeniu aktywnej instalacji. |
-| MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS | Zachować wynik zatwierdzenia i pierwotny błąd, gdy callback stanu lub sprzątanie zgłosi wyjątek; dodać regresje obu ścieżek. |
+Oba wcześniejsze ustalenia P2 pozostają otwarte w `MASTER-01-02` jako **`implemented_pending_integration`**. Nie blokują historycznej dostawy #396 i nie tworzą nowych zadań MASTER.
+
+| Ustalenie | Wykonany zakres | Następny krok |
+|---|---|---|
+| MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS | Zwykłe wyjątki obserwatora i sprzątania nie zmieniają zatwierdzonego sukcesu; raport przechowuje diagnostykę, a nieudana instalacja dodatkowe przyczyny. | Integracja zapisanej gałęzi i odrębny odbiór. |
+| MODEL_STAGING_AFTER_PROCESS_KILL | Własność plików roboczych i blokada chronią działającą instalację; sprzątanie usuwa rozpoznane osierocone pliki po zakończeniu procesu. Zdrowy model.bin jest odczytywany bez tworzenia metadanych blokady. | Integracja zapisanej gałęzi i odrębny odbiór, z zachowaniem ograniczeń plików historycznych. |
+
+Koordynator nadaje pierwszeństwo fatalnemu `Throwable`, następnie anulowaniu lub przerwaniu, następnie zwykłemu wyjątkowi; wcześniejszą przyczynę zachowuje jako `suppressed`. Zabezpiecza samosupresję, podejmuje oba działania sprzątające niezależnie i zachowuje możliwość wznowienia po przerwanym transferze I/O. Przegląd poprawki magazynu potwierdził obsługę model.bin tylko do odczytu oraz zachowanie pierwotnych i kontrolnych wyjątków. Sprzątanie działa przy odzyskiwaniu nieopublikowanego modelu oraz jawnym install/remove.
+
+**Wspólna walidacja lokalna: 59/59 testów JVM — 15 nowych regresji i 44 dotychczasowe.** Kompilacja Kotlin obejmuje 18 plików produkcyjnych i cztery testowe:
+
+| Zestaw | Testy | Nowe regresje |
+|---|---:|---:|
+| ModelCatalogInfrastructureTest | 36 | 8 |
+| FileModelArtifactStagingTest | 7 | 7 |
+| InstalledModelMaintenanceTest | 7 | 0 |
+| VerifiedLlamaModelSourceTest | 9 | 0 |
+
+Osobny przebieg **7/7 testów magazynu** obejmuje rzeczywisty proces JVM: ochronę blokadą podczas jego życia oraz sprzątanie po `destroyForcibly`. To te same siedem regresji uwzględnione w wyniku 59/59. Historyczny, celowany odbiór pierwszego commitu wynosił 36/36. Nie uruchomiono kolejnych emulatorów. Wyniki CI #397 dotyczą wcześniejszego kodu i nie stanowią dowodu odbioru tej gałęzi.
+
+**Ograniczenie:** nieoznaczone historyczne `.model-<nanoTime>.part` i pliki z nieprawidłowymi rekordami owner nie są automatycznie kasowane, ponieważ brak jednoznacznego dowodu własności.
+
+**Następny krok:** zintegrować już zapisaną gałąź po odrębnym odbiorze właściwego zakresu, przypiąć dowody do dokładnej głowy i wynikowego main, a dopiero potem zamknąć oba ustalenia. Te poprawki nie są częścią main ani testowego APK po #397.
 
 ## Jak czytać i utrzymywać listę
 
@@ -125,7 +181,7 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Zbadana wersja main 13c98bfe2b5216a865142add27126b8f74cf3065: komplet kontroli zakończony sukcesem. Testowe debug-latest wskazuje 13c98bfe2b5216a865142add27126b8f74cf3065; tryb podpisu: tymczasowy klucz debugowy GitHub Actions. Zapisano oddzielnie dowody integracji, main i artefaktu. REUSE uruchamia się po push do main; nie potwierdzono aktualizacji/odtworzenia na fizycznym urządzeniu.
+**Już istnieje / ustalono:** Zbadana wersja main 131eb29fa719bcadd2bd0a3376a885081f47c83e: trzy kontrole push zakończone sukcesem, z 7/7 natywnych testów API 26 oraz pełnym GUI API 34: 322 app i 4 PAdES. Testowe debug-latest wskazuje ten sam commit; zgodność pochodzenia i SHA-256 APK potwierdzono przez API, log upload i pobrany plik checksum. Tryb podpisu: tymczasowy klucz debugowy GitHub Actions, bez stałych sekretów podpisujących. Zapisano oddzielnie dowody integracji, main i artefaktu. REUSE uruchamia się po push do main; nie potwierdzono aktualizacji/odtworzenia na fizycznym urządzeniu.
 
 **Następny krok:** Skonfigurować istniejący stały klucz według security/android-signing/README.md, porównać certyfikat z zainstalowaną aplikacją i wykonać aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu. Zachować procedurę kopii z AUTOMATIC_ENCRYPTED_RECOVERY; nie usuwać instalacji bez potwierdzonego odtworzenia. Uzgodnić politykę wymaganych kontroli. Nie zmieniać ani nie ujawniać klucza bez uprawnionej decyzji; przed użyciem sprawdzić zgodność certyfikatu, kopię i możliwość odtworzenia.
 
@@ -135,13 +191,13 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego zakresu; sprawdzony fragment nie zamyka całej grupy.
 
-#### MASTER-01-01 — Podłączyć rzeczywisty LLM do istniejącego kontraktu i rozmowy
+#### MASTER-01-01 — Podłączyć dostarczony adapter LLM do rozmowy i odebrać go na ARM64
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** LlmProvider i testy kontraktowe istnieją. submit() na ekranie rozmowy wywołuje localAssistantHelp(), bez inferencji.
+**Już istnieje / ustalono:** PR #397 dostarczył do main 131eb29fa719bcadd2bd0a3376a885081f47c83e rzeczywisty LlamaCppProvider, własny JNI oraz przypięty llama.cpp v1.1.1 (1579b02545274244eb159d204218d8dfab37baf0). Adapter sprawdza aktualny podpisany katalog, aktywny rekord, SHA-256, ścieżkę, ABI/RAM, strumień, anulowanie, limity i zwolnienie zasobów. Trzy scenariusze rzeczywistej inferencji Qwen przeszły na hoście x86_64 w Release i Debug. Sześć kontroli PR i wszystkie trzy workflow push wynikowego main przeszły; potwierdzono oba ABI, 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 app i 4 PAdES. Testowe APK wskazuje ten sam commit. Ekran rozmowy nadal wywołuje localAssistantHelp().
 
-**Następny krok:** Przypiąć artefakt silnika, dodać adapter i wstrzyknąć go do rozmowy; objąć strumień, anulowanie, limity i pamięć.
+**Następny krok:** Dostarczyć produkcyjny katalog i dowody zaufania, profil urządzenia oraz podłączyć dostarczony adapter do rozmowy. Potwierdzić generację i anulowanie offline na fizycznym ARM64, z pomiarami RAM, opóźnienia i temperatury.
 
 **Odbiór:** Na ARM64 rzeczywisty model generuje strumień odpowiedzi; anulowanie kończy generację bez późniejszych zdarzeń. Zapisane wersje, urządzenie, RAM i opóźnienie. Ścieżka lokalna nie korzysta z sieci.
 
@@ -149,9 +205,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Istnieją podpisy manifestów, SHA-256, instalator, wznowienie i rejestr. Główna ścieżka AiSettingsScreen nie otrzymuje VerifiedModelManagement. Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. Pakiet obejmuje 23 nowych regresji oraz migrację, walidację aktywacji, wznowienie HTTP, odzyskiwanie artefaktu po przerwaniu i usuwanie bez podążania za dowiązaniami.
+**Już istnieje / ustalono:** Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem.
 
-**Następny krok:** Dostarczyć zaufany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady; podłączyć istniejący serwis do UI. Osobno odebrać aktualizację i rollback oraz uruchomić rzeczywisty LLM. Dwa odrębne P2: sprzątanie .model-*.part po zakończeniu procesu z kontrolą własności oraz oddzielenie błędów callbacku/sprzątania od wyniku instalacji; oba istniały przed #396.
+**Następny krok:** Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397.
 
 **Odbiór:** Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.
 
@@ -489,9 +545,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Wspólną regresję instrumentacji usunięto w #389, a formularz i anulowanie AI dostarczono przez #392. Dla zbadanej wersji main: komplet kontroli zakończony sukcesem. Pełny odbiór dostępności, wydajności, bezpieczeństwa oraz urządzeń dla kolejnych zakresów pozostaje otwarty. Brak wymuszonej ochrony main pozostaje zapisanym ograniczeniem.
+**Już istnieje / ustalono:** Wspólną regresję instrumentacji usunięto w #389, a formularz i anulowanie AI dostarczono przez #392. Poprzednia w pełni zweryfikowana baza aplikacji to 13c98bfe2b5216a865142add27126b8f74cf3065. PR #397 przeszedł sześć kontroli, w tym 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 testy app i 4 PAdES. Nowy job API 26 jest zależnością GUI i publikacji APK. Wynikowy main 131eb29fa719bcadd2bd0a3376a885081f47c83e przeszedł wszystkie trzy workflow push, z 7/7 testów API 26 i pełnym GUI 322 app + 4 PAdES; debug-latest wskazuje ten sam commit. Brak wymuszonej ochrony main oraz pełny odbiór dostępności, wydajności, bezpieczeństwa i fizycznych urządzeń pozostają ograniczeniami.
 
-**Następny krok:** Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback. Uzgodnić ochronę main z wymaganymi kontrolami odpowiednimi do zmienianych ścieżek (w tym dla PR dokumentacyjnych); do czasu konfiguracji ręcznie weryfikować dokładną głowę i nie uznawać nieobecnej kontroli za sukces.
+**Następny krok:** Dla wybranego wydania zebrać dostępność, wydajność, bezpieczeństwo, SBOM, migrację i rollback. Uzgodnić ochronę main z wymaganymi kontrolami odpowiednimi do zmienianych ścieżek (w tym dokumentacyjnych); do czasu konfiguracji ręcznie weryfikować dokładną głowę i nie uznawać nieobecnej kontroli za sukces. Trzy wyspecjalizowane workflow przeglądarki, mostu i ruchu podglądu mają wyłącznie trigger pull_request.
 
 **Odbiór:** Bramka ma konkretny zakres i SHA; brak wyników oznacza stan otwarty. Wydanie AI nie wymaga wszystkich przyszłych specjalizacji OpenMed ani 93 integracji Androida, lecz wymaga odbioru faktycznie włączonych funkcji.
 
@@ -499,7 +555,7 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-03`, `MASTER-11-01`.
 
-**Już istnieje / ustalono:** Testowe debug-latest wskazuje 13c98bfe2b5216a865142add27126b8f74cf3065; zapisano metadane artefaktu i tryb podpisu: tymczasowy klucz debugowy GitHub Actions. Nie potwierdzono aktualizacji istniejącej instalacji bez utraty danych. Status publikacji i wynik main są zapisane oddzielnie.
+**Już istnieje / ustalono:** Testowe debug-latest wskazuje 131eb29fa719bcadd2bd0a3376a885081f47c83e; potwierdzono zasób APK 857442429 (417767692 bajtów), zgodność SHA-256 z API, logiem upload i pobranym plikiem checksum oraz pochodzenie z udanego GUI main. Tryb podpisu: tymczasowy klucz debugowy GitHub Actions, bez stałych sekretów podpisujących. Nie potwierdzono aktualizacji istniejącej instalacji bez utraty danych. Status publikacji i wynik main są zapisane oddzielnie; dalsze poprawki instalatora na osobnej gałęzi nie są częścią tego APK.
 
 **Następny krok:** Sprawdzić podpis i aktualizację/odtworzenie na docelowym urządzeniu, zebrać pozostałe dowody wybranego wydania oraz instrukcję instalacji i powrotu do wcześniejszej wersji.
 
@@ -552,4 +608,3 @@ W Androidzie zachowano właścicieli: 90 rozszerzeń w `MASTER-10`, ASR/TTS w `M
 - [docs/PLAN_WDROZENIA_AUDYTU_V2.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/PLAN_WDROZENIA_AUDYTU_V2.md) — na bazie main; wykonanie V2 odłożone.
 
 Dowody CI, ustalenia kodu i granice audytu opisuje [raport](../audits/work-plan-audit-2026-12-09.md). Liczby i mapowania są zapisem zweryfikowanego zakresu, nie procentem ukończenia aplikacji.
-
