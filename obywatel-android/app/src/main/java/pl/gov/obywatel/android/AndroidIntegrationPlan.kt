@@ -7,6 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -163,27 +165,21 @@ internal fun AndroidIntegrationPlanSection(onOpenCapability: (String) -> Unit) {
         AndroidIntegrationPlan.sections.forEach { section ->
             CollapsibleGraphicSettingsSection(section.title) {
                 section.capabilities.forEach { capability ->
-                    // Navigation only: no intent, provider, or permission request.
-                    Card(onClick = { onOpenCapability(capability.id) },
-                        modifier = Modifier.fillMaxWidth().testTag("android-integration-${capability.id}")) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(capability.title, style = MaterialTheme.typography.bodyMedium)
-                            Text(capability.technology, style = MaterialTheme.typography.bodySmall)
-                            Text(AndroidIntegrationPlan.status, style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Otwórz  ›", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
+                    IntegrationFeatureTile(capability.title, capability.technology,
+                        modifier = Modifier.testTag("android-integration-${capability.id}"),
+                        onClick = { onOpenCapability(capability.id) })
                 }
             }
         }
     }
 }
 
-/** Dedicated informational screen; no implementation is invoked. */
+/** Dedicated information screen; no implementation is invoked. */
 @Composable
 internal fun AndroidIntegrationPreparationScreen(capability: AndroidIntegrationCapability, onBack: () -> Unit) {
+    val spec = AndroidIntegrationWorkPlan.spec(capability.parentId)
+    val section = AndroidIntegrationWorkPlan.sectionFor(capability)
+    var showIllustration by androidx.compose.runtime.saveable.rememberSaveable(capability.id) { androidx.compose.runtime.mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)
             .testTag("android-integration-preparation"),
@@ -193,15 +189,31 @@ internal fun AndroidIntegrationPreparationScreen(capability: AndroidIntegrationC
             Text("‹  Powrót do ustawień")
         }
         Text(capability.title, style = MaterialTheme.typography.headlineSmall)
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AndroidIntegrationPlan.status, style = MaterialTheme.typography.titleLarge)
-                Text("Planowany zakres: ${capability.technology}")
-                Text("Zadanie: ${capability.parentId}", style = MaterialTheme.typography.bodySmall)
-                Text("To rozszerzenie nie jest jeszcze dostępne. Obecny priorytet rozwoju: funkcje AI.")
-                Text("Działające funkcje aplikacji pozostają dostępne w dotychczasowych miejscach.",
-                    style = MaterialTheme.typography.bodySmall)
+        IntegrationInfoCard(AndroidIntegrationPlan.status) {
+            Text("Planowany zakres: ${capability.technology}")
+            Text("Zadanie: ${capability.parentId}", style = MaterialTheme.typography.bodySmall)
+            Text(if (capability.parentId == "AND-17") "Rozwój w ramach priorytetowej ścieżki AI."
+                else "To rozszerzenie nie jest jeszcze dostępne. Obecny priorytet rozwoju: funkcje AI.")
+            Text("Działające funkcje aplikacji pozostają dostępne w dotychczasowych miejscach.",
+                style = MaterialTheme.typography.bodySmall)
+        }
+        IntegrationInfoCard("Planowany przebieg") {
+            IntegrationFlowDiagram(spec.flow)
+            Text(spec.input, style = MaterialTheme.typography.bodySmall)
+            if (AndroidIntegrationWorkPlan.illustration(section) != null) {
+                TextButton(onClick = { showIllustration = !showIllustration }) {
+                    Text(if (showIllustration) "Ukryj ilustrację" else "Pokaż ilustrację")
+                }
+                if (showIllustration) IntegrationIllustration(section)
             }
+        }
+        IntegrationInfoCard("Bezpieczeństwo i prywatność") {
+            Text(spec.security)
+        }
+        IntegrationInfoCard("Warunki uruchomienia funkcji") {
+            Text(spec.acceptance)
+            Text("Audyt → projekt → implementacja → przegląd bezpieczeństwa → testy",
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 }

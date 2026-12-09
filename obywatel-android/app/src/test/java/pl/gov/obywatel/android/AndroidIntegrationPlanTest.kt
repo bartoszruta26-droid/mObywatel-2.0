@@ -42,4 +42,21 @@ class AndroidIntegrationPlanTest {
         assertNull(AndroidIntegrationPlan.findCapability(null))
         assertNull(AndroidIntegrationPlan.findCapability("unknown"))
     }
+    @Test fun everyCapabilityHasWorkSpecAndReleaseGates() {
+        val expected = AndroidIntegrationPlan.entries.map { it.id }.toSet()
+        val specs = AndroidIntegrationWorkPlan.specifications
+        assertEquals(20, specs.size)
+        assertEquals(expected, specs.map { it.parentId }.toSet())
+        AndroidIntegrationPlan.capabilities.forEach { capability ->
+            val spec = AndroidIntegrationWorkPlan.spec(capability.parentId)
+            assertTrue(spec.flow.split(" → ").size >= 3)
+            assertTrue(spec.input.isNotBlank() && spec.security.isNotBlank() && spec.acceptance.isNotBlank())
+            assertTrue(AndroidIntegrationWorkPlan.sectionFor(capability) in 1..6)
+            val gates = AndroidIntegrationWorkPlan.gatesFor(capability)
+            assertEquals(IntegrationReleaseGate.READY, gates.last())
+            assertEquals(capability.parentId != "AND-17", IntegrationReleaseGate.AI_FIRST in gates)
+        }
+        assertEquals(IntegrationReleaseGate.AI_FIRST, AndroidIntegrationWorkPlan.deferredGate)
+        assertEquals(4, (1..6).mapNotNull { AndroidIntegrationWorkPlan.illustration(it) }.size)
+    }
 }

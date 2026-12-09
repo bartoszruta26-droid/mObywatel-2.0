@@ -251,3 +251,257 @@ Szkielet obejmuje 93 indywidualnych pozycji w sześciu sekcjach, przypisanych do
 | `quick_share` | Quick Share | AND-15 | Bezpośrednie udostępnianie plików przez system |
 | `chatgpt` | ChatGPT | AND-19 | Przekazywanie wybranych dokumentów za zgodą |
 | `autopilot` | AutoPilot | AND-18 | Istniejący backlog Bridge; bez dublowania |
+
+## Szczegółowy backlog wykonawczy po AI
+
+Każda pozycja zachowuje identyfikator z katalogu. Etapy: A — audyt i kontrakt; B — implementacja i integracja; C — testy funkcjonalne, negatywne i przegląd bezpieczeństwa; D — aktywacja po CI. AND-17 jest częścią bieżącego backlogu AI, nie nową kolejką. Pozycje powiązane współdzielą implementację; nie tworzyć 93 odrębnych silników.
+
+### AND-01 — wspólna bramka
+- Przebieg: Wybrane dokumenty → potwierdzenie → aplikacja docelowa
+- Dane i konfiguracja: Wybór plików i MIME
+- Bezpieczeństwo: Tymczasowy URI tylko do wybranych plików
+- Akceptacja: Test pojedynczego/wielu plików, odmowy i braku odbiorcy
+
+- [ ] `share_single` — Udostępnij jeden dokument: ACTION_SEND. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-01.
+- [ ] `share_multiple` — Udostępnij wiele dokumentów: ACTION_SEND_MULTIPLE. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-01.
+- [ ] `view_external` — Otwórz dokument w innej aplikacji: ACTION_VIEW. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-01.
+- [ ] `file_provider` — Bezpieczne udostępnianie plików: FileProvider; tymczasowe uprawnienia URI. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-01.
+- [ ] `create_document` — Zapisz dokument w wybranym miejscu: ACTION_CREATE_DOCUMENT. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-01.
+- [ ] `share_receipt` — Przekaż wystawiony rachunek PDF: Sharesheet: poczta, chmura, komunikator. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-01.
+
+### AND-02 — wspólna bramka
+- Przebieg: Plik zewnętrzny → podgląd → zatwierdzenie importu
+- Dane i konfiguracja: Sprawdzenie rozmiaru, typu i źródła
+- Bezpieczeństwo: Brak zapisu przed zatwierdzeniem
+- Akceptacja: Test błędnego URI, nieznanego MIME, anulowania i limitów
+
+- [ ] `receive_send` — Odbierz pojedynczy udostępniony plik: ACTION_SEND. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-02.
+- [ ] `receive_multiple` — Odbierz wiele udostępnionych plików: ACTION_SEND_MULTIPLE. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-02.
+- [ ] `receive_view` — Otwórz za pomocą mObywatelskiej 2.0: ACTION_VIEW. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-02.
+- [ ] `receive_save` — Zapisz odebrany dokument w katalogu: Potwierdzony import. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-02.
+
+### AND-03 — wspólna bramka
+- Przebieg: Katalog → jawny wybór → dostęp systemowy
+- Dane i konfiguracja: Jawny zakres udostępnienia
+- Bezpieczeństwo: Domyślnie brak dostępu do danych prywatnych i sekretów
+- Akceptacja: Test systemowego pickera, odwołania zgody, blokady i metadanych
+
+- [ ] `documents_provider` — Systemowy dostawca dokumentów: DocumentsProvider. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_root` — mObywatelska 2.0 w systemowym wyborze plików: DocumentsProvider; tylko świadomie udostępnione zasoby. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_recent` — Ostatnio udostępnione dokumenty: queryRecentDocuments; wyłącznie dozwolone zasoby. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_search` — Wyszukaj udostępnione dokumenty: querySearchDocuments. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_receipts` — Rachunki: Katalog udostępniania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_signed` — Dokumenty podpisane: Katalog udostępniania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_personal` — Dokumenty osobiste: Katalog udostępniania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_church` — Dokumenty kościelne: Katalog udostępniania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_professional` — Dokumenty zawodowe: Katalog udostępniania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_foundation` — Dokumenty fundacji: Katalog udostępniania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_medical` — Dokumenty medyczne: Katalog udostępniania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_certificates` — Certyfikaty publiczne: Bez kluczy prywatnych i sekretów. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_archive` — Archiwum: Tylko jawnie wybrane pliki; bez automatycznego eksportu kopii. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_attachment` — Wybierz dokument jako załącznik w innej aplikacji: SAF / ACTION_OPEN_DOCUMENT. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+- [ ] `provider_revoke` — Cofnij dostęp do udostępnionych dokumentów: Polityka dostępu i unieważnianie uprawnień. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-03.
+
+### AND-04 — wspólna bramka
+- Przebieg: Dokument → podgląd → drukowanie
+- Dane i konfiguracja: Wybór stron i drukarki
+- Bezpieczeństwo: Brak automatycznego drukowania
+- Akceptacja: Test anulowania, braku drukarki i poprawności stron
+
+- [ ] `share_print` — Przekaż dokument do drukowania: Print Framework. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-04.
+- [ ] `receive_print` — Wydrukuj odebrany dokument: Print Framework. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-04.
+- [ ] `print_framework` — Systemowe drukowanie dokumentów: Print Framework / PrintDocumentAdapter. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-04.
+
+### AND-05 — wspólna bramka
+- Przebieg: PDF → weryfikacja → podpis lub raport
+- Dane i konfiguracja: Wybór dokumentu i operacji PAdES
+- Bezpieczeństwo: Klucz prywatny pozostaje chroniony
+- Akceptacja: Test uszkodzonego PDF, odwołania podpisu i walidacji
+
+- [ ] `receive_sign` — Podpisz odebrany PDF: PAdES. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-05.
+- [ ] `receive_verify` — Zweryfikuj podpis odebranego PDF: PAdES / walidacja. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-05.
+- [ ] `pdf_sign` — Podpis elektroniczny PDF: PAdES i kontrola dostępu do klucza. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-05.
+- [ ] `pdf_verify` — Weryfikacja podpisów PDF: Walidacja. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-05.
+
+### AND-06 — wspólna bramka
+- Przebieg: Wybór źródła → OCR/podgląd → zapis
+- Dane i konfiguracja: Wybór źródła i kontrola pól
+- Bezpieczeństwo: Odczyt nie potwierdza autentyczności
+- Akceptacja: Test limitów, błędów OCR i korekty przed zapisem
+
+- [ ] `saf` — Dostęp do plików lokalnych i chmurowych: Storage Access Framework. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-06.
+- [ ] `open_document` — Wybierz pojedynczy plik: ACTION_OPEN_DOCUMENT. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-06.
+- [ ] `open_tree` — Wybierz katalog dokumentów: ACTION_OPEN_DOCUMENT_TREE. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-06.
+- [ ] `receive_ocr` — Rozpoznaj tekst OCR odebranego dokumentu: OCR i podgląd. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-06.
+- [ ] `receive_edit` — Uzupełnij dokument: Edytor i zatwierdzenie pól. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-06.
+- [ ] `photo_picker` — Wybierz zdjęcia i skany: Photo Picker. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-06.
+- [ ] `camera_scan` — Skanowanie aparatem: Aparat / OCR. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-06.
+
+### AND-07 — wspólna bramka
+- Przebieg: Kontakt → wybór pól → import/eksport
+- Dane i konfiguracja: Wybiórcze pola i rozpoznawanie duplikatów
+- Bezpieczeństwo: Zgoda przed dostępem i zapisem
+- Akceptacja: Test odmowy, vCard i duplikatów
+
+- [ ] `contacts` — Kontakty Androida: Contacts Provider. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-07.
+- [ ] `vcard` — Import i eksport vCard: SAF / Contacts Provider. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-07.
+- [ ] `nextcloud_contacts` — Nextcloud Contacts: CardDAV. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-07.
+
+### AND-08 — wspólna bramka
+- Przebieg: Wydarzenie → podgląd → kalendarz
+- Dane i konfiguracja: Wybór kalendarza i strefy czasowej
+- Bezpieczeństwo: Zgoda przed zapisem wydarzenia
+- Akceptacja: Test duplikatu, odmowy i zmian strefy
+
+- [ ] `calendar` — Kalendarz Androida: Calendar Provider / ACTION_INSERT. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-08.
+- [ ] `nextcloud_calendar` — Nextcloud Calendar: CalDAV. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-08.
+
+### AND-09 — wspólna bramka
+- Przebieg: Skrót → blokada dostępu → funkcja
+- Dane i konfiguracja: Dozwolone trasy skrótów
+- Bezpieczeństwo: PIN i blokada aplikacji obowiązują
+- Akceptacja: Test skrótów zablokowanego urządzenia i błędnej trasy
+
+- [ ] `shortcuts` — Skróty do dokumentów: App Shortcuts. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-09.
+- [ ] `shortcut_receipt` — Skrót pod ikoną: Wystaw rachunek: App Shortcuts. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-09.
+- [ ] `shortcut_scan` — Skrót pod ikoną: Zeskanuj dokument: App Shortcuts. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-09.
+- [ ] `shortcut_sign` — Skrót pod ikoną: Podpisz PDF: App Shortcuts. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-09.
+- [ ] `shortcut_identity` — Skrót pod ikoną: Dokument tożsamości: App Shortcuts. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-09.
+
+### AND-10 — wspólna bramka
+- Przebieg: Widżet → dotknięcie → odblokowana funkcja
+- Dane i konfiguracja: Konfiguracja widżetu i skróty
+- Bezpieczeństwo: Bez danych osobowych na pulpicie
+- Akceptacja: Test zmiany rozmiaru, motywu i blokady
+
+- [ ] `widgets` — Widżety ekranu głównego: App Widgets. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_identity` — Widżet: Tożsamość: Skrót bez danych osobowych. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_receipt` — Widżet: Wystaw rachunek: Skrót. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_scan` — Widżet: Skanuj: Skrót. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_sign` — Widżet: Podpisz PDF: Skrót. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_owd` — Widżet: Wymiana OWD: Skrót. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_mail` — Widżet: Poczta: Skrót. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_transactions` — Widżet: Transakcje: Skrót. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+- [ ] `widget_documents` — Widżet: Dokumenty: Skrót. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-10.
+
+### AND-11 — wspólna bramka
+- Przebieg: Kafelek systemowy → odblokowanie → funkcja
+- Dane i konfiguracja: Jawny stan usługi systemowej
+- Bezpieczeństwo: Brak dostępu przed odblokowaniem
+- Akceptacja: Test włączenia, wyłączenia i blokady urządzenia
+
+- [ ] `quick_settings` — Kafelki szybkich ustawień: TileService. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-11.
+
+### AND-12 — wspólna bramka
+- Przebieg: Uwierzytelnienie → decyzja → chroniona operacja
+- Dane i konfiguracja: Polityka biometrii i kluczy
+- Bezpieczeństwo: Nie omijać istniejącej blokady ani ujawniać sekretów
+- Akceptacja: Test odmowy, anulowania i unieważnienia klucza
+
+- [ ] `biometric` — Uwierzytelnianie biometryczne: BiometricPrompt. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-12.
+- [ ] `keystore` — Bezpieczne przechowywanie kluczy: Android Keystore. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-12.
+
+### AND-13 — wspólna bramka
+- Przebieg: Zadanie → ograniczenia → wynik
+- Dane i konfiguracja: Częstotliwość, zgody i unikalne prace
+- Bezpieczeństwo: Bez treści wrażliwych w powiadomieniach
+- Akceptacja: Test odmowy uprawnień, duplikacji i przerw
+
+- [ ] `work_manager` — Zadania okresowe: WorkManager. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-13.
+- [ ] `notifications` — Powiadomienia systemowe: NotificationManager. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-13.
+
+### AND-14 — wspólna bramka
+- Przebieg: Żądanie → zgoda → dane uwierzytelniające
+- Dane i konfiguracja: Sprawdzenie wersji systemu i zakresu
+- Bezpieczeństwo: Brak eksportu haseł i kluczy
+- Akceptacja: Test odmowy, braku dostawcy i niezgodnej wersji
+
+- [ ] `autofill` — Automatyczne uzupełnianie formularzy: Autofill Framework. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-14.
+- [ ] `credential_manager` — Hasła i klucze dostępu: Credential Manager; bez eksportu sekretów. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-14.
+
+### AND-15 — wspólna bramka
+- Przebieg: Wybór odbiorcy → potwierdzenie → transfer
+- Dane i konfiguracja: Jawne uprawnienia i wybór odbiorcy
+- Bezpieczeństwo: Sprawdzenie integralności i zakresu danych
+- Akceptacja: Test przerwania, nieautoryzowanego odbiorcy i błędu transferu
+
+- [ ] `receive_qr` — Prześlij odebrany dokument kodem QR: Istniejący transfer QR; integralność i zgoda. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-15.
+- [ ] `bluetooth` — Bluetooth: Uprawnienia i wybór odbiorcy. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-15.
+- [ ] `ble` — Bluetooth Low Energy: BLE. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-15.
+- [ ] `nfc` — Komunikacja NFC: NFC. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-15.
+- [ ] `quick_share` — Quick Share: Bezpośrednie udostępnianie plików przez system. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-15.
+
+### AND-16 — wspólna bramka
+- Przebieg: Odnośnik → walidacja → dozwolona trasa
+- Dane i konfiguracja: Lista dozwolonych tras i argumentów
+- Bezpieczeństwo: Blokada aplikacji przed ekranem prywatnym
+- Akceptacja: Test złośliwych parametrów, nieznanych tras i blokady
+
+- [ ] `app_links` — Zweryfikowane odnośniki aplikacji: App Links. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-16.
+- [ ] `deep_links` — Bezpośrednie otwieranie funkcji: Deep Links. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-16.
+
+### AND-17 — wspólna bramka
+- Przebieg: Mowa/tekst → silnik AI → odpowiedź
+- Dane i konfiguracja: W istniejącym backlogu AI: ASR/TTS i modele lokalne
+- Bezpieczeństwo: Zgoda mikrofonu, kontrola audio i prywatności
+- Akceptacja: Test offline, anulowania i niedostępnego silnika
+
+- [ ] `asr` — Polecenia głosowe i rozpoznawanie mowy: SpeechRecognizer / ASR; istniejąca ścieżka AI. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-17.
+- [ ] `tts` — Synteza mowy i odczytywanie tekstu: TTS; istniejąca ścieżka AI. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-17.
+
+### AND-18 — wspólna bramka
+- Przebieg: Usługa → uwierzytelnienie → jawna operacja
+- Dane i konfiguracja: Konfiguracja integracji i kontrakt operacji
+- Bezpieczeństwo: Brak dowolnych poleceń, sekretów i publicznego portu
+- Akceptacja: Test odmowy, odwołania zgody, niedostępnej usługi
+
+- [ ] `share_cloud` — Przekaż dokument do chmury: Sharesheet / SAF. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-18.
+- [ ] `nextcloud_files` — Nextcloud Files: Dokumenty i synchronizacja. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-18.
+- [ ] `nextcloud_tables` — Nextcloud Tables: Rejestry i zestawienia. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-18.
+- [ ] `termux` — Termux: Jawny ograniczony kontrakt; bez dowolnych poleceń. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-18.
+- [ ] `tasker` — Tasker: Autoryzowana automatyzacja. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-18.
+- [ ] `macrodroid` — MacroDroid: Autoryzowana automatyzacja. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-18.
+- [ ] `autopilot` — AutoPilot: Istniejący backlog Bridge; bez dublowania. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-18.
+
+### AND-19 — wspólna bramka
+- Przebieg: Wybrane dane → potwierdzenie → aplikacja
+- Dane i konfiguracja: Jawny wybór celu i danych
+- Bezpieczeństwo: Tylko niezbędny zakres URI i danych
+- Akceptacja: Test braku aplikacji, anulowania i ograniczenia dostępu
+
+- [ ] `share_mail` — Przekaż dokument do poczty: Sharesheet. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `share_messenger` — Przekaż dokument do komunikatora: Sharesheet. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `maps` — Otwieranie map: Intents. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `editors` — Otwieranie edytorów dokumentów: Intents. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `gmail` — Gmail: Wiadomości i załączniki. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `thunderbird` — Thunderbird: Dokumenty i korespondencja. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `word` — Microsoft Word: Edycja dokumentów. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `collabora` — Collabora Office: Edycja dokumentów lokalnych. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `acrobat` — Adobe Acrobat: Obsługa PDF. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+- [ ] `chatgpt` — ChatGPT: Przekazywanie wybranych dokumentów za zgodą. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-19.
+
+### AND-20 — wspólna bramka
+- Przebieg: Żądanie → autoryzacja → odpowiedź
+- Dane i konfiguracja: Kontrakt i lista dozwolonych operacji IPC
+- Bezpieczeństwo: Domyślna odmowa, bez eksportu prywatnych danych
+- Akceptacja: Test nieuprawnionego klienta, parametrów i zakresów
+
+- [ ] `content_provider` — Kontrolowana wymiana danych: ContentProvider. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-20.
+- [ ] `aidl` — Komunikacja między procesami: AIDL. Audyt istniejącej funkcji; wdrożenie tylko brakującego zakresu; test bramki AND-20.
+
+## Backlog stylu ekranów podrzędnych (UI-01–UI-12)
+
+- [x] UI-01: Zapis czterech odpowiedników SVG jako zasobów lokalnych, z oznaczeniem planowanego zakresu.
+- [x] UI-02: Wspólny komponent kafelka i karty informacyjnej z ikoną, typografią i kolorem zależnym od motywu.
+- [x] UI-03: Natywny schemat przebiegu funkcji, osobna strona statusu i możliwość rozwinięcia ilustracji SVG.
+- [ ] UI-04: Przenieść oryginalne cztery PNG z archiwum ZIP do repozytorium (przez autoryzowany upload), zachować SVG i zweryfikować zgodność oraz rozmiar.
+- [ ] UI-05: Audyt ekranów istniejących, zrzuty referencyjne i lista migracji z wyłączeniem głównego okna i podglądów legitymacji.
+- [ ] UI-06: Migracja ekranów pomocy, informacji i ustawień, bez zmiany tras.
+- [ ] UI-07: Migracja ekranów plików, rachunków, podpisów PDF, OCR i dokumentów bez zmiany formularzy.
+- [ ] UI-08: Migracja poczty, Nextcloud, kontaktów i kalendarza.
+- [ ] UI-09: Migracja ekranów AI wyłącznie w ramach bieżących prac AI i bez blokowania ich funkcjonalności.
+- [ ] UI-10: Dostosowanie do jasnego/ciemnego motywu, wysokiego kontrastu, skalowania tekstu, TalkBack, landscape i tabletów.
+- [ ] UI-11: Testy renderowania grafik i nawigacji, pomiar płynności i zużycia pamięci; porównanie zrzutów okna głównego przed/po.
+- [ ] UI-12: Wdrażanie małymi PR po akceptacji; żadnej globalnej zmiany motywu wpływającej na okno główne.
+
+Priorytet nadal AI. UI-04–UI-12, z wyjątkiem UI-09 w bieżącym zakresie AI, są odłożone. Szkielet nie rejestruje komponentów systemowych i nie wykonuje transferów. Ilustracje są opcjonalne, a brak renderowania SVG nie blokuje tekstu i natywnego schematu.
