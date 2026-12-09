@@ -5,47 +5,63 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt: 9 grudnia 2026. Baza kodu:** `e44ec4300dbc4c54419b333b421b80a1b2e9a3d4`. **Stan CI:** 19:14 czasu polskiego. Dokument jest planem wykonawczym i zapisem dowodów; aktualizować po każdej istotnej zmianie.
+**Audyt: 9 grudnia 2026; aktualizacja wykonania: 20:00:16 Europe/Warsaw. Baza kodu:** `18f3c7de4be888f0391a7675eff5b02d6449efcb`. Pierwotna migawka audytu pozostaje w raporcie; poniżej podano aktualny stan odbioru.
 
 [Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json)
 
 ## Najbliższa kolejka
 
-**Najpierw wspólna naprawa zgodności zasobów, następnie działający przepływ AI od modelu do rozmowy i dokumentu.** Katalog modeli, historia, normalizacja TTS, poczta i kopie mają już implementację. Zadania poniżej opisują brakujące połączenia, odbiór i dalszy zakres.
+**Wspólna regresja migracji jest naprawiona i odebrana.** Dalsze P0 dotyczy podpisu i bezpiecznej aktualizacji na urządzeniu. P1 formularza #379 ma osobny zakres; głównym kierunkiem rozwoju pozostaje działający przepływ AI od modelu do rozmowy i dokumentu.
 
 | Kolejność | Priorytet | Zadania | Wynik do odebrania |
 |---|---|---|---|
-| 1 | P0 | `MASTER-00-02` | Jedna wspólna naprawa zasobów, pełna instrumentacja, przegląd i ponowna walidacja trzech PR. |
-| 2 | P0 | `MASTER-00-03` | Potwierdzona podstawa i pochodzenie artefaktu; REUSE main, dowody podpisu/aktualizacji. |
+| 1 | P0 | `MASTER-00-03` | Potwierdzić zgodność podpisu oraz aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu; CI i testowe APK są już odebrane. |
+| 2 | P1 | `MASTER-07-01` | Domknąć pełny wzór porozumienia #379: 27 pól, siedem paragrafów, podgląd i PDF. Naprawa nie czeka na AI. |
 | 3 | P1 | `MASTER-01-01`, `MASTER-01-02` | Rzeczywisty LLM i podłączone bezpieczne zarządzanie modelami. |
 | 4 | P1 | `MASTER-01-03`, `MASTER-03-01`, `MASTER-03-02` | Tekstowa rozmowa i jeden pełny przepływ dokumentu; bez czekania na całą ścieżkę głosową. |
 | 5 | P1 | `MASTER-02-01`, `MASTER-02-02`, `MASTER-02-03`, `MASTER-03-04`, `MASTER-03-03` | Rzeczywiste audio, rozmowa, most oraz zweryfikowane braki studia; odrębne dowody odbioru. |
 | 6 | P1 | `MASTER-05-02`, `MASTER-05-03` | Lokalny przepływ OpenMed na danych syntetycznych, z minimalnym odebranym UI. |
 | 7 | P2/P3 | `MASTER-06-01`, `MASTER-07-02`, `MASTER-08-02`, `MASTER-09-01`, `MASTER-09-02`, `MASTER-09-03`, `MASTER-10-01`, `MASTER-10-02`, `MASTER-10-03` | Dalsze moduły po właściwych zależnościach i bramce AI; P0 naprawiać niezależnie od tej kolejności. |
 
-Minimalne UI (`MASTER-04-01`) i audyt kontraktów OpenMed (`MASTER-05-01`) mogą towarzyszyć AI. Asystent tekstowy nie czeka na zakończenie całej syntezy mowy. Pozostałe nowe rozszerzenia systemowe Androida pozostają po priorytetowym zakresie AI; bieżące P0 i naprawy regresji mają pierwszeństwo.
+Minimalne UI (MASTER-04-01) i audyt kontraktów OpenMed (MASTER-05-01) mogą towarzyszyć AI. Asystent tekstowy nie czeka na całą ścieżkę głosową. Pozostałe rozszerzenia Androida pozostają odłożone.
 
 ## Potwierdzony stan repozytorium
 
-| Element | Stan na bazie audytu |
+| Element | Stan po kontynuacji |
 |---|---|
-| Najnowsza lista | PR #385 scalony; niniejsza wersja zachowuje 12 grup i 36 ID MASTER. |
-| Scalone ostatnie prace | #378, #380, #382, #384, #385. Scalenie dokumentacji nie oznacza wdrożenia opisanej funkcji. |
-| Otwarte PR | #379, #381, #383: kompilacja, JVM i REUSE przechodzą; instrumentacja nie przechodzi. Brak wykrytego konfliktu tekstowego nie oznacza gotowości. |
-| Wspólny bloker | `SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture`: ostatni sprawdzony aplikacyjny main — `mandate_act`; trzy PR — `competency_scheme`. Jeden właściciel: MASTER-00-02. |
-| Bieżący main | Brak własnych check-runs/push runs dla e44ec430 po zmianach dokumentacyjnych. Ostatni aplikacyjny 7cc17ea ma nieudaną instrumentację. |
-| Opublikowane APK | `debug-latest` → `746e2649ddb4d82f9d3b382c0eadf354892c69d8`; nie obejmuje późniejszych scaleń. Wydanie deklaruje tymczasowy klucz debugowy. |
+| Lista prac | #386 scalony; #387 zamknięty jako skonsolidowany duplikat. Zachowano 12 grup / 36 MASTER. |
+| Integracja | #389 scala przejrzane #381, #383 i #388; main `18f3c7de4be888f0391a7675eff5b02d6449efcb`. |
+| Wspólna regresja | MASTER-00-02 ukończony: osobny zamrożony wzorzec 255 dokumentów; pełne porównanie pól i indeksu, bez zmiany treści produkcyjnych. |
+| CI | JVM, instrumentacja Androida, build i REUSE zakończone sukcesem dla integracji oraz wynikowego main. Dokładne SHA i odsyłacze poniżej oraz w JSON. |
+| APK | debug-latest wskazuje `18f3c7de4be888f0391a7675eff5b02d6449efcb`; tryb podpisu: tymczasowy klucz debugowy GitHub Actions. Aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
+| #379 | Otwarty P1: templateMarkdown porozumienia nie trafia do podglądu/PDF. Właściciel MASTER-07-01; cały PR nie został przyjęty. |
+| Android | 93 możliwości / 372 podzadania nadal planning_only. Na main są informacyjne strony i plan, nie 93 aktywne integracje. |
 | OpenMed | Audyt i plan są scalone; nie potwierdzono działającego SDK ani Centrum medycznego. |
 
-### Otwarte PR — dowody i dalszy krok
+### Rozstrzygnięcia PR i dowody CI
 
-| PR | Sprawdzony SHA | Instrumentacja | Następny krok |
-|---|---|---|---|
-| [#379](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/379) | `4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a` | [Błąd](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823602/job/148527925961) | Wspólna naprawa MASTER-00-02, odświeżenie bazy, rzeczywisty przegląd i pełne CI. |
-| [#381](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/381) | `f0528b9e88fa23b4bcf31ea8d4a6edb0edb59622` | [Błąd](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366503186/job/148526835710) | Wspólna naprawa MASTER-00-02, odświeżenie bazy, rzeczywisty przegląd i pełne CI. |
-| [#383](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/383) | `51174103cf98c9afbbf242574a3882c80faf9206` | [Błąd](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324198/job/148526156796) | Wspólna naprawa MASTER-00-02, odświeżenie bazy, rzeczywisty przegląd i pełne CI. |
+| PR | Formalny stan | Dostawa / dalszy krok |
+|---|---|---|
+| [#386](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/386) | scalony | Audyt i uporządkowana lista na main. |
+| [#387](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/387) | zamknięty bez scalenia | Wybrane uzupełnienia w #386; bez utrzymywania drugiej konkurencyjnej listy. |
+| [#388](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/388) | scalony | Pełna naprawa wspólnej migracji, dostarczona przez #389. |
+| [#381](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/381) | scalony | Domyślne Rachunki, dostarczone przez #389; zapisane preferencje zachowane. |
+| [#383](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/383) | scalony | Planistyczny szkielet Androida, dostarczony przez #389. |
+| [#389](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/389) | scalony | Zielone CI integracji oraz main; historia źródłowych PR zachowana. |
+| [#379](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/379) | otwarty | P1 pełnego wzoru/podglądu/PDF; naprawa i pełna walidacja nowej głowy. |
 
-Obecne opisy o konflikcie #379 i osobnym błędzie tylko #383 zostały zastąpione tym wspólnym stanem. Trzy PR dotykają `MainActivity.kt` i tego samego testu zasobów. Po każdym przyszłym scaleniu sprawdzić kolejne SHA; nie scalać ich zbiorczo na podstawie tej migawki.
+| Weryfikacja | Testowany commit | Wyniki |
+|---|---|---|
+| Integracja #389 | `4ebfa43edc453b4dd5236622c61fb5ceaffd1514` | [reuse-compliance-check](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48375343426/job/148558424204) — success; [assemble-debug](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48375343473/job/148558423764) — success; [Android tests and debug APK](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48375343333/job/148558423648) — success |
+| Push do main | `18f3c7de4be888f0391a7675eff5b02d6449efcb` | [reuse-compliance-check](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48378332464/job/148569116668) — success; [assemble-debug](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48378332268/job/148569115644) — success; [Android tests and debug APK](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48378332399/job/148569115123) — success |
+
+Historyczne czerwone przebiegi #379/#381/#383 zachowano w JSON i pierwotnym raporcie. Zielony wynik #389 dotyczy jego zintegrowanej głowy, nie starego kodu #379. Stan scalenia, wynik testów, aktywacja funkcji i publikacja APK pozostają oddzielnymi informacjami.
+
+### P1: pełny wzór porozumienia #379
+
+[Szczegółowy przegląd techniczny](../audits/civic-agreement-rendering-review-2026-12-09.md) opisuje utratę templateMarkdown na drodze katalog → podgląd → PDF. Naprawa musi połączyć 27 pól z pełnymi § 1–7, zachować oba podpisy i objaśnienia oraz obsłużyć puste pola i wielostronicowy opis. Jeden model treści ma zasilać podgląd i eksport.
+
+Właściciel: MASTER-07-01; wspólny renderer z MASTER-07-02 jest do ponownego użycia. Ten P1 nie wymaga ukończenia całego AI, PAdES ani wszystkich prac dokumentowych i nie blokuje niezwiązanych wydań.
 
 ## Jak czytać i utrzymywać listę
 
@@ -53,21 +69,22 @@ Obecne opisy o konflikcie #379 i osobnym błędzie tylko #383 zostały zastąpio
 - **Do weryfikacji:** trzeba porównać kod lub zebrać wyniki; nie zakładać, że funkcji nie ma.
 - **Zablokowane:** znany niespełniony warunek techniczny. **Wymaga urządzenia:** brak pomiarów fizycznych.
 - **Zaplanowane / odłożone:** zakres zachowany do realizacji zgodnie z zależnościami i pierwszeństwem AI.
-- **Ukończone:** implementacja scalona, właściwe kryteria spełnione i dowody przypięte do SHA. W tym audycie nie nadano zbiorczego statusu ukończenia żadnemu z 36 szerokich zadań.
+- **Ukończone:** implementacja scalona, właściwe kryteria spełnione i dowody przypięte do SHA. Po kontynuacji zamknięto MASTER-00-02 w jawnie rozliczonym zakresie wspólnej regresji; nieukończony formularz #379 ma osobny P1 w MASTER-07-01.
 
 `dependsOn` w zadaniu oznacza warunki jego odbioru, a nie zakaz wcześniejszej analizy. Relacje całych grup służą koordynacji. `reuseFromTasks` w JSON oznacza wspólny mechanizm, nie nową pozycję pracy. Szczegółowe kryteria i zależności AND/OM/AB/UI pozostają w źródłach. Przy podjęciu zadania przypisać konkretną osobę; obecnie nie ma uzgodnionych wykonawców ani terminów.
+
 
 ## Zadania z kryteriami odbioru
 
 ### MASTER-00 — Stabilizacja i odzyskanie prac (P0)
 
-Stan grupy: **Zablokowane**. Poniższe kryteria dotyczą właściwego zakresu; sprawdzony fragment nie zamyka całej grupy.
+Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego zakresu; sprawdzony fragment nie zamyka całej grupy.
 
 #### MASTER-00-01 — Rozliczyć aktualną kolejkę PR i wybrane pozostałości historyczne
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** brak wcześniejszego zadania MASTER; obowiązują reguły priorytetu i źródła.
 
-**Już istnieje / ustalono:** Sprawdzono trzy otwarte PR, ostatnie scalenia oraz źródła #285/#288. Historyczny audyt z 8 grudnia jest częściowy.
+**Już istnieje / ustalono:** Audyt #386 scalono, #387 rozliczono jako skonsolidowany duplikat. Przejrzano #379/#381/#383; #381/#383/#388 przyjęto przez #389. #379 ma niezależny P1; szersza historia pozostaje częściowo rozliczona.
 
 **Następny krok:** Prowadzić rejestr: PR, aktualny SHA, brakująca zmiana, odpowiednik na main, decyzja i dowód; badać tylko nierozliczone różnice.
 
@@ -75,21 +92,23 @@ Stan grupy: **Zablokowane**. Poniższe kryteria dotyczą właściwego zakresu; s
 
 #### MASTER-00-02 — Usunąć wspólny błąd zgodności zasobów blokujący instrumentację
 
-**Stan:** Zablokowane. **Warunki odbioru:** brak wcześniejszego zadania MASTER; obowiązują reguły priorytetu i źródła.
+**Stan:** Ukończone. **Warunki odbioru:** brak wcześniejszego zadania MASTER; obowiązują reguły priorytetu i źródła.
 
-**Już istnieje / ustalono:** Kompilacja i testy JVM przechodzą. SplitOfficialAssetsTest pada na ostatnim aplikacyjnym main oraz w #379/#381/#383; PR mają tę samą częściową korektę testu.
+**Już istnieje / ustalono:** Naprawa #388 przyjęta przez #389 w 18f3c7de4be888f0391a7675eff5b02d6449efcb. Wzorzec 255 dokumentów ma przypięty SHA-256; wszystkie pola i indeks są porównywane. Pełne CI integracji i main zakończyło się sukcesem; treści produkcyjnych nie zmieniono.
 
-**Następny krok:** Porównać historyczny agregat i wszystkie podzielone zasoby, ustalić zamierzone migracje oraz poprawić wspólną podstawę. Następnie odświeżyć i przejrzeć każdy PR.
+**Następny krok:** Zachować test przy kolejnych zmianach. Formularz #379 naprawić i ponownie zweryfikować w MASTER-07-01; nie blokuje on już wspólnej bramki dla AI.
 
-**Odbiór:** Wyjaśnione wszystkie różnice, zachowane historyczne ID i kompletność zasobów, bez usuwania asercji dla uzyskania zielonego wyniku. Pełne JVM, instrumentacja i REUSE przechodzą dla sprawdzanych SHA; po każdym scaleniu ponownie sprawdzić bazę pozostałych PR.
+**Odbiór:** Wyjaśnione wszystkie różnice i zachowane 255 historycznych dokumentów oraz kompletność indeksu. Pełne porównanie pól bez pomijania asercji. JVM, instrumentacja, build i REUSE przechodzą dla integracji oraz wynikowego main; pozostały PR #379 ma jawny niezależny bloker i właściciela.
+
+**Rozliczenie zakresu:** Zamknięto wspólną regresję i odbiór przyjętej integracji. Nie uznano #379 za ukończony ani nie przypisano mu wyniku CI #389.
 
 #### MASTER-00-03 — Potwierdzić sprawdzoną podstawę i pochodzenie APK
 
-**Stan:** Zablokowane. **Warunki odbioru:** `MASTER-00-02`.
+**Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Main e44ec430 nie ma własnego przebiegu Androida po zmianach dokumentacji. debug-latest wskazuje wcześniejszy 746e2649 i deklaruje tymczasowy klucz debugowy.
+**Już istnieje / ustalono:** Pełne CI main 18f3c7de4be888f0391a7675eff5b02d6449efcb zakończone sukcesem; tag debug-latest i APK wskazują ten commit. Zapisano hash i tryb podpisu: tymczasowy klucz debugowy GitHub Actions. REUSE uruchamia się po push do main.
 
-**Następny krok:** Po naprawie P0 uzyskać komplet wyników dla konkretnego main; odnotować SHA APK, sumę kontrolną, podpis i wynik aktualizacji istniejącej instalacji. Uzgodnić REUSE push main i wymagane kontrole.
+**Następny krok:** Skonfigurować istniejący stały klucz według security/android-signing/README.md, porównać certyfikat z zainstalowaną aplikacją i wykonać aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu. Zachować procedurę kopii z AUTOMATIC_ENCRYPTED_RECOVERY; nie usuwać instalacji bez potwierdzonego odtworzenia. Uzgodnić politykę wymaganych kontroli.
 
 **Odbiór:** Rejestr wskazuje dokładny commit, zakończone kontrole, artefakt i podpis. Udany test aktualizacji/odtworzenia bez utraty danych; brak kontroli nie jest sukcesem. Wyzwalacz REUSE obejmuje main, a polityka wymaganych kontroli jest jawnie ustalona.
 
@@ -213,9 +232,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** UI-01–03 są zaznaczone w źródle #383, ale PR pozostaje otwarty i nie przeszedł instrumentacji.
+**Już istnieje / ustalono:** UI-01–03 i informacyjne strony #383 są na main przez #389, z zielonym CI. Nie aktywują planowanych operacji; pełny odbiór motywów/dostępności pozostaje otwarty.
 
-**Następny krok:** Po wspólnej naprawie zweryfikować komponenty #383 i użyć tylko potrzebnych kart, statusów i stron w bieżącym przepływie AI.
+**Następny krok:** Wykorzystać potrzebne karty, statusy i strony w bieżącym przepływie AI; odbierać ich motywy i dostępność na konkretnym ekranie.
 
 **Odbiór:** Odebrane komponenty są w scalonym kodzie z aktualnym CI i obsługują jasny/ciemny motyw oraz dostępność. Nie aktywują odłożonych integracji systemowych ani nie przebudowują głównego okna.
 
@@ -233,7 +252,7 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-04-01`.
 
-**Już istnieje / ustalono:** Odnaleziono wszystkie 12 ID. UI-01–03 są na gałęzi #383, UI-04–12 pozostają otwarte w źródle.
+**Już istnieje / ustalono:** Zachowano wszystkie 12 ID. UI-01–03 są na main przez #389; UI-04–12 pozostają otwarte w źródle. Scalenie szkieletu nie zamyka pełnej migracji wyglądu.
 
 **Następny krok:** Aktualizować stan źródła i odbioru osobno; UI-09 towarzyszy AI, pozostałe migracje następują przy właściwych modułach.
 
@@ -315,9 +334,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Katalog i rozdzielone JSON istnieją; #378/#380/#382 są scalone. #379/#381 pozostają w otwartej kolejce.
+**Już istnieje / ustalono:** Katalog i rozdzielone JSON istnieją. #381 dostarczył przez #389 cztery domyślne kafelki, z zachowaniem wcześniej zapisanych preferencji po dotychczasowej migracji. #379 pozostaje otwarty: pełny tekst porozumienia nie trafia do podglądu/PDF.
 
-**Następny krok:** Po naprawie zgodności odebrać treść, schematy, indeks i cztery domyślne kafelki z #381 z zachowaniem wyborów użytkownika.
+**Następny krok:** P1 PR379_TEMPLATE_MARKDOWN: podłączyć pełny wzór, jawne wiązania 27 pól i jeden model podglądu/PDF; testować siedem paragrafów, oba podpisy, puste pola i wielostronicowy opis. Zaktualizować bazę #379 i sprawdzić końcową głowę.
 
 **Odbiór:** Brak utraconych ID/pól, domyślność testowana osobno od preferencji istniejącej instalacji, renderowanie i eksport wzorów sprawdzone. Odbiór treści prawnej/kościelnej jest odrębny od CI i nie wynika z samego scalenia.
 
@@ -445,13 +464,13 @@ Stan grupy: **Odłożone**. Poniższe kryteria dotyczą właściwego zakresu; sp
 
 ### MASTER-11 — Wydanie i optymalizacja (P0)
 
-Stan grupy: **Zablokowane**. Poniższe kryteria dotyczą właściwego zakresu; sprawdzony fragment nie zamyka całej grupy.
+Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego zakresu; sprawdzony fragment nie zamyka całej grupy.
 
 #### MASTER-11-01 — Stosować bramkę jakości przy każdym wybranym wydaniu
 
-**Stan:** Zablokowane. **Warunki odbioru:** `MASTER-00-02`.
+**Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Istnieją CI i testy, ale wspólna instrumentacja jest czerwona, a komplet pomiarów urządzeń nie został potwierdzony.
+**Już istnieje / ustalono:** Wspólna regresja instrumentacji usunięta; pełne CI integracji i main jest zielone. Komplet odbioru dostępności, wydajności, bezpieczeństwa oraz urządzeń dla kolejnych zakresów pozostaje otwarty.
 
 **Następny krok:** Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback.
 
@@ -459,11 +478,11 @@ Stan grupy: **Zablokowane**. Poniższe kryteria dotyczą właściwego zakresu; s
 
 #### MASTER-11-02 — Wydać APK odpowiadające odebranemu zakresowi
 
-**Stan:** Zablokowane. **Warunki odbioru:** `MASTER-00-03`, `MASTER-11-01`.
+**Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-03`, `MASTER-11-01`.
 
-**Już istnieje / ustalono:** Obecny debug-latest jest wcześniejszy od main i nie jest dowodem gotowości najnowszych funkcji.
+**Już istnieje / ustalono:** Opublikowano testowe debug-latest z 18f3c7de4be888f0391a7675eff5b02d6449efcb, zgodne z zakończonym przebiegiem main. Zapisano hash i tryb podpisu; nie potwierdzono aktualizacji istniejącej instalacji bez utraty danych.
 
-**Następny krok:** Po bramkach zbudować i sprawdzić APK z konkretnego main, instrukcję instalacji/aktualizacji oraz mechanizm powrotu do wcześniejszej wersji.
+**Następny krok:** Sprawdzić podpis i aktualizację/odtworzenie na docelowym urządzeniu, zebrać pozostałe dowody wybranego wydania oraz instrukcję instalacji i powrotu do wcześniejszej wersji.
 
 **Odbiór:** Wydanie wskazuje commit, sumę kontrolną, rodzaj podpisu, urządzenia i znane ograniczenia. Instrukcja aktualizacji zachowuje dane; tag i artefakt są spójne. Publikacja następuje dopiero po odrębnej decyzji wykonawczej.
 
@@ -475,7 +494,7 @@ Stan grupy: **Zablokowane**. Poniższe kryteria dotyczą właściwego zakresu; s
 | Android | 20 AND / 93 funkcje / 372 podzadania | Dokładne ID i kolejność podzadań zachowane. 372 to dzieci 93 funkcji, nie dodatkowy niezależny zakres. |
 | OpenMed | 26 OM | Jeden ID na zadanie; OM-011 przypisany do serwera MASTER-06. |
 | Most AutoPilot | 36 AB | Historyczne zaznaczenia AB-01/25 nie potwierdzają działającego transportu. |
-| UI | 12 UI | UI-01–03 na gałęzi #383; UI-04–12 otwarte w źródle. |
+| UI | 12 UI | UI-01–03 na main przez #389; pełny odbiór UI i UI-04–12 pozostają otwarte. |
 | Ruch podglądu #288 | 24 pozycje | Odtworzono źródło; oryginalne numery 1.–4. zapisano również jako 01–04 z jawną normalizacją. |
 | Wizualne #285 | 25 VIS | Odrębny zbiór; `adaptation.target=24` nie jest liczbą zadań. |
 | Blueprint AI | 26 ID | Jawne mapowania i priorytety w JSON; QA-01/02 obowiązują w każdym właściwym etapie. |
@@ -497,7 +516,7 @@ W Androidzie zachowano właścicieli: 90 rozszerzeń w `MASTER-10`, ASR/TTS w `M
 
 ## Źródła
 
-- [obywatel-android/app/src/main/assets/content/android_integration_backlog.json](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/obywatel-android/app/src/main/assets/content/android_integration_backlog.json) — tylko otwarty PR #383.
+- [obywatel-android/app/src/main/assets/content/android_integration_backlog.json](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/18f3c7de4be888f0391a7675eff5b02d6449efcb/obywatel-android/app/src/main/assets/content/android_integration_backlog.json) — na main przez #389; zachowane planistyczne statusy.
 - [docs/openmed/ANDROID_AI_CONVERGENCE_MATRIX.json](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/openmed/ANDROID_AI_CONVERGENCE_MATRIX.json) — na bazie main.
 - [docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md) — na bazie main.
 - [docs/architecture/ai-platform-implementation-blueprint.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/architecture/ai-platform-implementation-blueprint.md) — na bazie main.
@@ -506,12 +525,11 @@ W Androidzie zachowano właścicieli: 90 rozszerzeń w `MASTER-10`, ASR/TTS w `M
 - [docs/architecture/mail-imap-client.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/architecture/mail-imap-client.md) — na bazie main.
 - [docs/architecture/nextcloud-integration.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/architecture/nextcloud-integration.md) — na bazie main.
 - [docs/AUTOMATIC_ENCRYPTED_RECOVERY.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/AUTOMATIC_ENCRYPTED_RECOVERY.md) — na bazie main.
-- [docs/roadmaps/android-system-integration.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md) — tylko otwarty PR #383.
-- [docs/openmed/ROADMAP.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/openmed/ROADMAP.md) — na bazie main.
+- [docs/roadmaps/android-system-integration.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/18f3c7de4be888f0391a7675eff5b02d6449efcb/docs/roadmaps/android-system-integration.md) — na main przez #389; zachowane planistyczne statusy.
+- [docs/openmed/ROADMAP.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/18f3c7de4be888f0391a7675eff5b02d6449efcb/docs/openmed/ROADMAP.md) — na bazie main.
 - [docs/tasks/polski-silnik-tts-offline-android.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/tasks/polski-silnik-tts-offline-android.md) — na bazie main.
 - [docs/tasks/ai-graphic-studio-logo-animation-watermarks.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/tasks/ai-graphic-studio-logo-animation-watermarks.md) — na bazie main.
 
 - [docs/PLAN_WDROZENIA_AUDYTU_V2.md](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/docs/PLAN_WDROZENIA_AUDYTU_V2.md) — na bazie main; wykonanie V2 odłożone.
 
 Dowody CI, ustalenia kodu i granice audytu opisuje [raport](../audits/work-plan-audit-2026-12-09.md). Liczby i mapowania są zapisem zweryfikowanego zakresu, nie procentem ukończenia aplikacji.
-

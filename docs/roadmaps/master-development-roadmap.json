@@ -1,17 +1,20 @@
 {
   "schemaVersion": 2,
   "project": "mObywatelska 2.0",
-  "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+  "baseline": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
   "priority": "AI_FIRST",
   "homeScreenExcluded": true,
   "mode": "planning_only",
   "sourceRefs": [
     {
       "pr": 383,
-      "sha": "51174103cf98c9afbbf242574a3882c80faf9206",
+      "sha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
       "path": "obywatel-android/app/src/main/assets/content/android_integration_backlog.json",
-      "availability": "open_pr_only",
-      "contentUnchangedSince": "65a52c99196d591c80ece5a45c73cf15ca7f9727"
+      "availability": "on_main",
+      "contentUnchangedSince": "65a52c99196d591c80ece5a45c73cf15ca7f9727",
+      "sourceSha": "51174103cf98c9afbbf242574a3882c80faf9206",
+      "integratedViaPr": 389,
+      "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb"
     },
     {
       "pr": 384,
@@ -56,14 +59,20 @@
     },
     {
       "path": "docs/roadmaps/android-system-integration.md",
-      "sha": "51174103cf98c9afbbf242574a3882c80faf9206",
+      "sha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
       "pr": 383,
-      "availability": "open_pr_only"
+      "availability": "on_main",
+      "sourceSha": "51174103cf98c9afbbf242574a3882c80faf9206",
+      "integratedViaPr": 389,
+      "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb"
     },
     {
       "path": "docs/openmed/ROADMAP.md",
-      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
-      "availability": "on_main"
+      "sha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+      "availability": "on_main",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "integratedViaPr": 386,
+      "integratedMainSha": "a5066d3ebf457520fd18b4a3fc98c7a6710d3fab"
     },
     {
       "path": "docs/tasks/polski-silnik-tts-offline-android.md",
@@ -88,7 +97,7 @@
       "title": "Stabilizacja i odzyskanie prac",
       "priority": "P0",
       "dependsOn": [],
-      "status": "blocked",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-00-01",
@@ -96,7 +105,7 @@
           "acceptance": "Każdy rozpatrywany PR ma porównanie z aktualnym main i rozstrzygnięcie: obecne, brak, zastąpione lub odłożone. Zamknięcie PR nie jest dowodem wdrożenia. Nie blokować naprawy P0 pełnym przeglądem całej historii.",
           "focus": "Rozliczyć aktualną kolejkę PR i wybrane pozostałości historyczne",
           "status": "partial",
-          "existing": "Sprawdzono trzy otwarte PR, ostatnie scalenia oraz źródła #285/#288. Historyczny audyt z 8 grudnia jest częściowy.",
+          "existing": "Audyt #386 scalono, #387 rozliczono jako skonsolidowany duplikat. Przejrzano #379/#381/#383; #381/#383/#388 przyjęto przez #389. #379 ma niezależny P1; szersza historia pozostaje częściowo rozliczona.",
           "nextStep": "Prowadzić rejestr: PR, aktualny SHA, brakująca zmiana, odpowiednik na main, decyzja i dowód; badać tylko nierozliczone różnice.",
           "dependsOn": [],
           "evidencePaths": [
@@ -107,36 +116,49 @@
         },
         {
           "id": "MASTER-00-02",
-          "scope": "Wspólna naprawa SplitOfficialAssetsTest i spójności zasobów; następnie przegląd i ponowna walidacja otwartych #379/#381/#383. #378/#380/#382/#384/#385 są już scalone.",
-          "acceptance": "Wyjaśnione wszystkie różnice, zachowane historyczne ID i kompletność zasobów, bez usuwania asercji dla uzyskania zielonego wyniku. Pełne JVM, instrumentacja i REUSE przechodzą dla sprawdzanych SHA; po każdym scaleniu ponownie sprawdzić bazę pozostałych PR.",
+          "scope": "Wspólna naprawa SplitOfficialAssetsTest i zgodności zasobów; przegląd kolejki oraz pełna walidacja zmian przyjętych w #389. Dalszy odbiór nieukończonego formularza #379 należy do MASTER-07-01.",
+          "acceptance": "Wyjaśnione wszystkie różnice i zachowane 255 historycznych dokumentów oraz kompletność indeksu. Pełne porównanie pól bez pomijania asercji. JVM, instrumentacja, build i REUSE przechodzą dla integracji oraz wynikowego main; pozostały PR #379 ma jawny niezależny bloker i właściciela.",
           "focus": "Usunąć wspólny błąd zgodności zasobów blokujący instrumentację",
-          "status": "blocked",
-          "existing": "Kompilacja i testy JVM przechodzą. SplitOfficialAssetsTest pada na ostatnim aplikacyjnym main oraz w #379/#381/#383; PR mają tę samą częściową korektę testu.",
-          "nextStep": "Porównać historyczny agregat i wszystkie podzielone zasoby, ustalić zamierzone migracje oraz poprawić wspólną podstawę. Następnie odświeżyć i przejrzeć każdy PR.",
+          "status": "done",
+          "existing": "Naprawa #388 przyjęta przez #389 w 18f3c7de4be888f0391a7675eff5b02d6449efcb. Wzorzec 255 dokumentów ma przypięty SHA-256; wszystkie pola i indeks są porównywane. Pełne CI integracji i main zakończyło się sukcesem; treści produkcyjnych nie zmieniono.",
+          "nextStep": "Zachować test przy kolejnych zmianach. Formularz #379 naprawić i ponownie zweryfikować w MASTER-07-01; nie blokuje on już wspólnej bramki dla AI.",
           "dependsOn": [],
           "evidencePaths": [
             "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/SplitOfficialAssetsTest.kt",
-            "obywatel-android/app/src/main/assets/content/official_document_content.json"
+            "obywatel-android/app/src/androidTest/assets/migration/README.md",
+            "obywatel-android/app/src/androidTest/assets/migration/official_document_content-schema5.json"
           ],
           "priority": "P0",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
-          "previousScope": "Naprawa CI #378–384, rozwiązywanie konfliktów, testy katalogu i czterech domyślnych kafelków po #381; nazwa po #382."
+          "previousScope": "Naprawa CI #378–384, rozwiązywanie konfliktów, testy katalogu i czterech domyślnych kafelków po #381; nazwa po #382.",
+          "scopeHistory": [
+            {
+              "scope": "Wspólna naprawa SplitOfficialAssetsTest i spójności zasobów; następnie przegląd i ponowna walidacja otwartych #379/#381/#383. #378/#380/#382/#384/#385 są już scalone.",
+              "acceptance": "Wyjaśnione wszystkie różnice, zachowane historyczne ID i kompletność zasobów, bez usuwania asercji dla uzyskania zielonego wyniku. Pełne JVM, instrumentacja i REUSE przechodzą dla sprawdzanych SHA; po każdym scaleniu ponownie sprawdzić bazę pozostałych PR.",
+              "status": "blocked",
+              "at": "2026-12-09T19:00:16Z",
+              "reason": "Wspólną regresję oddzielono od nowo stwierdzonego P1 formularza #379; dalszy odbiór tego formularza przeniesiono do MASTER-07-01."
+            }
+          ],
+          "closureNote": "Zamknięto wspólną regresję i odbiór przyjętej integracji. Nie uznano #379 za ukończony ani nie przypisano mu wyniku CI #389."
         },
         {
           "id": "MASTER-00-03",
           "scope": "Test kompilacji, emulatora, REUSE; rejestr dowodów i APK z main po zatwierdzonym scaleniu.",
           "acceptance": "Rejestr wskazuje dokładny commit, zakończone kontrole, artefakt i podpis. Udany test aktualizacji/odtworzenia bez utraty danych; brak kontroli nie jest sukcesem. Wyzwalacz REUSE obejmuje main, a polityka wymaganych kontroli jest jawnie ustalona.",
           "focus": "Potwierdzić sprawdzoną podstawę i pochodzenie APK",
-          "status": "blocked",
-          "existing": "Main e44ec430 nie ma własnego przebiegu Androida po zmianach dokumentacji. debug-latest wskazuje wcześniejszy 746e2649 i deklaruje tymczasowy klucz debugowy.",
-          "nextStep": "Po naprawie P0 uzyskać komplet wyników dla konkretnego main; odnotować SHA APK, sumę kontrolną, podpis i wynik aktualizacji istniejącej instalacji. Uzgodnić REUSE push main i wymagane kontrole.",
+          "status": "partial",
+          "existing": "Pełne CI main 18f3c7de4be888f0391a7675eff5b02d6449efcb zakończone sukcesem; tag debug-latest i APK wskazują ten commit. Zapisano hash i tryb podpisu: tymczasowy klucz debugowy GitHub Actions. REUSE uruchamia się po push do main.",
+          "nextStep": "Skonfigurować istniejący stały klucz według security/android-signing/README.md, porównać certyfikat z zainstalowaną aplikacją i wykonać aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu. Zachować procedurę kopii z AUTOMATIC_ENCRYPTED_RECOVERY; nie usuwać instalacji bez potwierdzonego odtworzenia. Uzgodnić politykę wymaganych kontroli.",
           "dependsOn": [
             "MASTER-00-02"
           ],
           "evidencePaths": [
             ".github/workflows/android-gui.yml",
             ".github/workflows/android-build.yml",
-            ".github/workflows/reuse.yaml"
+            ".github/workflows/reuse.yaml",
+            "security/android-signing/README.md",
+            "docs/AUTOMATIC_ENCRYPTED_RECOVERY.md"
           ],
           "priority": "P0",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
@@ -386,8 +408,8 @@
           "acceptance": "Odebrane komponenty są w scalonym kodzie z aktualnym CI i obsługują jasny/ciemny motyw oraz dostępność. Nie aktywują odłożonych integracji systemowych ani nie przebudowują głównego okna.",
           "focus": "Odebrać i wykorzystać minimalne wspólne komponenty UI",
           "status": "partial",
-          "existing": "UI-01–03 są zaznaczone w źródle #383, ale PR pozostaje otwarty i nie przeszedł instrumentacji.",
-          "nextStep": "Po wspólnej naprawie zweryfikować komponenty #383 i użyć tylko potrzebnych kart, statusów i stron w bieżącym przepływie AI.",
+          "existing": "UI-01–03 i informacyjne strony #383 są na main przez #389, z zielonym CI. Nie aktywują planowanych operacji; pełny odbiór motywów/dostępności pozostaje otwarty.",
+          "nextStep": "Wykorzystać potrzebne karty, statusy i strony w bieżącym przepływie AI; odbierać ich motywy i dostępność na konkretnym ekranie.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -416,7 +438,7 @@
           "acceptance": "Wszystkie 12 ID ma odniesienie do źródła, status integracji i dowód odbioru. Zaznaczenie w otwartym PR nie jest stanem main; nie powstaje druga lista tych samych zadań.",
           "focus": "Prowadzić jedną kolejkę UI-01–12",
           "status": "partial",
-          "existing": "Odnaleziono wszystkie 12 ID. UI-01–03 są na gałęzi #383, UI-04–12 pozostają otwarte w źródle.",
+          "existing": "Zachowano wszystkie 12 ID. UI-01–03 są na main przez #389; UI-04–12 pozostają otwarte w źródle. Scalenie szkieletu nie zamyka pełnej migracji wyglądu.",
           "nextStep": "Aktualizować stan źródła i odbioru osobno; UI-09 towarzyszy AI, pozostałe migracje następują przy właściwych modułach.",
           "dependsOn": [
             "MASTER-04-01"
@@ -570,14 +592,19 @@
           "acceptance": "Brak utraconych ID/pól, domyślność testowana osobno od preferencji istniejącej instalacji, renderowanie i eksport wzorów sprawdzone. Odbiór treści prawnej/kościelnej jest odrębny od CI i nie wynika z samego scalenia.",
           "focus": "Uzgodnić katalog i widoczność istniejących dokumentów",
           "status": "partial",
-          "existing": "Katalog i rozdzielone JSON istnieją; #378/#380/#382 są scalone. #379/#381 pozostają w otwartej kolejce.",
-          "nextStep": "Po naprawie zgodności odebrać treść, schematy, indeks i cztery domyślne kafelki z #381 z zachowaniem wyborów użytkownika.",
+          "existing": "Katalog i rozdzielone JSON istnieją. #381 dostarczył przez #389 cztery domyślne kafelki, z zachowaniem wcześniej zapisanych preferencji po dotychczasowej migracji. #379 pozostaje otwarty: pełny tekst porozumienia nie trafia do podglądu/PDF.",
+          "nextStep": "P1 PR379_TEMPLATE_MARKDOWN: podłączyć pełny wzór, jawne wiązania 27 pól i jeden model podglądu/PDF; testować siedem paragrafów, oba podpisy, puste pola i wielostronicowy opis. Zaktualizować bazę #379 i sprawdzić końcową głowę.",
           "dependsOn": [
             "MASTER-00-02"
           ],
-          "evidencePaths": [],
+          "evidencePaths": [
+            "docs/audits/civic-agreement-rendering-review-2026-12-09.md"
+          ],
           "priority": "P2",
-          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "findingRefs": [
+            "PR379_TEMPLATE_MARKDOWN"
+          ]
         },
         {
           "id": "MASTER-07-02",
@@ -597,7 +624,10 @@
             "obywatel-android/pades-validator/README.md"
           ],
           "priority": "P2",
-          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "supportingFindingRefs": [
+            "PR379_TEMPLATE_MARKDOWN"
+          ]
         },
         {
           "id": "MASTER-07-03",
@@ -819,15 +849,15 @@
       "title": "Wydanie i optymalizacja",
       "priority": "P0",
       "dependsOn": [],
-      "status": "blocked",
+      "status": "partial",
       "tasks": [
         {
           "id": "MASTER-11-01",
           "scope": "Testy regresji, wydajność, dostępność, bezpieczeństwo, SBOM, migracje i rollback.",
           "acceptance": "Bramka ma konkretny zakres i SHA; brak wyników oznacza stan otwarty. Wydanie AI nie wymaga wszystkich przyszłych specjalizacji OpenMed ani 93 integracji Androida, lecz wymaga odbioru faktycznie włączonych funkcji.",
           "focus": "Stosować bramkę jakości przy każdym wybranym wydaniu",
-          "status": "blocked",
-          "existing": "Istnieją CI i testy, ale wspólna instrumentacja jest czerwona, a komplet pomiarów urządzeń nie został potwierdzony.",
+          "status": "partial",
+          "existing": "Wspólna regresja instrumentacji usunięta; pełne CI integracji i main jest zielone. Komplet odbioru dostępności, wydajności, bezpieczeństwa oraz urządzeń dla kolejnych zakresów pozostaje otwarty.",
           "nextStep": "Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback.",
           "dependsOn": [
             "MASTER-00-02"
@@ -841,9 +871,9 @@
           "scope": "Kompilacja main, testy urządzeń, APK i instrukcja; bez fikcyjnego statusu ukończenia.",
           "acceptance": "Wydanie wskazuje commit, sumę kontrolną, rodzaj podpisu, urządzenia i znane ograniczenia. Instrukcja aktualizacji zachowuje dane; tag i artefakt są spójne. Publikacja następuje dopiero po odrębnej decyzji wykonawczej.",
           "focus": "Wydać APK odpowiadające odebranemu zakresowi",
-          "status": "blocked",
-          "existing": "Obecny debug-latest jest wcześniejszy od main i nie jest dowodem gotowości najnowszych funkcji.",
-          "nextStep": "Po bramkach zbudować i sprawdzić APK z konkretnego main, instrukcję instalacji/aktualizacji oraz mechanizm powrotu do wcześniejszej wersji.",
+          "status": "partial",
+          "existing": "Opublikowano testowe debug-latest z 18f3c7de4be888f0391a7675eff5b02d6449efcb, zgodne z zakończonym przebiegiem main. Zapisano hash i tryb podpisu; nie potwierdzono aktualizacji istniejącej instalacji bez utraty danych.",
+          "nextStep": "Sprawdzić podpis i aktualizację/odtworzenie na docelowym urządzeniu, zebrać pozostałe dowody wybranego wydania oraz instrukcję instalacji i powrotu do wcześniejszej wersji.",
           "dependsOn": [
             "MASTER-00-03",
             "MASTER-11-01"
@@ -2488,8 +2518,8 @@
     "V2 pozostaje odłożony: G-03–G-20; G-01/G-02 wyłączone. Uwzględnić checkpointy z 2026-12-05 przed odtwarzaniem funkcji. Ten audyt nie wznawia kolejki V2."
   ],
   "progress": {
-    "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
-    "verifiedAt": "2026-12-09T18:14:37Z",
+    "baseline": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+    "verifiedAt": "2026-12-09T19:00:16Z",
     "pullRequests": [
       {
         "pr": 378,
@@ -2504,8 +2534,8 @@
         "head": "4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a",
         "mergeSha": null,
         "state": "open",
-        "mergeable": true,
-        "mergeableState": "unstable",
+        "mergeable": false,
+        "mergeableState": "dirty",
         "unitTests": "success",
         "checks": [
           {
@@ -2554,7 +2584,14 @@
         "testedBaseSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
         "testedEvent": "pull_request",
         "testedCheckoutKind": "synthetic_pr_merge_ref",
-        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823602/job/148527925961"
+        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823602/job/148527925961",
+        "mergedAt": null,
+        "closedAt": null,
+        "excludedFromIntegrationPr": 389,
+        "findingRefs": [
+          "PR379_TEMPLATE_MARKDOWN"
+        ],
+        "nextStep": "Zintegrować bieżący main z pełną naprawą P0, naprawić pełny wzór/podgląd/PDF i zweryfikować nową końcową głowę; szczegóły w MASTER-07-01."
       },
       {
         "pr": 380,
@@ -2565,12 +2602,12 @@
       },
       {
         "pr": 381,
-        "merged": false,
+        "merged": true,
         "head": "f0528b9e88fa23b4bcf31ea8d4a6edb0edb59622",
-        "mergeSha": null,
-        "state": "open",
-        "mergeable": true,
-        "mergeableState": "unstable",
+        "mergeSha": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+        "state": "closed",
+        "mergeable": null,
+        "mergeableState": "unknown",
         "unitTests": "success",
         "checks": [
           {
@@ -2619,7 +2656,14 @@
         "testedBaseSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
         "testedEvent": "pull_request",
         "testedCheckoutKind": "synthetic_pr_merge_ref",
-        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366503186/job/148526835710"
+        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366503186/job/148526835710",
+        "mergedAt": "2026-12-09T18:48:40Z",
+        "closedAt": "2026-12-09T18:48:40Z",
+        "deliveredViaPr": 389,
+        "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+        "integrationHead": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+        "validationRef": "progress.integrationValidation",
+        "checksMeaning": "Kontrole własnej historycznej głowy PR, jeśli zapisane; odbiór dostawy przez #389 ma osobne SHA i wyniki w integrationValidation."
       },
       {
         "pr": 382,
@@ -2630,12 +2674,12 @@
       },
       {
         "pr": 383,
-        "merged": false,
+        "merged": true,
         "head": "51174103cf98c9afbbf242574a3882c80faf9206",
-        "mergeSha": null,
-        "state": "open",
-        "mergeable": true,
-        "mergeableState": "unstable",
+        "mergeSha": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+        "state": "closed",
+        "mergeable": null,
+        "mergeableState": "unknown",
         "unitTests": "success",
         "checks": [
           {
@@ -2684,7 +2728,14 @@
         "testedBaseSha": "c7387b58b81af94091f1a8c4736b7a987863d533",
         "testedEvent": "pull_request",
         "testedCheckoutKind": "synthetic_pr_merge_ref",
-        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324198/job/148526156796"
+        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324198/job/148526156796",
+        "mergedAt": "2026-12-09T18:48:40Z",
+        "closedAt": "2026-12-09T18:48:40Z",
+        "deliveredViaPr": 389,
+        "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+        "integrationHead": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+        "validationRef": "progress.integrationValidation",
+        "checksMeaning": "Kontrole własnej historycznej głowy PR, jeśli zapisane; odbiór dostawy przez #389 ma osobne SHA i wyniki w integrationValidation."
       },
       {
         "pr": 384,
@@ -2699,74 +2750,154 @@
         "head": "eece3e4e05b1357614a1d112185c5ef5b1425fae",
         "mergeSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
         "state": "closed"
+      },
+      {
+        "pr": 386,
+        "head": "b8a967161aa3bcf6cbe13dee463473912712e330",
+        "state": "closed",
+        "merged": true,
+        "mergeSha": "a5066d3ebf457520fd18b4a3fc98c7a6710d3fab",
+        "mergeable": null,
+        "mergeableState": "unknown",
+        "mergedAt": "2026-12-09T18:32:42Z",
+        "closedAt": "2026-12-09T18:32:42Z",
+        "deliveryStatus": "done",
+        "deliveryScope": "documentation_audit"
+      },
+      {
+        "pr": 387,
+        "head": "bf5beab1547acb6fdbf15732717eabf8779ae016",
+        "state": "closed",
+        "merged": false,
+        "mergeSha": null,
+        "mergeable": true,
+        "mergeableState": "clean",
+        "mergedAt": null,
+        "closedAt": "2026-12-09T18:26:27Z",
+        "resolution": "duplicate_consolidated",
+        "consolidatedIntoPr": 386
+      },
+      {
+        "pr": 388,
+        "head": "660642db3f285a8602f1f39014f282a378afb75c",
+        "state": "closed",
+        "merged": true,
+        "mergeSha": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+        "mergeable": null,
+        "mergeableState": "unknown",
+        "mergedAt": "2026-12-09T18:48:40Z",
+        "closedAt": "2026-12-09T18:48:40Z",
+        "deliveredViaPr": 389,
+        "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+        "integrationHead": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+        "validationRef": "progress.integrationValidation",
+        "checksMeaning": "Kontrole własnej historycznej głowy PR, jeśli zapisane; odbiór dostawy przez #389 ma osobne SHA i wyniki w integrationValidation."
+      },
+      {
+        "pr": 389,
+        "head": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+        "state": "closed",
+        "merged": true,
+        "mergeSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+        "mergeable": null,
+        "mergeableState": "unknown",
+        "mergedAt": "2026-12-09T18:48:38Z",
+        "closedAt": "2026-12-09T18:48:38Z"
       }
     ],
-    "master00": "blocked",
+    "master00": "partial",
     "mainCi": {
-      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
-      "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
-      "exactHeadChecks": {
-        "checkRunCount": 0,
-        "pushRunCount": 0,
-        "commitStatusCount": 0,
-        "combinedStatus": "pending",
-        "interpretation": "No checks reported; pending is the empty combined-status response, not an executing test."
+      "sha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+      "event": "push",
+      "headBranch": "main",
+      "testedCheckoutSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+      "treeSha": "e5fb4bbcda81e9a9f8d19348b891f884c8fbd048",
+      "guiRunId": 48378332399,
+      "guiJobId": 148569115123,
+      "runUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48378332399",
+      "guiConclusion": "success",
+      "unitTests": "success",
+      "instrumentation": "success",
+      "testCounts": {
+        "app": 295,
+        "padesAndroid": 4
       },
-      "latestApplicationCommit": {
-        "sha": "7cc17ea46c0ec36292a7157bbb28a76cf85e9a9a",
-        "prototypeBuild": {
+      "checks": [
+        {
+          "name": "reuse-compliance-check",
+          "id": 148569116668,
+          "headSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+          "status": "completed",
           "conclusion": "success",
-          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597147"
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48378332464/job/148569116668"
         },
-        "gui": {
-          "conclusion": "failure",
-          "unitTests": "success",
-          "instrumentation": "failure",
-          "runUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597120",
-          "jobUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597120/job/148523651648",
-          "test": "pl.gov.obywatel.android.SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture",
-          "message": "Different content for common_rights_nonparliamentary_mandate_act",
-          "line": 37
+        {
+          "name": "assemble-debug",
+          "id": 148569115644,
+          "headSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48378332268/job/148569115644"
         },
-        "publication": "skipped_after_instrumentation_failure"
-      },
-      "absentHeadAndroidRunsExplainedByPathFilters": true,
-      "androidWorkflowPaths": [
-        "obywatel-android/**",
-        ".github/workflows/android-gui.yml",
-        ".github/workflows/android-build.yml"
-      ]
+        {
+          "name": "Android tests and debug APK",
+          "id": 148569115123,
+          "headSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48378332399/job/148569115123"
+        }
+      ],
+      "exactHeadChecks": {
+        "checkRunCount": 3,
+        "checksConclusion": "success",
+        "note": "Kontrole push/main odczytano dla dokładnego SHA; stan nie jest przeniesiony ze starszego PR."
+      }
     },
     "publishedApk": {
       "tag": "debug-latest",
       "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/tag/debug-latest",
-      "targetCommitish": "746e2649ddb4d82f9d3b382c0eadf354892c69d8",
-      "actualTagSha": "746e2649ddb4d82f9d3b382c0eadf354892c69d8",
+      "targetCommitish": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+      "actualTagSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
       "tagObjectType": "commit",
-      "signingMode": "temporary GitHub Actions runner debug key, as declared in release body",
+      "prerelease": true,
+      "signingMode": "tymczasowy klucz debugowy GitHub Actions",
       "assets": [
         {
+          "id": 856786319,
           "name": "app-debug.apk",
-          "createdAt": "2026-12-09T14:18:33Z",
-          "updatedAt": "2026-12-09T14:18:50Z",
-          "sizeBytes": 424467670,
+          "createdAt": "2026-12-09T18:58:49Z",
+          "updatedAt": "2026-12-09T18:59:00Z",
+          "sizeBytes": 424666915,
+          "digest": "sha256:434d202aab29e50a9f50827e8203d50678030b54bddf84b726b6088dc24a2a9a",
           "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk"
         },
         {
+          "id": 856786326,
           "name": "app-debug.apk.sha256",
-          "createdAt": "2026-12-09T14:18:33Z",
-          "updatedAt": "2026-12-09T14:18:34Z",
+          "createdAt": "2026-12-09T18:58:49Z",
+          "updatedAt": "2026-12-09T18:58:49Z",
           "sizeBytes": 125,
+          "digest": "sha256:e776e564df92e1daf82a1af7b9eadb70a4b2c957d9868d75141560d09d04c9fb",
           "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk.sha256"
         }
       ],
-      "notIncludedMergedPr": [
-        378,
-        382,
-        384,
-        385
+      "verification": {
+        "apkSha256": "434d202aab29e50a9f50827e8203d50678030b54bddf84b726b6088dc24a2a9a",
+        "workflowArtifactSha256": "434d202aab29e50a9f50827e8203d50678030b54bddf84b726b6088dc24a2a9a",
+        "publicationHeadSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+        "publicationRunId": 48378332399,
+        "publicationJobId": 148569115123,
+        "publicationStepConclusion": "success",
+        "runStartedAt": "2026-12-09T18:48:41Z",
+        "runCompletedAt": "2026-12-09T18:59:14Z",
+        "method": "SHA-256 bezpośrednio wgranego APK z logu GUI push/main jest identyczne z digestem zasobu GitHub Release; odczytany tag i deklaracja commitu wskazują ten sam main. Zasób zaktualizowano w trakcie udanej publikacji."
+      },
+      "notIncludedPrs": [
+        379
       ],
-      "note": "The release object itself was created earlier; asset timestamps and actual tag SHA identify the current APK. Do not equate release published_at with the current APK build time."
+      "deviceUpgradeVerified": false,
+      "note": "Pakiet testowy. Wyniki emulatora nie są dowodem zgodności podpisu i bezstratnej aktualizacji istniejącej instalacji."
     },
     "qualityGates": {
       "mainProtected": false,
@@ -2777,21 +2908,250 @@
       },
       "rulesets": [],
       "reusePushBranches": [
-        "master"
+        "main"
       ],
       "defaultBranch": "main",
       "reusePullRequestTrigger": true,
       "sources": [
         "https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/branches/main",
         "https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/rulesets",
-        "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4/.github/workflows/reuse.yaml"
+        "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/18f3c7de4be888f0391a7675eff5b02d6449efcb/.github/workflows/reuse.yaml"
       ]
     },
     "blockers": [
-      "Wspólna instrumentacja: SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture — różnice agregatu i podzielonych zasobów.",
+      "P1 formularza #379: pełny wzór z 27 polami nie dociera do podglądu/PDF; zakres blokady tylko odbiór tego formularza.",
       "Brak odebranej integracji rzeczywistego LLM i TTS; fundamenty są obecne.",
-      "Brak pełnych dowodów fizycznego urządzenia i zgodności najnowszego main z opublikowanym APK."
-    ]
+      "Brak potwierdzonego testu aktualizacji/odtworzenia danych na fizycznym urządzeniu; sprawdzić zgodność klucza podpisującego przed aktualizacją."
+    ],
+    "previousAuditSnapshot": {
+      "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "verifiedAt": "2026-12-09T18:14:37Z",
+      "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/b8a967161aa3bcf6cbe13dee463473912712e330/docs/roadmaps/master-development-roadmap.json"
+    },
+    "integrationValidation": {
+      "pr": 389,
+      "head": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+      "base": "a5066d3ebf457520fd18b4a3fc98c7a6710d3fab",
+      "merged": true,
+      "mergeSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+      "event": "pull_request",
+      "testedMergeSha": "4ebfa43edc453b4dd5236622c61fb5ceaffd1514",
+      "testedBaseSha": "a5066d3ebf457520fd18b4a3fc98c7a6710d3fab",
+      "testedParents": [
+        "a5066d3ebf457520fd18b4a3fc98c7a6710d3fab",
+        "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5"
+      ],
+      "guiRunId": 48375343333,
+      "guiJobId": 148558423648,
+      "counts": {
+        "app": 295,
+        "padesAndroid": 4,
+        "failed": 0,
+        "skipped": 0
+      },
+      "checks": [
+        {
+          "name": "reuse-compliance-check",
+          "id": 148558424204,
+          "headSha": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48375343426/job/148558424204"
+        },
+        {
+          "name": "assemble-debug",
+          "id": 148558423764,
+          "headSha": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48375343473/job/148558423764"
+        },
+        {
+          "name": "Android tests and debug APK",
+          "id": 148558423648,
+          "headSha": "4a7f399e8724c3ee4b09794a3cb37c0ffd0ce8e5",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48375343333/job/148558423648"
+        }
+      ],
+      "isolatedP0Validation": {
+        "head": "660642db3f285a8602f1f39014f282a378afb75c",
+        "testedMergeSha": "5c4389d089e79a9333c4367c25852d229771c7d5",
+        "testedParents": [
+          "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+          "660642db3f285a8602f1f39014f282a378afb75c"
+        ],
+        "testedBaseSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+        "event": "pull_request",
+        "guiRunId": 48374528617,
+        "guiJobId": 148555565049,
+        "counts": {
+          "app": 293,
+          "padesAndroid": 4
+        },
+        "checks": [
+          {
+            "name": "assemble-debug",
+            "id": 148555565982,
+            "headSha": "660642db3f285a8602f1f39014f282a378afb75c",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48374528751/job/148555565982"
+          },
+          {
+            "name": "Android tests and debug APK",
+            "id": 148555565049,
+            "headSha": "660642db3f285a8602f1f39014f282a378afb75c",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48374528617/job/148555565049"
+          },
+          {
+            "name": "reuse-compliance-check",
+            "id": 148555564095,
+            "headSha": "660642db3f285a8602f1f39014f282a378afb75c",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48374528563/job/148555564095"
+          }
+        ]
+      },
+      "treeSha": "e5fb4bbcda81e9a9f8d19348b891f884c8fbd048",
+      "testedTreeSha": "e5fb4bbcda81e9a9f8d19348b891f884c8fbd048",
+      "resultingMainTreeEqualsTestedMerge": true,
+      "staticReview": {
+        "status": "completed",
+        "changedFiles": 23,
+        "p0FilesIdenticalTo388": 6,
+        "source381And383Files": 17,
+        "mainActivityMerge": "three_way_clean",
+        "productionDocumentAssetsChanged": false,
+        "oldPartialMigrationExceptionRestored": false,
+        "notes": "Przegląd wszystkich plików źródłowych #381/#383 oraz różnic wynikowej integracji; dwie korekty opisów szkieletu."
+      }
+    },
+    "mainCiHistory": [
+      {
+        "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+        "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+        "exactHeadChecks": {
+          "checkRunCount": 0,
+          "pushRunCount": 0,
+          "commitStatusCount": 0,
+          "combinedStatus": "pending",
+          "interpretation": "No checks reported; pending is the empty combined-status response, not an executing test."
+        },
+        "latestApplicationCommit": {
+          "sha": "7cc17ea46c0ec36292a7157bbb28a76cf85e9a9a",
+          "prototypeBuild": {
+            "conclusion": "success",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597147"
+          },
+          "gui": {
+            "conclusion": "failure",
+            "unitTests": "success",
+            "instrumentation": "failure",
+            "runUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597120",
+            "jobUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48365597120/job/148523651648",
+            "test": "pl.gov.obywatel.android.SplitOfficialAssetsTest.splitAssetsMatchLegacyFixture",
+            "message": "Different content for common_rights_nonparliamentary_mandate_act",
+            "line": 37
+          },
+          "publication": "skipped_after_instrumentation_failure"
+        },
+        "absentHeadAndroidRunsExplainedByPathFilters": true,
+        "androidWorkflowPaths": [
+          "obywatel-android/**",
+          ".github/workflows/android-gui.yml",
+          ".github/workflows/android-build.yml"
+        ]
+      }
+    ],
+    "publishedApkHistory": [
+      {
+        "tag": "debug-latest",
+        "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/tag/debug-latest",
+        "targetCommitish": "746e2649ddb4d82f9d3b382c0eadf354892c69d8",
+        "actualTagSha": "746e2649ddb4d82f9d3b382c0eadf354892c69d8",
+        "tagObjectType": "commit",
+        "signingMode": "temporary GitHub Actions runner debug key, as declared in release body",
+        "assets": [
+          {
+            "name": "app-debug.apk",
+            "createdAt": "2026-12-09T14:18:33Z",
+            "updatedAt": "2026-12-09T14:18:50Z",
+            "sizeBytes": 424467670,
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk"
+          },
+          {
+            "name": "app-debug.apk.sha256",
+            "createdAt": "2026-12-09T14:18:33Z",
+            "updatedAt": "2026-12-09T14:18:34Z",
+            "sizeBytes": 125,
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/releases/download/debug-latest/app-debug.apk.sha256"
+          }
+        ],
+        "notIncludedMergedPr": [
+          378,
+          382,
+          384,
+          385
+        ],
+        "note": "The release object itself was created earlier; asset timestamps and actual tag SHA identify the current APK. Do not equate release published_at with the current APK build time."
+      }
+    ],
+    "resolvedFindings": [
+      {
+        "key": "SPLIT_OFFICIAL_ASSETS_DRIFT",
+        "ownerTask": "MASTER-00-02",
+        "status": "done",
+        "sourcePr": 388,
+        "deliveredViaPr": 389,
+        "mainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+        "fixtureSha256": "3a2e81ad523212fe008ec8a15c3e4de70482835dd82e9ccc906a1e049fe8a17f",
+        "historicalDocuments": 255,
+        "runtimeIndexIds": 324,
+        "rootCause": "Trzy późniejsze zmiany pól w archiwalnym agregacie, który test omyłkowo traktował jak niezmienny wzorzec migracji. Runtime czyta osobne pliki; 255 historycznych zasobów nie zmieniło się od ostatniej zielonej bazy.",
+        "resolution": "Osobny niezmienny zasób APK testowego z przypiętym hashem; pełna rekursywna zgodność wszystkich historycznych dokumentów i indeksu. Bez zmian treści produkcyjnych."
+      }
+    ],
+    "openFindings": [
+      {
+        "key": "PR379_TEMPLATE_MARKDOWN",
+        "priority": "P1",
+        "status": "blocked",
+        "ownerTask": "MASTER-07-01",
+        "reuseFromTasks": [
+          "MASTER-07-02"
+        ],
+        "sourcePr": 379,
+        "sourceHead": "4d0e610fbd6bbd9aa064c8cb4b9f4eb7ee62491a",
+        "sourceDocumentId": "civic_intervention_cost_agreement",
+        "blocks": [
+          "delivery_of_PR379_interactive_form"
+        ],
+        "excludedFromIntegrationPr": 389,
+        "summary": "templateMarkdown z siedmioma paragrafami nie trafia do podglądu/PDF; brak jednoznacznego powiązania 27 pól ze wzorem.",
+        "evidencePath": "docs/audits/civic-agreement-rendering-review-2026-12-09.md",
+        "acceptance": [
+          "Jawne powiązania wszystkich f0–f26 z pełnym wzorem.",
+          "Jeden model treści dla podglądu i PDF; zachowane § 1–7, nota, objaśnienia i oba podpisy.",
+          "Test 27 odmiennych wartości, polskich znaków, pustych pól i długiego opisu na kilku stronach przez rzeczywistą ścieżkę podglądu/eksportu.",
+          "Aktualna baza z pełną naprawą migracji, przegląd i pełne CI nowej głowy; odbiór techniczny odrębny od oceny prawnej."
+        ],
+        "scheduling": "Naprawa konkretnego formularza; nie czeka na ukończenie AI, całego MASTER-07-02 ani PAdES."
+      }
+    ],
+    "androidPlanDelivery": {
+      "planningUiOnMain": true,
+      "integratedViaPr": 389,
+      "mainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+      "capabilities": 93,
+      "subtasks": 372,
+      "capabilityImplementationStatus": "planning_only",
+      "note": "Scalono informacyjne ekrany i plan. Nie aktywowano 93 operacji systemowych; źródłowe bramki AI i owner/reuse pozostają."
+    }
   },
   "previousBaseline": "2bf48a980269c2d967fff423f487018d66875ecd",
   "statusDefinitions": {
@@ -2863,6 +3223,17 @@
         "częściowe rozliczenie #13/#76/#87"
       ],
       "preserved": "Struktura, istniejące ustalenia i bramki wybranego wydania PR #386 pozostają podstawą. Uzupełnienie nie uruchamia nowych funkcji."
+    },
+    "progressUpdate": {
+      "verifiedAt": "2026-12-09T19:00:16Z",
+      "baseline": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
+      "integrationPr": 389,
+      "scope": [
+        "Odbiór wspólnej naprawy migracji, #381 i planistycznego szkieletu #383.",
+        "Aktualizacja dowodów main/CI/APK; odrębny przegląd techniczny #379."
+      ],
+      "note": "Pierwotna data, baza i zakres audytu pozostają historyczną migawką; nie wykonano ponownego audytu wszystkich modułów ani testu fizycznego telefonu.",
+      "executionMethod": "Bezpośrednie operacje GitHub i istniejące CI. GitHub AutoPilot, wskazany podczas kontynuacji, nie był udostępniony w tej sesji; nie przypisuje się mu wykonania zmian. To ograniczenie sesji, nie ustalenie dotyczące implementacji mostu AB."
     }
   },
   "androidOwnershipSemantics": "Zachować owner jako właściciela rozszerzenia / aktywacji. reuseFromTasks wskazuje wcześniejszy wspólny mechanizm domenowy. Nie zamieniać tych relacji w twarde zależności całych epików ani aktywować odłożonych funkcji Androida przed AI. W razie przyszłej zmiany semantyki owner na właściciela mechanizmu trzeba dodać osobne activationOwner; sam transfer owner wywołuje zależności wstecz.",
@@ -2880,24 +3251,33 @@
       "owner": "MASTER-04",
       "sourceChecked": true,
       "sourceText": "Zapis czterech odpowiedników SVG jako zasobów lokalnych, z oznaczeniem planowanego zakresu.",
-      "currentIntegrationStatus": "BRANCH_ONLY",
-      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+      "currentIntegrationStatus": "ON_MAIN",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md",
+      "acceptanceStatus": "needs_verification",
+      "integratedViaPr": 389,
+      "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb"
     },
     {
       "id": "UI-02",
       "owner": "MASTER-04",
       "sourceChecked": true,
       "sourceText": "Wspólny komponent kafelka i karty informacyjnej z ikoną, typografią i kolorem zależnym od motywu.",
-      "currentIntegrationStatus": "BRANCH_ONLY",
-      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+      "currentIntegrationStatus": "ON_MAIN",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md",
+      "acceptanceStatus": "needs_verification",
+      "integratedViaPr": 389,
+      "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb"
     },
     {
       "id": "UI-03",
       "owner": "MASTER-04",
       "sourceChecked": true,
       "sourceText": "Natywny schemat przebiegu funkcji, osobna strona statusu i możliwość rozwinięcia ilustracji SVG.",
-      "currentIntegrationStatus": "BRANCH_ONLY",
-      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md"
+      "currentIntegrationStatus": "ON_MAIN",
+      "sourceUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/51174103cf98c9afbbf242574a3882c80faf9206/docs/roadmaps/android-system-integration.md",
+      "acceptanceStatus": "needs_verification",
+      "integratedViaPr": 389,
+      "integratedMainSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb"
     },
     {
       "id": "UI-04",
@@ -3266,20 +3646,23 @@
   },
   "nextActions": [
     {
-      "order": 1,
-      "priority": "P0",
-      "taskIds": [
-        "MASTER-00-02"
-      ],
-      "result": "Jedna wspólna naprawa zasobów, pełna instrumentacja, przegląd i ponowna walidacja trzech PR."
-    },
-    {
-      "order": 2,
       "priority": "P0",
       "taskIds": [
         "MASTER-00-03"
       ],
-      "result": "Potwierdzona podstawa i pochodzenie artefaktu; REUSE main, dowody podpisu/aktualizacji."
+      "result": "Potwierdzić zgodność podpisu oraz aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu; CI i testowe APK są już odebrane.",
+      "order": 1
+    },
+    {
+      "priority": "P1",
+      "taskIds": [
+        "MASTER-07-01"
+      ],
+      "findingRefs": [
+        "PR379_TEMPLATE_MARKDOWN"
+      ],
+      "result": "Domknąć pełny wzór porozumienia #379: 27 pól, siedem paragrafów, podgląd i PDF. Naprawa nie czeka na AI.",
+      "order": 2
     },
     {
       "order": 3,
@@ -3635,6 +4018,16 @@
         "G-02"
       ],
       "activation": "Wymaga odrębnej decyzji; ten audyt nie wznawia całego V2. Checkpointy 2026-12-05 należy uwzględnić przy rozliczaniu wykonanej części, aby jej nie odtwarzać."
+    }
+  ],
+  "baselineHistory": [
+    {
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "role": "original_audit"
+    },
+    {
+      "sha": "a5066d3ebf457520fd18b4a3fc98c7a6710d3fab",
+      "role": "consolidated_audit_386"
     }
   ]
 }
