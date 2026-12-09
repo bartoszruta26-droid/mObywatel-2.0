@@ -5,6 +5,8 @@ package pl.gov.obywatel.android.ai.assistant.domain
 import java.util.Collections
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
@@ -81,6 +83,7 @@ class AssistantTurnCoordinator(
                 message.copy(content = Collections.unmodifiableList(ArrayList(message.content)))
             }
             while (true) {
+                currentCoroutineContext().ensureActive()
                 if (request.executionMode == LlmExecutionMode.LOCAL_ONLY &&
                     provider.capabilities.executionLocation != LlmExecutionLocation.LOCAL
                 ) {
@@ -174,8 +177,10 @@ class AssistantTurnCoordinator(
                 transcript += LlmMessage(LlmMessageRole.ASSISTANT, assistantParts)
 
                 proposals.forEach { proposal ->
+                    currentCoroutineContext().ensureActive()
                     seenCallIds += proposal.callId
                     val dispatch = toolRegistry.dispatch(proposal, policy)
+                    currentCoroutineContext().ensureActive()
                     toolResults += AssistantTurnToolResult(proposal, dispatch)
                     val output = dispatch.toUntrustedOutput()
                     transcript += LlmMessage(

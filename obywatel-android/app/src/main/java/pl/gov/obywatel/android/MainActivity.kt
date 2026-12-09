@@ -829,6 +829,7 @@ internal val documentDisplayOptions = (listOf(
 ).distinctBy { it.first }
 
 internal fun documentVisibilityGroup(id: String): String = when {
+    id == "civic_intervention_cost_agreement" -> "Służba społeczna"
     id == MINISTRY_RECORD_ID -> "Służba kościelna"
     id.startsWith("migration_") -> MIGRATION_GROUP
     id.startsWith("construction_") -> "służba budownictwu"

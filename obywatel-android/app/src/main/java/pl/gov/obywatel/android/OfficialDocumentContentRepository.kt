@@ -55,6 +55,44 @@ internal object OfficialDocumentContentRepository {
         (0 until array.length()).map { array.getString(it) }.ifEmpty { fallback }
     }.getOrDefault(fallback)
 
+    /** Read template text from the same definition used by fields().
+     * Older materialized/downloaded entries may omit the key. A bundled fallback
+     * is safe only while their positional field labels and order still match.
+     * An explicitly blank or invalid template must not be hidden by that fallback. */
+    fun templateMarkdown(context: Context, documentId: String): String? = runCatching {
+        val entry = documentEntry(context, documentId) ?: return@runCatching null
+        if (definitionFields(entry) == null) return@runCatching null
+        val source = if (entry.has("templateMarkdown")) entry
+            else matchingBundledEntry(context, documentId, entry) ?: return@runCatching null
+        (source.opt("templateMarkdown") as? String)?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    /** Keep the notice aligned with the selected definition. The catalog updater
+     * intentionally omits notices; inherit the bundled notice only for identical
+     * fields. A malformed or explicitly empty notice stays empty for fail-closed UI. */
+    fun note(context: Context, documentId: String, fallback: String): String = runCatching {
+        val entry = documentEntry(context, documentId) ?: return@runCatching fallback
+        if (entry.has("note")) return@runCatching entry.opt("note") as? String ?: ""
+        val bundled = matchingBundledEntry(context, documentId, entry) ?: return@runCatching ""
+        if (bundled.has("note")) bundled.opt("note") as? String ?: "" else fallback
+    }.getOrDefault("")
+
+    private fun definitionFields(entry: JSONObject): List<String>? {
+        val array = entry.optJSONArray("fields") ?: return null
+        if (array.length() == 0) return null
+        val fields = ArrayList<String>(array.length())
+        for (index in 0 until array.length()) {
+            fields.add(array.opt(index) as? String ?: return null)
+        }
+        return fields
+    }
+
+    private fun matchingBundledEntry(context: Context, documentId: String, entry: JSONObject): JSONObject? {
+        val fields = definitionFields(entry) ?: return null
+        val bundled = BundledOfficialContent.documents(context).optJSONObject(documentId) ?: return null
+        return bundled.takeIf { definitionFields(it) == fields }
+    }
+
     fun defaults(context: Context, documentId: String): Map<String, String> = runCatching {
         val fields = documentEntry(context, documentId)?.optJSONObject("defaults") ?: return emptyMap()
         buildMap {

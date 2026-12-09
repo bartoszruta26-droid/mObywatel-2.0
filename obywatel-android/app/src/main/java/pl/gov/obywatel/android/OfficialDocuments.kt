@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,13 +92,32 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
             val type=officialDocTypes.first { it.id==selected }
             val documentTitle = OfficialDocumentContentRepository.title(context, type.id, type.title)
             val documentFields = OfficialDocumentContentRepository.fields(context, type.id, type.fields)
+            val isCivicAgreement = type.id == CivicInterventionAgreementRenderer.DOCUMENT_ID
             val values=records[type.id].orEmpty()
             val settingsState = rememberLegitimacyPreviewSettings(type.id)
             val isHumanitarianExportForm = type.id.startsWith("export_customs_import_evidence_") ||
                 type.id.startsWith("export_delivery_declaration_")
             val local = remember(type.id, records) { mutableStateMapOf<String, String>().apply { putAll(OfficialDocumentContentRepository.defaults(context, type.id).ifEmpty { defaultOfficialDocumentFieldValues(type.id) }); putAll(values) } }
             Text(documentTitle,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
-            val documentNote = JsonDocumentCatalog.builtinEntry(context, type.id)?.optString("note") ?: type.note
+            val documentNote = if (isCivicAgreement) {
+                OfficialDocumentContentRepository.note(context, type.id, type.note)
+            } else {
+                JsonDocumentCatalog.builtinEntry(context, type.id)?.optString("note") ?: type.note
+            }
+            // Both previews and PDF export receive this exact rendering of the current form.
+            // A broken template must never fall back to exporting only the field values.
+            val templateResult = if (isCivicAgreement) runCatching {
+                require(documentFields.size == CivicInterventionAgreementRenderer.FIELD_KEYS.size) {
+                    "Pola formularza nie odpowiadają wzorowi umowy."
+                }
+                CivicInterventionAgreementRenderer.render(
+                    requireNotNull(OfficialDocumentContentRepository.templateMarkdown(context, type.id)) {
+                        "Brak kompletnego wzoru umowy."
+                    },
+                    local.toMap(),
+                    documentNote
+                )
+            } else null
             if(documentNote.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) {
                 Text(documentNote,Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
             }
@@ -171,7 +191,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                 val previewFields = documentFields.mapIndexed { index, label ->
                     Triple("field_$index", label.uppercase(), local["f$index"].orEmpty().ifBlank { "—" })
                 }
-                CredentialCardSides(
+                if (isCivicAgreement) OfficialTemplatePreview(requireNotNull(templateResult)) else CredentialCardSides(
                     documentKey = type.id,
                     title = documentTitle.uppercase(),
                     subtitle = "PODGLĄD EWIDENCYJNY",
@@ -220,7 +240,7 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                     Triple("field_$index", label.uppercase(), local["f$index"].orEmpty().ifBlank { "—" })
                 }
                 Text("Podgląd dokumentu", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                CredentialCardSides(
+                if (isCivicAgreement) OfficialTemplatePreview(requireNotNull(templateResult)) else CredentialCardSides(
                     documentKey = type.id,
                     title = type.title.uppercase(),
                     subtitle = "PODGLĄD EWIDENCYJNY",
@@ -240,12 +260,31 @@ internal fun OfficialDocumentsScreen(onBack:()->Unit, readOnly:Boolean=false, in
                 runCatching { OfficialDocumentStore.save(context,records+(type.id to local)); records=OfficialDocumentStore.load(context); status="Zapisano dane lokalnie." }
                     .onFailure { status="Błąd zapisu: ${it.message}" }
             },modifier=Modifier.fillMaxWidth()) { Text("Zapisz zmiany") }
-            DocumentPdfExportButton(type.title, local.mapKeys { (key, _) ->
+            DocumentPdfExportButton(documentTitle, local.mapKeys { (key, _) ->
                 if (key.startsWith("f")) documentFields.getOrNull(key.removePrefix("f").toIntOrNull() ?: -1) ?: key else key
-            }, documentType = type.id)
+            }, documentType = type.id, templateText = templateResult?.getOrNull(),
+                enabled = templateResult?.isSuccess != false)
             if(status.isNotBlank()) Text(status,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
             TextButton(onClick={selected=null;status=""}) { Text("Wróć do katalogu") }
         }
         Text("Dane są szyfrowane lokalnie w pamięci aplikacji. Aplikacja nie pobiera danych z rejestrów państwowych i nie wystawia dokumentów w imieniu organów.",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun OfficialTemplatePreview(result: Result<OfficialTemplateText>) {
+    val rendered = result.getOrNull()
+    if (rendered != null) {
+        Card(Modifier.fillMaxWidth()) {
+            Text(rendered.text, Modifier.padding(16.dp).testTag("official-template-preview"),
+                style = MaterialTheme.typography.bodyMedium)
+        }
+    } else {
+        Text(
+            "Nie można wyświetlić pełnego wzoru umowy ani zapisać go do PDF. " +
+                (result.exceptionOrNull()?.message ?: "Nieprawidłowy wzór dokumentu."),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag("official-template-error")
+        )
     }
 }
