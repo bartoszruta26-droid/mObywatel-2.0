@@ -35,4 +35,11 @@ class AndroidIntegrationPlanTest {
             assertEquals(expectedBySection[index], section.capabilities.map { it.id }.toSet())
         }
     }
+    @Test fun everyCapabilityResolvesToItsOwnPreparationScreen() {
+        AndroidIntegrationPlan.capabilities.forEach { entry ->
+            assertEquals(entry, AndroidIntegrationPlan.findCapability(entry.id))
+        }
+        assertNull(AndroidIntegrationPlan.findCapability(null))
+        assertNull(AndroidIntegrationPlan.findCapability("unknown"))
+    }
 }

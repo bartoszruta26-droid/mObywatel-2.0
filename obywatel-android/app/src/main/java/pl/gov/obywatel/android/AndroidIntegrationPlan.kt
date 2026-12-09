@@ -3,9 +3,12 @@
 package pl.gov.obywatel.android
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 /** Non-executable backlog. Existing features elsewhere are not disabled by this catalog. */
@@ -149,26 +152,55 @@ internal object AndroidIntegrationPlan {
         ))
     )
     val capabilities: List<AndroidIntegrationCapability> get() = sections.flatMap { it.capabilities }
+    fun findCapability(id: String?): AndroidIntegrationCapability? = capabilities.firstOrNull { it.id == id }
 }
 
 @Composable
-internal fun AndroidIntegrationPlanSection() {
+internal fun AndroidIntegrationPlanSection(onOpenCapability: (String) -> Unit) {
     CollapsibleGraphicSettingsSection("Integracja z Androidem — w przygotowaniu") {
         Text("Priorytet rozwoju: AI. Poniższe rozszerzenia są zaplanowane; istniejące funkcje pozostają dostępne.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         AndroidIntegrationPlan.sections.forEach { section ->
             CollapsibleGraphicSettingsSection(section.title) {
                 section.capabilities.forEach { capability ->
-                    // Read-only placeholder: no click handler, intent, provider, or permission request.
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    // Navigation only: no intent, provider, or permission request.
+                    Card(onClick = { onOpenCapability(capability.id) },
+                        modifier = Modifier.fillMaxWidth().testTag("android-integration-${capability.id}")) {
                         Column(Modifier.padding(12.dp)) {
                             Text(capability.title, style = MaterialTheme.typography.bodyMedium)
                             Text(capability.technology, style = MaterialTheme.typography.bodySmall)
                             Text(AndroidIntegrationPlan.status, style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Otwórz  ›", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Dedicated informational screen; no implementation is invoked. */
+@Composable
+internal fun AndroidIntegrationPreparationScreen(capability: AndroidIntegrationCapability, onBack: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)
+            .testTag("android-integration-preparation"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.testTag("android-integration-back")) {
+            Text("‹  Powrót do ustawień")
+        }
+        Text(capability.title, style = MaterialTheme.typography.headlineSmall)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(AndroidIntegrationPlan.status, style = MaterialTheme.typography.titleLarge)
+                Text("Planowany zakres: ${capability.technology}")
+                Text("Zadanie: ${capability.parentId}", style = MaterialTheme.typography.bodySmall)
+                Text("To rozszerzenie nie jest jeszcze dostępne. Obecny priorytet rozwoju: funkcje AI.")
+                Text("Działające funkcje aplikacji pozostają dostępne w dotychczasowych miejscach.",
+                    style = MaterialTheme.typography.bodySmall)
             }
         }
     }

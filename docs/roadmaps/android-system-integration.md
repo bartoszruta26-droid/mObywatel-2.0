@@ -123,11 +123,11 @@ Odczytano kod z `ee9bd1244a086ec825dca4033e1b7d01648f9cab`. Nie wykonano pełneg
 
 ## Szkielet
 
-W Ustawienia → Komunikacja i integracje pojawia się sekcja planowanych rozszerzeń z oznaczeniem „W przygotowaniu”. Żaden wpis nie wykonuje operacji. Po ukończeniu AI i spełnieniu kryteriów aktywację realizować odrębnymi PR. Priorytety P1–P3 są kolejnością wewnątrz odłożonego backlogu, nie wyższą od AI.
+W Ustawienia → Komunikacja i integracje pojawia się sekcja planowanych rozszerzeń z oznaczeniem „W przygotowaniu”. Każdy kafelek otwiera własny ekran informacyjny „W przygotowaniu” z nazwą, planowanym mechanizmem i identyfikatorem zadania. Powrót z przycisku i systemu prowadzi do ustawień. Żaden wpis nie uruchamia planowanej operacji. Po ukończeniu AI i spełnieniu kryteriów aktywację realizować odrębnymi PR. Priorytety P1–P3 są kolejnością wewnątrz odłożonego backlogu, nie wyższą od AI.
 
 ## Pełne pokrycie punktów 1–6 audytu
 
-Szkielet obejmuje 93 indywidualnych pozycji w sześciu sekcjach, przypisanych do istniejących 20 zadań AND. Są to osobne, nieaktywne kafelki, nie wdrożone funkcje. Wszystkie nowe rozszerzenia mają status „W przygotowaniu”; pozycje ASR/TTS są odnośnikami planistycznymi do priorytetowej ścieżki AI, a istniejące działające funkcje pozostają dostępne. Katalogi DocumentsProvider nie zostaną udostępnione bez osobnej zgody; certyfikaty oznaczają tylko publiczne dane, nie klucze prywatne.
+Szkielet obejmuje 93 indywidualnych pozycji w sześciu sekcjach, przypisanych do istniejących 20 zadań AND. Są to osobne kafelki aktywne nawigacyjnie (otwierają stronę „W przygotowaniu”), ale nie wdrożone funkcje. Wszystkie nowe rozszerzenia mają status „W przygotowaniu”; pozycje ASR/TTS są odnośnikami planistycznymi do priorytetowej ścieżki AI, a istniejące działające funkcje pozostają dostępne. Katalogi DocumentsProvider nie zostaną udostępnione bez osobnej zgody; certyfikaty oznaczają tylko publiczne dane, nie klucze prywatne.
 
 ### 1. Udostępnianie dokumentów innym aplikacjom
 
