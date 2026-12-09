@@ -548,6 +548,89 @@ class ModelCatalogInfrastructureTest {
         assertFalse(downloader.metadata.exists())
     }
 
+    @Test
+    fun committedInstallSurvivesTerminalObserverAndCleanupFailures() {
+        val bytes = "verified model with broken observer".toByteArray()
+        val model = descriptorFor(bytes)
+        val delegate = TestDownloader(
+            temporaryFolder.newFolder("committed-observer-work"), bytes, interrupt = false
+        )
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun discard(model: AiModelDescriptor) {
+                delegate.discard(model)
+                throw IOException("cleanup failed")
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "committed-observer")
+        val states = mutableListOf<ModelInstallState>()
+
+        val installed = coordinator.install(model.id, model.version) { state ->
+            states += state
+            if (state == ModelInstallState.INSTALLED) throw IllegalStateException("observer failed")
+        }
+
+        assertEquals(ModelInstallState.INSTALLED, states.last())
+        assertFalse(states.contains(ModelInstallState.FAILED))
+        assertEquals(1, delegate.discardCalls)
+        assertArrayEquals(bytes, File(installed.artifactPath).readBytes())
+        assertEquals(installed, FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-committed-observer.json")
+        ).list().single())
+    }
+
+    @Test
+    fun failedInstallPreservesPrimaryErrorAndSuppressedSecondaryErrors() {
+        val bytes = "verified expected bytes".toByteArray()
+        val model = descriptorFor(bytes)
+        val invalidBytes = bytes.copyOf().apply { this[0] = (this[0].toInt() xor 1).toByte() }
+        val delegate = TestDownloader(
+            temporaryFolder.newFolder("failed-observer-work"), invalidBytes, interrupt = false
+        )
+        val cleanupFailure = IOException("cleanup failed")
+        val observerFailure = IllegalStateException("observer failed")
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun discard(model: AiModelDescriptor) {
+                delegate.discard(model)
+                throw cleanupFailure
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "failed-observer")
+        val failure = assertThrows(ModelManifestException::class.java) {
+            coordinator.install(model.id, model.version) { state ->
+                if (state == ModelInstallState.FAILED) throw observerFailure
+            }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("SHA-256"))
+        assertEquals(listOf(observerFailure, cleanupFailure), failure.suppressed.toList())
+        assertEquals(1, delegate.discardCalls)
+        assertTrue(FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-failed-observer.json")
+        ).list().isEmpty())
+    }
+
+    @Test
+    fun failedObserverCannotReplaceResumableDownloadError() {
+        val bytes = "resumable payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("resume-observer-work"), bytes, interrupt = true
+        )
+        val coordinator = createCoordinator(model, downloader, "resume-observer")
+        val observerFailure = IllegalStateException("observer failed")
+        val failure = assertThrows(IOException::class.java) {
+            coordinator.install(model.id, model.version) { state ->
+                if (state == ModelInstallState.FAILED) throw observerFailure
+            }
+        }
+
+        assertEquals("Przerwane połączenie.", failure.message)
+        assertEquals(listOf(observerFailure), failure.suppressed.toList())
+        assertEquals(0, downloader.discardCalls)
+        assertTrue(downloader.partial.isFile)
+        assertTrue(downloader.metadata.isFile)
+    }
+
     private fun descriptorFor(bytes: ByteArray): AiModelDescriptor {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }
