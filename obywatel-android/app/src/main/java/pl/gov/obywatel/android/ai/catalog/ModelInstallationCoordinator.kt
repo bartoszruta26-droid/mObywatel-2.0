@@ -21,6 +21,8 @@ class ModelInstallationCoordinator(
     private val deviceProfile: () -> DeviceModelProfile,
     private val nowEpochMillis: () -> Long = System::currentTimeMillis
 ) {
+    private val maintenance = FileInstalledModelMaintenance(registry, artifactStore)
+
     @Synchronized
     fun install(
         modelId: String,
@@ -164,14 +166,6 @@ class ModelInstallationCoordinator(
     }
 
     @Synchronized
-    fun remove(modelId: String, version: String): Boolean {
-        val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
-            ?: return false
-        require(!record.active) { "Najpierw dezaktywuj model." }
-        // A missing directory may be the result of an interrupted removal.
-        // An actual deletion failure throws and leaves the record intact.
-        artifactStore.remove(modelId, version, isActive = false)
-        registry.remove(modelId, version)
-        return true
-    }
+    fun remove(modelId: String, version: String): Boolean = maintenance.remove(modelId, version)
 }
+

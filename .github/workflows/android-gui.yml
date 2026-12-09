@@ -25,6 +25,8 @@ concurrency:
 jobs:
   android:
     name: Android tests and debug APK
+    # This job publishes on main only after the minimum-API JNI gate succeeds.
+    needs: native-api26
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -42,6 +44,23 @@ jobs:
         with:
           cmdline-tools-version: latest
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+
+      - name: Locate pinned Android native toolchain
+        id: native-toolchain
+        run: |
+          echo "ndk=${ANDROID_HOME:?}/ndk/29.0.13113456" >> "$GITHUB_OUTPUT"
+          echo "cmake=${ANDROID_HOME:?}/cmake/3.31.6" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pinned Android native toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.native-toolchain.outputs.ndk }}
+            ${{ steps.native-toolchain.outputs.cmake }}
+          key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
+
+      - name: Install pinned Android native toolchain
+        run: sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
@@ -179,5 +198,79 @@ jobs:
             obywatel-android/app/build/outputs/apk/debug/app-debug.apk.sha256
           fail_on_unmatched_files: true
 
+  native-api26:
+    name: Native LLM smoke (API 26 x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+
+      - name: Locate pinned Android native toolchain
+        id: native-toolchain
+        run: |
+          echo "ndk=${ANDROID_HOME:?}/ndk/29.0.13113456" >> "$GITHUB_OUTPUT"
+          echo "cmake=${ANDROID_HOME:?}/cmake/3.31.6" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pinned Android native toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.native-toolchain.outputs.ndk }}
+            ${{ steps.native-toolchain.outputs.cmake }}
+          key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
+
+      - name: Install pinned Android native toolchain
+        run: sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Enable KVM access for Android emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+          fi
+
+      - name: Check native boundary on the minimum Android API
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
+          script: |
+            cd obywatel-android && timeout --signal=TERM --kill-after=30s 20m gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.ai.assistant.data.LlamaNativeSmokeTest || { echo "Native API 26 smoke test failed or timed out."; adb devices -l || true; adb logcat -d -v threadtime | tail -n 300 || true; exit 1; }
+
+      - name: Archive native API 26 reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-llama-api26-reports
+          path: |
+            obywatel-android/app/build/reports/androidTests/connected/debug
+            obywatel-android/app/build/outputs/androidTest-results/connected/debug
+          if-no-files-found: warn
+
 # Validation rerun: 2026-11-12 — run emulator UI tests on current integrated main.
 # Main validation refresh: 2026-11-13 — execute post-merge GUI checks.
+

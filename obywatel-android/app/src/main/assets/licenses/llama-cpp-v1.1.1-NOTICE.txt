@@ -1,0 +1,45 @@
+Additional source notices for llama.cpp v1.1.1
+Pinned commit: 1579b02545274244eb159d204218d8dfab37baf0
+
+The full upstream MIT license is included in llama-cpp-v1.1.1-LICENSE.txt.
+The following additional copyright notice is present in the compiled CPU code.
+
+YaRN-derived rotary embedding code
+Source: ggml/src/ggml-cpu/ops.cpp (rope_yarn)
+Upstream reference: https://github.com/jquesnelle/yarn
+
+MIT License
+Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Other provenance comments preserved from the pinned upstream sources:
+
+- ggml/src/ggml-cpu/vec.h: vector exponential routines adapted from
+  Arm Limited optimized routines.
+- src/llama-vocab.cpp: BPE tokenizer adapted from
+  https://github.com/cmp-nct/ggllm.cpp (identified as MIT by upstream).
+- src/llama-sampler.cpp: DRY helpers ported from
+  https://github.com/LostRuins/koboldcpp/pull/982; original author: pi6am.
+- src/llama-sampler.cpp: Z-algorithm implementation adapted from the
+  public-domain implementation referenced by upstream at
+  https://github.com/ivanyu/string-algorithms/blob/master/z_algorithm.py.
+
+These are source attribution notes for the selected llama/ggml CPU build,
+not a claim that a complete dependency SBOM has been produced.

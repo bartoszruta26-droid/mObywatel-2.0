@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
+import pl.gov.obywatel.android.ai.catalog.InstalledModelMaintenance
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -76,7 +77,11 @@ internal object AssistantPreferences {
 }
 
 @Composable
-internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManagement? = null) {
+internal fun AiSettingsScreen(
+    onBack: () -> Unit,
+    management: VerifiedModelManagement? = null,
+    maintenance: InstalledModelMaintenance? = null
+) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -95,8 +100,11 @@ internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManag
     }
     if (showInstalled) {
         androidx.activity.compose.BackHandler { showInstalled = false }
-        if (management == null) AiModelCatalogScreen(onBack = { showInstalled = false })
-        else AiModelCatalogScreen(management, onBack = { showInstalled = false })
+        when {
+            management != null -> AiModelCatalogScreen(management, onBack = { showInstalled = false })
+            maintenance != null -> AiModelCatalogScreen(maintenance, onBack = { showInstalled = false })
+            else -> AiModelCatalogScreen(onBack = { showInstalled = false })
+        }
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
@@ -147,30 +155,24 @@ internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManag
                         if (busy) return@Button
                         busy = true
                         operationModelId = variant.id
-                        message = "Sprawdzanie możliwości instalacji…"
+                        message = "Zapisywanie preferowanego wariantu…"
                         scope.launch {
                             try {
                                 withContext(Dispatchers.IO) {
                                     AssistantPreferences.setPreferredModel(context, variant.id)
-                                    val service = requireNotNull(management) {
-                                        "Brak zaufanego katalogu instalacyjnego i skonfigurowanego silnika LLM."
-                                    }
-                                    val model = service.available().filter { it.id == variant.id }.singleOrNull()
-                                        ?: error("Brak jednoznacznego, zweryfikowanego wariantu w katalogu.")
-                                    service.installAndActivate(model.id, model.version)
                                 }
                                 selected = variant.id
-                                message = "Model zainstalowany i aktywowany w rejestrze. Stan rozmowy zależy od gotowości silnika."
+                                message = "Preferowany wariant zapisany. Instalację wybierz w katalogu modeli."
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
-                                selected = AssistantPreferences.preferredModel(context)
-                                message = failure.localizedMessage ?: "Instalacja nie została zakończona."
+                                message = failure.localizedMessage ?: "Nie zapisano preferowanego wariantu."
                             } finally {
                                 busy = false
                             }
                         }
-                    }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Wybierz i skonfiguruj") }
+                    }, modifier = Modifier.fillMaxWidth().testTag("ai-prefer:${variant.id}"),
+                        enabled = !busy) { Text("Ustaw jako preferowany") }
                     if (operationModelId == variant.id) {
                         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
@@ -182,7 +184,8 @@ internal fun AiSettingsScreen(onBack: () -> Unit, management: VerifiedModelManag
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
-        Text("Instalacja i aktywacja wymagają podpisanego manifestu, sprawdzenia SHA-256 i dostępnego zgodnego silnika. Pobrany plik sam w sobie nie jest aktywnym modelem.",
+        Text("Modele do instalacji wybierz w zweryfikowanym katalogu. Zapisanie preferencji nie pobiera ani nie uruchamia modelu.",
             style = MaterialTheme.typography.bodySmall)
     }
 }
+

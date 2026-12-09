@@ -25,6 +25,7 @@ val hasStableSigning = listOf(
 android {
     namespace = "pl.gov.obywatel.android"
     compileSdk = 37
+    ndkVersion = "29.0.13113456"
 
     defaultConfig {
         applicationId = "pl.gov.obywatel.android.prototype"
@@ -33,6 +34,21 @@ android {
         versionCode = monotonicVersionCode
         versionName = "0.3.$buildEpochSeconds"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        externalNativeBuild {
+            cmake {
+                // Limit only the new inference build; retain other libraries' ABIs.
+                abiFilters += listOf("arm64-v8a", "x86_64")
+                targets += "obywatel_llama"
+                arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/llama/CMakeLists.txt")
+            version = "3.31.6"
+        }
     }
 
     signingConfigs {

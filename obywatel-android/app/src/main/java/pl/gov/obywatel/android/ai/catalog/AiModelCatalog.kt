@@ -412,12 +412,22 @@ class FileModelArtifactStore(private val rootDirectory: File) {
      */
     @Synchronized
     internal fun requireInstalledArtifact(modelId: String, version: String, recordedPath: String): File {
+        requireManagedArtifactPath(modelId, version, recordedPath)
         val artifact = findManagedArtifact(modelId, version)
             ?: throw ModelManifestException("Plik zainstalowanego modelu jest niedostępny.")
-        if (File(recordedPath).absoluteFile != artifact) {
+        return artifact
+    }
+
+    /** Validate registry ownership without requiring healthy or existing bytes. */
+    @Synchronized
+    internal fun requireManagedArtifactPath(modelId: String, version: String, recordedPath: String) {
+        requireSafeId(modelId)
+        requireSafeId(version)
+        val expected = File(File(File(rootDirectory.canonicalFile, modelId), version), "model.bin")
+        val recorded = File(recordedPath)
+        if (!recorded.isAbsolute || recorded.absoluteFile != expected) {
             throw ModelManifestException("Plik zainstalowanego modelu nie należy do oczekiwanego magazynu.")
         }
-        return artifact
     }
 
     /** Path check only; recovery must still verify size, digest and current trust. */
@@ -487,3 +497,4 @@ class FileModelArtifactStore(private val rootDirectory: File) {
             value != "." && value != "..") { "Nieprawidłowy identyfikator modelu." }
     }
 }
+

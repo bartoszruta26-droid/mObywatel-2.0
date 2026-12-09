@@ -77,7 +77,13 @@ object SignedModelManifestVerifier {
 
 /** Durable, atomic registry of installed model metadata. The registry never stores secrets. */
 class FileInstalledModelRegistry(private val registryFile: File) {
-    private val lock = Any()
+    // Screens, installers and runtimes may hold separate registry instances.
+    // Resolve the shared monitor lazily, on the caller's IO thread.
+    private val lock by lazy { sharedLock(registryFile.canonicalPath) }
+
+    /** Keep an inactive-record check and its file/registry mutation indivisible
+     * with respect to other registry users in this application process. */
+    internal fun <T> withExclusiveAccess(action: () -> T): T = synchronized(lock) { action() }
 
     fun list(): List<InstalledModelRecord> = synchronized(lock) {
         if (!registryFile.exists()) return@synchronized emptyList()
@@ -178,6 +184,14 @@ class FileInstalledModelRegistry(private val registryFile: File) {
             }
         } finally {
             if (temporary.exists()) temporary.delete()
+        }
+    }
+
+    private companion object {
+        val locksByPath = mutableMapOf<String, Any>()
+
+        fun sharedLock(path: String): Any = synchronized(locksByPath) {
+            locksByPath.getOrPut(path) { Any() }
         }
     }
 }
@@ -416,3 +430,4 @@ class ResumableModelDownloader internal constructor(
         File(workDirectory, "$key.resume.json").delete()
     }
 }
+

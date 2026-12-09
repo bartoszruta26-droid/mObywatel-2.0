@@ -1,0 +1,443 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+#include <jni.h>
+#include "llama.h"
+
+#include <algorithm>
+#include <atomic>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fcntl.h>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace {
+constexpr int kMaxContext = 4096;
+constexpr int kMaxThreads = 8;
+constexpr int kMaxMessages = 64;
+constexpr size_t kMaxInputBytes = 524288;
+constexpr size_t kMaxTemplateBytes = 65536;
+constexpr size_t kMaxPieceBytes = 16384;
+constexpr int64_t kMaxModelBytes = 20LL * 1024 * 1024 * 1024;
+
+struct Cancelled {};
+struct PendingJavaException {};
+struct FileCloser {
+    void operator()(FILE * file) const noexcept { if (file) std::fclose(file); }
+};
+
+void acquireBackend();
+void releaseBackend();
+
+struct Session {
+    Session(int context, int workers) : contextTokens(context), threads(workers) { acquireBackend(); }
+    const int contextTokens;
+    const int threads;
+    std::mutex operation;
+    std::atomic<bool> cancelled{false};
+    std::atomic<bool> closed{false};
+    llama_model * model = nullptr;
+    llama_context * context = nullptr;
+    llama_batch_ext * batch = nullptr;
+    llama_sampler * sampler = nullptr;
+    std::unique_ptr<FILE, FileCloser> modelFile;
+    int inputTokens = 0;
+    int outputTokens = 0;
+    int maxOutputTokens = 0;
+    bool prepared = false;
+    bool finished = false;
+
+    void clearRequest() {
+        prepared = false;
+        finished = false;
+        inputTokens = 0;
+        outputTokens = 0;
+        maxOutputTokens = 0;
+        if (batch) { llama_batch_ext_free(batch); batch = nullptr; }
+        if (sampler) { llama_sampler_free(sampler); sampler = nullptr; }
+        if (context) llama_memory_clear(llama_get_memory(context), false);
+    }
+
+    ~Session() {
+        if (batch) llama_batch_ext_free(batch);
+        if (sampler) llama_sampler_free(sampler);
+        if (context) llama_free(context);
+        if (model) llama_model_free(model);
+        modelFile.reset();
+        releaseBackend();
+    }
+};
+
+std::mutex backendMutex;
+size_t backendUsers = 0;
+std::mutex handlesMutex;
+std::unordered_map<jlong, std::shared_ptr<Session>> handles;
+jlong nextHandle = 1;
+
+void checkCancelled(const Session & session) {
+    if (session.cancelled.load(std::memory_order_acquire) ||
+        session.closed.load(std::memory_order_acquire)) throw Cancelled{};
+}
+
+bool abortRequested(void * data) {
+    auto * session = static_cast<Session *>(data);
+    return session->cancelled.load(std::memory_order_acquire) ||
+           session->closed.load(std::memory_order_acquire);
+}
+
+bool continueLoading(float, void * data) { return !abortRequested(data); }
+
+void acquireBackend() {
+    std::lock_guard<std::mutex> guard(backendMutex);
+    if (backendUsers == 0) {
+        // Upstream diagnostics can contain paths and model text. Keep them out of logcat.
+        llama_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
+        ggml_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
+        llama_backend_init();
+    }
+    ++backendUsers;
+}
+
+void releaseBackend() {
+    std::lock_guard<std::mutex> guard(backendMutex);
+    if (--backendUsers == 0) llama_backend_free();
+}
+
+std::shared_ptr<Session> getSession(jlong handle) {
+    std::lock_guard<std::mutex> guard(handlesMutex);
+    const auto found = handles.find(handle);
+    if (found == handles.end()) throw std::runtime_error("Invalid runtime handle");
+    return found->second;
+}
+
+void throwJava(JNIEnv * env, const char * type, const char * message) {
+    if (env->ExceptionCheck()) return;
+    jclass exceptionClass = env->FindClass(type);
+    if (exceptionClass) {
+        env->ThrowNew(exceptionClass, message);
+        env->DeleteLocalRef(exceptionClass);
+    }
+}
+
+template<typename Result, typename Function>
+Result translated(JNIEnv * env, Result fallback, Function action) {
+    try { return action(); }
+    catch (const PendingJavaException &) { /* The JVM already owns the exception. */ }
+    catch (const Cancelled &) {
+        throwJava(env, "java/util/concurrent/CancellationException", "Local generation cancelled");
+    } catch (const std::bad_alloc &) {
+        throwJava(env, "java/lang/OutOfMemoryError", "Local runtime allocation failed");
+    } catch (const std::invalid_argument &) {
+        throwJava(env, "java/lang/IllegalArgumentException", "Invalid local inference request");
+    } catch (...) {
+        throwJava(env, "java/lang/IllegalStateException", "Local inference runtime failed");
+    }
+    return fallback;
+}
+
+struct LocalRef {
+    JNIEnv * env;
+    jobject value;
+    ~LocalRef() { if (value) env->DeleteLocalRef(value); }
+};
+
+bool validUtf8(const std::string & value) {
+    size_t i = 0;
+    while (i < value.size()) {
+        const auto first = static_cast<unsigned char>(value[i++]);
+        if (first < 0x80) continue;
+        uint32_t code;
+        int extra;
+        uint32_t minimum;
+        if (first >= 0xc2 && first <= 0xdf) { code = first & 0x1f; extra = 1; minimum = 0x80; }
+        else if (first >= 0xe0 && first <= 0xef) { code = first & 0x0f; extra = 2; minimum = 0x800; }
+        else if (first >= 0xf0 && first <= 0xf4) { code = first & 0x07; extra = 3; minimum = 0x10000; }
+        else return false;
+        if (static_cast<size_t>(extra) > value.size() - i) return false;
+        for (int j = 0; j < extra; ++j) {
+            const auto part = static_cast<unsigned char>(value[i++]);
+            if ((part & 0xc0) != 0x80) return false;
+            code = (code << 6) | (part & 0x3f);
+        }
+        if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return false;
+    }
+    return true;
+}
+
+std::string bytes(JNIEnv * env, jbyteArray value, size_t maximum) {
+    if (!value) throw std::invalid_argument("Missing bytes");
+    const jsize size = env->GetArrayLength(value);
+    if (size <= 0 || static_cast<size_t>(size) > maximum) throw std::invalid_argument("Invalid byte count");
+    std::string result(static_cast<size_t>(size), '\0');
+    env->GetByteArrayRegion(value, 0, size, reinterpret_cast<jbyte *>(result.data()));
+    if (env->ExceptionCheck()) throw PendingJavaException{};
+    if (result.find('\0') != std::string::npos || !validUtf8(result)) throw std::invalid_argument("Invalid text encoding");
+    return result;
+}
+
+std::string role(JNIEnv * env, jstring value) {
+    if (!value) throw std::invalid_argument("Missing role");
+    const jsize size = env->GetStringLength(value);
+    if (size < 1 || size > 16) throw std::invalid_argument("Invalid role");
+    jchar chars[16];
+    env->GetStringRegion(value, 0, size, chars);
+    if (env->ExceptionCheck()) throw PendingJavaException{};
+    std::string result;
+    for (jsize i = 0; i < size; ++i) {
+        if (chars[i] > 127) throw std::invalid_argument("Invalid role");
+        result.push_back(static_cast<char>(chars[i]));
+    }
+    if (result != "system" && result != "user" && result != "assistant") throw std::invalid_argument("Unsupported role");
+    return result;
+}
+
+std::vector<llama_token> tokenize(const llama_vocab * vocab, const std::string & text,
+                                  bool addSpecial, int maximum) {
+    const int needed = llama_tokenize(vocab, text.data(), static_cast<int32_t>(text.size()),
+                                      nullptr, 0, addSpecial, true);
+    if (needed == INT32_MIN || needed > 0 || -static_cast<int64_t>(needed) > maximum)
+        throw std::invalid_argument("Context limit exceeded");
+    std::vector<llama_token> result(static_cast<size_t>(-needed));
+    if (result.empty()) return result;
+    const int written = llama_tokenize(vocab, text.data(), static_cast<int32_t>(text.size()),
+                                       result.data(), static_cast<int32_t>(result.size()), addSpecial, true);
+    if (written < 0 || written > static_cast<int>(result.size())) throw std::runtime_error("Tokenization failed");
+    result.resize(static_cast<size_t>(written));
+    return result;
+}
+
+void rejectControlTokens(const llama_vocab * vocab, const std::string & text, int maximum) {
+    for (const auto token : tokenize(vocab, text, false, maximum)) {
+        const auto flags = llama_vocab_get_attr(vocab, token);
+        if ((flags & (LLAMA_TOKEN_ATTR_CONTROL | LLAMA_TOKEN_ATTR_USER_DEFINED)) != 0)
+            throw std::invalid_argument("Control token in message content");
+    }
+}
+
+void decode(Session & session, const llama_token * tokens, int count, int start) {
+    const int batchLimit = static_cast<int>(llama_n_batch(session.context));
+    for (int offset = 0; offset < count;) {
+        checkCancelled(session);
+        const int length = std::min(batchLimit, count - offset);
+        llama_batch_ext_clear(session.batch);
+        for (int i = 0; i < length; ++i) {
+            const auto index = llama_batch_ext_add_token(session.batch, 0, tokens[offset + i]);
+            const llama_pos position = start + offset + i;
+            if (index < 0 || !llama_batch_ext_set_pos(session.batch, index, &position))
+                throw std::runtime_error("Batch creation failed");
+            if (offset + i == count - 1 && !llama_batch_ext_set_output_logits(session.batch, index, true))
+                throw std::runtime_error("Batch output failed");
+        }
+        const int result = llama_process(session.context, LLAMA_PROCESS_TYPE_DECODE, session.batch);
+        checkCancelled(session);
+        if (result == 2) throw Cancelled{};
+        if (result != 0) throw std::runtime_error("Model evaluation failed");
+        offset += length;
+    }
+}
+} // namespace
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_create(JNIEnv * env, jobject, jint contextTokens, jint threads) {
+    return translated<jlong>(env, 0, [&] {
+        if (contextTokens < 128 || contextTokens > kMaxContext || threads < 1 || threads > kMaxThreads)
+            throw std::invalid_argument("Invalid runtime limits");
+        auto session = std::make_shared<Session>(contextTokens, threads);
+        std::lock_guard<std::mutex> guard(handlesMutex);
+        if (nextHandle == std::numeric_limits<jlong>::max()) throw std::runtime_error("Runtime handle limit reached");
+        const auto handle = nextHandle++;
+        handles.emplace(handle, std::move(session));
+        return handle;
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env, jobject, jlong handle, jbyteArray path) {
+    translated<int>(env, 0, [&] {
+        const auto session = getSession(handle);
+        std::lock_guard<std::mutex> guard(session->operation);
+        checkCancelled(*session);
+        if (session->model) throw std::runtime_error("Model already loaded");
+        const auto filename = bytes(env, path, 4096);
+        if (filename[0] != '/') throw std::invalid_argument("Model path must be absolute");
+        const int fd = open(filename.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) throw std::runtime_error("Model unavailable");
+        struct stat info{};
+        if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size > kMaxModelBytes) {
+            ::close(fd);
+            throw std::runtime_error("Invalid model file");
+        }
+        FILE * opened = fdopen(fd, "rb");
+        if (!opened) { ::close(fd); throw std::runtime_error("Model unavailable"); }
+        session->modelFile.reset(opened);
+        auto parameters = llama_model_default_params();
+        parameters.n_gpu_layers = 0;
+        parameters.progress_callback = continueLoading;
+        parameters.progress_callback_user_data = session.get();
+        session->model = llama_model_load_from_file_ptr(session->modelFile.get(), parameters);
+        checkCancelled(*session);
+        if (!session->model) throw std::runtime_error("Model loading failed");
+        if (llama_model_has_encoder(session->model) || !llama_model_has_decoder(session->model))
+            throw std::invalid_argument("Unsupported model architecture");
+        auto contextParameters = llama_context_default_params();
+        contextParameters.n_ctx = session->contextTokens;
+        contextParameters.n_batch = std::min(session->contextTokens, 256);
+        contextParameters.n_ubatch = contextParameters.n_batch;
+        contextParameters.n_threads = session->threads;
+        contextParameters.n_threads_batch = session->threads;
+        contextParameters.offload_kqv = false;
+        contextParameters.op_offload = false;
+        contextParameters.abort_callback = abortRequested;
+        contextParameters.abort_callback_data = session.get();
+        session->context = llama_init_from_model(session->model, contextParameters);
+        checkCancelled(*session);
+        if (!session->context) throw std::runtime_error("Context creation failed");
+        return 0;
+    });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
+        JNIEnv * env, jobject, jlong handle, jobjectArray roles, jobjectArray contents,
+        jint maxOutputTokens, jfloat temperature, jfloat topP) {
+    return translated<jint>(env, 0, [&] {
+        const auto session = getSession(handle);
+        std::lock_guard<std::mutex> guard(session->operation);
+        checkCancelled(*session);
+        if (!session->model || !session->context) throw std::runtime_error("Model not loaded");
+        // A rejected new request must never leave the previous turn generatable.
+        session->clearRequest();
+        if (!roles || !contents || maxOutputTokens < 1 || maxOutputTokens > kMaxContext ||
+            !std::isfinite(temperature) || temperature < 0.0f || temperature > 2.0f ||
+            !std::isfinite(topP) || topP <= 0.0f || topP > 1.0f)
+            throw std::invalid_argument("Invalid generation parameters");
+        const jsize count = env->GetArrayLength(roles);
+        if (count < 1 || count > kMaxMessages || env->GetArrayLength(contents) != count)
+            throw std::invalid_argument("Invalid messages");
+        std::vector<std::string> roleNames;
+        std::vector<std::string> texts;
+        roleNames.reserve(count);
+        texts.reserve(count);
+        size_t totalBytes = 0;
+        bool hasUser = false;
+        const auto * vocab = llama_model_get_vocab(session->model);
+        for (jsize i = 0; i < count; ++i) {
+            checkCancelled(*session);
+            LocalRef roleValue{env, env->GetObjectArrayElement(roles, i)};
+            LocalRef contentValue{env, env->GetObjectArrayElement(contents, i)};
+            if (env->ExceptionCheck()) throw PendingJavaException{};
+            roleNames.push_back(role(env, static_cast<jstring>(roleValue.value)));
+            texts.push_back(bytes(env, static_cast<jbyteArray>(contentValue.value), kMaxInputBytes - totalBytes));
+            totalBytes += texts.back().size();
+            hasUser = hasUser || roleNames.back() == "user";
+            rejectControlTokens(vocab, texts.back(), session->contextTokens);
+        }
+        if (!hasUser) throw std::invalid_argument("A user message is required");
+        const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
+        if (!chatTemplate || !*chatTemplate || strnlen(chatTemplate, kMaxTemplateBytes + 1) > kMaxTemplateBytes)
+            throw std::invalid_argument("Model template unavailable");
+        std::vector<llama_chat_message> messages;
+        messages.reserve(count);
+        for (jsize i = 0; i < count; ++i) messages.push_back({roleNames[i].c_str(), texts[i].c_str()});
+        const int needed = llama_chat_apply_template(chatTemplate, messages.data(), messages.size(), true, nullptr, 0);
+        if (needed <= 0 || static_cast<size_t>(needed) > kMaxInputBytes + kMaxTemplateBytes)
+            throw std::invalid_argument("Unsupported model template");
+        std::string formatted(static_cast<size_t>(needed), '\0');
+        const int written = llama_chat_apply_template(chatTemplate, messages.data(), messages.size(), true,
+                                                       formatted.data(), static_cast<int32_t>(formatted.size()));
+        if (written != needed) throw std::runtime_error("Template formatting failed");
+        const auto tokens = tokenize(vocab, formatted, true, session->contextTokens);
+        if (tokens.empty() || tokens.size() + static_cast<size_t>(maxOutputTokens) > static_cast<size_t>(session->contextTokens))
+            throw std::invalid_argument("Context limit exceeded");
+        session->batch = llama_batch_ext_init(session->context);
+        session->sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
+        if (!session->batch || !session->sampler) throw std::runtime_error("Generation setup failed");
+        if (temperature == 0.0f) {
+            llama_sampler_chain_add(session->sampler, llama_sampler_init_greedy());
+        } else {
+            llama_sampler_chain_add(session->sampler, llama_sampler_init_top_p(topP, 1));
+            llama_sampler_chain_add(session->sampler, llama_sampler_init_temp(temperature));
+            llama_sampler_chain_add(session->sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+        }
+        decode(*session, tokens.data(), static_cast<int>(tokens.size()), 0);
+        session->inputTokens = static_cast<int>(tokens.size());
+        session->maxOutputTokens = maxOutputTokens;
+        session->prepared = true;
+        checkCancelled(*session);
+        return static_cast<jint>(session->inputTokens);
+    });
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_next(JNIEnv * env, jobject, jlong handle) {
+    return translated<jbyteArray>(env, nullptr, [&]() -> jbyteArray {
+        const auto session = getSession(handle);
+        std::lock_guard<std::mutex> guard(session->operation);
+        checkCancelled(*session);
+        if (!session->prepared) throw std::runtime_error("Generation not prepared");
+        if (session->finished || session->outputTokens >= session->maxOutputTokens) return nullptr;
+        const auto * vocab = llama_model_get_vocab(session->model);
+        const auto token = llama_sampler_sample(session->sampler, session->context, -1);
+        if (llama_vocab_is_eog(vocab, token)) { session->finished = true; return nullptr; }
+        char small[256];
+        int length = llama_token_to_piece(vocab, token, small, sizeof(small), 0, false);
+        std::vector<char> larger;
+        const char * data = small;
+        if (length < 0) {
+            if (length == INT32_MIN || -static_cast<int64_t>(length) > static_cast<int64_t>(kMaxPieceBytes))
+                throw std::runtime_error("Token piece limit exceeded");
+            larger.resize(static_cast<size_t>(-length));
+            length = llama_token_to_piece(vocab, token, larger.data(), static_cast<int32_t>(larger.size()), 0, false);
+            if (length < 0 || static_cast<size_t>(length) > larger.size()) throw std::runtime_error("Token conversion failed");
+            data = larger.data();
+        }
+        decode(*session, &token, 1, session->inputTokens + session->outputTokens);
+        ++session->outputTokens;
+        checkCancelled(*session);
+        jbyteArray result = env->NewByteArray(length);
+        if (!result) throw PendingJavaException{};
+        if (length) env->SetByteArrayRegion(result, 0, length, reinterpret_cast<const jbyte *>(data));
+        if (env->ExceptionCheck()) { env->DeleteLocalRef(result); throw PendingJavaException{}; }
+        return result;
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_cancel(JNIEnv * env, jobject, jlong handle) {
+    translated<int>(env, 0, [&] {
+        std::lock_guard<std::mutex> guard(handlesMutex);
+        const auto found = handles.find(handle);
+        if (found != handles.end()) found->second->cancelled.store(true, std::memory_order_release);
+        return 0;
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_close(JNIEnv * env, jobject, jlong handle) {
+    translated<int>(env, 0, [&] {
+        std::shared_ptr<Session> removed;
+        {
+            std::lock_guard<std::mutex> guard(handlesMutex);
+            const auto found = handles.find(handle);
+            if (found == handles.end()) return 0;
+            removed = std::move(found->second);
+            handles.erase(found);
+            removed->closed.store(true, std::memory_order_release);
+            removed->cancelled.store(true, std::memory_order_release);
+        }
+        // In-flight JNI calls retain shared ownership until their abort/cleanup ends.
+        // Do not wait on operation here: cancel/close must interrupt a running decode.
+        return 0;
+    });
+}
