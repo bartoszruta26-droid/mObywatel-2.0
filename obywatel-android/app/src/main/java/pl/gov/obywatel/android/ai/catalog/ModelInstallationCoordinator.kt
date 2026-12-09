@@ -117,6 +117,11 @@ class ModelInstallationCoordinator(
         }
         val descriptor = catalog.find(modelId, version)
             ?: throw ModelManifestException("Model nie występuje już w uwierzytelnionym katalogu.")
+        // The registry is local metadata, not an authority for a model's task.
+        // Never activate a legacy or misclassified record under another task.
+        if (record.task != descriptor.task) {
+            throw ModelManifestException("Zadanie modelu w rejestrze nie odpowiada uwierzytelnionemu katalogowi; wymagana jest ponowna instalacja.")
+        }
         require(descriptor.sha256.equals(record.sha256, ignoreCase = true)) {
             "Suma kontrolna rekordu instalacji nie odpowiada uwierzytelnionemu katalogowi."
         }

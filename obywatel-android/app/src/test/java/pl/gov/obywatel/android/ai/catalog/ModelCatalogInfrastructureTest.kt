@@ -139,9 +139,101 @@ class ModelCatalogInfrastructureTest {
             ).toString()
         )
 
-        val legacy = FileInstalledModelRegistry(file).list().single()
+        val registry = FileInstalledModelRegistry(file)
+        val legacy = registry.list().single()
         assertNull(legacy.task)
         assertFalse(legacy.active)
+
+        val bytes = file.readBytes()
+        assertThrows(IllegalStateException::class.java) {
+            registry.setActive(legacy.id, legacy.version)
+        }
+        assertArrayEquals(bytes, file.readBytes())
+    }
+
+    @Test
+    fun legacyRecordSurvivesUnrelatedWritesAndExplicitRemoval() {
+        val file = File(temporaryFolder.root, "legacy-mixed-registry.json")
+        val legacyJson = JSONObject()
+            .put("id", "legacy-model")
+            .put("version", "1.0")
+            .put("artifactPath", "/models/legacy/model.bin")
+            .put("sha256", "c".repeat(64))
+            .put("installedAtEpochMillis", 1234L)
+            .put("active", true)
+        file.writeText(JSONObject().put("schemaVersion", 1)
+            .put("models", JSONArray().put(legacyJson)).toString())
+        val registry = FileInstalledModelRegistry(file)
+        val legacy = registry.list().single()
+        val llm = InstalledModelRecord(
+            "new-llm", "1.0", "/models/new-llm/model.bin",
+            "a".repeat(64), 4567L, AiModelTask.LLM
+        )
+        val asr = llm.copy(id = "new-asr", artifactPath = "/models/new-asr/model.bin", task = AiModelTask.ASR)
+        registry.upsert(llm)
+        registry.upsert(asr)
+        registry.setActive(llm.id, llm.version)
+        registry.setActive(asr.id, asr.version)
+
+        val reloaded = FileInstalledModelRegistry(file)
+        val byId = reloaded.list().associateBy { it.id }
+        assertEquals(legacy, byId.getValue(legacy.id))
+        assertTrue(byId.getValue(llm.id).active)
+        assertTrue(byId.getValue(asr.id).active)
+        val root = JSONObject(file.readText())
+        assertEquals(2, root.getInt("schemaVersion"))
+        val rows = root.getJSONArray("models")
+        val persistedLegacy = (0 until rows.length()).map { rows.getJSONObject(it) }
+            .single { it.getString("id") == legacy.id }
+        assertTrue(persistedLegacy.has("task"))
+        assertTrue(persistedLegacy.isNull("task"))
+        assertFalse(persistedLegacy.getBoolean("active"))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            reloaded.upsert(legacy.copy(id = "new-unknown"))
+        }
+        reloaded.remove(legacy.id, legacy.version)
+        assertEquals(setOf(llm.id, asr.id), reloaded.list().map { it.id }.toSet())
+        assertTrue(reloaded.list().all { it.active })
+    }
+
+    @Test
+    fun coordinatorRejectsMisclassifiedRecordWithoutChangingOtherActiveModels() {
+        val bytes = "verified model payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val downloader = TestDownloader(
+            temporaryFolder.newFolder("wrong-task-work"), bytes, interrupt = false
+        )
+        val coordinator = createCoordinator(model, downloader, "wrong-task")
+        val installed = coordinator.install(model.id, model.version)
+        val file = File(temporaryFolder.root, "registry-wrong-task.json")
+        val registry = FileInstalledModelRegistry(file)
+        val previousAsr = installed.copy(id = "existing-asr", task = AiModelTask.ASR, active = false)
+        val previousLlm = installed.copy(id = "existing-llm", task = AiModelTask.LLM, active = false)
+        registry.upsert(previousAsr)
+        registry.upsert(previousLlm)
+        registry.setActive(previousAsr.id, previousAsr.version)
+        registry.setActive(previousLlm.id, previousLlm.version)
+        registry.upsert(installed.copy(task = AiModelTask.ASR))
+
+        val before = file.readBytes()
+        assertThrows(ModelManifestException::class.java) {
+            coordinator.activate(model.id, model.version)
+        }
+        assertArrayEquals(before, file.readBytes())
+        assertTrue(File(installed.artifactPath).isFile)
+        val records = registry.list().associateBy { it.id }
+        assertTrue(records.getValue(previousAsr.id).active)
+        assertTrue(records.getValue(previousLlm.id).active)
+        assertFalse(records.getValue(installed.id).active)
+
+        // The same verified artifact can be activated when the record has the
+        // correct task (as it does after a valid installation).
+        registry.upsert(installed)
+        coordinator.activate(model.id, model.version)
+        assertTrue(registry.list().single { it.id == installed.id }.active)
+        assertTrue(registry.list().single { it.id == previousAsr.id }.active)
+        assertFalse(registry.list().single { it.id == previousLlm.id }.active)
     }
 
     @Test

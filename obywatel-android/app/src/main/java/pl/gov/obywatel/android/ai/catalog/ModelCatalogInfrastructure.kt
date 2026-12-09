@@ -152,11 +152,13 @@ class FileInstalledModelRegistry(private val registryFile: File) {
             array.put(JSONObject()
                 .put("id", record.id)
                 .put("version", record.version)
-                .put("task", requireNotNull(record.task).name)
+                // Keep unclassified legacy records without guessing their task.
+                // New upserts still require an explicit task.
+                .put("task", record.task?.name ?: JSONObject.NULL)
                 .put("artifactPath", record.artifactPath)
                 .put("sha256", record.sha256.lowercase())
                 .put("installedAtEpochMillis", record.installedAtEpochMillis)
-                .put("active", record.active))
+                .put("active", record.task != null && record.active))
         }
         root.put("models", array)
         val temporary = File(parent, ".${registryFile.name}.${System.nanoTime()}.tmp")
