@@ -19,6 +19,10 @@ import java.security.PrivateKey
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.util.Base64
+import java.util.logging.Handler
+import java.util.logging.Level
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 
 class ModelCatalogInfrastructureTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
@@ -576,6 +580,58 @@ class ModelCatalogInfrastructureTest {
         assertEquals(installed, FileInstalledModelRegistry(
             File(temporaryFolder.root, "registry-committed-observer.json")
         ).list().single())
+    }
+
+    @Test
+    fun committedInstallSurvivesFailureWhileReportingSecondaryFailures() {
+        val bytes = "verified model with broken logger".toByteArray()
+        val model = descriptorFor(bytes)
+        val delegate = TestDownloader(
+            temporaryFolder.newFolder("committed-logger-work"), bytes, interrupt = false
+        )
+        val downloader = object : ModelArtifactDownloader by delegate {
+            override fun discard(model: AiModelDescriptor) {
+                delegate.discard(model)
+                throw IOException("cleanup failed")
+            }
+        }
+        val coordinator = createCoordinator(model, downloader, "committed-logger")
+        val logger = Logger.getLogger(ModelInstallationCoordinator::class.java.name)
+        val previousLevel = logger.level
+        val previousUseParentHandlers = logger.useParentHandlers
+        var warningAttempts = 0
+        val handler = object : Handler() {
+            override fun publish(record: LogRecord?) {
+                warningAttempts++
+                throw IllegalStateException("logging failed")
+            }
+            override fun flush() {}
+            override fun close() {}
+        }
+        try {
+            logger.level = Level.ALL
+            logger.useParentHandlers = false
+            logger.addHandler(handler)
+            val states = mutableListOf<ModelInstallState>()
+
+            val installed = coordinator.install(model.id, model.version) { state ->
+                states += state
+                if (state == ModelInstallState.INSTALLED) throw IllegalStateException("observer failed")
+            }
+
+            assertEquals(2, warningAttempts)
+            assertEquals(ModelInstallState.INSTALLED, states.last())
+            assertFalse(states.contains(ModelInstallState.FAILED))
+            assertEquals(1, delegate.discardCalls)
+            assertArrayEquals(bytes, File(installed.artifactPath).readBytes())
+            assertEquals(installed, FileInstalledModelRegistry(
+                File(temporaryFolder.root, "registry-committed-logger.json")
+            ).list().single())
+        } finally {
+            logger.removeHandler(handler)
+            logger.level = previousLevel
+            logger.useParentHandlers = previousUseParentHandlers
+        }
     }
 
     @Test

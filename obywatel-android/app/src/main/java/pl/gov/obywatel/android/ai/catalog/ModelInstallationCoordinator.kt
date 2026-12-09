@@ -56,8 +56,12 @@ class ModelInstallationCoordinator(
                 if (primary !== failure) primary.addSuppressed(failure)
             } else {
                 // Do not log paths, URLs or exception messages from external callbacks.
-                Logger.getLogger(ModelInstallationCoordinator::class.java.name)
-                    .warning("Model installation committed; notification or cleanup failed.")
+                try {
+                    Logger.getLogger(ModelInstallationCoordinator::class.java.name)
+                        .warning("Model installation committed; notification or cleanup failed.")
+                } catch (_: Exception) {
+                    // Logging is best effort and must not change the committed result.
+                }
             }
         }
         try {
