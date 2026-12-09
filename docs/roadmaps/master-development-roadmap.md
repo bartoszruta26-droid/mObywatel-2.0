@@ -5,25 +5,27 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt: 9 grudnia 2026; aktualizacja wykonania: 20:00:16 Europe/Warsaw. Baza kodu:** `18f3c7de4be888f0391a7675eff5b02d6449efcb`. Pierwotna migawka audytu pozostaje w raporcie; poniżej podano aktualny stan odbioru.
+**Audyt: 9 grudnia 2026; ponowny odczyt kolejki: 20:38 Europe/Warsaw. Głowa repozytorium:** `73b2bc936ee8c32da60203758a0543ad9869d93b` (#390, dokumentacja). **Ostatnia w pełni zweryfikowana baza aplikacji:** `18f3c7de4be888f0391a7675eff5b02d6449efcb`. Pierwotne dowody pozostają w raporcie.
 
 [Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json)
 
 ## Najbliższa kolejka
 
-**Wspólna regresja migracji jest naprawiona i odebrana.** Dalsze P0 dotyczy podpisu i bezpiecznej aktualizacji na urządzeniu. P1 formularza #379 ma osobny zakres; głównym kierunkiem rozwoju pozostaje działający przepływ AI od modelu do rozmowy i dokumentu.
+**35 otwartych MASTER, 1 ukończone.** Priorytet P0 działa stale; odbiór wydania jest warunkowy i nie wstrzymuje niezależnego AI. P1 formularza i anulowania AI mają jeden kandydat #392, ale osobne kryteria. Kolejka obejmuje wszystkie nieukończone zadania, także odłożone.
 
 | Kolejność | Priorytet | Zadania | Wynik do odebrania |
 |---|---|---|---|
-| 1 | P0 | `MASTER-00-03` | Potwierdzić zgodność podpisu oraz aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu; CI i testowe APK są już odebrane. |
-| 2 | P1 | `MASTER-07-01` | Domknąć pełny wzór porozumienia #379: 27 pól, siedem paragrafów, podgląd i PDF. Naprawa nie czeka na AI. |
-| 3 | P1 | `MASTER-01-01`, `MASTER-01-02` | Rzeczywisty LLM i podłączone bezpieczne zarządzanie modelami. |
-| 4 | P1 | `MASTER-01-03`, `MASTER-03-01`, `MASTER-03-02` | Tekstowa rozmowa i jeden pełny przepływ dokumentu; bez czekania na całą ścieżkę głosową. |
+| 1 | P0 | `MASTER-00-01`, `MASTER-00-03`, `MASTER-11-01`, `MASTER-11-02` | Rozliczyć aktywną kolejkę PR; utrzymać bramkę jakości stale, potwierdzić podpis i bezstratne odtworzenie na urządzeniu, a wydanie dopuścić dopiero po spełnieniu zależności. Nie wstrzymywać niezależnego rozwoju AI. |
+| 2 | P1 | `MASTER-07-01` | Odebrać jeden pakiet #392 (formularz #379/#391 oraz anulowanie AI); po kompletnym CI, przeglądzie i potwierdzeniu scalenia rozliczyć oba ustalenia oddzielnie. P1 dotyczy konkretnego braku, nie całego katalogu P2. |
+| 3 | P1 | `MASTER-01-01`, `MASTER-01-02`; równolegle `MASTER-04-01`, `MASTER-05-01` | Rzeczywisty LLM i podłączone bezpieczne zarządzanie modelami. |
+| 4 | P1 | `MASTER-01-03`, `MASTER-03-01`, `MASTER-03-02`, `MASTER-04-02`, `MASTER-04-03` | Tekstowa rozmowa i jeden pełny przepływ dokumentu; dostępność i wspólną kolejkę UI odbierać przy zmienianych ekranach, bez czekania na całą ścieżkę głosową. |
 | 5 | P1 | `MASTER-02-01`, `MASTER-02-02`, `MASTER-02-03`, `MASTER-03-04`, `MASTER-03-03` | Rzeczywiste audio, rozmowa, most oraz zweryfikowane braki studia; odrębne dowody odbioru. |
 | 6 | P1 | `MASTER-05-02`, `MASTER-05-03` | Lokalny przepływ OpenMed na danych syntetycznych, z minimalnym odebranym UI. |
-| 7 | P2/P3 | `MASTER-06-01`, `MASTER-07-02`, `MASTER-08-02`, `MASTER-09-01`, `MASTER-09-02`, `MASTER-09-03`, `MASTER-10-01`, `MASTER-10-02`, `MASTER-10-03` | Dalsze moduły po właściwych zależnościach i bramce AI; P0 naprawiać niezależnie od tej kolejności. |
+| 7 | P2 | `MASTER-07-02`, `MASTER-07-03`, `MASTER-08-01`, `MASTER-08-02`, `MASTER-08-03`, `MASTER-09-01`, `MASTER-09-02`, `MASTER-09-03` | Domknąć istniejące moduły dokumentów, OWD/QR, ruchu, Nextcloud, poczty i kopii. Niezbędny test odtworzenia dla P0 realizować wcześniej bez zamykania całego MASTER-09-03. |
+| 8 | P2 | `MASTER-06-01`, `MASTER-06-02`, `MASTER-06-03` | Odłożony serwer i specjalizacje OpenMed po odbiorze lokalnego zakresu i właściwych bramkach. |
+| 9 | P3 | `MASTER-10-01`, `MASTER-10-02`, `MASTER-10-03` | Odłożone rozszerzenia Androida po bramce AI albo jawnej decyzji właściciela. |
 
-Minimalne UI (MASTER-04-01) i audyt kontraktów OpenMed (MASTER-05-01) mogą towarzyszyć AI. Asystent tekstowy nie czeka na całą ścieżkę głosową. Pozostałe rozszerzenia Androida pozostają odłożone.
+P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszonych bramek. MASTER-09-03 może dostarczyć potrzebny dowód odtworzenia wcześniej, bez automatycznego zamykania całego zakresu P2. Zachować pierwszeństwo AI, zależności odbioru i limit jednej nowej ścieżki funkcjonalnej.
 
 ## Potwierdzony stan repozytorium
 
@@ -34,7 +36,8 @@ Minimalne UI (MASTER-04-01) i audyt kontraktów OpenMed (MASTER-05-01) mogą tow
 | Wspólna regresja | MASTER-00-02 ukończony: osobny zamrożony wzorzec 255 dokumentów; pełne porównanie pól i indeksu, bez zmiany treści produkcyjnych. |
 | CI | JVM, instrumentacja Androida, build i REUSE zakończone sukcesem dla integracji oraz wynikowego main. Dokładne SHA i odsyłacze poniżej oraz w JSON. |
 | APK | debug-latest wskazuje `18f3c7de4be888f0391a7675eff5b02d6449efcb`; tryb podpisu: tymczasowy klucz debugowy GitHub Actions. Aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
-| #379 | Otwarty P1: templateMarkdown porozumienia nie trafia do podglądu/PDF. Właściciel MASTER-07-01; cały PR nie został przyjęty. |
+| #379/#391/#392 | Wszystkie formalnie otwarte; #392 jest kandydatem obejmującym oba wcześniejsze PR i poprawkę anulowania AI. Końcowe CI pozostaje w toku. |
+| Ochrona main | Brak wymuszonych kontroli i rulesetów; P0 w MASTER-00-03/MASTER-11-01. |
 | Android | 93 możliwości / 372 podzadania nadal planning_only. Na main są informacyjne strony i plan, nie 93 aktywne integracje. |
 | OpenMed | Audyt i plan są scalone; nie potwierdzono działającego SDK ani Centrum medycznego. |
 
@@ -48,7 +51,10 @@ Minimalne UI (MASTER-04-01) i audyt kontraktów OpenMed (MASTER-05-01) mogą tow
 | [#381](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/381) | scalony | Domyślne Rachunki, dostarczone przez #389; zapisane preferencje zachowane. |
 | [#383](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/383) | scalony | Planistyczny szkielet Androida, dostarczony przez #389. |
 | [#389](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/389) | scalony | Zielone CI integracji oraz main; historia źródłowych PR zachowana. |
-| [#379](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/379) | otwarty | P1 pełnego wzoru/podglądu/PDF; naprawa i pełna walidacja nowej głowy. |
+| [#379](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/379) | otwarty | Źródło formularza; kandydat przyjęcia #392. |
+| [#390](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/390) | scalony | Dokumentacyjny zapis odbioru #389; REUSE na aktualnym main success. |
+| [#391](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/391) | otwarty | Zawarty w #392; GUI failure, build i REUSE success. |
+| [#392](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/392) | otwarty | Jeden kandydat integracji formularza i anulowania AI; REUSE success, build i GUI in progress. |
 
 | Weryfikacja | Testowany commit | Wyniki |
 |---|---|---|
@@ -57,11 +63,18 @@ Minimalne UI (MASTER-04-01) i audyt kontraktów OpenMed (MASTER-05-01) mogą tow
 
 Historyczne czerwone przebiegi #379/#381/#383 zachowano w JSON i pierwotnym raporcie. Zielony wynik #389 dotyczy jego zintegrowanej głowy, nie starego kodu #379. Stan scalenia, wynik testów, aktywacja funkcji i publikacja APK pozostają oddzielnymi informacjami.
 
-### P1: pełny wzór porozumienia #379
+### P1: pełny wzór porozumienia i anulowanie narzędzi AI
 
-[Szczegółowy przegląd techniczny](../audits/civic-agreement-rendering-review-2026-12-09.md) opisuje utratę templateMarkdown na drodze katalog → podgląd → PDF. Naprawa musi połączyć 27 pól z pełnymi § 1–7, zachować oba podpisy i objaśnienia oraz obsłużyć puste pola i wielostronicowy opis. Jeden model treści ma zasilać podgląd i eksport.
+[Szczegółowy przegląd techniczny](../audits/civic-agreement-rendering-review-2026-12-09.md) pozostaje opisem błędu źródłowego #379. Kandydat [#392](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/392) zawiera historie #379 (0 commitów za / 21 przed) i #391 (0 za / 2 przed), według porównania GitHub. Nie są to trzy niezależne zadania; formalne statusy pozostają otwarte.
 
-Właściciel: MASTER-07-01; wspólny renderer z MASTER-07-02 jest do ponownego użycia. Ten P1 nie wymaga ukończenia całego AI, PAdES ani wszystkich prac dokumentowych i nie blokuje niezwiązanych wydań.
+| Ustalenie | Właściciel | Odbiór |
+|---|---|---|
+| PR379_TEMPLATE_MARKDOWN | MASTER-07-01 | 27 pól, § 1–7, nota, podpisy, puste pola, wielostronicowy PDF, podgląd. |
+| AI_CANCEL_LATE_TOOL_EXECUTION | MASTER-03-01 | Sześć regresji, brak późniejszego wykonania po anulowaniu, utrzymane autoryzacja, zakres i limity; nie oznacza podłączenia LLM ani wycofania już zakończonej operacji. |
+
+Głowa #392: `de5e88847892b8d4e847a870881a659174e06edf`. Migawka workflow: [REUSE](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245829) — success; [build](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388246054) i [GUI](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245560) — w toku. Własna głowa #391 miała [GUI failure](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48384046148). Opis #392 wskazuje sześć nieudanych regresji na wcześniejszym kodzie ([przebieg](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48385879364/job/148596100302)); nie jest to dowód sukcesu poprawki.
+
+Przed scaleniem sprawdzić końcowy diff, aktualną bazę i komplet wymaganych kontroli. Po przyjęciu oddzielnie rozliczyć ustalenia i status wcześniejszych PR, dowody main oraz APK. Brak oceny prawnej treści formularza. 
 
 ## Jak czytać i utrzymywać listę
 
@@ -84,9 +97,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** brak wcześniejszego zadania MASTER; obowiązują reguły priorytetu i źródła.
 
-**Już istnieje / ustalono:** Audyt #386 scalono, #387 rozliczono jako skonsolidowany duplikat. Przejrzano #379/#381/#383; #381/#383/#388 przyjęto przez #389. #379 ma niezależny P1; szersza historia pozostaje częściowo rozliczona.
+**Już istnieje / ustalono:** Audyt #386 scalono, #387 rozliczono jako skonsolidowany duplikat. Przejrzano #379/#381/#383; #381/#383/#388 przyjęto przez #389. #379 ma niezależny P1; szersza historia pozostaje częściowo rozliczona. #390 scalono jako aktualizację dokumentacji. #392 zawiera historie #379 i #391; porównania wskazują odpowiednio 0 commitów za / 21 przed oraz 0 za / 2 przed. Trzy PR nadal formalnie otwarte.
 
-**Następny krok:** Prowadzić rejestr: PR, aktualny SHA, brakująca zmiana, odpowiednik na main, decyzja i dowód; badać tylko nierozliczone różnice.
+**Następny krok:** Rozliczać #392 jako jeden kandydat integracji; #379/#391 pozostawić do formalnego rozliczenia po potwierdzonym przyjęciu i zgodności historii. Zachować rejestr: PR, SHA, różnica, decyzja i dowód; badać tylko nierozliczone różnice.
 
 **Odbiór:** Każdy rozpatrywany PR ma porównanie z aktualnym main i rozstrzygnięcie: obecne, brak, zastąpione lub odłożone. Zamknięcie PR nie jest dowodem wdrożenia. Nie blokować naprawy P0 pełnym przeglądem całej historii.
 
@@ -96,7 +109,7 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Już istnieje / ustalono:** Naprawa #388 przyjęta przez #389 w 18f3c7de4be888f0391a7675eff5b02d6449efcb. Wzorzec 255 dokumentów ma przypięty SHA-256; wszystkie pola i indeks są porównywane. Pełne CI integracji i main zakończyło się sukcesem; treści produkcyjnych nie zmieniono.
 
-**Następny krok:** Zachować test przy kolejnych zmianach. Formularz #379 naprawić i ponownie zweryfikować w MASTER-07-01; nie blokuje on już wspólnej bramki dla AI.
+**Następny krok:** Zachować test przy kolejnych zmianach. Formularz #379 zweryfikować w kandydacie #392 w MASTER-07-01; nie blokuje on już wspólnej bramki dla AI.
 
 **Odbiór:** Wyjaśnione wszystkie różnice i zachowane 255 historycznych dokumentów oraz kompletność indeksu. Pełne porównanie pól bez pomijania asercji. JVM, instrumentacja, build i REUSE przechodzą dla integracji oraz wynikowego main; pozostały PR #379 ma jawny niezależny bloker i właściciela.
 
@@ -106,9 +119,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Pełne CI main 18f3c7de4be888f0391a7675eff5b02d6449efcb zakończone sukcesem; tag debug-latest i APK wskazują ten commit. Zapisano hash i tryb podpisu: tymczasowy klucz debugowy GitHub Actions. REUSE uruchamia się po push do main.
+**Już istnieje / ustalono:** Pełne CI main 18f3c7de4be888f0391a7675eff5b02d6449efcb zakończone sukcesem; tag debug-latest i APK wskazują ten commit. Zapisano hash i tryb podpisu: tymczasowy klucz debugowy GitHub Actions. REUSE uruchamia się po push do main. Na aktualnym main 73b2bc936ee8c32da60203758a0543ad9869d93b (#390, wyłącznie dokumentacja) zakończył się REUSE; nie uruchamiano Android CI na tej głowie. debug-latest nadal dotyczy 18f3c7d.
 
-**Następny krok:** Skonfigurować istniejący stały klucz według security/android-signing/README.md, porównać certyfikat z zainstalowaną aplikacją i wykonać aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu. Zachować procedurę kopii z AUTOMATIC_ENCRYPTED_RECOVERY; nie usuwać instalacji bez potwierdzonego odtworzenia. Uzgodnić politykę wymaganych kontroli.
+**Następny krok:** Skonfigurować istniejący stały klucz według security/android-signing/README.md, porównać certyfikat z zainstalowaną aplikacją i wykonać aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu. Zachować procedurę kopii z AUTOMATIC_ENCRYPTED_RECOVERY; nie usuwać instalacji bez potwierdzonego odtworzenia. Uzgodnić politykę wymaganych kontroli. Nie zmieniać ani nie ujawniać klucza bez uprawnionej decyzji; przed użyciem sprawdzić zgodność certyfikatu, kopię i możliwość odtworzenia.
 
 **Odbiór:** Rejestr wskazuje dokładny commit, zakończone kontrole, artefakt i podpis. Udany test aktualizacji/odtworzenia bez utraty danych; brak kontroli nie jest sukcesem. Wyzwalacz REUSE obejmuje main, a polityka wymaganych kontroli jest jawnie ustalona.
 
@@ -188,11 +201,11 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-01-01`, `MASTER-01-03`.
 
-**Już istnieje / ustalono:** Historia, projekty, szyfrowany magazyn, AssistantTurnCoordinator i rejestr narzędzi istnieją; ekran nie używa ich do generowania.
+**Już istnieje / ustalono:** Historia, projekty, szyfrowany magazyn, AssistantTurnCoordinator i rejestr narzędzi istnieją; ekran nie używa ich do generowania. W #392 (poza main) znajduje się naprawa późnego wykonania narzędzi po anulowaniu; sześć regresji ujawniło błąd przed poprawką. Końcowe CI i scalenie nie są jeszcze potwierdzone.
 
-**Następny krok:** Podłączyć tekstowy przepływ z LLM, zakresem kontekstu i autoryzacją; rozwijać równolegle z głosem.
+**Następny krok:** Najpierw odebrać AI_CANCEL_LATE_TOOL_EXECUTION niezależnie od integracji LLM: sprawdzić końcową głowę #392 i pełne CI. Następnie podłączyć tekstowy przepływ z LLM, zakresem kontekstu i autoryzacją; rozwijać równolegle z głosem.
 
-**Odbiór:** Pełny przepływ zachowuje historię/projekt po restarcie i respektuje zakres oraz cofnięcie zgody podczas potwierdzenia. Żadna operacja zewnętrzna nie wykonuje się bez autoryzacji; dane kliniczne są odseparowane.
+**Odbiór:** Pełny przepływ zachowuje historię/projekt po restarcie i respektuje zakres oraz cofnięcie zgody podczas potwierdzenia. Żadna operacja zewnętrzna nie wykonuje się bez autoryzacji; dane kliniczne są odseparowane. Anulowanie przed wykonaniem, podczas potwierdzenia lub autoryzacji oraz przed publikacją wyniku nie może prowadzić do kolejnych efektów ubocznych; operacje już zakończone nie są automatycznie cofane.
 
 #### MASTER-03-02 — Domknąć jeden przepływ dokumentu przez asystenta
 
@@ -334,9 +347,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Katalog i rozdzielone JSON istnieją. #381 dostarczył przez #389 cztery domyślne kafelki, z zachowaniem wcześniej zapisanych preferencji po dotychczasowej migracji. #379 pozostaje otwarty: pełny tekst porozumienia nie trafia do podglądu/PDF.
+**Już istnieje / ustalono:** Katalog i rozdzielone JSON istnieją. #381 dostarczył przez #389 cztery domyślne kafelki, z zachowaniem wcześniej zapisanych preferencji. #379/#391/#392 pozostają otwarte. #392 zawiera kandydat naprawy pełnego wzoru; nie jest to wdrożenie na main.
 
-**Następny krok:** P1 PR379_TEMPLATE_MARKDOWN: podłączyć pełny wzór, jawne wiązania 27 pól i jeden model podglądu/PDF; testować siedem paragrafów, oba podpisy, puste pola i wielostronicowy opis. Zaktualizować bazę #379 i sprawdzić końcową głowę.
+**Następny krok:** P1 PR379_TEMPLATE_MARKDOWN: zweryfikować jeden pakiet #392, nie powielać implementacji. Odbiór obejmuje wszystkie 27 pól, siedem paragrafów, oba podpisy, notę, podgląd/PDF oraz puste pola i wielostronicowy opis; wymagane końcowe CI, przegląd, scalenie i rozliczenie na main.
 
 **Odbiór:** Brak utraconych ID/pól, domyślność testowana osobno od preferencji istniejącej instalacji, renderowanie i eksport wzorów sprawdzone. Odbiór treści prawnej/kościelnej jest odrębny od CI i nie wynika z samego scalenia.
 
@@ -470,9 +483,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Wspólna regresja instrumentacji usunięta; pełne CI integracji i main jest zielone. Komplet odbioru dostępności, wydajności, bezpieczeństwa oraz urządzeń dla kolejnych zakresów pozostaje otwarty.
+**Już istnieje / ustalono:** Wspólna regresja instrumentacji usunięta; pełne CI integracji i main jest zielone. Komplet odbioru dostępności, wydajności, bezpieczeństwa oraz urządzeń dla kolejnych zakresów pozostaje otwarty. Potwierdzono brak ochrony main i rulesetów; kontrole nie są wymuszane przez GitHub.
 
-**Następny krok:** Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback.
+**Następny krok:** Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback. Uzgodnić ochronę main z wymaganymi kontrolami odpowiednimi do zmienianych ścieżek (w tym dla PR dokumentacyjnych); do czasu konfiguracji ręcznie weryfikować dokładną głowę i nie uznawać nieobecnej kontroli za sukces.
 
 **Odbiór:** Bramka ma konkretny zakres i SHA; brak wyników oznacza stan otwarty. Wydanie AI nie wymaga wszystkich przyszłych specjalizacji OpenMed ani 93 integracji Androida, lecz wymaga odbioru faktycznie włączonych funkcji.
 

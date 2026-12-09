@@ -105,8 +105,8 @@
           "acceptance": "Każdy rozpatrywany PR ma porównanie z aktualnym main i rozstrzygnięcie: obecne, brak, zastąpione lub odłożone. Zamknięcie PR nie jest dowodem wdrożenia. Nie blokować naprawy P0 pełnym przeglądem całej historii.",
           "focus": "Rozliczyć aktualną kolejkę PR i wybrane pozostałości historyczne",
           "status": "partial",
-          "existing": "Audyt #386 scalono, #387 rozliczono jako skonsolidowany duplikat. Przejrzano #379/#381/#383; #381/#383/#388 przyjęto przez #389. #379 ma niezależny P1; szersza historia pozostaje częściowo rozliczona.",
-          "nextStep": "Prowadzić rejestr: PR, aktualny SHA, brakująca zmiana, odpowiednik na main, decyzja i dowód; badać tylko nierozliczone różnice.",
+          "existing": "Audyt #386 scalono, #387 rozliczono jako skonsolidowany duplikat. Przejrzano #379/#381/#383; #381/#383/#388 przyjęto przez #389. #379 ma niezależny P1; szersza historia pozostaje częściowo rozliczona. #390 scalono jako aktualizację dokumentacji. #392 zawiera historie #379 i #391; porównania wskazują odpowiednio 0 commitów za / 21 przed oraz 0 za / 2 przed. Trzy PR nadal formalnie otwarte.",
+          "nextStep": "Rozliczać #392 jako jeden kandydat integracji; #379/#391 pozostawić do formalnego rozliczenia po potwierdzonym przyjęciu i zgodności historii. Zachować rejestr: PR, SHA, różnica, decyzja i dowód; badać tylko nierozliczone różnice.",
           "dependsOn": [],
           "evidencePaths": [
             "docs/audits/historical-pr-reconciliation-2026-12-08.md"
@@ -148,8 +148,8 @@
           "acceptance": "Rejestr wskazuje dokładny commit, zakończone kontrole, artefakt i podpis. Udany test aktualizacji/odtworzenia bez utraty danych; brak kontroli nie jest sukcesem. Wyzwalacz REUSE obejmuje main, a polityka wymaganych kontroli jest jawnie ustalona.",
           "focus": "Potwierdzić sprawdzoną podstawę i pochodzenie APK",
           "status": "partial",
-          "existing": "Pełne CI main 18f3c7de4be888f0391a7675eff5b02d6449efcb zakończone sukcesem; tag debug-latest i APK wskazują ten commit. Zapisano hash i tryb podpisu: tymczasowy klucz debugowy GitHub Actions. REUSE uruchamia się po push do main.",
-          "nextStep": "Skonfigurować istniejący stały klucz według security/android-signing/README.md, porównać certyfikat z zainstalowaną aplikacją i wykonać aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu. Zachować procedurę kopii z AUTOMATIC_ENCRYPTED_RECOVERY; nie usuwać instalacji bez potwierdzonego odtworzenia. Uzgodnić politykę wymaganych kontroli.",
+          "existing": "Pełne CI main 18f3c7de4be888f0391a7675eff5b02d6449efcb zakończone sukcesem; tag debug-latest i APK wskazują ten commit. Zapisano hash i tryb podpisu: tymczasowy klucz debugowy GitHub Actions. REUSE uruchamia się po push do main. Na aktualnym main 73b2bc936ee8c32da60203758a0543ad9869d93b (#390, wyłącznie dokumentacja) zakończył się REUSE; nie uruchamiano Android CI na tej głowie. debug-latest nadal dotyczy 18f3c7d.",
+          "nextStep": "Skonfigurować istniejący stały klucz według security/android-signing/README.md, porównać certyfikat z zainstalowaną aplikacją i wykonać aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu. Zachować procedurę kopii z AUTOMATIC_ENCRYPTED_RECOVERY; nie usuwać instalacji bez potwierdzonego odtworzenia. Uzgodnić politykę wymaganych kontroli. Nie zmieniać ani nie ujawniać klucza bez uprawnionej decyzji; przed użyciem sprawdzić zgodność certyfikatu, kopię i możliwość odtworzenia.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -315,11 +315,11 @@
         {
           "id": "MASTER-03-01",
           "scope": "Historia, projekty, kontekst, narzędzia i potwierdzanie operacji; odseparowanie danych klinicznych.",
-          "acceptance": "Pełny przepływ zachowuje historię/projekt po restarcie i respektuje zakres oraz cofnięcie zgody podczas potwierdzenia. Żadna operacja zewnętrzna nie wykonuje się bez autoryzacji; dane kliniczne są odseparowane.",
+          "acceptance": "Pełny przepływ zachowuje historię/projekt po restarcie i respektuje zakres oraz cofnięcie zgody podczas potwierdzenia. Żadna operacja zewnętrzna nie wykonuje się bez autoryzacji; dane kliniczne są odseparowane. Anulowanie przed wykonaniem, podczas potwierdzenia lub autoryzacji oraz przed publikacją wyniku nie może prowadzić do kolejnych efektów ubocznych; operacje już zakończone nie są automatycznie cofane.",
           "focus": "Połączyć tekstową rozmowę, historię i koordynator narzędzi",
           "status": "partial",
-          "existing": "Historia, projekty, szyfrowany magazyn, AssistantTurnCoordinator i rejestr narzędzi istnieją; ekran nie używa ich do generowania.",
-          "nextStep": "Podłączyć tekstowy przepływ z LLM, zakresem kontekstu i autoryzacją; rozwijać równolegle z głosem.",
+          "existing": "Historia, projekty, szyfrowany magazyn, AssistantTurnCoordinator i rejestr narzędzi istnieją; ekran nie używa ich do generowania. W #392 (poza main) znajduje się naprawa późnego wykonania narzędzi po anulowaniu; sześć regresji ujawniło błąd przed poprawką. Końcowe CI i scalenie nie są jeszcze potwierdzone.",
+          "nextStep": "Najpierw odebrać AI_CANCEL_LATE_TOOL_EXECUTION niezależnie od integracji LLM: sprawdzić końcową głowę #392 i pełne CI. Następnie podłączyć tekstowy przepływ z LLM, zakresem kontekstu i autoryzacją; rozwijać równolegle z głosem.",
           "dependsOn": [
             "MASTER-01-01",
             "MASTER-01-03"
@@ -330,7 +330,10 @@
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantToolRegistry.kt"
           ],
           "priority": "P1",
-          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "findingRefs": [
+            "AI_CANCEL_LATE_TOOL_EXECUTION"
+          ]
         },
         {
           "id": "MASTER-03-02",
@@ -592,8 +595,8 @@
           "acceptance": "Brak utraconych ID/pól, domyślność testowana osobno od preferencji istniejącej instalacji, renderowanie i eksport wzorów sprawdzone. Odbiór treści prawnej/kościelnej jest odrębny od CI i nie wynika z samego scalenia.",
           "focus": "Uzgodnić katalog i widoczność istniejących dokumentów",
           "status": "partial",
-          "existing": "Katalog i rozdzielone JSON istnieją. #381 dostarczył przez #389 cztery domyślne kafelki, z zachowaniem wcześniej zapisanych preferencji po dotychczasowej migracji. #379 pozostaje otwarty: pełny tekst porozumienia nie trafia do podglądu/PDF.",
-          "nextStep": "P1 PR379_TEMPLATE_MARKDOWN: podłączyć pełny wzór, jawne wiązania 27 pól i jeden model podglądu/PDF; testować siedem paragrafów, oba podpisy, puste pola i wielostronicowy opis. Zaktualizować bazę #379 i sprawdzić końcową głowę.",
+          "existing": "Katalog i rozdzielone JSON istnieją. #381 dostarczył przez #389 cztery domyślne kafelki, z zachowaniem wcześniej zapisanych preferencji. #379/#391/#392 pozostają otwarte. #392 zawiera kandydat naprawy pełnego wzoru; nie jest to wdrożenie na main.",
+          "nextStep": "P1 PR379_TEMPLATE_MARKDOWN: zweryfikować jeden pakiet #392, nie powielać implementacji. Odbiór obejmuje wszystkie 27 pól, siedem paragrafów, oba podpisy, notę, podgląd/PDF oraz puste pola i wielostronicowy opis; wymagane końcowe CI, przegląd, scalenie i rozliczenie na main.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -857,8 +860,8 @@
           "acceptance": "Bramka ma konkretny zakres i SHA; brak wyników oznacza stan otwarty. Wydanie AI nie wymaga wszystkich przyszłych specjalizacji OpenMed ani 93 integracji Androida, lecz wymaga odbioru faktycznie włączonych funkcji.",
           "focus": "Stosować bramkę jakości przy każdym wybranym wydaniu",
           "status": "partial",
-          "existing": "Wspólna regresja instrumentacji usunięta; pełne CI integracji i main jest zielone. Komplet odbioru dostępności, wydajności, bezpieczeństwa oraz urządzeń dla kolejnych zakresów pozostaje otwarty.",
-          "nextStep": "Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback.",
+          "existing": "Wspólna regresja instrumentacji usunięta; pełne CI integracji i main jest zielone. Komplet odbioru dostępności, wydajności, bezpieczeństwa oraz urządzeń dla kolejnych zakresów pozostaje otwarty. Potwierdzono brak ochrony main i rulesetów; kontrole nie są wymuszane przez GitHub.",
+          "nextStep": "Zdefiniować zakres danego wydania i zebrać odpowiadające mu regresje, dostępność, wydajność, bezpieczeństwo, SBOM, migrację oraz rollback. Uzgodnić ochronę main z wymaganymi kontrolami odpowiednimi do zmienianych ścieżek (w tym dla PR dokumentacyjnych); do czasu konfiguracji ręcznie weryfikować dokładną głowę i nie uznawać nieobecnej kontroli za sukces.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -2519,7 +2522,7 @@
   ],
   "progress": {
     "baseline": "18f3c7de4be888f0391a7675eff5b02d6449efcb",
-    "verifiedAt": "2026-12-09T19:00:16Z",
+    "verifiedAt": "2026-12-09T19:38:00Z",
     "pullRequests": [
       {
         "pr": 378,
@@ -2591,7 +2594,8 @@
         "findingRefs": [
           "PR379_TEMPLATE_MARKDOWN"
         ],
-        "nextStep": "Zintegrować bieżący main z pełną naprawą P0, naprawić pełny wzór/podgląd/PDF i zweryfikować nową końcową głowę; szczegóły w MASTER-07-01."
+        "nextStep": "Nie scalać odrębnie; po odebraniu #392 sprawdzić przyjęcie zmian oraz formalny stan #379. Historyczne wyniki jego własnej głowy pozostają bez zmian.",
+        "candidateIntegrationPr": 392
       },
       {
         "pr": 380,
@@ -2803,6 +2807,89 @@
         "mergeableState": "unknown",
         "mergedAt": "2026-12-09T18:48:38Z",
         "closedAt": "2026-12-09T18:48:38Z"
+      },
+      {
+        "pr": 390,
+        "head": "436775f41ec9e4a0579db836af9d0ea6153b058c",
+        "state": "closed",
+        "merged": true,
+        "mergeSha": "73b2bc936ee8c32da60203758a0543ad9869d93b",
+        "mergedAt": "2026-12-09T19:05:28Z",
+        "deliveryScope": "documentation_only"
+      },
+      {
+        "pr": 391,
+        "head": "1f086b8f990402a0e9f1685a71ef2ec222fec38c",
+        "state": "open",
+        "merged": false,
+        "mergeable": true,
+        "mergeSha": null,
+        "candidateIntegrationPr": 392,
+        "workflowRuns": [
+          {
+            "id": 48384046157,
+            "name": "Android prototype build",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48384046157"
+          },
+          {
+            "id": 48384046327,
+            "name": "Repository compliance (alfa)",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48384046327"
+          },
+          {
+            "id": 48384046148,
+            "name": "Android GUI validation",
+            "status": "completed",
+            "conclusion": "failure",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48384046148"
+          }
+        ],
+        "notes": "Przebieg GUI nieudany. Według opisu #392 jedna z 310 asercji aplikacji dotyczy f10 rozdzielonego granicą strony; nie jest to odebrana naprawa."
+      },
+      {
+        "pr": 392,
+        "head": "de5e88847892b8d4e847a870881a659174e06edf",
+        "state": "open",
+        "merged": false,
+        "mergeable": true,
+        "mergeSha": null,
+        "base": "73b2bc936ee8c32da60203758a0543ad9869d93b",
+        "includesPrs": [
+          379,
+          391
+        ],
+        "workflowRuns": [
+          {
+            "id": 48388245560,
+            "name": "Android GUI validation",
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245560"
+          },
+          {
+            "id": 48388246054,
+            "name": "Android prototype build",
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388246054"
+          },
+          {
+            "id": 48388245829,
+            "name": "Repository compliance (alfa)",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48388245829"
+          }
+        ],
+        "findings": [
+          "PR379_TEMPLATE_MARKDOWN",
+          "AI_CANCEL_LATE_TOOL_EXECUTION"
+        ],
+        "notes": "Kandydat integracji. Nie scalać na podstawie samego opisu lub REUSE; sprawdzić bieżącą głowę, review i komplet CI."
       }
     ],
     "master00": "partial",
@@ -2894,7 +2981,9 @@
         "method": "SHA-256 bezpośrednio wgranego APK z logu GUI push/main jest identyczne z digestem zasobu GitHub Release; odczytany tag i deklaracja commitu wskazują ten sam main. Zasób zaktualizowano w trakcie udanej publikacji."
       },
       "notIncludedPrs": [
-        379
+        379,
+        391,
+        392
       ],
       "deviceUpgradeVerified": false,
       "note": "Pakiet testowy. Wyniki emulatora nie są dowodem zgodności podpisu i bezstratnej aktualizacji istniejącej instalacji."
@@ -2916,12 +3005,14 @@
         "https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/branches/main",
         "https://api.github.com/repos/bartoszruta26-droid/mObywatel-2.0/rulesets",
         "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/18f3c7de4be888f0391a7675eff5b02d6449efcb/.github/workflows/reuse.yaml"
-      ]
+      ],
+      "recheckedAt": "2026-12-09T19:38:00Z"
     },
     "blockers": [
-      "P1 formularza #379: pełny wzór z 27 polami nie dociera do podglądu/PDF; zakres blokady tylko odbiór tego formularza.",
+      "P1 formularza #379 i anulowania AI: naprawy w #392, ale odbiór końcowego CI i scalenie nadal otwarte.",
       "Brak odebranej integracji rzeczywistego LLM i TTS; fundamenty są obecne.",
-      "Brak potwierdzonego testu aktualizacji/odtworzenia danych na fizycznym urządzeniu; sprawdzić zgodność klucza podpisującego przed aktualizacją."
+      "Brak potwierdzonego testu aktualizacji/odtworzenia danych na fizycznym urządzeniu; sprawdzić zgodność klucza podpisującego przed aktualizacją.",
+      "P0: brak wymuszonych kontroli main; do uzgodnienia polityka i ręczna weryfikacja przed scaleniem."
     ],
     "previousAuditSnapshot": {
       "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
@@ -3140,7 +3231,37 @@
           "Test 27 odmiennych wartości, polskich znaków, pustych pól i długiego opisu na kilku stronach przez rzeczywistą ścieżkę podglądu/eksportu.",
           "Aktualna baza z pełną naprawą migracji, przegląd i pełne CI nowej głowy; odbiór techniczny odrębny od oceny prawnej."
         ],
-        "scheduling": "Naprawa konkretnego formularza; nie czeka na ukończenie AI, całego MASTER-07-02 ani PAdES."
+        "scheduling": "Naprawa konkretnego formularza; nie czeka na ukończenie AI, całego MASTER-07-02 ani PAdES. Implementacja w kandydacie #392; blokada odbioru na main pozostaje do potwierdzenia CI i scalenia.",
+        "candidatePr": 392,
+        "candidateHead": "de5e88847892b8d4e847a870881a659174e06edf",
+        "candidateStatus": "pending_ci_and_merge"
+      },
+      {
+        "key": "AI_CANCEL_LATE_TOOL_EXECUTION",
+        "priority": "P1",
+        "status": "blocked",
+        "ownerTask": "MASTER-03-01",
+        "sourcePr": 392,
+        "candidatePr": 392,
+        "candidateHead": "de5e88847892b8d4e847a870881a659174e06edf",
+        "candidateStatus": "pending_ci_and_merge",
+        "summary": "Koordynator i rejestr narzędzi wymagały kontroli anulowania, aby zapobiec kolejnym operacjom po anulowaniu tury.",
+        "blocks": [
+          "activation_of_assistant_tool_execution"
+        ],
+        "evidence": {
+          "regressionOnlyHead": "6b21bf980caf47113746b2d5f1dc7b7bc8c3e7ac",
+          "runUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48385879364/job/148596100302",
+          "reportedTests": 1431,
+          "reportedFailures": 6,
+          "source": "Opis PR #392; wyników logów nie analizowano ponownie w tym audycie."
+        },
+        "acceptance": [
+          "Sześć regresji przechodzi na końcowej głowie i w pełnym CI.",
+          "Anulowanie przed rundą, wykonaniem, po potwierdzeniu/autoryzacji i przed publikacją wyniku; brak późniejszych operacji, zachowane zgody, limity i zakresy.",
+          "Przegląd, scalenie, dowody właściwego main; nie utożsamiać z ukończeniem LLM ani z cofnięciem już zakończonych działań."
+        ],
+        "scheduling": "Wspólny kandydat #392, lecz osobny odbiór. P0, jeśli analogiczny błąd dotyczy rzeczywiście aktywnej ścieżki produkcyjnej."
       }
     ],
     "androidPlanDelivery": {
@@ -3151,7 +3272,24 @@
       "subtasks": 372,
       "capabilityImplementationStatus": "planning_only",
       "note": "Scalono informacyjne ekrany i plan. Nie aktywowano 93 operacji systemowych; źródłowe bramki AI i owner/reuse pozostają."
-    }
+    },
+    "currentRepositoryHead": {
+      "sha": "73b2bc936ee8c32da60203758a0543ad9869d93b",
+      "pr": 390,
+      "changeScope": "documentation_only",
+      "workflowRuns": [
+        {
+          "id": 48381705937,
+          "name": "Repository compliance (alfa)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48381705937"
+        }
+      ],
+      "androidRuns": "not_triggered_on_documentation_only_head",
+      "lastFullAndroidCiSha": "18f3c7de4be888f0391a7675eff5b02d6449efcb"
+    },
+    "auditSnapshotPrecision": "minute"
   },
   "previousBaseline": "2bf48a980269c2d967fff423f487018d66875ecd",
   "statusDefinitions": {
@@ -3234,6 +3372,22 @@
       ],
       "note": "Pierwotna data, baza i zakres audytu pozostają historyczną migawką; nie wykonano ponownego audytu wszystkich modułów ani testu fizycznego telefonu.",
       "executionMethod": "Bezpośrednie operacje GitHub i istniejące CI. GitHub AutoPilot, wskazany podczas kontynuacji, nie był udostępniony w tej sesji; nie przypisuje się mu wykonania zmian. To ograniczenie sesji, nie ustalenie dotyczące implementacji mostu AB."
+    },
+    "queueReaudit": {
+      "date": "2026-12-09",
+      "timeLocal": "20:38",
+      "repositoryHead": "73b2bc936ee8c32da60203758a0543ad9869d93b",
+      "previousProgressSnapshot": "2026-12-09T19:00:16Z",
+      "scope": "Ponowny audyt kolejki, metadanych PR, relacji historii, workflow runs, ochrony main i release; bez lokalnego Gradle, telefonu, przeglądu wszystkich różnic kodu i oceny prawnej.",
+      "queueCoverage": {
+        "unfinished": 35,
+        "scheduled": 35,
+        "completedExcluded": [
+          "MASTER-00-02"
+        ]
+      },
+      "preserved": "36 MASTER, zależności, identyfikatory źródłowe, statusy zadań, AI_FIRST i odłożone zakresy; nie przypisano osób ani terminów.",
+      "note": "Wyniki CI stanowią migawkę; przed decyzją należy odczytać bieżące wyniki."
     }
   },
   "androidOwnershipSemantics": "Zachować owner jako właściciela rozszerzenia / aktywacji. reuseFromTasks wskazuje wcześniejszy wspólny mechanizm domenowy. Nie zamieniać tych relacji w twarde zależności całych epików ani aktywować odłożonych funkcji Androida przed AI. W razie przyszłej zmiany semantyki owner na właściciela mechanizmu trzeba dodać osobne activationOwner; sam transfer owner wywołuje zależności wstecz.",
@@ -3646,23 +3800,34 @@
   },
   "nextActions": [
     {
+      "order": 1,
       "priority": "P0",
       "taskIds": [
-        "MASTER-00-03"
+        "MASTER-00-01",
+        "MASTER-00-03",
+        "MASTER-11-01",
+        "MASTER-11-02"
       ],
-      "result": "Potwierdzić zgodność podpisu oraz aktualizację/odtworzenie bez utraty danych na fizycznym urządzeniu; CI i testowe APK są już odebrane.",
-      "order": 1
+      "result": "Rozliczyć aktywną kolejkę PR; utrzymać bramkę jakości stale, potwierdzić podpis i bezstratne odtworzenie na urządzeniu, a wydanie dopuścić dopiero po spełnieniu zależności. Nie wstrzymywać niezależnego rozwoju AI.",
+      "releaseGateOnly": [
+        "MASTER-11-02"
+      ],
+      "parallelCompanions": []
     },
     {
+      "order": 2,
       "priority": "P1",
       "taskIds": [
         "MASTER-07-01"
       ],
+      "result": "Odebrać jeden pakiet #392 (formularz #379/#391 oraz anulowanie AI); po kompletnym CI, przeglądzie i potwierdzeniu scalenia rozliczyć oba ustalenia oddzielnie. P1 dotyczy konkretnego braku, nie całego katalogu P2.",
       "findingRefs": [
-        "PR379_TEMPLATE_MARKDOWN"
+        "PR379_TEMPLATE_MARKDOWN",
+        "AI_CANCEL_LATE_TOOL_EXECUTION"
       ],
-      "result": "Domknąć pełny wzór porozumienia #379: 27 pól, siedem paragrafów, podgląd i PDF. Naprawa nie czeka na AI.",
-      "order": 2
+      "relatedOwnerTasks": [
+        "MASTER-03-01"
+      ]
     },
     {
       "order": 3,
@@ -3683,9 +3848,11 @@
       "taskIds": [
         "MASTER-01-03",
         "MASTER-03-01",
-        "MASTER-03-02"
+        "MASTER-03-02",
+        "MASTER-04-02",
+        "MASTER-04-03"
       ],
-      "result": "Tekstowa rozmowa i jeden pełny przepływ dokumentu; bez czekania na całą ścieżkę głosową."
+      "result": "Tekstowa rozmowa i jeden pełny przepływ dokumentu; dostępność i wspólną kolejkę UI odbierać przy zmienianych ekranach, bez czekania na całą ścieżkę głosową."
     },
     {
       "order": 5,
@@ -3710,19 +3877,38 @@
     },
     {
       "order": 7,
-      "priority": "P2/P3",
+      "priority": "P2",
       "taskIds": [
-        "MASTER-06-01",
         "MASTER-07-02",
+        "MASTER-07-03",
+        "MASTER-08-01",
         "MASTER-08-02",
+        "MASTER-08-03",
         "MASTER-09-01",
         "MASTER-09-02",
-        "MASTER-09-03",
+        "MASTER-09-03"
+      ],
+      "result": "Domknąć istniejące moduły dokumentów, OWD/QR, ruchu, Nextcloud, poczty i kopii. Niezbędny test odtworzenia dla P0 realizować wcześniej bez zamykania całego MASTER-09-03."
+    },
+    {
+      "order": 8,
+      "priority": "P2",
+      "taskIds": [
+        "MASTER-06-01",
+        "MASTER-06-02",
+        "MASTER-06-03"
+      ],
+      "result": "Odłożony serwer i specjalizacje OpenMed po odbiorze lokalnego zakresu i właściwych bramkach."
+    },
+    {
+      "order": 9,
+      "priority": "P3",
+      "taskIds": [
         "MASTER-10-01",
         "MASTER-10-02",
         "MASTER-10-03"
       ],
-      "result": "Dalsze moduły po właściwych zależnościach i bramce AI; P0 naprawiać niezależnie od tej kolejności."
+      "result": "Odłożone rozszerzenia Androida po bramce AI albo jawnej decyzji właściciela."
     }
   ],
   "releaseMilestones": [
