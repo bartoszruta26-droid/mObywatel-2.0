@@ -212,3 +212,44 @@ W dziale Służba szkolnictwa wyższego dostępne są karty przesłanek, autoref
 - Historyczny tekst z 1985 r.: https://eli.gov.pl/api/acts/DU/1985/202/text.html
 - PSWiN: https://eli.gov.pl/eli/DU/2026/1362/ogl
 - RDN — aktualne dokumenty: https://www.rdn.gov.pl/postepowanie-profesorskie.wymagania-dokumentacyjne-wnioskow-w-sprawie-nadania-tytulu-profesora.html
+
+## 16. PROFESOR NADZWYCZAJNY INSTYTUTU A INDYWIDUALNY WNIOSEK O TYTUŁ PROFESORA
+
+### 16.1. Stanowisko wewnętrzne a państwowy tytuł
+
+Osoba pełniąca rzeczywistą funkcję profesora nadzwyczajnego instytutu naukowego (Professor Extraordinarius Instituti), także instytutu kościelnego, może indywidualnie ubiegać się o państwowy tytuł profesora, jeżeli spełnia przesłanki art. 227 Prawa o szkolnictwie wyższym i nauce (PSWiN). Samo stanowisko wewnętrzne nie nadaje tytułu państwowego i nie jest warunkiem złożenia wniosku. Analogicznie o tytuł może ubiegać się profesor instytutu, profesor wizytujący, profesor honorowy, niezależny badacz lub wolontariusz naukowy, o ile spełnia właściwe przesłanki ustawowe.
+
+W nauce tryb zwyczajny z art. 227 ust. 1 pkt 1 wymaga stopnia doktora habilitowanego, wybitnych osiągnięć naukowych oraz ustawowego doświadczenia badawczego. Wyjątkowo art. 227 ust. 2 pozwala nadać tytuł osobie posiadającej stopień doktora, w przypadku uzasadnionym najwyższą jakością osiągnięć naukowych lub artystycznych. Nie jest to wyjątek pozwalający uzyskać tytuł w naukach teologicznych bez doktoratu. Nie należy utożsamiać historycznej możliwości profesury bez stopnia z obowiązującymi wymaganiami art. 227. RDN ocenia spełnienie przesłanek na podstawie rzeczywistego dorobku i dokumentacji.
+
+### 16.2. Status instytutu i niezależność kandydata
+
+Art. 227–228 PSWiN nie uzależniają indywidualnego wniosku o tytuł profesora od zatrudnienia na uczelni, posiadania przez macierzysty instytut kategorii naukowej B+, A lub A+, uprawnień doktorskich lub habilitacyjnych ani zatrudniania określonej liczby badaczy. Wymogi dotyczące ewaluacji instytucji i uprawnień do nadawania stopni nie są wymaganiami instytucjonalnymi tego indywidualnego postępowania.
+
+Art. 7 ust. 1 pkt 8 może obejmować kościelny instytut prowadzący głównie działalność naukową w sposób samodzielny i ciągły. Badania przeprowadzone w takim instytucie mogą być elementem dorobku kandydata; ich rzeczywisty charakter naukowy, afiliację, indywidualny wkład i jakość należy udokumentować. Samo nazwanie jednostki instytutem naukowym lub powierzenie funkcji profesorskiej nie stanowi dowodu jakości badań.
+
+### 16.3. Doświadczenie badawcze i osiągnięcia praktyczne
+
+Art. 227 ust. 1 pkt 1 lit. b przewiduje alternatywne formy doświadczenia: uczestnictwo w pracach zespołów badawczych realizujących projekty finansowane w drodze konkursów krajowych lub zagranicznych, odbycie staży naukowych w instytucjach naukowych (w tym zagranicznych) lub prowadzenie badań naukowych albo prac rozwojowych w instytucjach naukowych (w tym zagranicznych). Przepis nie wymaga wprost stosunku pracy jako podstawy prowadzenia badań. Wolontariat może być podstawą faktycznej działalności badawczej, z zachowaniem właściwego prawa i udokumentowaniem jej zakresu; nie zastępuje wymaganego stopnia ani oceny naukowej.
+
+Art. 227 ust. 3 uwzględnia zrealizowane oryginalne osiągnięcia projektowe, konstrukcyjne, technologiczne lub artystyczne. Dokumentacja powinna wskazywać rzeczywisty indywidualny wkład, metodę, rezultaty, wdrożenia i ich naukowe znaczenie. Nie oznacza to automatycznego spełnienia warunku wybitnych osiągnięć ani zniesienia wymogu odpowiedniego stopnia.
+
+### 16.4. Procedura indywidualna
+
+1. Kandydat ustala właściwą dziedzinę lub dziedzinę i dyscyplinę oraz podstawę z art. 227 ust. 1 albo ust. 2.
+2. Przygotowuje wniosek do Rady Doskonałości Naukowej (RDN), dokument stopnia, autoreferat, wykaz osiągnięć, dokumenty potwierdzające doświadczenie i aktualnie wymagane oświadczenia.
+3. RDN prowadzi postępowanie według art. 228 PSWiN, w tym zasięga opinii pięciu recenzentów w zakresie spełnienia przesłanek nadania tytułu.
+4. W przypadku pozytywnej decyzji RDN występuje do Prezydenta RP z wnioskiem o nadanie tytułu w terminie 21 dni od dnia wydania decyzji (art. 230 ust. 1).
+5. Tytuł nadaje Prezydent RP zgodnie z art. 178 ust. 4. Pozytywna ocena RDN nie jest jeszcze aktem nadania tytułu. Nie należy wysyłać bezpośrednio do Prezydenta własnego wniosku w miejsce ustawowego postępowania przed RDN.
+
+### 16.5. Odrębność § 9 umowy z KEP
+
+Szczególny mechanizm uznawania kościelnego tytułu naukowego profesora z § 9 umowy Rządu RP z KEP z 1 lipca 1999 r. dotyczy szkół wyższych objętych umową. Nie rozciąga się automatycznie na wszystkie kościelne instytuty naukowe. Wykładnia statyczna odesłań do ustawy z 1990 r. nie zmienia sama przez się zakresu podmiotowego umowy. Dodatkowo pozostaje nierozstrzygnięte współczesne zastosowanie tej procedury. Indywidualna droga z art. 227–230 PSWiN jest odrębna od zawiadomienia Prezydenta RP z § 9 ust. 2.
+
+### 16.6. Wniosek praktyczny
+
+Nie trzeba tworzyć uniwersytetu ani uzyskiwać przez instytut kategorii B+ wyłącznie po to, aby jego badacz mógł ubiegać się o państwowy tytuł profesora. Należy udokumentować rzeczywistą działalność naukową, właściwy stopień, osiągnięcia i pozostałe wymagania ustawowe. Formularze działu Służba szkolnictwa wyższego służą przygotowaniu i ewidencjonowaniu autentycznej dokumentacji; nie nadają stopni, tytułów ani kompetencji.
+
+Źródła:
+- PSWiN, art. 7, 178, 227, 228 i 230: https://eli.gov.pl/eli/DU/2026/1362/ogl
+- RDN — wymagania dokumentacyjne: https://www.rdn.gov.pl/postepowanie-profesorskie.wymagania-dokumentacyjne-wnioskow-w-sprawie-nadania-tytulu-profesora.html
+- Umowa Rządu RP z KEP, § 1, 8–9: https://eli.gov.pl/api/acts/DU/1999/727/text.html

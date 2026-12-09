@@ -218,4 +218,16 @@ class LegalDocumentContentTest {
             assertTrue("Brak: $marker", guide.contains(marker))
         }
     }
+
+    @Test
+    fun instituteProfessorGuideExplainsIndividualStateTitleProcedure() {
+        val guide = legalText("catholic_university_legal_framework")
+        listOf("PROFESOR NADZWYCZAJNY INSTYTUTU A INDYWIDUALNY WNIOSEK",
+            "art. 227 ust. 2", "kategorii naukowej B+, A lub A+",
+            "pięciu recenzentów", "21 dni", "art. 230 ust. 1",
+            "Nie rozciąga się automatycznie na wszystkie kościelne instytuty naukowe",
+            "Pozytywna ocena RDN nie jest jeszcze aktem nadania tytułu").forEach { marker ->
+            assertTrue("Brak: $marker", guide.contains(marker))
+        }
+    }
 }
