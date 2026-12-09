@@ -5,6 +5,22 @@ SPDX-License-Identifier: CC0-1.0
 
 # Audyt i uporządkowanie listy prac — 2026-12-09
 
+## Aktualizacja wykonania — 20:00:16 Europe/Warsaw
+
+Poniższe sekcje 1 i dalsze zachowują pierwotną migawkę audytu z 19:14. Bieżące ustalenia wykonania są w tej aktualizacji oraz w nadrzędnej liście MD/JSON. Nie wykonano ponownego audytu całego kodu.
+
+- [#386](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/386) scalono; [#387](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/387) zamknięto jako duplikat po przeniesieniu wybranych uzupełnień.
+- [#389](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/389) dostarczył przejrzane #381, #383 i pełną naprawę #388. Wynikowy main: `18f3c7de4be888f0391a7675eff5b02d6449efcb`. JVM, instrumentacja, build i REUSE zakończyły się sukcesem dla integracji oraz tego main.
+- Przyczyna wspólnej regresji: trzy późniejsze zmiany pól archiwalnego agregatu. Runtime czyta osobne zasoby; 255 historycznych plików nie zmieniło się od ostatniej zielonej bazy. Test otrzymał własny niezmienny wzorzec z przypiętym SHA-256 i nadal porównuje wszystkie historyczne pola. Treści produkcyjnych nie zmieniono.
+- MASTER-00-02 zamknięto po rzeczywistym odbiorze. Dawne scope/acceptance zachowano w scopeHistory. Niezależny P1 formularza #379 przeniesiono jawnie do MASTER-07-01; nie przypisano #379 wyniku CI #389.
+- [Przegląd formularza #379](civic-agreement-rendering-review-2026-12-09.md) potwierdził brak pełnej treści templateMarkdown w podglądzie/PDF. Potrzebne są wiązania 27 pól, § 1–7, oba podpisy, puste wartości i wielostronicowy opis. Cały PR pozostaje otwarty.
+- debug-latest i APK wskazują `18f3c7de4be888f0391a7675eff5b02d6449efcb`. Tryb podpisu: tymczasowy klucz debugowy GitHub Actions. Dowód aktualizacji/odtworzenia danych na fizycznym urządzeniu pozostaje otwarty; samo CI i testowy pakiet go nie zastępują.
+- Plan 93 integracji/372 podzadań nadal jest planning_only. UI-01–03 znajduje się na main, lecz pełny odbiór wyglądu i dostępności pozostaje osobny.
+
+Aktualny rozkład 36 MASTER: `{"partial": 21, "done": 1, "planned": 4, "needs_verification": 3, "deferred": 6, "device_validation_required": 1}`. Historyczne liczby w dalszej części odnoszą się do pierwotnej migawki. Bieżące statusy, formalne stany PR, dokładne checkout SHA, kontrole i metadane APK zapisano w [JSON](../roadmaps/master-development-roadmap.json).
+
+
+
 ## 1. Wniosek i zakres
 
 Najpierw trzeba usunąć wspólny błąd testu zgodności zasobów, następnie podłączyć istniejące fundamenty AI do rzeczywistego silnika i jednego pełnego przepływu użytkownika. Projekt ma dużo zaimplementowanych elementów, których ogólna lista prac nie odróżnia od planów. Samo scalenie dokumentacji, obecność klasy albo zaznaczenie pola w historycznym PR nie potwierdzają działania funkcji w aktualnym APK.
@@ -166,3 +182,4 @@ To częściowe rozliczenie, nie pełny audyt wszystkich historycznych PR.
 | [#87](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/87) | [Scalony #120](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/120) wdrożył selektywnie AtomicFile; wcześniejszy raport potwierdzał sumy i ponowienia. | Oddzielnie rozliczyć pozostałe zmiany katalogu SVG; nie scalać całej starej gałęzi. |
 
 Uzupełnienia sprawdzono względem przypiętych źródeł: 26 unikalnych ID blueprint, 18 odłożonych G i 2 wyłączenia, kompletność dotychczasowych 36 MASTER / 93 funkcji / 372 podzadań oraz spójność Markdown/JSON. Nie wykonano dodatkowej kompilacji Androida ani odbioru urządzenia.
+
