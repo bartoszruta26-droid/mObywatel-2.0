@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.dp
 /** Non-executable backlog. Existing features elsewhere are not disabled by this catalog. */
 internal data class AndroidIntegrationPlanEntry(val id: String, val title: String, val priority: String)
 
+internal data class AndroidIntegrationCapability(val id: String, val title: String, val parentId: String, val technology: String)
+internal data class AndroidIntegrationSection(val number: Int, val title: String, val capabilities: List<AndroidIntegrationCapability>)
+
 internal object AndroidIntegrationPlan {
     const val status = "W przygotowaniu"
     const val developmentPriority = "AI"
@@ -36,6 +39,116 @@ internal object AndroidIntegrationPlan {
         AndroidIntegrationPlanEntry("AND-19", "Mapy, edytory i komunikatory", "P3"),
         AndroidIntegrationPlanEntry("AND-20", "Wymiana między aplikacjami", "P3")
     )
+
+    /** Each item is a separate inert entry, mapped to an existing backlog task. */
+    val sections = listOf(
+        AndroidIntegrationSection(1, "1. Udostępnianie dokumentów innym aplikacjom", listOf(
+            AndroidIntegrationCapability("share_single", "Udostępnij jeden dokument", "AND-01", "ACTION_SEND"),
+            AndroidIntegrationCapability("share_multiple", "Udostępnij wiele dokumentów", "AND-01", "ACTION_SEND_MULTIPLE"),
+            AndroidIntegrationCapability("view_external", "Otwórz dokument w innej aplikacji", "AND-01", "ACTION_VIEW"),
+            AndroidIntegrationCapability("file_provider", "Bezpieczne udostępnianie plików", "AND-01", "FileProvider; tymczasowe uprawnienia URI"),
+            AndroidIntegrationCapability("documents_provider", "Systemowy dostawca dokumentów", "AND-03", "DocumentsProvider"),
+            AndroidIntegrationCapability("saf", "Dostęp do plików lokalnych i chmurowych", "AND-06", "Storage Access Framework"),
+            AndroidIntegrationCapability("create_document", "Zapisz dokument w wybranym miejscu", "AND-01", "ACTION_CREATE_DOCUMENT"),
+            AndroidIntegrationCapability("open_document", "Wybierz pojedynczy plik", "AND-06", "ACTION_OPEN_DOCUMENT"),
+            AndroidIntegrationCapability("open_tree", "Wybierz katalog dokumentów", "AND-06", "ACTION_OPEN_DOCUMENT_TREE"),
+            AndroidIntegrationCapability("share_receipt", "Przekaż wystawiony rachunek PDF", "AND-01", "Sharesheet: poczta, chmura, komunikator"),
+            AndroidIntegrationCapability("share_mail", "Przekaż dokument do poczty", "AND-19", "Sharesheet"),
+            AndroidIntegrationCapability("share_cloud", "Przekaż dokument do chmury", "AND-18", "Sharesheet / SAF"),
+            AndroidIntegrationCapability("share_messenger", "Przekaż dokument do komunikatora", "AND-19", "Sharesheet"),
+            AndroidIntegrationCapability("share_print", "Przekaż dokument do drukowania", "AND-04", "Print Framework")
+        )),
+        AndroidIntegrationSection(2, "2. Systemowy katalog dokumentów", listOf(
+            AndroidIntegrationCapability("provider_root", "mObywatelska 2.0 w systemowym wyborze plików", "AND-03", "DocumentsProvider; tylko świadomie udostępnione zasoby"),
+            AndroidIntegrationCapability("provider_recent", "Ostatnio udostępnione dokumenty", "AND-03", "queryRecentDocuments; wyłącznie dozwolone zasoby"),
+            AndroidIntegrationCapability("provider_search", "Wyszukaj udostępnione dokumenty", "AND-03", "querySearchDocuments"),
+            AndroidIntegrationCapability("provider_receipts", "Rachunki", "AND-03", "Katalog udostępniania"),
+            AndroidIntegrationCapability("provider_signed", "Dokumenty podpisane", "AND-03", "Katalog udostępniania"),
+            AndroidIntegrationCapability("provider_personal", "Dokumenty osobiste", "AND-03", "Katalog udostępniania"),
+            AndroidIntegrationCapability("provider_church", "Dokumenty kościelne", "AND-03", "Katalog udostępniania"),
+            AndroidIntegrationCapability("provider_professional", "Dokumenty zawodowe", "AND-03", "Katalog udostępniania"),
+            AndroidIntegrationCapability("provider_foundation", "Dokumenty fundacji", "AND-03", "Katalog udostępniania"),
+            AndroidIntegrationCapability("provider_medical", "Dokumenty medyczne", "AND-03", "Katalog udostępniania"),
+            AndroidIntegrationCapability("provider_certificates", "Certyfikaty publiczne", "AND-03", "Bez kluczy prywatnych i sekretów"),
+            AndroidIntegrationCapability("provider_archive", "Archiwum", "AND-03", "Tylko jawnie wybrane pliki; bez automatycznego eksportu kopii"),
+            AndroidIntegrationCapability("provider_attachment", "Wybierz dokument jako załącznik w innej aplikacji", "AND-03", "SAF / ACTION_OPEN_DOCUMENT"),
+            AndroidIntegrationCapability("provider_revoke", "Cofnij dostęp do udostępnionych dokumentów", "AND-03", "Polityka dostępu i unieważnianie uprawnień")
+        )),
+        AndroidIntegrationSection(3, "3. Odbieranie dokumentów z innych aplikacji", listOf(
+            AndroidIntegrationCapability("receive_send", "Odbierz pojedynczy udostępniony plik", "AND-02", "ACTION_SEND"),
+            AndroidIntegrationCapability("receive_multiple", "Odbierz wiele udostępnionych plików", "AND-02", "ACTION_SEND_MULTIPLE"),
+            AndroidIntegrationCapability("receive_view", "Otwórz za pomocą mObywatelskiej 2.0", "AND-02", "ACTION_VIEW"),
+            AndroidIntegrationCapability("receive_save", "Zapisz odebrany dokument w katalogu", "AND-02", "Potwierdzony import"),
+            AndroidIntegrationCapability("receive_ocr", "Rozpoznaj tekst OCR odebranego dokumentu", "AND-06", "OCR i podgląd"),
+            AndroidIntegrationCapability("receive_sign", "Podpisz odebrany PDF", "AND-05", "PAdES"),
+            AndroidIntegrationCapability("receive_verify", "Zweryfikuj podpis odebranego PDF", "AND-05", "PAdES / walidacja"),
+            AndroidIntegrationCapability("receive_edit", "Uzupełnij dokument", "AND-06", "Edytor i zatwierdzenie pól"),
+            AndroidIntegrationCapability("receive_print", "Wydrukuj odebrany dokument", "AND-04", "Print Framework"),
+            AndroidIntegrationCapability("receive_qr", "Prześlij odebrany dokument kodem QR", "AND-15", "Istniejący transfer QR; integralność i zgoda")
+        )),
+        AndroidIntegrationSection(4, "4. Pozostałe mechanizmy integracji systemowej", listOf(
+            AndroidIntegrationCapability("print_framework", "Systemowe drukowanie dokumentów", "AND-04", "Print Framework / PrintDocumentAdapter"),
+            AndroidIntegrationCapability("pdf_sign", "Podpis elektroniczny PDF", "AND-05", "PAdES i kontrola dostępu do klucza"),
+            AndroidIntegrationCapability("pdf_verify", "Weryfikacja podpisów PDF", "AND-05", "Walidacja"),
+            AndroidIntegrationCapability("photo_picker", "Wybierz zdjęcia i skany", "AND-06", "Photo Picker"),
+            AndroidIntegrationCapability("camera_scan", "Skanowanie aparatem", "AND-06", "Aparat / OCR"),
+            AndroidIntegrationCapability("contacts", "Kontakty Androida", "AND-07", "Contacts Provider"),
+            AndroidIntegrationCapability("vcard", "Import i eksport vCard", "AND-07", "SAF / Contacts Provider"),
+            AndroidIntegrationCapability("calendar", "Kalendarz Androida", "AND-08", "Calendar Provider / ACTION_INSERT"),
+            AndroidIntegrationCapability("autofill", "Automatyczne uzupełnianie formularzy", "AND-14", "Autofill Framework"),
+            AndroidIntegrationCapability("credential_manager", "Hasła i klucze dostępu", "AND-14", "Credential Manager; bez eksportu sekretów"),
+            AndroidIntegrationCapability("shortcuts", "Skróty do dokumentów", "AND-09", "App Shortcuts"),
+            AndroidIntegrationCapability("widgets", "Widżety ekranu głównego", "AND-10", "App Widgets"),
+            AndroidIntegrationCapability("quick_settings", "Kafelki szybkich ustawień", "AND-11", "TileService"),
+            AndroidIntegrationCapability("biometric", "Uwierzytelnianie biometryczne", "AND-12", "BiometricPrompt"),
+            AndroidIntegrationCapability("keystore", "Bezpieczne przechowywanie kluczy", "AND-12", "Android Keystore"),
+            AndroidIntegrationCapability("work_manager", "Zadania okresowe", "AND-13", "WorkManager"),
+            AndroidIntegrationCapability("bluetooth", "Bluetooth", "AND-15", "Uprawnienia i wybór odbiorcy"),
+            AndroidIntegrationCapability("ble", "Bluetooth Low Energy", "AND-15", "BLE"),
+            AndroidIntegrationCapability("nfc", "Komunikacja NFC", "AND-15", "NFC"),
+            AndroidIntegrationCapability("app_links", "Zweryfikowane odnośniki aplikacji", "AND-16", "App Links"),
+            AndroidIntegrationCapability("deep_links", "Bezpośrednie otwieranie funkcji", "AND-16", "Deep Links"),
+            AndroidIntegrationCapability("asr", "Polecenia głosowe i rozpoznawanie mowy", "AND-17", "SpeechRecognizer / ASR; istniejąca ścieżka AI"),
+            AndroidIntegrationCapability("tts", "Synteza mowy i odczytywanie tekstu", "AND-17", "TTS; istniejąca ścieżka AI"),
+            AndroidIntegrationCapability("content_provider", "Kontrolowana wymiana danych", "AND-20", "ContentProvider"),
+            AndroidIntegrationCapability("aidl", "Komunikacja między procesami", "AND-20", "AIDL"),
+            AndroidIntegrationCapability("notifications", "Powiadomienia systemowe", "AND-13", "NotificationManager"),
+            AndroidIntegrationCapability("maps", "Otwieranie map", "AND-19", "Intents"),
+            AndroidIntegrationCapability("editors", "Otwieranie edytorów dokumentów", "AND-19", "Intents")
+        )),
+        AndroidIntegrationSection(5, "5. Ekran główny Androida — widżety i skróty", listOf(
+            AndroidIntegrationCapability("widget_identity", "Widżet: Tożsamość", "AND-10", "Skrót bez danych osobowych"),
+            AndroidIntegrationCapability("widget_receipt", "Widżet: Wystaw rachunek", "AND-10", "Skrót"),
+            AndroidIntegrationCapability("widget_scan", "Widżet: Skanuj", "AND-10", "Skrót"),
+            AndroidIntegrationCapability("widget_sign", "Widżet: Podpisz PDF", "AND-10", "Skrót"),
+            AndroidIntegrationCapability("widget_owd", "Widżet: Wymiana OWD", "AND-10", "Skrót"),
+            AndroidIntegrationCapability("widget_mail", "Widżet: Poczta", "AND-10", "Skrót"),
+            AndroidIntegrationCapability("widget_transactions", "Widżet: Transakcje", "AND-10", "Skrót"),
+            AndroidIntegrationCapability("widget_documents", "Widżet: Dokumenty", "AND-10", "Skrót"),
+            AndroidIntegrationCapability("shortcut_receipt", "Skrót pod ikoną: Wystaw rachunek", "AND-09", "App Shortcuts"),
+            AndroidIntegrationCapability("shortcut_scan", "Skrót pod ikoną: Zeskanuj dokument", "AND-09", "App Shortcuts"),
+            AndroidIntegrationCapability("shortcut_sign", "Skrót pod ikoną: Podpisz PDF", "AND-09", "App Shortcuts"),
+            AndroidIntegrationCapability("shortcut_identity", "Skrót pod ikoną: Dokument tożsamości", "AND-09", "App Shortcuts")
+        )),
+        AndroidIntegrationSection(6, "6. Współpraca z innymi aplikacjami", listOf(
+            AndroidIntegrationCapability("nextcloud_files", "Nextcloud Files", "AND-18", "Dokumenty i synchronizacja"),
+            AndroidIntegrationCapability("nextcloud_contacts", "Nextcloud Contacts", "AND-07", "CardDAV"),
+            AndroidIntegrationCapability("nextcloud_calendar", "Nextcloud Calendar", "AND-08", "CalDAV"),
+            AndroidIntegrationCapability("nextcloud_tables", "Nextcloud Tables", "AND-18", "Rejestry i zestawienia"),
+            AndroidIntegrationCapability("gmail", "Gmail", "AND-19", "Wiadomości i załączniki"),
+            AndroidIntegrationCapability("thunderbird", "Thunderbird", "AND-19", "Dokumenty i korespondencja"),
+            AndroidIntegrationCapability("word", "Microsoft Word", "AND-19", "Edycja dokumentów"),
+            AndroidIntegrationCapability("collabora", "Collabora Office", "AND-19", "Edycja dokumentów lokalnych"),
+            AndroidIntegrationCapability("acrobat", "Adobe Acrobat", "AND-19", "Obsługa PDF"),
+            AndroidIntegrationCapability("termux", "Termux", "AND-18", "Jawny ograniczony kontrakt; bez dowolnych poleceń"),
+            AndroidIntegrationCapability("tasker", "Tasker", "AND-18", "Autoryzowana automatyzacja"),
+            AndroidIntegrationCapability("macrodroid", "MacroDroid", "AND-18", "Autoryzowana automatyzacja"),
+            AndroidIntegrationCapability("quick_share", "Quick Share", "AND-15", "Bezpośrednie udostępnianie plików przez system"),
+            AndroidIntegrationCapability("chatgpt", "ChatGPT", "AND-19", "Przekazywanie wybranych dokumentów za zgodą"),
+            AndroidIntegrationCapability("autopilot", "AutoPilot", "AND-18", "Istniejący backlog Bridge; bez dublowania")
+        ))
+    )
+    val capabilities: List<AndroidIntegrationCapability> get() = sections.flatMap { it.capabilities }
 }
 
 @Composable
@@ -43,13 +156,18 @@ internal fun AndroidIntegrationPlanSection() {
     CollapsibleGraphicSettingsSection("Integracja z Androidem — w przygotowaniu") {
         Text("Priorytet rozwoju: AI. Poniższe rozszerzenia są zaplanowane; istniejące funkcje pozostają dostępne.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        AndroidIntegrationPlan.entries.forEach { entry ->
-            // No onClick, intent, provider, or permission request in this scaffold.
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(entry.title, style = MaterialTheme.typography.bodyMedium)
-                    Text(AndroidIntegrationPlan.status, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AndroidIntegrationPlan.sections.forEach { section ->
+            CollapsibleGraphicSettingsSection(section.title) {
+                section.capabilities.forEach { capability ->
+                    // Read-only placeholder: no click handler, intent, provider, or permission request.
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(capability.title, style = MaterialTheme.typography.bodyMedium)
+                            Text(capability.technology, style = MaterialTheme.typography.bodySmall)
+                            Text(AndroidIntegrationPlan.status, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

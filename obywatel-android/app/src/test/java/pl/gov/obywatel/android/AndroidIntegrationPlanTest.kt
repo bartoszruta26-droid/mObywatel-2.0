@@ -14,4 +14,25 @@ class AndroidIntegrationPlanTest {
         assertEquals("W przygotowaniu", AndroidIntegrationPlan.status)
         assertEquals("AI", entries.single { it.id == "AND-17" }.priority)
     }
+    @Test fun allSixAuditSectionsHaveExplicitCapabilities() {
+        val sections = AndroidIntegrationPlan.sections
+        assertEquals((1..6).toList(), sections.map { it.number })
+        assertEquals(listOf(14, 14, 10, 28, 12, 15), sections.map { it.capabilities.size })
+        val capabilities = AndroidIntegrationPlan.capabilities
+        assertEquals(93, capabilities.size)
+        assertEquals(capabilities.size, capabilities.map { it.id }.toSet().size)
+        assertEquals(AndroidIntegrationPlan.entries.map { it.id }.toSet(), capabilities.map { it.parentId }.toSet())
+        assertTrue(capabilities.all { it.title.isNotBlank() && it.technology.isNotBlank() })
+        val expectedBySection = listOf(
+            setOf("share_single", "share_multiple", "view_external", "file_provider", "documents_provider", "saf", "create_document", "open_document", "open_tree", "share_receipt", "share_mail", "share_cloud", "share_messenger", "share_print"),
+            setOf("provider_root", "provider_recent", "provider_search", "provider_receipts", "provider_signed", "provider_personal", "provider_church", "provider_professional", "provider_foundation", "provider_medical", "provider_certificates", "provider_archive", "provider_attachment", "provider_revoke"),
+            setOf("receive_send", "receive_multiple", "receive_view", "receive_save", "receive_ocr", "receive_sign", "receive_verify", "receive_edit", "receive_print", "receive_qr"),
+            setOf("print_framework", "pdf_sign", "pdf_verify", "photo_picker", "camera_scan", "contacts", "vcard", "calendar", "autofill", "credential_manager", "shortcuts", "widgets", "quick_settings", "biometric", "keystore", "work_manager", "bluetooth", "ble", "nfc", "app_links", "deep_links", "asr", "tts", "content_provider", "aidl", "notifications", "maps", "editors"),
+            setOf("widget_identity", "widget_receipt", "widget_scan", "widget_sign", "widget_owd", "widget_mail", "widget_transactions", "widget_documents", "shortcut_receipt", "shortcut_scan", "shortcut_sign", "shortcut_identity"),
+            setOf("nextcloud_files", "nextcloud_contacts", "nextcloud_calendar", "nextcloud_tables", "gmail", "thunderbird", "word", "collabora", "acrobat", "termux", "tasker", "macrodroid", "quick_share", "chatgpt", "autopilot")
+        )
+        sections.forEachIndexed { index, section ->
+            assertEquals(expectedBySection[index], section.capabilities.map { it.id }.toSet())
+        }
+    }
 }
