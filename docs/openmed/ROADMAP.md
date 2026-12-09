@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC0-1.0
 
 Data: 2026-12-09. Wszystkie zadania: **planowane**. P0 = bramka bezpieczeństwa/niezbędna zależność, P1 = podstawowa funkcja, P2 = rozszerzenie. Numeracja wersji dotyczy projektu OpenMed, nie wersji APK.
 
-Dokument nadrzędny: [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md).
+Architektura i granice: [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md). Kolejność między modułami i bieżące blokady: [nadrzędna lista prac](../roadmaps/master-development-roadmap.md). Audyt spójności z 2026-12-09: [raport](../audits/work-plan-audit-2026-12-09.md).
 
 Przed implementacją sprawdzić istniejące PR i zadania, nie dublować prac. P0 bezpieczeństwa obowiązują również w fazach wcześniejszych. Każde zadanie realizować w małych PR z testami; nie scalać niezweryfikowanego kodu. Nie uruchamiać harmonogramu ani wdrożenia bez osobnego polecenia. Nie zapisywać danych medycznych i sekretów w repozytorium publicznym.
 
@@ -178,4 +178,15 @@ Dla wszystkich OM-001–OM-026 obowiązuje pierwszeństwo wykorzystania [maziyar
 
 ## Pierwszy pionowy przepływ MVP
 
-OM-001 → OM-002 → OM-003 i OM-004 → OM-007 i OM-008 → OM-010 i OM-011. Następnie integracja MCP i ExApp. Pierwsze demo korzysta tylko z tekstu syntetycznego. Brak wdrożonego serwera jest stanem oczekiwanym, nie należy go zastępować fikcyjną odpowiedzią.
+### Najpierw lokalny przepływ — MASTER-05
+
+OM-001/002 oraz niezbędne części OM-019/022/024 → lokalny interfejs OM-010 → offline OM-012 → podzakres OFFLINE OM-020. Współdzielić katalog modeli, OCR i mechanizmy prywatności. Pierwszy test wykorzystuje wyłącznie tekst syntetyczny i potwierdzony lokalny model.
+
+Ten odbiór nie wymaga gateway ani OM-011. Nie zamyka całych OM-020, OM-022 lub OM-024: zakres odebrany lokalnie należy odnotować osobno. Kryteria wszystkich źródłowych zadań pozostają w mocy.
+
+### Następnie przepływ serwerowy — MASTER-06
+
+OM-003/004 → OM-007/008 → OM-011 i serwerowy zakres OM-010 → zdalne tryby OM-020; następnie MCP i ExApp według ich zależności. OM-011 ma właściciela MASTER-06. Całe OM-020 zamyka się dopiero po sprawdzeniu OFFLINE, NEXTCLOUD, CHATGPT i HYBRID, zgód, konfliktów i zakazu cichego transferu.
+
+Powiązania `relatedBacklog` z AND-12/20 oznaczają ponowne użycie mechanizmów, nie oczekiwanie na zamknięcie całej odłożonej fazy Androida. Nie zastępować brakującego serwera fikcyjną odpowiedzią. Przeglądy i bramki OM-024 obowiązują przed użyciem danych rzeczywistych; ta zmiana planu nie aktywuje usługi.
+

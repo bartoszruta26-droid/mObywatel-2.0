@@ -74,6 +74,12 @@
       "path": "docs/tasks/ai-graphic-studio-logo-animation-watermarks.md",
       "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
       "availability": "on_main"
+    },
+    {
+      "path": "docs/PLAN_WDROZENIA_AUDYTU_V2.md",
+      "sha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "availability": "on_main",
+      "executionStatus": "deferred_by_owner"
     }
   ],
   "groups": [
@@ -340,7 +346,8 @@
             "docs/tasks/ai-graphic-studio-logo-animation-watermarks.md"
           ],
           "priority": "P1",
-          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "sourcePriorityRule": "Zachować GRAPH-01 P2 i GRAPH-02–04 P3; priorytet koordynacyjny grupy nie oznacza realizacji wszystkich rozszerzeń przed podstawowym asystentem."
         },
         {
           "id": "MASTER-03-04",
@@ -496,11 +503,11 @@
         {
           "id": "MASTER-06-01",
           "scope": "Gateway, izolowany magazyn, ACL, 18 rejestrów Tables, ExApp, MCP i klient REST OM-011 po OM-003/004; rzeczywiste dane po bramkach źródłowych.",
-          "acceptance": "OM-003/004 i klient OM-011 przechodzą testy mock oraz rzeczywistego testowego gateway: osobne poświadczenia, ACL, błędy, anulowanie i status. Tryby NEXTCLOUD/CHATGPT/HYBRID OM-020 mają osobny odbiór; dane rzeczywiste wymagają spełnienia bramek źródłowych.",
+          "acceptance": "OM-003/004 → OM-007/008 (Tables/Files i izolowany magazyn) → OM-011: testy mock oraz rzeczywistego testowego gateway, osobne poświadczenia, ACL, błędy, anulowanie i status. Następnie tryby NEXTCLOUD/CHATGPT/HYBRID OM-020 oraz MCP/ExApp zgodnie z zależnościami. Odbiór offline nie zamyka całego OM-020; dane rzeczywiste wymagają spełnienia bramek źródłowych.",
           "focus": "Dostarczyć gateway, autoryzację i klienta REST OpenMed",
           "status": "deferred",
           "existing": "Gateway, ACL, 18 rejestrów i adaptery są opisane w planie. Pełny OM-011 wymaga OM-003/004.",
-          "nextStep": "Po lokalnym odbiorze wdrożyć gateway, izolowany magazyn, Tables, ExApp/MCP i klienta Android REST; współdzielić wcześniejsze mechanizmy transportu.",
+          "nextStep": "Po lokalnym odbiorze wdrożyć gateway i autoryzację, następnie Tables/Files z izolowanym magazynem, klienta Android REST oraz tryby zdalne i ExApp/MCP według zależności; współdzielić wcześniejsze mechanizmy transportu.",
           "dependsOn": [
             "MASTER-05-01",
             "MASTER-05-03"
@@ -2476,7 +2483,9 @@
     "Rzeczywiste dane kliniczne dopiero po bramkach prywatności i walidacji źródłowej OM-024.",
     "Nie uruchamiać harmonogramu, automatycznego scalenia ani wdrożenia na podstawie samego planu; sprawdzić bieżący kod i CI.",
     "Przy podjęciu pracy przypisać wykonawcę i konkretny zakres. Nie wymyślać terminów ani deklaracji ukończenia.",
-    "Zalecany limit równoległości: jedna nowa ścieżka funkcjonalna, z towarzyszącą naprawą P0 i koniecznymi komponentami wspólnymi."
+    "Zalecany limit równoległości: jedna nowa ścieżka funkcjonalna, z towarzyszącą naprawą P0 i koniecznymi komponentami wspólnymi.",
+    "Źródłowe priorytety PLAT/TTS/READ/ASR/VOICE/AI/ICF/WHODAS/GRAPH/QA pozostają wiążące; priorytet grupy MASTER nie podnosi wszystkich jej rozszerzeń. QA-01/02 obowiązują ciągle w odpowiednim zakresie.",
+    "V2 pozostaje odłożony: G-03–G-20; G-01/G-02 wyłączone. Uwzględnić checkpointy z 2026-12-05 przed odtwarzaniem funkcji. Ten audyt nie wznawia kolejki V2."
   ],
   "progress": {
     "baseline": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
@@ -2540,7 +2549,12 @@
           "status": "not_completed",
           "reason": "Codex code-review usage limit reached",
           "commentUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/379#issuecomment-7547061792"
-        }
+        },
+        "testedMergeSha": "818274566ee41407bd2de97e498c1aba9f99185e",
+        "testedBaseSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+        "testedEvent": "pull_request",
+        "testedCheckoutKind": "synthetic_pr_merge_ref",
+        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823602/job/148527925961"
       },
       {
         "pr": 380,
@@ -2600,7 +2614,12 @@
           "status": "not_completed",
           "reason": "Codex code-review usage limit reached",
           "commentUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/381#issuecomment-7554324953"
-        }
+        },
+        "testedMergeSha": "a29f3d3913695aed7ece8470d9dc3e91ae6a9cfe",
+        "testedBaseSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+        "testedEvent": "pull_request",
+        "testedCheckoutKind": "synthetic_pr_merge_ref",
+        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366503186/job/148526835710"
       },
       {
         "pr": 382,
@@ -2660,7 +2679,12 @@
           "status": "not_completed",
           "reason": "Codex code-review usage limit reached",
           "commentUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/383#issuecomment-7556966186"
-        }
+        },
+        "testedMergeSha": "d4e26af03a36b55ddcbd55cf8dd83afed9d96dab",
+        "testedBaseSha": "c7387b58b81af94091f1a8c4736b7a987863d533",
+        "testedEvent": "pull_request",
+        "testedCheckoutKind": "synthetic_pr_merge_ref",
+        "testedCheckoutEvidence": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324198/job/148526156796"
       },
       {
         "pr": 384,
@@ -2803,7 +2827,10 @@
       "bridgeTasks": 36,
       "uiTasks": 12,
       "motion288Tasks": 24,
-      "visual285Tasks": 25
+      "visual285Tasks": 25,
+      "platformTasks": 26,
+      "deferredV2Tasks": 18,
+      "excludedV2Tasks": 2
     },
     "sourceIntegrity": {
       "androidIdsExactMatch": true,
@@ -2823,7 +2850,20 @@
       "Nie potwierdzono wszystkich historycznych PR i wszystkich funkcji na urządzeniu.",
       "Nie przeprowadzano oceny prawnej treści dokumentów ani walidacji klinicznej.",
       "Nie przyznaje się statusu done na podstawie nazwy pliku, kompilacji, checkboxa lub scalenia dokumentacji."
-    ]
+    ],
+    "supplement": {
+      "sourcePr": 387,
+      "sourceCommit": "bf5beab1547acb6fdbf15732717eabf8779ae016",
+      "ciEvidenceSnapshotUtc": "2026-12-09T18:15:33Z",
+      "scope": [
+        "26 źródłowych ID blueprint AI i priorytety",
+        "V2 odłożony: 18 ID i 2 wyłączenia",
+        "rzeczywiście testowane merge SHA trzech PR",
+        "spójny lokalny i serwerowy plan OpenMed",
+        "częściowe rozliczenie #13/#76/#87"
+      ],
+      "preserved": "Struktura, istniejące ustalenia i bramki wybranego wydania PR #386 pozostają podstawą. Uzupełnienie nie uruchamia nowych funkcji."
+    }
   },
   "androidOwnershipSemantics": "Zachować owner jako właściciela rozszerzenia / aktywacji. reuseFromTasks wskazuje wcześniejszy wspólny mechanizm domenowy. Nie zamieniać tych relacji w twarde zależności całych epików ani aktywować odłożonych funkcji Androida przed AI. W razie przyszłej zmiany semantyki owner na właściciela mechanizmu trzeba dodać osobne activationOwner; sam transfer owner wywołuje zależności wstecz.",
   "ownershipChanges": [
@@ -3342,6 +3382,259 @@
         "MASTER-11-02"
       ],
       "note": "Zakres syntetyczny/offline; OM-011 i pełny OM-020 nie są zamykane przez ten kamień milowy."
+    }
+  ],
+  "platformTaskOwners": [
+    {
+      "id": "PLAT-01",
+      "owner": "MASTER-01",
+      "sourcePriority": "P0",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Testy kontraktów"
+    },
+    {
+      "id": "PLAT-02",
+      "owner": "MASTER-01",
+      "sourcePriority": "P0",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Odrzucenie brakujących/niepoprawnych pól"
+    },
+    {
+      "id": "PLAT-03",
+      "owner": "MASTER-01",
+      "sourcePriority": "P0",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Aktualizacja APK nie usuwa modeli"
+    },
+    {
+      "id": "PLAT-04",
+      "owner": "MASTER-01",
+      "sourcePriority": "P0",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Uszkodzony model nie staje się aktywny"
+    },
+    {
+      "id": "PLAT-05",
+      "owner": "MASTER-01",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Test utraty sieci"
+    },
+    {
+      "id": "PLAT-06",
+      "owner": "MASTER-01",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Oddzielne pola kod/wagi/dane"
+    },
+    {
+      "id": "TTS-01",
+      "owner": "MASTER-02",
+      "sourcePriority": "P0",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Dźwięk na urządzeniu bez sieci"
+    },
+    {
+      "id": "TTS-02",
+      "owner": "MASTER-02",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Przełączenie bez zmiany czytnika"
+    },
+    {
+      "id": "READ-01",
+      "owner": "MASTER-03",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "PDF/DOCX/ODT/TXT"
+    },
+    {
+      "id": "READ-02",
+      "owner": "MASTER-03",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Długi dokument bez ładowania całości audio"
+    },
+    {
+      "id": "ASR-01",
+      "owner": "MASTER-02",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Testy stanu sesji"
+    },
+    {
+      "id": "ASR-02",
+      "owner": "MASTER-02",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Co najmniej dwa warianty w katalogu"
+    },
+    {
+      "id": "VOICE-01",
+      "owner": "MASTER-02",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Transkrypcja nie wykonuje komend"
+    },
+    {
+      "id": "VOICE-02",
+      "owner": "MASTER-02",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Allowlista i potwierdzenia"
+    },
+    {
+      "id": "AI-01",
+      "owner": "MASTER-01",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Adapter testowy"
+    },
+    {
+      "id": "AI-02",
+      "owner": "MASTER-03",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Brak dostępu poza wybranym dokumentem"
+    },
+    {
+      "id": "AI-03",
+      "owner": "MASTER-03",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Potwierdzenie skutków zewnętrznych"
+    },
+    {
+      "id": "ICF-01",
+      "owner": "MASTER-07",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Wersjonowanie i walidacja",
+      "coordinationWith": [
+        "MASTER-05"
+      ]
+    },
+    {
+      "id": "WHODAS-01",
+      "owner": "MASTER-07",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Pytania i odpowiedzi wersjonowane",
+      "coordinationWith": [
+        "MASTER-05"
+      ]
+    },
+    {
+      "id": "WHODAS-02",
+      "owner": "MASTER-07",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Wynik odtwarzalny",
+      "coordinationWith": [
+        "MASTER-05"
+      ]
+    },
+    {
+      "id": "GRAPH-01",
+      "owner": "MASTER-03",
+      "sourcePriority": "P2",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Wymienny provider bez zależności UI"
+    },
+    {
+      "id": "GRAPH-02",
+      "owner": "MASTER-03",
+      "sourcePriority": "P3",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Zapis/odczyt projektu i SVG/PNG"
+    },
+    {
+      "id": "GRAPH-03",
+      "owner": "MASTER-03",
+      "sourcePriority": "P3",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Testy klatek, alfa i czasu"
+    },
+    {
+      "id": "GRAPH-04",
+      "owner": "MASTER-03",
+      "sourcePriority": "P3",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Eksport nowego pliku bez nadpisania źródła"
+    },
+    {
+      "id": "QA-01",
+      "owner": "MASTER-11",
+      "sourcePriority": "P0",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Brak ujawniania treści w logach",
+      "appliesContinuously": true
+    },
+    {
+      "id": "QA-02",
+      "owner": "MASTER-11",
+      "sourcePriority": "P1",
+      "sourcePath": "docs/architecture/ai-platform-implementation-blueprint.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "sourceAcceptance": "Powtarzalne wyniki i raport pomiarów",
+      "appliesContinuously": true
+    }
+  ],
+  "deferredBacklogs": [
+    {
+      "sourcePath": "docs/PLAN_WDROZENIA_AUDYTU_V2.md",
+      "sourceSha": "e44ec4300dbc4c54419b333b421b80a1b2e9a3d4",
+      "status": "deferred_by_owner",
+      "taskIds": [
+        "G-03",
+        "G-04",
+        "G-05",
+        "G-06",
+        "G-07",
+        "G-08",
+        "G-09",
+        "G-10",
+        "G-11",
+        "G-12",
+        "G-13",
+        "G-14",
+        "G-15",
+        "G-16",
+        "G-17",
+        "G-18",
+        "G-19",
+        "G-20"
+      ],
+      "excludedIds": [
+        "G-01",
+        "G-02"
+      ],
+      "activation": "Wymaga odrębnej decyzji; ten audyt nie wznawia całego V2. Checkpointy 2026-12-05 należy uwzględnić przy rozliczaniu wykonanej części, aby jej nie odtwarzać."
     }
   ]
 }

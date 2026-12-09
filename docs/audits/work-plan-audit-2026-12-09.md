@@ -131,3 +131,38 @@ Zweryfikowano ścieżki dowodów i nowo wprowadzone względne odsyłacze. Histor
 
 JSON ma `schemaVersion: 2`: dodano jawne stany, zależności zadań, kroki, dowody oraz mapowania ponownego użycia; zachowano istniejące identyfikatory źródłowe. Obecne 36 szerokich zadań ma 18 stanów częściowych, 4 blokady, 4 plany, 3 pozycje do weryfikacji, 6 odłożonych i 1 wymagającą urządzenia. Te liczby opisują kolejkę, nie procent ukończenia aplikacji. Kontrole plików planu nie zastępują nieudanej instrumentacji Androida ani odbioru na urządzeniu.
 
+
+## 10. Uzgodnienie równoległego audytu i brakujących źródeł
+
+Do tej wersji włączono uzupełnienia równoległego audytu #387. Zachowano strukturę #386, wszystkie ID i bramki wybranego wydania. Nie powstaje drugi rejestr tych samych zadań.
+
+### Źródłowe zakresy AI i V2
+
+| Źródło | Zakres | Zasada |
+|---|---:|---|
+| [Blueprint AI](../architecture/ai-platform-implementation-blueprint.md) | 26 ID | Jawne mapowanie i źródłowe priorytety w JSON. QA-01/02 obowiązują ciągle w odpowiednim zakresie; GRAPH-02–04 pozostają P3. |
+| [Odłożony plan V2](../PLAN_WDROZENIA_AUDYTU_V2.md) | 18 G-03–G-20; 2 wyłączone | Nie wznawiać całego V2 przez zmianę listy. G-01/02 pozostają wyłączone; checkpointy z 2026-12-05 trzeba uwzględnić przy rozliczaniu obecnego kodu. |
+
+Uzgodniono również końcowy rozdział [źródłowego planu OpenMed](../openmed/ROADMAP.md). Lokalny odbiór obejmuje OM-010/012 i OFFLINE OM-020, po niezbędnych kontraktach i bramkach. Serwerowy przepływ zachowuje kolejność OM-003/004 → OM-007/008 → OM-011 → tryby zdalne OM-020 oraz MCP/ExApp według zależności. Lokalny test nie zamyka całych OM-020/022/024.
+
+### Rzeczywiście testowane wersje kodu
+
+Logi instrumentacji potwierdzają testowanie syntetycznych commitów scalenia PR z bazą. Zdarzenie: `pull_request`. Źródłowy `headSha` nie jest faktycznie uruchomioną wersją kodu; wynik nie opisuje czystego main. Uzupełniono te dane w `progress.pullRequests`.
+
+| PR | Testowany commit połączenia | Baza połączenia | Dowód |
+|---|---|---|---|
+| #379 | `818274566ee41407bd2de97e498c1aba9f99185e` | `e44ec4300dbc4c54419b333b421b80a1b2e9a3d4` | [Log instrumentacji](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366823602/job/148527925961) |
+| #381 | `a29f3d3913695aed7ece8470d9dc3e91ae6a9cfe` | `e44ec4300dbc4c54419b333b421b80a1b2e9a3d4` | [Log instrumentacji](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366503186/job/148526835710) |
+| #383 | `d4e26af03a36b55ddcbd55cf8dd83afed9d96dab` | `c7387b58b81af94091f1a8c4736b7a987863d533` | [Log instrumentacji](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48366324198/job/148526156796) |
+
+### Priorytetowe pozostałości historyczne
+
+To częściowe rozliczenie, nie pełny audyt wszystkich historycznych PR.
+
+| PR | Potwierdzony punkt odniesienia | Pozostały zakres |
+|---|---|---|
+| [#13](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/13) | Zamknięty bez scalenia; [wcześniejszy raport](historical-pr-reconciliation-2026-12-08.md) wskazuje istniejące testy dokumentów i brak dawnych plików nawigacji. | Sprawdzić równoważne aktualne scenariusze nawigacji i tylko unikalne brakujące przypadki. |
+| [#76](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/76) | [Scalony #364](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/364) odzyskał wielostronicowy test PDF i poprawkę obcinanych wysokich wierszy. | Nie ponawiać tej pracy; porównać pozostałe fragmenty etykiet i edytora. |
+| [#87](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/87) | [Scalony #120](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/120) wdrożył selektywnie AtomicFile; wcześniejszy raport potwierdzał sumy i ponowienia. | Oddzielnie rozliczyć pozostałe zmiany katalogu SVG; nie scalać całej starej gałęzi. |
+
+Uzupełnienia sprawdzono względem przypiętych źródeł: 26 unikalnych ID blueprint, 18 odłożonych G i 2 wyłączenia, kompletność dotychczasowych 36 MASTER / 93 funkcji / 372 podzadań oraz spójność Markdown/JSON. Nie wykonano dodatkowej kompilacji Androida ani odbioru urządzenia.
