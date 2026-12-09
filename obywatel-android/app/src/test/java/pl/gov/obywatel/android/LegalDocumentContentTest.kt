@@ -199,4 +199,20 @@ class LegalDocumentContentTest {
         assertTrue(text.contains("statusu konsultacyjnego ECOSOC"))
     }
 
+    @Test
+    fun civicProtectionAuditSeparatesCitizenRightsFromPolicePowers() {
+        val text = legalText("civic_protection_audit")
+        assertTrue(text.length > 15_000)
+        assertTrue(text.contains("STANOWISKO USTROJOWE PROJEKTU"))
+        assertTrue(text.contains("OCENA PRAWA OBOWIĄZUJĄCEGO"))
+        assertTrue(text.contains("Art. 7 wyklucza domniemanie kompetencji władczych"))
+        assertTrue(text.contains("Art. 243 § 2"))
+        assertTrue(text.contains("niezwłocznego oddania osoby Policji"))
+        assertTrue(text.contains("Art. 45 § 2 KPW"))
+        assertTrue(text.contains("Art. 231b § 1"))
+        assertTrue(text.contains("nie jest równoznaczna z mianowaniem", ignoreCase = true))
+        assertTrue(text.contains("Nie jest to prawo do dowolnego przetrzymywania"))
+        assertTrue(text.contains("22. WDROŻENIE I OGRANICZENIA"))
+    }
+
 }
