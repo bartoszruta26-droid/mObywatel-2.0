@@ -13,11 +13,34 @@ internal data class MailFolderEntry(val path: String, val label: String, val rol
 internal data class MailHeader(val folder: String, val validity: Long, val uid: Long,
     val subject: String, val sender: String, val recipient: String, val date: Long, val seen: Boolean, val popUid: String = "", val messageId: String = "", val replyTo: String = "", val cc: String = "") {
     val key: String get() = "$folder\u0000$validity\u0000$uid\u0000$popUid"
-    fun matches(query: String): Boolean {
-        val text = "$subject $sender $recipient $cc $folder".lowercase(Locale.ROOT)
-        return query.lowercase(Locale.ROOT).trim().split(Regex("\\s+")).all { it in text }
+    fun matches(query: String): Boolean = matchesSearchTerms(mailSearchTerms(query))
+
+    internal fun matchesSearchTerms(terms: List<String>): Boolean {
+        if (terms.isEmpty()) return true
+        val text = mailSearchText("$subject $sender $recipient $cc $folder")
+        return terms.all { it in text }
     }
 }
+
+private val mailSearchWhitespace = Regex("\\s+")
+
+/** Fold Polish letters for local discovery only; stored headers and addresses are unchanged. */
+private fun mailSearchText(value: String): String {
+    val lower = value.lowercase(Locale.ROOT)
+    if (lower.none { it in "ąćęłńóśźż" }) return lower
+    return buildString(lower.length) {
+        lower.forEach { ch ->
+            append(when (ch) {
+                'ą' -> 'a'; 'ć' -> 'c'; 'ę' -> 'e'; 'ł' -> 'l'; 'ń' -> 'n'
+                'ó' -> 'o'; 'ś' -> 's'; 'ź', 'ż' -> 'z'; else -> ch
+            })
+        }
+    }
+}
+
+internal fun mailSearchTerms(query: String): List<String> =
+    mailSearchText(query).trim().split(mailSearchWhitespace).filter { it.isNotEmpty() }
+
 internal data class MailSnapshot(val folders: List<MailFolderEntry> = emptyList(),
     val headers: List<MailHeader> = emptyList(), val updated: Long = 0)
 internal data class MailBody(val text: String, val truncated: Boolean)

@@ -17,9 +17,12 @@ internal fun mailFolderCounts(headers: List<MailHeader>): Map<String, MailFolder
 internal fun filterMailHeaders(
     headers: List<MailHeader>, folder: String?, query: String, allFolders: Boolean,
     contactAddress: String?, unreadOnly: Boolean
-): List<MailHeader> = headers.filter { header ->
-    (allFolders || header.folder == folder) &&
-        (!unreadOnly || !header.seen) &&
-        header.matches(query) &&
-        (contactAddress?.let { mailHeaderHasAddress(header, it) } ?: true)
+): List<MailHeader> {
+    val terms = mailSearchTerms(query)
+    return headers.filter { header ->
+        (allFolders || header.folder == folder) &&
+            (!unreadOnly || !header.seen) &&
+            header.matchesSearchTerms(terms) &&
+            (contactAddress?.let { mailHeaderHasAddress(header, it) } ?: true)
+    }
 }
