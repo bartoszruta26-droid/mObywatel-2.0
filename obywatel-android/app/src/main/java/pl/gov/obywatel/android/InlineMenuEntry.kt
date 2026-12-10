@@ -20,14 +20,23 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun InlineMenuEntry(
     title: String, description: String, tag: String,
+    expandedState: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
+    enabled: Boolean = true,
     content: @Composable (collapse: () -> Unit) -> Unit
 ) {
-    var expanded by rememberSaveable(tag) { mutableStateOf(false) }
+    var localExpanded by rememberSaveable(tag) { mutableStateOf(false) }
+    val expanded = expandedState ?: localExpanded
+    fun changeExpanded(value: Boolean) {
+        if (!enabled) return
+        if (expandedState == null) localExpanded = value
+        onExpandedChange?.invoke(value)
+    }
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .testTag(tag)
             .semantics { stateDescription = if (expanded) "Rozwinięta" else "Zwinięta" }
-            .clickable(role = Role.Button) { expanded = !expanded }.padding(14.dp),
+            .clickable(enabled = enabled, role = Role.Button) { changeExpanded(!expanded) }.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
@@ -39,7 +48,7 @@ internal fun InlineMenuEntry(
                 style = MaterialTheme.typography.labelMedium)
         }
         if (expanded) Column(Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) { content { expanded = false } }
+            verticalArrangement = Arrangement.spacedBy(8.dp)) { content { changeExpanded(false) } }
     }
 }
 
