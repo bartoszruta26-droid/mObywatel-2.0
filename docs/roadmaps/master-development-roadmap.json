@@ -214,8 +214,8 @@
           "acceptance": "Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.",
           "focus": "Uruchomić istniejące zarządzanie i instalację zweryfikowanych modeli",
           "status": "partial",
-          "existing": "Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia. Commit 0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5 wprowadza współdzieloną przerywalną blokadę instalacji, aktywacji i usuwania tej samej wersji w jednym procesie; odtworzono trzy błędy nakładających się instalacji. Wspólny celowany odbiór: 51/51 JVM, sześć nowych regresji, bez integracji do main i bez nowego Android CI.",
-          "nextStep": "Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia. Przy integracji uwzględnić blokadę cyklu życia i jej zakres z progress.modelLifecycleRepairContinuation.",
+          "existing": "Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia. Commit 0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5 wprowadza współdzieloną przerywalną blokadę instalacji, aktywacji i usuwania tej samej wersji w jednym procesie; odtworzono trzy błędy nakładających się instalacji. Wspólny celowany odbiór: 51/51 JVM, sześć nowych regresji, bez integracji do main i bez nowego Android CI. Commit 8a2e570406503ba0319ae7b7db77a8eaa4edffda dodaje jawną dezaktywację dokładnej wersji także bez skonfigurowanego katalogu, z potwierdzeniem w istniejącym UI. Zachowuje inne modele i pliki, odblokowuje osobne usunięcie oraz unieważnia wybór LLM przy kolejnej kontroli. Odbiór: 21/21 w dwóch rozłącznych celowanych zestawach JVM, pięć nowych metod; UI przejrzane statycznie, bez kompilacji Androida i bez scalenia do main.",
+          "nextStep": "Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia. Przy integracji uwzględnić blokadę cyklu życia i jej zakres z progress.modelLifecycleRepairContinuation. Uwzględnić dezaktywację z progress.modelDeactivationContinuation i jej oddzielny odbiór ekranu.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -229,7 +229,9 @@
             "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceScreenTest.kt",
             "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/AiDiscoveryPreferenceTest.kt",
             "docs/audits/ai-model-continuation-2026-12-10.md",
-            "docs/audits/model-lifecycle-concurrency-2026-12-10.md"
+            "docs/audits/model-lifecycle-concurrency-2026-12-10.md",
+            "docs/audits/model-deactivation-2026-12-10.md",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelDeactivationTest.kt"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
@@ -239,10 +241,11 @@
             "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS",
             "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
             "MODEL_LIFECYCLE_PROOF_MUTABILITY",
-            "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT"
+            "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT",
+            "MODEL_ACTIVE_DEACTIVATION_MISSING"
           ],
           "followupDeliveryRef": "progress.localLlmAndModelMaintenance",
-          "continuationRef": "progress.modelLifecycleRepairContinuation"
+          "continuationRef": "progress.modelDeactivationContinuation"
         },
         {
           "id": "MASTER-01-03",
@@ -3880,6 +3883,19 @@
         "continuationRef": "progress.modelLifecycleRepairContinuation",
         "evidencePath": "docs/audits/model-lifecycle-concurrency-2026-12-10.md",
         "nextStep": "Osobno odebrać integrację do main i produkcyjnego UI; lokalny odbiór JVM oraz ochrona jednego procesu nie zastępują tych bramek."
+      },
+      {
+        "key": "MODEL_ACTIVE_DEACTIVATION_MISSING",
+        "priority": "P2",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-01-02",
+        "summary": "Aktywnej wersji nie można było usunąć, a domyślne UI bez skonfigurowanego katalogu nie pozwalało wybrać zastępczej. Jawna dezaktywacja zachowuje plik i umożliwia osobne usunięcie.",
+        "implementationCommit": "8a2e570406503ba0319ae7b7db77a8eaa4edffda",
+        "candidateCommit": "8a2e570406503ba0319ae7b7db77a8eaa4edffda",
+        "candidateTreeSha": "f1be1703603507d34fa88918e64dae405bd2ea6d",
+        "continuationRef": "progress.modelDeactivationContinuation",
+        "evidencePath": "docs/audits/model-deactivation-2026-12-10.md",
+        "nextStep": "Osobno odebrać integrację i zmieniony ekran Androida; 21/21 JVM obejmuje domenę i źródło LLM, a UI ma przegląd statyczny."
       }
     ],
     "androidPlanDelivery": {
@@ -5641,6 +5657,150 @@
         "Podłączyć LLM i pełny przepływ szkicu do właściwego UI; odrębnie odebrać integrację kandydata do main.",
         "Zachować poprzednie wyniki 54, 43 i 105 testów oraz wcześniejsze CI/APK przy ich własnych wersjach.",
         "Odczytać świeży stan gałęzi i roadmapy przed następnym przebiegiem; nie powtarzać naprawionego ustalenia jako kandydata bez reprodukcji."
+      ],
+      "nextContinuationRef": "progress.modelDeactivationContinuation"
+    },
+    "modelDeactivationContinuation": {
+      "date": "2026-12-10",
+      "observedAt": "2026-12-10T06:25:12Z",
+      "timezone": "Europe/Warsaw",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTasks": [
+        "MASTER-01-02"
+      ],
+      "auditPath": "docs/audits/model-deactivation-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "8a2e570406503ba0319ae7b7db77a8eaa4edffda",
+      "sourceTreeSha": "f1be1703603507d34fa88918e64dae405bd2ea6d",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/8a2e570406503ba0319ae7b7db77a8eaa4edffda",
+      "previousCandidateSha": "7b7c34a2aca213ce3804b7320a5910f466013259",
+      "previousContinuationRef": "progress.modelLifecycleRepairContinuation",
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "mergedToMain": false,
+      "fullMasterTasksCompleted": false,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "scheduleChanged": false,
+      "findingRefs": [
+        "MODEL_ACTIVE_DEACTIVATION_MISSING"
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T06:25:12Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommitAtCheck": true,
+        "commitParentAndTreeConfirmed": true,
+        "localCodeCommit": "947023b877da6bdeb6a09777a1bc256430757e0a",
+        "remoteCodeTreeEqualsLocalTree": true
+      },
+      "sourceBlobs": {
+        "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceScreenTest.kt": "97d7ec115cfe02099292625d9dc05787ec670a32",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalogScreen.kt": "83a306a53e7a23020e8c4395c3fe6df6460b65c0",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenance.kt": "6a30ee96f569d33227809cb9f022cf1fdeb69ca4",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructure.kt": "aac87b542a83ffaca881dad21275e9120753aac1",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt": "a65a33d8117347e5ce9363ce4c4f4863aef7e6a7",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/VerifiedLlamaModelSourceTest.kt": "034ce40a828f847ed477b40aa2be535d8fb2f475",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelDeactivationTest.kt": "e1d1b994feb109ac2e5841f95d1216e0f86654d9"
+      },
+      "implementedBehavior": {
+        "operation": "deactivate(modelId, version): Boolean",
+        "trueOnlyAfterPersistedActiveToInactiveChange": true,
+        "missingOrInactiveReturnsFalseWithoutRegistryWrite": true,
+        "target": "exact modelId and version; other records and tasks preserved",
+        "artifactAccessRequired": false,
+        "currentCatalogRequired": false,
+        "lockOrder": [
+          "per-version lifecycle guard",
+          "shared registry monitor"
+        ],
+        "separateExplicitRemovalPreserved": true,
+        "uiEntryPoint": [
+          "Ustawienia AI",
+          "Instalacja i aktywacja modeli",
+          "Zainstalowane modele AI"
+        ],
+        "uiAvailableWithoutConfiguredCatalog": true,
+        "uiAction": "Dezaktywuj model, confirmation, Dispatchers.IO, refresh and error handling",
+        "runtimeEffect": "Next resolve rejects the inactive model; previously resolved file fails its next assertCurrent.",
+        "synchronousNativeCancellation": false
+      },
+      "localValidationScope": "two_disjoint_targeted_jvm_runs",
+      "testsRun": 21,
+      "failures": 0,
+      "newRegressionMethods": 5,
+      "toolchain": {
+        "kotlin": "2.2.21",
+        "junit": "4.13.2",
+        "jvmTarget": 17
+      },
+      "localValidations": [
+        {
+          "suite": "catalog",
+          "classes": [
+            {
+              "class": "InstalledModelDeactivationTest",
+              "testsRun": 4,
+              "newRegressionMethods": 4
+            },
+            {
+              "class": "InstalledModelMaintenanceTest",
+              "testsRun": 7,
+              "newRegressionMethods": 0
+            }
+          ],
+          "testsRun": 11,
+          "failures": 0,
+          "productionFiles": 13,
+          "testFiles": 2,
+          "durationSeconds": 0.402,
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-g0gdbq3r"
+        },
+        {
+          "suite": "llama",
+          "classes": [
+            {
+              "class": "VerifiedLlamaModelSourceTest",
+              "testsRun": 10,
+              "newRegressionMethods": 1
+            }
+          ],
+          "testsRun": 10,
+          "failures": 0,
+          "productionFiles": 18,
+          "testFiles": 1,
+          "durationSeconds": 2.68,
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-6b1v533a"
+        }
+      ],
+      "testBaseHead": "7b7c34a2aca213ce3804b7320a5910f466013259",
+      "validatedChangedSourcesAndTests": {
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenance.kt": "6a30ee96f569d33227809cb9f022cf1fdeb69ca4",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructure.kt": "aac87b542a83ffaca881dad21275e9120753aac1",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt": "a65a33d8117347e5ce9363ce4c4f4863aef7e6a7",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/VerifiedLlamaModelSourceTest.kt": "034ce40a828f847ed477b40aa2be535d8fb2f475",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelDeactivationTest.kt": "e1d1b994feb109ac2e5841f95d1216e0f86654d9",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceTest.kt": "0b3193df9b951dbc657d9d7481cad7dc64c08a43"
+      },
+      "testSourcePrecision": "Runs compiled the working tree at testBaseHead; validated blobs identify the tested changes. The published code tree matches the frozen local commit.",
+      "uiValidation": {
+        "scope": "independent_static_review_only",
+        "files": [
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalogScreen.kt",
+          "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceScreenTest.kt"
+        ],
+        "result": "No blocking finding in both card paths, confirmation, IO dispatch, busy/error handling or interface delegates."
+      },
+      "independentCodeReview": "no_blocking_finding_in_exact_version_state_change_lock_order_or_ui_wiring",
+      "observedBranchWorkflowCount": 0,
+      "workflowRuns": [],
+      "androidCompilationRun": false,
+      "androidInstrumentationRun": false,
+      "nativeInferenceRun": false,
+      "apkBuilt": false,
+      "remaining": [
+        "Osobno odebrać integrację do main i działanie zmienionego ekranu na Androidzie; nie przypisywać tej zmianie wcześniejszego odbioru APK.",
+        "Dostarczyć produkcyjne kotwice ModelTrustVersionAnchor i ModelManifestFreshnessAnchor, przypięty klucz root, podpisany pakiet kluczy i katalog; dalej profil urządzenia i runtimeReady.",
+        "Podłączyć rzeczywisty LLM i pełny przepływ szkicu do rozmowy, która nadal używa localAssistantHelp.",
+        "Przed kolejnym przebiegiem odczytać świeży stan gałęzi i roadmapy. Zachować odrębne wyniki wcześniejszych etapów oraz statusy zadań MASTER."
       ]
     }
   },

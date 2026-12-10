@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 07:06:12 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5` na gałęzi `fix/ai-model-repairs-20261210` chroni cykl życia modelu przed nakładającymi się operacjami różnych koordynatorów: 51/51 w jednym celowanym zestawie JVM. Nie jest scalony do main ani wydany jako APK. Poprzednie wyniki 54, 43 i 105 testów oraz wcześniejsze dowody pozostają przy swoich wersjach.
+**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 07:25:12 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `8a2e570406503ba0319ae7b7db77a8eaa4edffda` na gałęzi `fix/ai-model-repairs-20261210` dodaje jawną dezaktywację zainstalowanego modelu także bez skonfigurowanego katalogu: 21/21 w dwóch celowanych zestawach JVM; UI ma przegląd statyczny. Oczekuje integracji do main i odbioru Androida. Poprzednie wyniki 51, 54, 43 i 105 testów oraz wcześniejsze dowody pozostają przy swoich wersjach.
 
 [Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md) · [Limity pól i ścisły JSON](../audits/draft-template-limits-and-json-2026-12-10.md) · [Współbieżność operacji modeli](../audits/model-lifecycle-concurrency-2026-12-10.md)
 
@@ -242,6 +242,30 @@ oraz `progress.modelLifecycleRepairContinuation` zawierają dokładne bloby i wy
 Kolejny przebieg wraca do istniejącej kolejki AI i świeżego odczytu gałęzi; produkcyjne
 podłączenie zarządzania modelami i integracja do main nadal wymagają osobnego odbioru.
 
+### Ręczny rozwój: dezaktywacja modelu z istniejącego UI
+
+**Stan: `implemented_on_branch_pending_main`.** [Commit `8a2e570406503ba0319ae7b7db77a8eaa4edffda`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/8a2e570406503ba0319ae7b7db77a8eaa4edffda)
+usuwa blokadę `MODEL_ACTIVE_DEACTIVATION_MISSING` w `MASTER-01-02`.
+Aktywnej wersji nie można było usunąć, a ekran bez skonfigurowanego katalogu
+nie oferował wyboru zastępczej. Nowa akcja „Dezaktywuj model” działa w obu
+rodzajach kart, wymaga potwierdzenia i zachowuje plik do osobnego usunięcia.
+
+Operacja zmienia tylko wskazaną parę model/wersja. Nie zapisuje nic dla rekordu
+brakującego lub już nieaktywnego, pozostawia później wybrany model aktywny
+i zachowuje niezależny wybór ASR/TTS. Korzysta z blokady cyklu życia przed
+monitorem rejestru; nie wymaga katalogu, gotowego silnika ani istniejącego artefaktu.
+
+**Odbiór: 21/21 JVM**, pięć nowych metod w dwóch rozłącznych przebiegach:
+dezaktywacja 4 + dotychczasowe utrzymanie 7, a źródło LLM 10. Potwierdzono
+odrzucenie kolejnego użycia i utratę aktualności wcześniej wydanego modelu.
+Nie jest to gwarancja natychmiastowego przerwania operacji natywnej.
+UI oraz delegata testu Androida przejrzano statycznie; Androida ani APK nie budowano.
+
+[Raport i zakres](../audits/model-deactivation-2026-12-10.md) oraz
+`progress.modelDeactivationContinuation` wiążą wynik z dokładnymi źródłami.
+Produkcyjna instalacja/aktywacja, rzeczywisty LLM w rozmowie i integracja do main
+pozostają dalszą pracą. Statusy 36 zadań MASTER zachowano.
+
 ## Jak czytać i utrzymywać listę
 
 - **Częściowo wykonane:** istnieje kod lub część pracy, ale cały zakres nie jest odebrany.
@@ -309,9 +333,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia. Commit 0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5 wprowadza współdzieloną przerywalną blokadę instalacji, aktywacji i usuwania tej samej wersji w jednym procesie; odtworzono trzy błędy nakładających się instalacji. Wspólny celowany odbiór: 51/51 JVM, sześć nowych regresji, bez integracji do main i bez nowego Android CI.
+**Już istnieje / ustalono:** Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia. Commit 0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5 wprowadza współdzieloną przerywalną blokadę instalacji, aktywacji i usuwania tej samej wersji w jednym procesie; odtworzono trzy błędy nakładających się instalacji. Wspólny celowany odbiór: 51/51 JVM, sześć nowych regresji, bez integracji do main i bez nowego Android CI. Commit 8a2e570406503ba0319ae7b7db77a8eaa4edffda dodaje jawną dezaktywację dokładnej wersji także bez skonfigurowanego katalogu, z potwierdzeniem w istniejącym UI. Zachowuje inne modele i pliki, odblokowuje osobne usunięcie oraz unieważnia wybór LLM przy kolejnej kontroli. Odbiór: 21/21 w dwóch rozłącznych celowanych zestawach JVM, pięć nowych metod; UI przejrzane statycznie, bez kompilacji Androida i bez scalenia do main.
 
-**Następny krok:** Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia. Przy integracji uwzględnić blokadę cyklu życia i jej zakres z progress.modelLifecycleRepairContinuation.
+**Następny krok:** Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia. Przy integracji uwzględnić blokadę cyklu życia i jej zakres z progress.modelLifecycleRepairContinuation. Uwzględnić dezaktywację z progress.modelDeactivationContinuation i jej oddzielny odbiór ekranu.
 
 **Odbiór:** Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.
 
