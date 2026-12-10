@@ -155,10 +155,13 @@ internal data class NextcloudTableColumn(val id: Long, val title: String, val ty
 internal data class NextcloudTableRow(val id: Long, val cells: Map<Long, String>)
 internal const val NEXTCLOUD_TABLE_PAGE_SIZE = 50
 
+private val NEXTCLOUD_SEARCH_WHITESPACE = Regex("[\\s\\p{Z}]+")
+
 private fun foldNextcloudPolishSearch(value: String): String {
-    if (value.none { it in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" }) return value
-    return buildString(value.length) {
-        value.forEach { ch -> append(when (ch) {
+    val normalized = if (value.all { it.code < 128 }) value else java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC)
+    if (normalized.none { it in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" }) return normalized
+    return buildString(normalized.length) {
+        normalized.forEach { ch -> append(when (ch) {
             'ą', 'Ą' -> 'a'; 'ć', 'Ć' -> 'c'; 'ę', 'Ę' -> 'e'; 'ł', 'Ł' -> 'l'
             'ń', 'Ń' -> 'n'; 'ó', 'Ó' -> 'o'; 'ś', 'Ś' -> 's'; 'ź', 'Ź', 'ż', 'Ż' -> 'z'
             else -> ch
@@ -167,7 +170,7 @@ private fun foldNextcloudPolishSearch(value: String): String {
 }
 
 internal fun filterNextcloudTablePage(rows: List<NextcloudTableRow>, query: String, column: Long?, descending: Boolean, numericSort: Boolean = false): List<NextcloudTableRow> {
-    val terms = foldNextcloudPolishSearch(query.trim()).split(Regex("\\s+")).filter { it.isNotEmpty() }.distinct()
+    val terms = foldNextcloudPolishSearch(query.trim()).split(NEXTCLOUD_SEARCH_WHITESPACE).filter { it.isNotEmpty() }.distinct()
     val matching = if (terms.isEmpty()) rows else rows.filter { row ->
         val values = row.cells.values.map(::foldNextcloudPolishSearch)
         terms.all { term -> values.any { it.contains(term, ignoreCase = true) } }
