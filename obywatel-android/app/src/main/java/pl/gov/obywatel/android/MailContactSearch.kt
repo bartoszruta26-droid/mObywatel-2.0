@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
+import java.text.Normalizer
+
 private fun foldContactSearch(text: String): String {
-    if (text.none { it in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" }) return text
-    return buildString(text.length) {
-        text.forEach { ch -> append(when (ch) {
+    val normalized = if (text.all { it.code < 128 }) text else Normalizer.normalize(text, Normalizer.Form.NFC)
+    if (normalized.none { it in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" }) return normalized
+    return buildString(normalized.length) {
+        normalized.forEach { ch -> append(when (ch) {
             'ą', 'Ą' -> 'a'; 'ć', 'Ć' -> 'c'; 'ę', 'Ę' -> 'e'; 'ł', 'Ł' -> 'l'
             'ń', 'Ń' -> 'n'; 'ó', 'Ó' -> 'o'; 'ś', 'Ś' -> 's'; 'ź', 'Ź', 'ż', 'Ż' -> 'z'
             else -> ch
