@@ -219,9 +219,32 @@ private fun lastMailRecipientSeparator(input: String): Int {
     return last
 }
 
+/** Decode an incomplete or complete quoted display name, not a quoted mailbox. */
+private fun mailRecipientSearchTerm(raw: String): String {
+    val term = raw.trim()
+    if (!term.startsWith('"')) return term
+    val name = StringBuilder(term.length)
+    var escaped = false
+    for (index in 1 until term.length) {
+        val ch = term[index]
+        if (escaped) {
+            name.append(ch)
+            escaped = false
+        } else if (ch == '\\') {
+            escaped = true
+        } else if (ch == '"') {
+            return if (index == term.lastIndex) name.toString().trim() else term
+        } else {
+            name.append(ch)
+        }
+    }
+    if (escaped) name.append('\\')
+    return name.toString().trim()
+}
+
 internal fun mailRecipientSuggestions(contacts: List<MailContact>, input: String): List<String> {
     val separator = lastMailRecipientSeparator(input)
-    val term = input.substring(separator + 1).trim().removeSurrounding("\"")
+    val term = mailRecipientSearchTerm(input.substring(separator + 1))
     if (term.isBlank()) return emptyList()
     val already = mailAddresses(if (separator >= 0) input.substring(0, separator) else "")
         .map { it.lowercase(Locale.ROOT) }.toSet()
