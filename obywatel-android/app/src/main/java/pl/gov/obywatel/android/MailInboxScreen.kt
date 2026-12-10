@@ -175,19 +175,21 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
 
     draft?.let { current ->
         MailComposeScreen(current, busy, status, account = account, onBack = { draft = null; status = "" },
-            onSaveDraft = { outgoing ->
+            onSaveDraft = if (account == null) null else { outgoing, onComplete ->
                 val config = account
-                if (config != null) {
-                    run {
-                        busy = true
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) { MailDraftStore.save(context, config, outgoing) }
-                                status = "Zapisano szyfrowany szkic."
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { status = "Nie zapisano szkicu." }
-                            finally { busy = false }
-                        }
+                if (config == null) onComplete(false)
+                else {
+                    busy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { MailDraftStore.save(context, config, outgoing) }
+                            status = "Zapisano szyfrowany szkic."
+                            onComplete(true)
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) {
+                            status = "Nie zapisano szkicu."
+                            onComplete(false)
+                        } finally { busy = false }
                     }
                 }
             }, onSend = { outgoing ->
