@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO · neutralna pomoc</title>
+<style>
+  body { font: 1.125rem/1.55 system-ui, sans-serif; margin: auto; padding: 1rem; max-width: 42rem; color: #17212e; background: #fff; }
+  a { color: #0849a3; }
+  summary { cursor: pointer; min-block-size: 3rem; padding: .5rem; box-sizing: border-box; }
+  details { margin-block: .6rem; border: 1px solid currentColor; border-radius: .25rem; }
+  details > p { margin: .25rem .75rem .75rem; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+</style>
+<main id="poczatek">
+  <h1>DEMO: neutralna pomoc</h1>
+  <p>Próba obsługi klawiaturą. To samodzielny przykład HTML, nie ekran aplikacji.</p>
+  <a href="#tematy">Przejdź do tematów</a>
+  <section aria-labelledby="tematy">
+    <h2 id="tematy" tabindex="-1">Tematy pomocy</h2>
+    <details name="pomoc">
+      <summary>Temat A</summary>
+      <p>Przykładowy tekst o ustawieniu rozmiaru czcionki.</p>
+    </details>
+    <details name="pomoc">
+      <summary>Temat B</summary>
+      <p>Przykładowy tekst o przechodzeniu między elementami.</p>
+    </details>
+  </section>
+  <a href="#poczatek">Wróć na początek strony</a>
+</main>
+</html>
