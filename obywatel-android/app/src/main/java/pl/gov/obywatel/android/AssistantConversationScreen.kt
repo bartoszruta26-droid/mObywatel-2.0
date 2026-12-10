@@ -81,15 +81,28 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
     var showDictation by remember { mutableStateOf(false) }
+    var visibleMessageCount by remember { mutableStateOf(if (settingsMode) Int.MAX_VALUE else 12) }
+    var matchedMessageIndex by remember { mutableStateOf<Int?>(null) }
+    val conversationScroll = rememberScrollState()
+    val historyScroll = rememberScrollState()
     val localBridge = remember { BridgeLocalSessionModel() }
     DisposableEffect(localBridge) { onDispose { localBridge.close() } }
     val bridgeStatus = remember(localBridge) { localBridge.status(android.os.SystemClock.elapsedRealtime()) }
 
-    fun openChat(id: String?) {
+    fun openChat(id: String?, revealMessageIndex: Int? = null, clearDraft: Boolean = true) {
+        val messages = history?.chats?.firstOrNull { it.id == id }?.messages.orEmpty()
+        val match = revealMessageIndex?.takeIf { it in messages.indices }
+        val changedChat = selectedId != id
         selectedId = id
-        draft = ""
+        if (clearDraft) draft = ""
         showDictation = false
         managing = false
+        matchedMessageIndex = match
+        visibleMessageCount = if (match != null) {
+            // Keep the preceding message as context and reveal an older match.
+            maxOf(12, messages.size - maxOf(0, match - 1))
+        } else if (settingsMode) Int.MAX_VALUE else 12
+        if (changedChat || match != null) scope.launch { conversationScroll.scrollTo(0) }
     }
 
     fun change(transform: (AssistantHistory) -> AssistantHistory, after: (AssistantHistory) -> Unit = {}) {
@@ -102,7 +115,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 history = next
                 after(next)
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { status = "Nie zapisano zmiany. Sprawdź limit historii lub hierarchię projektów." }
+            catch (_: Exception) { status = "Nie zapisano zmiany. Rozmowa mogła zostać usunięta; sprawdź też limit historii lub hierarchię projektów." }
             finally { busy = false }
         }
     }
@@ -143,16 +156,28 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = busy || (settingsMode && !managing)) {
-        if (!busy) managing = true
+    val returnToEntry = managing != settingsMode
+    androidx.activity.compose.BackHandler(enabled = busy || returnToEntry) {
+        if (!busy) managing = settingsMode
     }
     val saved = history
     val chat = saved?.chats?.firstOrNull { it.id == selectedId }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(if (managing) historyScroll else conversationScroll).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (popupMode) "Zamknij rozmowę ×" else "‹  Powrót", color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.testTag("assistant-close").clickable(enabled = !busy) { if (settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!popupMode || returnToEntry) {
+                Text(if (returnToEntry && managing) "‹  Powrót do rozmowy"
+                    else if (returnToEntry) "‹  Historia rozmów" else "‹  Powrót",
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f).testTag(if (popupMode) "assistant-back" else "assistant-close")
+                        .clickable(enabled = !busy) { if (returnToEntry) managing = settingsMode else onBack() }
+                        .padding(vertical = 8.dp))
+            }
+            if (popupMode) Text("Zamknij rozmowę ×", color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("assistant-close").clickable(enabled = !busy, onClick = onBack)
+                    .padding(vertical = 8.dp))
+        }
         Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
@@ -164,16 +189,27 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (managing) {
             AssistantHistoryPanel(saved, busy,
                 onNewChat = { newChat(it) },
-                onOpen = { id -> change({ h -> h.copy(lastId = id) }) { openChat(id) } },
+                onOpen = { match ->
+                    val id = match.chat.id
+                    change({ h -> h.selectChat(id) }) { next ->
+                        val currentMessages = next.chats.first { it.id == id }.messages
+                        val currentMatch = match.messageIndex?.takeIf { index ->
+                            currentMessages.getOrNull(index) == match.chat.messages.getOrNull(index)
+                        }
+                        openChat(id, currentMatch, clearDraft = selectedId != id)
+                    }
+                },
                 onChange = { transform -> change(transform) { next ->
                     if (next.chats.none { it.id == selectedId }) {
                         selectedId = next.openingChat(); draft = ""; showDictation = false
+                        matchedMessageIndex = null
+                        visibleMessageCount = if (settingsMode) Int.MAX_VALUE else 12
                     }
                 } })
             return@Column
         }
-        if (settingsMode) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { managing = true }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-history")) { Text("Historia / projekty") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { showDictation = false; managing = true }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-history")) { Text("Historia / projekty") }
             OutlinedButton(onClick = { newChat(chat?.projectId) }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-new-chat")) { Text("Nowa rozmowa") }
         }
         if (chat != null) {
@@ -204,10 +240,21 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         } }
         if (chat?.messages.isNullOrEmpty() && mode.local) Text("W czym mogę pomóc? Wpisz pytanie dotyczące aplikacji.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        (if (settingsMode) chat?.messages.orEmpty() else chat?.messages.orEmpty().takeLast(12)).forEach { message ->
+        val messages = chat?.messages.orEmpty()
+        val shownMessages = messages.takeLast(visibleMessageCount)
+        val hiddenMessages = messages.size - shownMessages.size
+        if (hiddenMessages > 0) {
+            OutlinedButton(onClick = { visibleMessageCount = (visibleMessageCount + 12).coerceAtMost(messages.size) },
+                enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("assistant-earlier-messages")) {
+                Text("Pokaż wcześniejsze wiadomości ($hiddenMessages)")
+            }
+        }
+        shownMessages.forEachIndexed { index, message ->
+            val searchMatch = hiddenMessages + index == matchedMessageIndex
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.user) Arrangement.End else Arrangement.Start) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(0.88f),
+                    border = if (searchMatch) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(
                         topStart = 16.dp, topEnd = 16.dp,
                         bottomStart = if (message.user) 16.dp else 4.dp,
@@ -217,6 +264,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     contentColor = if (message.user) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
                     Column(Modifier.padding(12.dp)) {
+                        if (searchMatch) Text("Wynik wyszukiwania", style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.testTag("assistant-message-match"))
                         Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
                     }

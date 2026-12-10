@@ -6,13 +6,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun AssistantHistoryPanel(
     history: AssistantHistory, busy: Boolean,
-    onNewChat: (String?) -> Unit, onOpen: (String) -> Unit,
+    onNewChat: (String?) -> Unit, onOpen: (AssistantConversationMatch) -> Unit,
     onChange: ((AssistantHistory) -> AssistantHistory) -> Unit
 ) {
     var projectId by remember { mutableStateOf<String?>(null) }
@@ -26,6 +31,25 @@ internal fun AssistantHistoryPanel(
     var deleteProject by remember { mutableStateOf<String?>(null) }
     var clearAll by remember { mutableStateOf(false) }
     val currentProject = history.projects.firstOrNull { it.id == projectId }
+    var matches by remember(history, search, currentProject?.id, allProjects) {
+        mutableStateOf<List<AssistantConversationMatch>?>(null)
+    }
+    var searchFailed by remember(history, search, currentProject?.id, allProjects) { mutableStateOf(false) }
+
+    LaunchedEffect(history, search, currentProject?.id, allProjects) {
+        matches = null
+        searchFailed = false
+        try {
+            matches = withContext(Dispatchers.Default) {
+                history.searchConversations(search, currentProject?.id, allProjects)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            searchFailed = true
+            matches = emptyList()
+        }
+    }
 
     Text("Rozmowy: ${history.chats.size} / 200 • Projekty: ${history.projects.size} / 100",
         style = MaterialTheme.typography.bodySmall)
@@ -69,15 +93,19 @@ internal fun AssistantHistoryPanel(
             }
         }
     }
-    CollapsibleGraphicSettingsSection("Historia rozmów") {
-    OutlinedTextField(search, { if (it.length <= 100) search = it }, label = { Text("Szukaj rozmowy") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    val visible = history.chats.filter { chat ->
-        (allProjects || chat.projectId == currentProject?.id) &&
-            (search.isBlank() || chat.title.contains(search, ignoreCase = true))
-    }.sortedWith(compareByDescending<AssistantConversation> { it.id == history.defaultId }.thenByDescending { it.updatedAt })
-    if (visible.isEmpty()) Text("Brak rozmów w wybranym widoku.")
-    visible.forEach { chat ->
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text("Historia rozmów", style = MaterialTheme.typography.titleMedium)
+    OutlinedTextField(search, { if (it.length <= ASSISTANT_HISTORY_SEARCH_LIMIT) search = it },
+        label = { Text("Szukaj w tytułach i wiadomościach") }, singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("assistant-history-search"))
+    val visible = matches
+    if (visible == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+    else if (searchFailed) Text("Nie można przeszukać historii. Zmień zapytanie i spróbuj ponownie.",
+        color = MaterialTheme.colorScheme.error)
+    else if (visible.isEmpty()) Text("Brak rozmów w wybranym widoku.")
+    else Text("Znalezione rozmowy: ${visible.size}", style = MaterialTheme.typography.bodySmall)
+    visible.orEmpty().forEach { match ->
+        val chat = match.chat
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -85,7 +113,13 @@ internal fun AssistantHistoryPanel(
                     fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(history.projectPath(chat.projectId), style = MaterialTheme.typography.bodySmall)
                 Text("${chat.messages.size} wiadomości", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = { onOpen(chat.id) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Otwórz rozmowę") }
+                match.excerpt?.let { excerpt ->
+                    val speaker = if (chat.messages.getOrNull(match.messageIndex ?: -1)?.user == true) "Ty" else "Asystent"
+                    Text("$speaker: $excerpt", style = MaterialTheme.typography.bodySmall,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                Button(onClick = { onOpen(match) }, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().testTag("assistant-open-chat:${chat.id}")) { Text("Otwórz rozmowę") }
                 TextButton(onClick = { onChange { it.selectDefault(if (it.defaultId == chat.id) null else chat.id) } }, enabled = !busy) {
                     Text(if (history.defaultId == chat.id) "Odznacz domyślną" else "Ustaw jako domyślną")
                 }
