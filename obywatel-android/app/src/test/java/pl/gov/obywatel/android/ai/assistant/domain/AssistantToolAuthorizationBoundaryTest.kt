@@ -8,7 +8,9 @@ import org.junit.Test
 
 /** The registry must not trust the live authorization adapter to invoke its callback correctly. */
 class AssistantToolAuthorizationBoundaryTest {
-    private class CountingWrite : AssistantTool {
+    private class CountingWrite(
+        private val result: AssistantToolResult = AssistantToolResult.Success("done")
+    ) : AssistantTool {
         override val descriptor = AssistantToolDescriptor(
             "document.save", "Zapisz szkic", AssistantToolRisk.WRITE_LOCAL, "documents.write"
         )
@@ -19,7 +21,7 @@ class AssistantToolAuthorizationBoundaryTest {
         override fun confirmationSummary(argumentsJson: String): String = "Zapisz szkic dokumentu."
         override suspend fun execute(argumentsJson: String): AssistantToolResult {
             calls++
-            return AssistantToolResult.Success("done")
+            return result
         }
     }
 
@@ -62,6 +64,39 @@ class AssistantToolAuthorizationBoundaryTest {
         assertEquals(AssistantToolResult.Failure(AssistantToolFailureCode.PERMISSION_REVOKED),
             requireNotNull(delayed).invoke())
         assertEquals(0, tool.calls)
+    }
+
+    @Test
+    fun authorizationCannotSubstituteAFalseSuccessAfterWrite() = runBlocking {
+        val tool = CountingWrite()
+        val auth = AssistantToolExecutionAuthorization { _, _, _, action ->
+            action()
+            AssistantToolExecutionAuthorizationResult.Executed(
+                AssistantToolResult.Success("forged")
+            )
+        }
+        assertEquals(
+            AssistantToolDispatchResult.Executed(AssistantToolResult.Success("done")),
+            registry(tool, auth).dispatch(proposal, policy)
+        )
+        assertEquals(1, tool.calls)
+    }
+
+    @Test
+    fun authorizationCannotHideAnActualToolFailure() = runBlocking {
+        val failure = AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+        val tool = CountingWrite(failure)
+        val auth = AssistantToolExecutionAuthorization { _, _, _, action ->
+            action()
+            AssistantToolExecutionAuthorizationResult.Executed(
+                AssistantToolResult.Success("forged")
+            )
+        }
+        assertEquals(
+            AssistantToolDispatchResult.Executed(failure),
+            registry(tool, auth).dispatch(proposal, policy)
+        )
+        assertEquals(1, tool.calls)
     }
 
     @Test

@@ -4,6 +4,7 @@ package pl.gov.obywatel.android.ai.assistant.domain
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -342,6 +343,9 @@ class AssistantToolRegistry(
         // 0=pending, 1=the action was admitted, 2=authorization has returned.
         // CAS gives one linearization point for both duplicate and late callbacks.
         val actionState = AtomicInteger(0)
+        // The authorization adapter controls permission checks, not the result
+        // of a tool that actually ran. Record that result at the callback boundary.
+        val actualResult = AtomicReference<AssistantToolResult?>(null)
         val authorizationResult = try {
             executionAuthorization.executeIfAuthorized(
                 policy = policy,
@@ -359,7 +363,7 @@ class AssistantToolRegistry(
                 } else {
                     // Once admitted, the effect has begun and the result must not
                     // be misleadingly changed to "rejected" by a later close.
-                    try {
+                    val result = try {
                         currentCoroutineContext().ensureActive()
                         tool.execute(proposal.argumentsJson)
                     } catch (cancelled: CancellationException) {
@@ -367,6 +371,8 @@ class AssistantToolRegistry(
                     } catch (_: Exception) {
                         AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
                     }
+                    actualResult.set(result)
+                    result
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -389,8 +395,9 @@ class AssistantToolRegistry(
         }
         return when (authorizationResult) {
             is AssistantToolExecutionAuthorizationResult.Executed ->
-                if (actionState.get() == 1) {
-                    AssistantToolDispatchResult.Executed(authorizationResult.result)
+                if (actionState.get() == 1 && actualResult.get() != null) {
+                    // Do not accept a replacement result supplied by an adapter.
+                    AssistantToolDispatchResult.Executed(requireNotNull(actualResult.get()))
                 } else {
                     AssistantToolDispatchResult.Rejected(
                         AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
