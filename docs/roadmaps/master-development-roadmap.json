@@ -5,6 +5,67 @@
   "priority": "AI_FIRST",
   "homeScreenExcluded": true,
   "mode": "planning_only",
+  "refactoring20261210": {
+    "audit": "docs/audits/development-catalog-refactor-2026-12-10.md",
+    "owner": [
+      "MASTER-04",
+      "MASTER-11"
+    ],
+    "branch": "refactor/development-catalog-domains-20261210",
+    "baseline": "a60494120ca10723c2f9f6cbfba066c6d448f2b1",
+    "tasks": [
+      {
+        "id": "REF-01",
+        "title": "Rozdzielenie katalogu rozwoju na domeny",
+        "status": "partial"
+      },
+      {
+        "id": "REF-02",
+        "title": "Wydzielenie komponentów ustawień i nawigacji z MainActivity",
+        "status": "planned"
+      },
+      {
+        "id": "REF-03",
+        "title": "Podział formularzy i wspólnych komponentów QR",
+        "status": "planned"
+      },
+      {
+        "id": "REF-04",
+        "title": "Podział Nextcloud: konto, moduły i Tables",
+        "status": "planned"
+      },
+      {
+        "id": "REF-05",
+        "title": "Rozdzielenie stanu, UI i kontraktów poczty oraz AI",
+        "status": "planned"
+      },
+      {
+        "id": "REF-06",
+        "title": "Eliminacja duplikatów komponentów i wpisów menu",
+        "status": "planned"
+      },
+      {
+        "id": "REF-07",
+        "title": "Testy i pomiary porównawcze",
+        "status": "planned"
+      }
+    ],
+    "acceptance": [
+      "Identyczne funkcje i stabilne identyfikatory",
+      "Odrębne pliki zgodne z odpowiedzialnością",
+      "Bez zmian zabezpieczeń, prywatności i głównego okna",
+      "CI i pomiary przed twierdzeniem o poprawie wydajności"
+    ],
+    "evidence": {
+      "entries": 242,
+      "groups": 12,
+      "originalFileLines": 297,
+      "refactoredFileLines": 37,
+      "domainFiles": 7,
+      "staticParity": true,
+      "ci": "pending"
+    }
+  },
   "sourceRefs": [
     {
       "pr": 383,
