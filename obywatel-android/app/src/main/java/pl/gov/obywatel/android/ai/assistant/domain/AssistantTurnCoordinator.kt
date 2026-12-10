@@ -94,6 +94,7 @@ class AssistantTurnCoordinator(
                 val proposals = mutableListOf<LlmToolCallProposal>()
                 var completion: LlmEvent.Completed? = null
                 var failure: LlmEvent.Failed? = null
+                val lifecycle = AssistantLlmRoundLifecycle()
 
                 provider.generate(request.copy(messages = transcript.toList(), stopSequences = stops)).collect { event ->
                     if (event.requestId != request.requestId) {
@@ -101,6 +102,17 @@ class AssistantTurnCoordinator(
                     }
                     if (completion != null || failure != null) {
                         throw AssistantTurnProtocolException("Zdarzenie dostawcy wystąpiło po zakończeniu rundy.")
+                    }
+                    val kind = when (event) {
+                        is LlmEvent.Started -> AssistantLlmEventKind.STARTED
+                        is LlmEvent.TextDelta -> AssistantLlmEventKind.TEXT_DELTA
+                        is LlmEvent.ToolCallProposed -> AssistantLlmEventKind.TOOL_PROPOSAL
+                        is LlmEvent.Usage -> AssistantLlmEventKind.USAGE
+                        is LlmEvent.Completed -> AssistantLlmEventKind.COMPLETED
+                        is LlmEvent.Failed -> AssistantLlmEventKind.FAILED
+                    }
+                    if (!lifecycle.accepts(kind)) {
+                        throw AssistantTurnProtocolException("Nieprawidłowa kolejność zdarzeń dostawcy.")
                     }
                     when (event) {
                         is LlmEvent.Started -> Unit
@@ -128,6 +140,7 @@ class AssistantTurnCoordinator(
                         is LlmEvent.Usage -> Unit
                     }
                 }
+                currentCoroutineContext().ensureActive()
 
                 failure?.let {
                     return AssistantTurnResult.Failed(

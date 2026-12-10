@@ -121,6 +121,7 @@ class AssistantTurnCoordinatorTest {
     fun rejectsExcessTextBeforeNotifyingTheUi() = runBlocking {
         val full = "a".repeat(AssistantTurnCoordinator.MAX_TURN_TEXT_UTF16)
         val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.Started("turn-1"),
             LlmEvent.TextDelta("turn-1", full), LlmEvent.TextDelta("turn-1", "x")
         )))
         var delivered = 0
@@ -136,6 +137,7 @@ class AssistantTurnCoordinatorTest {
     fun stopsProposalStreamAtLimitWithoutDispatchingPartialRound() = runBlocking {
         val tool = FakeTool()
         val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.Started("turn-1"),
             LlmEvent.ToolCallProposed("turn-1", toolProposal("one")),
             LlmEvent.ToolCallProposed("turn-1", toolProposal("two"))
         )))
@@ -313,6 +315,92 @@ class AssistantTurnCoordinatorTest {
             assertEquals(0, tool.executions)
             assertEquals(1, provider.requests.size)
         }
+    }
+
+    @Test
+    fun refusesTextBeforeStartedWithoutPublishingIt() = runBlocking {
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.TextDelta("turn-1", "Nieprawidłowa odpowiedź"),
+            LlmEvent.Completed("turn-1", LlmFinishReason.STOP)
+        )))
+        var delivered = 0
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy()) { event ->
+            if (event is AssistantTurnEvent.TextDelta) delivered++
+        }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+        assertEquals(0, delivered)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
+    fun refusesToolProposalBeforeStartedWithoutDispatchOrNotification() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.ToolCallProposed("turn-1", toolProposal()),
+            LlmEvent.Completed("turn-1", LlmFinishReason.TOOL_PROPOSAL)
+        )))
+        var proposed = 0
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy()) { event ->
+            if (event is AssistantTurnEvent.ToolProposed) proposed++
+        }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+        assertEquals(0, proposed)
+        assertEquals(0, tool.executions)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
+    fun refusesDuplicateStartedBeforeReturningAnyText() = runBlocking {
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.Started("turn-1"),
+            LlmEvent.Started("turn-1"),
+            LlmEvent.TextDelta("turn-1", "Nie wolno opublikować"),
+            LlmEvent.Completed("turn-1", LlmFinishReason.STOP)
+        )))
+        var delivered = 0
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy()) { event ->
+            if (event is AssistantTurnEvent.TextDelta) delivered++
+        }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+        assertEquals(0, delivered)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
+    fun refusesCompletedWithoutStarted() = runBlocking {
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.Completed("turn-1", LlmFinishReason.STOP)
+        )))
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test
+    fun refusesUsageBeforeStartAndDuplicateUsage() = runBlocking {
+        val streams = listOf(
+            listOf(LlmEvent.Usage("turn-1", 1, 1)),
+            listOf(
+                LlmEvent.Started("turn-1"),
+                LlmEvent.Usage("turn-1", 1, 1),
+                LlmEvent.Usage("turn-1", 1, 1)
+            )
+        )
+        for (stream in streams) {
+            val provider = FakeProvider(mutableListOf(stream))
+            val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy())
+            assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR), result)
+            assertEquals(1, provider.cancelCount)
+        }
+    }
+
+    @Test
+    fun acceptsFailureWithoutStartedWhenModelCannotBeOpened() = runBlocking {
+        val unavailable = LlmFailure(LlmFailureCode.MODEL_UNAVAILABLE, retryable = false)
+        val provider = FakeProvider(mutableListOf(listOf(LlmEvent.Failed("turn-1", unavailable))))
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE, unavailable), result)
+        assertEquals(0, provider.cancelCount)
     }
 
     @Test
