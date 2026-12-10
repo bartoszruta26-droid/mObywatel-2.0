@@ -40,6 +40,7 @@ enum class AssistantTurnFailure {
     LOCAL_PROVIDER_REQUIRED,
     PROVIDER_FAILURE,
     PROVIDER_PROTOCOL_ERROR,
+    OUTPUT_TRUNCATED,
     TOOL_PROPOSALS_NOT_SUPPORTED,
     TOOL_ROUND_LIMIT_REACHED,
     TOOL_CALL_LIMIT_REACHED,
@@ -136,6 +137,12 @@ class AssistantTurnCoordinator(
                 }
                 val terminal = completion
                     ?: return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR)
+
+                // A token-limited stream is not a complete answer. A partial
+                // tool proposal must never be dispatched after truncation.
+                if (terminal.reason == LlmFinishReason.LENGTH) {
+                    return AssistantTurnResult.Failed(AssistantTurnFailure.OUTPUT_TRUNCATED)
+                }
 
                 if (proposals.isEmpty()) {
                     if (terminal.reason == LlmFinishReason.TOOL_PROPOSAL) {

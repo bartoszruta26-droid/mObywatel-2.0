@@ -168,6 +168,55 @@ class AssistantTurnCoordinatorTest {
     }
 
     @Test
+    fun lengthLimitedAnswerReturnsFailureInsteadOfCompletedText() = runBlocking {
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.Started("turn-1"),
+            LlmEvent.TextDelta("turn-1", "Ucięta odpowiedź"),
+            LlmEvent.Completed("turn-1", LlmFinishReason.LENGTH)
+        )))
+        val tool = FakeTool()
+        val deltas = mutableListOf<String>()
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy()) { event ->
+            if (event is AssistantTurnEvent.TextDelta) deltas += event.text
+        }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.OUTPUT_TRUNCATED), result)
+        assertEquals(listOf("Ucięta odpowiedź"), deltas)
+        assertEquals(0, tool.executions)
+        assertEquals(1, provider.requests.size)
+    }
+
+    @Test
+    fun lengthLimitedToolProposalCannotExecuteOrStartAnotherRound() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(listOf(
+            LlmEvent.Started("turn-1"),
+            LlmEvent.ToolCallProposed("turn-1", toolProposal()),
+            LlmEvent.Completed("turn-1", LlmFinishReason.LENGTH)
+        )))
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.OUTPUT_TRUNCATED), result)
+        assertEquals(0, tool.executions)
+        assertEquals(1, provider.requests.size)
+    }
+
+    @Test
+    fun lengthLimitedResponseAfterToolRoundIsNotReportedAsSuccess() = runBlocking {
+        val tool = FakeTool()
+        val provider = FakeProvider(mutableListOf(
+            toolRound(),
+            listOf(
+                LlmEvent.Started("turn-1"),
+                LlmEvent.TextDelta("turn-1", "Niedokończona odpowiedź"),
+                LlmEvent.Completed("turn-1", LlmFinishReason.LENGTH)
+            )
+        ))
+        val result = AssistantTurnCoordinator(provider, registry(tool)).run(request(), policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.OUTPUT_TRUNCATED), result)
+        assertEquals(1, tool.executions)
+        assertEquals(2, provider.requests.size)
+    }
+
+    @Test
     fun accountsForOneAssistantMessageAndOneResultPerToolBeforeDispatch() = runBlocking {
         for (freeSlots in listOf(2, 1)) {
             val tool = FakeTool()
