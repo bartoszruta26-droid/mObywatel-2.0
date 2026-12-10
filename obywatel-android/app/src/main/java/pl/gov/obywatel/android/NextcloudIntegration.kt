@@ -155,9 +155,22 @@ internal data class NextcloudTableColumn(val id: Long, val title: String, val ty
 internal data class NextcloudTableRow(val id: Long, val cells: Map<Long, String>)
 internal const val NEXTCLOUD_TABLE_PAGE_SIZE = 50
 
+private fun foldNextcloudPolishSearch(value: String): String {
+    if (value.none { it in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" }) return value
+    return buildString(value.length) {
+        value.forEach { ch -> append(when (ch) {
+            'ą', 'Ą' -> 'a'; 'ć', 'Ć' -> 'c'; 'ę', 'Ę' -> 'e'; 'ł', 'Ł' -> 'l'
+            'ń', 'Ń' -> 'n'; 'ó', 'Ó' -> 'o'; 'ś', 'Ś' -> 's'; 'ź', 'Ź', 'ż', 'Ż' -> 'z'
+            else -> ch
+        }) }
+    }
+}
+
 internal fun filterNextcloudTablePage(rows: List<NextcloudTableRow>, query: String, column: Long?, descending: Boolean): List<NextcloudTableRow> {
-    val term = query.trim()
-    val matching = rows.filter { row -> term.isEmpty() || row.cells.values.any { it.contains(term, ignoreCase = true) } }
+    val term = foldNextcloudPolishSearch(query.trim())
+    val matching = if (term.isEmpty()) rows else rows.filter { row ->
+        row.cells.values.any { foldNextcloudPolishSearch(it).contains(term, ignoreCase = true) }
+    }
     if (column == null) return matching
     val comparator = compareBy<NextcloudTableRow> { it.cells[column].orEmpty().lowercase(java.util.Locale.ROOT) }
         .thenBy { it.id }
