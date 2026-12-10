@@ -17,6 +17,8 @@ import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 
 /** Detached RSA/SHA-256 signature over the exact UTF-8 manifest bytes. */
 object SignedModelManifestVerifier {
@@ -79,7 +81,32 @@ object SignedModelManifestVerifier {
 class FileInstalledModelRegistry(private val registryFile: File) {
     // Screens, installers and runtimes may hold separate registry instances.
     // Resolve the shared monitor lazily, on the caller's IO thread.
-    private val lock by lazy { sharedLock(registryFile.canonicalPath) }
+    private val canonicalRegistryPath by lazy { registryFile.canonicalPath }
+    private val lock by lazy { sharedLock(canonicalRegistryPath) }
+
+    /**
+     * Serializes a model version's full lifecycle across instances in this process.
+     * Enter before catalog/trust, registry-monitor or artifact-store locks. A
+     * lifecycle callback must not re-enter an operation on the same version.
+     */
+    internal fun <T> withModelOperation(modelId: String, version: String, action: () -> T): T {
+        val key = ModelOperationKey(canonicalRegistryPath, modelId, version)
+        val operation = modelOperationLocks.computeIfAbsent(key) { ReentrantLock() }
+        check(!operation.isHeldByCurrentThread) {
+            "Operacja na tej wersji modelu już trwa w bieżącym wątku."
+        }
+        try {
+            operation.lockInterruptibly()
+        } catch (failure: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw failure
+        }
+        try {
+            return action()
+        } finally {
+            operation.unlock()
+        }
+    }
 
     /** Keep an inactive-record check and its file/registry mutation indivisible
      * with respect to other registry users in this application process. */
@@ -187,8 +214,12 @@ class FileInstalledModelRegistry(private val registryFile: File) {
         }
     }
 
+    private data class ModelOperationKey(val registryPath: String, val modelId: String, val version: String)
+
     private companion object {
         val locksByPath = mutableMapOf<String, Any>()
+        // Keep guards stable while another lifecycle caller may be waiting.
+        val modelOperationLocks = ConcurrentHashMap<ModelOperationKey, ReentrantLock>()
 
         fun sharedLock(path: String): Any = synchronized(locksByPath) {
             locksByPath.getOrPut(path) { Any() }

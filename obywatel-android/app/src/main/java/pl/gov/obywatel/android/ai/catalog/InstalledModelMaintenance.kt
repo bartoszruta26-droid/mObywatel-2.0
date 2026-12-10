@@ -17,18 +17,20 @@ class FileInstalledModelMaintenance(
 ) : InstalledModelMaintenance {
     override fun installed(): List<InstalledModelRecord> = registry.list()
 
-    override fun remove(modelId: String, version: String): Boolean = registry.withExclusiveAccess {
-        val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
-            ?: return@withExclusiveAccess false
-        // The confirmation dialog may have been opened before this model was
-        // selected. Re-read under the same monitor used by setActive/upsert.
-        require(!record.active) { "Nie można usunąć aktywnego modelu. Najpierw wybierz inną wersję." }
-        artifactStore.requireManagedArtifactPath(modelId, version, record.artifactPath)
-        // Missing files can be the result of an interrupted removal. A real
-        // deletion error propagates before the registry entry is removed.
-        artifactStore.remove(modelId, version, isActive = false)
-        registry.remove(modelId, version)
-        true
+    override fun remove(modelId: String, version: String): Boolean = registry.withModelOperation(modelId, version) {
+        registry.withExclusiveAccess {
+            val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
+                ?: return@withExclusiveAccess false
+            // The confirmation dialog may have been opened before this model was
+            // selected. Re-read under the same monitor used by setActive/upsert.
+            require(!record.active) { "Nie można usunąć aktywnego modelu. Najpierw wybierz inną wersję." }
+            artifactStore.requireManagedArtifactPath(modelId, version, record.artifactPath)
+            // Missing files can be the result of an interrupted removal. A real
+            // deletion error propagates before the registry entry is removed.
+            artifactStore.remove(modelId, version, isActive = false)
+            registry.remove(modelId, version)
+            true
+        }
     }
 
     companion object {

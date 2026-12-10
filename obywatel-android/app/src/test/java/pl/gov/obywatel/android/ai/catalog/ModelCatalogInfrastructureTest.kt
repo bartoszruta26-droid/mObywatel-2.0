@@ -19,6 +19,9 @@ import java.security.PrivateKey
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
@@ -552,6 +555,155 @@ class ModelCatalogInfrastructureTest {
         assertFalse(downloader.metadata.exists())
     }
 
+    @Test(timeout = 20_000)
+    fun lateInstallerDoesNotOverwriteAnotherCoordinatorsActiveRecord() {
+        val result = interleavedInstallation("concurrent-active") { coordinator, model, _ ->
+            coordinator.activate(model.id, model.version)
+        }
+        val winner = result.secondRecord.copy(active = true)
+
+        assertEquals(winner, result.registry.list().single())
+        assertArrayEquals(result.bytes, result.artifact.readBytes())
+        if (result.secondFinishedBeforeFirstResumed) {
+            result.firstResult.onSuccess { assertEquals(winner, it) }
+        } else {
+            assertEquals(result.secondRecord, result.firstResult.getOrThrow())
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun lateInstallerDoesNotRegisterAnArtifactRemovedByAnotherCoordinator() {
+        val result = interleavedInstallation("concurrent-remove") { coordinator, model, _ ->
+            assertTrue(coordinator.remove(model.id, model.version))
+        }
+
+        if (result.secondFinishedBeforeFirstResumed) {
+            assertTrue("An installation without an artifact must fail", result.firstResult.isFailure)
+            assertFalse(result.firstStates.contains(ModelInstallState.INSTALLED))
+        } else {
+            // A committed before B acquired the lifecycle guard and removed it.
+            assertEquals(result.secondRecord, result.firstResult.getOrThrow())
+            assertTrue(result.firstStates.contains(ModelInstallState.INSTALLED))
+        }
+        assertTrue(result.registry.list().isEmpty())
+        assertFalse(result.artifact.exists())
+    }
+
+    @Test(timeout = 20_000)
+    fun failedLateCommitDoesNotDeleteAnotherCoordinatorsRegisteredArtifact() {
+        val result = interleavedInstallation("concurrent-revocation") { _, _, fixture ->
+            val revokedBundle = trustBundle(2L, fixture.modelKey, status = "REVOKED")
+            fixture.trustStore.installSignedBundle(
+                revokedBundle, sign(revokedBundle, fixture.rootKey.private)
+            )
+        }
+
+        if (result.secondFinishedBeforeFirstResumed) {
+            assertTrue(result.firstResult.exceptionOrNull() is ModelManifestException)
+        } else {
+            // Revocation followed A's completed, authorized installation.
+            assertEquals(result.secondRecord, result.firstResult.getOrThrow())
+        }
+        assertEquals(result.secondRecord, result.registry.list().single())
+        assertTrue("Rollback must preserve an artifact already registered by another installer", result.artifact.isFile)
+        assertArrayEquals(result.bytes, result.artifact.readBytes())
+    }
+
+    private data class InterleavedInstallationResult(
+        val firstResult: Result<InstalledModelRecord>,
+        val secondRecord: InstalledModelRecord,
+        val firstStates: List<ModelInstallState>,
+        val registry: FileInstalledModelRegistry,
+        val artifact: File,
+        val bytes: ByteArray,
+        val secondFinishedBeforeFirstResumed: Boolean
+    )
+
+    private fun interleavedInstallation(
+        suffix: String,
+        afterSecondCommit: (ModelInstallationCoordinator, AiModelDescriptor, VerifiedCatalogFixture) -> Unit
+    ): InterleavedInstallationResult {
+        val bytes = "shared verified installation payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val fixture = createVerifiedCatalog(model, suffix)
+        val directory = temporaryFolder.newFolder("models-$suffix")
+        val artifact = File(directory, "${model.id}/${model.version}/model.bin")
+        val registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-$suffix.json"))
+        val published = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val secondFinished = CountDownLatch(1)
+        val firstResult = AtomicReference<Result<InstalledModelRecord>>()
+        val secondResult = AtomicReference<Result<InstalledModelRecord>>()
+        val firstStates = mutableListOf<ModelInstallState>()
+        val first = createCoordinator(model,
+            TestDownloader(temporaryFolder.newFolder("$suffix-first-download"), bytes, false),
+            suffix, fixture.catalog, artifactDirectory = directory, nowEpochMillis = {
+                // This boundary follows publication but precedes the registry commit.
+                published.countDown()
+                check(releaseFirst.await(10, TimeUnit.SECONDS)) { "Paused installer was not released" }
+                111L
+            })
+        val second = createCoordinator(model,
+            TestDownloader(temporaryFolder.newFolder("$suffix-second-download"), bytes, true),
+            suffix, fixture.catalog, artifactDirectory = directory, nowEpochMillis = { 222L })
+        val firstThread = Thread({
+            firstResult.set(runCatching { first.install(model.id, model.version) { firstStates += it } })
+        }, "$suffix-first").apply { isDaemon = true }
+        val secondThread = Thread({
+            try {
+                secondResult.set(runCatching {
+                    val installed = try {
+                        second.install(model.id, model.version)
+                    } catch (duplicate: IllegalArgumentException) {
+                        // A serialized contender may find A already committed.
+                        // Keep the winning record, then perform the requested action.
+                        val existing = registry.list().singleOrNull {
+                            it.id == model.id && it.version == model.version &&
+                                it.sha256 == model.sha256 && it.task == model.task &&
+                                it.artifactPath == artifact.absolutePath
+                        }
+                        if (duplicate is ModelManifestException || existing == null) throw duplicate
+                        existing
+                    }
+                    afterSecondCommit(second, model, fixture)
+                    installed
+                })
+            } finally {
+                secondFinished.countDown()
+            }
+        }, "$suffix-second").apply { isDaemon = true }
+        var secondFinishedBeforeFirstResumed = false
+        firstThread.start()
+        try {
+            assertTrue("First installer did not publish its artifact", published.await(5, TimeUnit.SECONDS))
+            assertArrayEquals(bytes, artifact.readBytes())
+            secondThread.start()
+            secondFinishedBeforeFirstResumed = awaitInterleavedSecondOutcome(secondThread, secondFinished)
+            if (secondFinishedBeforeFirstResumed) secondResult.get().getOrThrow()
+        } finally {
+            releaseFirst.countDown()
+            firstThread.join(5_000)
+            if (secondThread.isAlive) secondThread.join(5_000)
+        }
+        assertFalse("First installer did not finish", firstThread.isAlive)
+        assertFalse("Second installer did not finish", secondThread.isAlive)
+        return InterleavedInstallationResult(firstResult.get(), secondResult.get().getOrThrow(),
+            firstStates.toList(), registry, artifact, bytes, secondFinishedBeforeFirstResumed)
+    }
+
+    private fun awaitInterleavedSecondOutcome(thread: Thread, completed: CountDownLatch): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            if (completed.count == 0L) return true
+            if (thread.state == Thread.State.WAITING && thread.stackTrace.any {
+                    it.className == "java.util.concurrent.locks.ReentrantLock" &&
+                        it.methodName == "lockInterruptibly"
+                }) return false
+            Thread.sleep(1)
+        }
+        throw AssertionError("Second coordinator neither completed nor waited for its lifecycle guard")
+    }
+
     private fun descriptorFor(bytes: ByteArray): AiModelDescriptor {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }
@@ -1032,14 +1184,16 @@ class ModelCatalogInfrastructureTest {
                 availableRamBytes = 8L * 1024 * 1024 * 1024,
                 availableStorageBytes = 8L * 1024 * 1024 * 1024
             )
-        }
+        },
+        artifactDirectory: File = temporaryFolder.newFolder("models-$suffix"),
+        nowEpochMillis: () -> Long = { 123L }
     ) = ModelInstallationCoordinator(
         catalog = catalog,
         downloader = downloader,
-        artifactStore = FileModelArtifactStore(temporaryFolder.newFolder("models-$suffix")),
+        artifactStore = FileModelArtifactStore(artifactDirectory),
         registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-$suffix.json")),
         deviceProfile = deviceProfile,
-        nowEpochMillis = { 123L }
+        nowEpochMillis = nowEpochMillis
     )
 
     private class ModelDownloadConnection(
@@ -1309,6 +1463,218 @@ class ModelCatalogInfrastructureTest {
         }
         assertThrows(ModelManifestException::class.java) {
             SignedModelManifestVerifier.verify(bytes, Base64.getEncoder().encodeToString(byteArrayOf(1)), publicKey)
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun lifecycleGuardInterruptsWaitingInstallerWithoutSideEffects() {
+        val suffix = "lifecycle-interrupted-waiter"
+        val bytes = "verified lifecycle payload".toByteArray()
+        val probe = LifecycleGuardProbe(temporaryFolder.newFolder("$suffix-second-download"), bytes)
+        val secondResult = AtomicReference<Result<InstalledModelRecord>>()
+        val secondInterrupted = AtomicReference(false)
+        val secondFinished = CountDownLatch(1)
+        var secondThread: Thread? = null
+        try {
+            withLifecycleGuardPausedInstall(suffix, bytes) { model, catalog, directory ->
+                val second = createCoordinator(model, probe, suffix, catalog,
+                    artifactDirectory = directory, nowEpochMillis = probe::nowEpochMillis)
+                val worker = Thread({
+                    try {
+                        secondResult.set(runCatching {
+                            second.install(model.id, model.version) { probe.states += it }
+                        })
+                    } finally {
+                        secondInterrupted.set(Thread.currentThread().isInterrupted)
+                        secondFinished.countDown()
+                    }
+                }, "$suffix-second").apply { isDaemon = true }
+                secondThread = worker
+                worker.start()
+                assertTrue("Same-version installer did not wait on an interruptible lifecycle guard",
+                    awaitLifecycleGuardWait(worker, secondFinished))
+                probe.assertUntouched()
+
+                worker.interrupt()
+                assertTrue("Interrupted waiter did not finish", secondFinished.await(5, TimeUnit.SECONDS))
+                assertTrue(secondResult.get().exceptionOrNull() is InterruptedException)
+                assertTrue("Interrupted waiter must preserve its interrupt flag", secondInterrupted.get())
+                probe.assertUntouched()
+            }
+        } finally {
+            stopLifecycleGuardThread(secondThread)
+        }
+        assertFalse("Waiting installer was left running", secondThread!!.isAlive)
+    }
+
+    @Test(timeout = 20_000)
+    fun lifecycleGuardAllowsDifferentModelOnTheSameRegistryToComplete() {
+        val suffix = "lifecycle-independent-model"
+        val bytes = "verified independent model payload".toByteArray()
+        val otherModel = descriptorFor(bytes).copy(id = "other-model")
+        val otherCatalog = createVerifiedCatalog(otherModel, "$suffix-other").catalog
+        val secondResult = AtomicReference<Result<InstalledModelRecord>>()
+        val secondFinished = CountDownLatch(1)
+        var secondThread: Thread? = null
+        val registry = FileInstalledModelRegistry(File(temporaryFolder.root, "registry-$suffix.json"))
+        try {
+            withLifecycleGuardPausedInstall(suffix, bytes) { _, _, directory ->
+                val second = createCoordinator(otherModel,
+                    TestDownloader(temporaryFolder.newFolder("$suffix-second-download"), bytes, false),
+                    suffix, otherCatalog, artifactDirectory = directory, nowEpochMillis = { 222L })
+                val worker = Thread({
+                    try {
+                        secondResult.set(runCatching { second.install(otherModel.id, otherModel.version) })
+                    } finally {
+                        secondFinished.countDown()
+                    }
+                }, "$suffix-second").apply { isDaemon = true }
+                secondThread = worker
+                worker.start()
+                assertTrue("A different model must complete while the first model is paused",
+                    secondFinished.await(5, TimeUnit.SECONDS))
+                val installed = secondResult.get().getOrThrow()
+                assertEquals(otherModel.id, installed.id)
+                assertEquals(listOf(installed), registry.list())
+                assertArrayEquals(bytes, File(installed.artifactPath).readBytes())
+            }
+        } finally {
+            stopLifecycleGuardThread(secondThread)
+        }
+        assertFalse("Independent installer was left running", secondThread!!.isAlive)
+        assertEquals(setOf("demo-model", otherModel.id), registry.list().map { it.id }.toSet())
+    }
+
+    @Test(timeout = 20_000)
+    fun lifecycleGuardRejectsSameThreadNestedInstallAcrossCoordinators() {
+        val suffix = "lifecycle-nested-install"
+        val bytes = "verified nested installation payload".toByteArray()
+        val model = descriptorFor(bytes)
+        val catalog = createVerifiedCatalog(model, suffix).catalog
+        val directory = temporaryFolder.newFolder("models-$suffix")
+        val probe = LifecycleGuardProbe(temporaryFolder.newFolder("$suffix-second-download"), bytes)
+        val second = createCoordinator(model, probe, suffix, catalog,
+            artifactDirectory = directory, nowEpochMillis = probe::nowEpochMillis)
+        val nestedResult = AtomicReference<Result<InstalledModelRecord>>()
+        val firstResult = AtomicReference<Result<InstalledModelRecord>>()
+        val firstFinished = CountDownLatch(1)
+        val first = createCoordinator(model,
+            TestDownloader(temporaryFolder.newFolder("$suffix-first-download"), bytes, false),
+            suffix, catalog, artifactDirectory = directory, nowEpochMillis = {
+                nestedResult.set(runCatching {
+                    second.install(model.id, model.version) { probe.states += it }
+                })
+                111L
+            })
+        val worker = Thread({
+            try {
+                firstResult.set(runCatching { first.install(model.id, model.version) })
+            } finally {
+                firstFinished.countDown()
+            }
+        }, "$suffix-first").apply { isDaemon = true }
+        worker.start()
+        try {
+            assertTrue("Same-thread nested installation must reject promptly without deadlocking",
+                firstFinished.await(5, TimeUnit.SECONDS))
+            val installed = firstResult.get().getOrThrow()
+            assertTrue(nestedResult.get().exceptionOrNull() is IllegalStateException)
+            probe.assertUntouched()
+            assertEquals(111L, installed.installedAtEpochMillis)
+            assertEquals(installed, FileInstalledModelRegistry(
+                File(temporaryFolder.root, "registry-$suffix.json")
+            ).list().single())
+            assertArrayEquals(bytes, File(installed.artifactPath).readBytes())
+        } finally {
+            stopLifecycleGuardThread(worker)
+        }
+        assertFalse("Nested installation was left running", worker.isAlive)
+    }
+
+    private fun withLifecycleGuardPausedInstall(
+        suffix: String,
+        bytes: ByteArray,
+        action: (AiModelDescriptor, VerifiedAiModelCatalog, File) -> Unit
+    ) {
+        val model = descriptorFor(bytes)
+        val catalog = createVerifiedCatalog(model, suffix).catalog
+        val directory = temporaryFolder.newFolder("models-$suffix")
+        val artifact = File(directory, "${model.id}/${model.version}/model.bin")
+        val published = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val firstResult = AtomicReference<Result<InstalledModelRecord>>()
+        val first = createCoordinator(model,
+            TestDownloader(temporaryFolder.newFolder("$suffix-first-download"), bytes, false),
+            suffix, catalog, artifactDirectory = directory, nowEpochMillis = {
+                published.countDown()
+                check(releaseFirst.await(10, TimeUnit.SECONDS)) { "Paused installer was not released" }
+                111L
+            })
+        val worker = Thread({
+            firstResult.set(runCatching { first.install(model.id, model.version) })
+        }, "$suffix-first").apply { isDaemon = true }
+        worker.start()
+        try {
+            assertTrue("First installer did not publish its artifact", published.await(5, TimeUnit.SECONDS))
+            assertArrayEquals(bytes, artifact.readBytes())
+            action(model, catalog, directory)
+        } finally {
+            releaseFirst.countDown()
+            worker.join(5_000)
+            if (worker.isAlive) stopLifecycleGuardThread(worker)
+        }
+        assertFalse("First installer was left running", worker.isAlive)
+        val installed = firstResult.get().getOrThrow()
+        assertEquals(111L, installed.installedAtEpochMillis)
+        assertEquals(installed, FileInstalledModelRegistry(
+            File(temporaryFolder.root, "registry-$suffix.json")
+        ).list().single { it.id == model.id && it.version == model.version })
+        assertArrayEquals(bytes, artifact.readBytes())
+    }
+
+    private fun awaitLifecycleGuardWait(worker: Thread, finished: CountDownLatch): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline && finished.count != 0L) {
+            if (worker.state == Thread.State.WAITING && worker.stackTrace.any {
+                it.className == "java.util.concurrent.locks.ReentrantLock" &&
+                    it.methodName == "lockInterruptibly"
+            }) return true
+            finished.await(10, TimeUnit.MILLISECONDS)
+        }
+        return false
+    }
+
+    private fun stopLifecycleGuardThread(worker: Thread?) {
+        worker ?: return
+        worker.interrupt()
+        worker.join(1_000)
+    }
+
+    private class LifecycleGuardProbe(directory: File, bytes: ByteArray) : ModelArtifactDownloader {
+        private val delegate = TestDownloader(directory, bytes, false)
+        private val downloadCalls = java.util.concurrent.atomic.AtomicInteger()
+        private val clockCalls = java.util.concurrent.atomic.AtomicInteger()
+        val states = java.util.concurrent.CopyOnWriteArrayList<ModelInstallState>()
+
+        override fun download(model: AiModelDescriptor): File {
+            downloadCalls.incrementAndGet()
+            return delegate.download(model)
+        }
+
+        override fun discard(model: AiModelDescriptor) = delegate.discard(model)
+
+        fun nowEpochMillis(): Long {
+            clockCalls.incrementAndGet()
+            return 222L
+        }
+
+        fun assertUntouched() {
+            assertTrue("Waiting or nested installer emitted progress", states.isEmpty())
+            assertEquals(0, downloadCalls.get())
+            assertEquals(0, clockCalls.get())
+            assertEquals(0, delegate.discardCalls)
+            assertFalse(delegate.partial.exists())
+            assertFalse(delegate.metadata.exists())
         }
     }
 }

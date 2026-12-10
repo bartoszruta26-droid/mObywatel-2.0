@@ -155,17 +155,17 @@ class InstalledModelMaintenanceTest {
         )
         val maintenance = FileInstalledModelMaintenance(secondRegistry, f.store)
         val started = CountDownLatch(1)
-        val entered = CountDownLatch(1)
+        val finished = CountDownLatch(1)
         val failure = AtomicReference<Throwable?>()
         val remover = Thread {
             started.countDown()
             try {
-                secondRegistry.withExclusiveAccess {
-                    entered.countDown()
-                    maintenance.remove(record.id, record.version)
-                }
+                // Lifecycle entry must precede the registry transaction.
+                maintenance.remove(record.id, record.version)
             } catch (problem: Throwable) {
                 failure.set(problem)
+            } finally {
+                finished.countDown()
             }
         }
         try {
@@ -173,7 +173,7 @@ class InstalledModelMaintenanceTest {
                 remover.start()
                 assertTrue(started.await(5, TimeUnit.SECONDS))
                 assertFalse("Removal must wait for the other registry transaction",
-                    entered.await(200, TimeUnit.MILLISECONDS))
+                    finished.await(200, TimeUnit.MILLISECONDS))
                 f.registry.setActive(record.id, record.version)
             }
             remover.join(5_000)

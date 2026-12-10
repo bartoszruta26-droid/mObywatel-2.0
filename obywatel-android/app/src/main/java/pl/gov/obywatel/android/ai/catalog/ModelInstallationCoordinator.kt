@@ -88,12 +88,11 @@ class ModelInstallationCoordinator(
      * ordinary failures; fatal errors take precedence over either. Earlier
      * failures remain available as suppressed exceptions.
      */
-    @Synchronized
     fun installWithDiagnostics(
         modelId: String,
         version: String,
         onState: (ModelInstallState) -> Unit = {}
-    ): ModelInstallationReport {
+    ): ModelInstallationReport = registry.withModelOperation(modelId, version) {
         catalog.assertCurrent()
         val model = catalog.find(modelId, version)
             ?: throw ModelManifestException("Model nie występuje w uwierzytelnionym katalogu.")
@@ -239,11 +238,10 @@ class ModelInstallationCoordinator(
             diagnostics.forEach { failure.keepInstallationSecondary(it.failure) }
             throw failure
         }
-        return ModelInstallationReport(checkNotNull(installedRecord), diagnostics.toList())
+        ModelInstallationReport(checkNotNull(installedRecord), diagnostics.toList())
     }
 
-    @Synchronized
-    fun activate(modelId: String, version: String) {
+    fun activate(modelId: String, version: String) = registry.withModelOperation(modelId, version) {
         catalog.assertCurrent()
         val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
             ?: throw IllegalArgumentException("Model nie jest zainstalowany.")
@@ -278,7 +276,6 @@ class ModelInstallationCoordinator(
         catalog.withCurrentProof { registry.setActive(modelId, version) }
     }
 
-    @Synchronized
     fun remove(modelId: String, version: String): Boolean = maintenance.remove(modelId, version)
 }
 
