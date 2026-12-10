@@ -8,6 +8,11 @@ import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraft
 import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraftField
 import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraftTemplate
 import pl.gov.obywatel.android.ai.assistant.domain.DocumentDraftValueOrigin
+import pl.gov.obywatel.android.ai.catalog.ModelManifestException
+import pl.gov.obywatel.android.ai.catalog.StrictJsonObjectDecoder
+import java.nio.CharBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 
 class DocumentDraftProposalException(message: String, cause: Throwable? = null) :
     IllegalArgumentException(message, cause)
@@ -26,9 +31,22 @@ object DocumentDraftProposalParser {
         template: DocumentDraftTemplate,
         selectedSourceDocumentIds: Set<String>
     ): DocumentDraft {
-        if (json.length > MAX_PROPOSAL_BYTES || json.toByteArray(Charsets.UTF_8).size > MAX_PROPOSAL_BYTES) {
+        if (json.length > MAX_PROPOSAL_BYTES) {
             throw DocumentDraftProposalException("Odpowiedź asystenta przekracza limit rozmiaru.")
         }
+        val encoded = try {
+            Charsets.UTF_8.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .encode(CharBuffer.wrap(json))
+        } catch (_: CharacterCodingException) {
+            throw DocumentDraftProposalException("Nieprawidłowy format odpowiedzi asystenta.")
+        }
+        if (encoded.remaining() > MAX_PROPOSAL_BYTES) {
+            throw DocumentDraftProposalException("Odpowiedź asystenta przekracza limit rozmiaru.")
+        }
+        val bytes = ByteArray(encoded.remaining())
+        encoded.get(bytes)
         if (selectedSourceDocumentIds.size > DocumentDraft.MAX_SOURCE_DOCUMENTS ||
             selectedSourceDocumentIds.any { it.isBlank() || it.length > 256 }
         ) {
@@ -36,7 +54,7 @@ object DocumentDraftProposalParser {
         }
 
         try {
-            val root = JSONObject(json)
+            val root = StrictJsonObjectDecoder.decodeObject(bytes, MAX_PROPOSAL_BYTES, "propozycja pól dokumentu")
             requireOnlyKeys(root, setOf("templateId", "fields"))
             val responseTemplateId = root.requiredString("templateId")
             if (responseTemplateId != template.templateId) {
@@ -80,7 +98,8 @@ object DocumentDraftProposalParser {
                     required = field.required,
                     origin = DocumentDraftValueOrigin.AI_SUGGESTION,
                     sourceDocumentId = value?.sourceDocumentId,
-                    confidence = value?.confidence
+                    confidence = value?.confidence,
+                    maxLength = field.maxLength
                 )
             }
             return DocumentDraft(
@@ -91,6 +110,9 @@ object DocumentDraftProposalParser {
             )
         } catch (failure: DocumentDraftProposalException) {
             throw failure
+        } catch (_: ModelManifestException) {
+            // Strict decoder diagnostics must not expose generated document content either.
+            throw DocumentDraftProposalException("Nieprawidłowy format odpowiedzi asystenta.")
         } catch (_: JSONException) {
             // JSON parser diagnostics may include the input and proposed field values.
             throw DocumentDraftProposalException("Nieprawidłowy format odpowiedzi asystenta.")

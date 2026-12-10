@@ -56,7 +56,9 @@ internal fun AssistantDocumentDraftReviewPanel(
                 OutlinedTextField(
                     value = field.value,
                     onValueChange = { value ->
-                        onDraftChanged(draft.updateFieldValue(field.fieldId, value))
+                        if (value.length <= field.maxLength) {
+                            onDraftChanged(draft.updateFieldValue(field.fieldId, value))
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = draft.status == DocumentDraftStatus.DRAFT,

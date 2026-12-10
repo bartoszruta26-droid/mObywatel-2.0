@@ -34,7 +34,8 @@ internal object OfficialFormDraftAdapter {
             val value = sourceValues["f${match.index}"] ?: return@mapIndexedNotNull null
             if (value.isBlank() || value.length > targetField.maxLength) return@mapIndexedNotNull null
             DocumentDraftField(targetField.fieldId, label, value, targetField.required,
-                DocumentDraftValueOrigin.SELECTED_DOCUMENT, sourceDocumentId = source.templateId)
+                DocumentDraftValueOrigin.SELECTED_DOCUMENT, sourceDocumentId = source.templateId,
+                maxLength = targetField.maxLength)
         }
         if (proposed.isEmpty()) return null
         return DocumentDraft(java.util.UUID.randomUUID().toString(), target.templateId, proposed, setOf(source.templateId))

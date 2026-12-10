@@ -65,4 +65,23 @@ class OfficialFormDraftAdapterTest {
         assertEquals(existing + ("f1" to "Testowa"), OfficialFormDraftAdapter.preview(target, existing, accepted))
         assertEquals(null, OfficialFormDraftAdapter.proposeNames(target, values, target, emptyMap()))
     }
+
+    @Test fun nameSuggestionsKeepTheTargetLengthLimitDuringReview() {
+        val source = OfficialFormDraftAdapter.template("source", listOf("Imię"))
+        val originalTarget = OfficialFormDraftAdapter.template("target", listOf("Imię"))
+        val target = originalTarget.copy(fields = originalTarget.fields.map { it.copy(maxLength = 3) })
+        val proposal = requireNotNull(OfficialFormDraftAdapter.proposeNames(
+            source, mapOf("f0" to "Ala"), target, emptyMap()
+        ))
+
+        assertEquals("Ala", proposal.fields.single().value)
+        assertThrows(IllegalArgumentException::class.java) {
+            proposal.updateFieldValue("field_0", "Alicja")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            proposal.confirmField("field_0", "Alicja")
+        }
+        val corrected = proposal.confirmField("field_0", "Ola").approve(10L)
+        assertEquals(mapOf("f0" to "Ola"), OfficialFormDraftAdapter.preview(target, emptyMap(), corrected))
+    }
 }

@@ -12,7 +12,8 @@ class DocumentDraftTest {
         id: String,
         value: String,
         required: Boolean = true,
-        sourceId: String? = null
+        sourceId: String? = null,
+        maxLength: Int = DocumentDraftField.MAX_VALUE_LENGTH
     ) = DocumentDraftField(
         fieldId = id,
         label = id,
@@ -24,7 +25,8 @@ class DocumentDraftTest {
             DocumentDraftValueOrigin.SELECTED_DOCUMENT
         },
         sourceDocumentId = sourceId,
-        confidence = if (sourceId == null) 0.82f else null
+        confidence = if (sourceId == null) 0.82f else null,
+        maxLength = maxLength
     )
 
     private fun draft(fields: List<DocumentDraftField>) = DocumentDraft(
@@ -139,4 +141,29 @@ class DocumentDraftTest {
         )
     }
 
+    @Test
+    fun fieldLengthLimitKeepsTheGlobalDefaultAndRejectsInvalidConstruction() {
+        val defaultField = suggestion("code", "A".repeat(DocumentDraftField.MAX_VALUE_LENGTH))
+        assertEquals(DocumentDraftField.MAX_VALUE_LENGTH, defaultField.maxLength)
+        for (invalidLimit in listOf(0, DocumentDraftField.MAX_VALUE_LENGTH + 1)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                suggestion("code", "A", maxLength = invalidLimit)
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            suggestion("code", "ABCD", maxLength = 3)
+        }
+    }
+
+    @Test
+    fun fieldCopiesKeepTheLimitAndRejectInconsistentValues() {
+        val field = suggestion("code", "ABC", maxLength = 3)
+        assertEquals(3, field.copy(value = "AB").maxLength)
+        assertThrows(IllegalArgumentException::class.java) {
+            field.copy(value = "ABCD")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            field.copy(maxLength = 2)
+        }
+    }
 }

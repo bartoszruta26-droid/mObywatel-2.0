@@ -35,14 +35,16 @@ data class DocumentDraftField(
     val origin: DocumentDraftValueOrigin,
     val sourceDocumentId: String? = null,
     val confidence: Float? = null,
-    val review: DocumentDraftFieldReview = DocumentDraftFieldReview.NEEDS_REVIEW
+    val review: DocumentDraftFieldReview = DocumentDraftFieldReview.NEEDS_REVIEW,
+    val maxLength: Int = MAX_VALUE_LENGTH
 ) {
     override fun toString(): String = "DocumentDraftField(review=$review)"
 
     init {
         require(IDENTIFIER_PATTERN.matches(fieldId))
         require(label.isNotBlank() && label.length <= MAX_LABEL_LENGTH)
-        require(value.length <= MAX_VALUE_LENGTH)
+        require(maxLength in 1..MAX_VALUE_LENGTH)
+        require(value.length <= maxLength)
         require(sourceDocumentId == null || sourceDocumentId.isNotBlank() && sourceDocumentId.length <= 256)
         require(confidence == null || confidence.isFinite() && confidence in 0f..1f)
         require(
@@ -101,11 +103,12 @@ data class DocumentDraft(
 
     fun updateFieldValue(fieldId: String, value: String): DocumentDraft {
         check(status == DocumentDraftStatus.DRAFT) { "Zatwierdzony projekt jest niezmienny." }
-        require(value.length <= DocumentDraftField.MAX_VALUE_LENGTH)
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         require(index >= 0) { "Nie znaleziono pola projektu." }
+        val field = fields[index]
+        require(value.length <= field.maxLength) { "Wartość pola przekracza limit długości." }
         val updated = fields.toMutableList()
-        updated[index] = updated[index].copy(
+        updated[index] = field.copy(
             value = value,
             origin = DocumentDraftValueOrigin.USER_INPUT,
             sourceDocumentId = null,
@@ -117,11 +120,13 @@ data class DocumentDraft(
 
     fun confirmField(fieldId: String, correctedValue: String? = null): DocumentDraft {
         check(status == DocumentDraftStatus.DRAFT) { "Zatwierdzony projekt jest niezmienny." }
-        require(correctedValue == null || correctedValue.length <= DocumentDraftField.MAX_VALUE_LENGTH)
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         require(index >= 0) { "Nie znaleziono pola projektu." }
         val updated = fields.toMutableList()
         val field = updated[index]
+        require(correctedValue == null || correctedValue.length <= field.maxLength) {
+            "Wartość pola przekracza limit długości."
+        }
         updated[index] = field.copy(
             value = correctedValue ?: field.value,
             origin = if (correctedValue != null) DocumentDraftValueOrigin.USER_INPUT else field.origin,

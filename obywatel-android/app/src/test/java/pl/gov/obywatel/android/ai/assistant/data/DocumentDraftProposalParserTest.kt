@@ -150,4 +150,69 @@ class DocumentDraftProposalParserTest {
         }
         assertEquals("Odpowiedź asystenta przekracza limit rozmiaru.", error.message)
     }
+
+    @Test
+    fun rejectsTrailingTextAndAdditionalJsonObjectsWithoutExposingTheirContent() {
+        val valid = """{"templateId":"medical-certificate","fields":[]}"""
+        val marker = "FIKCYJNA-TRESC-POZA-JSON"
+        for (suffix in listOf(" $marker", " {}", "\n```", "\u0000$marker")) {
+            val error = assertThrows(DocumentDraftProposalException::class.java) {
+                DocumentDraftProposalParser.parse(valid + suffix, "draft-test", template, emptySet())
+            }
+            assertNull(error.cause)
+            assertFalse(error.toString().contains(marker))
+        }
+    }
+
+    @Test
+    fun rejectsLenientPlatformJsonSyntax() {
+        for (invalid in listOf(
+            """{'templateId':'medical-certificate','fields':[]}""",
+            """{templateId:"medical-certificate",fields:[]}""",
+            """{"templateId":"medical-certificate";"fields":[]}""",
+            """{"templateId":"medical-certificate","fields":[],}"""
+        )) {
+            assertThrows(DocumentDraftProposalException::class.java) {
+                DocumentDraftProposalParser.parse(invalid, "draft-test", template, emptySet())
+            }
+        }
+    }
+
+    @Test
+    fun rejectsDuplicateMemberNamesIncludingEscapedAliases() {
+        for (invalid in listOf(
+            """{"templateId":"medical-certificate","templateId":"medical-certificate","fields":[]}""",
+            """{"templateId":"medical-certificate","\u0074emplateId":"medical-certificate","fields":[]}""",
+            """{"templateId":"medical-certificate","fields":[{"fieldId":"notes","value":"A","value":"B"}]}""",
+            """{"templateId":"medical-certificate","fields":[{"fieldId":"notes","value":"A","\u0076alue":"B"}]}"""
+        )) {
+            val error = assertThrows(DocumentDraftProposalException::class.java) {
+                DocumentDraftProposalParser.parse(invalid, "draft-test", template, emptySet())
+            }
+            assertNull(error.cause)
+        }
+    }
+
+    @Test
+    fun acceptsJsonWhitespaceAndPreservesEscapedAndMultibyteValues() {
+        val json = " \t\r\n" +
+            """{"\u0074emplateId":"medical-certificate","fields":[{"fieldId":"notes","value":"Zażółć 😀 \"cytat\" {tekst}\n\u0105"}]}""" +
+            "\n\t "
+        val draft = DocumentDraftProposalParser.parse(json, "draft-test", template, emptySet())
+
+        assertEquals("Zażółć 😀 \"cytat\" {tekst}\ną", draft.fields.single { it.fieldId == "notes" }.value)
+    }
+
+    @Test
+    fun rejectsMalformedUtf16InsteadOfReplacingProposedValues() {
+        for (invalidValue in listOf("\uD800", "\uDC00", "\uD800x")) {
+            val error = assertThrows(DocumentDraftProposalException::class.java) {
+                DocumentDraftProposalParser.parse(
+                    """{"templateId":"medical-certificate","fields":[{"fieldId":"notes","value":"$invalidValue"}]}""",
+                    "draft-test", template, emptySet()
+                )
+            }
+            assertNull(error.cause)
+        }
+    }
 }
