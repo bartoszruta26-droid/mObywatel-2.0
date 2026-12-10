@@ -42,6 +42,8 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var allFolders by remember { mutableStateOf(false) }
     var unreadOnly by remember { mutableStateOf(false) }
+    var mailOrder by remember { mutableStateOf(MailInboxOrder.NEWEST) }
+    var orderMenu by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<MailHeader?>(null) }
     var body by remember { mutableStateOf<MailBody?>(null) }
     var draft by remember { mutableStateOf<MailDraft?>(null) }
@@ -118,7 +120,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             account = result.first
             snapshot = result.second
             folder = snapshot.folders.firstOrNull { it.role == "inbox" }?.path ?: snapshot.folders.firstOrNull()?.path
-            selected = null; body = null; query = ""; unreadOnly = false
+            selected = null; body = null; query = ""; unreadOnly = false; mailOrder = MailInboxOrder.NEWEST; orderMenu = false
             val config = account
             status = when {
                 config == null -> "Skonfiguruj konto pocztowe."
@@ -479,14 +481,29 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 TextButton(onClick = { contactHistory = null }) { Text("Wyczyść") }
             }
         }
-        val visible = remember(snapshot, folder, query, allFolders, contactHistory, unreadOnly) {
+        val filtered = remember(snapshot.headers, folder, query, allFolders, contactHistory, unreadOnly) {
             filterMailHeaders(snapshot.headers, folder, query, allFolders, contactHistory, unreadOnly)
         }
+        val visible = remember(filtered, mailOrder) { orderMailHeaders(filtered, mailOrder) }
         Text("${visible.size} zapisanych wiadomości • ${visible.count { !it.seen }} nieprzeczytanych",
             style = MaterialTheme.typography.labelMedium)
         Text("Liczniki dotyczą pamięci lokalnej, nie całej skrzynki na serwerze.", style = MaterialTheme.typography.bodySmall)
         if (unreadOnly) TextButton(onClick = { unreadOnly = false }) { Text("Pokaż również przeczytane") }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item {
+                Box {
+                    OutlinedButton(onClick = { orderMenu = true }, modifier = Modifier.fillMaxWidth().testTag("mail-sort")) {
+                        Text("Kolejność: ${mailOrder.label}")
+                    }
+                    DropdownMenu(expanded = orderMenu, onDismissRequest = { orderMenu = false }) {
+                        MailInboxOrder.entries.forEach { order ->
+                            DropdownMenuItem(text = { Text(order.label) }, onClick = {
+                                mailOrder = order; orderMenu = false
+                            })
+                        }
+                    }
+                }
+            }
             if (visible.isEmpty()) item { Text(if (unreadOnly) "Brak nieprzeczytanych wiadomości pasujących do filtra w pamięci lokalnej." else "Brak wiadomości w pamięci lokalnej lub brak wyników. Użyj synchronizacji.", style = MaterialTheme.typography.bodyMedium) }
             item {
                 OutlinedButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder, older = true) } } },

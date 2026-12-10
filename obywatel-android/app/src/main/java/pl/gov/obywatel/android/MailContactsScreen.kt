@@ -28,6 +28,8 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     val scope = rememberCoroutineScope()
     var contacts by remember { mutableStateOf<List<MailContact>>(emptyList()) }
     var query by remember { mutableStateOf("") }
+    var selectedGroup by remember(account) { mutableStateOf<String?>(null) }
+    var groupMenu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var version by remember { mutableStateOf(VCardVersion.V4_0) }
@@ -126,6 +128,13 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
         }
     }
 
+    val availableGroups = remember(contacts) { mailContactGroups(contacts) }
+    val activeGroup = selectedGroup?.takeIf { it in availableGroups }
+    LaunchedEffect(availableGroups) {
+        if (selectedGroup != null && activeGroup == null) selectedGroup = null
+    }
+    val filteredContacts = remember(contacts, query, activeGroup) { filterMailContacts(contacts, query, activeGroup) }
+    val duplicate = remember(contacts) { MailContactCodec.duplicatePairs(contacts.filter { it.source == "local" }).firstOrNull() }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
@@ -133,6 +142,23 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
         }
         OutlinedTextField(query, { query = it.take(200) }, label = { Text("Szukaj kontaktu lub grupy") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
+        if (availableGroups.isNotEmpty()) {
+            Box {
+                OutlinedButton(onClick = { groupMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Grupa: ${activeGroup ?: "Wszystkie"}")
+                }
+                DropdownMenu(expanded = groupMenu, onDismissRequest = { groupMenu = false }) {
+                    DropdownMenuItem(text = { Text("Wszystkie grupy") }, onClick = {
+                        selectedGroup = null; groupMenu = false
+                    })
+                    availableGroups.forEach { group ->
+                        DropdownMenuItem(text = { Text(group) }, onClick = {
+                            selectedGroup = group; groupMenu = false
+                        })
+                    }
+                }
+            }
+        }
         CollapsibleGraphicSettingsSection("Import, eksport i synchronizacja") {
             OutlinedButton(onClick = { importPicker.launch(arrayOf("text/vcard", "text/x-vcard", "text/plain", "application/octet-stream")) },
                 enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Importuj vCard") }
@@ -172,14 +198,14 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { editing = null; name = ""; email = ""; groups = ""; editor = true }, enabled = !busy) { Text("Dodaj kontakt") }
-            val duplicate = MailContactCodec.duplicatePairs(contacts.filter { it.source == "local" }).firstOrNull()
             if (duplicate != null) OutlinedButton(onClick = { merge = duplicate }, enabled = !busy) { Text("Scal duplikat") }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-        Text("${contacts.size} kontaktów", style = MaterialTheme.typography.labelMedium)
+        Text("${filteredContacts.size} z ${contacts.size} kontaktów", style = MaterialTheme.typography.labelMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(contacts.filter { it.matches(query) }, key = { it.id }) { contact ->
+            if (filteredContacts.isEmpty()) item { Text("Brak kontaktów pasujących do filtra.") }
+            items(filteredContacts, key = { it.id }) { contact ->
                 Card(onClick = { selected = contact }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(contact.name, style = MaterialTheme.typography.titleMedium)

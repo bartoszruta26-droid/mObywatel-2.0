@@ -92,6 +92,7 @@ internal fun LocalDictationPanel(onUseDraft: ((String) -> Unit)? = null) {
 internal fun DictationDraftEditor(unavailable: String?, onUseDraft: ((String) -> Unit)? = null, recognize: suspend () -> String) {
     var draft by remember { mutableStateOf(TextFieldValue()) }
     var suggestion by remember { mutableStateOf<String?>(null) }
+    var insertionTarget by remember { mutableStateOf<DictationInsertionTarget?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var recording by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
@@ -99,6 +100,7 @@ internal fun DictationDraftEditor(unavailable: String?, onUseDraft: ((String) ->
     fun cancelRecording() {
         val pending = recording
         recording = null
+        insertionTarget = null
         pending?.cancel()
     }
     DisposableEffect(view) {
@@ -116,7 +118,10 @@ internal fun DictationDraftEditor(unavailable: String?, onUseDraft: ((String) ->
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = draft,
-            onValueChange = { draft = it },
+            onValueChange = {
+                if (it.text != draft.text) insertionTarget = null
+                draft = it
+            },
             label = { Text("Treść robocza") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 3
@@ -128,12 +133,14 @@ internal fun DictationDraftEditor(unavailable: String?, onUseDraft: ((String) ->
                 Text(current)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
-                        val start = draft.selection.min
-                        val value = draft.text.replaceRange(start, draft.selection.max, current)
-                        draft = TextFieldValue(value, TextRange(start + current.length))
+                        val inserted = insertDictationSuggestion(
+                            draft.text, draft.selection.min, draft.selection.max, insertionTarget, current
+                        )
+                        draft = TextFieldValue(inserted.text, TextRange(inserted.cursor))
+                        insertionTarget = null
                         suggestion = null
                     }) { Text("Wstaw tekst") }
-                    OutlinedButton(onClick = { suggestion = null }) { Text("Odrzuć") }
+                    OutlinedButton(onClick = { suggestion = null; insertionTarget = null }) { Text("Odrzuć") }
                 }
             }
             recording != null -> {
@@ -144,6 +151,7 @@ internal fun DictationDraftEditor(unavailable: String?, onUseDraft: ((String) ->
             else -> Button(onClick = {
                 if (recording?.isActive == true) return@Button
                 error = null
+                insertionTarget = DictationInsertionTarget(draft.text, draft.selection.min, draft.selection.max)
                 val job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
                         val result = withTimeoutOrNull(60_000L) { recognize() }

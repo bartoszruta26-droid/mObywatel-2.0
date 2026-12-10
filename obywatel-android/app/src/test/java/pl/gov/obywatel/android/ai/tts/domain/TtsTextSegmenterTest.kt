@@ -62,6 +62,25 @@ class TtsTextSegmenterTest {
     }
 
     @Test
+    fun omitsOnlyBoundaryWhitespaceAndPreservesOriginalUtf16Ranges() {
+        val source = "Ala  ma\u00A0\u00A0🦊 \t"
+        val expected = mapOf(
+            4 to listOf("Ala", "ma", "🦊"),
+            5 to listOf("Ala", "ma\u00A0\u00A0🦊"),
+            Int.MAX_VALUE to listOf("Ala  ma\u00A0\u00A0🦊")
+        )
+        expected.forEach { (limit, texts) ->
+            val segments = TtsTextSegmenter.segment(source, limit)
+            assertEquals(texts, segments.map { it.text })
+            assertTrue(segments.all { segment ->
+                segment.text == source.substring(segment.sourceStartUtf16, segment.sourceEndUtf16) &&
+                    segment.text.codePointCount(0, segment.text.length) <= limit
+            })
+            assertTrue(segments.zipWithNext().all { (left, right) -> left.sourceEndUtf16 <= right.sourceStartUtf16 })
+        }
+    }
+
+    @Test
     fun rejectsInvalidMaximumAndMalformedUtf16() {
         assertThrows(IllegalArgumentException::class.java) {
             TtsTextSegmenter.segment("tekst", maxCodePoints = 0)

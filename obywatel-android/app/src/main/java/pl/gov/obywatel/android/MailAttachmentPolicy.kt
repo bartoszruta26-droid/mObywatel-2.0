@@ -14,10 +14,13 @@ internal fun safeMailFileName(name: String): String =
         .filterNot { it.isISOControl() || it in ":*?\"<>|" }
         .trim().take(180).takeUnless { it.isBlank() || it == "." || it == ".." } ?: "zalacznik"
 
+// RFC 6838 restricted names, with the existing application-wide length limit.
+private val mailMimeTypePattern = Regex("[a-z0-9][a-z0-9!#\$&^_.+-]*/[a-z0-9][a-z0-9!#\$&^_.+-]*")
+
 /** Keep the original media type without importing untrusted MIME header parameters. */
 internal fun safeMailMimeType(value: String?): String =
     value.orEmpty().substringBefore(';').trim().lowercase(java.util.Locale.ROOT)
-        .takeIf { it.length <= 127 && it.matches(Regex("[a-z0-9!#internal fun readMailBytes^_.+-]+/[a-z0-9!#internal fun readMailBytes^_.+-]+")) }
+        .takeIf { it.length <= 127 && mailMimeTypePattern.matches(it) }
         ?: "application/octet-stream"
 
 internal fun readMailBytes(input: InputStream, limit: Int): ByteArray {
