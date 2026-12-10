@@ -214,8 +214,8 @@
           "acceptance": "Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.",
           "focus": "Uruchomić istniejące zarządzanie i instalację zweryfikowanych modeli",
           "status": "partial",
-          "existing": "Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia.",
-          "nextStep": "Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia.",
+          "existing": "Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia. Commit 0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5 wprowadza współdzieloną przerywalną blokadę instalacji, aktywacji i usuwania tej samej wersji w jednym procesie; odtworzono trzy błędy nakładających się instalacji. Wspólny celowany odbiór: 51/51 JVM, sześć nowych regresji, bez integracji do main i bez nowego Android CI.",
+          "nextStep": "Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia. Przy integracji uwzględnić blokadę cyklu życia i jej zakres z progress.modelLifecycleRepairContinuation.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -228,7 +228,8 @@
             "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceTest.kt",
             "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceScreenTest.kt",
             "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/AiDiscoveryPreferenceTest.kt",
-            "docs/audits/ai-model-continuation-2026-12-10.md"
+            "docs/audits/ai-model-continuation-2026-12-10.md",
+            "docs/audits/model-lifecycle-concurrency-2026-12-10.md"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
@@ -237,10 +238,11 @@
             "MODEL_STAGING_AFTER_PROCESS_KILL",
             "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS",
             "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
-            "MODEL_LIFECYCLE_PROOF_MUTABILITY"
+            "MODEL_LIFECYCLE_PROOF_MUTABILITY",
+            "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT"
           ],
           "followupDeliveryRef": "progress.localLlmAndModelMaintenance",
-          "continuationRef": "progress.aiModelRepairContinuation"
+          "continuationRef": "progress.modelLifecycleRepairContinuation"
         },
         {
           "id": "MASTER-01-03",
@@ -3866,6 +3868,18 @@
         "continuationRef": "progress.documentDraftRepairContinuation",
         "evidencePath": "docs/audits/draft-template-limits-and-json-2026-12-10.md",
         "nextStep": "Odebrać poprawkę przy integracji pełnego przepływu szkicu; wynik JVM nie zastępuje walidacji Androida ani scalenia do main."
+      },
+      {
+        "key": "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-01-02",
+        "summary": "Dwa koordynatory mogły nadpisać aktywny rekord, zgłosić sukces po usunięciu pliku albo skasować artefakt przejęty przez drugą instalację. Wspólna przerywalna blokada modelu i wersji obejmuje instalację, aktywację i usuwanie w jednym procesie.",
+        "implementationCommit": "0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5",
+        "candidateCommit": "0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5",
+        "candidateTreeSha": "3f737e6400bd3c1022bc33912daf706fae2f9178",
+        "continuationRef": "progress.modelLifecycleRepairContinuation",
+        "evidencePath": "docs/audits/model-lifecycle-concurrency-2026-12-10.md",
+        "nextStep": "Osobno odebrać integrację do main i produkcyjnego UI; lokalny odbiór JVM oraz ochrona jednego procesu nie zastępują tych bramek."
       }
     ],
     "androidPlanDelivery": {
@@ -5461,21 +5475,172 @@
         {
           "key": "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT",
           "ownerTask": "MASTER-01-02",
-          "status": "requires_reproduction",
-          "evidenceLevel": "static_code_review_only",
+          "status": "implemented_on_branch_pending_main",
+          "evidenceLevel": "targeted_jvm_regressions_and_code_review",
           "currentUiPathConfirmed": false,
           "summary": "Późny upsert instalacji A po instalacji i aktywacji B może nadpisać active=false; wariant z remove B wymaga sprawdzenia rekordu usuniętego pliku.",
           "evidencePaths": [
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructure.kt"
           ],
-          "nextStep": "Najpierw odtworzyć przeplot dwóch koordynatorów przez istniejący callback zegara w celowanym JVM, następnie zaprojektować krótką atomową fazę zatwierdzania i poprawne wycofanie."
+          "nextStep": "Odebrać wdrożoną blokadę cyklu życia przy integracji kandydata. Przeplot odtworzono i naprawiono; nie powtarzać go jako niezweryfikowanego ustalenia.",
+          "previousObservation": {
+            "key": "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT",
+            "ownerTask": "MASTER-01-02",
+            "status": "requires_reproduction",
+            "evidenceLevel": "static_code_review_only",
+            "currentUiPathConfirmed": false,
+            "summary": "Późny upsert instalacji A po instalacji i aktywacji B może nadpisać active=false; wariant z remove B wymaga sprawdzenia rekordu usuniętego pliku.",
+            "evidencePaths": [
+              "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
+              "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructure.kt"
+            ],
+            "nextStep": "Najpierw odtworzyć przeplot dwóch koordynatorów przez istniejący callback zegara w celowanym JVM, następnie zaprojektować krótką atomową fazę zatwierdzania i poprawne wycofanie."
+          },
+          "implementationCommit": "0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5",
+          "resolutionRef": "progress.modelLifecycleRepairContinuation"
         }
       ],
       "remaining": [
         "Odczytać świeży stan tej samej gałęzi i roadmapy przed kolejną pracą; nie powtarzać zamkniętego zakresu tego commitu.",
         "Podłączyć LLM, katalog zaufania i pełny przepływ szkicu oraz osobno odebrać integrację do main.",
         "Zachować poprzednie wyniki 105/105, 43 testów oraz wcześniejsze CI/APK przy ich własnych wersjach."
+      ],
+      "nextContinuationRef": "progress.modelLifecycleRepairContinuation"
+    },
+    "modelLifecycleRepairContinuation": {
+      "date": "2026-12-10",
+      "observedAt": "2026-12-10T06:06:12Z",
+      "timezone": "Europe/Warsaw",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTasks": [
+        "MASTER-01-02"
+      ],
+      "auditPath": "docs/audits/model-lifecycle-concurrency-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5",
+      "sourceTreeSha": "3f737e6400bd3c1022bc33912daf706fae2f9178",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5",
+      "previousCandidateSha": "626c8e5702f78a2c1c274cd0a7eece94a6390edc",
+      "previousContinuationRef": "progress.documentDraftRepairContinuation",
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "mergedToMain": false,
+      "fullMasterTasksCompleted": false,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "scheduleChanged": false,
+      "findingRefs": [
+        "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT"
+      ],
+      "codeCommits": [
+        {
+          "sha": "0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5",
+          "treeSha": "3f737e6400bd3c1022bc33912daf706fae2f9178",
+          "parentSha": "626c8e5702f78a2c1c274cd0a7eece94a6390edc",
+          "findings": [
+            "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT"
+          ]
+        }
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T06:06:12Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommitAtCheck": true,
+        "commitParentAndTreeConfirmed": true,
+        "localCodeCommit": "b2ad1bada3fb1dad9087ab4962e4d8fb686703c6",
+        "remoteCodeTreeEqualsLocalTree": true
+      },
+      "sourceBlobs": {
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenance.kt": "3a92e76fd32e4c48e9223aa1105f4c80f713a026",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructure.kt": "978fff8b8c01755537cef04f43529968a5597afd",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt": "6c52fcac3da32bc78a8445a9786115218bf03292",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceTest.kt": "0b3193df9b951dbc657d9d7481cad7dc64c08a43",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructureTest.kt": "a8dc14f12ecb8b615eba540a460decd932ce6363"
+      },
+      "implementedBehavior": {
+        "key": [
+          "canonicalRegistryPath",
+          "modelId",
+          "version"
+        ],
+        "guardedOperations": [
+          "installWithDiagnostics including rollback and cleanup",
+          "activate",
+          "FileInstalledModelMaintenance.remove"
+        ],
+        "interruptibleWaiting": true,
+        "rejectsSameThreadReentry": true,
+        "existingDuplicateInstallBehaviorRetained": true,
+        "networkOrHashUnderTrustOrRegistryLock": false
+      },
+      "scopeLimitations": [
+        "Ochrona dotyczy jednego procesu i wspólnego kanonicznego rejestru.",
+        "Bezpośrednie niskopoziomowe wywołania rejestru lub magazynu i oddzielny proces nie uczestniczą w blokadzie.",
+        "Inne wersje nie współdzielą nowej blokady, lecz mogą korzystać z własnych wspólnych blokad downloadera lub magazynu.",
+        "Nie potwierdzono produkcyjnej ścieżki UI tworzącej dwa koordynatory; odtworzenie i naprawa dotyczą rzeczywistego komponentu."
+      ],
+      "localValidationScope": "one_combined_targeted_jvm_run",
+      "testsRun": 51,
+      "failures": 0,
+      "newRegressionMethods": 6,
+      "toolchain": {
+        "kotlin": "2.2.21",
+        "junit": "4.13.2",
+        "jvmTarget": 17
+      },
+      "localValidation": {
+        "classes": [
+          {
+            "class": "ModelCatalogInfrastructureTest",
+            "testsRun": 44,
+            "newRegressionMethods": 6
+          },
+          {
+            "class": "InstalledModelMaintenanceTest",
+            "testsRun": 7,
+            "newRegressionMethods": 0
+          }
+        ],
+        "testsRun": 51,
+        "failures": 0,
+        "productionFiles": 13,
+        "testFiles": 2,
+        "durationSeconds": 10.043,
+        "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-ftgl6iap",
+        "beforeFix": {
+          "testsRun": 44,
+          "failures": 5,
+          "durationSeconds": 10.573,
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-lzmfcrwz",
+          "note": "Docelowe regresje dopuszczają oba prawidłowe porządki operacji i nadal odtwarzają trzy pierwotne błędy."
+        },
+        "initialReproduction": {
+          "testsRun": 41,
+          "failures": 3,
+          "durationSeconds": 10.42,
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-cyxq9lz6",
+          "note": "Pierwsza wersja pomocnika wymuszała zakończenie B przed wznowieniem A; później dopuszczono poprawne kolejkowanie."
+        },
+        "validatedBlobs": {
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenance.kt": "3a92e76fd32e4c48e9223aa1105f4c80f713a026",
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructure.kt": "978fff8b8c01755537cef04f43529968a5597afd",
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt": "6c52fcac3da32bc78a8445a9786115218bf03292",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceTest.kt": "0b3193df9b951dbc657d9d7481cad7dc64c08a43",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructureTest.kt": "a8dc14f12ecb8b615eba540a460decd932ce6363"
+        }
+      },
+      "independentCodeReview": "no_blocking_finding_in_lock_order_interruption_cleanup_or_exception_priority",
+      "workflowRuns": [],
+      "observedBranchWorkflowCount": 0,
+      "androidCompilationRun": false,
+      "androidInstrumentationRun": false,
+      "nativeInferenceRun": false,
+      "apkBuilt": false,
+      "remaining": [
+        "Kontynuować istniejącą kolejkę AI: produkcyjny katalog z aktualnym dowodem zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI.",
+        "Podłączyć LLM i pełny przepływ szkicu do właściwego UI; odrębnie odebrać integrację kandydata do main.",
+        "Zachować poprzednie wyniki 54, 43 i 105 testów oraz wcześniejsze CI/APK przy ich własnych wersjach.",
+        "Odczytać świeży stan gałęzi i roadmapy przed następnym przebiegiem; nie powtarzać naprawionego ustalenia jako kandydata bez reprodukcji."
       ]
     }
   },

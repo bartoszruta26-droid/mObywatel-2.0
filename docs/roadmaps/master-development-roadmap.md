@@ -5,9 +5,9 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 06:50:02 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717` na gałęzi `fix/ai-model-repairs-20261210` zachowuje limity pól podczas przeglądu szkicu i wymaga ścisłego JSON: 48/48 oraz 6/6 w dwóch celowanych zestawach JVM. Nie jest scalony do main ani wydany jako APK. Poprzednie wyniki 105/105, 43 testów i wszystkie wcześniejsze dowody pozostają przy swoich wersjach.
+**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 07:06:12 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5` na gałęzi `fix/ai-model-repairs-20261210` chroni cykl życia modelu przed nakładającymi się operacjami różnych koordynatorów: 51/51 w jednym celowanym zestawie JVM. Nie jest scalony do main ani wydany jako APK. Poprzednie wyniki 54, 43 i 105 testów oraz wcześniejsze dowody pozostają przy swoich wersjach.
 
-[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md) · [Limity pól i ścisły JSON](../audits/draft-template-limits-and-json-2026-12-10.md)
+[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md) · [Limity pól i ścisły JSON](../audits/draft-template-limits-and-json-2026-12-10.md) · [Współbieżność operacji modeli](../audits/model-lifecycle-concurrency-2026-12-10.md)
 
 ## Najbliższa kolejka
 
@@ -36,7 +36,7 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | Modele AI | #396 dostarczył naprawy instalatora, a #397 rzeczywisty adapter LLM i lokalną obsługę instalacji w UI. PR #397 i jego wynikowy main `131eb29…` mają pełny odbiór CI. MASTER-01-01/02 pozostają częściowe. |
 | Bieżąca wersja main | `00248dddb06bc6b2809d6d18cc2a39027705c662`, drzewo `82d13374d7f63775fb963a3815ffc1d24720b832`, po dokumentacyjnym #400; odczyt 10 grudnia o 06:18:12 Europe/Warsaw. |
 | Ostatni pełny odbiór aplikacji | `131eb29fa719bcadd2bd0a3376a885081f47c83e`: PR #397 przeszedł 6/6 workflow; wynikowe main 3/3 workflow push, API 26 7/7 i GUI API 34 322 app + 4 PAdES. |
-| Kandydat dalszych napraw | `99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717` na `fix/ai-model-repairs-20261210`: zachowuje poprzednie naprawy; dodaje limity szablonu w obu producentach pól i przeglądzie oraz ścisły parser propozycji. 48/48 + 6/6 JVM; Compose tylko przegląd statyczny, bez scalenia i nowego Android CI. |
+| Kandydat dalszych napraw | `0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5` na `fix/ai-model-repairs-20261210`: zachowuje poprzednie naprawy; dodaje wspólną przerywalną blokadę instalacji, aktywacji i usuwania tej samej wersji. Odtworzono trzy błędy; 51/51 JVM, sześć nowych regresji, bez scalenia i nowego Android CI. |
 | APK | debug-latest wskazuje `131eb29fa719bcadd2bd0a3376a885081f47c83e`; 417 767 692 bajty, SHA-256 potwierdzony przez API/log/checksum. Tymczasowy klucz debugowy GitHub Actions; aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
 | Ochrona main | Brak wymuszonych kontroli pozostaje P0 w MASTER-00-03/MASTER-11-01. |
 | Android | 93 możliwości / 372 podzadania nadal planning_only; informacyjne strony i plan nie oznaczają 93 aktywnych integracji. |
@@ -216,10 +216,31 @@ wcześniejszych zestawów LLM/instalatora. MASTER pozostają w dotychczasowych s
 [Raport i ograniczenia](../audits/draft-template-limits-and-json-2026-12-10.md) oraz
 `progress.documentDraftRepairContinuation` zawierają dokładne bloby i zakresy weryfikacji.
 
-**Kolejny kandydat do odtworzenia:** nakładanie się zatwierdzania instalacji dwóch
-koordynatorów może utracić wybór aktywnego modelu. To wynik analizy kodu komponentu,
-bez regresji JVM i bez potwierdzonej ścieżki UI; najpierw sprawdzić przeplot, następnie
-naprawiać w `MASTER-01-02`. Nowy przebieg zaczyna się od świeżego odczytu gałęzi.
+**Dalszy los wskazanego kandydata:** przeplot instalacji dwóch koordynatorów został
+następnie odtworzony i naprawiony w poniższej kontynuacji. Pierwotne ustalenie i jego
+rozstrzygnięcie zachowano w JSON; nie jest już kandydatem bez reprodukcji.
+
+### Ręczna kontynuacja: wspólne operacje modeli
+
+**Stan: `implemented_on_branch_pending_main`.** [Commit `0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5)
+rozwiązuje `MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT` w `MASTER-01-02`. Odtworzono
+nadpisanie aktywnego wyboru, sukces po usunięciu pliku oraz skasowanie artefaktu
+przejętego przez drugą instalację podczas wycofania pierwszej.
+
+Instalacja, aktywacja i usuwanie tej samej wersji korzystają ze wspólnej przerywalnej
+blokady, obejmującej także rollback i cleanup. Klucz zawiera kanoniczną ścieżkę
+rejestru, model i wersję. Sieć i hashowanie nie trzymają blokady całego rejestru ani
+zaufania. Ochrona dotyczy jednego procesu i właściwych API cyklu życia.
+
+**Odbiór: 51/51 JVM**, sześć nowych metod regresyjnych, 13 plików produkcyjnych,
+2 testowe, JUnit 10,043 s. Docelowy zestaw przed naprawą: 44 testy / 5 błędów nowych
+scenariuszy. Weryfikacja obejmuje także przerwanie oczekiwania, pracę nad innym
+modelem i odrzucenie ponownego wejścia. Nie uruchomiono Androida ani nowego APK.
+
+[Raport, pochodzenie i ograniczenia](../audits/model-lifecycle-concurrency-2026-12-10.md)
+oraz `progress.modelLifecycleRepairContinuation` zawierają dokładne bloby i wyniki.
+Kolejny przebieg wraca do istniejącej kolejki AI i świeżego odczytu gałęzi; produkcyjne
+podłączenie zarządzania modelami i integracja do main nadal wymagają osobnego odbioru.
 
 ## Jak czytać i utrzymywać listę
 
@@ -288,9 +309,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia.
+**Już istnieje / ustalono:** Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia. Commit 0843cbba2bda29a934b9a6ed44bbe9ee2126e8b5 wprowadza współdzieloną przerywalną blokadę instalacji, aktywacji i usuwania tej samej wersji w jednym procesie; odtworzono trzy błędy nakładających się instalacji. Wspólny celowany odbiór: 51/51 JVM, sześć nowych regresji, bez integracji do main i bez nowego Android CI.
 
-**Następny krok:** Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia.
+**Następny krok:** Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia. Przy integracji uwzględnić blokadę cyklu życia i jej zakres z progress.modelLifecycleRepairContinuation.
 
 **Odbiór:** Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.
 
