@@ -425,17 +425,8 @@ internal object MailImapRepository {
         val ccRecipients = parseRecipients(cc)
         val bccRecipients = parseRecipients(bcc)
         require(recipients.size + ccRecipients.size + bccRecipients.size in 1..50)
-        val protocol = if (account.smtpStartTls) "smtp" else "smtps"
-        val props = Properties().apply {
-            setProperty("mail.$protocol.auth", "true")
-            setProperty("mail.$protocol.ssl.checkserveridentity", "true")
-            setProperty("mail.$protocol.ssl.enable", (!account.smtpStartTls).toString())
-            setProperty("mail.$protocol.starttls.enable", account.smtpStartTls.toString())
-            setProperty("mail.$protocol.starttls.required", account.smtpStartTls.toString())
-            setProperty("mail.$protocol.connectiontimeout", "15000")
-            setProperty("mail.$protocol.timeout", "20000")
-            setProperty("mail.$protocol.writetimeout", "20000")
-        }
+        val protocol = smtpProtocol(account.smtpStartTls)
+        val props = smtpConnectionProperties(account.smtpStartTls)
         val session = Session.getInstance(props)
         val message = com.sun.mail.smtp.SMTPMessage(session).apply {
             setFrom(jakarta.mail.internet.InternetAddress(account.address, true))

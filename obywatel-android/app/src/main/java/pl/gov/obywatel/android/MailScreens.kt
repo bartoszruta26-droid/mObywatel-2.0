@@ -171,6 +171,32 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 finally { busy = false }
             }
         }) { Text("Sprawdź połączenie z pocztą") }
+        OutlinedButton(enabled = ready && !busy && config.smtpHost.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+            val snapshot = config
+            val enteredSecret = secret
+            busy = true
+            status = "Sprawdzanie połączenia SMTP…"
+            scope.launch {
+                try {
+                    val tested = withContext(Dispatchers.IO) {
+                        val validated = snapshot.validated()
+                        val password = enteredSecret.ifEmpty {
+                            val saved = MailAccountStore.load(context)
+                            if (saved != null && sameSmtpEndpoint(saved, validated))
+                                MailAccountStore.password(context, validated).orEmpty() else ""
+                        }
+                        if (password.isBlank()) false else {
+                            testSmtpConnection(validated, password)
+                            true
+                        }
+                    }
+                    status = if (tested) "SMTP: połączenie i logowanie działają. Nie wysłano wiadomości."
+                        else "SMTP: wpisz hasło aplikacji. Zapisane hasło jest używane tylko dla niezmienionego konta i serwera."
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (failure: Exception) { status = "SMTP: " + incomingMailFailureMessage(failure) }
+                finally { busy = false }
+            }
+        }) { Text("Sprawdź połączenie SMTP (bez wysyłania)") }
         Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
             val prefs = background
