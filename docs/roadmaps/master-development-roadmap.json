@@ -6653,6 +6653,44 @@
         "mergedToMain": false
       },
       "next": "Run full AssistantToolRegistryTest and AssistantToolAuthorizationBoundaryTest under project JVM Gradle; review behavior for adapter-supplied result mismatches and callback scheduling after return; finish LLM UI integration after signed catalog/ready checks."
+    },
+    "assistantToolResultIntegrityContinuation": {
+      "date": "2026-12-10",
+      "ownerTasks": [
+        "MASTER-01-03",
+        "MASTER-03-01"
+      ],
+      "status": "implemented_on_branch_pending_full_project_jvm_tests_and_main",
+      "branch": "fix/ai-model-repairs-20261210",
+      "parent": "f244e7e4e521f7226adccd077f4034ea4ab3ac83",
+      "codeCommit": "d654fc7e861672a82647608eaf18f090eab622b9",
+      "codeTreeSha": "2c05de8ac39cc01975554bcb3b348ef0aa3bcf70",
+      "mainAtReview": "dd1e6da0fcf6d11333ec359b73ffa0c461fa87d6",
+      "finding": "AUTHORIZATION_ADAPTER_CAN_SUBSTITUTE_RESULT_OF_EXECUTED_TOOL",
+      "change": [
+        "Capture actual completed tool result in per-dispatch AtomicReference",
+        "Return captured result for accepted authorized call, ignoring adapter's substituted result",
+        "Reject declared success if action never completed, retaining existing one-shot callback and session protections"
+      ],
+      "auditPath": "docs/audits/assistant-tool-result-integrity-2026-12-10.md",
+      "verification": {
+        "red": "10/12 targeted Kotlin/JVM: both new adapter-spoofing cases failed as expected",
+        "green": {
+          "passed": 12,
+          "total": 12,
+          "newTests": 2,
+          "previousTests": 10
+        },
+        "runner": "kotlinc with real registry and lease files, kotlinx-coroutines-core-jvm, local org.junit stub and minimal LlmToolCallProposal",
+        "verifiedProductionGitBlobs": {
+          "registry": "8e6f521535a0883bb5039830799e7d1a32d62914",
+          "newTests": "a44fb7ef6fc2c8baa84b705de1fa76bf526dcbc9"
+        },
+        "projectGradleExecuted": false,
+        "androidTestsExecuted": false,
+        "mergedToMain": false
+      },
+      "next": "Run full AssistantToolRegistryTest and AssistantToolAuthorizationBoundaryTest under the real Gradle JVM test environment; review adapter rejection after successful effect and async callback lifetime; continue AI LLM UI integration after signed catalog ready."
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
