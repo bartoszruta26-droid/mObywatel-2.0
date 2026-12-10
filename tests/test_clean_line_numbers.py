@@ -5,6 +5,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from clean_line_numbers import has_line_numbers, is_text_file, process_file, remove_line_numbers
 
@@ -116,6 +117,30 @@ class CleanLineNumbersTests(unittest.TestCase):
             self.assertFalse(changed)
             self.assertIn("Backup already exists", message)
             self.assertEqual(backup.read_text(encoding="utf-8"), "existing backup")
+
+    def test_failed_replace_preserves_original_and_backup_without_temp_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "example.txt"
+            backup = root / "example.txt.bak"
+            original = numbered("a", "b", "c", "d", "e").encode("utf-8")
+            path.write_bytes(original)
+
+            def fail_replace(temporary, destination):
+                self.assertEqual(destination, path)
+                self.assertEqual(Path(temporary).read_bytes(), b"a\nb\nc\nd\ne\n")
+                self.assertEqual(backup.read_bytes(), original)
+                raise OSError("synthetic replacement failure")
+
+            with patch("clean_line_numbers.os.replace", side_effect=fail_replace) as replace:
+                changed, message = process_file(path, dry_run=False)
+
+            replace.assert_called_once()
+            self.assertFalse(changed)
+            self.assertIn("synthetic replacement failure", message)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(backup.read_bytes(), original)
+            self.assertCountEqual(root.iterdir(), [path, backup])
 
 
 if __name__ == "__main__":

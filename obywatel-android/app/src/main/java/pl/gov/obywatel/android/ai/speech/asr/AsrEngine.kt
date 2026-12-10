@@ -175,8 +175,11 @@ sealed interface AsrEvent {
             require(startTimeMs >= 0 && endTimeMs > startTimeMs && endTimeMs <= AsrRequest.MAX_DURATION_MS)
             require(confidence == null || confidence.isFinite() && confidence in 0.0f..1.0f)
             require(segments.size <= MAX_SEGMENTS)
-            require(segments.zipWithNext().all { (left, right) -> left.startTimeMs <= right.startTimeMs })
-            require(segments.all { it.startTimeMs >= startTimeMs && it.endTimeMs <= endTimeMs })
+            var previousStart = startTimeMs
+            for (segment in segments) {
+                require(segment.startTimeMs >= previousStart && segment.endTimeMs <= endTimeMs)
+                previousStart = segment.startTimeMs
+            }
         }
 
         companion object {

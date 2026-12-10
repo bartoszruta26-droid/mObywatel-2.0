@@ -166,13 +166,20 @@ private fun foldNextcloudPolishSearch(value: String): String {
     }
 }
 
-internal fun filterNextcloudTablePage(rows: List<NextcloudTableRow>, query: String, column: Long?, descending: Boolean): List<NextcloudTableRow> {
+internal fun filterNextcloudTablePage(rows: List<NextcloudTableRow>, query: String, column: Long?, descending: Boolean, numericSort: Boolean = false): List<NextcloudTableRow> {
     val terms = foldNextcloudPolishSearch(query.trim()).split(Regex("\\s+")).filter { it.isNotEmpty() }.distinct()
     val matching = if (terms.isEmpty()) rows else rows.filter { row ->
         val values = row.cells.values.map(::foldNextcloudPolishSearch)
         terms.all { term -> values.any { it.contains(term, ignoreCase = true) } }
     }
     if (column == null) return matching
+    if (numericSort) {
+        val keyed = matching.map { row -> row to row.cells[column]?.trim()?.replace(',', '.')?.toBigDecimalOrNull() }
+        val missingLast = compareBy<Pair<NextcloudTableRow, java.math.BigDecimal?>> { it.second == null }
+        val comparator = if (descending) missingLast.thenByDescending { it.second }.thenByDescending { it.first.id }
+            else missingLast.thenBy { it.second }.thenBy { it.first.id }
+        return keyed.sortedWith(comparator).map { it.first }
+    }
     val comparator = compareBy<NextcloudTableRow> { it.cells[column].orEmpty().lowercase(java.util.Locale.ROOT) }
         .thenBy { it.id }
     return matching.sortedWith(if (descending) comparator.reversed() else comparator)
