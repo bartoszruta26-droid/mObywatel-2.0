@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -18,13 +20,23 @@ internal data class MailDraft(val to: String = "", val subject: String = "", val
 @Composable
 internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String,
     onBack: () -> Unit, onSend: (MailDraft) -> Unit, account: MailAccountConfig? = null,
-    onSaveDraft: ((MailDraft) -> Unit)? = null) {
+    onSaveDraft: ((MailDraft, (Boolean) -> Unit) -> Unit)? = null) {
     var draft by remember(initial) { mutableStateOf(initial) }
+    var savedBaseline by remember(initial) { mutableStateOf(initial) }
+    var confirmExit by remember(initial) { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     var attachmentStatus by remember { mutableStateOf("") }
+    fun requestExit() {
+        when (mailDraftExitAction(busy, loading, draft != savedBaseline)) {
+            MailDraftExitAction.BLOCK -> Unit
+            MailDraftExitAction.EXIT -> onBack()
+            MailDraftExitAction.CONFIRM -> confirmExit = true
+        }
+    }
+    BackHandler(enabled = true) { requestExit() }
     var contacts by remember { mutableStateOf<List<MailContact>>(emptyList()) }
     LaunchedEffect(account) {
         if (account != null) contacts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -56,10 +68,10 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
+        TextButton(onClick = { requestExit() }, enabled = !busy && !loading) { Text("‹ Powrót") }
         Text("Nowa wiadomość", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(draft.to, { draft = draft.copy(to = it.take(4096)) }, label = { Text("Do") },
-            modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+            modifier = Modifier.fillMaxWidth().testTag("mail-compose-to"), enabled = !busy, singleLine = true)
         val toSuggestions = remember(contacts, draft.to) { mailRecipientSuggestions(contacts, draft.to) }
         toSuggestions.forEach { suggestion ->
             TextButton(onClick = { draft = draft.copy(to = mailApplySuggestion(draft.to, suggestion)) }, enabled = !busy) { Text(suggestion) }
@@ -112,11 +124,25 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
         if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-        if (onSaveDraft != null) OutlinedButton(onClick = { onSaveDraft(draft) }, enabled = !busy && !loading,
+        if (onSaveDraft != null) OutlinedButton(onClick = {
+            val submitted = draft
+            onSaveDraft(submitted) { saved -> if (saved) savedBaseline = submitted }
+        }, enabled = !busy && !loading,
             modifier = Modifier.fillMaxWidth()) { Text("Zapisz szkic lokalnie") }
         Button(onClick = { confirm = true }, enabled = !busy && !loading && listOf(draft.to, draft.cc, draft.bcc).any { it.isNotBlank() },
             modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
     }
+    if (confirmExit) AlertDialog(
+        onDismissRequest = { confirmExit = false },
+        title = { Text("Niezapisane zmiany") },
+        text = { Text("Aby zachować zmiany, wróć do edytora i zapisz szkic lokalnie.") },
+        confirmButton = {
+            TextButton(onClick = { confirmExit = false; onBack() }, enabled = !busy && !loading) {
+                Text("Odrzuć zmiany")
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Kontynuuj edycję") } }
+    )
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Potwierdź wysłanie") }, text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Odbiorca: " + draft.to)
