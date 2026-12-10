@@ -21,3 +21,13 @@ Najpierw zweryfikować H01–H03 w odrębnym, neutralnym komponencie demonstracy
 Odniesienia: [Android Developers: semantyka Compose](https://developer.android.com/develop/ui/compose/accessibility/semantics), [Android Developers: obszary dotyku i domyślna dostępność](https://developer.android.com/develop/ui/compose/accessibility/api-defaults).
 
 W tym przebiegu nie uruchomiono Androida, TalkBack ani kompilacji APK.
+
+## Próba klawiatury i dużego tekstu w DEMO
+
+Otwórz lokalnie [samodzielne demo neutralnej Pomocy](fixtures/neutral-help-accordion.html). Nie potrzebujesz konta ani APK. To próba przeglądarki, nie ekranu Androida.
+
+1. Używając wyłącznie klawiatury, przejdź przez odsyłacz do tematów, dwie kontrolki rozwijające tematy i odsyłacz powrotny. Sprawdź **Tab** i **Shift+Tab**. Użyj **Enter** na odsyłaczach i sprawdź, gdzie trafia fokus oraz od którego elementu rusza kolejny **Tab**. Zapisz, jeśli przeglądarka przesuwa widok, ale pozostawia fokus w innym miejscu.
+2. Otwórz temat A, następnie temat B. Sprawdź, czy temat A się zamknął, temat B się otworzył, a fokus pozostał widoczny. Osobno zanotuj, co czytnik ekranu ogłasza o stanie każdego tematu, jeśli z niego korzystasz.
+3. Powtórz przy powiększeniu **200%**, w wąskim oknie i w obu motywach systemowych. Sprawdź, czy dłuższe nazwy zawijają się bez utraty tekstu, treść można przeczytać bez przewijania w poziomie, a obrys fokusu nie jest ucięty. Zapisz przeglądarkę, wersję i faktyczny wynik każdego punktu.
+
+Kontrole statyczne potwierdzają strukturę HTML i kolory z arkusza CSS, ale nie zastępują tej próby ani testów z TalkBackiem.
