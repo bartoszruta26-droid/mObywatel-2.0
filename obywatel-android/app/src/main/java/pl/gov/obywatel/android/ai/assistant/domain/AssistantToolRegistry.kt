@@ -378,6 +378,9 @@ class AssistantToolRegistry(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            // An error in the authorization adapter after the tool completed
+            // must not erase a real effect or encourage unsafe retries.
+            actualResult.get()?.let { return AssistantToolDispatchResult.Executed(it) }
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
             )
@@ -388,6 +391,8 @@ class AssistantToolRegistry(
         }
 
         currentCoroutineContext().ensureActive()
+        // Report the completed action, even if a buggy adapter later rejects it.
+        actualResult.get()?.let { return AssistantToolDispatchResult.Executed(it) }
         if (actionState.get() != 1 && !calls.lease.isOpen()) {
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
@@ -395,14 +400,9 @@ class AssistantToolRegistry(
         }
         return when (authorizationResult) {
             is AssistantToolExecutionAuthorizationResult.Executed ->
-                if (actionState.get() == 1 && actualResult.get() != null) {
-                    // Do not accept a replacement result supplied by an adapter.
-                    AssistantToolDispatchResult.Executed(requireNotNull(actualResult.get()))
-                } else {
-                    AssistantToolDispatchResult.Rejected(
-                        AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
-                    )
-                }
+                AssistantToolDispatchResult.Rejected(
+                    AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
+                )
             AssistantToolExecutionAuthorizationResult.Rejected ->
                 AssistantToolDispatchResult.Rejected(
                     AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED

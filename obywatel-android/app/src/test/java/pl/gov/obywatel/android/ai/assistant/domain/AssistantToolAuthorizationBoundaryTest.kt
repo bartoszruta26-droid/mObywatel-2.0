@@ -100,6 +100,34 @@ class AssistantToolAuthorizationBoundaryTest {
     }
 
     @Test
+    fun authorizationRejectionAfterCompletedWriteMustReportItsActualEffect() = runBlocking {
+        val tool = CountingWrite()
+        val auth = AssistantToolExecutionAuthorization { _, _, _, action ->
+            assertEquals(AssistantToolResult.Success("done"), action())
+            AssistantToolExecutionAuthorizationResult.Rejected
+        }
+        assertEquals(
+            AssistantToolDispatchResult.Executed(AssistantToolResult.Success("done")),
+            registry(tool, auth).dispatch(proposal, policy)
+        )
+        assertEquals(1, tool.calls)
+    }
+
+    @Test
+    fun authorizationExceptionAfterCompletedWriteMustReportItsActualEffect() = runBlocking {
+        val tool = CountingWrite()
+        val auth = AssistantToolExecutionAuthorization { _, _, _, action ->
+            assertEquals(AssistantToolResult.Success("done"), action())
+            throw IllegalStateException("Audit logger failed after write")
+        }
+        assertEquals(
+            AssistantToolDispatchResult.Executed(AssistantToolResult.Success("done")),
+            registry(tool, auth).dispatch(proposal, policy)
+        )
+        assertEquals(1, tool.calls)
+    }
+
+    @Test
     fun authorizationCannotClaimSuccessWithoutRunningTheWrite() = runBlocking {
         val tool = CountingWrite()
         val auth = AssistantToolExecutionAuthorization { _, _, _, _ ->
