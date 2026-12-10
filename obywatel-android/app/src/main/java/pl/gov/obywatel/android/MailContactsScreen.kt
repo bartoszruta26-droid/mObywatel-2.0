@@ -39,6 +39,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     var davOpen by remember { mutableStateOf(false) }
     var exportAndroidConfirm by remember { mutableStateOf(false) }
     var davUpload by remember { mutableStateOf<MailContact?>(null) }
+    var conflictCopies by remember(account) { mutableStateOf<List<MailContact>>(emptyList()) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var groups by remember { mutableStateOf("") }
@@ -49,14 +50,19 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     var merge by remember { mutableStateOf<Pair<MailContact, MailContact>?>(null) }
     var qr by remember { mutableStateOf<Bitmap?>(null) }
 
-    fun work(action: () -> Unit) {
+    fun work(onConflict: (() -> Unit)? = null, onSuccess: (() -> Unit)? = null, action: () -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
             try {
                 contacts = withContext(Dispatchers.IO) { action(); MailContactStore.load(context, account) }
                 status = "Zapisano książkę adresową."
+                onSuccess?.invoke()
             } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: MailCardDavConflict) {
+                status = "Konflikt CardDAV: odśwież kontakt. Nie nadpisano danych na serwerze."
+                onConflict?.invoke()
+            }
             catch (_: Exception) { status = "Nie wykonano operacji. Sprawdź dane, połączenie i uprawnienia." }
             finally { busy = false }
         }
@@ -202,6 +208,17 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+        conflictCopies.firstOrNull()?.let { copy ->
+            Text("Niezapisane zmiany kontaktu: " + copy.name + " (" + conflictCopies.size + ")")
+            Text("Możesz zachować osobną kopię lokalną, bez nadpisywania serwera.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = {
+                work(onSuccess = { conflictCopies = conflictCopies.filterNot { it.id == copy.id } }) {
+                    MailContactStore.add(context, account, listOf(copy))
+                }
+            }, enabled = !busy) { Text("Zapisz kopię lokalną") }
+            TextButton(onClick = { conflictCopies = conflictCopies.filterNot { it.id == copy.id } },
+                enabled = !busy) { Text("Odrzuć tę kopię") }
+        }
         Text("${filteredContacts.size} z ${contacts.size} kontaktów", style = MaterialTheme.typography.labelMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (filteredContacts.isEmpty()) item { Text("Brak kontaktów pasujących do filtra.") }
@@ -255,7 +272,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
             if (davUpload?.source?.startsWith("carddav:") == true) OutlinedButton(onClick = {
                 val upload = davUpload ?: return@OutlinedButton
                 davOpen = false; secret = ""; davUpload = null
-                work {
+                work(onConflict = { conflictCopies = conflictCopies + mailCardDavConflictCopy(upload) }) {
                     val client = MailCardDavClient.nextcloud(requireNotNull(NextcloudAccountStore.load(context)))
                     require(upload.source == client.source && upload.href.isNotBlank()) { "Kontakt nie należy do tej książki Nextcloud." }
                     MailContactStore.add(context, account, listOf(client.upload(upload)))
@@ -268,7 +285,9 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
             TextButton(enabled = endpoint.isNotBlank() && login.isNotBlank() && secret.isNotBlank(), onClick = {
                 val url = endpoint; val user = login; val password = secret; val upload = davUpload
                 davOpen = false; secret = ""; davUpload = null
-                work {
+                work(onConflict = {
+                    if (upload != null) conflictCopies = conflictCopies + mailCardDavConflictCopy(upload)
+                }) {
                     val client = MailCardDavClient(url, user, password)
                     val previous = MailContactStore.load(context, account)
                     if (upload != null) {

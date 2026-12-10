@@ -141,10 +141,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
             .header(if (updating) "If-Match" else "If-None-Match", if (updating) contact.etag else "*")
             .put(payload.toRequestBody("text/vcard; charset=utf-8".toMediaType())).build()
         http.newCall(req).execute().use { response ->
-            require(response.isSuccessful) {
-                if (response.code == 412) "Kontakt zmienił się na serwerze. Odśwież przed zapisem."
-                else "CardDAV: HTTP ${response.code}"
-            }
+            mailCheckCardDavUploadStatus(response.code)
         }
         return download(url, if (updating) contact.id else null, "")
     }
