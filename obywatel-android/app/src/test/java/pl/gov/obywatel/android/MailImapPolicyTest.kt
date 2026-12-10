@@ -6,6 +6,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MailImapPolicyTest {
+    @Test fun imapTransportRequiresEncryptedConnection() {
+        assertEquals("imaps", imapProtocol(993))
+        val tls = imapConnectionProperties(993)
+        assertEquals("true", tls.getProperty("mail.imaps.ssl.enable"))
+        assertEquals("true", tls.getProperty("mail.imaps.ssl.checkserveridentity"))
+        assertEquals("imap", imapProtocol(143))
+        val startTls = imapConnectionProperties(143)
+        assertEquals("false", startTls.getProperty("mail.imap.ssl.enable"))
+        assertEquals("true", startTls.getProperty("mail.imap.starttls.enable"))
+        assertEquals("true", startTls.getProperty("mail.imap.starttls.required"))
+        assertEquals("true", startTls.getProperty("mail.imap.ssl.checkserveridentity"))
+    }
+
+    @Test fun diagnosticNeverEchoesServerResponseOrSecret() {
+        val secret = "PRIVATE-RESPONSE-EXAMPLE"
+        val auth = jakarta.mail.AuthenticationFailedException(secret)
+        val timeout = jakarta.mail.MessagingException(secret, java.net.SocketTimeoutException(secret))
+        val ssl = javax.net.ssl.SSLHandshakeException(secret)
+        assertTrue(incomingMailFailureMessage(auth).contains("logowanie"))
+        assertTrue(incomingMailFailureMessage(timeout).contains("czas"))
+        assertTrue(incomingMailFailureMessage(ssl).contains("TLS"))
+        listOf(auth, timeout, ssl).forEach {
+            assertFalse(incomingMailFailureMessage(it).contains(secret))
+        }
+    }
+
     @Test fun historyPagesCoverMoreThanPreviousFourThousandLimit() {
         var end = 10453
         val received = mutableListOf<Int>()
