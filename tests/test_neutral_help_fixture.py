@@ -3,6 +3,7 @@
 
 """Static fragment-navigation checks for the neutral Help fixture."""
 
+import re
 import unittest
 from collections import defaultdict
 from html.parser import HTMLParser
@@ -25,14 +26,42 @@ class FixtureParser(HTMLParser):
 
 
 class NeutralHelpFixtureTests(unittest.TestCase):
-    def test_fragment_links_target_unique_focusable_headings(self):
+    def setUp(self):
         fixture = (
             Path(__file__).resolve().parents[1]
             / "docs" / "audits" / "fixtures" / "neutral-help-accordion.html"
         )
+        self.html = fixture.read_text(encoding="utf-8")
+
+    def test_fragment_links_target_unique_focusable_headings(self):
         parsed = FixtureParser()
-        parsed.feed(fixture.read_text(encoding="utf-8"))
+        parsed.feed(self.html)
         parsed.close()
         self.assertCountEqual(parsed.fragments, ["tematy", "poczatek"])
         self.assertEqual(parsed.targets["tematy"], [("h2", "-1")])
         self.assertEqual(parsed.targets["poczatek"], [("h1", "-1")])
+
+
+    def test_both_color_schemes_keep_text_links_and_focus_visible(self):
+        css = re.search(r"<style>(.*?)</style>", self.html, re.S).group(1)
+        palettes = re.findall(r":root\s*\{([^}]+)\}", css)
+        self.assertEqual(len(palettes), 2)
+        self.assertRegex(css, r"@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root")
+        self.assertRegex(css, r"a\s*\{\s*color:\s*var\(--link\)")
+        self.assertRegex(css, r"body\s*\{[^}]*color:\s*var\(--ink\);[^}]*background:\s*var\(--surface\)")
+        self.assertRegex(css, r":focus-visible\s*\{[^}]*outline:\s*3px solid currentColor")
+
+        def luminance(rgb):
+            srgb = [int(rgb[i:i+2], 16) / 255 for i in (0, 2, 4)]
+            linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in srgb]
+            return sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        for palette in palettes:
+            colors = dict(re.findall(r"--(surface|ink|link):\s*#([0-9a-fA-F]{6})\b", palette))
+            self.assertEqual(set(colors), {"surface", "ink", "link"})
+            background = luminance(colors["surface"])
+            for component in ("ink", "link"):
+                with self.subTest(component=component, surface=colors["surface"]):
+                    foreground = luminance(colors[component])
+                    contrast = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
+                    self.assertGreaterEqual(contrast, 4.5)
