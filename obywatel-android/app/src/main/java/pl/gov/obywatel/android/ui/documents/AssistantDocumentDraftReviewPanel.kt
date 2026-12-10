@@ -78,6 +78,13 @@ internal fun AssistantDocumentDraftReviewPanel(
                 )
                 if (field.review == DocumentDraftFieldReview.USER_CONFIRMED) {
                     Text("Pole sprawdzone", style = MaterialTheme.typography.labelMedium)
+                    if (draft.status == DocumentDraftStatus.DRAFT) {
+                        OutlinedButton(
+                            onClick = { onDraftChanged(draft.unconfirmField(field.fieldId)) }
+                        ) {
+                            Text("Cofnij potwierdzenie")
+                        }
+                    }
                 } else {
                     OutlinedButton(
                         enabled = draft.status == DocumentDraftStatus.DRAFT &&

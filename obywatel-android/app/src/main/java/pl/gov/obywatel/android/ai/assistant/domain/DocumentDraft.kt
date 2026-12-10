@@ -137,6 +137,18 @@ data class DocumentDraft(
         return copy(fields = updated)
     }
 
+    /** Reopens just this field for review without changing its value or provenance. */
+    fun unconfirmField(fieldId: String): DocumentDraft {
+        check(status == DocumentDraftStatus.DRAFT) { "Zatwierdzony projekt jest niezmienny." }
+        val index = fields.indexOfFirst { it.fieldId == fieldId }
+        require(index >= 0) { "Nie znaleziono pola projektu." }
+        val field = fields[index]
+        if (field.review == DocumentDraftFieldReview.NEEDS_REVIEW) return this
+        val updated = fields.toMutableList()
+        updated[index] = field.copy(review = DocumentDraftFieldReview.NEEDS_REVIEW)
+        return copy(fields = updated)
+    }
+
     /** Marks the reviewed draft approved; it does not save or export a document. */
     fun approve(nowEpochMillis: Long): DocumentDraft {
         check(status == DocumentDraftStatus.DRAFT) { "Projekt został już zatwierdzony." }
