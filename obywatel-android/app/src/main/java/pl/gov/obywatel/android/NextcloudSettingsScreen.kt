@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -82,15 +83,14 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
         if (module != null) { module = null; items = emptyList(); status = "" } else onBack()
     }
     BackHandler(enabled = !embedded) { back() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = { back() }, enabled = !busy) { Text("‹ Powrót") }
-        Text(module?.title ?: "Ustawienia serwera Nextcloud", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (!embedded) TextButton(onClick = { back() }, enabled = !busy) { Text("‹ Powrót") }
+        Text("Ustawienia serwera Nextcloud", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
-        val selected = module
-        if (selected == null) {
-            CollapsibleGraphicSettingsSection("Połączenie z własnym serwerem") {
+        CollapsibleGraphicSettingsSection("Połączenie z własnym serwerem") {
+            if (module != null) Text("Zwiń moduł przed zmianą połączenia.") else {
                     OutlinedTextField(server, { if (it.length <= 2048) server = it }, label = { Text("Adres HTTPS Nextcloud") },
                         modifier = Modifier.fillMaxWidth(), enabled = loaded && !busy, singleLine = true)
                     OutlinedTextField(login, { if (it.length <= 256) login = it }, label = { Text("Nazwa użytkownika") },
@@ -130,65 +130,71 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                         }) { Text("Rozłącz i usuń dane połączenia") }
                     }
             }
-            CollapsibleGraphicSettingsSection("Moduły Nextcloud") {
-            NextcloudModule.entries.forEach { entry ->
-                ProfileActionCard(entry.title, entry.protocol, when (entry) {
-                    NextcloudModule.PASSWORDS -> Icons.Filled.Lock
-                    NextcloudModule.CALENDAR, NextcloudModule.TASKS -> Icons.Filled.DateRange
-                    else -> Icons.Filled.Description
-                }) {
-                    if (!busy) { module = entry; items = emptyList(); status = "" }
-                }
             }
-            }
-        } else {
-            Text("Protokół: ${selected.protocol}", style = MaterialTheme.typography.bodySmall)
-            val saved = account
-            if (saved == null) Text("Najpierw skonfiguruj i zapisz połączenie z serwerem.")
-            else {
-                OutlinedButton(enabled = !busy, onClick = {
-                    runCatching { uriHandler.openUri(NextcloudUrls.web(NextcloudUrls.base(saved.server), selected).toString()) }
-                        .onFailure { status = "Nie udało się otworzyć modułu w przeglądarce." }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Otwórz moduł Nextcloud w przeglądarce") }
-                if (selected == NextcloudModule.TABLES) {
-                    NextcloudTablesPanel(saved)
-                } else if (selected != NextcloudModule.PASSWORDS) {
-                    Button(enabled = !busy, onClick = {
-                        items = emptyList()
-                        operation {
-                            items = withContext(Dispatchers.IO) {
-                                val client = NextcloudClient(saved)
-                                when (selected) {
-                                    NextcloudModule.FILES -> client.files()
-                                    NextcloudModule.NOTES -> client.notes()
-                                    NextcloudModule.CALENDAR, NextcloudModule.TASKS -> client.calendars()
-                                    else -> emptyList()
+
+        CollapsibleGraphicSettingsSection("Moduły Nextcloud") {
+            NextcloudModule.entries.forEach { selected ->
+                key(selected.name) {
+                    InlineMenuEntry(selected.title, selected.protocol, "nextcloud-module-${selected.name}",
+                        expandedState = module == selected, enabled = !busy,
+                        onExpandedChange = { expanded ->
+                            module = if (expanded) selected else null
+                            items = emptyList()
+                            status = ""
+                        }) {
+                        Column(Modifier.fillMaxWidth().testTag("nextcloud-detail-${selected.name}"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Protokół: ${selected.protocol}", style = MaterialTheme.typography.bodySmall)
+                            val saved = account
+                            if (saved == null) Text("Najpierw skonfiguruj i zapisz połączenie z serwerem.")
+                            else {
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    runCatching { uriHandler.openUri(NextcloudUrls.web(NextcloudUrls.base(saved.server), selected).toString()) }
+                                        .onFailure { status = "Nie udało się otworzyć modułu w przeglądarce." }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Otwórz moduł Nextcloud w przeglądarce") }
+                                if (selected == NextcloudModule.TABLES) {
+                                    NextcloudTablesPanel(saved)
+                                } else if (selected != NextcloudModule.PASSWORDS) {
+                                    Button(enabled = !busy, onClick = {
+                                        items = emptyList()
+                                        operation {
+                                            items = withContext(Dispatchers.IO) {
+                                                val client = NextcloudClient(saved)
+                                                when (selected) {
+                                                    NextcloudModule.FILES -> client.files()
+                                                    NextcloudModule.NOTES -> client.notes()
+                                                    NextcloudModule.CALENDAR, NextcloudModule.TASKS -> client.calendars()
+                                                    else -> emptyList()
+                                                }
+                                            }
+                                            status = "Odczytano ${items.size} pozycji (maksymalnie 200)."
+                                        }
+                                    }, modifier = Modifier.fillMaxWidth()) {
+                                        Text(if (selected == NextcloudModule.CALENDAR || selected == NextcloudModule.TASKS)
+                                            "Pobierz kolekcje CalDAV" else "Pobierz listę")
+                                    }
+                                    items.forEach { item ->
+                                        Card(Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(16.dp)) {
+                                                Text(item.label, fontWeight = FontWeight.Bold)
+                                                if (item.detail.isNotBlank()) Text(item.detail, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                            status = "Odczytano ${items.size} pozycji (maksymalnie 200)."
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (selected == NextcloudModule.CALENDAR || selected == NextcloudModule.TASKS)
-                            "Pobierz kolekcje CalDAV" else "Pobierz listę")
-                    }
-                    items.forEach { item ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(item.label, fontWeight = FontWeight.Bold)
-                                if (item.detail.isNotBlank()) Text(item.detail, style = MaterialTheme.typography.bodySmall)
+                            when (selected) {
+                                NextcloudModule.PASSWORDS -> Text("Własny magazyn haseł otwiera się w przeglądarce. Natywny adapter sesji, odblokowania i szyfrowania Passwords wymaga dalszej implementacji. Hasła nie są pobierane do AI, schowka ani powiadomień.")
+                                NextcloudModule.FILES -> Text("Pierwszy etap: odczyt listy głównego katalogu WebDAV. Nawigacja folderów, pobieranie i zapisywanie plików wymagają dalszego wdrożenia.")
+                                NextcloudModule.TABLES -> Text("Odczyt tabel i wierszy, edycja tekstu, liczb, dat, godzin i pól logicznych. Złożone typy pól edytuj w module WWW.")
+                                NextcloudModule.NOTES -> Text("Pierwszy etap: lista tytułów i kategorii. Edycja treści, wersjonowanie oraz synchronizacja wymagają dalszego wdrożenia.")
+                                NextcloudModule.CALENDAR, NextcloudModule.TASKS -> {
+                                    Text("Pierwszy etap: odczyt kolekcji CalDAV. Import zdarzeń i zadań, cykliczność oraz synchronizacja wymagają dalszego wdrożenia.")
+                                    CollapsibleGraphicSettingsSection("Termin urzędowy – przypomnienie") { OfficialDeadlinePanel() }
+                                }
                             }
                         }
                     }
-                }
-            }
-            when (selected) {
-                NextcloudModule.PASSWORDS -> Text("Własny magazyn haseł otwiera się w przeglądarce. Natywny adapter sesji, odblokowania i szyfrowania Passwords wymaga dalszej implementacji. Hasła nie są pobierane do AI, schowka ani powiadomień.")
-                NextcloudModule.FILES -> Text("Pierwszy etap: odczyt listy głównego katalogu WebDAV. Nawigacja folderów, pobieranie i zapisywanie plików wymagają dalszego wdrożenia.")
-                NextcloudModule.TABLES -> Text("Odczyt tabel i wierszy, edycja tekstu, liczb, dat, godzin i pól logicznych. Złożone typy pól edytuj w module WWW.")
-                NextcloudModule.NOTES -> Text("Pierwszy etap: lista tytułów i kategorii. Edycja treści, wersjonowanie oraz synchronizacja wymagają dalszego wdrożenia.")
-                NextcloudModule.CALENDAR, NextcloudModule.TASKS -> {
-                    Text("Pierwszy etap: odczyt kolekcji CalDAV. Import zdarzeń i zadań, cykliczność oraz synchronizacja wymagają dalszego wdrożenia.")
-                    CollapsibleGraphicSettingsSection("Termin urzędowy – przypomnienie") { OfficialDeadlinePanel() }
                 }
             }
         }
