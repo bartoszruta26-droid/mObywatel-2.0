@@ -6468,6 +6468,39 @@
         "mergedToMain": false
       },
       "next": "Continue remaining MASTER-03-02 document workflow and separately integrate the cumulative branch with required exact-SHA checks; do not claim device acceptance."
+    },
+    "assistantTurnTruncationContinuation": {
+      "date": "2026-12-10",
+      "ownerTasks": [
+        "MASTER-01-03",
+        "MASTER-03-01"
+      ],
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "status": "implemented_on_branch_pending_main",
+      "baseCommit": "08d2bd56e32c945fe44a946cfe392a9389ff9636",
+      "codeCommit": "53cb48343a4fb8874bab23d3adaf527347a1c9a8",
+      "codeTreeSha": "ad586ef6c10563174dd8ec30d738807244683c25",
+      "mainAtReview": "dd1e6da0fcf6d11333ec359b73ffa0c461fa87d6",
+      "finding": "LLM_LENGTH_MARKED_COMPLETED",
+      "auditPath": "docs/audits/assistant-turn-truncation-2026-12-10.md",
+      "fixes": [
+        "Terminal LlmFinishReason.LENGTH now yields AssistantTurnFailure.OUTPUT_TRUNCATED before checking tool proposals",
+        "Truncated proposed tools are not dispatched",
+        "Partial final response after an earlier tool round is not silently marked successful"
+      ],
+      "verification": {
+        "newProjectRegressionTests": 3,
+        "projectJunitExecuted": false,
+        "androidTestsExecuted": false,
+        "localIsolatedKotlinPolicyCases": {
+          "passed": 6,
+          "total": 6,
+          "scope": "isolated terminal reason decision matrix, not production class or Gradle suite"
+        },
+        "staticReview": true
+      },
+      "mergedToMain": false,
+      "next": "Run actual focused JVM tests for AssistantTurnCoordinator when a safe Kotlin/Gradle harness is available; complete text conversation integration and exact-SHA review before main merge."
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
