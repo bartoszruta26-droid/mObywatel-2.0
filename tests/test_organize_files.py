@@ -64,6 +64,21 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertEqual(source_file.read_bytes(), b"untouched")
 
+    def test_cli_rejects_the_source_as_output_before_copying(self):
+        source_file = self.source / "notatki__fixture.txt"
+        source_file.write_bytes(b"synthetic fixture")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(self.source) + "/."],
+            capture_output=True, text=True, timeout=10,
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Source and output directories must be different", result.stderr)
+        self.assertEqual(list(self.source.iterdir()), [source_file])
+        self.assertEqual(source_file.read_bytes(), b"synthetic fixture")
+
     def test_cli_refuses_existing_destination_and_keeps_both_files(self):
         source_file = self.source / "fixture.txt"
         source_file.write_bytes(b"source")
