@@ -175,6 +175,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
 
     draft?.let { current ->
         MailComposeScreen(current, busy, status, account = account, onBack = { draft = null; status = "" },
+            autoSaveInitiallyEnabled = account != null,
             onSaveDraft = if (account == null) null else { outgoing, onComplete ->
                 val config = account
                 if (config == null) onComplete(false)
