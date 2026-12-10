@@ -12,7 +12,14 @@ class DevelopmentMenuPlanTest {
         assertEquals((0..11).map { "MASTER-" + it.toString().padStart(2, '0') }.toSet(),
             sections.map { it.masterId }.toSet())
         val entries = sections.flatMap { it.entries }
-        assertTrue(entries.size >= 100)
+        assertEquals(242, entries.size)
+        assertEquals(listOf(8, 16, 18, 23, 16, 19, 23, 30, 14, 40, 20, 15), sections.map { it.entries.size })
+        sections.forEachIndexed { index, section ->
+            val prefix = "MENU-" + index.toString().padStart(2, '0') + "-"
+            assertEquals(section.masterId, "MASTER-" + index.toString().padStart(2, '0'))
+            assertEquals(section.entries.indices.map { prefix + (it + 1).toString().padStart(2, '0') }, section.entries.map { it.id })
+            assertTrue(section.entries.all { it.masterId == section.masterId })
+        }
         assertEquals(entries.size, entries.map { it.id }.distinct().size)
         assertTrue(entries.all { it.title.isNotBlank() })
     }
