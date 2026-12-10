@@ -3051,15 +3051,8 @@ private fun SettingsMenuScreen(
     recoveryRestored: Uri?,
     importStatus: String
 ) {
-    var selectedAndroidIntegration by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val selectedCapability = AndroidIntegrationPlan.findCapability(selectedAndroidIntegration)
     val settingsScrollState = rememberScrollState()
-    if (selectedCapability != null) {
-        BackHandler { selectedAndroidIntegration = null }
-        AndroidIntegrationPreparationScreen(selectedCapability, onBack = { selectedAndroidIntegration = null })
-        return
-    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(settingsScrollState)
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -3088,7 +3081,7 @@ private fun SettingsMenuScreen(
         CollapsibleGraphicSettingsSection("Funkcje w przygotowaniu") {
             DevelopmentMenuScreen(onBack = {}, embedded = true)
         }
-        AndroidIntegrationPlanSection(onOpenCapability = { selectedAndroidIntegration = it })
+        AndroidIntegrationPlanSection(inlineDetails = true)
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
             LocalAccessSettings()
         }
