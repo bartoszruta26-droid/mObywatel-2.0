@@ -18,7 +18,8 @@ class AssistantTurnCoordinatorTest {
         private val responses: MutableList<List<LlmEvent>>,
         supportsTools: Boolean = true,
         location: LlmExecutionLocation = LlmExecutionLocation.LOCAL,
-        private val failDuringGeneration: Boolean = false
+        private val failDuringGeneration: Boolean = false,
+        private val failWithIllegalArgument: Boolean = false
     ) : LlmProvider {
         override val providerId = "fake"
         override val capabilities = LlmProviderCapabilities(
@@ -35,6 +36,7 @@ class AssistantTurnCoordinatorTest {
             val response = responses.removeAt(0)
             response.forEach { emit(it) }
             if (failDuringGeneration) throw IllegalStateException("Provider stream failed")
+            if (failWithIllegalArgument) throw IllegalArgumentException("Invalid provider stream")
         }
 
         override suspend fun cancel(requestId: String) {
@@ -187,6 +189,31 @@ class AssistantTurnCoordinatorTest {
         val provider = FakeProvider(
             mutableListOf(listOf(LlmEvent.Started("turn-1"))),
             failDuringGeneration = true
+        )
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE), result)
+        assertEquals(1, provider.cancelCount)
+        assertEquals(1, provider.requests.size)
+    }
+
+    @Test
+    fun illegalArgumentFromUiCallbackCancelsProviderAndIsNotReportedAsContextLimit() = runBlocking {
+        val provider = FakeProvider(mutableListOf(finalRound()))
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy()) { event ->
+            if (event is AssistantTurnEvent.TextDelta) {
+                throw IllegalArgumentException("Text renderer rejected an incoming fragment")
+            }
+        }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE), result)
+        assertEquals(1, provider.cancelCount)
+        assertEquals(1, provider.requests.size)
+    }
+
+    @Test
+    fun illegalArgumentRaisedByProviderFlowCancelsActiveGeneration() = runBlocking {
+        val provider = FakeProvider(
+            mutableListOf(listOf(LlmEvent.Started("turn-1"), LlmEvent.TextDelta("turn-1", "Część"))),
+            failWithIllegalArgument = true
         )
         val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy())
         assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE), result)
@@ -486,6 +513,7 @@ class AssistantTurnCoordinatorTest {
         val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(input, policy())
         assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED), result)
         assertTrue(provider.requests.isEmpty())
+        assertEquals(0, provider.cancelCount)
     }
 
     @Test(timeout = 5000)

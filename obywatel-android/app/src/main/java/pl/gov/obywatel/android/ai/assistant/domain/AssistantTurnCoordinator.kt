@@ -74,6 +74,8 @@ class AssistantTurnCoordinator(
         val toolResults = mutableListOf<AssistantTurnToolResult>()
         val seenCallIds = mutableSetOf<String>()
         var toolRounds = 0
+        // Track whether an exception occurred before or after entering provider execution.
+        var providerAttempted = false
 
         try {
             require(request.messages.size <= LlmRequest.MAX_MESSAGES)
@@ -96,7 +98,9 @@ class AssistantTurnCoordinator(
                 var failure: LlmEvent.Failed? = null
                 val lifecycle = AssistantLlmRoundLifecycle()
 
-                provider.generate(request.copy(messages = transcript.toList(), stopSequences = stops)).collect { event ->
+                val roundRequest = request.copy(messages = transcript.toList(), stopSequences = stops)
+                providerAttempted = true
+                provider.generate(roundRequest).collect { event ->
                     if (event.requestId != request.requestId) {
                         throw AssistantTurnProtocolException("Odpowiedź dostawcy ma inny identyfikator żądania.")
                     }
@@ -227,6 +231,12 @@ class AssistantTurnCoordinator(
             cancelGeneration(request.requestId)
             return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR)
         } catch (_: IllegalArgumentException) {
+            if (providerAttempted) {
+                // A provider or UI callback can also throw IllegalArgumentException.
+                // Treat it as a failed stream, not invalid input, and release generation.
+                cancelGeneration(request.requestId)
+                return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE)
+            }
             return AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
         } catch (_: Exception) {
             // Fail closed: the stream collector may have exited before the native
