@@ -61,6 +61,11 @@ internal object MailAccountStore {
     fun save(context: Context, config: MailAccountConfig, password: String = "") {
         val c = config.validated()
         val oldSecret = if (password.isEmpty()) this.password(context, c) else password
+        if (password.isEmpty() && !oldSecret.isNullOrEmpty()) {
+            require(mayReuseSavedSmtpPassword(load(context), c)) {
+                "Po zmianie serwera SMTP, portu lub trybu TLS wpisz hasło ponownie."
+            }
+        }
         store.save(context, mapOf("account" to mapOf("address" to c.address, "login" to c.login,
             "pop3Host" to c.pop3Host, "pop3Port" to c.pop3Port, "smtpHost" to c.smtpHost,
             "smtpPort" to c.smtpPort, "smtpStartTls" to c.smtpStartTls.toString(),
@@ -171,6 +176,32 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 finally { busy = false }
             }
         }) { Text("Sprawdź połączenie z pocztą") }
+        OutlinedButton(enabled = ready && !busy && config.smtpHost.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+            val snapshot = config
+            val enteredSecret = secret
+            busy = true
+            status = "Sprawdzanie połączenia SMTP…"
+            scope.launch {
+                try {
+                    val tested = withContext(Dispatchers.IO) {
+                        val validated = snapshot.validated()
+                        val password = enteredSecret.ifEmpty {
+                            val saved = MailAccountStore.load(context)
+                            if (saved != null && sameSmtpEndpoint(saved, validated))
+                                MailAccountStore.password(context, validated).orEmpty() else ""
+                        }
+                        if (password.isBlank()) false else {
+                            testSmtpConnection(validated, password)
+                            true
+                        }
+                    }
+                    status = if (tested) "SMTP: połączenie i logowanie działają. Nie wysłano wiadomości."
+                        else "SMTP: wpisz hasło aplikacji. Zapisane hasło jest używane tylko dla niezmienionego konta i serwera."
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (failure: Exception) { status = "SMTP: " + incomingMailFailureMessage(failure) }
+                finally { busy = false }
+            }
+        }) { Text("Sprawdź połączenie SMTP (bez wysyłania)") }
         Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
             val prefs = background
