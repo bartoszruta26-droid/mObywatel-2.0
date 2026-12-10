@@ -11,7 +11,8 @@ class DocumentProvenanceTest {
     fun localOriginsNeverClaimOfficialAttestation() {
         for (origin in listOf(DocumentOrigin.LOCAL_PRIVATE, DocumentOrigin.LOCAL_ORGANISATIONAL)) {
             assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, DocumentProvenance.notice(origin))
-            assertTrue(DocumentProvenance.notice(origin).contains("nie jest urzędowym"))
+            assertTrue(DocumentProvenance.notice(origin).contains("Dokument nieurzędowy"))
+            assertTrue(DocumentProvenance.notice(origin).contains("nie potwierdza tożsamości ani uprawnień"))
         }
     }
 
