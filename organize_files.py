@@ -46,6 +46,9 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
     if source_path == output_path:
         raise ValueError("Source and output directories must be different.")
 
+    if output_path.exists() and not output_path.is_dir():
+        raise NotADirectoryError(f"Output path is not a directory: {output_path}")
+
     output_path.mkdir(parents=True, exist_ok=True)
     processed = 0
     skipped = 0
