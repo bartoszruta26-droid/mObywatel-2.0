@@ -42,5 +42,11 @@ class InlineMenuEntryTest {
         composeRule.onNodeWithTag("qr-section-scan").performScrollTo().performClick()
         composeRule.onNodeWithTag("qr-scan-offer").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("qr-create-offer").assertExists()
+        composeRule.onNodeWithTag("qr-section-create").performScrollTo().performClick()
+        composeRule.onNodeWithTag("qr-create-offer").assertDoesNotExist()
+        composeRule.onNodeWithTag("qr-scan-offer").assertExists()
+        composeRule.onNodeWithTag("qr-section-create").performScrollTo().performClick()
+        composeRule.onNodeWithTag("qr-create-offer").assertExists()
+        composeRule.onNodeWithTag("qr-offer-image").assertDoesNotExist()
     }
 }

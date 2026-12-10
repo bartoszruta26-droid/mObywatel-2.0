@@ -306,13 +306,15 @@ internal fun ApplicationAppearanceSettingsScreen(
     onChange: (ApplicationAppearance) -> Unit,
     documentCardStyle: String,
     onDocumentCardStyleChange: (String) -> Unit,
+    embedded: Boolean = false,
     onBack: () -> Unit
 ) {
+    androidx.activity.compose.BackHandler(enabled = embedded, onBack = onBack)
     val context = LocalContext.current
     val launcherIconQuery = remember { mutableStateOf("") }
     val iconLimit = remember(launcherIconQuery.value) { mutableStateOf(16) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
