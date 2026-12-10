@@ -100,6 +100,24 @@ class OrganizeFilesTests(unittest.TestCase):
 
         self.assertEqual(regular.read_bytes(), b"synthetic input")
 
+    def test_cli_rejects_regular_file_as_output_directory(self):
+        source_file = self.source / "fixture.txt"
+        source_file.write_bytes(b"source")
+        self.output.write_bytes(b"existing target")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(self.output)],
+            capture_output=True, text=True, timeout=10,
+        )
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Output path is not a directory:", result.stderr)
+        self.assertNotIn("Processed:", result.stdout)
+        self.assertEqual(self.output.read_bytes(), b"existing target")
+        self.assertEqual(source_file.read_bytes(), b"source")
+        self.assertEqual(set(self.root.iterdir()), {self.source, self.output})
+
     def test_cli_refuses_existing_destination_and_keeps_both_files(self):
         source_file = self.source / "fixture.txt"
         source_file.write_bytes(b"source")
