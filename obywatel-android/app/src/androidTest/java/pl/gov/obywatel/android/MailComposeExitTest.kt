@@ -3,7 +3,7 @@
 package pl.gov.obywatel.android
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -26,7 +26,7 @@ class MailComposeExitTest {
         }
         compose.onNodeWithTag("mail-compose-to").performTextInput("a@example.org")
         compose.onNodeWithText("‹ Powrót").performClick()
-        compose.onNodeWithText("Niezapisane zmiany").assertExists()
+        compose.onNodeWithText("Niezapisane zmiany").assertIsDisplayed()
         compose.onNodeWithText("Kontynuuj edycję").performClick()
         compose.onNodeWithTag("mail-compose-to").assertTextContains("a@example.org")
         compose.runOnIdle { assertEquals(0, exits) }
@@ -48,7 +48,7 @@ class MailComposeExitTest {
         compose.onNodeWithTag("mail-compose-to").performTextInput("a@example.org")
         compose.onNodeWithText("Zapisz szkic lokalnie").performScrollTo().performClick()
         compose.onNodeWithText("‹ Powrót").performScrollTo().performClick()
-        compose.onNodeWithText("Niezapisane zmiany").assertExists()
+        compose.onNodeWithText("Niezapisane zmiany").assertIsDisplayed()
         compose.onNodeWithText("Kontynuuj edycję").performClick()
         compose.runOnIdle { saveSuccess = true }
         compose.onNodeWithText("Zapisz szkic lokalnie").performScrollTo().performClick()
