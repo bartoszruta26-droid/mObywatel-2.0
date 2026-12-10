@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026
 """Regression tests for organize_files.py."""
 
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,6 +30,42 @@ class OrganizeFilesTests(unittest.TestCase):
             (self.output / "Sources" / "Components" / "Button.kt").read_text(encoding="utf-8"),
             "content",
         )
+
+    def test_cli_preserves_bytes_and_source_with_unicode_path(self):
+        source_file = self.source / "Próba danych__zestaw.bin"
+        payload = b"\x00\xffneutral\r\n"
+        source_file.write_bytes(payload)
+        destination = self.root / "output folder"
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(destination)],
+            capture_output=True, text=True, timeout=10,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Processed: 1; skipped: 0", result.stdout)
+        self.assertEqual((destination / "Próba danych" / "zestaw.bin").read_bytes(), payload)
+        self.assertEqual(source_file.read_bytes(), payload)
+
+    def test_cli_refuses_existing_destination_and_keeps_both_files(self):
+        source_file = self.source / "fixture.txt"
+        source_file.write_bytes(b"source")
+        self.output.mkdir()
+        target_file = self.output / "fixture.txt"
+        target_file.write_bytes(b"destination")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(self.output)],
+            capture_output=True, text=True, timeout=10,
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Refusing to overwrite existing file", result.stderr)
+        self.assertNotIn("Processed:", result.stdout)
+        self.assertEqual(source_file.read_bytes(), b"source")
+        self.assertEqual(target_file.read_bytes(), b"destination")
 
     def test_rejects_parent_traversal(self):
         (self.source / "safe__..__outside.txt").write_text("must not escape", encoding="utf-8")
