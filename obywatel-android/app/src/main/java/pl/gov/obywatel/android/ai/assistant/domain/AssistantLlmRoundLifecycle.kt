@@ -11,17 +11,23 @@ internal enum class AssistantLlmEventKind {
 internal class AssistantLlmRoundLifecycle {
     private var started = false
     private var usageSeen = false
+    private var terminalSeen = false
 
-    fun accepts(kind: AssistantLlmEventKind): Boolean = when (kind) {
-        AssistantLlmEventKind.STARTED -> {
-            if (started) false else { started = true; true }
+    fun accepts(kind: AssistantLlmEventKind): Boolean {
+        if (terminalSeen) return false
+        return when (kind) {
+            AssistantLlmEventKind.STARTED -> {
+                if (started) false else { started = true; true }
+            }
+            AssistantLlmEventKind.TEXT_DELTA,
+            AssistantLlmEventKind.TOOL_PROPOSAL -> started && !usageSeen
+            AssistantLlmEventKind.COMPLETED -> {
+                if (!started) false else { terminalSeen = true; true }
+            }
+            AssistantLlmEventKind.USAGE -> {
+                if (!started || usageSeen) false else { usageSeen = true; true }
+            }
+            AssistantLlmEventKind.FAILED -> { terminalSeen = true; true }
         }
-        AssistantLlmEventKind.TEXT_DELTA,
-        AssistantLlmEventKind.TOOL_PROPOSAL,
-        AssistantLlmEventKind.COMPLETED -> started
-        AssistantLlmEventKind.USAGE -> {
-            if (!started || usageSeen) false else { usageSeen = true; true }
-        }
-        AssistantLlmEventKind.FAILED -> true
     }
 }

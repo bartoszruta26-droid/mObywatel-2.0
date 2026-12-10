@@ -56,4 +56,31 @@ class AssistantLlmRoundLifecycleTest {
             AssistantLlmEventKind.USAGE),
         listOf(true, true, false)
     )
+
+    @Test
+    fun rejectsNewTextAfterUsage() = assertSequence(
+        listOf(AssistantLlmEventKind.STARTED, AssistantLlmEventKind.TEXT_DELTA,
+            AssistantLlmEventKind.USAGE, AssistantLlmEventKind.TEXT_DELTA),
+        listOf(true, true, true, false)
+    )
+
+    @Test
+    fun rejectsNewToolProposalAfterUsage() = assertSequence(
+        listOf(AssistantLlmEventKind.STARTED, AssistantLlmEventKind.TOOL_PROPOSAL,
+            AssistantLlmEventKind.USAGE, AssistantLlmEventKind.TOOL_PROPOSAL),
+        listOf(true, true, true, false)
+    )
+
+    @Test
+    fun rejectsEventsAfterCompletion() = assertSequence(
+        listOf(AssistantLlmEventKind.STARTED, AssistantLlmEventKind.COMPLETED,
+            AssistantLlmEventKind.TEXT_DELTA, AssistantLlmEventKind.FAILED),
+        listOf(true, true, false, false)
+    )
+
+    @Test
+    fun rejectsEventsAfterStartupFailure() = assertSequence(
+        listOf(AssistantLlmEventKind.FAILED, AssistantLlmEventKind.COMPLETED),
+        listOf(true, false)
+    )
 }
