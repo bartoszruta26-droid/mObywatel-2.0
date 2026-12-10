@@ -56,7 +56,7 @@ internal fun PreviewMotionControls(
         }
         if (!motionAllowed) {
             Text(
-                "Animacje wyłączone w ustawieniach systemu",
+                "Animacja niedostępna: system ogranicza ruch lub nie można odczytać jego ustawienia.",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
