@@ -25,7 +25,6 @@ import java.util.UUID
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
 
 /** A model task is independent from the runtime that happens to execute it. */
 enum class AiModelTask { LLM, ASR, TTS, IMAGE, ANIMATION, EMBEDDING }
@@ -540,7 +539,15 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         // JVM file locks overlap across channels, including different store instances.
         val monitor = versionLocks.computeIfAbsent(lockFile.absolutePath) { ReentrantLock() }
         check(!monitor.isHeldByCurrentThread) { "Operacja na tej wersji modelu już trwa w bieżącym wątku." }
-        return monitor.withLock {
+        try {
+            // Interruption must also stop a caller waiting behind another store
+            // instance, before opening a file-lock channel or touching staging.
+            monitor.lockInterruptibly()
+        } catch (failure: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw failure
+        }
+        try {
             requireDirectory(lockDirectory, create = false)
             if (Files.exists(lockFile.toPath(), NOFOLLOW_LINKS) &&
                 (!Files.isRegularFile(lockFile.toPath(), NOFOLLOW_LINKS) || lockFile.length() != 0L)) {
@@ -548,9 +555,11 @@ class FileModelArtifactStore(private val rootDirectory: File) {
             }
             // Never unlink this file, including during remove(): waiters must keep
             // using the same inode after the version directory has been deleted.
-            FileChannel.open(lockFile.toPath(), CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
+            return FileChannel.open(lockFile.toPath(), CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
                 channel.lock().use { operation(root) }
             }
+        } finally {
+            monitor.unlock()
         }
     }
 

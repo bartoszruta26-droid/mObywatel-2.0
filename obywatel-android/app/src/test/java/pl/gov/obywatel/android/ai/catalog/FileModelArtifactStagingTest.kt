@@ -17,6 +17,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class FileModelArtifactStagingTest {
     @get:Rule val folder = TemporaryFolder()
@@ -196,6 +198,74 @@ class FileModelArtifactStagingTest {
             assertEquals(installed, recovering.get(5, TimeUnit.SECONDS))
             assertArrayEquals(stagingTestBytes, installed.readBytes())
             assertFalse(part.exists())
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+            executor.awaitTermination(5, TimeUnit.SECONDS)
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun interruptedWaiterExitsWithoutChangingTheActiveInstallOrItsLock() {
+        val root = folder.newFolder("models")
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val waiterStarted = CountDownLatch(1)
+        val waiterThread = AtomicReference<Thread>()
+        val interruptPreserved = AtomicBoolean(false)
+        val executor = Executors.newFixedThreadPool(2)
+        val input = object : ByteArrayInputStream(stagingTestBytes) {
+            override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                if (available() < stagingTestBytes.size) {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS)) { "Installer was not released." }
+                }
+                return super.read(bytes, offset, length)
+            }
+        }
+        try {
+            val installing = executor.submit<File> { FileModelArtifactStore(root).install(model, input) }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            val directory = File(root, model.id + "/" + model.version)
+            val part = directory.listFiles()!!.single { it.name.endsWith(".part") }
+            val owner = directory.listFiles()!!.single { it.name.endsWith(".owner") }
+            val partBytes = part.readBytes()
+            val ownerBytes = owner.readBytes()
+            assertTrue(partBytes.isNotEmpty())
+            val lock = File(root, ".installation-locks").listFiles()!!.single()
+            val lockIdentity = Files.readAttributes(lock.toPath(), BasicFileAttributes::class.java).fileKey()
+            val interrupted = executor.submit<Throwable?> {
+                waiterThread.set(Thread.currentThread())
+                waiterStarted.countDown()
+                try {
+                    FileModelArtifactStore(root).findManagedArtifact(model.id, model.version)
+                    null
+                } catch (failure: Exception) {
+                    interruptPreserved.set(Thread.currentThread().isInterrupted)
+                    failure
+                }
+            }
+            assertTrue(waiterStarted.await(5, TimeUnit.SECONDS))
+            assertThrows(TimeoutException::class.java) { interrupted.get(100, TimeUnit.MILLISECONDS) }
+            waiterThread.get().interrupt()
+            assertTrue(interrupted.get(1, TimeUnit.SECONDS) is InterruptedException)
+            assertTrue(interruptPreserved.get())
+            assertFalse(installing.isDone)
+            assertArrayEquals(partBytes, part.readBytes())
+            assertArrayEquals(ownerBytes, owner.readBytes())
+            assertTrue(lock.isFile)
+            if (lockIdentity != null) {
+                assertEquals(lockIdentity, Files.readAttributes(lock.toPath(), BasicFileAttributes::class.java).fileKey())
+            }
+            // Cancellation cannot unlock the writer, nor prevent a normal retry.
+            val retrying = executor.submit<File?> {
+                FileModelArtifactStore(root).findManagedArtifact(model.id, model.version)
+            }
+            assertThrows(TimeoutException::class.java) { retrying.get(100, TimeUnit.MILLISECONDS) }
+            release.countDown()
+            val installed = installing.get(5, TimeUnit.SECONDS)
+            assertEquals(installed, retrying.get(5, TimeUnit.SECONDS))
+            assertArrayEquals(stagingTestBytes, installed.readBytes())
         } finally {
             release.countDown()
             executor.shutdownNow()
