@@ -19,6 +19,7 @@ internal fun filterMailHeaders(
     contactAddress: String?, unreadOnly: Boolean
 ): List<MailHeader> {
     val terms = mailSearchTerms(query)
+    if (allFolders && terms.isEmpty() && contactAddress == null && !unreadOnly) return headers
     return headers.filter { header ->
         (allFolders || header.folder == folder) &&
             (!unreadOnly || !header.seen) &&
