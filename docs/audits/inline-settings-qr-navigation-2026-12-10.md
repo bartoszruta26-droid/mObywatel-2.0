@@ -41,3 +41,13 @@ NAV-01–03: kod na gałęzi, oczekuje na CI i odbiór; NAV-04–08: otwarte. W�
 - #411: kompilacja i compliance sukces; GUI w toku podczas odczytu.
 - Odczyt statyczny: 22 jawne pozycje i 6 narzędzi AI, 6 QR, 242 MENU. Dodano testy Compose rozszerzania, braku automatycznego generowania oferty, zachowania katalogu i wyszukiwarki. Nie wykonano lokalnego Gradle ani pełnego cyklu RED/GREEN; nowa gałąź wymaga CI.
 - GitHub użyty bezpośrednio; odczytano instrukcje AutoPilot i Superpowers, Context7 dostarczył dokumentację Compose dotyczącą stanu i przewijania. Replit: brak projektu o podanej nazwie; nie tworzono zastępczej aplikacji.
+
+
+## Kontynuacja NAV-04/05 — wspólne przewijanie AI i Nextcloud
+
+Baza #412: `9a9ac18c65fa375ea5c593eaf2be5e61da4af331`. Gałąź: `fix/inline-scroll-nextcloud-20261210`.
+- Sześć narzędzi AI oraz Nextcloud w ustawieniach korzystają z nadrzędnego przewijania, bez ograniczonego wewnętrznego viewportu. Zachowano wariant samodzielnego ekranu.
+- Nextcloud: lista modułów nie jest zastępowana ekranem wybranego modułu. Jedna sekcja modułu rozwijana w danym momencie; przełączenie czyści listę i komunikat poprzedniego modułu. Podczas operacji obsługiwanej przez rodzica przełączanie jest zablokowane. Zmiana konta wymaga zwinięcia modułu. Brak automatycznego pobierania danych na skutek kliknięcia nagłówka; dotychczasowe jawne akcje pozostają.
+- Dodano dwa testy Compose: przełączanie i zwijanie modułów z widoczną listą oraz narzędzie TTS w przewijanym rodzicu. Odczyt kodu potwierdza zakres; nie przeprowadzono kompilacji lokalnej ani pełnego cyklu RED/GREEN.
+- Nie zmieniono transportu, sekretów, magazynu, uprawnień, operacji na Tables ani integracji medycznej. Nie zapisano sekretów i treści użytkownika w stanie systemowym. Zwijanie nadrzędnej sekcji wciąż może kończyć aktywną kompozycję; blokada zagnieżdżonych operacji Tables i zachowanie szkiców wymagają odrębnego NAV-06. Nie uznano NAV-04/05 za ukończone.
+- Context7: potwierdzenie jednego nadrzędnego przewijania oraz cyklu życia rememberCoroutineScope. Replit: brak projektu mObywatel-2.0.
