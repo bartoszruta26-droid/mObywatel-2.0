@@ -77,7 +77,7 @@ private fun PixelAlignedQr(bitmap: Bitmap, description: String, modifier: Modifi
 }
 
 @Composable
-internal fun QrFileTransferScreen() {
+internal fun QrFileTransferScreen(embedded: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var frames by remember { mutableStateOf<QrFileProtocol.Transmission?>(null, referentialEqualityPolicy()) }
@@ -225,7 +225,7 @@ internal fun QrFileTransferScreen() {
             }
         } else displayed = emptyList()
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Transfer plików przez QR", style = MaterialTheme.typography.headlineSmall)
         Text("Bez internetu. TXT, MD, DOC, DOCX, CSV, XML do 128 KiB, SVG do 32 KiB. Po kompresji maksymalnie 64 KiB. Inne formaty nie są obsługiwane.")
