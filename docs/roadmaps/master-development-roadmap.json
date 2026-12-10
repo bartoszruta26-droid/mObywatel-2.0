@@ -181,8 +181,8 @@
           "acceptance": "Na ARM64 rzeczywisty model generuje strumień odpowiedzi; anulowanie kończy generację bez późniejszych zdarzeń. Zapisane wersje, urządzenie, RAM i opóźnienie. Ścieżka lokalna nie korzysta z sieci.",
           "focus": "Podłączyć dostarczony adapter LLM do rozmowy i odebrać go na ARM64",
           "status": "partial",
-          "existing": "PR #397 dostarczył do main 131eb29fa719bcadd2bd0a3376a885081f47c83e rzeczywisty LlamaCppProvider, własny JNI oraz przypięty llama.cpp v1.1.1 (1579b02545274244eb159d204218d8dfab37baf0). Adapter sprawdza aktualny podpisany katalog, aktywny rekord, SHA-256, ścieżkę, ABI/RAM, strumień, anulowanie, limity i zwolnienie zasobów. Trzy scenariusze rzeczywistej inferencji Qwen przeszły na hoście x86_64 w Release i Debug. Sześć kontroli PR i wszystkie trzy workflow push wynikowego main przeszły; potwierdzono oba ABI, 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 app i 4 PAdES. Testowe APK wskazuje ten sam commit. Ekran rozmowy nadal wywołuje localAssistantHelp().",
-          "nextStep": "Dostarczyć produkcyjny katalog i dowody zaufania, profil urządzenia oraz podłączyć dostarczony adapter do rozmowy. Potwierdzić generację i anulowanie offline na fizycznym ARM64, z pomiarami RAM, opóźnienia i temperatury.",
+          "existing": "PR #397 dostarczył do main 131eb29fa719bcadd2bd0a3376a885081f47c83e rzeczywisty LlamaCppProvider, własny JNI oraz przypięty llama.cpp v1.1.1 (1579b02545274244eb159d204218d8dfab37baf0). Adapter sprawdza aktualny podpisany katalog, aktywny rekord, SHA-256, ścieżkę, ABI/RAM, strumień, anulowanie, limity i zwolnienie zasobów. Trzy scenariusze rzeczywistej inferencji Qwen przeszły na hoście x86_64 w Release i Debug. Sześć kontroli PR i wszystkie trzy workflow push wynikowego main przeszły; potwierdzono oba ABI, 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 app i 4 PAdES. Testowe APK wskazuje ten sam commit. Ekran rozmowy nadal wywołuje localAssistantHelp(). Poprawka końca UTF-8 przy limicie tokenów jest zapisana w rozszerzonym kandydacie 3c257313391bde2b464704157969ea8a9ac485ba; ma lokalny odbiór JVM, bez scalenia do main.",
+          "nextStep": "Dostarczyć produkcyjny katalog i dowody zaufania, profil urządzenia oraz podłączyć dostarczony adapter do rozmowy. Potwierdzić generację i anulowanie offline na fizycznym ARM64, z pomiarami RAM, opóźnienia i temperatury. Osobno odebrać poprawkę LLM_UTF8_TOKEN_BUDGET_SPLIT z progress.aiModelRepairContinuation; nie przypisywać jej historycznego odbioru #397.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -192,11 +192,16 @@
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/LlamaCppProvider.kt",
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/LlamaModelSource.kt",
             "obywatel-android/app/src/main/cpp/llama/llama_jni.cpp",
-            "docs/architecture/llama-cpp-runtime-v1.1.1.md"
+            "docs/architecture/llama-cpp-runtime-v1.1.1.md",
+            "docs/audits/ai-model-continuation-2026-12-10.md"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
-          "deliveryRef": "progress.localLlmAndModelMaintenance"
+          "deliveryRef": "progress.localLlmAndModelMaintenance",
+          "continuationRef": "progress.aiModelRepairContinuation",
+          "supportingFindingRefs": [
+            "LLM_UTF8_TOKEN_BUDGET_SPLIT"
+          ]
         },
         {
           "id": "MASTER-01-02",
@@ -204,8 +209,8 @@
           "acceptance": "Instalacja i aktywacja przez UI działają; uszkodzony SHA, odwołany klucz i niezgodny runtime blokują aktywację. Sprawdzone wznowienie, aktualizacja, rollback i usunięcie modelu bez utraty innych instalacji.",
           "focus": "Uruchomić istniejące zarządzanie i instalację zweryfikowanych modeli",
           "status": "partial",
-          "existing": "Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem.",
-          "nextStep": "Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397.",
+          "existing": "Podpisy manifestów, SHA-256, instalator, wznowienie i rejestr oraz 23 regresje dostarczono przez #396, z historiami #394/#395. PR #397 dostarczył lokalną obsługę instalacji w UI: potwierdzenie usunięcia nieaktywnej wersji, ponowną kontrolę active, wspólny monitor rejestru, ochronę zarządzanej ścieżki i zachowanie innych instalacji. Publiczna lista Qwen zapisuje preferencję; usunięto niemożliwe dopasowanie identyfikatora z ukośnikiem do ID podpisanego manifestu. Pięć nowych testów UI przeszło w pełnej instrumentacji PR i wynikowego main; opublikowane testowe APK wskazuje odebrany main. Produkcyjna instalacja i aktywacja UI nadal wymagają VerifiedModelManagement z zaufanym katalogiem. Rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba zachowuje P2 i #399 oraz dodaje przerywalne oczekiwanie na blokadę; 105/105 JVM dotyczy wspólnego drzewa i nie oznacza scalenia.",
+          "nextStep": "Dostarczyć produkcyjny podpisany katalog, aktualny dowód zaufania, profil urządzenia i runtimeReady dla instalacji/aktywacji UI; osobno odebrać aktualizację, rollback i użycie rzeczywistego LLM. Osobno odebrać integrację dwóch poprawek P2 opisanych w progress.modelInstallerResilience; nie są częścią odebranego main ani APK po #397. Aktualny rozszerzony kandydat, niezmienny dowód #399 i przerwanie oczekiwania na blokadę mają osobny zapis w progress.aiModelRepairContinuation; źródło #398 nadal wymaga uzgodnienia.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -217,16 +222,20 @@
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenance.kt",
             "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceTest.kt",
             "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/ai/catalog/InstalledModelMaintenanceScreenTest.kt",
-            "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/AiDiscoveryPreferenceTest.kt"
+            "obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/AiDiscoveryPreferenceTest.kt",
+            "docs/audits/ai-model-continuation-2026-12-10.md"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
           "deliveryRef": "progress.modelManagementRecovery",
           "supportingFindingRefs": [
             "MODEL_STAGING_AFTER_PROCESS_KILL",
-            "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS"
+            "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS",
+            "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
+            "MODEL_LIFECYCLE_PROOF_MUTABILITY"
           ],
-          "followupDeliveryRef": "progress.localLlmAndModelMaintenance"
+          "followupDeliveryRef": "progress.localLlmAndModelMaintenance",
+          "continuationRef": "progress.aiModelRepairContinuation"
         },
         {
           "id": "MASTER-01-03",
@@ -3005,18 +3014,29 @@
         "merged": false,
         "comparisonRef": "progress.modelInstallerResilience.comparison",
         "integrationPlanRef": "progress.modelInstallerResilience.integrationPlan",
-        "notes": "PR pozostaje otwarty na alternatywnej głowie 55deb7ebee39f2b60a8f0414b4549f57d6250b68. Historia #398 jest zachowana w d3db3d52069d0982ffe61a8225d64653bac2de48 na osobnej gałęzi P2; wybrany wariant zawiera zanonimizowane logowanie i ma lokalny odbiór 61/61 JVM. Opis #398 wskazuje tego kandydata, lecz źródło nie zostało przesunięte. Następny krok wymaga świeżego odczytu HEAD i uzgodnienia źródła istniejącego PR; nie wykonywać automatycznie przy obecnym poleceniu bez nowego Android CI. Testy i CI alternatywnej głowy #398 nie są dowodem tego wariantu.",
+        "notes": "PR pozostaje otwarty na alternatywnej głowie 55deb7ebee39f2b60a8f0414b4549f57d6250b68. Historia #398 jest zachowana w d3db3d52069d0982ffe61a8225d64653bac2de48 na osobnej gałęzi P2; wybrany wariant zawiera zanonimizowane logowanie i ma lokalny odbiór 61/61 JVM. Opis #398 wskazuje tego kandydata, lecz źródło nie zostało przesunięte. Następny krok wymaga świeżego odczytu HEAD i uzgodnienia źródła istniejącego PR; nie wykonywać automatycznie przy obecnym poleceniu bez nowego Android CI. Testy i CI alternatywnej głowy #398 nie są dowodem tego wariantu. Rozszerzony kandydat z 10 grudnia zawiera także #399 i dalsze naprawy; jego odrębne pochodzenie oraz odbiór zapisano w progress.aiModelRepairContinuation.",
         "updatedAt": "2026-12-09T22:16:12Z",
         "canonicalCandidate": "d3db3d52069d0982ffe61a8225d64653bac2de48",
         "sourceBranchChanged": false,
-        "containsCanonicalCandidate": false
+        "containsCanonicalCandidate": false,
+        "continuationRef": "progress.aiModelRepairContinuation",
+        "latestObservedAt": "2026-12-10T05:18:12Z",
+        "currentMergeableState": "dirty",
+        "continuationCandidate": "3c257313391bde2b464704157969ea8a9ac485ba",
+        "historyContainedInContinuationCandidate": true,
+        "canonicalCandidateScope": "historical_installer_P2_candidate_referenced_by_PR_description"
       },
       {
         "pr": 399,
         "head": "b01fe144ee4d1891872a710d6a916fd61d744cb5",
         "state": "open",
         "merged": false,
-        "notes": "Niezależny zakres: niemutowalny dowód klucza. PR pozostaje otwarty i niezmieniany; nie jest częścią integracji poprawek instalatora P2."
+        "notes": "Niezależny zakres: niemutowalny dowód klucza. PR pozostaje otwarty i niezmieniany; nie jest częścią integracji poprawek instalatora P2. Historia i kod #399 są teraz zachowane w rozszerzonym kandydacie z progress.aiModelRepairContinuation, bez zmiany źródła PR i bez scalenia do main.",
+        "continuationRef": "progress.aiModelRepairContinuation",
+        "latestObservedAt": "2026-12-10T05:18:12Z",
+        "currentMergeableState": "clean",
+        "continuationCandidate": "3c257313391bde2b464704157969ea8a9ac485ba",
+        "historyContainedInContinuationCandidate": true
       }
     ],
     "master00": "partial",
@@ -3689,7 +3709,7 @@
         "presentBeforePr396": true,
         "deliveryBlocker": false,
         "summary": "Zakończenie procesu przed atomową zmianą nazwy może pozostawić .model-*.part w magazynie instalatora.",
-        "nextStep": "Po świeżym odczycie aktualnych HEAD uzgodnić źródło istniejącego PR #398 z kandydatem d3db3d52069d0982ffe61a8225d64653bac2de48, zachowując obie historie i nie dublując PR. Nie wykonywać tego automatycznie w trybie prac kodowych bez nowego Android CI; ustalenie pozostaje otwarte do integracji i właściwego odbioru main. Nieoznaczone pliki historyczne, nieprawidłowe rekordy owner i odmienny format #398 nie podlegają automatycznej migracji ani usunięciu.",
+        "nextStep": "Odebrać rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba opisany w progress.aiModelRepairContinuation. Osobno uzgodnić źródło istniejącego #398 po świeżym odczycie HEAD, z zachowaniem historii i bez dublowania PR. Nie wykonywać przesunięcia automatycznie w obecnym trybie bez nowego Android CI. Ustalenie pozostaje otwarte do integracji i właściwego odbioru main; ograniczenia rozpoznawania plików historycznych pozostają bez zmian.",
         "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt",
         "deliveryRef": "progress.modelInstallerResilience",
         "implementationCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
@@ -3697,7 +3717,15 @@
         "implementationTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
         "localValidationRef": "progress.modelInstallerResilience.localValidation",
         "integrationPr": 398,
-        "integrationPrContainsImplementation": false
+        "integrationPrContainsImplementation": false,
+        "nextStepHistory": [
+          {
+            "scope": "selected_installer_P2_before_2026_12_10",
+            "nextStep": "Po świeżym odczycie aktualnych HEAD uzgodnić źródło istniejącego PR #398 z kandydatem d3db3d52069d0982ffe61a8225d64653bac2de48, zachowując obie historie i nie dublując PR. Nie wykonywać tego automatycznie w trybie prac kodowych bez nowego Android CI; ustalenie pozostaje otwarte do integracji i właściwego odbioru main. Nieoznaczone pliki historyczne, nieprawidłowe rekordy owner i odmienny format #398 nie podlegają automatycznej migracji ani usunięciu."
+          }
+        ],
+        "continuationRef": "progress.aiModelRepairContinuation",
+        "continuationCandidateCommit": "3c257313391bde2b464704157969ea8a9ac485ba"
       },
       {
         "key": "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS",
@@ -3707,7 +3735,7 @@
         "presentBeforePr396": true,
         "deliveryBlocker": false,
         "summary": "Wyjątek callbacku stanu lub sprzątania może przesłonić pierwotny błąd albo zgłosić niepowodzenie już zatwierdzonej instalacji.",
-        "nextStep": "Po świeżym odczycie aktualnych HEAD uzgodnić źródło istniejącego PR #398 z kandydatem d3db3d52069d0982ffe61a8225d64653bac2de48, zachowując obie historie i nie dublując PR. Nie wykonywać tego automatycznie w trybie prac kodowych bez nowego Android CI; ustalenie pozostaje otwarte do integracji i właściwego odbioru main.",
+        "nextStep": "Odebrać rozszerzony kandydat 3c257313391bde2b464704157969ea8a9ac485ba opisany w progress.aiModelRepairContinuation. Osobno uzgodnić źródło istniejącego #398 po świeżym odczycie HEAD, z zachowaniem historii i bez dublowania PR. Nie wykonywać przesunięcia automatycznie w obecnym trybie bez nowego Android CI. Ustalenie pozostaje otwarte do integracji i właściwego odbioru main; ograniczenia rozpoznawania plików historycznych pozostają bez zmian.",
         "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
         "deliveryRef": "progress.modelInstallerResilience",
         "implementationCommit": "d3db3d52069d0982ffe61a8225d64653bac2de48",
@@ -3715,7 +3743,66 @@
         "implementationTreeSha": "ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80",
         "localValidationRef": "progress.modelInstallerResilience.localValidation",
         "integrationPr": 398,
-        "integrationPrContainsImplementation": false
+        "integrationPrContainsImplementation": false,
+        "nextStepHistory": [
+          {
+            "scope": "selected_installer_P2_before_2026_12_10",
+            "nextStep": "Po świeżym odczycie aktualnych HEAD uzgodnić źródło istniejącego PR #398 z kandydatem d3db3d52069d0982ffe61a8225d64653bac2de48, zachowując obie historie i nie dublując PR. Nie wykonywać tego automatycznie w trybie prac kodowych bez nowego Android CI; ustalenie pozostaje otwarte do integracji i właściwego odbioru main."
+          }
+        ],
+        "continuationRef": "progress.aiModelRepairContinuation",
+        "continuationCandidateCommit": "3c257313391bde2b464704157969ea8a9ac485ba"
+      },
+      {
+        "key": "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-01-02",
+        "summary": "Oczekiwanie za inną instancją na blokadę magazynu nie reagowało na przerwanie wątku.",
+        "implementationCommit": "f037979814fbbeaf3fb87743a0095ea8ed1dd663",
+        "candidateCommit": "3c257313391bde2b464704157969ea8a9ac485ba",
+        "candidateTreeSha": "b5444bf3107d96b00f162a9871da2ad66acbcefa",
+        "deliveryRef": "progress.aiModelRepairContinuation",
+        "localValidationRef": "progress.aiModelRepairContinuation.localValidation",
+        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/AiModelCatalog.kt",
+        "auditPath": "docs/audits/ai-model-continuation-2026-12-10.md",
+        "mergedToMain": false,
+        "nextStep": "Odebrać właściwy zakres zapisanego kandydata przed integracją do main; zachować odrębne dowody PR, main i APK. Szerokie zadanie MASTER pozostaje częściowe.",
+        "newFindingThisContinuation": true
+      },
+      {
+        "key": "LLM_UTF8_TOKEN_BUDGET_SPLIT",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-01-01",
+        "summary": "Limit tokenów wewnątrz poprawnego znaku UTF-8 kończył generację błędem zamiast zachować kompletny tekst i wynik LENGTH.",
+        "implementationCommit": "3c257313391bde2b464704157969ea8a9ac485ba",
+        "candidateCommit": "3c257313391bde2b464704157969ea8a9ac485ba",
+        "candidateTreeSha": "b5444bf3107d96b00f162a9871da2ad66acbcefa",
+        "deliveryRef": "progress.aiModelRepairContinuation",
+        "localValidationRef": "progress.aiModelRepairContinuation.localValidation",
+        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/LlamaStreamText.kt",
+        "auditPath": "docs/audits/ai-model-continuation-2026-12-10.md",
+        "mergedToMain": false,
+        "nextStep": "Odebrać właściwy zakres zapisanego kandydata przed integracją do main; zachować odrębne dowody PR, main i APK. Szerokie zadanie MASTER pozostaje częściowe.",
+        "newFindingThisContinuation": true
+      },
+      {
+        "key": "MODEL_LIFECYCLE_PROOF_MUTABILITY",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-01-02",
+        "summary": "Wyniki autoryzacji klucza pozwalały zastępować pola przez copy() i zmieniać listę usages po weryfikacji; zakres #399 zachowano w kandydacie.",
+        "implementationCommit": "b01fe144ee4d1891872a710d6a916fd61d744cb5",
+        "candidateCommit": "3c257313391bde2b464704157969ea8a9ac485ba",
+        "candidateTreeSha": "b5444bf3107d96b00f162a9871da2ad66acbcefa",
+        "deliveryRef": "progress.aiModelRepairContinuation",
+        "localValidationRef": "progress.aiModelRepairContinuation.localValidation",
+        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelManifestTrustStore.kt",
+        "auditPath": "docs/audits/ai-model-continuation-2026-12-10.md",
+        "mergedToMain": false,
+        "nextStep": "Odebrać właściwy zakres zapisanego kandydata przed integracją do main; zachować odrębne dowody PR, main i APK. Szerokie zadanie MASTER pozostaje częściowe.",
+        "sourcePr": 399,
+        "originalImplementationCommit": "78b92dd9ff8c58bb35601792e0d9c92956b6317b",
+        "originalAuditPath": "docs/audits/model-key-proof-immutability-2026-12-09.md",
+        "newFindingThisContinuation": false
       }
     ],
     "androidPlanDelivery": {
@@ -3728,93 +3815,16 @@
       "note": "Scalono informacyjne ekrany i plan. Nie aktywowano 93 operacji systemowych; źródłowe bramki AI i owner/reuse pozostają."
     },
     "currentRepositoryHead": {
-      "sha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-      "treeSha": "ac0e0116d0bdd036805515a29115fae345c19564",
-      "pr": 397,
-      "changeScope": "application_tests_native_runtime_and_ci",
-      "workflowRuns": [
-        {
-          "id": 48410584250,
-          "name": "Repository compliance (alfa)",
-          "status": "completed",
-          "conclusion": "success",
-          "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584250",
-          "jobs": [
-            {
-              "id": 148684749850,
-              "name": "reuse-compliance-check",
-              "status": "completed",
-              "conclusion": "success",
-              "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-              "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584250/job/148684749850"
-            }
-          ]
-        },
-        {
-          "id": 48410584134,
-          "name": "Android prototype build",
-          "status": "completed",
-          "conclusion": "success",
-          "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584134",
-          "jobs": [
-            {
-              "id": 148684748961,
-              "name": "assemble-debug",
-              "status": "completed",
-              "conclusion": "success",
-              "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-              "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584134/job/148684748961",
-              "validatedScopes": [
-                "JVM",
-                "DOCX",
-                "APK arm64-v8a/x86_64"
-              ]
-            }
-          ]
-        },
-        {
-          "id": 48410584159,
-          "name": "Android GUI validation",
-          "status": "completed",
-          "conclusion": "success",
-          "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-          "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159",
-          "completedAt": "2026-12-09T21:59:51Z",
-          "jobs": [
-            {
-              "id": 148684750795,
-              "name": "Native LLM smoke (API 26 x86_64)",
-              "status": "completed",
-              "conclusion": "success",
-              "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-              "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159/job/148684750795",
-              "apiLevel": 26,
-              "testsRun": 7,
-              "failures": 0
-            },
-            {
-              "id": 148690103309,
-              "name": "Android tests and debug APK",
-              "status": "completed",
-              "conclusion": "success",
-              "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-              "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159/job/148690103309",
-              "apiLevel": 34,
-              "testCounts": {
-                "app": 322,
-                "padesAndroid": 4
-              },
-              "failures": 0
-            }
-          ]
-        }
-      ],
-      "androidRuns": "success",
+      "sha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "treeSha": "82d13374d7f63775fb963a3815ffc1d24720b832",
+      "pr": 400,
+      "changeScope": "documentation_only",
+      "observedAt": "2026-12-10T05:18:12Z",
+      "snapshotScope": "observed_main_after_documentation_pr400",
       "lastFullAndroidCiSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
-      "observedAt": "2026-12-09T22:00:59Z",
-      "snapshotScope": "application_main_before_separate_documentation_update"
+      "fullApplicationValidationRef": "progress.mainCi",
+      "androidValidationForThisHead": "not_claimed_for_documentation_head",
+      "note": "Bieżąca głowa repozytorium po #400 ma odrębne SHA. Ostatni pełny odbiór aplikacji i testowe APK nadal dotyczą 131eb29fa719bcadd2bd0a3376a885081f47c83e po #397; nowy kandydat napraw nie jest scalony."
     },
     "auditSnapshotPrecision": "minute",
     "lastFullyVerifiedApplicationSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
@@ -4343,7 +4353,8 @@
         "publishedApkRef": "progress.publishedApk",
         "verifiedAt": "2026-12-09T22:00:59Z"
       },
-      "verifiedAt": "2026-12-09T22:00:59Z"
+      "verifiedAt": "2026-12-09T22:00:59Z",
+      "continuationRef": "progress.aiModelRepairContinuation"
     },
     "repositoryHeadHistory": [
       {
@@ -4377,6 +4388,95 @@
         "lastFullAndroidCiSha": "13c98bfe2b5216a865142add27126b8f74cf3065",
         "observedAt": "2026-12-09T20:34:04Z",
         "snapshotScope": "main_before_documentation_update"
+      },
+      {
+        "sha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+        "treeSha": "ac0e0116d0bdd036805515a29115fae345c19564",
+        "pr": 397,
+        "changeScope": "application_tests_native_runtime_and_ci",
+        "workflowRuns": [
+          {
+            "id": 48410584250,
+            "name": "Repository compliance (alfa)",
+            "status": "completed",
+            "conclusion": "success",
+            "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584250",
+            "jobs": [
+              {
+                "id": 148684749850,
+                "name": "reuse-compliance-check",
+                "status": "completed",
+                "conclusion": "success",
+                "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584250/job/148684749850"
+              }
+            ]
+          },
+          {
+            "id": 48410584134,
+            "name": "Android prototype build",
+            "status": "completed",
+            "conclusion": "success",
+            "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584134",
+            "jobs": [
+              {
+                "id": 148684748961,
+                "name": "assemble-debug",
+                "status": "completed",
+                "conclusion": "success",
+                "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584134/job/148684748961",
+                "validatedScopes": [
+                  "JVM",
+                  "DOCX",
+                  "APK arm64-v8a/x86_64"
+                ]
+              }
+            ]
+          },
+          {
+            "id": 48410584159,
+            "name": "Android GUI validation",
+            "status": "completed",
+            "conclusion": "success",
+            "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+            "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159",
+            "completedAt": "2026-12-09T21:59:51Z",
+            "jobs": [
+              {
+                "id": 148684750795,
+                "name": "Native LLM smoke (API 26 x86_64)",
+                "status": "completed",
+                "conclusion": "success",
+                "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159/job/148684750795",
+                "apiLevel": 26,
+                "testsRun": 7,
+                "failures": 0
+              },
+              {
+                "id": 148690103309,
+                "name": "Android tests and debug APK",
+                "status": "completed",
+                "conclusion": "success",
+                "testedCheckoutSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48410584159/job/148690103309",
+                "apiLevel": 34,
+                "testCounts": {
+                  "app": 322,
+                  "padesAndroid": 4
+                },
+                "failures": 0
+              }
+            ]
+          }
+        ],
+        "androidRuns": "success",
+        "lastFullAndroidCiSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+        "observedAt": "2026-12-09T22:00:59Z",
+        "snapshotScope": "application_main_before_separate_documentation_update"
       }
     ],
     "modelInstallerResilience": {
@@ -4487,7 +4587,8 @@
       "remaining": [
         "Po świeżym odczycie HEAD gałęzi P2, źródłowej gałęzi PR #398 i main uzgodnić przesunięcie istniejącego źródła #398 do aktualnego kandydata zachowującego obie historie, bez tworzenia drugiego PR i bez utraty ewentualnych nowszych zmian.",
         "Nie wykonywać przesunięcia automatycznie w obecnym trybie prac kodowych bez nowego Android CI; aktualne bramki pozostają włączone. Sam opis PR #398 nie zmienia jego testowanej głowy.",
-        "Dopiero po rzeczywistej integracji i odbiorze właściwego zakresu zamknąć oba ustalenia; wynikowe main i ewentualne APK przypiąć do odrębnych dowodów."
+        "Dopiero po rzeczywistej integracji i odbiorze właściwego zakresu zamknąć oba ustalenia; wynikowe main i ewentualne APK przypiąć do odrębnych dowodów.",
+        "Dalszy rozszerzony kandydat i jego aktualne kroki integracji: progress.aiModelRepairContinuation."
       ],
       "fullMasterTaskCompleted": false,
       "commits": {
@@ -4644,7 +4745,9 @@
           "Zanonimizowane logowanie starszego API install z PR #398 wdrożono i niezależnie zaakceptowano w wybranym wariancie P2; lokalna kompilacja 18 plików produkcyjnych i czterech testowych oraz 61/61 JVM zakończyły się powodzeniem.",
           "Historia głowy 55deb7ebee39f2b60a8f0414b4549f57d6250b68 została zachowana w commicie scalającym d3db3d52069d0982ffe61a8225d64653bac2de48 na gałęzi P2; źródłowa gałąź PR #398 nie została przesunięta.",
           "Opis istniejącego PR #398 wskazuje wspólnego kandydata d3db3d52069d0982ffe61a8225d64653bac2de48 i potrzebę uzgodnienia źródła przed scaleniem."
-        ]
+        ],
+        "continuationRef": "progress.aiModelRepairContinuation",
+        "scopeNote": "includedInThisIntegration odnosi się do historycznego P2 d3db3d5; #399 jest zachowany dopiero w rozszerzonym kandydacie opisanym w progress.aiModelRepairContinuation."
       },
       "sourceHistory": [
         {
@@ -4726,7 +4829,316 @@
       "integrationPrHeadSha": "55deb7ebee39f2b60a8f0414b4549f57d6250b68",
       "integrationPrContainsSourceCommit": false,
       "integrationPrDescriptionContainsSourceCommit": true,
-      "integrationPrDescriptionUpdatedAt": "2026-12-09T22:16:12Z"
+      "integrationPrDescriptionUpdatedAt": "2026-12-09T22:16:12Z",
+      "continuationRef": "progress.aiModelRepairContinuation",
+      "continuationNote": "Ten obiekt zachowuje historyczny zakres P2 i jego dowód 61/61. Rozszerzony kandydat z 10 grudnia obejmuje także #399 oraz nowe poprawki blokady i UTF-8; ma oddzielną walidację 105/105."
+    },
+    "aiModelRepairContinuation": {
+      "date": "2026-12-10",
+      "timezone": "Europe/Warsaw",
+      "observedAt": "2026-12-10T05:18:12Z",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTasks": [
+        "MASTER-01-01",
+        "MASTER-01-02"
+      ],
+      "auditPath": "docs/audits/ai-model-continuation-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "3c257313391bde2b464704157969ea8a9ac485ba",
+      "sourceTreeSha": "b5444bf3107d96b00f162a9871da2ad66acbcefa",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/3c257313391bde2b464704157969ea8a9ac485ba",
+      "sourceBranchUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/tree/fix/ai-model-repairs-20261210",
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "baseMainTreeSha": "82d13374d7f63775fb963a3815ffc1d24720b832",
+      "lastFullyVerifiedApplicationSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+      "mergedToMain": false,
+      "resultingMainSha": null,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "fullMasterTasksCompleted": false,
+      "preservedSourceRefs": [
+        {
+          "scope": "main_and_documentation_history",
+          "sha": "00248dddb06bc6b2809d6d18cc2a39027705c662"
+        },
+        {
+          "scope": "selected_installer_P2",
+          "sha": "d3db3d52069d0982ffe61a8225d64653bac2de48",
+          "deliveryRef": "progress.modelInstallerResilience"
+        },
+        {
+          "scope": "source_PR398_history",
+          "pr": 398,
+          "sha": "55deb7ebee39f2b60a8f0414b4549f57d6250b68"
+        },
+        {
+          "scope": "immutable_key_proof_PR399",
+          "pr": 399,
+          "sha": "b01fe144ee4d1891872a710d6a916fd61d744cb5",
+          "auditPath": "docs/audits/model-key-proof-immutability-2026-12-09.md"
+        }
+      ],
+      "remoteCommits": [
+        {
+          "sha": "397c6bec8bf8397680fc84c5d67ed130aab0e1b7",
+          "role": "merge_current_main_and_selected_P2",
+          "parents": [
+            "00248dddb06bc6b2809d6d18cc2a39027705c662",
+            "d3db3d52069d0982ffe61a8225d64653bac2de48"
+          ]
+        },
+        {
+          "sha": "275eb085e150ca085a408bcffe035dfa4c72b925",
+          "role": "preserve_PR399_history",
+          "parents": [
+            "397c6bec8bf8397680fc84c5d67ed130aab0e1b7",
+            "b01fe144ee4d1891872a710d6a916fd61d744cb5"
+          ]
+        },
+        {
+          "sha": "f037979814fbbeaf3fb87743a0095ea8ed1dd663",
+          "role": "interruptible_model_store_lock_wait",
+          "parents": [
+            "275eb085e150ca085a408bcffe035dfa4c72b925"
+          ]
+        },
+        {
+          "sha": "3c257313391bde2b464704157969ea8a9ac485ba",
+          "role": "valid_UTF8_tail_at_token_budget",
+          "parents": [
+            "f037979814fbbeaf3fb87743a0095ea8ed1dd663"
+          ],
+          "treeSha": "b5444bf3107d96b00f162a9871da2ad66acbcefa"
+        }
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T05:18:12Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommit": true,
+        "allFourCommitTreesAndParentsConfirmed": true,
+        "testedLocalCommit": "cebfab40b4be22a3bc4d8be42d5aefce3eaf4ff9",
+        "testedLocalTreeSha": "b5444bf3107d96b00f162a9871da2ad66acbcefa",
+        "remoteCodeTreeEqualsTestedLocalTree": true,
+        "sourceAncestorsAndDocumentationHistoryPreserved": true,
+        "note": "Commit lokalnego wykonania i commit zdalny mają różne SHA, ale identyczne drzewo. Późniejszy commit dokumentacji nie jest nowym wynikiem testów aplikacji."
+      },
+      "newFindingRefs": [
+        "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
+        "LLM_UTF8_TOKEN_BUDGET_SPLIT"
+      ],
+      "preservedFindingRefs": [
+        "MODEL_STAGING_AFTER_PROCESS_KILL",
+        "MODEL_INSTALL_OBSERVER_CLEANUP_ERRORS",
+        "MODEL_LIFECYCLE_PROOF_MUTABILITY"
+      ],
+      "changes": [
+        {
+          "finding": "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
+          "ownerTask": "MASTER-01-02",
+          "commit": "f037979814fbbeaf3fb87743a0095ea8ed1dd663",
+          "result": "lockInterruptibly kończy przerwane oczekiwanie za inną instancją przed otwarciem kanału blokady i pracą na plikach roboczych; zachowuje flagę przerwania i działającą instalację.",
+          "newRegressionMethods": 1
+        },
+        {
+          "finding": "LLM_UTF8_TOKEN_BUDGET_SPLIT",
+          "ownerTask": "MASTER-01-01",
+          "commit": "3c257313391bde2b464704157969ea8a9ac485ba",
+          "result": "Wyłącznie LENGTH może pominąć prawidłowy niepełny prefiks UTF-8. Kompletny tekst, końcówka sekwencji stop, liczenie tokenów i brak dodatkowego odczytu pozostają zachowane; błędne bajty oraz ucięty EOS nadal kończą się błędem.",
+          "newRegressionMethods": 3
+        },
+        {
+          "finding": "MODEL_LIFECYCLE_PROOF_MUTABILITY",
+          "ownerTask": "MASTER-01-02",
+          "sourcePr": 399,
+          "sourceHeadSha": "b01fe144ee4d1891872a710d6a916fd61d744cb5",
+          "result": "Zachowano zwykłe klasy wyników bez wygenerowanego copy() i własną niemodyfikowalną kopię usages. To integracja wcześniejszego zakresu, bez nowych metod regresyjnych tej naprawy w bieżącej kontynuacji.",
+          "newRegressionMethods": 0
+        }
+      ],
+      "localValidation": {
+        "scope": "combined_targeted_local_jvm",
+        "testedLocalCommit": "cebfab40b4be22a3bc4d8be42d5aefce3eaf4ff9",
+        "validatedRemoteCodeCommit": "3c257313391bde2b464704157969ea8a9ac485ba",
+        "sourceTreeSha": "b5444bf3107d96b00f162a9871da2ad66acbcefa",
+        "treeIdentityConfirmed": true,
+        "kotlinCompilation": "success",
+        "kotlinVersion": "2.2.21",
+        "junitVersion": "4.13.2",
+        "jvmTarget": 17,
+        "llmCoroutinesVersion": "1.9.0",
+        "productionFiles": 18,
+        "testFiles": 7,
+        "testsRun": 105,
+        "failures": 0,
+        "durationSeconds": 15.618,
+        "newRegressionMethodsThisContinuation": 4,
+        "testClasses": [
+          {
+            "name": "ModelCatalogInfrastructureTest",
+            "testsRun": 38
+          },
+          {
+            "name": "FileModelArtifactStagingTest",
+            "testsRun": 8
+          },
+          {
+            "name": "InstalledModelMaintenanceTest",
+            "testsRun": 7
+          },
+          {
+            "name": "VerifiedLlamaModelSourceTest",
+            "testsRun": 9
+          },
+          {
+            "name": "AiReleaseKeyLifecycleSignatureVerifierTest",
+            "testsRun": 11
+          },
+          {
+            "name": "ModelManifestTrustStoreLifecycleVerificationTest",
+            "testsRun": 13
+          },
+          {
+            "name": "LlamaCppProviderTest",
+            "testsRun": 19
+          }
+        ],
+        "beforeFix": [
+          {
+            "finding": "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
+            "testsRun": 8,
+            "failures": 1
+          },
+          {
+            "finding": "LLM_UTF8_TOKEN_BUDGET_SPLIT",
+            "testsRun": 19,
+            "failures": 2
+          }
+        ],
+        "isolatedAfterFix": [
+          {
+            "finding": "MODEL_STAGING_LOCK_WAIT_INTERRUPTION",
+            "testsRun": 8,
+            "failures": 0
+          },
+          {
+            "finding": "LLM_UTF8_TOKEN_BUDGET_SPLIT",
+            "testsRun": 19,
+            "failures": 0
+          }
+        ],
+        "runtimeBridge": "fake",
+        "temporaryRunDirectory": "jvm-validation/runs/mobywatel-integration-xfzqndpz",
+        "evidenceFiles": [
+          "commands.json",
+          "compiler.log",
+          "junit.log"
+        ],
+        "androidInstrumentationRun": false,
+        "nativeInferenceRun": false,
+        "apkBuilt": false,
+        "evidenceNote": "105/105 jest odrębnym dowodem wspólnego drzewa; nie nadpisuje 61/61 wcześniejszego P2, 79/79 pierwotnej niezmienności ani CI #397. Cztery nowe metody obejmują jedną regresję blokady i trzy regresje UTF-8; przypadki błędnych bajtów pozostają surowo odrzucane."
+      },
+      "sourcePullRequests": [
+        {
+          "pr": 398,
+          "headSha": "55deb7ebee39f2b60a8f0414b4549f57d6250b68",
+          "state": "open",
+          "merged": false,
+          "mergeableState": "dirty",
+          "sourceBranchChanged": false,
+          "historyContainedInCandidate": true,
+          "sourceAlignmentPending": true,
+          "historicalCi": {
+            "successfulWorkflowRuns": 3,
+            "totalWorkflowRuns": 3,
+            "successfulChecks": 4,
+            "totalChecks": 4,
+            "testedBaseSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+            "validatesThisCandidate": false,
+            "testedMergeSha": "109364d9690e0c0495292221989b7e5ccd50c0f9",
+            "workflowRuns": [
+              {
+                "id": 48415799377,
+                "name": "Repository compliance (alfa)",
+                "conclusion": "success",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48415799377"
+              },
+              {
+                "id": 48415799288,
+                "name": "Android prototype build",
+                "conclusion": "success",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48415799288"
+              },
+              {
+                "id": 48415799253,
+                "name": "Android GUI validation",
+                "conclusion": "success",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48415799253"
+              }
+            ]
+          }
+        },
+        {
+          "pr": 399,
+          "headSha": "b01fe144ee4d1891872a710d6a916fd61d744cb5",
+          "state": "open",
+          "merged": false,
+          "mergeableState": "clean",
+          "sourceBranchChanged": false,
+          "historyContainedInCandidate": true,
+          "historicalCi": {
+            "successfulWorkflowRuns": 3,
+            "totalWorkflowRuns": 3,
+            "successfulChecks": 4,
+            "totalChecks": 4,
+            "testedBaseSha": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+            "validatesThisCandidate": false,
+            "testedMergeSha": "c45783abafa4f28e7a5b93e6928a1f5e6009136d",
+            "workflowRuns": [
+              {
+                "id": 48416376134,
+                "name": "Repository compliance (alfa)",
+                "conclusion": "success",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48416376134"
+              },
+              {
+                "id": 48416376009,
+                "name": "Android prototype build",
+                "conclusion": "success",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48416376009"
+              },
+              {
+                "id": 48416376031,
+                "name": "Android GUI validation",
+                "conclusion": "success",
+                "url": "https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48416376031"
+              }
+            ]
+          }
+        }
+      ],
+      "workflowRuns": [],
+      "workflowObservation": {
+        "verifiedAt": "2026-12-10T05:18:12Z",
+        "branch": "fix/ai-model-repairs-20261210",
+        "totalCount": 0,
+        "reason": "Zapis tej gałęzi bez PR nie pasuje do wyzwalaczy workflow; nie uruchomiono nowych przebiegów Androida.",
+        "sourcePrRunsApplyToDifferentTestedMerges": true
+      },
+      "limitations": [
+        "Kandydat nie jest scalony do main ani opublikowany jako APK; brak nowych testów Androida, emulatora i natywnej inferencji.",
+        "Historyczne przebiegi #398/#399 badały inne połączenia z bazą 131eb29, nie ten kandydat.",
+        "Zachowanie blokady dotyczy magazynu plików, nie pełnej transakcji rejestru między procesami.",
+        "Nieoznaczone pliki historyczne, nieprawidłowe rekordy owner i odmienny format #398 nie są automatycznie adoptowane, migrowane ani usuwane.",
+        "Niezmienny dowód klucza wzmacnia kontrakt API; nie podłącza trwałych aktualizacji walidatora ani nie dowodzi obejścia produkcyjnej weryfikacji manifestu."
+      ],
+      "nextSteps": [
+        "Zachować zapisany kandydat i przed integracją ponownie odczytać głowy main, #398 oraz #399.",
+        "Osobno uzgodnić źródło istniejącego #398, zachowując obie historie i nie dublując PR; źródła #398/#399 pozostają obecnie niezmienione.",
+        "Odbiór właściwego kandydata, main i ewentualnego APK dokumentować osobno. W obecnym trybie kontynuacji kodu nie uruchamiać nowych workflow Androida.",
+        "MASTER-01-01 i MASTER-01-02 pozostają częściowe; utrzymać 35 otwartych MASTER, jedno ukończone i dotychczasowe priorytety."
+      ],
+      "publishedApkSourceCommit": "131eb29fa719bcadd2bd0a3376a885081f47c83e"
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
