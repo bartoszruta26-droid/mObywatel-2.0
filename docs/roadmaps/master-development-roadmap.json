@@ -181,8 +181,8 @@
           "acceptance": "Na ARM64 rzeczywisty model generuje strumień odpowiedzi; anulowanie kończy generację bez późniejszych zdarzeń. Zapisane wersje, urządzenie, RAM i opóźnienie. Ścieżka lokalna nie korzysta z sieci.",
           "focus": "Podłączyć dostarczony adapter LLM do rozmowy i odebrać go na ARM64",
           "status": "partial",
-          "existing": "PR #397 dostarczył do main 131eb29fa719bcadd2bd0a3376a885081f47c83e rzeczywisty LlamaCppProvider, własny JNI oraz przypięty llama.cpp v1.1.1 (1579b02545274244eb159d204218d8dfab37baf0). Adapter sprawdza aktualny podpisany katalog, aktywny rekord, SHA-256, ścieżkę, ABI/RAM, strumień, anulowanie, limity i zwolnienie zasobów. Trzy scenariusze rzeczywistej inferencji Qwen przeszły na hoście x86_64 w Release i Debug. Sześć kontroli PR i wszystkie trzy workflow push wynikowego main przeszły; potwierdzono oba ABI, 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 app i 4 PAdES. Testowe APK wskazuje ten sam commit. Ekran rozmowy nadal wywołuje localAssistantHelp(). Poprawka końca UTF-8 przy limicie tokenów jest zapisana w rozszerzonym kandydacie 3c257313391bde2b464704157969ea8a9ac485ba; ma lokalny odbiór JVM, bez scalenia do main.",
-          "nextStep": "Dostarczyć produkcyjny katalog i dowody zaufania, profil urządzenia oraz podłączyć dostarczony adapter do rozmowy. Potwierdzić generację i anulowanie offline na fizycznym ARM64, z pomiarami RAM, opóźnienia i temperatury. Osobno odebrać poprawkę LLM_UTF8_TOKEN_BUDGET_SPLIT z progress.aiModelRepairContinuation; nie przypisywać jej historycznego odbioru #397.",
+          "existing": "PR #397 dostarczył do main 131eb29fa719bcadd2bd0a3376a885081f47c83e rzeczywisty LlamaCppProvider, własny JNI oraz przypięty llama.cpp v1.1.1 (1579b02545274244eb159d204218d8dfab37baf0). Adapter sprawdza aktualny podpisany katalog, aktywny rekord, SHA-256, ścieżkę, ABI/RAM, strumień, anulowanie, limity i zwolnienie zasobów. Trzy scenariusze rzeczywistej inferencji Qwen przeszły na hoście x86_64 w Release i Debug. Sześć kontroli PR i wszystkie trzy workflow push wynikowego main przeszły; potwierdzono oba ABI, 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 app i 4 PAdES. Testowe APK wskazuje ten sam commit. Ekran rozmowy nadal wywołuje localAssistantHelp(). Poprawka końca UTF-8 przy limicie tokenów jest zapisana w rozszerzonym kandydacie 3c257313391bde2b464704157969ea8a9ac485ba; ma lokalny odbiór JVM, bez scalenia do main. Kandydat a5918a0360cf3a87aec262e2bcac9d81e4e717b5 dodatkowo liczy limit wyłącznie dla publikowanego tekstu po rozpoznaniu STOP; celowany zestaw dostawcy przeszedł 23/23.",
+          "nextStep": "Dostarczyć produkcyjny katalog i dowody zaufania, profil urządzenia oraz podłączyć dostarczony adapter do rozmowy. Potwierdzić generację i anulowanie offline na fizycznym ARM64, z pomiarami RAM, opóźnienia i temperatury. Osobno odebrać poprawkę LLM_UTF8_TOKEN_BUDGET_SPLIT z progress.aiModelRepairContinuation; nie przypisywać jej historycznego odbioru #397. Uwzględnić także poprawkę LLM_STOP_OUTPUT_LIMIT_ACCOUNTING z progress.aiManualRepairContinuation przy odrębnym odbiorze kandydata.",
           "dependsOn": [
             "MASTER-00-02"
           ],
@@ -193,14 +193,19 @@
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/LlamaModelSource.kt",
             "obywatel-android/app/src/main/cpp/llama/llama_jni.cpp",
             "docs/architecture/llama-cpp-runtime-v1.1.1.md",
-            "docs/audits/ai-model-continuation-2026-12-10.md"
+            "docs/audits/ai-model-continuation-2026-12-10.md",
+            "docs/audits/ai-cancellation-and-output-limit-2026-12-10.md"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
           "deliveryRef": "progress.localLlmAndModelMaintenance",
-          "continuationRef": "progress.aiModelRepairContinuation",
+          "continuationRef": "progress.aiManualRepairContinuation",
           "supportingFindingRefs": [
-            "LLM_UTF8_TOKEN_BUDGET_SPLIT"
+            "LLM_UTF8_TOKEN_BUDGET_SPLIT",
+            "LLM_STOP_OUTPUT_LIMIT_ACCOUNTING"
+          ],
+          "previousContinuationRefs": [
+            "progress.aiModelRepairContinuation"
           ]
         },
         {
@@ -365,8 +370,8 @@
           "acceptance": "Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.",
           "focus": "Domknąć jeden przepływ dokumentu przez asystenta",
           "status": "partial",
-          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty.",
-          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów.",
+          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main.",
+          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji.",
           "dependsOn": [
             "MASTER-03-01",
             "MASTER-01-02"
@@ -374,10 +379,15 @@
           "evidencePaths": [
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftAssistantWorkflow.kt",
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/DocumentProcessingEngine.kt",
-            "docs/architecture/assistant-document-draft-workflow.md"
+            "docs/architecture/assistant-document-draft-workflow.md",
+            "docs/audits/ai-cancellation-and-output-limit-2026-12-10.md"
           ],
           "priority": "P1",
-          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania."
+          "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
+          "continuationRef": "progress.aiManualRepairContinuation",
+          "supportingFindingRefs": [
+            "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES"
+          ]
         },
         {
           "id": "MASTER-03-03",
@@ -3803,6 +3813,32 @@
         "originalImplementationCommit": "78b92dd9ff8c58bb35601792e0d9c92956b6317b",
         "originalAuditPath": "docs/audits/model-key-proof-immutability-2026-12-09.md",
         "newFindingThisContinuation": false
+      },
+      {
+        "key": "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES",
+        "priority": "P2",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "summary": "Anulowanie przy zmianie etapu mogło nadal uruchamiać dostawcę albo pozwolić parserowi zwrócić szkic. Dodano jawne granice anulowania bez anulowania nieuruchomionego żądania.",
+        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftAssistantWorkflow.kt",
+        "deliveryRef": "progress.aiManualRepairContinuation",
+        "implementationCommit": "9011fb817453f99c726b074fc04720e3f4f100b6",
+        "implementationTreeSha": "92a34a22523419b844ae6be501d6b810f68af1d6",
+        "localValidationRef": "progress.aiManualRepairContinuation.localValidations[0]",
+        "nextStep": "Odebrać integrację aktualnego kandydata z main osobno; nie powtarzać wykonanej naprawy. Pełny zakres zadania MASTER pozostaje częściowy."
+      },
+      {
+        "key": "LLM_STOP_OUTPUT_LIMIT_ACCOUNTING",
+        "priority": "P2",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-01-01",
+        "summary": "Znacznik STOP i odrzucany tekst za nim zużywały limit odpowiedzi. Limit obejmuje teraz publikowany tekst; rzeczywisty nadmiar i za duży pojedynczy fragment nadal są odrzucane.",
+        "evidencePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/LlamaStreamText.kt",
+        "deliveryRef": "progress.aiManualRepairContinuation",
+        "implementationCommit": "a5918a0360cf3a87aec262e2bcac9d81e4e717b5",
+        "implementationTreeSha": "fb850f174bda0ce12fe7136f3b0fbb489386e21c",
+        "localValidationRef": "progress.aiManualRepairContinuation.localValidations[1]",
+        "nextStep": "Odebrać integrację aktualnego kandydata z main osobno; nie powtarzać wykonanej naprawy. Pełny zakres zadania MASTER pozostaje częściowy."
       }
     ],
     "androidPlanDelivery": {
@@ -5138,7 +5174,115 @@
         "Odbiór właściwego kandydata, main i ewentualnego APK dokumentować osobno. W obecnym trybie kontynuacji kodu nie uruchamiać nowych workflow Androida.",
         "MASTER-01-01 i MASTER-01-02 pozostają częściowe; utrzymać 35 otwartych MASTER, jedno ukończone i dotychczasowe priorytety."
       ],
-      "publishedApkSourceCommit": "131eb29fa719bcadd2bd0a3376a885081f47c83e"
+      "publishedApkSourceCommit": "131eb29fa719bcadd2bd0a3376a885081f47c83e",
+      "nextContinuationRef": "progress.aiManualRepairContinuation"
+    },
+    "aiManualRepairContinuation": {
+      "date": "2026-12-10",
+      "observedAt": "2026-12-10T05:36:33Z",
+      "timezone": "Europe/Warsaw",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTasks": [
+        "MASTER-01-01",
+        "MASTER-03-02"
+      ],
+      "auditPath": "docs/audits/ai-cancellation-and-output-limit-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "a5918a0360cf3a87aec262e2bcac9d81e4e717b5",
+      "sourceTreeSha": "fb850f174bda0ce12fe7136f3b0fbb489386e21c",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/a5918a0360cf3a87aec262e2bcac9d81e4e717b5",
+      "previousCandidateSha": "fd34c1ab705a374aa52e8966897c7bfec46eaa07",
+      "previousContinuationRef": "progress.aiModelRepairContinuation",
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "mergedToMain": false,
+      "fullMasterTasksCompleted": false,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "scheduleChanged": false,
+      "codeCommits": [
+        {
+          "sha": "9011fb817453f99c726b074fc04720e3f4f100b6",
+          "treeSha": "92a34a22523419b844ae6be501d6b810f68af1d6",
+          "parentSha": "fd34c1ab705a374aa52e8966897c7bfec46eaa07",
+          "finding": "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES"
+        },
+        {
+          "sha": "a5918a0360cf3a87aec262e2bcac9d81e4e717b5",
+          "treeSha": "fb850f174bda0ce12fe7136f3b0fbb489386e21c",
+          "parentSha": "9011fb817453f99c726b074fc04720e3f4f100b6",
+          "finding": "LLM_STOP_OUTPUT_LIMIT_ACCOUNTING"
+        }
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T05:36:33Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommit": true,
+        "commitParentsAndTreesConfirmed": true,
+        "localCodeCommit": "701579ccedcdf038d2fa1e9e5c9af67e9f0d7670",
+        "remoteCodeTreeEqualsLocalTree": true,
+        "note": "Zestawy uruchomiono osobno na sprawdzonych blobach poniżej. Późniejszy commit dokumentacji nie jest nowym wynikiem testów aplikacji."
+      },
+      "localValidationScope": "two_separate_targeted_jvm_runs",
+      "testsRunAcrossSuites": 43,
+      "failuresAcrossSuites": 0,
+      "newRegressionMethods": 8,
+      "toolchain": {
+        "kotlin": "2.2.21",
+        "junit": "4.13.2",
+        "coroutines": "1.9.0",
+        "jvmTarget": 17
+      },
+      "localValidations": [
+        {
+          "class": "DocumentDraftAssistantWorkflowTest",
+          "testsRun": 20,
+          "failures": 0,
+          "newRegressionMethods": 4,
+          "productionFiles": 5,
+          "testFiles": 1,
+          "durationSeconds": 0.19,
+          "beforeFix": {
+            "testsRun": 20,
+            "failures": 4
+          },
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-manual-erj3f_g6",
+          "beforeFixRunDirectory": "jvm-validation/runs/mobywatel-manual-_czq1v89",
+          "validatedBlobs": {
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftAssistantWorkflow.kt": "d9d823099d54607d01db61a89c1778b49804cd9f",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftAssistantWorkflowTest.kt": "357e6f61d2fdd016fca8f8696f684de1f81b2131"
+          }
+        },
+        {
+          "class": "LlamaCppProviderTest",
+          "testsRun": 23,
+          "failures": 0,
+          "newRegressionMethods": 4,
+          "productionFiles": 18,
+          "testFiles": 1,
+          "durationSeconds": 0.292,
+          "beforeFix": {
+            "testsRun": 23,
+            "failures": 2
+          },
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-manual-_ss3e16z",
+          "beforeFixRunDirectory": "jvm-validation/runs/mobywatel-manual-cub0yc8g",
+          "runtimeBridge": "fake",
+          "validatedBlobs": {
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/LlamaStreamText.kt": "d9c7c89f32dd1e123061b41d43b3fd361bc784b9",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/LlamaCppProviderTest.kt": "cee166197bbb65c30afa5dc8199675532cdc151e"
+          }
+        }
+      ],
+      "workflowRuns": [],
+      "observedBranchWorkflowCount": 0,
+      "androidInstrumentationRun": false,
+      "nativeInferenceRun": false,
+      "apkBuilt": false,
+      "remaining": [
+        "Podłączyć LLM i generowanie szkicu do właściwego przepływu UI z produkcyjnym katalogiem i aktualnymi dowodami zaufania.",
+        "Uzgodnić źródła istniejących PR i odebrać integrację do main osobno, z zachowaniem historii i obecnego trybu bez nowych workflow Androida.",
+        "Zachować poprzednie dowody 105/105, 61/61, 79/79 oraz CI i APK po #397 przy ich własnych wersjach."
+      ]
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",

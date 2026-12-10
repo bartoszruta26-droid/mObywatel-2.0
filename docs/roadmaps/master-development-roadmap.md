@@ -5,9 +5,9 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt źródłowy: 9 grudnia 2026; aktualizacja kontynuacji: 10 grudnia, 06:18:12 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397; ich odbiór potwierdzono 9 grudnia o 23:00:59 Europe/Warsaw. Nowy kandydat `3c257313391bde2b464704157969ea8a9ac485ba` na gałęzi `fix/ai-model-repairs-20261210` ma odrębny odbiór 105/105 JVM i nie jest scalony do main ani wydany jako APK. Historia audytu, P2, #397 i wcześniejszych dowodów pozostaje zachowana.
+**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 06:36:33 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `a5918a0360cf3a87aec262e2bcac9d81e4e717b5` na gałęzi `fix/ai-model-repairs-20261210` dodaje anulowanie szkicu i poprawne liczenie limitu odpowiedzi: 20/20 oraz 23/23 w dwóch celowanych zestawach JVM. Nie jest scalony do main ani wydany jako APK. Poprzedni wynik 105/105 i wszystkie wcześniejsze dowody pozostają przy swoich wersjach.
 
-[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md)
+[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md)
 
 ## Najbliższa kolejka
 
@@ -36,7 +36,7 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | Modele AI | #396 dostarczył naprawy instalatora, a #397 rzeczywisty adapter LLM i lokalną obsługę instalacji w UI. PR #397 i jego wynikowy main `131eb29…` mają pełny odbiór CI. MASTER-01-01/02 pozostają częściowe. |
 | Bieżąca wersja main | `00248dddb06bc6b2809d6d18cc2a39027705c662`, drzewo `82d13374d7f63775fb963a3815ffc1d24720b832`, po dokumentacyjnym #400; odczyt 10 grudnia o 06:18:12 Europe/Warsaw. |
 | Ostatni pełny odbiór aplikacji | `131eb29fa719bcadd2bd0a3376a885081f47c83e`: PR #397 przeszedł 6/6 workflow; wynikowe main 3/3 workflow push, API 26 7/7 i GUI API 34 322 app + 4 PAdES. |
-| Kandydat dalszych napraw | `3c257313391bde2b464704157969ea8a9ac485ba` na `fix/ai-model-repairs-20261210`: P2, historia #399 oraz nowe poprawki blokady i UTF-8; 105/105 JVM, bez scalenia i nowego Android CI. |
+| Kandydat dalszych napraw | `a5918a0360cf3a87aec262e2bcac9d81e4e717b5` na `fix/ai-model-repairs-20261210`: zachowuje P2, #399 i poprzednie naprawy; dodaje anulowanie szkicu oraz limit publikowanego tekstu. 20/20 + 23/23 JVM w dwóch odrębnych przebiegach, bez scalenia i nowego Android CI. |
 | APK | debug-latest wskazuje `131eb29fa719bcadd2bd0a3376a885081f47c83e`; 417 767 692 bajty, SHA-256 potwierdzony przez API/log/checksum. Tymczasowy klucz debugowy GitHub Actions; aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
 | Ochrona main | Brak wymuszonych kontroli pozostaje P0 w MASTER-00-03/MASTER-11-01. |
 | Android | 93 możliwości / 372 podzadania nadal planning_only; informacyjne strony i plan nie oznaczają 93 aktywnych integracji. |
@@ -181,6 +181,27 @@ Porównano [PR #398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/3
 
 [Szczegółowy audyt, pochodzenie commitów i liczby klas](../audits/ai-model-continuation-2026-12-10.md) · rejestr `progress.aiModelRepairContinuation` w JSON. Dawne dowody 61/61 P2, niezmienności #399 i CI #397 zachowano bez nadpisywania.
 
+### Ręczna kontynuacja: anulowanie szkicu i limit odpowiedzi
+
+**Stan: `implemented_on_branch_pending_main`.** Aktualny commit kodu
+[`a5918a0360cf3a87aec262e2bcac9d81e4e717b5`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/a5918a0360cf3a87aec262e2bcac9d81e4e717b5)
+zachowuje poprzednią gałąź i dodaje dwa ustalenia:
+
+| Ustalenie | Właściciel | Dostarczona zmiana |
+|---|---|---|
+| DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES | MASTER-03-02 | Przerwane żądanie nie rozpoczyna generowania ani nie zwraca szkicu po anulowaniu walidacji lub parsowania. |
+| LLM_STOP_OUTPUT_LIMIT_ACCOUNTING | MASTER-01-01 | Limit obejmuje publikowany tekst; znacznik STOP i odrzucony przyrostek nie powodują fałszywego przekroczenia. |
+
+Weryfikacja obejmuje **20/20 testów szkicu i 23/23 testy dostawcy LLM w osobnych przebiegach**,
+osiem nowych metod regresyjnych i odtworzenie błędów przed zmianami. Zachowano ochronę
+przed rzeczywistym nadmiarem tekstu, za dużym fragmentem i niepoprawnym UTF-8.
+Nie uruchamiano ponownie całego zestawu 105 testów ani Androida. Komponent szkicu i LLM
+nadal wymagają właściwego podłączenia do UI; nie zamknięto całych zadań MASTER.
+
+[Raport i dokładne dowody](../audits/ai-cancellation-and-output-limit-2026-12-10.md);
+zapis strukturalny: `progress.aiManualRepairContinuation`. Następna praca zaczyna się
+od świeżego odczytu aktualnej głowy tej samej gałęzi i kolejki, bez powtarzania tych poprawek.
+
 ## Jak czytać i utrzymywać listę
 
 - **Częściowo wykonane:** istnieje kod lub część pracy, ale cały zakres nie jest odebrany.
@@ -238,9 +259,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-00-02`.
 
-**Już istnieje / ustalono:** PR #397 dostarczył do main 131eb29fa719bcadd2bd0a3376a885081f47c83e rzeczywisty LlamaCppProvider, własny JNI oraz przypięty llama.cpp v1.1.1 (1579b02545274244eb159d204218d8dfab37baf0). Adapter sprawdza aktualny podpisany katalog, aktywny rekord, SHA-256, ścieżkę, ABI/RAM, strumień, anulowanie, limity i zwolnienie zasobów. Trzy scenariusze rzeczywistej inferencji Qwen przeszły na hoście x86_64 w Release i Debug. Sześć kontroli PR i wszystkie trzy workflow push wynikowego main przeszły; potwierdzono oba ABI, 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 app i 4 PAdES. Testowe APK wskazuje ten sam commit. Ekran rozmowy nadal wywołuje localAssistantHelp(). Poprawka końca UTF-8 przy limicie tokenów jest zapisana w rozszerzonym kandydacie 3c257313391bde2b464704157969ea8a9ac485ba; ma lokalny odbiór JVM, bez scalenia do main.
+**Już istnieje / ustalono:** PR #397 dostarczył do main 131eb29fa719bcadd2bd0a3376a885081f47c83e rzeczywisty LlamaCppProvider, własny JNI oraz przypięty llama.cpp v1.1.1 (1579b02545274244eb159d204218d8dfab37baf0). Adapter sprawdza aktualny podpisany katalog, aktywny rekord, SHA-256, ścieżkę, ABI/RAM, strumień, anulowanie, limity i zwolnienie zasobów. Trzy scenariusze rzeczywistej inferencji Qwen przeszły na hoście x86_64 w Release i Debug. Sześć kontroli PR i wszystkie trzy workflow push wynikowego main przeszły; potwierdzono oba ABI, 7/7 natywnych testów API 26 oraz pełne GUI API 34: 322 app i 4 PAdES. Testowe APK wskazuje ten sam commit. Ekran rozmowy nadal wywołuje localAssistantHelp(). Poprawka końca UTF-8 przy limicie tokenów jest zapisana w rozszerzonym kandydacie 3c257313391bde2b464704157969ea8a9ac485ba; ma lokalny odbiór JVM, bez scalenia do main. Kandydat a5918a0360cf3a87aec262e2bcac9d81e4e717b5 dodatkowo liczy limit wyłącznie dla publikowanego tekstu po rozpoznaniu STOP; celowany zestaw dostawcy przeszedł 23/23.
 
-**Następny krok:** Dostarczyć produkcyjny katalog i dowody zaufania, profil urządzenia oraz podłączyć dostarczony adapter do rozmowy. Potwierdzić generację i anulowanie offline na fizycznym ARM64, z pomiarami RAM, opóźnienia i temperatury. Osobno odebrać poprawkę LLM_UTF8_TOKEN_BUDGET_SPLIT z progress.aiModelRepairContinuation; nie przypisywać jej historycznego odbioru #397.
+**Następny krok:** Dostarczyć produkcyjny katalog i dowody zaufania, profil urządzenia oraz podłączyć dostarczony adapter do rozmowy. Potwierdzić generację i anulowanie offline na fizycznym ARM64, z pomiarami RAM, opóźnienia i temperatury. Osobno odebrać poprawkę LLM_UTF8_TOKEN_BUDGET_SPLIT z progress.aiModelRepairContinuation; nie przypisywać jej historycznego odbioru #397. Uwzględnić także poprawkę LLM_STOP_OUTPUT_LIMIT_ACCOUNTING z progress.aiManualRepairContinuation przy odrębnym odbiorze kandydata.
 
 **Odbiór:** Na ARM64 rzeczywisty model generuje strumień odpowiedzi; anulowanie kończy generację bez późniejszych zdarzeń. Zapisane wersje, urządzenie, RAM i opóźnienie. Ścieżka lokalna nie korzysta z sieci.
 
@@ -316,9 +337,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-03-01`, `MASTER-01-02`.
 
-**Już istnieje / ustalono:** DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty.
+**Już istnieje / ustalono:** DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main.
 
-**Następny krok:** Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów.
+**Następny krok:** Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji.
 
 **Odbiór:** Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.
 
