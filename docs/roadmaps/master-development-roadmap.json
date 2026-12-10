@@ -5674,5 +5674,1122 @@
       "role": "documentation_baseline_before_397"
     }
   ],
-  "baselineMeaning": "Zbadana wersja main przed scaleniem tej aktualizacji dokumentacyjnej; wynik CI, ostatnia pełna walidacja i opublikowane APK mają odrębne pola i SHA."
+  "baselineMeaning": "Zbadana wersja main przed scaleniem tej aktualizacji dokumentacyjnej; wynik CI, ostatnia pełna walidacja i opublikowane APK mają odrębne pola i SHA.",
+  "developmentMenu20261210": {
+    "mode": "informational_only",
+    "navigation": "Ustawienia / Plan rozwoju aplikacji / Centrum rozwoju",
+    "baseline": "087286da73ee0a6c6a9138c2884d6469f6ffd02a",
+    "implementationBranch": "feature/development-menu-roadmap-20261210",
+    "sourceFile": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/DevelopmentMenuPlan.kt",
+    "audit": "docs/audits/development-menu-roadmap-2026-12-10.md",
+    "status": "implemented_on_branch_pending_ci",
+    "sections": [
+      {
+        "masterId": "MASTER-00",
+        "title": "Stabilizacja i bieżące naprawy",
+        "priority": "P0",
+        "entries": [
+          {
+            "id": "MENU-00-01",
+            "title": "PR #409 i #410 — testy oraz scalanie"
+          },
+          {
+            "id": "MENU-00-02",
+            "title": "Odzyskanie zaległych prac i audyt PR"
+          },
+          {
+            "id": "MENU-00-03",
+            "title": "Naprawa nieaktywnych przycisków"
+          },
+          {
+            "id": "MENU-00-04",
+            "title": "Spójność katalogu dokumentów"
+          },
+          {
+            "id": "MENU-00-05",
+            "title": "Aktualizacja bez utraty danych"
+          },
+          {
+            "id": "MENU-00-06",
+            "title": "Podpis APK i zgodność certyfikatu"
+          },
+          {
+            "id": "MENU-00-07",
+            "title": "Pamięć kompilacji i CI"
+          },
+          {
+            "id": "MENU-00-08",
+            "title": "Test odtworzenia danych"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-01",
+        "title": "AI — modele i silniki",
+        "priority": "P1",
+        "entries": [
+          {
+            "id": "MENU-01-01",
+            "title": "Lokalny LLM i llama.cpp"
+          },
+          {
+            "id": "MENU-01-02",
+            "title": "Qwen — lekkie modele"
+          },
+          {
+            "id": "MENU-01-03",
+            "title": "ONNX Runtime"
+          },
+          {
+            "id": "MENU-01-04",
+            "title": "Katalog modeli i wyszukiwanie"
+          },
+          {
+            "id": "MENU-01-05",
+            "title": "Pobieranie i wznawianie"
+          },
+          {
+            "id": "MENU-01-06",
+            "title": "Instalacja i aktywacja"
+          },
+          {
+            "id": "MENU-01-07",
+            "title": "Aktualizacja i rollback"
+          },
+          {
+            "id": "MENU-01-08",
+            "title": "Usuwanie modeli"
+          },
+          {
+            "id": "MENU-01-09",
+            "title": "Weryfikacja integralności"
+          },
+          {
+            "id": "MENU-01-10",
+            "title": "Profil RAM i zgodności urządzenia"
+          },
+          {
+            "id": "MENU-01-11",
+            "title": "CPU, GPU i NPU"
+          },
+          {
+            "id": "MENU-01-12",
+            "title": "Strumieniowanie i anulowanie"
+          },
+          {
+            "id": "MENU-01-13",
+            "title": "Kontekst i pamięć"
+          },
+          {
+            "id": "MENU-01-14",
+            "title": "Tryby lokalny, zdalny i hybrydowy"
+          },
+          {
+            "id": "MENU-01-15",
+            "title": "Benchmark ARM64 i zużycie energii"
+          },
+          {
+            "id": "MENU-01-16",
+            "title": "Wspólny rejestr modeli"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-02",
+        "title": "Mowa, lektor, ASR i TTS",
+        "priority": "P1",
+        "entries": [
+          {
+            "id": "MENU-02-01",
+            "title": "ASR offline i online"
+          },
+          {
+            "id": "MENU-02-02",
+            "title": "Dyktowanie dokumentów i poczty"
+          },
+          {
+            "id": "MENU-02-03",
+            "title": "VAD i wyniki częściowe"
+          },
+          {
+            "id": "MENU-02-04",
+            "title": "Polska terminologia medyczna i prawna"
+          },
+          {
+            "id": "MENU-02-05",
+            "title": "Piper TTS"
+          },
+          {
+            "id": "MENU-02-06",
+            "title": "Polskie głosy"
+          },
+          {
+            "id": "MENU-02-07",
+            "title": "Normalizacja tekstu i prozodia"
+          },
+          {
+            "id": "MENU-02-08",
+            "title": "Liczebniki i skróty"
+          },
+          {
+            "id": "MENU-02-09",
+            "title": "Tempo, wysokość i barwa głosu"
+          },
+          {
+            "id": "MENU-02-10",
+            "title": "Czytanie książek i dokumentów"
+          },
+          {
+            "id": "MENU-02-11",
+            "title": "Odczyt korespondencji"
+          },
+          {
+            "id": "MENU-02-12",
+            "title": "Eksport WAV"
+          },
+          {
+            "id": "MENU-02-13",
+            "title": "Wstrzymanie i wznowienie"
+          },
+          {
+            "id": "MENU-02-14",
+            "title": "Rozmowa dwukierunkowa"
+          },
+          {
+            "id": "MENU-02-15",
+            "title": "Przerwanie wypowiedzi"
+          },
+          {
+            "id": "MENU-02-16",
+            "title": "Polecenia głosowe"
+          },
+          {
+            "id": "MENU-02-17",
+            "title": "Głosy za zgodą"
+          },
+          {
+            "id": "MENU-02-18",
+            "title": "Benchmark silników"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-03",
+        "title": "Asystent AI, AutoPilot i narzędzia",
+        "priority": "P1",
+        "entries": [
+          {
+            "id": "MENU-03-01",
+            "title": "Rozmowa z lokalnym LLM"
+          },
+          {
+            "id": "MENU-03-02",
+            "title": "Historia i domyślna rozmowa"
+          },
+          {
+            "id": "MENU-03-03",
+            "title": "Projekty i kontekst"
+          },
+          {
+            "id": "MENU-03-04",
+            "title": "Chmurka rozmowy"
+          },
+          {
+            "id": "MENU-03-05",
+            "title": "Wybór trybu i silnika"
+          },
+          {
+            "id": "MENU-03-06",
+            "title": "Analiza dokumentów i skanów"
+          },
+          {
+            "id": "MENU-03-07",
+            "title": "OCR, struktura i tabele"
+          },
+          {
+            "id": "MENU-03-08",
+            "title": "Tłumaczenia"
+          },
+          {
+            "id": "MENU-03-09",
+            "title": "Szkice pism i formularze"
+          },
+          {
+            "id": "MENU-03-10",
+            "title": "Redagowanie i streszczanie poczty"
+          },
+          {
+            "id": "MENU-03-11",
+            "title": "Kalendarz, przypomnienia i kontakty"
+          },
+          {
+            "id": "MENU-03-12",
+            "title": "Nextcloud oraz OpenMed"
+          },
+          {
+            "id": "MENU-03-13",
+            "title": "Rejestr narzędzi i zgody"
+          },
+          {
+            "id": "MENU-03-14",
+            "title": "Anulowanie operacji"
+          },
+          {
+            "id": "MENU-03-15",
+            "title": "Szyfrowana historia"
+          },
+          {
+            "id": "MENU-03-16",
+            "title": "Graphic Studio: logo i neutralna grafika"
+          },
+          {
+            "id": "MENU-03-17",
+            "title": "AutoPilot / Julia / ChatGPT — status"
+          },
+          {
+            "id": "MENU-03-18",
+            "title": "Autoryzowane parowanie i zakres dostępu"
+          },
+          {
+            "id": "MENU-03-19",
+            "title": "Bezpieczna kolejka i odzyskiwanie"
+          },
+          {
+            "id": "MENU-03-20",
+            "title": "Panel statusu i odwołanie zgody"
+          },
+          {
+            "id": "MENU-03-21",
+            "title": "Przeglądarka — karty i zakładki"
+          },
+          {
+            "id": "MENU-03-22",
+            "title": "Kontrolowane pobieranie plików"
+          },
+          {
+            "id": "MENU-03-23",
+            "title": "Weryfikacja integracji i testy AB-01–36"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-04",
+        "title": "Nowoczesny wygląd aplikacji",
+        "priority": "P1",
+        "entries": [
+          {
+            "id": "MENU-04-01",
+            "title": "Wspólne karty i kafelki"
+          },
+          {
+            "id": "MENU-04-02",
+            "title": "Grafiki SVG i PNG"
+          },
+          {
+            "id": "MENU-04-03",
+            "title": "Schematy przebiegu funkcji"
+          },
+          {
+            "id": "MENU-04-04",
+            "title": "Zaokrąglone pola wyszukiwania"
+          },
+          {
+            "id": "MENU-04-05",
+            "title": "Zaokrąglone pola tekstowe i ramki"
+          },
+          {
+            "id": "MENU-04-06",
+            "title": "Ikony, odstępy i przyciski"
+          },
+          {
+            "id": "MENU-04-07",
+            "title": "Rozwijane sekcje"
+          },
+          {
+            "id": "MENU-04-08",
+            "title": "Pomoc, informacje i ustawienia"
+          },
+          {
+            "id": "MENU-04-09",
+            "title": "Dokumenty, rachunki, PDF i OCR"
+          },
+          {
+            "id": "MENU-04-10",
+            "title": "Poczta, Nextcloud, kontakty i kalendarz"
+          },
+          {
+            "id": "MENU-04-11",
+            "title": "Ekrany AI i medyczne"
+          },
+          {
+            "id": "MENU-04-12",
+            "title": "Motywy jasne i ciemne"
+          },
+          {
+            "id": "MENU-04-13",
+            "title": "TalkBack, kontrast i duże czcionki"
+          },
+          {
+            "id": "MENU-04-14",
+            "title": "Tablet i orientacja pozioma"
+          },
+          {
+            "id": "MENU-04-15",
+            "title": "Usunięcie powielonych ustawień"
+          },
+          {
+            "id": "MENU-04-16",
+            "title": "Testy zrzutów i zachowanie głównego okna"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-05",
+        "title": "OpenMed — lokalne centrum medyczne",
+        "priority": "P1",
+        "entries": [
+          {
+            "id": "MENU-05-01",
+            "title": "Analiza kliniczna — ekstrakcja i podgląd"
+          },
+          {
+            "id": "MENU-05-02",
+            "title": "Pacjenci — kartoteki i zgody"
+          },
+          {
+            "id": "MENU-05-03",
+            "title": "Skanowanie i OCR"
+          },
+          {
+            "id": "MENU-05-04",
+            "title": "Farmakologia"
+          },
+          {
+            "id": "MENU-05-05",
+            "title": "Fizjoterapia i masaż"
+          },
+          {
+            "id": "MENU-05-06",
+            "title": "Biofeedback"
+          },
+          {
+            "id": "MENU-05-07",
+            "title": "Medycyna integracyjna"
+          },
+          {
+            "id": "MENU-05-08",
+            "title": "Wiedza medyczna"
+          },
+          {
+            "id": "MENU-05-09",
+            "title": "Dokumentacja"
+          },
+          {
+            "id": "MENU-05-10",
+            "title": "Nextcloud Tables — plan rejestrów"
+          },
+          {
+            "id": "MENU-05-11",
+            "title": "Prywatność"
+          },
+          {
+            "id": "MENU-05-12",
+            "title": "Modele AI"
+          },
+          {
+            "id": "MENU-05-13",
+            "title": "Audyt upstream OpenMed i licencji (OM-001)"
+          },
+          {
+            "id": "MENU-05-14",
+            "title": "Kontrakty (OM-002)"
+          },
+          {
+            "id": "MENU-05-15",
+            "title": "Język polski (OM-019)"
+          },
+          {
+            "id": "MENU-05-16",
+            "title": "Rejestr modeli (OM-022)"
+          },
+          {
+            "id": "MENU-05-17",
+            "title": "Lokalny OpenMedKit i ONNX (OM-010/012)"
+          },
+          {
+            "id": "MENU-05-18",
+            "title": "Tryb OFFLINE i dane syntetyczne (OM-020)"
+          },
+          {
+            "id": "MENU-05-19",
+            "title": "Izolacja magazynu i ocena ryzyka (OM-024)"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-06",
+        "title": "OpenMed — serwer i specjalizacje",
+        "priority": "P2",
+        "entries": [
+          {
+            "id": "MENU-06-01",
+            "title": "Gateway i silnik (OM-003)"
+          },
+          {
+            "id": "MENU-06-02",
+            "title": "Uwierzytelnianie i izolacja (OM-004)"
+          },
+          {
+            "id": "MENU-06-03",
+            "title": "Wtyczka ChatGPT/Codex (OM-005)"
+          },
+          {
+            "id": "MENU-06-04",
+            "title": "Bezpieczne narzędzia MCP (OM-006)"
+          },
+          {
+            "id": "MENU-06-05",
+            "title": "Adapter Tables (OM-007)"
+          },
+          {
+            "id": "MENU-06-06",
+            "title": "Magazyn kliniczny i Files (OM-008)"
+          },
+          {
+            "id": "MENU-06-07",
+            "title": "Nextcloud ExApp (OM-009)"
+          },
+          {
+            "id": "MENU-06-08",
+            "title": "Klient REST (OM-011)"
+          },
+          {
+            "id": "MENU-06-09",
+            "title": "Biofeedback (OM-013)"
+          },
+          {
+            "id": "MENU-06-10",
+            "title": "Fizjoterapia i masaż (OM-014)"
+          },
+          {
+            "id": "MENU-06-11",
+            "title": "Medycyna integracyjna (OM-015)"
+          },
+          {
+            "id": "MENU-06-12",
+            "title": "Farmakologia i wiedza (OM-016)"
+          },
+          {
+            "id": "MENU-06-13",
+            "title": "Magic Moodle Course Maker (OM-017)"
+          },
+          {
+            "id": "MENU-06-14",
+            "title": "Book Parser X (OM-018)"
+          },
+          {
+            "id": "MENU-06-15",
+            "title": "Tryby Nextcloud, ChatGPT i Hybrid (OM-020)"
+          },
+          {
+            "id": "MENU-06-16",
+            "title": "FHIR, OMOP i klasyfikacje (OM-021)"
+          },
+          {
+            "id": "MENU-06-17",
+            "title": "ARM64/x86 (OM-023)"
+          },
+          {
+            "id": "MENU-06-18",
+            "title": "Prywatność i zgodność (OM-024)"
+          },
+          {
+            "id": "MENU-06-19",
+            "title": "Testy i walidacja (OM-025)"
+          },
+          {
+            "id": "MENU-06-20",
+            "title": "Wydanie techniczne (OM-026)"
+          },
+          {
+            "id": "MENU-06-21",
+            "title": "Profilaktyka, pielęgnacja i higiena"
+          },
+          {
+            "id": "MENU-06-22",
+            "title": "Rehabilitacja i dietetyka"
+          },
+          {
+            "id": "MENU-06-23",
+            "title": "Wiedza o metodach konwencjonalnych, komplementarnych i tradycyjnych"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-07",
+        "title": "Dokumenty, finanse, podpisy i QR",
+        "priority": "P2",
+        "entries": [
+          {
+            "id": "MENU-07-01",
+            "title": "Katalog JSON — grupy, dokumenty i pola"
+          },
+          {
+            "id": "MENU-07-02",
+            "title": "Aktualizacje katalogu i migracje"
+          },
+          {
+            "id": "MENU-07-03",
+            "title": "Widoczność dokumentów"
+          },
+          {
+            "id": "MENU-07-04",
+            "title": "Dodawanie i wyszukiwanie"
+          },
+          {
+            "id": "MENU-07-05",
+            "title": "Edytor pól, awers/rewers"
+          },
+          {
+            "id": "MENU-07-06",
+            "title": "OCR i skanowanie"
+          },
+          {
+            "id": "MENU-07-07",
+            "title": "Import PDF, DOCX, ODT i tekstu"
+          },
+          {
+            "id": "MENU-07-08",
+            "title": "Import zdjęć"
+          },
+          {
+            "id": "MENU-07-09",
+            "title": "Rozpoznawanie układu i tabel"
+          },
+          {
+            "id": "MENU-07-10",
+            "title": "Edycja i eksport PDF/DOCX"
+          },
+          {
+            "id": "MENU-07-11",
+            "title": "Druk i załączniki"
+          },
+          {
+            "id": "MENU-07-12",
+            "title": "PAdES i weryfikacja podpisów"
+          },
+          {
+            "id": "MENU-07-13",
+            "title": "Pochodzenie dokumentów i informacje prawne"
+          },
+          {
+            "id": "MENU-07-14",
+            "title": "Dokumenty medyczne, rodzinne i kościelne"
+          },
+          {
+            "id": "MENU-07-15",
+            "title": "Dokumenty akademickie, zawodowe i organizacyjne"
+          },
+          {
+            "id": "MENU-07-16",
+            "title": "Dokumenty międzynarodowe i archiwum"
+          },
+          {
+            "id": "MENU-07-17",
+            "title": "Przypomnienia o terminach"
+          },
+          {
+            "id": "MENU-07-18",
+            "title": "Rachunki i rejestr wystawionych PDF"
+          },
+          {
+            "id": "MENU-07-19",
+            "title": "Wysyłka rachunków"
+          },
+          {
+            "id": "MENU-07-20",
+            "title": "Wyciągi bankowe i transakcje"
+          },
+          {
+            "id": "MENU-07-21",
+            "title": "Przychody, wydatki i kategorie"
+          },
+          {
+            "id": "MENU-07-22",
+            "title": "Kursy NBP i przelicznik"
+          },
+          {
+            "id": "MENU-07-23",
+            "title": "Kruszce, notowania i wykresy"
+          },
+          {
+            "id": "MENU-07-24",
+            "title": "Analizy i prognozy z niepewnością"
+          },
+          {
+            "id": "MENU-07-25",
+            "title": "Eksport finansów i Tables"
+          },
+          {
+            "id": "MENU-07-26",
+            "title": "Generator QR i grafika"
+          },
+          {
+            "id": "MENU-07-27",
+            "title": "Transfer tekstu, kompresja i ramki"
+          },
+          {
+            "id": "MENU-07-28",
+            "title": "Wielokanałowe QR 1×2 / 2×2"
+          },
+          {
+            "id": "MENU-07-29",
+            "title": "FEC i integralność"
+          },
+          {
+            "id": "MENU-07-30",
+            "title": "Test kamer i przepustowości"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-08",
+        "title": "Gesty, animacje i czujniki",
+        "priority": "P2",
+        "entries": [
+          {
+            "id": "MENU-08-01",
+            "title": "Ręczny start i stop neutralnej animacji"
+          },
+          {
+            "id": "MENU-08-02",
+            "title": "Diagnostyka ograniczenia ruchu"
+          },
+          {
+            "id": "MENU-08-03",
+            "title": "Żyroskop i akcelerometr"
+          },
+          {
+            "id": "MENU-08-04",
+            "title": "Kalibracja i filtrowanie"
+          },
+          {
+            "id": "MENU-08-05",
+            "title": "Tryb bez czujnika"
+          },
+          {
+            "id": "MENU-08-06",
+            "title": "Cykl życia animacji"
+          },
+          {
+            "id": "MENU-08-07",
+            "title": "Stosy kart i przeciąganie"
+          },
+          {
+            "id": "MENU-08-08",
+            "title": "Rozdzielanie przez przytrzymanie"
+          },
+          {
+            "id": "MENU-08-09",
+            "title": "Przenoszenie między grupami"
+          },
+          {
+            "id": "MENU-08-10",
+            "title": "Granice gestów"
+          },
+          {
+            "id": "MENU-08-11",
+            "title": "Neutralna grafika i typografia"
+          },
+          {
+            "id": "MENU-08-12",
+            "title": "Pomiary CPU i GPU"
+          },
+          {
+            "id": "MENU-08-13",
+            "title": "Test długotrwałej animacji"
+          },
+          {
+            "id": "MENU-08-14",
+            "title": "Odbiór 24 zadań ruchu i 25 VIS"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-09",
+        "title": "Nextcloud, poczta, kontakty i kopie",
+        "priority": "P2 (awaria poczty P0)",
+        "entries": [
+          {
+            "id": "MENU-09-01",
+            "title": "IMAP — połączenie z o2 i diagnostyka"
+          },
+          {
+            "id": "MENU-09-02",
+            "title": "POP3 i SMTP"
+          },
+          {
+            "id": "MENU-09-03",
+            "title": "TLS i STARTTLS"
+          },
+          {
+            "id": "MENU-09-04",
+            "title": "Profile dostawców i autodetekcja"
+          },
+          {
+            "id": "MENU-09-05",
+            "title": "OAuth2 i wiele kont"
+          },
+          {
+            "id": "MENU-09-06",
+            "title": "Analiza bibliotek pocztowych"
+          },
+          {
+            "id": "MENU-09-07",
+            "title": "Foldery i nagłówki IMAP"
+          },
+          {
+            "id": "MENU-09-08",
+            "title": "Treść, HTML i MIME"
+          },
+          {
+            "id": "MENU-09-09",
+            "title": "Załączniki"
+          },
+          {
+            "id": "MENU-09-10",
+            "title": "Wysyłanie, odpowiedzi i przekazywanie"
+          },
+          {
+            "id": "MENU-09-11",
+            "title": "DW i UDW"
+          },
+          {
+            "id": "MENU-09-12",
+            "title": "Szkice, przenoszenie i flagi"
+          },
+          {
+            "id": "MENU-09-13",
+            "title": "Potwierdzenia odbioru"
+          },
+          {
+            "id": "MENU-09-14",
+            "title": "Spam i kosz"
+          },
+          {
+            "id": "MENU-09-15",
+            "title": "Wyszukiwanie lokalne i serwerowe"
+          },
+          {
+            "id": "MENU-09-16",
+            "title": "Historia i synchronizacja przyrostowa"
+          },
+          {
+            "id": "MENU-09-17",
+            "title": "IMAP IDLE i praca w tle"
+          },
+          {
+            "id": "MENU-09-18",
+            "title": "Powiadomienia i monitor korespondencji"
+          },
+          {
+            "id": "MENU-09-19",
+            "title": "Szyfrowany magazyn i offline"
+          },
+          {
+            "id": "MENU-09-20",
+            "title": "Odzyskanie połączenia i duże skrzynki"
+          },
+          {
+            "id": "MENU-09-21",
+            "title": "Nextcloud — konfiguracja i test"
+          },
+          {
+            "id": "MENU-09-22",
+            "title": "Files — przeglądanie, pobieranie i wysyłanie"
+          },
+          {
+            "id": "MENU-09-23",
+            "title": "Katalogi, synchronizacja i konflikty"
+          },
+          {
+            "id": "MENU-09-24",
+            "title": "Tables — tabele, rekordy i filtry"
+          },
+          {
+            "id": "MENU-09-25",
+            "title": "CalDAV — wydarzenia, zadania i przypomnienia"
+          },
+          {
+            "id": "MENU-09-26",
+            "title": "Notes, Passwords i Deck"
+          },
+          {
+            "id": "MENU-09-27",
+            "title": "ETag i przyrostowa synchronizacja"
+          },
+          {
+            "id": "MENU-09-28",
+            "title": "CardDAV dwukierunkowy"
+          },
+          {
+            "id": "MENU-09-29",
+            "title": "Kontakty Android i Nextcloud"
+          },
+          {
+            "id": "MENU-09-30",
+            "title": "vCard 2.1 / 3.0 / 4.0"
+          },
+          {
+            "id": "MENU-09-31",
+            "title": "Podpowiadanie odbiorców"
+          },
+          {
+            "id": "MENU-09-32",
+            "title": "Zapisywanie kontaktu z wiadomości"
+          },
+          {
+            "id": "MENU-09-33",
+            "title": "Duplikaty, grupy i QR"
+          },
+          {
+            "id": "MENU-09-34",
+            "title": "Historia korespondencji"
+          },
+          {
+            "id": "MENU-09-35",
+            "title": "Integracja poczty i AI"
+          },
+          {
+            "id": "MENU-09-36",
+            "title": "Szyfrowane kopie lokalne i Nextcloud"
+          },
+          {
+            "id": "MENU-09-37",
+            "title": "Generacje i integralność kopii"
+          },
+          {
+            "id": "MENU-09-38",
+            "title": "Odtworzenie po reinstalacji"
+          },
+          {
+            "id": "MENU-09-39",
+            "title": "PIN, biometria i Keystore"
+          },
+          {
+            "id": "MENU-09-40",
+            "title": "Oddzielna polityka danych klinicznych"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-10",
+        "title": "Integracje systemowe Androida",
+        "priority": "P3",
+        "entries": [
+          {
+            "id": "MENU-10-01",
+            "title": "AND-01 — udostępnianie dokumentów"
+          },
+          {
+            "id": "MENU-10-02",
+            "title": "AND-02 — odbieranie plików"
+          },
+          {
+            "id": "MENU-10-03",
+            "title": "AND-03 — DocumentsProvider"
+          },
+          {
+            "id": "MENU-10-04",
+            "title": "AND-04 — druk"
+          },
+          {
+            "id": "MENU-10-05",
+            "title": "AND-05 — podpis i weryfikacja PDF"
+          },
+          {
+            "id": "MENU-10-06",
+            "title": "AND-06 — SAF, OCR, aparat"
+          },
+          {
+            "id": "MENU-10-07",
+            "title": "AND-07 — kontakty"
+          },
+          {
+            "id": "MENU-10-08",
+            "title": "AND-08 — kalendarz"
+          },
+          {
+            "id": "MENU-10-09",
+            "title": "AND-09 — skróty"
+          },
+          {
+            "id": "MENU-10-10",
+            "title": "AND-10 — widżety"
+          },
+          {
+            "id": "MENU-10-11",
+            "title": "AND-11 — szybkie ustawienia"
+          },
+          {
+            "id": "MENU-10-12",
+            "title": "AND-12 — biometria i Keystore"
+          },
+          {
+            "id": "MENU-10-13",
+            "title": "AND-13 — WorkManager i powiadomienia"
+          },
+          {
+            "id": "MENU-10-14",
+            "title": "AND-14 — Autofill i Credential Manager"
+          },
+          {
+            "id": "MENU-10-15",
+            "title": "AND-15 — BLE, NFC i Quick Share"
+          },
+          {
+            "id": "MENU-10-16",
+            "title": "AND-16 — odnośniki"
+          },
+          {
+            "id": "MENU-10-17",
+            "title": "AND-17 — ASR/TTS"
+          },
+          {
+            "id": "MENU-10-18",
+            "title": "AND-18 — integracje własnych usług"
+          },
+          {
+            "id": "MENU-10-19",
+            "title": "AND-19 — aplikacje zewnętrzne"
+          },
+          {
+            "id": "MENU-10-20",
+            "title": "AND-20 — kontrolowana wymiana danych"
+          }
+        ]
+      },
+      {
+        "masterId": "MASTER-11",
+        "title": "Optymalizacja i wydanie",
+        "priority": "P0 stale",
+        "entries": [
+          {
+            "id": "MENU-11-01",
+            "title": "Audyt architektury i duplikatów"
+          },
+          {
+            "id": "MENU-11-02",
+            "title": "Rozmiar APK i zależności"
+          },
+          {
+            "id": "MENU-11-03",
+            "title": "Czas uruchomienia"
+          },
+          {
+            "id": "MENU-11-04",
+            "title": "RAM, CPU, GPU i bateria"
+          },
+          {
+            "id": "MENU-11-05",
+            "title": "Operacje sieciowe i synchronizacja"
+          },
+          {
+            "id": "MENU-11-06",
+            "title": "Testy jednostkowe"
+          },
+          {
+            "id": "MENU-11-07",
+            "title": "Testy integracyjne"
+          },
+          {
+            "id": "MENU-11-08",
+            "title": "Testy interfejsu"
+          },
+          {
+            "id": "MENU-11-09",
+            "title": "Telefon, tablet i wersje Androida"
+          },
+          {
+            "id": "MENU-11-10",
+            "title": "Licencje i SBOM"
+          },
+          {
+            "id": "MENU-11-11",
+            "title": "Prywatność i bezpieczeństwo"
+          },
+          {
+            "id": "MENU-11-12",
+            "title": "Migracja oraz rollback"
+          },
+          {
+            "id": "MENU-11-13",
+            "title": "Scalenie zatwierdzonych PR"
+          },
+          {
+            "id": "MENU-11-14",
+            "title": "Kompilacja main"
+          },
+          {
+            "id": "MENU-11-15",
+            "title": "Podpis i publikacja APK bez ZIP"
+          }
+        ]
+      }
+    ],
+    "acceptance": [
+      "12 grup i 242 unikatowe pozycje; wyszukiwanie i powrót",
+      "Nienaruszone 36 MASTER, 93 Android / 372 podzadania, 26 OM, 36 AB, UI, VIS i ruch",
+      "Bez uruchamiania nieodebranych funkcji, uprawnień, operacji zewnętrznych i danych klinicznych",
+      "Bez zmiany ekranu głównego; istniejące funkcje w dotychczasowych miejscach",
+      "Testy JVM, Compose UI, CI i odbiór urządzenia"
+    ],
+    "executionOrder": [
+      {
+        "priority": "P0",
+        "scope": "PR #409/#410, IMAP o2, diagnostyka, kopie i podpis",
+        "owners": [
+          "MASTER-00",
+          "MASTER-09",
+          "MASTER-11"
+        ]
+      },
+      {
+        "priority": "P1",
+        "scope": "Lokalny LLM i katalog, tekstowy asystent, wspólne UI",
+        "owners": [
+          "MASTER-01",
+          "MASTER-03",
+          "MASTER-04"
+        ]
+      },
+      {
+        "priority": "P1",
+        "scope": "ASR/TTS, kontrolowany most, lokalny OpenMed",
+        "owners": [
+          "MASTER-02",
+          "MASTER-03",
+          "MASTER-05"
+        ]
+      },
+      {
+        "priority": "P2",
+        "scope": "Nextcloud, poczta, kontakty, dokumenty, neutralne animacje, serwer OpenMed",
+        "owners": [
+          "MASTER-09",
+          "MASTER-07",
+          "MASTER-08",
+          "MASTER-06"
+        ]
+      },
+      {
+        "priority": "P3",
+        "scope": "Pozostałe integracje Androida",
+        "owners": [
+          "MASTER-10"
+        ]
+      }
+    ],
+    "statusNotes": "Nowe MENU-ID są indeksami widoku, nie nowymi zadaniami MASTER. Nie zmieniono źródłowych statusów bez dowodów. P0 odbioru poczty jest proponowanym wyjątkiem naprawczym od kolejności AI_FIRST; nie zmienia zależności."
+  }
 }
