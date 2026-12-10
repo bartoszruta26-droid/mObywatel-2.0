@@ -55,6 +55,26 @@ class CleanLineNumbersTests(unittest.TestCase):
         self.assertTrue(has_line_numbers(source))
         self.assertEqual(remove_line_numbers(source), expected)
 
+    def test_preview_and_write_preserve_utf8_signature_and_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.txt"
+            backup = path.with_suffix(".txt.bak")
+            original = "\ufeff1    zażółć\r\n2    b\r\n3    c\r\n4    d\r\n5    e"
+            expected = "\ufeffzażółć\r\nb\r\nc\r\nd\r\ne"
+            path.write_bytes(original.encode("utf-8"))
+
+            self.assertTrue(process_file(path)[0])
+            self.assertEqual(path.read_bytes(), original.encode("utf-8"))
+            self.assertFalse(backup.exists())
+            self.assertTrue(process_file(path, dry_run=False)[0])
+            self.assertEqual(path.read_bytes(), expected.encode("utf-8"))
+            self.assertEqual(backup.read_bytes(), original.encode("utf-8"))
+
+    def test_utf8_signature_does_not_make_unnumbered_text_a_candidate(self):
+        original = "\ufeffalpha\nbeta\ngamma\ndelta\nepsilon\n"
+        self.assertFalse(has_line_numbers(original))
+        self.assertEqual(remove_line_numbers(original), original)
+
     def test_skips_backup_files_during_repository_scan(self):
         with tempfile.TemporaryDirectory() as directory:
             backup = Path(directory) / "source.txt.bak"

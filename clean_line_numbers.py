@@ -17,6 +17,8 @@ import tempfile
 from io import StringIO
 from pathlib import Path
 
+UTF8_BOM = "\ufeff"
+
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", "build", "dist"}
 BINARY_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".svg", ".pdf",
@@ -44,7 +46,8 @@ def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
     """Return content lines and common prefix width only for strict 1..N numbering."""
     # Read the same physical line boundaries as a text file opened with
     # newline="". Other Unicode separators can be ordinary line content.
-    with StringIO(content, newline="") as stream:
+    # A leading UTF-8 signature is not part of the numeric gutter.
+    with StringIO(content.removeprefix(UTF8_BOM), newline="") as stream:
         lines = list(stream)
     if len(lines) < 5:
         return None
@@ -92,7 +95,8 @@ def remove_line_numbers(content: str) -> str:
         else:
             output.append("")
         output[-1] += ending
-    return "".join(output)
+    prefix = UTF8_BOM if content.startswith(UTF8_BOM) else ""
+    return prefix + "".join(output)
 
 
 def process_file(file_path: Path, dry_run: bool = True) -> tuple[bool, str]:
