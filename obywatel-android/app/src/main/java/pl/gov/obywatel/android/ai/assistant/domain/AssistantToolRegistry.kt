@@ -3,7 +3,6 @@
 package pl.gov.obywatel.android.ai.assistant.domain
 
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -340,7 +339,9 @@ class AssistantToolRegistry(
             )
         }
 
-        val actionStarted = AtomicBoolean(false)
+        // 0=pending, 1=the action was admitted, 2=authorization has returned.
+        // CAS gives one linearization point for both duplicate and late callbacks.
+        val actionState = AtomicInteger(0)
         val authorizationResult = try {
             executionAuthorization.executeIfAuthorized(
                 policy = policy,
@@ -349,10 +350,15 @@ class AssistantToolRegistry(
             ) {
                 if (!calls.lease.beginExecution()) {
                     AssistantToolResult.Failure(AssistantToolFailureCode.PERMISSION_REVOKED)
+                } else if (!actionState.compareAndSet(0, 1)) {
+                    // Never execute the same callback twice or after authorization ended.
+                    AssistantToolResult.Failure(
+                        if (actionState.get() == 2) AssistantToolFailureCode.PERMISSION_REVOKED
+                        else AssistantToolFailureCode.EXECUTION_FAILED
+                    )
                 } else {
                     // Once admitted, the effect has begun and the result must not
                     // be misleadingly changed to "rejected" by a later close.
-                    actionStarted.set(true)
                     try {
                         currentCoroutineContext().ensureActive()
                         tool.execute(proposal.argumentsJson)
@@ -369,17 +375,27 @@ class AssistantToolRegistry(
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
             )
+        } finally {
+            // A callback saved by the authorization adapter expires on return,
+            // including rejection, exception and cancellation paths.
+            actionState.compareAndSet(0, 2)
         }
 
         currentCoroutineContext().ensureActive()
-        if (!actionStarted.get() && !calls.lease.isOpen()) {
+        if (actionState.get() != 1 && !calls.lease.isOpen()) {
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
             )
         }
         return when (authorizationResult) {
             is AssistantToolExecutionAuthorizationResult.Executed ->
-                AssistantToolDispatchResult.Executed(authorizationResult.result)
+                if (actionState.get() == 1) {
+                    AssistantToolDispatchResult.Executed(authorizationResult.result)
+                } else {
+                    AssistantToolDispatchResult.Rejected(
+                        AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
+                    )
+                }
             AssistantToolExecutionAuthorizationResult.Rejected ->
                 AssistantToolDispatchResult.Rejected(
                     AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
