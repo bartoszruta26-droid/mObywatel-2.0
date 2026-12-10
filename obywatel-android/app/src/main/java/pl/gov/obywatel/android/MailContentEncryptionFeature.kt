@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
-/** Compile-time policy only. The transport must not activate encryption before key management is ready. */
+import java.security.cert.X509Certificate
+
 internal fun mailContentEncryptionEnabledForBuild(): Boolean =
     mailContentEncryptionEnabled(BuildConfig.DEBUG, BuildConfig.MAIL_CONTENT_ENCRYPTION_ENABLED)
+
+/** Disabled by default; the future transport must verify all recipient certificates before use. */
+internal fun mailPrepareMimeEntityForBuild(mime: ByteArray,
+    trustedRecipients: () -> List<X509Certificate>): MailPreparedMime =
+    mailPrepareMimeEntity(BuildConfig.DEBUG, BuildConfig.MAIL_CONTENT_ENCRYPTION_ENABLED, mime, trustedRecipients)
