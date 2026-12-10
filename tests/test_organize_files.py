@@ -67,6 +67,37 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertEqual(source_file.read_bytes(), b"source")
         self.assertEqual(target_file.read_bytes(), b"destination")
 
+    def test_cli_keeps_partial_output_and_retries_into_a_new_directory(self):
+        earlier = self.source / "01__pierwszy.txt"
+        later = self.source / "02__drugi.txt"
+        earlier.write_bytes(b"first\r\n")
+        later.write_bytes(b"second\n")
+        existing = self.output / "02" / "drugi.txt"
+        existing.parent.mkdir(parents=True)
+        existing.write_bytes(b"do not replace")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        first_try = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(self.output)],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(first_try.returncode, 1)
+        self.assertIn("Refusing to overwrite existing file", first_try.stderr)
+        partial = self.output / "01" / "pierwszy.txt"
+        self.assertTrue(partial.is_file(), "the earlier copy must remain after the later collision")
+        self.assertEqual(partial.read_bytes(), b"first\r\n")
+        self.assertEqual(existing.read_bytes(), b"do not replace")
+
+        fresh = self.root / "retry-output"
+        second_try = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(fresh)],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(second_try.returncode, 0, second_try.stderr)
+        self.assertEqual((fresh / "01" / "pierwszy.txt").read_bytes(), earlier.read_bytes())
+        self.assertEqual((fresh / "02" / "drugi.txt").read_bytes(), later.read_bytes())
+        self.assertEqual(existing.read_bytes(), b"do not replace")
+
     def test_rejects_parent_traversal(self):
         (self.source / "safe__..__outside.txt").write_text("must not escape", encoding="utf-8")
         with self.assertRaises(ValueError):
