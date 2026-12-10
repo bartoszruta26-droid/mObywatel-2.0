@@ -57,6 +57,20 @@ class VerifiedLlamaModelSourceTest {
         expect<LlamaModelUnavailableException> { f.source.resolve(LlmModelId("synthetic")) }
     }
 
+    @Test fun localDeactivationInvalidatesResolutionWithoutDeletingTheArtifact() = runBlocking {
+        val f = fixture()
+        val resolved = f.source.resolve(LlmModelId(f.record.id))
+        resolved.assertCurrent()
+        val maintenance = FileInstalledModelMaintenance(f.registry, f.store)
+
+        assertTrue(maintenance.deactivate(f.record.id, f.record.version))
+
+        assertEquals(f.record.copy(active = false), f.registry.list().single())
+        expect<LlamaModelUnavailableException> { f.source.resolve(LlmModelId(f.record.id)) }
+        expect<LlamaModelUnavailableException> { resolved.assertCurrent() }
+        assertArrayEquals(f.bytes, f.artifact.readBytes())
+    }
+
     @Test fun wrongRuntimeFormatOrTaskCannotBeSentToNativeLlama() = runBlocking {
         for (changes in listOf(
             mapOf("runtimeId" to "different-runtime"), mapOf("artifactFormat" to "ONNX"), mapOf("task" to "TTS")

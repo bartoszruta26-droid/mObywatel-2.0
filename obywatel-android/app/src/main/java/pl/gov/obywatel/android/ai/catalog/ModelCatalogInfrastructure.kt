@@ -168,10 +168,22 @@ class FileInstalledModelRegistry(private val registryFile: File) {
         })
     }
 
+    /** Clears only this installed version's selection, without choosing a replacement. */
+    fun deactivate(id: String, version: String): Boolean = synchronized(lock) {
+        val records = list()
+        val selected = records.singleOrNull { it.id == id && it.version == version }
+            ?: return@synchronized false
+        if (!selected.active) return@synchronized false
+        persist(records.map { record ->
+            if (record.id == id && record.version == version) record.copy(active = false) else record
+        })
+        true
+    }
+
     fun remove(id: String, version: String) = synchronized(lock) {
         val records = list()
         require(records.none { it.id == id && it.version == version && it.active }) {
-            "Nie można usunąć aktywnego modelu."
+            "Nie można usunąć aktywnego modelu. Najpierw go dezaktywuj albo wybierz inny model."
         }
         persist(records.filterNot { it.id == id && it.version == version })
     }

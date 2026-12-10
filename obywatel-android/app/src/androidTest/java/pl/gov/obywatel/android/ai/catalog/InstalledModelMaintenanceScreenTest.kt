@@ -53,6 +53,10 @@ class InstalledModelMaintenanceScreenTest {
                 requireBackgroundThread()
                 return delegate.installed()
             }
+            override fun deactivate(modelId: String, version: String): Boolean {
+                requireBackgroundThread()
+                return delegate.deactivate(modelId, version)
+            }
             override fun remove(modelId: String, version: String): Boolean {
                 requireBackgroundThread()
                 return delegate.remove(modelId, version)

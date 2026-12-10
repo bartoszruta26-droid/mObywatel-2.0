@@ -58,6 +58,8 @@ internal class VerifiedModelManagement(
         return catalog.list(AiModelTask.LLM).sortedBy { it.artifactSizeBytes }
     }
     override fun installed(): List<InstalledModelRecord> = registry.list()
+    override fun deactivate(modelId: String, version: String): Boolean =
+        coordinator.deactivate(modelId, version)
     override fun remove(modelId: String, version: String): Boolean =
         coordinator.remove(modelId, version)
     fun install(id: String, version: String) {
@@ -106,6 +108,7 @@ private fun AiModelCatalogContent(
     var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var pendingDeactivation by remember { mutableStateOf<InstalledModelRecord?>(null) }
     var pendingRemoval by remember { mutableStateOf<InstalledModelRecord?>(null) }
 
     suspend fun refresh() {
@@ -114,7 +117,7 @@ private fun AiModelCatalogContent(
         try {
             installed = withContext(Dispatchers.IO) { maintenance.installed() }
             // Catalog revocation or unavailability must not prevent local
-            // maintenance of already installed, inactive versions.
+            // maintenance of already installed versions, including deactivation.
             available = emptyList()
             available = withContext(Dispatchers.IO) { management?.available() ?: emptyList() }
         } catch (cancelled: CancellationException) {
@@ -144,6 +147,22 @@ private fun AiModelCatalogContent(
             } finally { busy = false }
         }
     }
+    fun deactivate(record: InstalledModelRecord) {
+        if (busy) return
+        pendingDeactivation = null
+        busy = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { maintenance.deactivate(record.id, record.version) }
+                refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                refresh()
+                error = failure.localizedMessage ?: "Nie można dezaktywować modelu."
+            } finally { busy = false }
+        }
+    }
     fun remove(record: InstalledModelRecord) {
         if (busy) return
         pendingRemoval = null
@@ -161,6 +180,23 @@ private fun AiModelCatalogContent(
         }
     }
     LaunchedEffect(management, maintenance) { refresh() }
+
+    pendingDeactivation?.let { record ->
+        AlertDialog(
+            onDismissRequest = { pendingDeactivation = null },
+            modifier = Modifier.testTag("model-deactivate-dialog"),
+            title = { Text("Dezaktywować tę wersję modelu?") },
+            text = { Text("${record.id} • ${record.version}\nTa wersja przestanie być wybrana do kolejnych uruchomień. Plik pozostanie na urządzeniu i będzie można go usunąć osobno.") },
+            confirmButton = {
+                TextButton(onClick = { deactivate(record) }, enabled = !busy,
+                    modifier = Modifier.testTag("model-deactivate-confirm")) { Text("Dezaktywuj") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeactivation = null },
+                    modifier = Modifier.testTag("model-deactivate-cancel")) { Text("Anuluj") }
+            }
+        )
+    }
 
     pendingRemoval?.let { record ->
         AlertDialog(
@@ -208,7 +244,7 @@ private fun AiModelCatalogContent(
             }
         }
         if (busy) Text("Trwa operacja na modelu.")
-        if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Możesz przeglądać instalacje i usuwać nieaktywne wersje.",
+        if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Możesz przeglądać instalacje, dezaktywować modele i usuwać nieaktywne wersje.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error,
@@ -235,7 +271,9 @@ private fun AiModelCatalogContent(
                             }
                             else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy) { Text("Aktywuj model") }
                             if (record != null) {
-                                RemoveModelButton(record, enabled = !busy) { pendingRemoval = record }
+                                InstalledModelActions(record, enabled = !busy,
+                                    onDeactivate = { pendingDeactivation = record },
+                                    onRemove = { pendingRemoval = record })
                             }
                         }
                     }
@@ -248,22 +286,36 @@ private fun AiModelCatalogContent(
                             Text("Wersja ${model.version}")
                             Text(if (model.active) "Wybrany w rejestrze — stan silnika niepotwierdzony" else "Zarejestrowany")
                             Text("Brak aktualnego dowodu katalogu dla aktywacji.", style = MaterialTheme.typography.bodySmall)
-                            RemoveModelButton(model, enabled = !busy) { pendingRemoval = model }
+                            InstalledModelActions(model, enabled = !busy,
+                                onDeactivate = { pendingDeactivation = model },
+                                onRemove = { pendingRemoval = model })
                         }
                     }
                 }
             }
         }
         Spacer(Modifier.height(2.dp))
-        Text("Aktywnej wersji nie można usunąć. Wybierz wcześniej inną wersję modelu.",
+        Text("Przed usunięciem aktywnej wersji dezaktywuj ją lub wybierz inną wersję modelu.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun RemoveModelButton(record: InstalledModelRecord, enabled: Boolean, onClick: () -> Unit) {
+private fun InstalledModelActions(
+    record: InstalledModelRecord,
+    enabled: Boolean,
+    onDeactivate: () -> Unit,
+    onRemove: () -> Unit
+) {
+    if (record.active) {
+        OutlinedButton(
+            onClick = onDeactivate,
+            enabled = enabled,
+            modifier = Modifier.testTag("model-deactivate:${record.id}:${record.version}")
+        ) { Text("Dezaktywuj model") }
+    }
     OutlinedButton(
-        onClick = onClick,
+        onClick = onRemove,
         enabled = enabled && !record.active,
         modifier = Modifier.testTag("model-remove:${record.id}:${record.version}")
     ) { Text("Usuń wersję") }

@@ -276,6 +276,8 @@ class ModelInstallationCoordinator(
         catalog.withCurrentProof { registry.setActive(modelId, version) }
     }
 
+    fun deactivate(modelId: String, version: String): Boolean = maintenance.deactivate(modelId, version)
+
     fun remove(modelId: String, version: String): Boolean = maintenance.remove(modelId, version)
 }
 
