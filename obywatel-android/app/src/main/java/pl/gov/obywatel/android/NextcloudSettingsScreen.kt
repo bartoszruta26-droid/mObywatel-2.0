@@ -354,7 +354,8 @@ private fun NextcloudTablesPanel(account: NextcloudAccount) {
             }) { Text("Dodaj wiersz") }
             Text("Od: ${offset + 1} · na stronie: ${rows.size}")
             if (rows.isEmpty()) Text("Brak wierszy na tej stronie.")
-            val visibleRows = filterNextcloudTablePage(rows, rowQuery, sortColumn, descending)
+            val visibleRows = filterNextcloudTablePage(rows, rowQuery, sortColumn, descending,
+                numericSort = columns.any { it.id == sortColumn && it.type == "number" })
             if (rows.isNotEmpty() && visibleRows.isEmpty()) Text("Brak wyników na bieżącej stronie.")
             Text("Widoczne: ${visibleRows.size} z ${rows.size}")
             visibleRows.forEach { row ->
