@@ -8,8 +8,12 @@ SPDX-License-Identifier: CC0-1.0
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DEMO · neutralna pomoc</title>
 <style>
-  body { font: 1.125rem/1.55 system-ui, sans-serif; margin: auto; padding: 1rem; max-width: 42rem; color: #17212e; background: #fff; }
-  a { color: #0849a3; }
+  :root { color-scheme: light dark; --surface: #ffffff; --ink: #17212e; --link: #0849a3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --surface: #111827; --ink: #f3f4f6; --link: #93c5fd; }
+  }
+  body { font: 1.125rem/1.55 system-ui, sans-serif; margin: auto; padding: 1rem; max-width: 42rem; color: var(--ink); background: var(--surface); }
+  a { color: var(--link); }
   summary { cursor: pointer; min-block-size: 3rem; padding: .5rem; box-sizing: border-box; }
   details { margin-block: .6rem; border: 1px solid currentColor; border-radius: .25rem; }
   details > p { margin: .25rem .75rem .75rem; }
