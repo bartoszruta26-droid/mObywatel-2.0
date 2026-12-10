@@ -183,8 +183,8 @@ internal fun mailRecipientSuggestions(contacts: List<MailContact>, input: String
     val term = input.substringAfterLast(',').trim()
     if (term.isBlank()) return emptyList()
     val already = mailAddresses(input.substringBeforeLast(',', "")).map { it.lowercase(Locale.ROOT) }.toSet()
-    return contacts.filter { it.matches(term) }.flatMap { it.emails }
-        .distinctBy { it.lowercase(Locale.ROOT) }.filter { it.lowercase(Locale.ROOT) !in already }.take(8)
+    return contacts.asSequence().filter { it.matches(term) }.flatMap { it.emails }
+        .distinctBy { it.lowercase(Locale.ROOT) }.filter { it.lowercase(Locale.ROOT) !in already }.take(8).toList()
 }
 
 internal fun mailApplySuggestion(input: String, suggestion: String): String =
