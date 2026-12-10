@@ -203,27 +203,7 @@ private fun categoryIconFor(category: String): Int? = when (category) {
 
 @Composable
 internal fun QrToolsScreen() {
-    var activeGenerator by remember { mutableStateOf("owd") }
-    BackHandler(enabled = activeGenerator != "owd") { activeGenerator = "owd" }
-    when (activeGenerator) {
-        "vcard" -> Column(Modifier.fillMaxSize()) { QrSubscreenHeader("Wróć do generatorów") { activeGenerator = "owd" }; Box(Modifier.weight(1f)) { VCardQrScreen() } }
-        "contact_business_card" -> Box(Modifier.fillMaxSize()) {
-            ContactBusinessCardScreen(onBack = { activeGenerator = "owd" })
-        }
-        "file_transfer" -> Column(Modifier.fillMaxSize()) { QrSubscreenHeader("Wróć do generatorów") { activeGenerator = "owd" }; Box(Modifier.weight(1f)) { QrFileTransferScreen() } }
-        "url" -> Column(Modifier.fillMaxSize()) { QrSubscreenHeader("Wróć do generatorów") { activeGenerator = "owd" }; Box(Modifier.weight(1f)) { WebsiteQrScreen() } }
-        else -> OwdHubScreen(
-            onOpenVCard = { activeGenerator = "vcard" },
-            onOpenWebsite = { activeGenerator = "url" },
-            onOpenContactBusinessCard = { activeGenerator = "contact_business_card" },
-            onOpenFileTransfer = { activeGenerator = "file_transfer" }
-        )
-    }
-}
-
-@Composable
-private fun QrSubscreenHeader(label: String, onBack: () -> Unit) {
-    Text("‹  $label", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 20.dp, vertical = 8.dp))
+    OwdHubScreen()
 }
 
 @Composable
@@ -430,7 +410,7 @@ private fun QrActionTile(title: String, subtitle: String, icon: ImageVector, tag
 }
 
 @Composable
-private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onOpenContactBusinessCard: () -> Unit, onOpenFileTransfer: () -> Unit) {
+private fun OwdHubScreen() {
     val context = LocalContext.current
     var offerQr by remember { mutableStateOf<Bitmap?>(null) }
     var offerQrRemainingSeconds by remember { mutableIntStateOf(0) }
@@ -465,8 +445,10 @@ private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onO
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Generatory kodów i Obywatelska Wymiana Danych", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall)
-        QrActionTile("Wizytówka kontaktowa vCard 4.0", "Dane osoby lub organizacji, zapis VCF i kod QR.",
-            Icons.Filled.Badge, "qr-contact-card", onOpenContactBusinessCard)
+        InlineMenuEntry("Wizytówka kontaktowa vCard 4.0", "Dane osoby lub organizacji, zapis VCF i kod QR.", "qr-contact-card") { collapse ->
+            ContactBusinessCardScreen(embedded = true, onBack = collapse)
+        }
+        InlineMenuEntry("Oferta sesji OWD", "Generowanie kodu po potwierdzeniu.", "qr-section-create") {
         QrActionTile("Utwórz kod QR sesji OWD", "Jedno dotknięcie — oferta sesji ważna 180 sekund, bez danych osobowych.",
             Icons.Filled.QrCode2, "qr-create-offer") {
             offerQr = null
@@ -497,6 +479,8 @@ private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onO
                 }
             }
         }
+        }
+        InlineMenuEntry("Odbiór oferty OWD", "Skanowanie uruchamiane osobnym przyciskiem.", "qr-section-scan") {
         QrActionTile("Skanuj kod QR OWD", "Rozpoznaj i zweryfikuj ofertę drugiego urządzenia.",
             Icons.Filled.QrCode2, "qr-scan-offer") {
             scanLauncher.launch(ScanOptions().apply {
@@ -506,12 +490,16 @@ private fun OwdHubScreen(onOpenVCard: () -> Unit, onOpenWebsite: () -> Unit, onO
                 setOrientationLocked(false)
             })
         }
-        QrActionTile("Transfer plików przez QR", "Wyślij lub odbierz mały plik przez jeden kod albo animowaną sekwencję.",
-            Icons.Filled.QrCode2, "qr-file-transfer", onOpenFileTransfer)
-        QrActionTile("Generator QR z pliku vCard", "Wczytaj istniejący plik VCF lub użyj danych kontaktowych.",
-            Icons.Filled.Badge, "qr-vcard-generator", onOpenVCard)
-        QrActionTile("Kod QR strony internetowej", "Wprowadź adres URL i zapisz grafikę QR.",
-            Icons.Filled.Public, "qr-website-generator", onOpenWebsite)
+        }
+        InlineMenuEntry("Transfer plików przez QR", "Wyślij lub odbierz mały plik.", "qr-file-transfer") {
+            QrFileTransferScreen(embedded = true)
+        }
+        InlineMenuEntry("Generator QR z pliku vCard", "Wczytaj plik VCF lub użyj danych kontaktowych.", "qr-vcard-generator") {
+            VCardQrScreen(embedded = true)
+        }
+        InlineMenuEntry("Kod QR strony internetowej", "Wprowadź adres URL i zapisz grafikę QR.", "qr-website-generator") {
+            WebsiteQrScreen(embedded = true)
+        }
         if (sessionMessage.isNotBlank()) Text(sessionMessage, color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall)
         Text("Oferty OWD nie zawierają danych osobowych. Właściwy transfer wymaga osobnego bezpiecznego połączenia i autoryzacji odbiorcy.",
@@ -573,7 +561,7 @@ private fun SaveQrImageButton(bitmap: Bitmap, fileName: String) {
 }
 
 @Composable
-private fun WebsiteQrScreen() {
+private fun WebsiteQrScreen(embedded: Boolean = false) {
     val context = LocalContext.current
     var address by remember { mutableStateOf("https://") }
     var branding by remember { mutableStateOf(QR_BRAND_NONE) }
@@ -599,7 +587,7 @@ private fun WebsiteQrScreen() {
         }
     }
     val qrBitmap = qrResult?.getOrNull()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Kod QR strony internetowej", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Kod zawiera adres strony. Zeskanowanie otworzy go w przeglądarce po zatwierdzeniu przez użytkownika.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Adres strony (URL)") }, placeholder = { Text("https://example.org") }, singleLine = true)
@@ -620,7 +608,7 @@ private fun WebsiteQrScreen() {
     }
 }
 @Composable
-private fun VCardQrScreen() {
+private fun VCardQrScreen(embedded: Boolean = false) {
     val context = LocalContext.current
     val contactFields = remember {
         val profile = DemoIdentityStore.load(context)
@@ -686,7 +674,7 @@ private fun VCardQrScreen() {
         }
     }
     val qrBitmap = qrResult?.getOrNull()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Kod QR", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Generator kodu kontaktowego", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("Utwórz kod QR zawierający wizytówkę vCard. Zgodna aplikacja odbiorcy może odczytać dane i zaproponować zapis kontaktu.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
