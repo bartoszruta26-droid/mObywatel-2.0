@@ -51,3 +51,8 @@ Baza #412: `9a9ac18c65fa375ea5c593eaf2be5e61da4af331`. Gałąź: `fix/inline-scr
 - Dodano dwa testy Compose: przełączanie i zwijanie modułów z widoczną listą oraz narzędzie TTS w przewijanym rodzicu. Odczyt kodu potwierdza zakres; nie przeprowadzono kompilacji lokalnej ani pełnego cyklu RED/GREEN.
 - Nie zmieniono transportu, sekretów, magazynu, uprawnień, operacji na Tables ani integracji medycznej. Nie zapisano sekretów i treści użytkownika w stanie systemowym. Zwijanie nadrzędnej sekcji wciąż może kończyć aktywną kompozycję; blokada zagnieżdżonych operacji Tables i zachowanie szkiców wymagają odrębnego NAV-06. Nie uznano NAV-04/05 za ukończone.
 - Context7: potwierdzenie jednego nadrzędnego przewijania oraz cyklu życia rememberCoroutineScope. Replit: brak projektu mObywatel-2.0.
+
+
+## Kontynuacja REF-04 — podział Nextcloud
+
+Baza pakietu #413: `412a3c62f4167e644504039b3c280a8fff46020e`. Wydzielono `NextcloudTablesPanel.kt` (237 linii) oraz `OfficialDeadlinePanel.kt` (82 linie, wraz z istniejącym OfficialDeadlinePlan). `NextcloudSettingsScreen.kt`: 469 → 180 linii. Liczenie obejmuje końcowy pusty wiersz. Zmieniła się organizacja kodu, nie liczba operacji ani zachowanie. Porównanie odczytanych treści trzech komponentów z bazą: identyczne po uwzględnieniu zmiany widoczności dwóch funkcji private → internal oraz importów. Nie zmieniono protokołów, magazynowania sekretów, mutacji Tables, walidacji terminów ani zabezpieczeń. Wymagane CI i testy na urządzeniu. Nadal otwarte: wydzielenie formularza połączenia, NAV-06 (cykl życia i szkice) oraz dalsze testy nawigacji. Nie deklaruje się poprawy szybkości bez pomiarów.
