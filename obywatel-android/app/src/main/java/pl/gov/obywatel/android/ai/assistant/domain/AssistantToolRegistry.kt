@@ -5,6 +5,7 @@ package pl.gov.obywatel.android.ai.assistant.domain
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -346,6 +347,9 @@ class AssistantToolRegistry(
         // The authorization adapter controls permission checks, not the result
         // of a tool that actually ran. Record that result at the callback boundary.
         val actualResult = AtomicReference<AssistantToolResult?>(null)
+        // A buggy authorization adapter can return while its callback is suspended.
+        // Wait for that already-started action before reporting its outcome.
+        val actionFinished = CompletableDeferred<Unit>()
         val authorizationResult = try {
             executionAuthorization.executeIfAuthorized(
                 policy = policy,
@@ -363,27 +367,29 @@ class AssistantToolRegistry(
                 } else {
                     // Once admitted, the effect has begun and the result must not
                     // be misleadingly changed to "rejected" by a later close.
-                    val result = try {
-                        currentCoroutineContext().ensureActive()
-                        tool.execute(proposal.argumentsJson)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+                    try {
+                        val result = try {
+                            currentCoroutineContext().ensureActive()
+                            tool.execute(proposal.argumentsJson)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+                        }
+                        actualResult.set(result)
+                        result
+                    } finally {
+                        // Also unblock a waiting dispatcher if execution was cancelled.
+                        actionFinished.complete(Unit)
                     }
-                    actualResult.set(result)
-                    result
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // An error in the authorization adapter after the tool completed
-            // must not erase a real effect or encourage unsafe retries.
-            actualResult.get()?.let { return AssistantToolDispatchResult.Executed(it) }
-            return AssistantToolDispatchResult.Rejected(
-                AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
-            )
+            // A thrown adapter exception does not prove that the action was never
+            // started: check the completed callback before reporting rejection.
+            null
         } finally {
             // A callback saved by the authorization adapter expires on return,
             // including rejection, exception and cancellation paths.
@@ -391,15 +397,19 @@ class AssistantToolRegistry(
         }
 
         currentCoroutineContext().ensureActive()
-        // Report the completed action, even if a buggy adapter later rejects it.
-        actualResult.get()?.let { return AssistantToolDispatchResult.Executed(it) }
+        if (actionState.get() == 1) {
+            // The adapter may have exited before the action finished. Awaiting is
+            // cancellable and never authorizes a callback that was not started.
+            actionFinished.await()
+            actualResult.get()?.let { return AssistantToolDispatchResult.Executed(it) }
+        }
         if (actionState.get() != 1 && !calls.lease.isOpen()) {
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
             )
         }
         return when (authorizationResult) {
-            is AssistantToolExecutionAuthorizationResult.Executed ->
+            is AssistantToolExecutionAuthorizationResult.Executed, null ->
                 AssistantToolDispatchResult.Rejected(
                     AssistantToolRejection.EXECUTION_AUTHORIZATION_UNAVAILABLE
                 )
