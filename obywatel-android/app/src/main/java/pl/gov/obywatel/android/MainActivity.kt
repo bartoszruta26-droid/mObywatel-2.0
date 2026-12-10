@@ -2689,7 +2689,7 @@ private fun DocumentVisibilitySettingsScreen(
 }
 
 @Composable
-internal fun ContactBusinessCardScreen(onBack: () -> Unit) {
+internal fun ContactBusinessCardScreen(embedded: Boolean = false, onBack: () -> Unit) {
     val context = LocalContext.current
     val fields = remember { mutableStateMapOf<String, String>().apply {
         putAll(OfficialDocumentStore.load(context)["contact_business_card"].orEmpty())
@@ -2798,9 +2798,9 @@ internal fun ContactBusinessCardScreen(onBack: () -> Unit) {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
+        if (!embedded) Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 5.dp))
         Text("Wizytówka kontaktowa", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Edytowalna wizytówka osoby, specjalisty lub organizacji. Dane są przechowywane lokalnie. Kod QR nie potwierdza tożsamości, kwalifikacji ani umocowania.",
@@ -3051,22 +3051,13 @@ private fun SettingsMenuScreen(
     recoveryRestored: Uri?,
     importStatus: String
 ) {
-    var showRecovery by remember { mutableStateOf(false) }
     var selectedAndroidIntegration by rememberSaveable { mutableStateOf<String?>(null) }
-    var showDevelopmentMenu by rememberSaveable { mutableStateOf(false) }
+
     val selectedCapability = AndroidIntegrationPlan.findCapability(selectedAndroidIntegration)
     val settingsScrollState = rememberScrollState()
-    if (showDevelopmentMenu) {
-        DevelopmentMenuScreen(onBack = { showDevelopmentMenu = false })
-        return
-    }
     if (selectedCapability != null) {
         BackHandler { selectedAndroidIntegration = null }
         AndroidIntegrationPreparationScreen(selectedCapability, onBack = { selectedAndroidIntegration = null })
-        return
-    }
-    if (showRecovery) {
-        AutomaticRecoverySettingsScreen(onAutomaticRestore, recoveryRestored, onBack = { showRecovery = false })
         return
     }
     Column(
@@ -3081,16 +3072,21 @@ private fun SettingsMenuScreen(
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
         CollapsibleGraphicSettingsSection("Komunikacja i integracje") {
-            ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
-            ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
+            InlineMenuEntry("Ustawienia AI", "Tryb pracy, rozmowy i modele", "settings-inline-ai") { collapse ->
+                InlineMenuViewport { AiSettingsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Poczta elektroniczna", "Konto, IMAP, POP3 i SMTP", "settings-inline-mail") { collapse ->
+                InlineMenuViewport { MailSettingsScreen(onBack = collapse) }
+            }
             ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
-            ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", Icons.Filled.Business, onManageNextcloud)
+            InlineMenuEntry("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", "settings-inline-nextcloud") { collapse ->
+                InlineMenuViewport { NextcloudSettingsScreen(onBack = collapse, embedded = true) }
+            }
             ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
             ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
         }
-        CollapsibleGraphicSettingsSection("Plan rozwoju aplikacji") {
-            ProfileActionCard("Centrum rozwoju", "AI, medycyna, poczta, Nextcloud i pozostałe moduły — plan / do weryfikacji",
-                Icons.Filled.Settings, { showDevelopmentMenu = true })
+        CollapsibleGraphicSettingsSection("Funkcje w przygotowaniu") {
+            DevelopmentMenuScreen(onBack = {}, embedded = true)
         }
         AndroidIntegrationPlanSection(onOpenCapability = { selectedAndroidIntegration = it })
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
@@ -3121,8 +3117,9 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.ImageIcon, onOpenImportedDocuments)
         }
         CollapsibleGraphicSettingsSection("Kopie zapasowe i przenoszenie danych") {
-        MoreResourceTile("Automatyczna kopia zaszyfrowana", "3 poddokumenty", R.drawable.lib_ic_lock,
-            "Otwórz  ›", modifier = Modifier.testTag("settings-automatic-recovery")) { showRecovery = true }
+        InlineMenuEntry("Automatyczna kopia zaszyfrowana", "3 poddokumenty", "settings-automatic-recovery") { collapse ->
+            InlineMenuViewport { AutomaticRecoverySettingsScreen(onAutomaticRestore, recoveryRestored, onBack = collapse) }
+        }
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Eksport obejmuje pola profilu i ewidencji, w tym załączone dane tekstowe. Plik może zawierać dane wrażliwe — przechowuj go bezpiecznie.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         ProfileActionCard("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", Icons.Filled.Description, onExportAll)
