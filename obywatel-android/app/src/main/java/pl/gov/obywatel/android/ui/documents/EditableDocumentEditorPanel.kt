@@ -60,7 +60,8 @@ internal fun EditableDocumentEditorPanel(
     assistantDraftNowEpochMillis: Long? = null,
     onAssistantDraftChanged: ((DocumentDraft) -> Unit)? = null,
     onAssistantDraftApproved: ((DocumentDraft) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    exportBusy: Boolean = false
 ) {
     val context = LocalContext.current
     var current by remember(document.id) { mutableStateOf(document) }
@@ -199,11 +200,14 @@ internal fun EditableDocumentEditorPanel(
         }
         DocumentPreviewSection(current)
         Text("Eksport DOCX", style = MaterialTheme.typography.titleMedium)
+        if (exportBusy) Text("Eksport DOCX jest w toku.", style = MaterialTheme.typography.bodySmall)
         Button(
+            enabled = !exportBusy,
             onClick = { onExport(current, DocxExportMode.FAITHFUL_LAYOUT) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Eksportuj — wierny układ PDF") }
         OutlinedButton(
+            enabled = !exportBusy,
             onClick = { onExport(current, DocxExportMode.FREE_EDITING) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Eksportuj — swobodna edycja") }

@@ -132,8 +132,8 @@ class EditableDocxExporter {
         val boxWidthEmu = if (faithful) (bounds!!.width * pageWidthEmu).toLong() else (5.8 * 914400).toLong()
         val boxHeightEmu = if (faithful) (bounds!!.height * pageHeightEmu).toLong() else (boxWidthEmu * aspect).toLong()
         // Fit the image inside the source rectangle without distorting its aspect ratio.
-        val scale = minOf(1.0, boxWidthEmu.toDouble() / (boxHeightEmu / aspect).coerceAtLeast(1.0))
-        val cx = (boxWidthEmu * scale).toLong().coerceAtLeast(1L)
+        val cx = if (faithful) minOf(boxWidthEmu, (boxHeightEmu / aspect).toLong()).coerceAtLeast(1L)
+            else boxWidthEmu.coerceAtLeast(1L)
         val cy = (cx * aspect).toLong().coerceAtLeast(1L)
         val x = if (faithful) (bounds!!.left * pageWidthEmu).toLong() + (boxWidthEmu - cx) / 2L else 0L
         val y = if (faithful) (bounds!!.top * pageHeightEmu).toLong() + (boxHeightEmu - cy) / 2L else 0L

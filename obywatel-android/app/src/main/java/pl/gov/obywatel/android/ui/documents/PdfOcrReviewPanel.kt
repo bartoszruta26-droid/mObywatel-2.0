@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.gov.obywatel.android.ActivityDiagnostics
@@ -61,6 +64,8 @@ import pl.gov.obywatel.android.documentprocessing.PaddleOcrModelInstaller
 import pl.gov.obywatel.android.documentprocessing.PaddleOcrTextRecognizerEngine
 import pl.gov.obywatel.android.documentprocessing.PdfPageProcessingResult
 
+private data class PendingDocxExport(val sourceUri: Uri, val bytes: ByteArray)
+
 @Composable
 internal fun PdfOcrReviewPanel(
     uri: Uri,
@@ -71,6 +76,7 @@ internal fun PdfOcrReviewPanel(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val latestUri by rememberUpdatedState(uri)
     val results = remember(uri) { mutableStateListOf<PdfPageProcessingResult>() }
     var dialogVisible by remember(uri) { mutableStateOf(false) }
     var isProcessing by remember(uri) { mutableStateOf(false) }
@@ -85,31 +91,36 @@ internal fun PdfOcrReviewPanel(
     var editableDocument by remember(uri) { mutableStateOf<EditableDocument?>(null) }
     var editorLoading by remember(uri) { mutableStateOf(false) }
     var pendingImageBlockId by remember(uri) { mutableStateOf<String?>(null) }
-    var pendingDocxBytes by remember(uri) { mutableStateOf<ByteArray?>(null) }
+    // Keep ownership across URI changes until the picker or writer finishes.
+    var exportBusy by remember { mutableStateOf(false) }
+    var pendingDocxExport by remember { mutableStateOf<PendingDocxExport?>(null) }
 
     val docxLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     ) { destination ->
-        val bytes = pendingDocxBytes
-        if (destination != null && bytes != null) {
+        val pending = pendingDocxExport ?: return@rememberLauncherForActivityResult
+        pendingDocxExport = null
+        if (destination != null && pending.sourceUri == latestUri) {
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(destination)?.use { it.write(bytes) }
+                        context.contentResolver.openOutputStream(destination)?.use { it.write(pending.bytes) }
                             ?: throw IllegalStateException("Nie można zapisać pliku DOCX.")
                     }
                     ActivityHistoryStore.record(context, "Dokumenty", "Zapisano dokument DOCX", "Format: DOCX")
                     ActivityDiagnostics.record(context, "pdf.docx", "Zapisanie dokumentu DOCX", "Powodzenie")
-                    modelStatus = "Zapisano dokument DOCX."
+                    if (pending.sourceUri == latestUri) modelStatus = "Zapisano dokument DOCX."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     ActivityDiagnostics.record(context, "pdf.docx", "Zapisanie dokumentu DOCX", "Błąd", error = failure)
-                    error = failure.message ?: "Nie udało się zapisać DOCX."
+                    if (pending.sourceUri == latestUri) error = failure.message ?: "Nie udało się zapisać DOCX."
                 } finally {
-                    pendingDocxBytes = null
+                    exportBusy = false
                 }
             }
         } else {
-            pendingDocxBytes = null
+            exportBusy = false
         }
     }
 
@@ -237,26 +248,42 @@ internal fun PdfOcrReviewPanel(
         EditableDocumentEditorPanel(
             document = document,
             onDocumentChanged = { editableDocument = it },
-            onExport = { edited, mode ->
+            onExport = exportDocx@{ edited, mode ->
+                if (exportBusy || uri != latestUri) return@exportDocx
+                val sourceUri = uri
+                exportBusy = true
+                error = null
                 scope.launch {
+                    var awaitingDestination = false
                     try {
                         val bytes = withContext(Dispatchers.IO) {
                             EditableDocxExporter().exportToByteArray(edited, mode)
                         }
-                        pendingDocxBytes = bytes
+                        if (sourceUri != latestUri) return@launch
                         ActivityHistoryStore.record(context, "Import i eksport", "Wygenerowano dokument DOCX", "Tryb: ${if (mode == DocxExportMode.FAITHFUL_LAYOUT) "wierny układ" else "swobodna edycja"}")
                         ActivityDiagnostics.record(context, "pdf.docx", "Eksport dokumentu do DOCX", "Powodzenie")
                         val suffix = if (mode == DocxExportMode.FAITHFUL_LAYOUT) "wierny-uklad" else "edycja"
+                        currentCoroutineContext().ensureActive()
+                        pendingDocxExport = PendingDocxExport(sourceUri, bytes)
                         docxLauncher.launch("${displayName.substringBeforeLast('.', displayName)}-$suffix.docx")
+                        awaitingDestination = true
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (failure: Exception) {
-                        error = failure.message ?: "Nie udało się wygenerować DOCX."
+                        if (sourceUri == latestUri) error = failure.message ?: "Nie udało się wygenerować DOCX."
+                    } finally {
+                        if (!awaitingDestination) {
+                            pendingDocxExport = null
+                            exportBusy = false
+                        }
                     }
                 }
             },
             onReplaceImage = { blockId ->
                 pendingImageBlockId = blockId
                 imageLauncher.launch("image/*")
-            }
+            },
+            exportBusy = exportBusy
         )
     }
 

@@ -148,8 +148,8 @@ class EditableDocxExporterTest {
         val faithfulXml = faithful.getValue("word/document.xml").decodeToString()
         val editableXml = editable.getValue("word/document.xml").decodeToString()
         assertTrue("Wierny układ powinien pozycjonować grafikę względem strony.", faithfulXml.contains("<wp:anchor"))
-        assertTrue("Grafika powinna zachować współrzędną X wynikającą z geometrii źródłowej.",
-            faithfulXml.contains("<wp:positionH relativeFrom=\"page\"><wp:posOffset>906780</wp:posOffset>"))
+        assertTrue("Kwadratowy obraz powinien być wyśrodkowany w szerszym prostokącie źródłowym.",
+            faithfulXml.contains("<wp:positionH relativeFrom=\"page\"><wp:posOffset>2013839</wp:posOffset>"))
         assertTrue("Tryb swobodny powinien używać przepływu tekstu.", editableXml.contains("<wp:inline"))
         assertTrue("Tryb swobodny nie powinien kotwiczyć grafiki do strony.", !editableXml.contains("<wp:anchor"))
         assertNotEquals(
