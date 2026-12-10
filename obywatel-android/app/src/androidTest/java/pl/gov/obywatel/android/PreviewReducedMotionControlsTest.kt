@@ -26,7 +26,7 @@ class PreviewReducedMotionControlsTest {
         }
         composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Animacja niedostępna"))
-        composeRule.onNodeWithText("Animacje wyłączone w ustawieniach systemu").assertIsDisplayed()
+        composeRule.onNodeWithText("Animacja niedostępna: system ogranicza ruch lub nie można odczytać jego ustawienia.").assertIsDisplayed()
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
 
@@ -37,7 +37,7 @@ class PreviewReducedMotionControlsTest {
         }
         composeRule.runOnIdle { allowed.value = true }
         composeRule.onNodeWithText("Animuj").assertIsEnabled()
-        composeRule.onNodeWithText("Animacje wyłączone w ustawieniach systemu").assertDoesNotExist()
+        composeRule.onNodeWithText("Animacja niedostępna: system ogranicza ruch lub nie można odczytać jego ustawienia.").assertDoesNotExist()
     }
 
     @Test fun restoredPreferenceRequiresExplicitActionAndDoesNotTriggerCallback() {
