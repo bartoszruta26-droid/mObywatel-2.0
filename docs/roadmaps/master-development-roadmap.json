@@ -370,8 +370,8 @@
           "acceptance": "Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.",
           "focus": "Domknąć jeden przepływ dokumentu przez asystenta",
           "status": "partial",
-          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main.",
-          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji.",
+          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie.",
+          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation.",
           "dependsOn": [
             "MASTER-03-01",
             "MASTER-01-02"
@@ -380,13 +380,16 @@
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftAssistantWorkflow.kt",
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/DocumentProcessingEngine.kt",
             "docs/architecture/assistant-document-draft-workflow.md",
-            "docs/audits/ai-cancellation-and-output-limit-2026-12-10.md"
+            "docs/audits/ai-cancellation-and-output-limit-2026-12-10.md",
+            "docs/audits/draft-template-limits-and-json-2026-12-10.md"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
-          "continuationRef": "progress.aiManualRepairContinuation",
+          "continuationRef": "progress.documentDraftRepairContinuation",
           "supportingFindingRefs": [
-            "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES"
+            "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES",
+            "DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS",
+            "DOCUMENT_DRAFT_LENIENT_JSON"
           ]
         },
         {
@@ -3839,6 +3842,30 @@
         "implementationTreeSha": "fb850f174bda0ce12fe7136f3b0fbb489386e21c",
         "localValidationRef": "progress.aiManualRepairContinuation.localValidations[1]",
         "nextStep": "Odebrać integrację aktualnego kandydata z main osobno; nie powtarzać wykonanej naprawy. Pełny zakres zadania MASTER pozostaje częściowy."
+      },
+      {
+        "key": "DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "summary": "Limit długości pola ze szablonu ginął przy tworzeniu szkicu; ręczna korekta i potwierdzenie mogły go przekroczyć. Naprawiono oba miejsca tworzenia pól i ochronę edycji w UI.",
+        "implementationCommit": "99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717",
+        "candidateCommit": "99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717",
+        "candidateTreeSha": "bdace341e4d52a3cb9fd2253963c406b4d88fc13",
+        "continuationRef": "progress.documentDraftRepairContinuation",
+        "evidencePath": "docs/audits/draft-template-limits-and-json-2026-12-10.md",
+        "nextStep": "Odebrać poprawkę przy integracji pełnego przepływu szkicu; wynik JVM nie zastępuje walidacji Androida ani scalenia do main."
+      },
+      {
+        "key": "DOCUMENT_DRAFT_LENIENT_JSON",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "summary": "Parser propozycji przyjmował tekst po obiekcie JSON oraz niestandardową składnię. Używa teraz wspólnego ścisłego dekodera i jawnie kontrolowanej konwersji surowego UTF-16 do UTF-8.",
+        "implementationCommit": "99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717",
+        "candidateCommit": "99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717",
+        "candidateTreeSha": "bdace341e4d52a3cb9fd2253963c406b4d88fc13",
+        "continuationRef": "progress.documentDraftRepairContinuation",
+        "evidencePath": "docs/audits/draft-template-limits-and-json-2026-12-10.md",
+        "nextStep": "Odebrać poprawkę przy integracji pełnego przepływu szkicu; wynik JVM nie zastępuje walidacji Androida ani scalenia do main."
       }
     ],
     "androidPlanDelivery": {
@@ -5282,6 +5309,173 @@
         "Podłączyć LLM i generowanie szkicu do właściwego przepływu UI z produkcyjnym katalogiem i aktualnymi dowodami zaufania.",
         "Uzgodnić źródła istniejących PR i odebrać integrację do main osobno, z zachowaniem historii i obecnego trybu bez nowych workflow Androida.",
         "Zachować poprzednie dowody 105/105, 61/61, 79/79 oraz CI i APK po #397 przy ich własnych wersjach."
+      ],
+      "nextContinuationRef": "progress.documentDraftRepairContinuation"
+    },
+    "documentDraftRepairContinuation": {
+      "date": "2026-12-10",
+      "observedAt": "2026-12-10T05:50:02Z",
+      "timezone": "Europe/Warsaw",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTasks": [
+        "MASTER-03-02"
+      ],
+      "auditPath": "docs/audits/draft-template-limits-and-json-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717",
+      "sourceTreeSha": "bdace341e4d52a3cb9fd2253963c406b4d88fc13",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717",
+      "previousCandidateSha": "7bc1ef73b9d2d5adacb924d285c90df796dac370",
+      "previousContinuationRef": "progress.aiManualRepairContinuation",
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "mergedToMain": false,
+      "fullMasterTasksCompleted": false,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "scheduleChanged": false,
+      "findingRefs": [
+        "DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS",
+        "DOCUMENT_DRAFT_LENIENT_JSON"
+      ],
+      "codeCommits": [
+        {
+          "sha": "99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717",
+          "treeSha": "bdace341e4d52a3cb9fd2253963c406b4d88fc13",
+          "parentSha": "7bc1ef73b9d2d5adacb924d285c90df796dac370",
+          "findings": [
+            "DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS",
+            "DOCUMENT_DRAFT_LENIENT_JSON"
+          ]
+        }
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T05:50:02Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommitAtCheck": true,
+        "commitParentAndTreeConfirmed": true,
+        "localCodeCommit": "4943e44425023ab25de310b1e7bf2508b2f7dc11",
+        "remoteCodeTreeEqualsLocalTree": true
+      },
+      "sourceBlobs": {
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormDraftAdapter.kt": "96cd7f62040e9f3c542eff3a047329d4e0c2ecc7",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/DocumentDraftProposalParser.kt": "cb1d47671fb7cf7bef90c26621549303dd6ea5f1",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraft.kt": "d6b1df3218210c362162c0bcdf9f40d482137deb",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/AssistantDocumentDraftReviewPanel.kt": "8d29929d49e5452a024d4c7d92b438ea1846221a",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormDraftAdapterTest.kt": "02171a9c34f6b9f60a8c41211a4cc2be2b199864",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/DocumentDraftProposalParserTest.kt": "f95c94b8cc395fd88da5973a85bb22a6472f3cda",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/DocumentDraftTemplateLimitsTest.kt": "b4a891b06782252e489af33fb9f446644a73b1a9",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftTest.kt": "83ccd271fe3d2b8be46082a8ca6353e7118caafc"
+      },
+      "localValidationScope": "two_separate_targeted_jvm_runs_on_recorded_source_blobs",
+      "testsRunAcrossSuites": 54,
+      "failuresAcrossSuites": 0,
+      "newRegressionMethods": 12,
+      "toolchain": {
+        "kotlin": "2.2.21",
+        "junit": "4.13.2",
+        "coroutines": "1.9.0",
+        "jvmTarget": 17
+      },
+      "localValidations": [
+        {
+          "classes": [
+            {
+              "class": "DocumentDraftTest",
+              "testsRun": 11,
+              "newRegressionMethods": 2
+            },
+            {
+              "class": "DocumentDraftTemplateLimitsTest",
+              "testsRun": 4,
+              "newRegressionMethods": 4
+            },
+            {
+              "class": "DocumentDraftProposalParserTest",
+              "testsRun": 13,
+              "newRegressionMethods": 5
+            },
+            {
+              "class": "DocumentDraftAssistantWorkflowTest",
+              "testsRun": 20,
+              "newRegressionMethods": 0
+            }
+          ],
+          "testsRun": 48,
+          "failures": 0,
+          "productionFiles": 18,
+          "testFiles": 4,
+          "durationSeconds": 0.614,
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-6f2ajrma",
+          "beforeFix": [
+            {
+              "scope": "DocumentDraftTest plus new DocumentDraftTemplateLimitsTest",
+              "testsRun": 13,
+              "failures": 3,
+              "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-xhcgr9cj"
+            },
+            {
+              "scope": "DocumentDraftProposalParserTest",
+              "testsRun": 13,
+              "failures": 3,
+              "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-h6pxa7hi"
+            }
+          ],
+          "validatedBlobs": {
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/data/DocumentDraftProposalParser.kt": "cb1d47671fb7cf7bef90c26621549303dd6ea5f1",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraft.kt": "d6b1df3218210c362162c0bcdf9f40d482137deb",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/DocumentDraftProposalParserTest.kt": "f95c94b8cc395fd88da5973a85bb22a6472f3cda",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/DocumentDraftTemplateLimitsTest.kt": "b4a891b06782252e489af33fb9f446644a73b1a9",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/domain/DocumentDraftTest.kt": "83ccd271fe3d2b8be46082a8ca6353e7118caafc"
+          }
+        },
+        {
+          "class": "OfficialFormDraftAdapterTest",
+          "testsRun": 6,
+          "failures": 0,
+          "newRegressionMethods": 1,
+          "productionFiles": 19,
+          "testFiles": 1,
+          "durationSeconds": 0.175,
+          "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-78czat6_",
+          "beforeFix": {
+            "testsRun": 6,
+            "failures": 1,
+            "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-wxsgsqxf"
+          },
+          "validatedBlobs": {
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormDraftAdapter.kt": "96cd7f62040e9f3c542eff3a047329d4e0c2ecc7",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormDraftAdapterTest.kt": "02171a9c34f6b9f60a8c41211a4cc2be2b199864"
+          }
+        }
+      ],
+      "uiValidation": "static_review_only",
+      "independentCodeReview": "no_blocking_finding_in_changed_parser_and_domain",
+      "workflowRuns": [],
+      "observedBranchWorkflowCount": 0,
+      "androidCompilationRun": false,
+      "androidInstrumentationRun": false,
+      "nativeInferenceRun": false,
+      "apkBuilt": false,
+      "unicodeScope": "Encoder REPORT odrzuca błędne surowe UTF-16. Nie zmieniano zachowania wspólnego dekodera dla samotnego surogatu zapisanego jako sekwencja ucieczki JSON.",
+      "reviewCandidates": [
+        {
+          "key": "MODEL_INSTALL_CONCURRENT_REGISTRY_COMMIT",
+          "ownerTask": "MASTER-01-02",
+          "status": "requires_reproduction",
+          "evidenceLevel": "static_code_review_only",
+          "currentUiPathConfirmed": false,
+          "summary": "Późny upsert instalacji A po instalacji i aktywacji B może nadpisać active=false; wariant z remove B wymaga sprawdzenia rekordu usuniętego pliku.",
+          "evidencePaths": [
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelInstallationCoordinator.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/catalog/ModelCatalogInfrastructure.kt"
+          ],
+          "nextStep": "Najpierw odtworzyć przeplot dwóch koordynatorów przez istniejący callback zegara w celowanym JVM, następnie zaprojektować krótką atomową fazę zatwierdzania i poprawne wycofanie."
+        }
+      ],
+      "remaining": [
+        "Odczytać świeży stan tej samej gałęzi i roadmapy przed kolejną pracą; nie powtarzać zamkniętego zakresu tego commitu.",
+        "Podłączyć LLM, katalog zaufania i pełny przepływ szkicu oraz osobno odebrać integrację do main.",
+        "Zachować poprzednie wyniki 105/105, 43 testów oraz wcześniejsze CI/APK przy ich własnych wersjach."
       ]
     }
   },

@@ -5,9 +5,9 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 06:36:33 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `a5918a0360cf3a87aec262e2bcac9d81e4e717b5` na gałęzi `fix/ai-model-repairs-20261210` dodaje anulowanie szkicu i poprawne liczenie limitu odpowiedzi: 20/20 oraz 23/23 w dwóch celowanych zestawach JVM. Nie jest scalony do main ani wydany jako APK. Poprzedni wynik 105/105 i wszystkie wcześniejsze dowody pozostają przy swoich wersjach.
+**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 06:50:02 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717` na gałęzi `fix/ai-model-repairs-20261210` zachowuje limity pól podczas przeglądu szkicu i wymaga ścisłego JSON: 48/48 oraz 6/6 w dwóch celowanych zestawach JVM. Nie jest scalony do main ani wydany jako APK. Poprzednie wyniki 105/105, 43 testów i wszystkie wcześniejsze dowody pozostają przy swoich wersjach.
 
-[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md)
+[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md) · [Limity pól i ścisły JSON](../audits/draft-template-limits-and-json-2026-12-10.md)
 
 ## Najbliższa kolejka
 
@@ -36,7 +36,7 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | Modele AI | #396 dostarczył naprawy instalatora, a #397 rzeczywisty adapter LLM i lokalną obsługę instalacji w UI. PR #397 i jego wynikowy main `131eb29…` mają pełny odbiór CI. MASTER-01-01/02 pozostają częściowe. |
 | Bieżąca wersja main | `00248dddb06bc6b2809d6d18cc2a39027705c662`, drzewo `82d13374d7f63775fb963a3815ffc1d24720b832`, po dokumentacyjnym #400; odczyt 10 grudnia o 06:18:12 Europe/Warsaw. |
 | Ostatni pełny odbiór aplikacji | `131eb29fa719bcadd2bd0a3376a885081f47c83e`: PR #397 przeszedł 6/6 workflow; wynikowe main 3/3 workflow push, API 26 7/7 i GUI API 34 322 app + 4 PAdES. |
-| Kandydat dalszych napraw | `a5918a0360cf3a87aec262e2bcac9d81e4e717b5` na `fix/ai-model-repairs-20261210`: zachowuje P2, #399 i poprzednie naprawy; dodaje anulowanie szkicu oraz limit publikowanego tekstu. 20/20 + 23/23 JVM w dwóch odrębnych przebiegach, bez scalenia i nowego Android CI. |
+| Kandydat dalszych napraw | `99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717` na `fix/ai-model-repairs-20261210`: zachowuje poprzednie naprawy; dodaje limity szablonu w obu producentach pól i przeglądzie oraz ścisły parser propozycji. 48/48 + 6/6 JVM; Compose tylko przegląd statyczny, bez scalenia i nowego Android CI. |
 | APK | debug-latest wskazuje `131eb29fa719bcadd2bd0a3376a885081f47c83e`; 417 767 692 bajty, SHA-256 potwierdzony przez API/log/checksum. Tymczasowy klucz debugowy GitHub Actions; aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
 | Ochrona main | Brak wymuszonych kontroli pozostaje P0 w MASTER-00-03/MASTER-11-01. |
 | Android | 93 możliwości / 372 podzadania nadal planning_only; informacyjne strony i plan nie oznaczają 93 aktywnych integracji. |
@@ -183,7 +183,7 @@ Porównano [PR #398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/3
 
 ### Ręczna kontynuacja: anulowanie szkicu i limit odpowiedzi
 
-**Stan: `implemented_on_branch_pending_main`.** Aktualny commit kodu
+**Stan: `implemented_on_branch_pending_main`.** Commit tego wcześniejszego etapu
 [`a5918a0360cf3a87aec262e2bcac9d81e4e717b5`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/a5918a0360cf3a87aec262e2bcac9d81e4e717b5)
 zachowuje poprzednią gałąź i dodaje dwa ustalenia:
 
@@ -201,6 +201,25 @@ nadal wymagają właściwego podłączenia do UI; nie zamknięto całych zadań 
 [Raport i dokładne dowody](../audits/ai-cancellation-and-output-limit-2026-12-10.md);
 zapis strukturalny: `progress.aiManualRepairContinuation`. Następna praca zaczyna się
 od świeżego odczytu aktualnej głowy tej samej gałęzi i kolejki, bez powtarzania tych poprawek.
+
+### Ręczna kontynuacja: limity pól szkicu i ścisły JSON
+
+**Stan: `implemented_on_branch_pending_main`.** [Commit `99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717)
+rozwiązuje dwa kolejne ustalenia w `MASTER-03-02`:
+
+- `DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS`: limit szablonu jest przenoszony do pola przez parser i adapter formularzy; obowiązuje przy edycji, kopiowaniu i potwierdzaniu. Panel odrzuca zbyt długą zmianę przed wywołaniem operacji domenowej.
+- `DOCUMENT_DRAFT_LENIENT_JSON`: wspólny ścisły dekoder odrzuca dodatkowy tekst, drugie obiekty, duplikaty nazw i niestandardową składnię. Konwersja surowego UTF-16 nie wprowadza cicho znaku zastępczego.
+
+**Weryfikacja: 48/48 + 6/6 JVM**, 12 nowych metod regresyjnych, osobne odtworzenie błędów
+przed zmianami. Panel Compose oceniono statycznie; nie wykonywano Androida ani ponownie
+wcześniejszych zestawów LLM/instalatora. MASTER pozostają w dotychczasowych stanach.
+[Raport i ograniczenia](../audits/draft-template-limits-and-json-2026-12-10.md) oraz
+`progress.documentDraftRepairContinuation` zawierają dokładne bloby i zakresy weryfikacji.
+
+**Kolejny kandydat do odtworzenia:** nakładanie się zatwierdzania instalacji dwóch
+koordynatorów może utracić wybór aktywnego modelu. To wynik analizy kodu komponentu,
+bez regresji JVM i bez potwierdzonej ścieżki UI; najpierw sprawdzić przeplot, następnie
+naprawiać w `MASTER-01-02`. Nowy przebieg zaczyna się od świeżego odczytu gałęzi.
 
 ## Jak czytać i utrzymywać listę
 
@@ -337,9 +356,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-03-01`, `MASTER-01-02`.
 
-**Już istnieje / ustalono:** DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main.
+**Już istnieje / ustalono:** DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie.
 
-**Następny krok:** Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji.
+**Następny krok:** Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation.
 
 **Odbiór:** Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.
 
