@@ -51,6 +51,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var savedDrafts by remember { mutableStateOf<List<MailDraft>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Odczytywanie lokalnej poczty…") }
+    var recoveryNotice by remember { mutableStateOf("") }
     var moveOpen by remember { mutableStateOf(false) }
     var attachmentList by remember { mutableStateOf<List<MailAttachmentEntry>?>(null) }
     var downloadTarget by remember { mutableStateOf<Pair<MailHeader, MailAttachmentEntry>?>(null) }
@@ -112,14 +113,20 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
 
     LaunchedEffect(settings) {
         if (settings) return@LaunchedEffect
+        recoveryNotice = ""
         busy = true
         try {
             val result = withContext(Dispatchers.IO) {
                 val config = MailAccountStore.load(context)
-                config to (config?.let { MailImapRepository.load(context, it) } ?: MailSnapshot())
+                val cached = config?.let { MailImapRepository.load(context, it) } ?: MailSnapshot()
+                val notice = config?.let {
+                    mailOutboxRecoveryNotice { MailOutboxQueue.recoverInterrupted(context, it) }
+                }.orEmpty()
+                Triple(config, cached, notice)
             }
             account = result.first
             snapshot = result.second
+            recoveryNotice = result.third
             folder = snapshot.folders.firstOrNull { it.role == "inbox" }?.path ?: snapshot.folders.firstOrNull()?.path
             selected = null; body = null; query = ""; unreadOnly = false; mailOrder = MailInboxOrder.NEWEST; orderMenu = false
             val config = account
@@ -244,6 +251,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (historyJob?.isActive == true) OutlinedButton(onClick = { historyJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Przerwij pobieranie historii") }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (message == null && recoveryNotice.isNotBlank()) Text(recoveryNotice, style = MaterialTheme.typography.bodySmall)
         if (message != null) {
             var actionsOpen by remember { mutableStateOf(false) }
             Box {
