@@ -5,7 +5,7 @@ package pl.gov.obywatel.android
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
@@ -24,8 +24,8 @@ class MailOutboxScreenTest {
                     onRefresh = { refreshes++ }, onBack = { exits++ })
             }
         }
-        compose.onNodeWithText("Temat").assertExists()
-        compose.onNodeWithText("Wynik niepewny — nie ponawiaj").assertExists()
+        compose.onNodeWithText("Temat").assertIsDisplayed()
+        compose.onNodeWithText("Wynik niepewny — nie ponawiaj").assertIsDisplayed()
         compose.onNodeWithText("Wyślij").assertDoesNotExist()
         compose.onNodeWithText("Ponów").assertDoesNotExist()
         compose.onNodeWithText("Odśwież").performClick()
@@ -39,7 +39,7 @@ class MailOutboxScreenTest {
                 MailOutboxContent(emptyList(), false, "Nie można odczytać rejestru.", {}, {})
             }
         }
-        compose.onNodeWithText("Nie można odczytać rejestru.").assertExists()
+        compose.onNodeWithText("Nie można odczytać rejestru.").assertIsDisplayed()
         compose.onNodeWithText("Brak wiadomości w kolejce.").assertDoesNotExist()
     }
 }
