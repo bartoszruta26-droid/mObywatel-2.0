@@ -45,7 +45,7 @@ data class AsrRequest(
         const val DEFAULT_MAX_DURATION_MS = 60_000L
         const val MAX_DURATION_MS = 120_000L
         private val SESSION_ID_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-        private val LANGUAGE_TAG_PATTERN = Regex("^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+        private val LANGUAGE_TAG_PATTERN = Regex("^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
     }
 }
 
@@ -110,7 +110,7 @@ data class AsrEngineCapabilities(
     }
 
     companion object {
-        private val LANGUAGE_TAG_PATTERN = Regex("^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+        private val LANGUAGE_TAG_PATTERN = Regex("^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
     }
 }
 
