@@ -31,7 +31,14 @@ internal fun readMailBytes(input: InputStream, limit: Int): ByteArray {
     while (true) {
         val n = input.read(buffer)
         if (n < 0) break
-        if (n == 0) continue
+        if (n == 0) {
+            // Some document providers return zero from a bulk read; force progress or EOF.
+            val next = input.read()
+            if (next < 0) break
+            require(out.size() < limit) { "Załącznik przekracza limit rozmiaru." }
+            out.write(next)
+            continue
+        }
         require(n <= limit - out.size()) { "Załącznik przekracza limit rozmiaru." }
         out.write(buffer, 0, n)
     }
