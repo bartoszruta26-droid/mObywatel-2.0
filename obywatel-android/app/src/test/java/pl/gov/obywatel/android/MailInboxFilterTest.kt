@@ -29,4 +29,24 @@ class MailInboxFilterTest {
         assertTrue(filterMailHeaders(updated, "INBOX", "", false, null, true).isEmpty())
         assertEquals(3, headers.size)
     }
+
+    @Test fun polishSearchCombinesTermsWithoutChangingStoredHeaders() {
+        val accented = inboxUnread.copy(subject = "Zażółć gęślą jaźń",
+            sender = "Łukasz <test@example.org>", cc = "Żaneta")
+        val read = accented.copy(uid = 2, seen = true)
+        val archive = accented.copy(uid = 3, folder = "Archive")
+        val source = listOf(accented, read, archive)
+        assertTrue(accented.matches("zazolc GESLA JAZN"))
+        assertTrue(accented.matches("lukasz zaneta"))
+        assertTrue(accented.matches("ZAŻÓŁĆ ŁUKASZ"))
+        assertTrue(accented.matches("test@example.org"))
+        assertFalse(accented.matches("zazolc nieobecny"))
+        assertEquals(listOf(accented), filterMailHeaders(source, "INBOX", "zazolc lukasz", false, null, true))
+        assertEquals(listOf(accented, archive), filterMailHeaders(source, "INBOX", "zazolc lukasz", true, null, true))
+        assertEquals(listOf(accented, read), filterMailHeaders(source, "INBOX", " \t\n ", false, null, false))
+        assertEquals(listOf(accented), filterMailHeaders(source, "INBOX", "zazolc", false, "test@example.org", true))
+        assertEquals("Zażółć gęślą jaźń", accented.subject)
+        assertEquals(listOf(accented, read, archive), source)
+    }
+
 }
