@@ -34,11 +34,19 @@ internal object QrFileProtocol {
         val stem = if (suffix.isEmpty()) leaf else leaf.dropLast(suffix.length)
         val out = StringBuilder()
         var bytes = suffix.toByteArray(Charsets.UTF_8).size
-        for (c in stem) {
-            if (c.isSurrogate()) continue
-            val n = c.toString().toByteArray(Charsets.UTF_8).size
+        var index = 0
+        while (index < stem.length) {
+            val codePoint = stem.codePointAt(index)
+            index += Character.charCount(codePoint)
+            if (codePoint in 0xD800..0xDFFF) continue
+            val n = when {
+                codePoint <= 0x7F -> 1
+                codePoint <= 0x7FF -> 2
+                codePoint <= 0xFFFF -> 3
+                else -> 4
+            }
             if (bytes + n > 80) break
-            out.append(c); bytes += n
+            out.appendCodePoint(codePoint); bytes += n
         }
         return (out.toString().trim().takeUnless { it.isBlank() || it == "." || it == ".." } ?: "odebrany-plik") + suffix
     }
@@ -133,8 +141,8 @@ internal object QrFileProtocol {
         while (p > 0) { if ((p and 1) != 0) r = multiply(r, x); x = multiply(x, x); p = p ushr 1 }
         return r
     }
-    private fun xorWeighted(target: ByteArray, source: ByteArray, coefficient: Int) {
-        for (i in source.indices) target[i] = (target[i].toInt() xor multiply(source[i].toInt() and 255, coefficient)).toByte()
+    private fun xorWeighted(target: ByteArray, source: ByteArray, coefficient: Int, offset: Int = 0, length: Int = source.size) {
+        for (i in 0 until length) target[i] = (target[i].toInt() xor multiply(source[offset + i].toInt() and 255, coefficient)).toByte()
     }
     class Transmission internal constructor(val meta: Metadata, private val bytes: ByteArray) : AbstractList<String>() {
         override val size get() = meta.frameCount
@@ -151,7 +159,11 @@ internal object QrFileProtocol {
             val kind = if (slot < n) 0 else slot - n + 1
             val part = if (kind == 0) start + slot else group
             val body = if (kind == 0) data(part) else ByteArray(meta.profile.chunk).also { parity ->
-                for (i in 0 until n) xorWeighted(parity, data(start + i), if (kind == 1) 1 else i + 1)
+                for (i in 0 until n) {
+                    val partIndex = start + i
+                    xorWeighted(parity, bytes, if (kind == 1) 1 else i + 1,
+                        offset = partIndex * meta.profile.chunk, length = meta.length(partIndex))
+                }
             }
             val raw = "$header.$kind.$part.${b64(body)}"
             return "$raw.${crc(raw)}"
