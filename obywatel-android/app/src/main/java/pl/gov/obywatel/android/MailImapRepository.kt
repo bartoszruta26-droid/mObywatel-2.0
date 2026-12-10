@@ -350,7 +350,8 @@ internal object MailImapRepository {
     /** SMTP submission requires an explicit UI action. No automatic retries after uncertain delivery. */
     fun send(account: MailAccountConfig, password: String, to: String, subject: String, text: String,
         replyToMessageId: String? = null, attachments: List<OutgoingMailAttachment> = emptyList(),
-        receipts: MailReceiptOptions = MailReceiptOptions(), cc: String = "", bcc: String = ""): MailSubmissionResult {
+        receipts: MailReceiptOptions = MailReceiptOptions(), cc: String = "", bcc: String = "",
+        onSubmissionStarted: () -> Unit = {}): MailSubmissionResult {
         require(account.smtpHost.isNotBlank() && password.isNotBlank()) { "Uzupełnij SMTP i hasło." }
         require(subject.length <= 1000 && '\r' !in subject && '\n' !in subject)
         require(text.length <= 128 * 1024)
@@ -395,10 +396,18 @@ internal object MailImapRepository {
             transport.connect(account.smtpHost, account.smtpPort.toInt(), account.login, password)
             val dsnSupported = transport.supportsExtension("DSN")
             // BCC is envelope-only; it is deliberately absent from the MIME message.
+            onSubmissionStarted()
             transport.sendMessage(message, recipients + ccRecipients + bccRecipients)
             return MailSubmissionResult(receipts.delivery && dsnSupported, receipts.delivery && !dsnSupported, receipts.read)
         } finally { runCatching { transport.close() } }
     }
+
+    /** Separate opt-in API for durable queue integration. Does not retry. */
+    fun sendAttempt(account: MailAccountConfig, password: String, draft: MailDraft): MailSmtpAttempt<MailSubmissionResult> =
+        mailSmtpAttempt { started ->
+            send(account, password, draft.to, draft.subject, draft.text, draft.replyToMessageId,
+                draft.attachments, draft.receipts, draft.cc, draft.bcc, onSubmissionStarted = started)
+        }
 
     @Synchronized
     fun setSeen(context: Context, account: MailAccountConfig, password: String, header: MailHeader, seen: Boolean): MailSnapshot {
