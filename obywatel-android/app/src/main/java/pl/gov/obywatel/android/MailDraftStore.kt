@@ -94,10 +94,11 @@ internal object MailDraftStore {
 }
 
 internal fun mailReplyDraft(header: MailHeader, ownAddress: String, all: Boolean): MailDraft {
-    val to = mailAddresses(header.replyTo.ifBlank { header.sender }).filterNot { it.equals(ownAddress, true) }
+    val seen = hashSetOf(ownAddress.lowercase(java.util.Locale.ROOT))
+    val to = mailAddresses(header.replyTo.ifBlank { header.sender })
+        .filter { seen.add(it.lowercase(java.util.Locale.ROOT)) }
     val cc = if (all) (mailAddresses(header.recipient) + mailAddresses(header.cc))
-        .filterNot { address -> address.equals(ownAddress, true) || to.any { it.equals(address, true) } }
-        .distinctBy { it.lowercase(java.util.Locale.ROOT) } else emptyList()
+        .filter { seen.add(it.lowercase(java.util.Locale.ROOT)) } else emptyList()
     return MailDraft(to = to.joinToString(", "), cc = cc.joinToString(", "),
         subject = if (header.subject.startsWith("Re:", true)) header.subject else "Re: " + header.subject,
         replyToMessageId = header.messageId.ifBlank { null })
