@@ -13,6 +13,8 @@ SPDX-License-Identifier: CC0-1.0
 
 **Kontynuacja rozmowy AI — 10 grudnia 2026:** [`53cb483`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/53cb48343a4fb8874bab23d3adaf527347a1c9a8) odrzuca odpowiedzi dostawcy zakończone `LENGTH` jako niekompletne (`OUTPUT_TRUNCATED`), zarówno bez narzędzi, z niedokończoną propozycją narzędzia, jak i po poprzedniej rundzie narzędzia. Dodano 3 testy regresyjne do `AssistantTurnCoordinatorTest` (nie uruchamiano projektowego JUnit). Lokalna kontrola reguł Kotlin/JVM 6/6, ale nie jest kompilacją pełnego koordynatora. Bez Android CI, scalenia i APK. [Raport](../audits/assistant-turn-truncation-2026-12-10.md).
 
+**Kontynuacja AI — 10 grudnia 2026:** [`b4c6c71`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/b4c6c7179a88a7c21261b3631d9ef032c1b0e66d) wzmacnia protokół strumienia lokalnego LLM: tekst, propozycje narzędzi i zamknięcie rundy wymagają wcześniejszego `Started`; powtórne `Started` lub `Usage` są odrzucane. Błąd inicjalizacji `Failed` bez `Started` pozostaje poprawny. **Lokalnie 10/10 scenariuszy** i **6/6 testów mechanizmu z zamiennikiem JUnit**; 6 nowych testów integracyjnych koordynatora dodano, lecz nie uruchomiono w zestawie projektu. **Bez nowego Android CI, scalenia i APK.** [Raport](../audits/assistant-llm-event-order-2026-12-10.md).
+
 ## Najbliższa kolejka
 
 **35 otwartych MASTER, 1 ukończone.** Priorytet P0 działa stale; odbiór wydania jest warunkowy i nie wstrzymuje niezależnego AI. Naprawy pełnego formularza i anulowania AI dostarczono przez #392. `MASTER-07-01` wraca do kolejki P2 dla pozostałego zakresu; żaden identyfikator nie został usunięty. Kolejka obejmuje wszystkie nieukończone zadania, także odłożone.
