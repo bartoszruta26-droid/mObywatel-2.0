@@ -92,13 +92,9 @@ class MailBackgroundWorker(context: Context, params: WorkerParameters) : Corouti
             val after = MailImapRepository.sync(applicationContext, account, password, inbox?.path) {
                 coroutine.ensureActive()
             }
-            val currentInbox = after.folders.firstOrNull { it.role == "inbox" }
             val latestPrefs = MailBackgroundSettings.load(applicationContext, account)
-            if (inbox != null && inbox.syncedAt > 0L && currentInbox != null && latestPrefs.enabled) {
-                val matches = mailNotificationMatcher(latestPrefs.rules)
-                val known = before.headers.asSequence().filter { it.folder == inbox.path }.map { it.key }.toHashSet()
-                val count = after.headers.count { it.folder == currentInbox.path && it.key !in known &&
-                    !it.seen && matches(it.sender) }
+            if (latestPrefs.enabled) {
+                val count = mailNewNotificationCount(before, after, mailNotificationMatcher(latestPrefs.rules))
                 coroutine.ensureActive()
                 MailBackgroundSettings.notify(applicationContext, count)
             }
