@@ -65,9 +65,12 @@ android {
 
     buildTypes {
         getByName("debug") {
+            buildConfigField("boolean", "MAIL_CONTENT_ENCRYPTION_ENABLED", "false")
             if (hasStableSigning) signingConfig = signingConfigs.getByName("stableUpload")
         }
         getByName("release") {
+            // Explicit production activation only after certificate trust, interoperability and UI acceptance.
+            buildConfigField("boolean", "MAIL_CONTENT_ENCRYPTION_ENABLED", "false")
             if (hasStableSigning) signingConfig = signingConfigs.getByName("stableUpload")
         }
     }
@@ -77,7 +80,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 
     // Do APK trafiają wyłącznie dwa pełne tła dokumentu tożsamości/cywilnego.
     // Nie dołączamy całego katalogu full-webp, bo zawiera duplikaty zasobów aplikacji.
@@ -156,6 +159,8 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
     implementation("com.sun.mail:jakarta.mail:2.0.1")
+    // Same Bouncy Castle jdk18on release as DSS 6.5.1; no legacy javax.mail S/MIME dependency.
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.86")
     implementation("com.googlecode.ez-vcard:ez-vcard:0.12.2")
     implementation("info.guardianproject:tor-android:0.4.9.14")
     implementation("com.google.zxing:core:3.5.3")
