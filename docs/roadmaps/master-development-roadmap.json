@@ -6885,6 +6885,20 @@
       "NAV-04: pozostałe formularze (poczta po #409, wygląd, kopie)",
       "NAV-05: wewnętrzne podmenu AI, dokumentów i finansów",
       "NAV-07/08: testy i przenoszenie odebranych funkcji"
-    ]
+    ],
+    "refNextcloud": {
+      "id": "REF-04",
+      "owner": "MASTER-04",
+      "status": "partial",
+      "source": "NextcloudSettingsScreen.kt",
+      "sourceLinesBefore": 469,
+      "sourceLinesAfter": 180,
+      "extractedFiles": [
+        "NextcloudTablesPanel.kt",
+        "OfficialDeadlinePanel.kt"
+      ],
+      "staticBodyParity": true,
+      "remaining": "Wydzielić formularz połączenia i zweryfikować cykl życia; pełne CI i odbiór urządzenia."
+    }
   }
 }
