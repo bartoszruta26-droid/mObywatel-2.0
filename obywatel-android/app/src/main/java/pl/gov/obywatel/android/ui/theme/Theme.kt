@@ -4,7 +4,10 @@
 package pl.gov.obywatel.android.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -81,8 +84,17 @@ internal fun obywatelColorScheme(themeMode: String, systemDark: Boolean): androi
             else palette(Color(0xFF46515C), Color(0xFFE5E9ED), Color(0xFF303943))
         else -> if (systemDark) DarkColors else LightColors
     }
+// Consistent component corners; explicit content-specific shapes remain unchanged.
+private val ObywatelShapes = Shapes(
+    extraSmall = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
 @Composable
 fun ObywatelTheme(themeMode: String = "system", content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = obywatelColorScheme(themeMode, isSystemInDarkTheme()),
-        typography = MaterialTheme.typography, content = content)
+        typography = MaterialTheme.typography, shapes = ObywatelShapes, content = content)
 }
