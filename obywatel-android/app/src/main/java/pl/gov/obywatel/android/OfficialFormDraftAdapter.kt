@@ -19,12 +19,27 @@ internal object OfficialFormDraftAdapter {
 
     private val personalNameLabels = setOf("Imię", "Nazwisko", "Imię i nazwisko")
 
+    /** Checks whether this source can fill the current editor without creating a draft. */
+    fun hasNameProposal(
+        source: DocumentDraftTemplate, sourceValues: Map<String, String>,
+        target: DocumentDraftTemplate, targetValues: Map<String, String>
+    ): Boolean = matchingNameFields(source, sourceValues, target, targetValues).isNotEmpty()
+
     fun proposeNames(
         source: DocumentDraftTemplate, sourceValues: Map<String, String>,
         target: DocumentDraftTemplate, targetValues: Map<String, String>
     ): DocumentDraft? {
-        if (source.templateId == target.templateId) return null
-        val proposed = target.fields.mapIndexedNotNull { index, targetField ->
+        val proposed = matchingNameFields(source, sourceValues, target, targetValues)
+        if (proposed.isEmpty()) return null
+        return DocumentDraft(java.util.UUID.randomUUID().toString(), target.templateId, proposed, setOf(source.templateId))
+    }
+
+    private fun matchingNameFields(
+        source: DocumentDraftTemplate, sourceValues: Map<String, String>,
+        target: DocumentDraftTemplate, targetValues: Map<String, String>
+    ): List<DocumentDraftField> {
+        if (source.templateId == target.templateId) return emptyList()
+        return target.fields.mapIndexedNotNull { index, targetField ->
             val label = targetField.label
             if (label !in personalNameLabels || !targetValues["f$index"].isNullOrEmpty() ||
                 target.fields.count { it.label == label } != 1
@@ -37,8 +52,6 @@ internal object OfficialFormDraftAdapter {
                 DocumentDraftValueOrigin.SELECTED_DOCUMENT, sourceDocumentId = source.templateId,
                 maxLength = targetField.maxLength)
         }
-        if (proposed.isEmpty()) return null
-        return DocumentDraft(java.util.UUID.randomUUID().toString(), target.templateId, proposed, setOf(source.templateId))
     }
 
     /** Returns an editable preview. The caller retains the original record and decides on saving. */
