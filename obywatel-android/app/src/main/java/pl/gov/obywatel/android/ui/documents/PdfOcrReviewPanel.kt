@@ -165,8 +165,9 @@ internal fun PdfOcrReviewPanel(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Rozpoznaj tekst PDF (OCR)") }
         OutlinedButton(
-            enabled = !editorLoading && !isProcessing,
-            onClick = {
+            enabled = editableDocument == null && !editorLoading && !isProcessing,
+            onClick = prepareEditor@{
+                if (editableDocument != null || editorLoading || isProcessing) return@prepareEditor
                 editorLoading = true
                 error = null
                 scope.launch {
@@ -222,7 +223,13 @@ internal fun PdfOcrReviewPanel(
                 }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (editorLoading) "Analizowanie warstwy PDF…" else "Otwórz edytor dokumentu PDF") }
+        ) {
+            Text(when {
+                editableDocument != null -> "Edytor dokumentu PDF jest otwarty"
+                editorLoading -> "Analizowanie warstwy PDF…"
+                else -> "Otwórz edytor dokumentu PDF"
+            })
+        }
     }
 
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
