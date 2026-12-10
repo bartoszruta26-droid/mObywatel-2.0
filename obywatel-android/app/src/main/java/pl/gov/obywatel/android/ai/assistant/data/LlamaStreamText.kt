@@ -13,7 +13,7 @@ internal class LlamaStreamText(private val stops: List<String>) {
         .onUnmappableCharacter(CodingErrorAction.REPORT)
     private var bytes = ByteArray(0)
     private var pending = ""
-    private var total = 0
+    private var emittedUtf16 = 0
     var stopped: Boolean = false
         private set
 
@@ -68,13 +68,13 @@ internal class LlamaStreamText(private val stops: List<String>) {
     }
 
     private fun accept(text: String, final: Boolean): String {
-        if (text.length > MAX_OUTPUT_UTF16 - total) throw LlamaOutputLimitException()
-        total += text.length
         pending += text
         val stopAt = stops.map { pending.indexOf(it) }.filter { it >= 0 }.minOrNull()
         if (stopAt != null) {
+            val ready = checkedOutput(pending.substring(0, stopAt))
             stopped = true
-            return pending.substring(0, stopAt).also { pending = "" }
+            pending = ""
+            return ready
         }
         var keep = if (final) 0 else stops.maxOfOrNull { stop ->
             (minOf(stop.length - 1, pending.length) downTo 1)
@@ -86,9 +86,17 @@ internal class LlamaStreamText(private val stops: List<String>) {
             end--
             keep++
         }
-        val ready = pending.substring(0, end)
+        val ready = checkedOutput(pending.substring(0, end))
         pending = if (keep == 0) "" else pending.substring(end)
         return ready
+    }
+
+    private fun checkedOutput(text: String): String {
+        // Count visible text only. A possible stop prefix stays bounded by the
+        // validated stop length and is counted if a mismatch or finish emits it.
+        if (text.length > MAX_OUTPUT_UTF16 - emittedUtf16) throw LlamaOutputLimitException()
+        emittedUtf16 += text.length
+        return text
     }
 
     private fun java.nio.charset.CoderResult.throwIfError() {
@@ -97,6 +105,7 @@ internal class LlamaStreamText(private val stops: List<String>) {
     }
 
     companion object {
+        /** Maximum emitted UTF-16 units, excluding matched stop text and its suffix. */
         const val MAX_OUTPUT_UTF16 = 65_536
         const val MAX_TOKEN_BYTES = 16_384
     }

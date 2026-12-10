@@ -30,6 +30,68 @@ class LlamaCppProviderTest {
         assertFalse(provider.capabilities.supportsToolCallProposals)
     }
 
+    @Test fun stopAtExactVisibleOutputLimitDoesNotCountDiscardedText() = runBlocking {
+        val prefix = outputLimitPieces()
+        for (ending in listOf(listOf("<END>ignored"), listOf("<EN", "D>ignored"))) {
+            val stopPieces = ending.map { it.toByteArray() }
+            val bridge = FakeBridge(prefix + stopPieces + listOf("must-not-be-read".toByteArray()))
+            val events = provider(bridge).generate(request(stops = listOf("<END>"),
+                limit = prefix.size + stopPieces.size + 1)).toList()
+
+            assertEquals("a".repeat(LlamaStreamText.MAX_OUTPUT_UTF16),
+                events.filterIsInstance<LlmEvent.TextDelta>().joinToString("") { it.text })
+            assertEquals(LlmFinishReason.STOP, (events.last() as LlmEvent.Completed).reason)
+            assertEquals(1, events.count { it is LlmEvent.Completed || it is LlmEvent.Failed })
+            assertEquals(prefix.size + stopPieces.size, bridge.reads)
+            assertEquals(bridge.reads, events.filterIsInstance<LlmEvent.Usage>().single().outputTokens)
+            assertEquals(1, bridge.closed.get())
+        }
+    }
+
+    @Test fun exactVisibleOutputLimitStillCompletesAtEosAndTokenLimit() = runBlocking {
+        val pieces = outputLimitPieces()
+        for ((limit, reason) in listOf(pieces.size to LlmFinishReason.LENGTH,
+            pieces.size + 1 to LlmFinishReason.STOP)) {
+            val bridge = FakeBridge(pieces)
+            val events = provider(bridge).generate(request(limit = limit)).toList()
+
+            assertEquals(LlamaStreamText.MAX_OUTPUT_UTF16,
+                events.filterIsInstance<LlmEvent.TextDelta>().sumOf { it.text.length })
+            assertEquals(reason, (events.last() as LlmEvent.Completed).reason)
+            assertEquals(pieces.size, events.filterIsInstance<LlmEvent.Usage>().single().outputTokens)
+            assertEquals(limit, bridge.reads)
+            assertEquals(1, bridge.closed.get())
+        }
+    }
+
+    @Test fun visibleOverflowStillFailsWhenStopPrefixBecomesOrdinaryText() = runBlocking {
+        val prefix = outputLimitPieces()
+        // A withheld prefix becomes visible either on mismatch or at EOS.
+        for (ending in listOf(listOf("X"), listOf("XSTOPignored"), listOf("ST", "X"), listOf("ST"))) {
+            val bridge = FakeBridge(prefix + ending.map { it.toByteArray() })
+            val events = provider(bridge).generate(request(stops = listOf("STOP"))).toList()
+
+            assertEquals(LlmFailureCode.RESOURCE_EXHAUSTED, (events.last() as LlmEvent.Failed).failure.code)
+            assertEquals("a".repeat(LlamaStreamText.MAX_OUTPUT_UTF16),
+                events.filterIsInstance<LlmEvent.TextDelta>().joinToString("") { it.text })
+            assertFalse(events.any { it is LlmEvent.Completed || it is LlmEvent.Usage })
+            val eosReads = if (ending == listOf("ST")) 1 else 0
+            assertEquals(prefix.size + ending.size + eosReads, bridge.reads)
+            assertEquals(1, bridge.closed.get())
+        }
+    }
+
+    @Test fun oversizedPieceIsRejectedEvenWhenItStartsWithAStopSequence() = runBlocking {
+        val piece = ("STOP" + "x".repeat(LlamaStreamText.MAX_TOKEN_BYTES - 3)).toByteArray()
+        val bridge = FakeBridge(listOf(piece))
+        val events = provider(bridge).generate(request(stops = listOf("STOP"))).toList()
+
+        assertEquals(LlmFailureCode.INVALID_REQUEST, (events.last() as LlmEvent.Failed).failure.code)
+        assertFalse(events.any { it is LlmEvent.TextDelta || it is LlmEvent.Completed || it is LlmEvent.Usage })
+        assertEquals(1, bridge.reads)
+        assertEquals(1, bridge.closed.get())
+    }
+
     @Test fun lengthLimitCountsEmptyTokensAndDoesNotReadOneExtra() = runBlocking {
         val bridge = FakeBridge(listOf("A".toByteArray(), byteArrayOf(), "B".toByteArray(), "C".toByteArray()))
         val events = provider(bridge).generate(request(limit = 3)).toList()
@@ -285,6 +347,9 @@ class LlamaCppProviderTest {
         assertFalse(events.any { it is LlmEvent.Usage || it is LlmEvent.Completed })
         assertEquals(1, bridge.closed.get())
     }
+
+    private fun outputLimitPieces() = "a".repeat(LlamaStreamText.MAX_OUTPUT_UTF16)
+        .chunked(LlamaStreamText.MAX_TOKEN_BYTES).map { it.toByteArray() }
 
     private suspend fun await(latch: CountDownLatch) = withContext(Dispatchers.IO) {
         assertTrue("worker did not enter native load", latch.await(5, TimeUnit.SECONDS))
