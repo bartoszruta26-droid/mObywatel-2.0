@@ -6862,6 +6862,40 @@
         "mergedToMain": false
       },
       "next": "Execute focused project AssistantTurnCoordinatorTest JVM and verify proper cancellation under real LlmProvider, then review and resolve cumulative candidate's divergence from main without running Android tests or creating a PR that triggers Android CI."
+    },
+    "assistantTurnIllegalArgumentPhase": {
+      "date": "2026-12-10",
+      "ownerTasks": [
+        "MASTER-01-01",
+        "MASTER-01-03",
+        "MASTER-03-01"
+      ],
+      "branch": "fix/ai-model-repairs-20261210",
+      "status": "implemented_on_branch_pending_gradle_and_main_review",
+      "codeCommit": "d276633a08ef86d780bd3a24a9788c7757d6dfc4",
+      "parent": "580681f601fc44d75ad578ae3c01198ef975c910",
+      "mainAtReview": "029241df74af1c8955f65f5b94e211834db351b0",
+      "finding": "ILLEGALARGUMENTEXCEPTION_DURING_STREAM_MISCLASSIFIED_AS_INVALID_CONTEXT_AND_NO_PROVIDER_CLEANUP",
+      "fix": "Track providerAttempted in run() and treat IllegalArgumentException after provider invocation as PROVIDER_FAILURE with cancelGeneration; preflight failures stay CONTEXT_LIMIT_REACHED without provider cancel",
+      "auditPath": "docs/audits/assistant-turn-invalid-argument-phase-2026-12-10.md",
+      "verification": {
+        "red": "Actual AssistantTurnCoordinator.kt Git blob 830b5a242457ce2f341d89c2e40ade8d64f770bf; onEvent IllegalArgumentException returned CONTEXT_LIMIT_REACHED rather than PROVIDER_FAILURE",
+        "green": {
+          "passed": 6,
+          "total": 6,
+          "scope": "UI callback IllegalArgumentException; provider stream IllegalArgumentException; oversized input preflight; UI IllegalStateException; provider IllegalStateException; normal completion"
+        },
+        "runner": "kotlinc with real AssistantTurnCoordinator.kt and minimal local contract stubs for LlmProvider and ToolRegistry; not full production dependency graph",
+        "newProjectTestsAdded": 2,
+        "existingProjectTestStrengthened": 1,
+        "newProjectTestsExecuted": false,
+        "fullProjectGradleExecuted": false,
+        "androidTestsExecuted": false,
+        "verifiedSourceGitBlob": "68ecbfec69a3d9b836d797345bdb4a35d586d7fd",
+        "newTestGitBlob": "432071f25d8b0a98eccc80591d54429b4172dd3f",
+        "mergedToMain": false
+      },
+      "next": "Execute focused project AssistantTurnCoordinatorTest via full JVM build without Android; check runtime callback error policy; review divergence from fresh main and finish trust-gated LLM UI integration."
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
