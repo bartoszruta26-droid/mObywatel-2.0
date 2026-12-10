@@ -30,6 +30,21 @@ class NextcloudTablePageTest {
         assertEquals("Żółć", page.first().cells[1L])
     }
 
+    @Test fun matchesEveryWordAcrossDifferentCellsInAnyOrder() {
+        val page = listOf(
+            NextcloudTableRow(1, mapOf(1L to "Żółć", 2L to "Łódź")),
+            NextcloudTableRow(2, mapOf(1L to "Łódź Żółć")),
+            NextcloudTableRow(3, mapOf(1L to "Żółć", 2L to "Gdańsk")),
+            NextcloudTableRow(4, emptyMap())
+        )
+        assertEquals(listOf(1L, 2L), filterNextcloudTablePage(page, "zolc lodz", null, false).map { it.id })
+        assertEquals(listOf(1L, 2L), filterNextcloudTablePage(page, "  ŁÓDŹ\tżółć\n", null, false).map { it.id })
+        assertTrue(filterNextcloudTablePage(page, "zolc nieobecny", null, false).isEmpty())
+        assertSame(page, filterNextcloudTablePage(page, "", null, false))
+        assertEquals(listOf(3L), filterNextcloudTablePage(page, "gdańsk", null, false).map { it.id })
+        assertEquals("Żółć", page.first().cells[1L])
+    }
+
     @Test fun sortDoesNotChangeSourceOrderOrServerPageSize() {
         assertEquals(listOf(1L, 2L, 3L), filterNextcloudTablePage(rows, "", 1L, false).map { it.id })
         assertEquals(listOf(3L, 2L, 1L), filterNextcloudTablePage(rows, "", 1L, true).map { it.id })

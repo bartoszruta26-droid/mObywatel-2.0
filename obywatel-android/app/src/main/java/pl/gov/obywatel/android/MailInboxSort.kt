@@ -9,6 +9,6 @@ internal enum class MailInboxOrder(val label: String) {
 /** The repository already returns newest-first; other orders are local views only. */
 internal fun orderMailHeaders(headers: List<MailHeader>, order: MailInboxOrder): List<MailHeader> = when (order) {
     MailInboxOrder.NEWEST -> headers
-    MailInboxOrder.OLDEST -> headers.sortedWith(compareBy<MailHeader> { it.date <= 0 }.thenBy { it.date })
-    MailInboxOrder.UNREAD_FIRST -> headers.sortedWith(compareBy<MailHeader> { it.seen }.thenBy { it.date <= 0 }.thenByDescending { it.date })
+    MailInboxOrder.OLDEST -> headers.sortedWith(compareBy<MailHeader> { it.date <= 0 }.thenBy { it.date.coerceAtLeast(0L) })
+    MailInboxOrder.UNREAD_FIRST -> headers.sortedWith(compareBy<MailHeader> { it.seen }.thenBy { it.date <= 0 }.thenByDescending { it.date.coerceAtLeast(0L) })
 }

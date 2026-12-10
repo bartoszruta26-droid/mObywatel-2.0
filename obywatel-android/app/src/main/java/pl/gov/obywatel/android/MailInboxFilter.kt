@@ -6,12 +6,14 @@ package pl.gov.obywatel.android
 internal data class MailFolderCounts(val total: Int, val unread: Int)
 
 internal fun mailFolderCounts(headers: List<MailHeader>): Map<String, MailFolderCounts> {
-    val result = mutableMapOf<String, MailFolderCounts>()
+    class Counter(var total: Int = 0, var unread: Int = 0)
+    val counters = mutableMapOf<String, Counter>()
     headers.forEach { header ->
-        val old = result[header.folder] ?: MailFolderCounts(0, 0)
-        result[header.folder] = MailFolderCounts(old.total + 1, old.unread + if (header.seen) 0 else 1)
+        val counter = counters.getOrPut(header.folder) { Counter() }
+        counter.total++
+        if (!header.seen) counter.unread++
     }
-    return result
+    return counters.mapValues { (_, counter) -> MailFolderCounts(counter.total, counter.unread) }
 }
 
 internal fun filterMailHeaders(
@@ -19,6 +21,7 @@ internal fun filterMailHeaders(
     contactAddress: String?, unreadOnly: Boolean
 ): List<MailHeader> {
     val terms = mailSearchTerms(query)
+    if (allFolders && terms.isEmpty() && contactAddress == null && !unreadOnly) return headers
     return headers.filter { header ->
         (allFolders || header.folder == folder) &&
             (!unreadOnly || !header.seen) &&

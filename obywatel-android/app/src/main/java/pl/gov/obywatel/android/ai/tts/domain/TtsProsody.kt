@@ -88,7 +88,7 @@ data class TtsProsodyPlan(
             require(segment.index == index)
             require(segment.outputEndUtf16 <= normalizedTextLengthUtf16)
             require(segment.sourceEndUtf16 <= sourceLengthUtf16)
-            require(segment.outputStartUtf16 > previousOutputEnd)
+            require(segment.outputStartUtf16 >= previousOutputEnd)
             require(segment.sourceStartUtf16 >= previousSourceStart)
             previousOutputEnd = segment.outputEndUtf16
             previousSourceStart = segment.sourceStartUtf16
@@ -253,7 +253,8 @@ object TtsProsodyAnalyzer {
         ) return false
         if (index + 1 < text.length && !text[index + 1].isWhitespace()) return false
 
-        val tokenStart = text.substring(0, index).indexOfLast { it.isWhitespace() } + 1
+        var tokenStart = index
+        while (tokenStart > 0 && !text[tokenStart - 1].isWhitespace()) tokenStart--
         val token = text.substring(tokenStart, index).trimEnd('.', ',').lowercase(Locale.ROOT)
         if (token in abbreviationTokens) return false
         return true
