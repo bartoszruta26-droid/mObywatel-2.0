@@ -404,7 +404,7 @@ private fun QrActionTile(title: String, subtitle: String, icon: ImageVector, tag
         MoreTileHeading(title, subtitle, leading = {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
         }, trailing = {
-            Text("Otwórz  ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            Text("Uruchom", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         })
     }
 }
