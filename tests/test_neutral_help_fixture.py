@@ -42,6 +42,13 @@ class NeutralHelpFixtureTests(unittest.TestCase):
         self.assertEqual(parsed.targets["poczatek"], [("h1", "-1")])
 
 
+    def test_expandable_topic_labels_identify_their_subjects(self):
+        labels = re.findall(r"<summary>([^<]+)</summary>", self.html)
+        self.assertEqual(labels, [
+            "Rozmiar czcionki (temat A)",
+            "Nawigacja klawiaturą (temat B)",
+        ])
+
     def test_both_color_schemes_keep_text_links_and_focus_visible(self):
         css = re.search(r"<style>(.*?)</style>", self.html, re.S).group(1)
         palettes = re.findall(r":root\s*\{([^}]+)\}", css)
