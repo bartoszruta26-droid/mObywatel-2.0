@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package pl.gov.obywatel.android
 
-internal const val DEFAULT_PREVIEW_MOTION_REQUESTED = true
+internal const val DEFAULT_PREVIEW_MOTION_REQUESTED = false
 
 internal fun isPreviewMotionAllowed(durationScale: Float): Boolean =
     durationScale.isFinite() && durationScale > 0f
