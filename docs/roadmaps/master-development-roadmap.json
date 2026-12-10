@@ -6614,6 +6614,45 @@
         "mergedToMain": false
       },
       "next": "Execute AssistantToolSessionRevocationTest and existing AssistantToolRegistryTest with project dependencies (JVM only), check cancellation and action-start edges, then integrate only after SHA-specific gates."
+    },
+    "assistantToolAuthorizationBoundaryContinuation": {
+      "date": "2026-12-10",
+      "ownerTasks": [
+        "MASTER-01-03",
+        "MASTER-03-01"
+      ],
+      "status": "implemented_on_branch_pending_main_and_project_jvm_tests",
+      "branch": "fix/ai-model-repairs-20261210",
+      "parent": "e303bb8feb51a9ac6039c0a1a5cc1ffef4eab13e",
+      "codeCommit": "59c1fdc66c645281bcf5a59d4fef44a0c5d624a8",
+      "treeSha": "b4fc2b257240aea22a7ec63c499a37a604f2019e",
+      "mainAtReview": "dd1e6da0fcf6d11333ec359b73ffa0c461fa87d6",
+      "report": "docs/audits/assistant-tool-authorization-boundary-2026-12-10.md",
+      "finding": "TOOL_AUTHORIZATION_CALLBACK_CAN_BE_INVOKED_TWICE_OR_AFTER_RETURN_OR_FORGE_SUCCESS",
+      "change": [
+        "Each tool dispatch uses an atomic 0=pending/1=admitted/2=authorization-ended state",
+        "Only one callback may be admitted for execution",
+        "Callback saved by the authorization adapter expires after authorization returns, including exception/cancellation paths",
+        "An Executed result without actual action admission is rejected"
+      ],
+      "verification": {
+        "red": "7/10 target JVM tests on prior code; new three failed as expected",
+        "green": {
+          "passed": 10,
+          "total": 10,
+          "newRegressionTests": 3,
+          "previousRegressionTests": 7
+        },
+        "executedUsing": "kotlinc with real repository AssistantToolRegistry and AssistantToolSessionLease, kotlinx-coroutines-core-jvm, local org.junit stub and minimal LlmToolCallProposal type",
+        "verifiedGithubBlobs": {
+          "registry": "489d8f8e52ccab32bd1d885acb601249e806c417",
+          "newTest": "d294eec7be169228a82a31c9a338697355f3f36f"
+        },
+        "projectGradleExecuted": false,
+        "androidTestsExecuted": false,
+        "mergedToMain": false
+      },
+      "next": "Run full AssistantToolRegistryTest and AssistantToolAuthorizationBoundaryTest under project JVM Gradle; review behavior for adapter-supplied result mismatches and callback scheduling after return; finish LLM UI integration after signed catalog/ready checks."
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
