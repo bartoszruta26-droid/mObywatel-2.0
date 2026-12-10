@@ -211,15 +211,20 @@ internal object NextcloudTablesCodec {
     fun rows(raw: String): List<NextcloudTableRow> {
         val a = array(raw)
         require(a.length() <= NEXTCLOUD_TABLE_PAGE_SIZE) { "Serwer nie zastosował limitu wierszy." }
+        val rowIds = HashSet<Long>()
         return (0 until a.length()).map { i ->
             val row = a.getJSONObject(i)
+            val id = row.getLong("id")
+            require(id > 0 && rowIds.add(id)) { "Nieprawidłowy lub powtórzony identyfikator wiersza." }
             val cells = row.optJSONArray("data") ?: JSONArray()
             require(cells.length() <= 200)
-            NextcloudTableRow(row.getLong("id"), buildMap {
+            NextcloudTableRow(id, buildMap {
                 for (j in 0 until cells.length()) {
                     val cell = cells.getJSONObject(j)
+                    val columnId = cell.getLong("columnId")
+                    require(columnId > 0 && !containsKey(columnId)) { "Nieprawidłowy lub powtórzony identyfikator kolumny w wierszu." }
                     val value = cell.opt("value")
-                    put(cell.getLong("columnId"), if (value == null || value == JSONObject.NULL) "" else value.toString().take(4000))
+                    put(columnId, if (value == null || value == JSONObject.NULL) "" else value.toString().take(4000))
                 }
             })
         }

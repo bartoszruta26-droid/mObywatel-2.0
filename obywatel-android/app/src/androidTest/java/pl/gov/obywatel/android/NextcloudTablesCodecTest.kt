@@ -23,6 +23,25 @@ class NextcloudTablesCodecTest {
         val oversized = (1..51).joinToString(",", "[", "]") { """{"id":$it,"data":[]}""" }
         assertTrue(runCatching { NextcloudTablesCodec.rows(oversized) }.isFailure)
     }
+    @Test fun rejectsDuplicateAndNonPositiveRowIds() {
+        for (raw in listOf(
+            """[{"id":1},{"id":1}]""",
+            """[{"id":0}]""",
+            """[{"id":-1}]"""
+        )) assertTrue(runCatching { NextcloudTablesCodec.rows(raw) }.isFailure)
+        assertTrue(NextcloudTablesCodec.rows("[]").isEmpty())
+    }
+
+    @Test fun rejectsDuplicateAndNonPositiveCellIdsWithinOneRow() {
+        for (raw in listOf(
+            """[{"id":1,"data":[{"columnId":3,"value":"a"},{"columnId":3,"value":"b"}]}]""",
+            """[{"id":1,"data":[{"columnId":0}]}]""",
+            """[{"id":1,"data":[{"columnId":-1}]}]"""
+        )) assertTrue(runCatching { NextcloudTablesCodec.rows(raw) }.isFailure)
+        val rows = NextcloudTablesCodec.rows("""[{"id":1,"data":[{"columnId":3,"value":"a"}]},{"id":2,"data":[{"columnId":3,"value":"b"}]}]""")
+        assertEquals(listOf("a", "b"), rows.map { it.cells[3L] })
+    }
+
     @Test fun writePayloadContainsOnlyExplicitlyChangedSupportedColumns() {
         val cols = listOf(NextcloudTableColumn(9, "Nazwa", "text", "line"),
             NextcloudTableColumn(10, "Wybór", "selection", ""))
