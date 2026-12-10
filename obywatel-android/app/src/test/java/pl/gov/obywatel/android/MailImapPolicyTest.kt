@@ -19,6 +19,18 @@ class MailImapPolicyTest {
         assertEquals("true", startTls.getProperty("mail.imap.ssl.checkserveridentity"))
     }
 
+    @Test fun incomingConnectionPropertiesAreIndependentAndRejectInvalidPorts() {
+        val first = imapConnectionProperties(993)
+        first.setProperty("mail.imaps.ssl.checkserveridentity", "false")
+        val second = imapConnectionProperties(993)
+        assertEquals("true", second.getProperty("mail.imaps.ssl.checkserveridentity"))
+        assertEquals("imaps", imapProtocol(1993))
+        assertEquals("true", imapConnectionProperties(1993).getProperty("mail.imaps.ssl.enable"))
+        listOf(-1, 0, 65536).forEach { port ->
+            assertTrue(runCatching { imapConnectionProperties(port) }.isFailure)
+        }
+    }
+
     @Test fun diagnosticNeverEchoesServerResponseOrSecret() {
         val secret = "PRIVATE-RESPONSE-EXAMPLE"
         val auth = jakarta.mail.AuthenticationFailedException(secret)
