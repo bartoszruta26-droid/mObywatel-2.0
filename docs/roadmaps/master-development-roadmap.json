@@ -6441,6 +6441,33 @@
         "Nie rozszerzano trwałości oczekującego eksportu po odtworzeniu procesu lub Activity; nie deklarować takiego odbioru.",
         "Zachować wcześniejsze wyniki i ich zakresy; nie przypisywać tej zmianie poprzedniego odbioru Androida."
       ]
+    },
+    "draftFieldReviewReopenContinuation": {
+      "date": "2026-12-10",
+      "ownerTask": "MASTER-03-02",
+      "status": "implemented_on_branch_pending_main",
+      "branch": "fix/ai-model-repairs-20261210",
+      "codeCommit": "3d5f533afcc5f2d9a252ee3148322faa96968354",
+      "parent": "c582dc7b79c08caf29bbd56d7430704928c04926",
+      "finding": "DOCUMENT_DRAFT_FIELD_UNCONFIRM_MISSING",
+      "change": "User can unconfirm one field without changing its value, source document ID, AI confidence, other field confirmations or approved documents",
+      "auditPath": "docs/audits/draft-field-review-reopen-2026-12-10.md",
+      "verification": {
+        "method": "local kotlinc JVM, plus static Compose review",
+        "domainChecks": {
+          "passed": 12,
+          "total": 12
+        },
+        "newRegressionTests": {
+          "passed": 6,
+          "total": 6,
+          "runner": "local JUnit API shim, not Gradle JUnit or Android"
+        },
+        "androidTestsRun": false,
+        "uiBuildRun": false,
+        "mergedToMain": false
+      },
+      "next": "Continue remaining MASTER-03-02 document workflow and separately integrate the cumulative branch with required exact-SHA checks; do not claim device acceptance."
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
