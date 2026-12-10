@@ -12,7 +12,8 @@ internal data class OutgoingMailAttachment(val name: String, val bytes: ByteArra
 internal fun safeMailFileName(name: String): String =
     name.substringAfterLast('/').substringAfterLast('\\')
         .filterNot { it.isISOControl() || it in ":*?\"<>|" }
-        .trim().take(180).takeUnless { it.isBlank() || it == "." || it == ".." } ?: "zalacznik"
+        .trim().take(180).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+        .takeUnless { it.isBlank() || it == "." || it == ".." } ?: "zalacznik"
 
 // RFC 6838 restricted names, with the existing application-wide length limit.
 private val mailMimeTypePattern = Regex("[a-z0-9][a-z0-9!#\$&^_.+-]*/[a-z0-9][a-z0-9!#\$&^_.+-]*")
