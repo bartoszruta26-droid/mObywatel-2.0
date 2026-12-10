@@ -384,8 +384,8 @@
           "acceptance": "Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.",
           "focus": "Domknąć jeden przepływ dokumentu przez asystenta",
           "status": "partial",
-          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie. Commit aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba chroni istniejącą kopię roboczą PDF przed zastąpieniem po ponownym naciśnięciu otwarcia edytora. Pierwsze otwarcie, ponowienie po błędzie, edycja i eksport zachowują dotychczasowy przepływ. Odbiór statyczny, bez wykonania Androida; wynik 9/9 testów historii nie dotyczy tej poprawki. Commit 29611e2c07666b8953abfec0855d7ec39c0eadf2 usuwa nieużyteczne źródła uzupełniania danych osobowych: lista i propozycja korzystają z tych samych reguł, metadane są odczytywane poza głównym wątkiem, a edycja pól przelicza kwalifikację bez ponownego odczytu katalogu. Dodano stany wczytywania, braku danych i niepowodzenia. Odbiór domeny: 10/10 JVM, cztery nowe metody; UI przejrzane statycznie, bez kompilacji Androida i bez scalenia do main.",
-          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation. Uwzględnić ochronę kopii PDF z progress.assistantHistoryContinuation.pdfEditorRepair przy odbiorze edytora. Zachować kwalifikację źródeł i osobny zapis z progress.officialFormSourceEligibilityContinuation przy dalszym łączeniu przepływu.",
+          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie. Commit aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba chroni istniejącą kopię roboczą PDF przed zastąpieniem po ponownym naciśnięciu otwarcia edytora. Pierwsze otwarcie, ponowienie po błędzie, edycja i eksport zachowują dotychczasowy przepływ. Odbiór statyczny, bez wykonania Androida; wynik 9/9 testów historii nie dotyczy tej poprawki. Commit 29611e2c07666b8953abfec0855d7ec39c0eadf2 usuwa nieużyteczne źródła uzupełniania danych osobowych: lista i propozycja korzystają z tych samych reguł, metadane są odczytywane poza głównym wątkiem, a edycja pól przelicza kwalifikację bez ponownego odczytu katalogu. Dodano stany wczytywania, braku danych i niepowodzenia. Odbiór domeny: 10/10 JVM, cztery nowe metody; UI przejrzane statycznie, bez kompilacji Androida i bez scalenia do main. Commit 8deaee81e10c7a24e69cfd65935c7ee4c348828b wiąże generowanie DOCX, wybór miejsca i zapis w jedną operację oraz poprawia dopasowanie i wyśrodkowanie zastąpionego obrazu. Bazowe testy odtworzyły trzy niepowodzenia geometrii; po naprawie 8/8 JVM obejmuje rzeczywisty pakiet DOCX i XML. Ochrona cyklu eksportu ma niezależny przegląd statyczny; bez Androida i scalenia do main.",
+          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation. Uwzględnić ochronę kopii PDF z progress.assistantHistoryContinuation.pdfEditorRepair przy odbiorze edytora. Zachować kwalifikację źródeł i osobny zapis z progress.officialFormSourceEligibilityContinuation przy dalszym łączeniu przepływu. Przy odbiorze eksportu uwzględnić własność oczekujących bajtów i geometrię z progress.docxExportContinuation; wynik 8/8 nie obejmuje działającego SAF.",
           "dependsOn": [
             "MASTER-03-01",
             "MASTER-01-02"
@@ -401,17 +401,24 @@
             "docs/audits/official-form-source-eligibility-2026-12-10.md",
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormDraftAdapter.kt",
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormPrefill.kt",
-            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormSourceEligibilityTest.kt"
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormSourceEligibilityTest.kt",
+            "docs/audits/docx-export-session-and-image-fit-2026-12-10.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/EditableDocxExporter.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/EditableDocumentEditorPanel.kt",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/documentprocessing/EditableDocxExporterTest.kt",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/documentprocessing/EditableDocxImageFitTest.kt"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
-          "continuationRef": "progress.officialFormSourceEligibilityContinuation",
+          "continuationRef": "progress.docxExportContinuation",
           "supportingFindingRefs": [
             "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES",
             "DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS",
             "DOCUMENT_DRAFT_LENIENT_JSON",
             "PDF_EDITOR_REOPEN_OVERWRITES_WORKING_COPY",
-            "OFFICIAL_PREFILL_UNUSABLE_SOURCES"
+            "OFFICIAL_PREFILL_UNUSABLE_SOURCES",
+            "DOCX_EXPORT_PENDING_BYTES_OVERLAP",
+            "DOCX_IMAGE_FIT_ASPECT_RATIO"
           ]
         },
         {
@@ -3952,6 +3959,32 @@
         "continuationRef": "progress.officialFormSourceEligibilityContinuation",
         "evidencePath": "docs/audits/official-form-source-eligibility-2026-12-10.md",
         "nextStep": "10/10 JVM obejmuje adapter; osobno odebrać zmieniony ekran oraz integrację do main. Pełny przepływ dokumentu pozostaje otwarty."
+      },
+      {
+        "key": "DOCX_EXPORT_PENDING_BYTES_OVERLAP",
+        "priority": "P1",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "summary": "Równoległe generowania DOCX współdzieliły oczekujące bajty, a starszy zapis mógł usunąć nowszy wynik. Jedna operacja obejmuje teraz generowanie, wybór miejsca i zapis, z jednokrotnym przejęciem bajtów oraz kontrolą źródłowego URI.",
+        "implementationCommit": "8deaee81e10c7a24e69cfd65935c7ee4c348828b",
+        "candidateCommit": "8deaee81e10c7a24e69cfd65935c7ee4c348828b",
+        "candidateTreeSha": "36199be203ae6778a4a5f24eb83af2db47a4fe41",
+        "continuationRef": "progress.docxExportContinuation",
+        "evidencePath": "docs/audits/docx-export-session-and-image-fit-2026-12-10.md",
+        "nextStep": "Osobno odebrać cykl eksportu i SAF na Androidzie przy integracji; bieżący odbiór tego fragmentu jest statyczny."
+      },
+      {
+        "key": "DOCX_IMAGE_FIT_ASPECT_RATIO",
+        "priority": "P2",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "summary": "Odwrócony wzór skali pozwalał obrazowi pionowemu wyjść poza źródłowe pole, a poziomy niepotrzebnie pomniejszał. Dopasowanie uwzględnia teraz oba wymiary i zachowuje centrowanie oraz tryb swobodny.",
+        "implementationCommit": "8deaee81e10c7a24e69cfd65935c7ee4c348828b",
+        "candidateCommit": "8deaee81e10c7a24e69cfd65935c7ee4c348828b",
+        "candidateTreeSha": "36199be203ae6778a4a5f24eb83af2db47a4fe41",
+        "continuationRef": "progress.docxExportContinuation",
+        "evidencePath": "docs/audits/docx-export-session-and-image-fit-2026-12-10.md",
+        "nextStep": "8/8 JVM potwierdza pakiet DOCX i metryki XML; osobno odebrać integrację oraz działanie eksportu w aplikacji."
       }
     ],
     "androidPlanDelivery": {
@@ -6185,6 +6218,228 @@
         "Aktualność wobec zewnętrznej zmiany trwałego magazynu niezaobserwowanej przez rodzica pozostaje osobnym kontraktem.",
         "Zachować istniejącą politykę wartości zastępczych repozytorium; nowy komunikat nie wykrywa wszystkich ukrytych błędów odczytu.",
         "Nie przypisywać tej zmianie wcześniejszych wyników JVM ani odbioru Androida; wcześniejsze dowody pozostają przy swoich wersjach."
+      ],
+      "nextContinuationRef": "progress.docxExportContinuation"
+    },
+    "docxExportContinuation": {
+      "date": "2026-12-10",
+      "observedAt": "2026-12-10T07:46:52Z",
+      "timezone": "Europe/Warsaw",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTask": "MASTER-03-02",
+      "auditPath": "docs/audits/docx-export-session-and-image-fit-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "8deaee81e10c7a24e69cfd65935c7ee4c348828b",
+      "sourceTreeSha": "36199be203ae6778a4a5f24eb83af2db47a4fe41",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/8deaee81e10c7a24e69cfd65935c7ee4c348828b",
+      "previousCandidateSha": "387d39d1932152fee72685960aacaa5e3baee968",
+      "previousContinuationRef": "progress.officialFormSourceEligibilityContinuation",
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "mergedToMain": false,
+      "fullMasterTasksCompleted": false,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "scheduleChanged": false,
+      "findingRefs": [
+        "DOCX_EXPORT_PENDING_BYTES_OVERLAP",
+        "DOCX_IMAGE_FIT_ASPECT_RATIO"
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T07:46:52Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommitAtCheck": true,
+        "commitParentAndTreeConfirmed": true,
+        "localCodeCommit": "ac8076b9ff1e061db095a9437afd72b9fbc2f8e4",
+        "remoteCodeTreeEqualsLocalTree": true
+      },
+      "sourceBlobs": {
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/EditableDocxExporter.kt": "c7bb8fdce0a8407bfd839f20bed6188973dc8afb",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/EditableDocumentEditorPanel.kt": "53e1cf2db81713ee7c0603cbd567bd83b8c879c9",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/PdfOcrReviewPanel.kt": "77abc3207afc252e9427e91f1a03a66c9f02f1c2",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/documentprocessing/EditableDocxExporterTest.kt": "6b32825a009b83aaa65f8f326453d484eb44a83b",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/documentprocessing/EditableDocxImageFitTest.kt": "01915c57c36060e0a86931d7ad0ca7f3fa0389a6"
+      },
+      "exportLifecycleRepair": {
+        "evidenceMethod": "static_trace_of_connected_editor_generate_picker_write_flow",
+        "busySetBeforeLaunchingCoroutine": true,
+        "callbackGuardAndBothExportButtonsProtected": true,
+        "busyScope": [
+          "generation",
+          "destination_picker",
+          "write"
+        ],
+        "pendingFields": [
+          "sourceUri",
+          "bytes"
+        ],
+        "pendingAndBusyNotKeyedByUri": true,
+        "pendingConsumedOnceBeforeWriteLaunch": true,
+        "callbackWithoutPendingIsNoop": true,
+        "latestUriCheckedBeforePickerAndBeforeAcceptingDestination": true,
+        "alreadyAcceptedWriteMayFinishCapturedBytesAfterUriChange": true,
+        "oldSourceCompletionDoesNotUpdateNewSourceUiStatus": true,
+        "cancellationRethrown": true,
+        "cleanupOnFailureCancelAndWriteCompletion": true,
+        "otherEditorActionsRemainAvailable": true,
+        "exportUsesDocumentAtStart": true,
+        "trailingParameterWithDefaultPreservesCallers": true,
+        "validationScope": "static_code_review_only",
+        "androidSafExecutionRun": false,
+        "processOrActivityRestorationExpanded": false
+      },
+      "imageFitRepair": {
+        "faithfulWidthRule": "min(boxWidthEmu, floor(boxHeightEmu / (pixelHeight / pixelWidth))) with existing minimum 1 EMU",
+        "sourceBoundsPreservedByReplacement": true,
+        "centeredWithinSourceBounds": true,
+        "freeEditingWidthUnchanged": true,
+        "sourceSquarePoints": 200,
+        "geometryCases": [
+          {
+            "case": "portrait_100x200",
+            "expectedExtentEmu": [
+              1270000,
+              2540000
+            ],
+            "expectedOffsetEmu": [
+              1905000,
+              1270000
+            ]
+          },
+          {
+            "case": "landscape_200x100",
+            "expectedExtentEmu": [
+              2540000,
+              1270000
+            ],
+            "expectedOffsetEmu": [
+              1270000,
+              1905000
+            ]
+          },
+          {
+            "case": "square",
+            "expectedExtentEmu": [
+              2540000,
+              2540000
+            ],
+            "expectedOffsetEmu": [
+              1270000,
+              1270000
+            ]
+          },
+          {
+            "case": "free_editing_100x201",
+            "expectedExtentEmu": [
+              5303520,
+              10660075
+            ],
+            "placement": "inline"
+          }
+        ],
+        "previousSampleAssertion": {
+          "oldXEmu": 906780,
+          "correctedXEmu": 2013839,
+          "reason": "center a 3528821 EMU square in the 5742940 EMU wide source box beginning at 906780; preserve the position assertion"
+        }
+      },
+      "baselineRegression": {
+        "baseHead": "387d39d1932152fee72685960aacaa5e3baee968",
+        "exporterBlob": "ef5e66ebb535dc4ff5229e7e8dee203efe15f3e0",
+        "testsRun": 8,
+        "failures": 3,
+        "durationSeconds": 0.279,
+        "productionFiles": 2,
+        "testFiles": 2,
+        "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-qn0d1uao",
+        "failingCases": [
+          "portrait replacement extent and position",
+          "landscape replacement extent and position",
+          "corrected centering expectation of existing sample"
+        ],
+        "unchangedPassingCasesInclude": [
+          "matching image/box aspect",
+          "fractional FREE_EDITING width"
+        ],
+        "androidExecutionRun": false
+      },
+      "localValidationScope": "targeted_jvm_docx_exporter_and_generated_xml_only",
+      "testsRun": 8,
+      "failures": 0,
+      "newRegressionMethods": 4,
+      "toolchain": {
+        "kotlin": "2.2.21",
+        "junit": "4.13.2",
+        "jvmTarget": 17
+      },
+      "localValidation": {
+        "classes": [
+          {
+            "class": "EditableDocxExporterTest",
+            "testsRun": 4,
+            "newRegressionMethods": 0,
+            "correctedExistingAssertions": 1
+          },
+          {
+            "class": "EditableDocxImageFitTest",
+            "testsRun": 4,
+            "newRegressionMethods": 4
+          }
+        ],
+        "testsRun": 8,
+        "failures": 0,
+        "productionFiles": 2,
+        "testFiles": 2,
+        "durationSeconds": 0.237,
+        "compilerWarnings": 0,
+        "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-ts7salxb",
+        "testBaseHead": "387d39d1932152fee72685960aacaa5e3baee968",
+        "validatedBlobs": {
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/EditableDocxExporter.kt": "c7bb8fdce0a8407bfd839f20bed6188973dc8afb",
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/EditableDocumentModel.kt": "0751ff606dcaefa424b9abf616ddd15650a4c548",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/documentprocessing/EditableDocxExporterTest.kt": "6b32825a009b83aaa65f8f326453d484eb44a83b",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/documentprocessing/EditableDocxImageFitTest.kt": "01915c57c36060e0a86931d7ad0ca7f3fa0389a6"
+        },
+        "notCovered": [
+          "Compose compilation or runtime",
+          "Android activity-result picker and storage runtime",
+          "rendering in Word or LibreOffice",
+          "device behavior"
+        ]
+      },
+      "independentCodeReview": "no_blocking_finding_in_export_ownership_uri_checks_cleanup_geometry_or_literal_xml_regressions",
+      "uiValidationScope": "static_code_review_only",
+      "documentationChecks": [
+        {
+          "provider": "Context7",
+          "source": "https://github.com/Kotlin/kotlinx.coroutines/blob/1.9.0/docs/topics/cancellation-and-timeouts.md",
+          "version": "1.9.0",
+          "topic": "CancellationException propagation and finally cleanup"
+        },
+        {
+          "provider": "Context7",
+          "source": "https://developer.android.com/develop/ui/compose/side-effects",
+          "indexedVersion": "current_docs",
+          "requestedComposeBom": "2024.12.01",
+          "exactBomDocumentationAvailable": false,
+          "topic": "rememberUpdatedState for current parameters in long-lived operations"
+        }
+      ],
+      "observedBranchWorkflowCount": 0,
+      "workflowRuns": [],
+      "androidCompilationRun": false,
+      "androidInstrumentationRun": false,
+      "nativeInferenceRun": false,
+      "apkBuilt": false,
+      "reviewFollowupCandidate": {
+        "status": "not_implemented",
+        "summary": "Cofnięcie potwierdzenia pojedynczego pola szkicu bez zmiany jego wartości i pochodzenia.",
+        "actualCallPath": "OfficialFormPrefill -> AssistantDocumentDraftReviewPanel"
+      },
+      "remaining": [
+        "Osobno odebrać integrację do main i zmieniony cykl eksportu na Androidzie; 8/8 obejmuje wyłącznie eksporter i generowany XML.",
+        "Kontynuować pełny przepływ wybranego dokumentu przez analizę, szkic, przegląd i osobny zapis.",
+        "Nie rozszerzano trwałości oczekującego eksportu po odtworzeniu procesu lub Activity; nie deklarować takiego odbioru.",
+        "Zachować wcześniejsze wyniki i ich zakresy; nie przypisywać tej zmianie poprzedniego odbioru Androida."
       ]
     }
   },
