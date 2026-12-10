@@ -38,8 +38,10 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
     source_path = Path(source_dir).resolve()
     output_path = Path(output_dir).resolve()
 
-    if not source_path.exists() or not source_path.is_dir():
+    if not source_path.exists():
         raise NotADirectoryError(f"Source directory does not exist: {source_path}")
+    if not source_path.is_dir():
+        raise NotADirectoryError(f"Source path is not a directory: {source_path}")
 
     if source_path == output_path:
         raise ValueError("Source and output directories must be different.")

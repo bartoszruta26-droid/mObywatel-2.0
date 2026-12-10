@@ -79,6 +79,27 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertEqual(list(self.source.iterdir()), [source_file])
         self.assertEqual(source_file.read_bytes(), b"synthetic fixture")
 
+    def test_cli_distinguishes_a_missing_source_from_a_regular_file(self):
+        missing = self.root / "missing"
+        regular = self.root / "input.txt"
+        regular.write_bytes(b"synthetic input")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        for source, message in (
+            (missing, "Source directory does not exist:"),
+            (regular, "Source path is not a directory:"),
+        ):
+            with self.subTest(source=source.name):
+                result = subprocess.run(
+                    [sys.executable, str(script), str(source), str(self.output)],
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
+                self.assertFalse(self.output.exists())
+
+        self.assertEqual(regular.read_bytes(), b"synthetic input")
+
     def test_cli_refuses_existing_destination_and_keeps_both_files(self):
         source_file = self.source / "fixture.txt"
         source_file.write_bytes(b"source")
