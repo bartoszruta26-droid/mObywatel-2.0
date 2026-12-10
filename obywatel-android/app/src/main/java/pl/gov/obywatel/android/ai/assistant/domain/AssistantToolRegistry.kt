@@ -3,6 +3,7 @@
 package pl.gov.obywatel.android.ai.assistant.domain
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -219,6 +220,7 @@ class AssistantToolRegistry(
     private class SessionCalls {
         val attempts = AtomicInteger()
         val effectIds = ConcurrentHashMap.newKeySet<String>()
+        val lease = AssistantToolSessionLease()
     }
 
     private val sessionCalls = ConcurrentHashMap<String, SessionCalls>()
@@ -245,6 +247,11 @@ class AssistantToolRegistry(
     ): AssistantToolDispatchResult {
         currentCoroutineContext().ensureActive()
         val calls = sessionCalls.computeIfAbsent(policy.sessionId) { SessionCalls() }
+        if (!calls.lease.isOpen()) {
+            return AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
+            )
+        }
         if (calls.attempts.getAndUpdate { if (it < maxCallsPerSession) it + 1 else it } >= maxCallsPerSession) {
             return AssistantToolDispatchResult.Rejected(AssistantToolRejection.CALL_LIMIT_REACHED)
         }
@@ -281,6 +288,11 @@ class AssistantToolRegistry(
         if (!policy.selectedDocumentIds.containsAll(referencedDocumentIds)) {
             return AssistantToolDispatchResult.Rejected(
                 AssistantToolRejection.DOCUMENT_OUTSIDE_SELECTED_SCOPE
+            )
+        }
+        if (!calls.lease.isOpen()) {
+            return AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
             )
         }
 
@@ -321,20 +333,34 @@ class AssistantToolRegistry(
             currentCoroutineContext().ensureActive()
             if (!approved) return AssistantToolDispatchResult.ConfirmationDeclined
         }
+        // Consent does not outlive the session that requested it.
+        if (!calls.lease.isOpen()) {
+            return AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
+            )
+        }
 
+        val actionStarted = AtomicBoolean(false)
         val authorizationResult = try {
             executionAuthorization.executeIfAuthorized(
                 policy = policy,
                 descriptor = descriptor,
                 referencedDocumentIds = referencedDocumentIds
             ) {
-                try {
-                    currentCoroutineContext().ensureActive()
-                    tool.execute(proposal.argumentsJson)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+                if (!calls.lease.beginExecution()) {
+                    AssistantToolResult.Failure(AssistantToolFailureCode.PERMISSION_REVOKED)
+                } else {
+                    // Once admitted, the effect has begun and the result must not
+                    // be misleadingly changed to "rejected" by a later close.
+                    actionStarted.set(true)
+                    try {
+                        currentCoroutineContext().ensureActive()
+                        tool.execute(proposal.argumentsJson)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        AssistantToolResult.Failure(AssistantToolFailureCode.EXECUTION_FAILED)
+                    }
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -346,6 +372,11 @@ class AssistantToolRegistry(
         }
 
         currentCoroutineContext().ensureActive()
+        if (!actionStarted.get() && !calls.lease.isOpen()) {
+            return AssistantToolDispatchResult.Rejected(
+                AssistantToolRejection.EXECUTION_AUTHORIZATION_REVOKED
+            )
+        }
         return when (authorizationResult) {
             is AssistantToolExecutionAuthorizationResult.Executed ->
                 AssistantToolDispatchResult.Executed(authorizationResult.result)
@@ -356,10 +387,13 @@ class AssistantToolRegistry(
         }
     }
 
-    /** Call when a conversation/session ends; it does not remove tools or persistent data. */
+    /** Close pending work before allowing reuse of the same session ID. */
     fun clearSession(sessionId: String) {
         require(sessionId.matches(SESSION_ID_PATTERN))
-        sessionCalls.remove(sessionId)
+        sessionCalls.computeIfPresent(sessionId) { _, calls ->
+            calls.lease.revoke()
+            null
+        }
     }
 
     companion object {
