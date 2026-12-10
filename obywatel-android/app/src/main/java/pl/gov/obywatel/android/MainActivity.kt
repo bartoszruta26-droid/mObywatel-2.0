@@ -1585,6 +1585,46 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         },
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
+                        inlineAppearance = { collapse ->
+                            ApplicationAppearanceSettingsScreen(
+                                appearance = LocalApplicationAppearance.current,
+                                onChange = onAppearanceChange,
+                                documentCardStyle = documentCardStyle,
+                                onDocumentCardStyleChange = { style ->
+                                    saveDocumentCardStyle(context, style)
+                                    documentCardStyle = style
+                                },
+                                onBack = collapse
+                            )
+                        },
+                        inlineVisibility = { collapse ->
+                            DocumentVisibilitySettingsScreen(
+                                documentPlacements = documentPlacements,
+                                onDocumentPlacementsChange = { updated ->
+                                    saveDocumentPlacements(context, updated)
+                                    documentPlacements = updated
+                                },
+                                documentCardStyle = documentCardStyle,
+                                onDocumentCardStyleChange = { style ->
+                                    saveDocumentCardStyle(context, style)
+                                    documentCardStyle = style
+                                },
+                                defaultDocumentIcon = defaultDocumentIcon,
+                                onDefaultDocumentIconChange = { selected ->
+                                    saveDefaultDocumentIcon(context, selected)
+                                    defaultDocumentIcon = selected
+                                },
+                                documentIconOverrides = documentIconOverrides,
+                                onDocumentIconOverridesChange = { updated ->
+                                    saveDocumentIconOverrides(context, updated)
+                                    documentIconOverrides = updated
+                                },
+                                onBack = collapse
+                            )
+                        },
+                        onOpenSettingsDocument = ::openSettingsDocumentEditor,
+                        onOpenSignedPdf = { showSettingsMenu = false; settingsDocumentEditor = "signed_pdf" },
+                        onOpenDonationLedger = { id -> showSettingsMenu = false; activeDonationLedgerId = id },
                         onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
                         onOpenAiTool = { tool -> showSettingsMenu = false; activeService = tool.route },
                         onManageMail = { showSettingsMenu = false; activeService = "Ustawienia poczty" },
@@ -3019,6 +3059,11 @@ private fun DocumentEditorCatalogScreen(
 private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
+    inlineAppearance: @Composable (collapse: () -> Unit) -> Unit,
+    inlineVisibility: @Composable (collapse: () -> Unit) -> Unit,
+    onOpenSettingsDocument: (String) -> Unit,
+    onOpenSignedPdf: () -> Unit,
+    onOpenDonationLedger: (String) -> Unit,
     onManageAi: () -> Unit,
     onOpenAiTool: (AiToolEntry) -> Unit,
     onManageMail: () -> Unit,
@@ -3092,10 +3137,18 @@ private fun SettingsMenuScreen(
             LocalAccessSettings()
         }
         CollapsibleGraphicSettingsSection("Wygląd aplikacji") {
-            ProfileActionCard("Ustawienia aplikacji", "Motyw, tła ekranów, ikony i animacja kafelków", Icons.Filled.Settings, onManageApplicationAppearance)
-            ProfileActionCard("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", Icons.Filled.Visibility, onManageDocumentVisibility)
-            ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
-            ProfileActionCard("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", Icons.Filled.ImageIcon, onManageDocumentBrandAssets)
+            InlineMenuEntry("Ustawienia aplikacji", "Motyw, tła, ikony i animacja kafelków", "settings-inline-appearance") { collapse ->
+                InlineMenuViewport { inlineAppearance(collapse) }
+            }
+            InlineMenuEntry("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", "settings-inline-visibility") { collapse ->
+                InlineMenuViewport { inlineVisibility(collapse) }
+            }
+            InlineMenuEntry("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", "settings-inline-credential-appearance") { collapse ->
+                InlineMenuViewport { CredentialAppearanceDefaultsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", "settings-inline-brand-assets") { collapse ->
+                InlineMenuViewport { DocumentBrandAssetsScreen(onBack = collapse) }
+            }
             InlineMenuEntry("Rachunki", "Wzór papierowego rachunku i pole Uwagi", "settings-inline-receipts") { collapse ->
                 InlineMenuViewport { ReceiptTemplateSettingsScreen(onBack = collapse) }
             }
@@ -3108,18 +3161,24 @@ private fun SettingsMenuScreen(
                     }
                 }
             }
-            MoreResourceTile("Korespondencja urzędowa — ePUAP i e-Doręczenia",
-                "Integracja IMAP i rejestr powiadomień", R.drawable.lib_ic_document,
-                "Otwórz  ›", modifier = Modifier.testTag("settings-official-mail"), onClick = onOpenOfficialMail)
-            MoreResourceTile("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów",
-                R.drawable.lib_ic_edit, "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
-                onClick = onManageDocumentEditing)
+            InlineMenuEntry("Korespondencja urzędowa — ePUAP i e-Doręczenia", "Integracja IMAP i rejestr powiadomień", "settings-official-mail") { collapse ->
+                InlineMenuViewport { OfficialMailNotificationScreen(onBack = collapse, onOpenMailSettings = onManageMail) }
+            }
+            InlineMenuEntry("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów", "settings-edit-all-documents") { collapse ->
+                InlineMenuViewport { DocumentEditorCatalogScreen(onOpenDocument = onOpenSettingsDocument, onBack = collapse) }
+            }
             InlineMenuEntry("Baza dokumentów JSON", "Aktualizacja z GitHub, wersja i przywracanie", "settings-inline-json") { collapse ->
                 InlineMenuViewport { DocumentCatalogUpdateScreen(onBack = collapse) }
             }
-            ProfileActionCard("Archiwum materiałów – pobierz moje pliki", "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu", Icons.Filled.Public, onOpenStudiaOnlineArchive)
-            ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
-            ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.PictureAsPdf, onOpenIdentityDesigner)
+            InlineMenuEntry("Archiwum materiałów – pobierz moje pliki", "Pobieranie materiałów i wybór folderu", "settings-inline-archive") { collapse ->
+                InlineMenuViewport { StudiaOnlineBulkDownloadScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Certyfikaty", "Biblioteka, podpisy i pieczęcie", "settings-inline-certificates") { collapse ->
+                InlineMenuViewport { CertificateStudioScreen(onBack = collapse, onOpenDigitalCertificates = onOpenSignedPdf) }
+            }
+            InlineMenuEntry("Projektant dokumentów", "Tworzenie dokumentów, podgląd i eksport PDF", "settings-inline-designer") { collapse ->
+                InlineMenuViewport { IdentityDocumentsScreen(onBack = collapse) }
+            }
             InlineMenuEntry("Pliki i załączniki", "Import i podgląd PDF, DOCX oraz obrazów", "settings-inline-files") { collapse ->
                 InlineMenuViewport { DocumentsScreen(onBack = collapse, readOnly = true) }
             }
@@ -3130,12 +3189,18 @@ private fun SettingsMenuScreen(
         }
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Eksport obejmuje pola profilu i ewidencji, w tym załączone dane tekstowe. Plik może zawierać dane wrażliwe — przechowuj go bezpiecznie.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        ProfileActionCard("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", Icons.Filled.Description, onExportAll)
-        ProfileActionCard("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", Icons.Filled.Description, onImportAll)
+        InlineMenuEntry("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", "settings-inline-export") {
+            Button(onClick = onExportAll, modifier = Modifier.fillMaxWidth()) { Text("Wybierz miejsce eksportu") }
+        }
+        InlineMenuEntry("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", "settings-inline-import") {
+            Button(onClick = onImportAll, modifier = Modifier.fillMaxWidth()) { Text("Wybierz plik do importu") }
+        }
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Finanse") {
-        ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
+            InlineMenuEntry("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i darowizn", "settings-inline-payment") { collapse ->
+                InlineMenuViewport { PaymentLedgerScreen(onBack = collapse, onOpenDonationLedger = onOpenDonationLedger) }
+            }
         }
         Text("Dane możesz uzupełniać własnym oświadczeniem, wskazując ich źródło, podstawę i zakres odpowiedzialności.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
