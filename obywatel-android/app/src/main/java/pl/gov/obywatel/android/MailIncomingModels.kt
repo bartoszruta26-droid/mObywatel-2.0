@@ -3,6 +3,7 @@
 package pl.gov.obywatel.android
 
 import java.security.MessageDigest
+import java.text.Normalizer
 import java.util.Locale
 
 internal fun MailAccountConfig.cacheIdentity(): String =
@@ -22,11 +23,12 @@ internal data class MailHeader(val folder: String, val validity: Long, val uid: 
     }
 }
 
-private val mailSearchWhitespace = Regex("\\s+")
+private val mailSearchWhitespace = Regex("\\s+|\\p{Z}+")
 
 /** Fold Polish letters for local discovery only; stored headers and addresses are unchanged. */
 private fun mailSearchText(value: String): String {
-    val lower = value.lowercase(Locale.ROOT)
+    val normalized = if (value.all { it.code < 128 }) value else Normalizer.normalize(value, Normalizer.Form.NFC)
+    val lower = normalized.lowercase(Locale.ROOT)
     if (lower.none { it in "ąćęłńóśźż" }) return lower
     return buildString(lower.length) {
         lower.forEach { ch ->
