@@ -5,9 +5,9 @@ SPDX-License-Identifier: CC0-1.0
 
 # mObywatelska 2.0 — uporządkowana lista prac
 
-**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 08:06:16 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `af76878f03e575a9f6a08eb9a12516c49188cb18` na `fix/ai-model-repairs-20261210` dodaje wyszukiwanie i wznowienie rozmowy ze zwykłego asystenta oraz zachowuje odrębną naprawę kopii roboczej PDF. Domena historii: 9/9 JVM; ekrany i naprawa PDF: przegląd statyczny. Kandydat oczekuje integracji do main i odbioru Androida. Poprzednie wyniki 21, 51, 54, 43 i 105 testów pozostają przy swoich wersjach.
+**Audyt źródłowy: 9 grudnia 2026; ręczna kontynuacja: 10 grudnia, 08:26:14 Europe/Warsaw. Bieżący zaobserwowany main:** `00248dddb06bc6b2809d6d18cc2a39027705c662` po dokumentacyjnym #400. **Ostatnia w pełni zweryfikowana baza aplikacji i testowe APK:** `131eb29fa719bcadd2bd0a3376a885081f47c83e` po #397. Aktualny kandydat kodu `29611e2c07666b8953abfec0855d7ec39c0eadf2` na `fix/ai-model-repairs-20261210` pokazuje tylko użyteczne źródła uzupełniania formularzy i przenosi przygotowanie ich metadanych poza główny wątek. Adapter: 10/10 JVM; interfejs: niezależny przegląd statyczny. Kandydat zachowuje wcześniejsze naprawy i oczekuje integracji do main oraz odbioru Androida. Poprzednie wyniki 9, 21, 51, 54, 43 i 105 testów pozostają przy swoich wersjach.
 
-[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md) · [Limity pól i ścisły JSON](../audits/draft-template-limits-and-json-2026-12-10.md) · [Współbieżność operacji modeli](../audits/model-lifecycle-concurrency-2026-12-10.md) · [Dezaktywacja modeli](../audits/model-deactivation-2026-12-10.md) · [Historia i kopia PDF](../audits/assistant-history-and-pdf-working-copy-2026-12-10.md)
+[Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json) · [Kontynuacja napraw AI — 10 grudnia](../audits/ai-model-continuation-2026-12-10.md) · [Anulowanie szkicu i limit odpowiedzi](../audits/ai-cancellation-and-output-limit-2026-12-10.md) · [Limity pól i ścisły JSON](../audits/draft-template-limits-and-json-2026-12-10.md) · [Współbieżność operacji modeli](../audits/model-lifecycle-concurrency-2026-12-10.md) · [Dezaktywacja modeli](../audits/model-deactivation-2026-12-10.md) · [Historia i kopia PDF](../audits/assistant-history-and-pdf-working-copy-2026-12-10.md) · [Użyteczne źródła formularza](../audits/official-form-source-eligibility-2026-12-10.md)
 
 ## Najbliższa kolejka
 
@@ -36,7 +36,7 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | Modele AI | #396 dostarczył naprawy instalatora, a #397 rzeczywisty adapter LLM i lokalną obsługę instalacji w UI. PR #397 i jego wynikowy main `131eb29…` mają pełny odbiór CI. MASTER-01-01/02 pozostają częściowe. |
 | Bieżąca wersja main | `00248dddb06bc6b2809d6d18cc2a39027705c662`, drzewo `82d13374d7f63775fb963a3815ffc1d24720b832`, po dokumentacyjnym #400; odczyt 10 grudnia o 06:18:12 Europe/Warsaw. |
 | Ostatni pełny odbiór aplikacji | `131eb29fa719bcadd2bd0a3376a885081f47c83e`: PR #397 przeszedł 6/6 workflow; wynikowe main 3/3 workflow push, API 26 7/7 i GUI API 34 322 app + 4 PAdES. |
-| Kandydat dalszych napraw | `af76878f03e575a9f6a08eb9a12516c49188cb18` na `fix/ai-model-repairs-20261210`: wszystkie poprzednie naprawy, wyszukiwanie i dostęp do pełnej historii oraz ochrona kopii PDF z `aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba`. Domena historii 9/9 JVM; UI/PDF przejrzane statycznie, bez scalenia i nowego Android CI. |
+| Kandydat dalszych napraw | `29611e2c07666b8953abfec0855d7ec39c0eadf2` na `fix/ai-model-repairs-20261210`: wszystkie wcześniejsze naprawy oraz kwalifikacja użytecznych źródeł formularza, odczyt metadanych w IO i stany listy. Adapter 10/10 JVM; UI przejrzane statycznie, bez scalenia i nowego Android CI. |
 | APK | debug-latest wskazuje `131eb29fa719bcadd2bd0a3376a885081f47c83e`; 417 767 692 bajty, SHA-256 potwierdzony przez API/log/checksum. Tymczasowy klucz debugowy GitHub Actions; aktualizacja istniejącej instalacji wymaga osobnego odbioru. |
 | Ochrona main | Brak wymuszonych kontroli pozostaje P0 w MASTER-00-03/MASTER-11-01. |
 | Android | 93 możliwości / 372 podzadania nadal planning_only; informacyjne strony i plan nie oznaczają 93 aktywnych integracji. |
@@ -290,6 +290,32 @@ Ta poprawka ma **odbiór statyczny**; nie przypisuje się jej testów JVM histor
 Rozmowa nadal używa `localAssistantHelp`; LLM, narzędzia i pełny przepływ szkicu
 pozostają dalszą pracą. Zachowano wszystkie statusy MASTER i wcześniejsze dowody.
 
+### Ręczne naprawy: użyteczne źródła uzupełniania formularza
+
+**Stan: `implemented_on_branch_pending_main`.** [Commit `29611e2c07666b8953abfec0855d7ec39c0eadf2`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/29611e2c07666b8953abfec0855d7ec39c0eadf2)
+naprawia `OFFICIAL_PREFILL_UNUSABLE_SOURCES` w `MASTER-03-02`. Obecność rekordu
+z domyślnymi wskazówkami nie wystarcza już do pokazania dokumentu jako źródła.
+Wspólna reguła listy i propozycji wymaga jednoznacznego, niepustego imienia lub
+nazwiska, które mieści się w limicie pasującego pustego pola docelowego.
+
+Metadane są przygotowywane w IO i pamiętane względem przekazanego zestawu
+rekordów. Edycja lokalnych pól przelicza tylko kwalifikację, a wybór źródła
+ponownie tworzy propozycję. Dodano komunikaty wczytywania, braku danych
+oraz błędów; wadliwe pojedyncze źródło nie usuwa poprawnych pozycji.
+Przegląd, ochrona istniejących danych i osobny zapis pozostają zachowane.
+
+**10/10 JVM**, cztery nowe metody: adapter 6 dotychczasowych + kwalifikacja 4;
+JUnit 0,112 s, 19 plików produkcyjnych z zależnościami i 2 testowe. Bazowa
+diagnoza rzeczywistych zasobów potwierdziła rozbieżność menu i adaptera,
+bez przypisywania jej nieudanego JUnit ani wykonania Androida. UI ma niezależny
+przegląd statyczny. Istniejące wartości zastępcze repozytorium zachowano;
+nowy stan błędu nie wykrywa każdej ukrytej awarii odczytu.
+
+[Raport](../audits/official-form-source-eligibility-2026-12-10.md) i
+`progress.officialFormSourceEligibilityContinuation` wiążą wynik z dokładnymi
+blobami i zakresem. Statusy MASTER, wcześniejsze dowody i gałęzie PR zachowano.
+Pełny przepływ dokumentu i integracja do main pozostają dalszą pracą.
+
 ## Jak czytać i utrzymywać listę
 
 - **Częściowo wykonane:** istnieje kod lub część pracy, ale cały zakres nie jest odebrany.
@@ -425,9 +451,9 @@ Stan grupy: **Częściowo wykonane**. Poniższe kryteria dotyczą właściwego z
 
 **Stan:** Częściowo wykonane. **Warunki odbioru:** `MASTER-03-01`, `MASTER-01-02`.
 
-**Już istnieje / ustalono:** DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie. Commit aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba chroni istniejącą kopię roboczą PDF przed zastąpieniem po ponownym naciśnięciu otwarcia edytora. Pierwsze otwarcie, ponowienie po błędzie, edycja i eksport zachowują dotychczasowy przepływ. Odbiór statyczny, bez wykonania Androida; wynik 9/9 testów historii nie dotyczy tej poprawki.
+**Już istnieje / ustalono:** DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie. Commit aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba chroni istniejącą kopię roboczą PDF przed zastąpieniem po ponownym naciśnięciu otwarcia edytora. Pierwsze otwarcie, ponowienie po błędzie, edycja i eksport zachowują dotychczasowy przepływ. Odbiór statyczny, bez wykonania Androida; wynik 9/9 testów historii nie dotyczy tej poprawki. Commit 29611e2c07666b8953abfec0855d7ec39c0eadf2 usuwa nieużyteczne źródła uzupełniania danych osobowych: lista i propozycja korzystają z tych samych reguł, metadane są odczytywane poza głównym wątkiem, a edycja pól przelicza kwalifikację bez ponownego odczytu katalogu. Dodano stany wczytywania, braku danych i niepowodzenia. Odbiór domeny: 10/10 JVM, cztery nowe metody; UI przejrzane statycznie, bez kompilacji Androida i bez scalenia do main.
 
-**Następny krok:** Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation. Uwzględnić ochronę kopii PDF z progress.assistantHistoryContinuation.pdfEditorRepair przy odbiorze edytora.
+**Następny krok:** Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation. Uwzględnić ochronę kopii PDF z progress.assistantHistoryContinuation.pdfEditorRepair przy odbiorze edytora. Zachować kwalifikację źródeł i osobny zapis z progress.officialFormSourceEligibilityContinuation przy dalszym łączeniu przepływu.
 
 **Odbiór:** Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.
 

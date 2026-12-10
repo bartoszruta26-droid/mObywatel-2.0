@@ -384,8 +384,8 @@
           "acceptance": "Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.",
           "focus": "Domknąć jeden przepływ dokumentu przez asystenta",
           "status": "partial",
-          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie. Commit aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba chroni istniejącą kopię roboczą PDF przed zastąpieniem po ponownym naciśnięciu otwarcia edytora. Pierwsze otwarcie, ponowienie po błędzie, edycja i eksport zachowują dotychczasowy przepływ. Odbiór statyczny, bez wykonania Androida; wynik 9/9 testów historii nie dotyczy tej poprawki.",
-          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation. Uwzględnić ochronę kopii PDF z progress.assistantHistoryContinuation.pdfEditorRepair przy odbiorze edytora.",
+          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie. Commit aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba chroni istniejącą kopię roboczą PDF przed zastąpieniem po ponownym naciśnięciu otwarcia edytora. Pierwsze otwarcie, ponowienie po błędzie, edycja i eksport zachowują dotychczasowy przepływ. Odbiór statyczny, bez wykonania Androida; wynik 9/9 testów historii nie dotyczy tej poprawki. Commit 29611e2c07666b8953abfec0855d7ec39c0eadf2 usuwa nieużyteczne źródła uzupełniania danych osobowych: lista i propozycja korzystają z tych samych reguł, metadane są odczytywane poza głównym wątkiem, a edycja pól przelicza kwalifikację bez ponownego odczytu katalogu. Dodano stany wczytywania, braku danych i niepowodzenia. Odbiór domeny: 10/10 JVM, cztery nowe metody; UI przejrzane statycznie, bez kompilacji Androida i bez scalenia do main.",
+          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation. Uwzględnić ochronę kopii PDF z progress.assistantHistoryContinuation.pdfEditorRepair przy odbiorze edytora. Zachować kwalifikację źródeł i osobny zapis z progress.officialFormSourceEligibilityContinuation przy dalszym łączeniu przepływu.",
           "dependsOn": [
             "MASTER-03-01",
             "MASTER-01-02"
@@ -397,16 +397,21 @@
             "docs/audits/ai-cancellation-and-output-limit-2026-12-10.md",
             "docs/audits/draft-template-limits-and-json-2026-12-10.md",
             "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
-            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/PdfOcrReviewPanel.kt"
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/PdfOcrReviewPanel.kt",
+            "docs/audits/official-form-source-eligibility-2026-12-10.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormDraftAdapter.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormPrefill.kt",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormSourceEligibilityTest.kt"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
-          "continuationRef": "progress.assistantHistoryContinuation",
+          "continuationRef": "progress.officialFormSourceEligibilityContinuation",
           "supportingFindingRefs": [
             "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES",
             "DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS",
             "DOCUMENT_DRAFT_LENIENT_JSON",
-            "PDF_EDITOR_REOPEN_OVERWRITES_WORKING_COPY"
+            "PDF_EDITOR_REOPEN_OVERWRITES_WORKING_COPY",
+            "OFFICIAL_PREFILL_UNUSABLE_SOURCES"
           ]
         },
         {
@@ -3934,6 +3939,19 @@
         "continuationRef": "progress.assistantHistoryContinuation",
         "evidencePath": "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
         "nextStep": "Osobno odebrać ochronę kopii i ponowienie po błędzie na Androidzie; zakres ma przegląd statyczny, bez przypisywania mu testów JVM historii."
+      },
+      {
+        "key": "OFFICIAL_PREFILL_UNUSABLE_SOURCES",
+        "priority": "P2",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "summary": "Lista źródeł oferowała rekordy z samymi domyślnymi wskazówkami, choć adapter nie mógł przenieść żadnego pola. Wspólny predykat pokazuje tylko źródła użyteczne wobec bieżących pustych pól, z odczytem metadanych poza głównym wątkiem.",
+        "implementationCommit": "29611e2c07666b8953abfec0855d7ec39c0eadf2",
+        "candidateCommit": "29611e2c07666b8953abfec0855d7ec39c0eadf2",
+        "candidateTreeSha": "3a4e54bb13e43e02422b1e5f1d7bc07e2547ca9b",
+        "continuationRef": "progress.officialFormSourceEligibilityContinuation",
+        "evidencePath": "docs/audits/official-form-source-eligibility-2026-12-10.md",
+        "nextStep": "10/10 JVM obejmuje adapter; osobno odebrać zmieniony ekran oraz integrację do main. Pełny przepływ dokumentu pozostaje otwarty."
       }
     ],
     "androidPlanDelivery": {
@@ -6009,6 +6027,164 @@
         "Kontynuować pełny przepływ szkicu dokumentu; opcjonalne punkty integracji w edytorze importu nie mają jeszcze produkcyjnych wywołań.",
         "Celowa ponowna ekstrakcja już edytowanej kopii PDF wymaga osobnej jawnej akcji odrzucenia; nie przywracać automatycznego zastępowania.",
         "Zachować dotychczasowe dowody testów przy ich wersjach; przed następnym przebiegiem odczytać świeży stan gałęzi i roadmapy."
+      ],
+      "nextContinuationRef": "progress.officialFormSourceEligibilityContinuation"
+    },
+    "officialFormSourceEligibilityContinuation": {
+      "date": "2026-12-10",
+      "observedAt": "2026-12-10T07:26:14Z",
+      "timezone": "Europe/Warsaw",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTask": "MASTER-03-02",
+      "auditPath": "docs/audits/official-form-source-eligibility-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "29611e2c07666b8953abfec0855d7ec39c0eadf2",
+      "sourceTreeSha": "3a4e54bb13e43e02422b1e5f1d7bc07e2547ca9b",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/29611e2c07666b8953abfec0855d7ec39c0eadf2",
+      "previousCandidateSha": "e05a45835a34587a1e28b5716f303c20db3e94aa",
+      "previousContinuationRef": "progress.assistantHistoryContinuation",
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "mergedToMain": false,
+      "fullMasterTasksCompleted": false,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "scheduleChanged": false,
+      "findingRefs": [
+        "OFFICIAL_PREFILL_UNUSABLE_SOURCES"
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T07:26:14Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommitAtCheck": true,
+        "commitParentAndTreeConfirmed": true,
+        "localCodeCommit": "86c8bea74a8f117cb1eacbe97fdf0e738c0e0b77",
+        "remoteCodeTreeEqualsLocalTree": true
+      },
+      "sourceBlobs": {
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormDraftAdapter.kt": "5223060b70e633d7c615272ce7ca3d22835a42c8",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormPrefill.kt": "8f68556af73938756203c2ce09d8cabbe41dcbd5",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormSourceEligibilityTest.kt": "562e290bfc4848a43c1651891f116849774c05c7"
+      },
+      "baselineReproduction": {
+        "method": "jvm_diagnostic_using_real_adapter_and_bundled_assets",
+        "baseHead": "e05a45835a34587a1e28b5716f303c20db3e94aa",
+        "adapterBlob": "96cd7f62040e9f3c542eff3a047329d4e0c2ecc7",
+        "sourceDocumentId": "large_family",
+        "targetDocumentId": "ehic",
+        "sourceDefaultKeys": [
+          "f6",
+          "f7"
+        ],
+        "oldPredicateOfferedDefaultsOnlySource": true,
+        "defaultsOnlyProposalCount": 0,
+        "syntheticEnteredValue": {
+          "field": "f0",
+          "value": "Osoba Testowa",
+          "proposalCount": 1,
+          "targetFieldId": "field_0"
+        },
+        "temporaryDirectory": "jvm-validation/eligibility-baseline-20261210",
+        "junitFailureClaimed": false,
+        "androidExecutionRun": false
+      },
+      "sourceEligibilityBehavior": {
+        "supportedLabels": [
+          "Imię",
+          "Nazwisko",
+          "Imię i nazwisko"
+        ],
+        "sameMatchingHelperAsProposal": true,
+        "draftAndUuidCreatedOnlyOnSelection": true,
+        "requiresDifferentDocument": true,
+        "requiresUniqueExactLabelBothSides": true,
+        "requiresNonblankSourceWithinTargetLimit": true,
+        "requiresEmptyCurrentTarget": true,
+        "targetWhitespaceRemainsOccupied": true,
+        "inputMapsNotMutated": true,
+        "metadataDispatcher": "Dispatchers.IO",
+        "metadataCacheKeys": [
+          "context",
+          "documentId",
+          "records"
+        ],
+        "eligibilityUsesCurrentLocalSnapshot": true,
+        "localTypingDoesNotReloadMetadata": true,
+        "selectionRebuildsProposalFromCurrentValues": true,
+        "invalidSourceTemplateSkippedIndividually": true,
+        "cancellationPropagated": true,
+        "reviewAndFinalSeparateSavePreserved": true,
+        "parentKeyInvalidationPreserved": true,
+        "existingRepositoryFallbackPolicyPreserved": true
+      },
+      "bundledAssetObservation": {
+        "indexedDocuments": 325,
+        "withNonemptyDefaultMap": 324,
+        "withSupportedNameField": 181,
+        "withNonblankNameDefault": 0,
+        "scope": "static_bundled_index_at_base_not_runtime_dropdown_count"
+      },
+      "localValidationScope": "targeted_jvm_official_form_adapter_only",
+      "testsRun": 10,
+      "failures": 0,
+      "newRegressionMethods": 4,
+      "toolchain": {
+        "kotlin": "2.2.21",
+        "junit": "4.13.2",
+        "jvmTarget": 17
+      },
+      "localValidation": {
+        "classes": [
+          {
+            "class": "OfficialFormDraftAdapterTest",
+            "testsRun": 6,
+            "newRegressionMethods": 0
+          },
+          {
+            "class": "OfficialFormSourceEligibilityTest",
+            "testsRun": 4,
+            "newRegressionMethods": 4
+          }
+        ],
+        "testsRun": 10,
+        "failures": 0,
+        "productionFiles": 19,
+        "testFiles": 2,
+        "durationSeconds": 0.112,
+        "compilerWarningScope": "existing_catalog_files_only",
+        "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-39ci5xxy",
+        "testBaseHead": "e05a45835a34587a1e28b5716f303c20db3e94aa",
+        "validatedBlobs": {
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/OfficialFormDraftAdapter.kt": "5223060b70e633d7c615272ce7ca3d22835a42c8",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormSourceEligibilityTest.kt": "562e290bfc4848a43c1651891f116849774c05c7",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/OfficialFormDraftAdapterTest.kt": "02171a9c34f6b9f60a8c41211a4cc2be2b199864"
+        },
+        "notCovered": [
+          "Compose compilation or runtime",
+          "Android catalog and record-store runtime",
+          "device behavior"
+        ]
+      },
+      "independentCodeReview": "no_blocking_finding_in_shared_matcher_loading_state_current_target_filtering_or_approval_integration",
+      "uiValidationScope": "static_code_review_only",
+      "documentationCheck": {
+        "provider": "Context7",
+        "source": "https://developer.android.com/develop/ui/compose/state",
+        "indexedVersion": "current_docs",
+        "requestedComposeBom": "2024.12.01",
+        "exactBomDocumentationAvailable": false
+      },
+      "observedBranchWorkflowCount": 0,
+      "workflowRuns": [],
+      "androidCompilationRun": false,
+      "androidInstrumentationRun": false,
+      "nativeInferenceRun": false,
+      "apkBuilt": false,
+      "remaining": [
+        "Osobno odebrać integrację do main i zmieniony ekran; 10/10 obejmuje wyłącznie domenę adaptera.",
+        "Kontynuować pełny przepływ wybranego dokumentu przez analizę, szkic, przegląd i osobny zapis.",
+        "Aktualność wobec zewnętrznej zmiany trwałego magazynu niezaobserwowanej przez rodzica pozostaje osobnym kontraktem.",
+        "Zachować istniejącą politykę wartości zastępczych repozytorium; nowy komunikat nie wykrywa wszystkich ukrytych błędów odczytu.",
+        "Nie przypisywać tej zmianie wcześniejszych wyników JVM ani odbioru Androida; wcześniejsze dowody pozostają przy swoich wersjach."
       ]
     }
   },
