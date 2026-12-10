@@ -27,6 +27,17 @@ internal data class MailAccountConfig(
     val imapHost: String = "",
     val imapPort: String = "993"
 ) {
+    fun withO2Profile(usePop3: Boolean = false): MailAccountConfig = copy(
+        login = login.ifBlank { address.trim() },
+        imapHost = if (usePop3) "" else "poczta.o2.pl",
+        imapPort = "993",
+        pop3Host = if (usePop3) "poczta.o2.pl" else "",
+        pop3Port = "995",
+        smtpHost = "poczta.o2.pl",
+        smtpPort = "465",
+        smtpStartTls = false
+    )
+
     fun validated(): MailAccountConfig {
         fun host(value: String) = value.trim().matches(Regex("[A-Za-z0-9.-]{1,253}")) && value.contains(".")
         require(address.trim().matches(Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))) { "Wpisz poprawny adres e-mail." }
@@ -92,10 +103,17 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             OutlinedTextField(config.address, { config = config.copy(address = it.take(254)) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.login, { config = config.copy(login = it.take(254)) }, label = { Text("Login (opcjonalny)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
         }
+        CollapsibleGraphicSettingsSection("Gotowe ustawienia — Poczta o2") {
+            Text("Włącz dostęp IMAP lub POP w opcjach Poczty o2. Użyj pełnego adresu e-mail i hasła do programu pocztowego, jeśli masz logowanie dwustopniowe.")
+            OutlinedButton(onClick = { config = config.withO2Profile(); status = "Ustawiono profil o2 IMAP. Sprawdź login i hasło, a następnie przetestuj połączenie." },
+                enabled = ready && !busy, modifier = Modifier.fillMaxWidth()) { Text("o2 — IMAP 993 / SMTP 465") }
+            OutlinedButton(onClick = { config = config.withO2Profile(usePop3 = true); status = "Ustawiono profil o2 POP3. Sprawdź login i hasło, a następnie przetestuj połączenie." },
+                enabled = ready && !busy, modifier = Modifier.fillMaxWidth()) { Text("o2 — POP3 995 / SMTP 465") }
+        }
         CollapsibleGraphicSettingsSection("Poczta przychodząca — IMAP") {
             OutlinedTextField(config.imapHost, { config = config.copy(imapHost = it.take(253)) }, label = { Text("Serwer IMAP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.imapPort, { config = config.copy(imapPort = it.filter(Char::isDigit).take(5)) }, label = { Text("Port IMAP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
-            Text("TLS wymagany; port 993. IMAP umożliwia synchronizację folderów.")
+            Text("Port 993: TLS od początku połączenia. Port 143: wymagany STARTTLS. Po zmianie serwera lub portu wpisz hasło ponownie.")
         }
         CollapsibleGraphicSettingsSection("Poczta przychodząca — POP3") {
             OutlinedTextField(config.pop3Host, { config = config.copy(pop3Host = it.take(253)) }, label = { Text("Serwer POP3") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
@@ -135,6 +153,24 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             Text("Oddziel adresy przecinkiem lub nową linią. Domeny wpisuj z @. Puste pole = brak powiadomień. Android może opóźniać synchronizację (interwał 15 min). Powiadomienia wymagają zgody systemowej.",
                 style = MaterialTheme.typography.bodySmall)
         }
+        OutlinedButton(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+            val snapshot = config
+            val enteredSecret = secret
+            busy = true
+            status = "Sprawdzanie połączenia z pocztą przychodzącą…"
+            scope.launch {
+                try {
+                    val count = withContext(Dispatchers.IO) {
+                        val validated = snapshot.validated()
+                        val password = enteredSecret.ifEmpty { MailAccountStore.password(context, validated).orEmpty() }
+                        MailImapRepository.testIncomingConnection(validated, password)
+                    }
+                    status = "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (failure: Exception) { status = incomingMailFailureMessage(failure) }
+                finally { busy = false }
+            }
+        }) { Text("Sprawdź połączenie z pocztą") }
         Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
             val prefs = background

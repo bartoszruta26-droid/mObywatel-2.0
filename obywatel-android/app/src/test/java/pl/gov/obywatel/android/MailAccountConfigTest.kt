@@ -6,6 +6,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MailAccountConfigTest {
+    @Test fun o2ProfilesSelectOnlyOneIncomingProtocolAndKeepTls() {
+        val base = MailAccountConfig(address = "user@o2.pl")
+        val imap = base.withO2Profile().validated()
+        assertEquals("poczta.o2.pl", imap.imapHost)
+        assertEquals("993", imap.imapPort)
+        assertTrue(imap.pop3Host.isBlank())
+        assertEquals("user@o2.pl", imap.login)
+        assertEquals("poczta.o2.pl", imap.smtpHost)
+        assertEquals("465", imap.smtpPort)
+        assertFalse(imap.smtpStartTls)
+        val pop = imap.withO2Profile(usePop3 = true).validated()
+        assertTrue(pop.imapHost.isBlank())
+        assertEquals("poczta.o2.pl", pop.pop3Host)
+        assertEquals("995", pop.pop3Port)
+        assertFalse(pop.smtpStartTls)
+    }
+
     private val config = MailAccountConfig(address = " user@example.org ", pop3Host = "pop.example.org", smtpHost = "smtp.example.org")
     @Test fun defaultsAndLoginAreValidated() {
         val valid = config.validated()

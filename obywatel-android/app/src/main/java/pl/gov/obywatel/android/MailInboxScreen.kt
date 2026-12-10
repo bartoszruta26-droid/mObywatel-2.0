@@ -99,9 +99,9 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             }
             throw cancelled
         }
-        catch (_: Exception) {
+        catch (failure: Exception) {
             withContext(Dispatchers.IO) { runCatching { MailImapRepository.load(context, config) }.getOrNull() }?.let { snapshot = it }
-            status = "Synchronizacja niepełna. Sprawdź serwer, TLS, hasło i wolne miejsce. Zachowano zapisaną listę."
+            status = incomingMailFailureMessage(failure) + " Zachowano zapisaną listę."
         }
         finally { busy = false }
     }
