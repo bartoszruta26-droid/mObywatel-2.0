@@ -352,8 +352,8 @@
           "acceptance": "Pełny przepływ zachowuje historię/projekt po restarcie i respektuje zakres oraz cofnięcie zgody podczas potwierdzenia. Żadna operacja zewnętrzna nie wykonuje się bez autoryzacji; dane kliniczne są odseparowane. Anulowanie przed wykonaniem, podczas potwierdzenia lub autoryzacji oraz przed publikacją wyniku nie może prowadzić do kolejnych efektów ubocznych; operacje już zakończone nie są automatycznie cofane.",
           "focus": "Połączyć tekstową rozmowę, historię i koordynator narzędzi",
           "status": "partial",
-          "existing": "Historia, projekty, szyfrowany magazyn, AssistantTurnCoordinator i rejestr narzędzi istnieją; ekran nie używa ich do generowania. #392 dostarczył na main kontrolę późnego wykonania narzędzi po anulowaniu; sześć regresji ujawniło błąd przed poprawką, a pełne CI integracji zakończyło się sukcesem.",
-          "nextStep": "Podłączyć tekstowy przepływ z LLM, zakresem kontekstu i autoryzacją; utrzymać regresje anulowania i rozwijać równolegle z głosem.",
+          "existing": "Historia, projekty, szyfrowany magazyn, AssistantTurnCoordinator i rejestr narzędzi istnieją; ekran nie używa ich do generowania. #392 dostarczył na main kontrolę późnego wykonania narzędzi po anulowaniu; sześć regresji ujawniło błąd przed poprawką, a pełne CI integracji zakończyło się sukcesem. Commit af76878f03e575a9f6a08eb9a12516c49188cb18 udostępnia historię i nową rozmowę w zwykłym asystencie i popupie, wyszukiwanie tytułów oraz wiadomości z fragmentem, ujawnianie starszych wpisów i walidację wybranego ID na aktualnym zapisie. Wydzielenie domeny zachowuje kod szyfrowanego magazynu. Odbiór domeny: 9/9 JVM, pięć nowych metod; UI przejrzane statycznie. Kandydat nie jest scalony do main.",
+          "nextStep": "Podłączyć tekstowy przepływ z LLM, zakresem kontekstu i autoryzacją; utrzymać regresje anulowania i rozwijać równolegle z głosem. Zachować dostarczony przepływ historii z progress.assistantHistoryContinuation i odebrać zmienione ekrany przy odrębnej integracji kandydata.",
           "dependsOn": [
             "MASTER-01-01",
             "MASTER-01-03"
@@ -361,13 +361,22 @@
           "evidencePaths": [
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistoryStore.kt",
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantTurnCoordinator.kt",
-            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantToolRegistry.kt"
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ai/assistant/domain/AssistantToolRegistry.kt",
+            "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistory.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantConversationScreen.kt",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistoryPanel.kt",
+            "obywatel-android/app/src/test/java/pl/gov/obywatel/android/AssistantHistorySearchTest.kt"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
           "findingRefs": [
             "AI_CANCEL_LATE_TOOL_EXECUTION"
-          ]
+          ],
+          "supportingFindingRefs": [
+            "ASSISTANT_HISTORY_DISCOVERY"
+          ],
+          "continuationRef": "progress.assistantHistoryContinuation"
         },
         {
           "id": "MASTER-03-02",
@@ -375,8 +384,8 @@
           "acceptance": "Scenariusze tekstu, skanu i wielostronicowego PDF zachowują pochodzenie i wskazują niepewne pola. Zmiana źródła, cofnięcie uprawnień i anulowanie nie zapisują wyniku. Zapis lub wysyłka wymagają osobnego potwierdzenia.",
           "focus": "Domknąć jeden przepływ dokumentu przez asystenta",
           "status": "partial",
-          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie.",
-          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation.",
+          "existing": "DocumentDraftAssistantWorkflow, podgląd szkicu, OCR/PDF/DOCX i kontrola logowania istnieją jako komponenty. Commit 9011fb817453f99c726b074fc04720e3f4f100b6 naprawia anulowanie przy zmianach etapów i przed zwróceniem szkicu; 20/20 JVM. Jest częścią gałęzi napraw, bez podłączenia do UI i scalenia do main. Commit 99fd90c260b52bfc296f1e1f9bc0bfc9a51a7717 zachowuje limit pola ze szablonu podczas edycji i potwierdzania, także przy przenoszeniu danych między formularzami, oraz wymaga ścisłego obiektu JSON z propozycją. Celowany odbiór: 48/48 + 6/6 JVM; panel Compose oceniono statycznie. Commit aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba chroni istniejącą kopię roboczą PDF przed zastąpieniem po ponownym naciśnięciu otwarcia edytora. Pierwsze otwarcie, ponowienie po błędzie, edycja i eksport zachowują dotychczasowy przepływ. Odbiór statyczny, bez wykonania Androida; wynik 9/9 testów historii nie dotyczy tej poprawki.",
+          "nextStep": "Połączyć wybrany dokument → analiza → szkic → podgląd → zatwierdzenie; korzystać ze wspólnego silnika dokumentów. Zachować granice anulowania z progress.aiManualRepairContinuation i odebrać je w pełnym przepływie przy integracji. Uwzględnić limity i ścisły parser z progress.documentDraftRepairContinuation. Uwzględnić ochronę kopii PDF z progress.assistantHistoryContinuation.pdfEditorRepair przy odbiorze edytora.",
           "dependsOn": [
             "MASTER-03-01",
             "MASTER-01-02"
@@ -386,15 +395,18 @@
             "obywatel-android/app/src/main/java/pl/gov/obywatel/android/documentprocessing/DocumentProcessingEngine.kt",
             "docs/architecture/assistant-document-draft-workflow.md",
             "docs/audits/ai-cancellation-and-output-limit-2026-12-10.md",
-            "docs/audits/draft-template-limits-and-json-2026-12-10.md"
+            "docs/audits/draft-template-limits-and-json-2026-12-10.md",
+            "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
+            "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/PdfOcrReviewPanel.kt"
           ],
           "priority": "P1",
           "responsibility": "Zespół utrzymujący właściwy moduł; osoba do przypisania przy podjęciu zadania.",
-          "continuationRef": "progress.documentDraftRepairContinuation",
+          "continuationRef": "progress.assistantHistoryContinuation",
           "supportingFindingRefs": [
             "DOCUMENT_DRAFT_CANCELLATION_BOUNDARIES",
             "DOCUMENT_DRAFT_TEMPLATE_LENGTH_LOSS",
-            "DOCUMENT_DRAFT_LENIENT_JSON"
+            "DOCUMENT_DRAFT_LENIENT_JSON",
+            "PDF_EDITOR_REOPEN_OVERWRITES_WORKING_COPY"
           ]
         },
         {
@@ -3896,6 +3908,32 @@
         "continuationRef": "progress.modelDeactivationContinuation",
         "evidencePath": "docs/audits/model-deactivation-2026-12-10.md",
         "nextStep": "Osobno odebrać integrację i zmieniony ekran Androida; 21/21 JVM obejmuje domenę i źródło LLM, a UI ma przegląd statyczny."
+      },
+      {
+        "key": "ASSISTANT_HISTORY_DISCOVERY",
+        "priority": "P1",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-01",
+        "summary": "Zwykły asystent nie udostępniał historii ani nowej rozmowy; wyszukiwanie obejmowało tylko tytuł, a ekran ukrywał starsze wiadomości. Dodano połączony przepływ wyszukania i wznowienia oraz walidację bieżącego ID.",
+        "implementationCommit": "af76878f03e575a9f6a08eb9a12516c49188cb18",
+        "candidateCommit": "af76878f03e575a9f6a08eb9a12516c49188cb18",
+        "candidateTreeSha": "2d55cdb290138fe0414a90acf175430284e3d047",
+        "continuationRef": "progress.assistantHistoryContinuation",
+        "evidencePath": "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
+        "nextStep": "9/9 JVM obejmuje domenę; osobno odebrać zmienioną nawigację, wyniki i wiadomości na Androidzie przy integracji."
+      },
+      {
+        "key": "PDF_EDITOR_REOPEN_OVERWRITES_WORKING_COPY",
+        "priority": "P1",
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "summary": "Ponowne otwarcie edytora PDF zastępowało poprawioną kopię nową ekstrakcją. Przycisk i callback teraz wymagają braku kopii roboczej; edycja i eksport pozostają dostępne.",
+        "implementationCommit": "aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba",
+        "candidateCommit": "af76878f03e575a9f6a08eb9a12516c49188cb18",
+        "candidateTreeSha": "2d55cdb290138fe0414a90acf175430284e3d047",
+        "continuationRef": "progress.assistantHistoryContinuation",
+        "evidencePath": "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
+        "nextStep": "Osobno odebrać ochronę kopii i ponowienie po błędzie na Androidzie; zakres ma przegląd statyczny, bez przypisywania mu testów JVM historii."
       }
     ],
     "androidPlanDelivery": {
@@ -5801,6 +5839,176 @@
         "Dostarczyć produkcyjne kotwice ModelTrustVersionAnchor i ModelManifestFreshnessAnchor, przypięty klucz root, podpisany pakiet kluczy i katalog; dalej profil urządzenia i runtimeReady.",
         "Podłączyć rzeczywisty LLM i pełny przepływ szkicu do rozmowy, która nadal używa localAssistantHelp.",
         "Przed kolejnym przebiegiem odczytać świeży stan gałęzi i roadmapy. Zachować odrębne wyniki wcześniejszych etapów oraz statusy zadań MASTER."
+      ],
+      "nextContinuationRef": "progress.assistantHistoryContinuation"
+    },
+    "assistantHistoryContinuation": {
+      "date": "2026-12-10",
+      "observedAt": "2026-12-10T07:06:16Z",
+      "timezone": "Europe/Warsaw",
+      "status": "implemented_on_branch_pending_main",
+      "ownerTasks": [
+        "MASTER-03-01",
+        "MASTER-03-02"
+      ],
+      "auditPath": "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
+      "sourceBranch": "fix/ai-model-repairs-20261210",
+      "sourceCommit": "af76878f03e575a9f6a08eb9a12516c49188cb18",
+      "sourceTreeSha": "2d55cdb290138fe0414a90acf175430284e3d047",
+      "sourceCommitUrl": "https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/af76878f03e575a9f6a08eb9a12516c49188cb18",
+      "previousCandidateSha": "73dbdcdbf1e56cfb8235b16b34942da68d36947f",
+      "previousContinuationRef": "progress.modelDeactivationContinuation",
+      "priorTaskContinuationRefs": {
+        "MASTER-03-01": null,
+        "MASTER-03-02": "progress.documentDraftRepairContinuation"
+      },
+      "baseMainSha": "00248dddb06bc6b2809d6d18cc2a39027705c662",
+      "mergedToMain": false,
+      "fullMasterTasksCompleted": false,
+      "newPullRequestCreated": false,
+      "sourcePullRequestBranchesChanged": false,
+      "scheduleChanged": false,
+      "findingRefs": [
+        "ASSISTANT_HISTORY_DISCOVERY",
+        "PDF_EDITOR_REOPEN_OVERWRITES_WORKING_COPY"
+      ],
+      "codeCommits": [
+        {
+          "sha": "aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba",
+          "treeSha": "2d8b2a25d3e89db59dc09b6f67da9ff5d9ff836c",
+          "parentSha": "73dbdcdbf1e56cfb8235b16b34942da68d36947f",
+          "findings": [
+            "PDF_EDITOR_REOPEN_OVERWRITES_WORKING_COPY"
+          ]
+        },
+        {
+          "sha": "af76878f03e575a9f6a08eb9a12516c49188cb18",
+          "treeSha": "2d55cdb290138fe0414a90acf175430284e3d047",
+          "parentSha": "aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba",
+          "findings": [
+            "ASSISTANT_HISTORY_DISCOVERY"
+          ]
+        }
+      ],
+      "sourceVerification": {
+        "verifiedAt": "2026-12-10T07:06:16Z",
+        "method": "github_api_readback",
+        "branchHeadEqualsSourceCommitAtCheck": true,
+        "commitParentsAndTreesConfirmed": true,
+        "localCodeCommit": "6739a6e920a6b199980d4835dde91e3a10447b65",
+        "localPdfCommit": "e5b9cc5d62728ec2eb81cb41281b31473b17aea2",
+        "bothRemoteCodeTreesEqualLocalTrees": true
+      },
+      "sourceBlobs": {
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantConversationScreen.kt": "56809bcd39e8c05da543b5907aac4ad3fcc7f4fc",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistoryPanel.kt": "a745de71084ea80280346f17000d357e063f3d48",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistoryStore.kt": "3d3e627b69895caed3aca1780fd68265473d2f7b",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistory.kt": "2640eaddaf796b1aae60a75dd4d5282c2577a106",
+        "obywatel-android/app/src/test/java/pl/gov/obywatel/android/AssistantHistorySearchTest.kt": "e46d8521f33c8d76d9cad04bfc470f4553181992",
+        "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/PdfOcrReviewPanel.kt": "f9efc8cab6ec10d90e7df3525d1c4efd3bb82335"
+      },
+      "historyBehavior": {
+        "ordinaryScreenAndPopupExposeHistoryAndNewChat": true,
+        "backReturnsToEntryPaneAndPopupHasSeparateClose": true,
+        "unsentDraftPreservedWhenReturningOrOpeningSameChat": true,
+        "explicitDifferentChatStillClearsDraft": true,
+        "searchFields": [
+          "conversation title",
+          "all user questions",
+          "all assistant replies"
+        ],
+        "matching": "trimmed literal phrase, case-insensitive",
+        "projectScope": "exact selected project, unassigned, or all projects",
+        "sortOrder": [
+          "default conversation first",
+          "updatedAt descending"
+        ],
+        "searchInputUtf16Limit": 100,
+        "excerptCodePointLimit": 160,
+        "excerptPreservesSurrogatePairs": true,
+        "searchDispatcher": "Dispatchers.Default",
+        "searchResultStateKeys": [
+          "history",
+          "query",
+          "currentProjectId",
+          "allProjects"
+        ],
+        "matchedOlderMessageRevealedAndMarked": true,
+        "earlierMessageIncrement": 12,
+        "selectionValidatedInsideLatestStoreUpdate": true,
+        "storeImplementationAndSerializationPreserved": true
+      },
+      "pdfEditorRepair": {
+        "status": "implemented_on_branch_pending_main",
+        "ownerTask": "MASTER-03-02",
+        "sourceCommit": "aba5f7f984c8f5fe25640d7b7d6e6bff5e180bba",
+        "auditPath": "docs/audits/assistant-history-and-pdf-working-copy-2026-12-10.md",
+        "sourcePath": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ui/documents/PdfOcrReviewPanel.kt",
+        "finding": "Repeated extraction could replace an edited working copy.",
+        "implemented": "Button and callback require no working copy and no ongoing extraction/OCR; loading is set before launching extraction.",
+        "retryAfterInitialFailurePreserved": true,
+        "editingAndExportPreserved": true,
+        "existingRememberUriScopePreserved": true,
+        "validationScope": "static_code_review_only",
+        "androidExecutionRun": false,
+        "intentionalReextractionAdded": false
+      },
+      "localValidationScope": "targeted_jvm_history_domain_only",
+      "testsRun": 9,
+      "failures": 0,
+      "newRegressionMethods": 5,
+      "toolchain": {
+        "kotlin": "2.2.21",
+        "junit": "4.13.2",
+        "jvmTarget": 17
+      },
+      "localValidation": {
+        "classes": [
+          {
+            "class": "AssistantHistoryPolicyTest",
+            "testsRun": 4,
+            "newRegressionMethods": 0
+          },
+          {
+            "class": "AssistantHistorySearchTest",
+            "testsRun": 5,
+            "newRegressionMethods": 5
+          }
+        ],
+        "testsRun": 9,
+        "failures": 0,
+        "productionFiles": 1,
+        "testFiles": 2,
+        "durationSeconds": 0.138,
+        "compilerWarnings": 0,
+        "temporaryRunDirectory": "jvm-validation/runs/mobywatel-next-pbvlh7he",
+        "testBaseHead": "73dbdcdbf1e56cfb8235b16b34942da68d36947f",
+        "validatedBlobs": {
+          "obywatel-android/app/src/main/java/pl/gov/obywatel/android/AssistantHistory.kt": "2640eaddaf796b1aae60a75dd4d5282c2577a106",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/AssistantHistorySearchTest.kt": "e46d8521f33c8d76d9cad04bfc470f4553181992",
+          "obywatel-android/app/src/test/java/pl/gov/obywatel/android/AssistantHistoryPolicyTest.kt": "f10235b73bc21e94319b0f73cd41548e60fa60d0"
+        },
+        "notCovered": [
+          "Compose",
+          "Android encrypted store runtime",
+          "PDF extraction",
+          "device behavior"
+        ]
+      },
+      "independentCodeReview": "no_blocking_finding_in_navigation_search_state_selection_window_or_interface_contract",
+      "uiValidationScope": "static_code_review_only",
+      "observedBranchWorkflowCount": 0,
+      "workflowRuns": [],
+      "androidCompilationRun": false,
+      "androidInstrumentationRun": false,
+      "nativeInferenceRun": false,
+      "apkBuilt": false,
+      "remaining": [
+        "Osobno odebrać integrację kandydata do main oraz zmienione ekrany Androida; 9/9 dotyczy wyłącznie domeny historii.",
+        "Podłączyć rzeczywisty LLM, kontekst i autoryzację narzędzi; rozmowa nadal korzysta z localAssistantHelp.",
+        "Kontynuować pełny przepływ szkicu dokumentu; opcjonalne punkty integracji w edytorze importu nie mają jeszcze produkcyjnych wywołań.",
+        "Celowa ponowna ekstrakcja już edytowanej kopii PDF wymaga osobnej jawnej akcji odrzucenia; nie przywracać automatycznego zastępowania.",
+        "Zachować dotychczasowe dowody testów przy ich wersjach; przed następnym przebiegiem odczytać świeży stan gałęzi i roadmapy."
       ]
     }
   },
