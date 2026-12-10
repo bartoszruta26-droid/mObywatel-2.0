@@ -16,9 +16,12 @@ class FixtureParser(HTMLParser):
         self.targets = defaultdict(list)
         self.fragments = []
         self.navigation_order = []
+        self.disclosures = []
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
+        if tag == "details":
+            self.disclosures.append((values.get("name"), "open" in values))
         if "id" in values:
             self.targets[values["id"]].append((tag, values.get("tabindex")))
         href = values.get("href")
@@ -53,6 +56,16 @@ class NeutralHelpFixtureTests(unittest.TestCase):
             "Rozmiar czcionki (temat A)",
             "Nawigacja klawiaturą (temat B)",
         ])
+
+    def test_topics_share_one_disclosure_group_and_start_closed(self):
+        parsed = FixtureParser()
+        parsed.feed(self.html)
+        parsed.close()
+        self.assertEqual(
+            parsed.disclosures,
+            [("pomoc", False), ("pomoc", False)],
+            "Both topics must share one native group and start collapsed.",
+        )
 
     def test_both_color_schemes_keep_text_links_and_focus_visible(self):
         css = re.search(r"<style>(.*?)</style>", self.html, re.S).group(1)
