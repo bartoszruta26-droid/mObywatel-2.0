@@ -16,7 +16,7 @@ internal enum class DocumentOrigin(val label: String) {
 
 internal object DocumentProvenance {
     const val LOCAL_PREVIEW_NOTICE =
-        "Podgląd lokalny — nie jest urzędowym poświadczeniem tożsamości ani uprawnień."
+        "Dokument nieurzędowy — nie potwierdza tożsamości ani uprawnień."
     const val IMPORT_NOTICE =
         "Plik importowany — aplikacja nie potwierdza wystawcy, autentyczności ani ważności."
 
