@@ -88,7 +88,7 @@ data class TtsProsodyPlan(
             require(segment.index == index)
             require(segment.outputEndUtf16 <= normalizedTextLengthUtf16)
             require(segment.sourceEndUtf16 <= sourceLengthUtf16)
-            require(segment.outputStartUtf16 > previousOutputEnd)
+            require(segment.outputStartUtf16 >= previousOutputEnd)
             require(segment.sourceStartUtf16 >= previousSourceStart)
             previousOutputEnd = segment.outputEndUtf16
             previousSourceStart = segment.sourceStartUtf16
