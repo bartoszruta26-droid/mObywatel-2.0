@@ -6575,6 +6575,45 @@
       },
       "mergedToMain": false,
       "next": "Run actual focused AssistantTurnCoordinatorTest with Gradle dependencies, integrate verified local LLM into conversation UI, and review cumulative branch before main merge."
+    },
+    "assistantToolSessionRevocationContinuation": {
+      "date": "2026-12-10",
+      "ownerTasks": [
+        "MASTER-01-03",
+        "MASTER-03-01"
+      ],
+      "status": "implemented_on_branch_pending_project_tests_and_main",
+      "branch": "fix/ai-model-repairs-20261210",
+      "parent": "f2f422594d99ad8fd8289732efbab59f1e98b96a",
+      "codeCommit": "2898b691441ff4af3085d3e02c2eac4aadca4747",
+      "codeTreeSha": "894bfe1f06f8450e82d98abaf89478cdf013097f",
+      "mainAtReview": "dd1e6da0fcf6d11333ec359b73ffa0c461fa87d6",
+      "finding": "OLD_PENDING_TOOL_DISPATCH_CONTINUES_AFTER_SESSION_CLEAR",
+      "report": "docs/audits/assistant-tool-session-revocation-2026-12-10.md",
+      "change": [
+        "Attach a revocable per-session lease to SessionCalls",
+        "Mark lease revoked atomically when clearSession removes the entry",
+        "Reject old dispatches after consent or while waiting for live execution authorization",
+        "Check lease when execution actually begins and avoid falsely rejecting effects already started",
+        "Allow reused session identifiers to obtain a separate new lease"
+      ],
+      "verification": {
+        "localJVM": {
+          "passed": 4,
+          "total": 4,
+          "scope": "actual AssistantToolSessionLease class compiled by kotlinc with local org.junit stub"
+        },
+        "projectIntegrationTestsAdded": 3,
+        "projectIntegrationTestsRun": false,
+        "androidTestsRun": false,
+        "fullProjectBuildRun": false,
+        "checkedGitBlob": {
+          "productionLease": "c9539f00190aeabee65ea580b8d387f352efe310",
+          "tests": "f53a9001c5729d1999174c77747400134a5e1ea9"
+        },
+        "mergedToMain": false
+      },
+      "next": "Execute AssistantToolSessionRevocationTest and existing AssistantToolRegistryTest with project dependencies (JVM only), check cancellation and action-start edges, then integrate only after SHA-specific gates."
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
