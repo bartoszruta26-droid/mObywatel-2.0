@@ -41,6 +41,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var contactHistory by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var allFolders by remember { mutableStateOf(false) }
+    var unreadOnly by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<MailHeader?>(null) }
     var body by remember { mutableStateOf<MailBody?>(null) }
     var draft by remember { mutableStateOf<MailDraft?>(null) }
@@ -117,7 +118,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             account = result.first
             snapshot = result.second
             folder = snapshot.folders.firstOrNull { it.role == "inbox" }?.path ?: snapshot.folders.firstOrNull()?.path
-            selected = null; body = null; query = ""
+            selected = null; body = null; query = ""; unreadOnly = false
             val config = account
             status = when {
                 config == null -> "Skonfiguruj konto pocztowe."
@@ -411,6 +412,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                     }
                 } }, confirmButton = { TextButton(onClick = { savedDrafts = null }) { Text("Zamknij") } })
         }
+        val folderCounts = remember(snapshot.headers) { mailFolderCounts(snapshot.headers) }
         val currentFolder = snapshot.folders.firstOrNull { it.path == folder }
         MoreTileSurface {
             MoreTileHeading(currentFolder?.let { mailFolderLabel(it) } ?: "Foldery",
@@ -421,7 +423,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             if (foldersOpen) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
                     snapshot.folders.forEach { entry ->
-                        val cachedCount = snapshot.headers.count { it.folder == entry.path }
+                        val counts = folderCounts[entry.path] ?: MailFolderCounts(0, 0)
                         Row(Modifier.fillMaxWidth().clickable(enabled = !busy) {
                             folder = entry.path; allFolders = false; contactHistory = null; foldersOpen = false
                             if (entry.syncedAt == 0L) account?.let { config -> scope.launch { synchronize(config, entry.path) } }
@@ -432,7 +434,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                                 Text(mailFolderLabel(entry), fontWeight = if (folder == entry.path) FontWeight.Bold else FontWeight.Normal)
                                 Text(entry.path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(if (entry.syncedAt == 0L) "Nie pobrano" else cachedCount.toString(), style = MaterialTheme.typography.labelMedium)
+                            Text(if (entry.syncedAt == 0L) "Nie pobrano" else "${counts.unread} nieprzecz. / ${counts.total}", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -467,21 +469,25 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             Checkbox(allFolders, { allFolders = it })
             Text("Szukaj we wszystkich pobranych folderach", style = MaterialTheme.typography.bodySmall)
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(unreadOnly, { unreadOnly = it }, modifier = Modifier.testTag("mail-unread-only"))
+            Text("Tylko nieprzeczytane", style = MaterialTheme.typography.bodySmall)
+        }
         contactHistory?.let { address ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Historia: $address", modifier = Modifier.weight(1f))
                 TextButton(onClick = { contactHistory = null }) { Text("Wyczyść") }
             }
         }
-        val visible = remember(snapshot, folder, query, allFolders, contactHistory) {
-            snapshot.headers.filter { header ->
-                (allFolders || header.folder == folder) && header.matches(query) &&
-                    (contactHistory?.let { address -> mailHeaderHasAddress(header, address) } ?: true)
-            }
+        val visible = remember(snapshot, folder, query, allFolders, contactHistory, unreadOnly) {
+            filterMailHeaders(snapshot.headers, folder, query, allFolders, contactHistory, unreadOnly)
         }
-        Text("${visible.size} zapisanych wiadomości • strony po 150", style = MaterialTheme.typography.labelMedium)
+        Text("${visible.size} zapisanych wiadomości • ${visible.count { !it.seen }} nieprzeczytanych",
+            style = MaterialTheme.typography.labelMedium)
+        Text("Liczniki dotyczą pamięci lokalnej, nie całej skrzynki na serwerze.", style = MaterialTheme.typography.bodySmall)
+        if (unreadOnly) TextButton(onClick = { unreadOnly = false }) { Text("Pokaż również przeczytane") }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (visible.isEmpty()) item { Text("Brak wiadomości w pamięci lokalnej lub brak wyników. Użyj synchronizacji.", style = MaterialTheme.typography.bodyMedium) }
+            if (visible.isEmpty()) item { Text(if (unreadOnly) "Brak nieprzeczytanych wiadomości pasujących do filtra w pamięci lokalnej." else "Brak wiadomości w pamięci lokalnej lub brak wyników. Użyj synchronizacji.", style = MaterialTheme.typography.bodyMedium) }
             item {
                 OutlinedButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder, older = true) } } },
                     enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pobierz starsze wiadomości") }
