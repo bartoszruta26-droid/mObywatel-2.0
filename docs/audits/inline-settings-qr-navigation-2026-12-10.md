@@ -46,3 +46,23 @@ NAV-01–03: kod na gałęzi, oczekuje na CI i odbiór; NAV-04–08: otwarte. W�
 ## Naprawa NAV-04/07 po nieudanym GUI #412
 
 Źródło: `73abb758f1ee7e35aec93c125fc9c754a12934c0`, workflow 48566305473, job 149229332569. Natywny smoke LLM zakończony sukcesem, instrumentacja Androida: 326 testów, 9 nieudanych, wszystkie BankAccountsNavigationTest. Siedem braków węzła po rozwinięciu sekcji, jeden timeout i jeden błąd widoczności. Zagnieżdżone przewijanie jest hipotezą wspólnej przyczyny, a nie potwierdzonym wynikiem pomiaru na urządzeniu. Usunięto wewnętrzne viewporty trzech formularzy: ogólne ustawienia wyglądu aplikacji, widoczność dokumentów, katalog edycji dokumentów. W trybie osadzonym przycisk Wstecz zwija formularz; samodzielny ekran zachowuje dotychczasowe przewijanie i nawigację. Test Wstecz weryfikuje teraz zwinięcie i pozostawienie otwartego menu, zamiast ponownego otwierania grupy. Pozostałe asercje funkcjonalne pozostają niezmienione. Nie zmieniano treści, pochodzenia, autentyczności ani grafiki dokumentów. Pozostałe viewporty i możliwe konflikty obsługi Wstecz przy kilku otwartych formularzach wymagają odbioru. Nie stwierdzono jeszcze naprawy dziewięciu testów; nowy SHA wymaga pełnego CI. PR #413 zależy od tej gałęzi i wymaga uzgodnienia z nową rewizją.
+
+
+## Kontynuacja NAV-04/05 — wspólne przewijanie AI i Nextcloud
+
+Baza #412: `9a9ac18c65fa375ea5c593eaf2be5e61da4af331`. Gałąź: `fix/inline-scroll-nextcloud-20261210`.
+- Sześć narzędzi AI oraz Nextcloud w ustawieniach korzystają z nadrzędnego przewijania, bez ograniczonego wewnętrznego viewportu. Zachowano wariant samodzielnego ekranu.
+- Nextcloud: lista modułów nie jest zastępowana ekranem wybranego modułu. Jedna sekcja modułu rozwijana w danym momencie; przełączenie czyści listę i komunikat poprzedniego modułu. Podczas operacji obsługiwanej przez rodzica przełączanie jest zablokowane. Zmiana konta wymaga zwinięcia modułu. Brak automatycznego pobierania danych na skutek kliknięcia nagłówka; dotychczasowe jawne akcje pozostają.
+- Dodano dwa testy Compose: przełączanie i zwijanie modułów z widoczną listą oraz narzędzie TTS w przewijanym rodzicu. Odczyt kodu potwierdza zakres; nie przeprowadzono kompilacji lokalnej ani pełnego cyklu RED/GREEN.
+- Nie zmieniono transportu, sekretów, magazynu, uprawnień, operacji na Tables ani integracji medycznej. Nie zapisano sekretów i treści użytkownika w stanie systemowym. Zwijanie nadrzędnej sekcji wciąż może kończyć aktywną kompozycję; blokada zagnieżdżonych operacji Tables i zachowanie szkiców wymagają odrębnego NAV-06. Nie uznano NAV-04/05 za ukończone.
+- Context7: potwierdzenie jednego nadrzędnego przewijania oraz cyklu życia rememberCoroutineScope. Replit: brak projektu mObywatel-2.0.
+
+
+## Kontynuacja REF-04 — podział Nextcloud
+
+Baza pakietu #413: `412a3c62f4167e644504039b3c280a8fff46020e`. Wydzielono `NextcloudTablesPanel.kt` (237 linii) oraz `OfficialDeadlinePanel.kt` (82 linie, wraz z istniejącym OfficialDeadlinePlan). `NextcloudSettingsScreen.kt`: 469 → 180 linii. Liczenie obejmuje końcowy pusty wiersz. Zmieniła się organizacja kodu, nie liczba operacji ani zachowanie. Porównanie odczytanych treści trzech komponentów z bazą: identyczne po uwzględnieniu zmiany widoczności dwóch funkcji private → internal oraz importów. Nie zmieniono protokołów, magazynowania sekretów, mutacji Tables, walidacji terminów ani zabezpieczeń. Wymagane CI i testy na urządzeniu. Nadal otwarte: wydzielenie formularza połączenia, NAV-06 (cykl życia i szkice) oraz dalsze testy nawigacji. Nie deklaruje się poprawy szybkości bez pomiarów.
+
+
+## Uzgodnienie #413 z poprawioną bazą #412
+
+Zachowano oba zestawy zmian: bazę `7796596f5b0b73167de49b8f060aa1fbf09a7fb0` i wcześniejszy HEAD #413 `d4b9e2cea0c05b94cdb9b7817595b8035cab704a`. Pełne trzy inwentarze drzew Git bez obcięcia: 12 zmienionych ścieżek, 2 nakładające się. W MainActivity dwie zmiany osadzenia AI i Nextcloud nałożono na aktualną bazę; odwrócenie tych dwóch zmian odtwarza bazę bajtowo w odczytanym tekście. Zachowano oba uzupełnienia audytu, trzy rozłączne poprawki z #412 i siedem pozostałych zmian #413. Nie zmieniono treści dokumentów ani funkcji sieciowych. Nowy commit wymaga CI; brak lokalnego uruchomienia emulatora i Gradle. Context7: zalecenia Compose o współdzielonym przewijaniu.

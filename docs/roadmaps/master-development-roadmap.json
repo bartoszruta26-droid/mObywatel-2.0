@@ -6830,14 +6830,26 @@
       {
         "id": "NAV-04",
         "title": "Migracja osadzonych formularzy do jednego nadrzędnego przewijania",
-        "status": "planned",
-        "owner": "MASTER-04"
+        "status": "partial",
+        "owner": "MASTER-04",
+        "evidence": {
+          "branch": "fix/inline-scroll-nextcloud-20261210",
+          "scope": "Sześć narzędzi AI oraz Nextcloud: przewijanie nadrzędne",
+          "verification": "Odczyt statyczny; CI i odbiór urządzenia wymagane",
+          "audit": "docs/audits/inline-settings-qr-navigation-2026-12-10.md"
+        }
       },
       {
         "id": "NAV-05",
         "title": "Głębokie podmenu AI, Nextcloud, dokumentów, finansów i kopii",
-        "status": "planned",
-        "owner": "MASTER-04"
+        "status": "partial",
+        "owner": "MASTER-04",
+        "evidence": {
+          "branch": "fix/inline-scroll-nextcloud-20261210",
+          "scope": "Nextcloud: wybór modułu w miejscu, bez zastępowania listy",
+          "verification": "Odczyt statyczny; CI i odbiór urządzenia wymagane",
+          "audit": "docs/audits/inline-settings-qr-navigation-2026-12-10.md"
+        }
       },
       {
         "id": "NAV-06",
@@ -6867,6 +6879,26 @@
     "limitations": [
       "Starsze formularze osadzone w ograniczonej wysokości; podmenu wymagają dalszej migracji",
       "Zwijanie może kończyć sesję lub usuwać niezapisany szkic; nie zapisujemy sekretów w stanie systemowym"
-    ]
+    ],
+    "nextWork": [
+      "NAV-06: stan niesensytywnych szkiców i blokada zwijania podczas zapisu",
+      "NAV-04: pozostałe formularze (poczta po #409, wygląd, kopie)",
+      "NAV-05: wewnętrzne podmenu AI, dokumentów i finansów",
+      "NAV-07/08: testy i przenoszenie odebranych funkcji"
+    ],
+    "refNextcloud": {
+      "id": "REF-04",
+      "owner": "MASTER-04",
+      "status": "partial",
+      "source": "NextcloudSettingsScreen.kt",
+      "sourceLinesBefore": 469,
+      "sourceLinesAfter": 180,
+      "extractedFiles": [
+        "NextcloudTablesPanel.kt",
+        "OfficialDeadlinePanel.kt"
+      ],
+      "staticBodyParity": true,
+      "remaining": "Wydzielić formularz połączenia i zweryfikować cykl życia; pełne CI i odbiór urządzenia."
+    }
   }
 }

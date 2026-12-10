@@ -3126,7 +3126,7 @@ private fun SettingsMenuScreen(
                 InlineMenuViewport { LocalExpiryRemindersScreen(onBack = collapse) }
             }
             InlineMenuEntry("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", "settings-inline-nextcloud") { collapse ->
-                InlineMenuViewport { NextcloudSettingsScreen(onBack = collapse, embedded = true) }
+                NextcloudSettingsScreen(onBack = collapse, embedded = true)
             }
             InlineMenuEntry("Klienci sieci Tor", "Wybór i zarządzanie klientami", "settings-inline-tor") { collapse ->
                 InlineMenuViewport { TorClientSettingsScreen(onBack = collapse) }
@@ -3163,7 +3163,7 @@ private fun SettingsMenuScreen(
             AiToolEntry.entries.forEach { tool ->
                 androidx.compose.runtime.key(tool.name) {
                     InlineMenuEntry(tool.title, tool.description, "settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}") { collapse ->
-                        InlineMenuViewport { AiToolScreen(tool, onBack = collapse) }
+                        AiToolScreen(tool, onBack = collapse, embedded = true)
                     }
                 }
             }
