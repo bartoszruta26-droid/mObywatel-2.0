@@ -4,6 +4,8 @@ package pl.gov.obywatel.android.ai.assistant.domain
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import pl.gov.obywatel.android.ai.assistant.data.DocumentDraftProposalException
@@ -55,6 +57,7 @@ class DocumentDraftAssistantWorkflow(
         executionMode: LlmExecutionMode = LlmExecutionMode.LOCAL_ONLY,
         onProgress: suspend (DocumentDraftGenerationProgress) -> Unit = {}
     ): DocumentDraftGenerationResult {
+        currentCoroutineContext().ensureActive()
         if (executionMode != LlmExecutionMode.LOCAL_ONLY) {
             return DocumentDraftGenerationResult.Failure(
                 DocumentDraftGenerationFailure.REMOTE_CONSENT_REQUIRED
@@ -146,9 +149,14 @@ class DocumentDraftAssistantWorkflow(
         val output = StringBuilder()
         var outputBytes = 0
         var terminal: LlmEvent? = null
+        var generationStarted = false
         try {
+            currentCoroutineContext().ensureActive()
             onProgress(DocumentDraftGenerationProgress.GENERATING)
+            currentCoroutineContext().ensureActive()
+            generationStarted = true
             provider.generate(request).collect { event ->
+                currentCoroutineContext().ensureActive()
                 if (event.requestId != requestId || terminal != null) {
                     throw DocumentDraftWorkflowProtocolException()
                 }
@@ -173,6 +181,7 @@ class DocumentDraftAssistantWorkflow(
                     is LlmEvent.Usage -> Unit
                 }
             }
+            currentCoroutineContext().ensureActive()
             when (val end = terminal) {
                 is LlmEvent.Failed -> return DocumentDraftGenerationResult.Failure(
                     DocumentDraftGenerationFailure.PROVIDER_FAILURE,
@@ -195,15 +204,17 @@ class DocumentDraftAssistantWorkflow(
                 )
             }
             onProgress(DocumentDraftGenerationProgress.VALIDATING)
+            currentCoroutineContext().ensureActive()
             val draft = proposalParser(
                 output.toString(),
                 requestId,
                 selectedTemplate,
                 selectedSources
             )
+            currentCoroutineContext().ensureActive()
             return DocumentDraftGenerationResult.Success(draft)
         } catch (cancelled: CancellationException) {
-            cancelGeneration(requestId)
+            if (generationStarted) cancelGeneration(requestId)
             throw cancelled
         } catch (_: DocumentDraftOutputTooLargeException) {
             cancelGeneration(requestId)

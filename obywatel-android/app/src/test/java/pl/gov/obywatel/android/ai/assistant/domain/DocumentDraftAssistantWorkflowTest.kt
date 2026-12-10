@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.domain
 
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import pl.gov.obywatel.android.ai.assistant.data.DocumentDraftProposalParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,11 +27,15 @@ class DocumentDraftAssistantWorkflowTest {
             maxContextTokens = 4096
         )
         var lastRequest: LlmRequest? = null
+        var generateCount = 0
         var cancelCount = 0
 
-        override fun generate(request: LlmRequest): Flow<LlmEvent> = flow {
-            lastRequest = request
-            events.forEach { emit(it) }
+        override fun generate(request: LlmRequest): Flow<LlmEvent> {
+            generateCount++
+            return flow {
+                lastRequest = request
+                events.forEach { emit(it) }
+            }
         }
 
         override suspend fun cancel(requestId: String) {
@@ -364,6 +372,114 @@ class DocumentDraftAssistantWorkflowTest {
             DocumentDraftGenerationFailure.PROVIDER_PROTOCOL_ERROR,
             (result as DocumentDraftGenerationResult.Failure).reason
         )
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test(timeout = 5000)
+    fun initialCancellationStopsBeforeValidationOrProviderInteraction() = runBlocking {
+        for (mode in LlmExecutionMode.entries) {
+            val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
+            val progress = mutableListOf<DocumentDraftGenerationProgress>()
+            var returnedNormally = false
+            val generationJob = launch {
+                currentCoroutineContext().cancel()
+                workflow(provider).generate(
+                    "draft-request", LlmModelId("local-test"), template,
+                    emptySet(), emptyList(), executionMode = mode
+                ) { progress += it }
+                returnedNormally = true
+            }
+            generationJob.join()
+
+            assertTrue(generationJob.isCancelled)
+            assertFalse(returnedNormally)
+            assertTrue(progress.isEmpty())
+            assertEquals(0, provider.generateCount)
+            assertEquals(0, provider.cancelCount)
+        }
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationAtGeneratingDoesNotStartOrCancelProvider() = runBlocking {
+        val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
+        val progress = mutableListOf<DocumentDraftGenerationProgress>()
+        var returnedNormally = false
+        val generationJob = launch {
+            workflow(provider).generate(
+                "draft-request", LlmModelId("local-test"), template, emptySet(), emptyList()
+            ) { stage ->
+                progress += stage
+                if (stage == DocumentDraftGenerationProgress.GENERATING) {
+                    currentCoroutineContext().cancel()
+                }
+            }
+            returnedNormally = true
+        }
+        generationJob.join()
+
+        assertTrue(generationJob.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(listOf(DocumentDraftGenerationProgress.GENERATING), progress)
+        assertEquals(0, provider.generateCount)
+        assertEquals(0, provider.cancelCount)
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationAtValidatingDoesNotParseOrReturnDraft() = runBlocking {
+        val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
+        var parserCalls = 0
+        val workflow = DocumentDraftAssistantWorkflow(provider) { output, request, schema, sources ->
+            parserCalls++
+            DocumentDraftProposalParser.parse(output, request, schema, sources)
+        }
+        val progress = mutableListOf<DocumentDraftGenerationProgress>()
+        var returnedNormally = false
+        val generationJob = launch {
+            workflow.generate(
+                "draft-request", LlmModelId("local-test"), template, emptySet(), emptyList()
+            ) { stage ->
+                progress += stage
+                if (stage == DocumentDraftGenerationProgress.VALIDATING) {
+                    // The cooperative provider flow has already completed. Cancellation
+                    // must still stop synchronous parsing without a manually thrown error.
+                    currentCoroutineContext().cancel()
+                }
+            }
+            returnedNormally = true
+        }
+        generationJob.join()
+
+        assertTrue(generationJob.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(listOf(DocumentDraftGenerationProgress.GENERATING, DocumentDraftGenerationProgress.VALIDATING), progress)
+        assertEquals(0, parserCalls)
+        assertEquals(1, provider.generateCount)
+        assertEquals(1, provider.cancelCount)
+    }
+
+    @Test(timeout = 5000)
+    fun cancellationDuringParsingDoesNotReturnDraft() = runBlocking {
+        val provider = FakeProvider(events("""{"templateId":"medical-certificate","fields":[]}"""))
+        var parserCalls = 0
+        var returnedNormally = false
+        val generationJob = launch {
+            val generationContext = currentCoroutineContext()
+            val workflow = DocumentDraftAssistantWorkflow(provider) { output, request, schema, sources ->
+                parserCalls++
+                generationContext.cancel()
+                DocumentDraftProposalParser.parse(output, request, schema, sources)
+            }
+            workflow.generate(
+                "draft-request", LlmModelId("local-test"), template, emptySet(), emptyList()
+            )
+            returnedNormally = true
+        }
+        generationJob.join()
+
+        assertTrue(generationJob.isCancelled)
+        assertFalse(returnedNormally)
+        assertEquals(1, parserCalls)
+        assertEquals(1, provider.generateCount)
         assertEquals(1, provider.cancelCount)
     }
 }
