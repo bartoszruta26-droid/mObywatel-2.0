@@ -71,4 +71,19 @@ internal class MailOutboxCoordinator(private val storage: MailOutboxPersistence,
         check(next == expected && storage.readRecord(before.draftId) == expected)
         return next
     }
+
+    /** Startup reconciliation only: caller must guarantee no live sender owns this record.
+     * A changed SMTP configuration must not prevent marking an interrupted attempt uncertain.
+     * This operation never reads the body, starts SMTP, or requeues the message.
+     */
+    fun recoverInterrupted(observed: MailOutboxRecord): MailOutboxRecord? {
+        if (observed.state != MailOutboxState.IN_FLIGHT) return null
+        val expected = observed.advance(observed.revision, binding, MailOutboxEvent.RECOVER_INTERRUPTED) ?: return null
+        val current = storage.readRecord(observed.draftId) ?: return null
+        if (current == expected) return current
+        if (current != observed) return null
+        val next = storage.advance(observed.draftId, observed.revision, MailOutboxEvent.RECOVER_INTERRUPTED) ?: return null
+        check(next == expected && storage.readRecord(observed.draftId) == expected)
+        return next
+    }
 }
