@@ -179,13 +179,57 @@ internal fun mailHeaderHasAddress(header: MailHeader, address: String): Boolean 
     (mailAddresses(header.sender) + mailAddresses(header.recipient) + mailAddresses(header.cc))
         .any { it.equals(address, true) }
 
+/** Finds the current recipient boundary without splitting quoted names or comments. */
+private fun lastMailRecipientSeparator(input: String): Int {
+    var last = -1
+    var quoted = false
+    var escaped = false
+    var commentDepth = 0
+    var angleDepth = 0
+    var domainLiteral = false
+    for (index in input.indices) {
+        val ch = input[index]
+        if (escaped) { escaped = false; continue }
+        if (ch == '\\' && (quoted || commentDepth > 0 || domainLiteral)) {
+            escaped = true
+            continue
+        }
+        if (commentDepth > 0) {
+            if (ch == '(') commentDepth++
+            if (ch == ')') commentDepth--
+            continue
+        }
+        if (quoted) {
+            if (ch == '"') quoted = false
+            continue
+        }
+        if (domainLiteral) {
+            if (ch == ']') domainLiteral = false
+            continue
+        }
+        when (ch) {
+            '"' -> quoted = true
+            '(' -> commentDepth = 1
+            '[' -> domainLiteral = true
+            '<' -> angleDepth++
+            '>' -> if (angleDepth > 0) angleDepth--
+            ',' -> if (angleDepth == 0) last = index
+        }
+    }
+    return last
+}
+
 internal fun mailRecipientSuggestions(contacts: List<MailContact>, input: String): List<String> {
-    val term = input.substringAfterLast(',').trim()
+    val separator = lastMailRecipientSeparator(input)
+    val term = input.substring(separator + 1).trim().removeSurrounding("\"")
     if (term.isBlank()) return emptyList()
-    val already = mailAddresses(input.substringBeforeLast(',', "")).map { it.lowercase(Locale.ROOT) }.toSet()
+    val already = mailAddresses(if (separator >= 0) input.substring(0, separator) else "")
+        .map { it.lowercase(Locale.ROOT) }.toSet()
     return contacts.asSequence().filter { it.matches(term) }.flatMap { it.emails }
         .distinctBy { it.lowercase(Locale.ROOT) }.filter { it.lowercase(Locale.ROOT) !in already }.take(8).toList()
 }
 
-internal fun mailApplySuggestion(input: String, suggestion: String): String =
-    if (',' in input) input.substringBeforeLast(',') + ", " + suggestion else suggestion
+internal fun mailApplySuggestion(input: String, suggestion: String): String {
+    val separator = lastMailRecipientSeparator(input)
+    return if (separator >= 0) input.substring(0, separator + 1) + " " + suggestion else suggestion
+}
