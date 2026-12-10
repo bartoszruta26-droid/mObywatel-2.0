@@ -43,6 +43,10 @@ set(GGML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 include(FetchContent)
 FetchContent_Declare(llama
     URL https://github.com/ggml-org/llama.cpp/archive/1579b02545274244eb159d204218d8dfab37baf0.tar.gz
+        https://codeload.github.com/ggml-org/llama.cpp/tar.gz/1579b02545274244eb159d204218d8dfab37baf0
+    TLS_VERIFY TRUE
+    TIMEOUT 120
+    INACTIVITY_TIMEOUT 30
     URL_HASH SHA256=4dbb399c78926173db017bf6305c2293193d6701def327ecb886790ec8016862
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(llama)
