@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class MailDraft(val to: String = "", val subject: String = "", val text: String = "",
@@ -20,6 +21,7 @@ internal data class MailDraft(val to: String = "", val subject: String = "", val
 @Composable
 internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String,
     onBack: () -> Unit, onSend: (MailDraft) -> Unit, account: MailAccountConfig? = null,
+    autoSaveInitiallyEnabled: Boolean = false,
     onSaveDraft: ((MailDraft, (Boolean) -> Unit) -> Unit)? = null) {
     var draft by remember(initial) { mutableStateOf(initial) }
     var savedBaseline by remember(initial) { mutableStateOf(initial) }
@@ -31,6 +33,8 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
     var attachmentStatus by remember { mutableStateOf("") }
     var saving by remember(initial) { mutableStateOf(false) }
     var exitSaveFailed by remember(initial) { mutableStateOf(false) }
+    var automaticSave by remember(initial) { mutableStateOf(autoSaveInitiallyEnabled) }
+    var lastFailedDraft by remember(initial) { mutableStateOf<MailDraft?>(null) }
     val interactionBusy = busy || saving
     fun saveDraft(closeAfterSave: Boolean) {
         val save = onSaveDraft ?: return
@@ -41,14 +45,32 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         save(submitted) { saved ->
             saving = false
             if (saved) {
+                lastFailedDraft = null
                 savedBaseline = submitted
                 if (closeAfterSave && draft == submitted) {
                     confirmExit = false
                     onBack()
                 }
-            } else if (closeAfterSave) exitSaveFailed = true
+            } else {
+                lastFailedDraft = submitted
+                if (closeAfterSave) exitSaveFailed = true
+            }
         }
     }
+    fun canAutoSave(): Boolean = automaticSave && onSaveDraft != null && !busy && !saving &&
+        !loading && !confirm && !confirmExit && draft != savedBaseline && draft != lastFailedDraft
+
+    val autoSaveCandidate = if (canAutoSave()) draft else null
+    val currentAutoSave by rememberUpdatedState<(MailDraft) -> Unit>({ expected ->
+        if (draft == expected && canAutoSave()) saveDraft(false)
+    })
+    LaunchedEffect(autoSaveCandidate) {
+        if (autoSaveCandidate != null) {
+            delay(5000L)
+            currentAutoSave(autoSaveCandidate)
+        }
+    }
+
     fun requestExit() {
         when (mailDraftExitAction(busy || saving, loading, draft != savedBaseline)) {
             MailDraftExitAction.BLOCK -> Unit
@@ -147,8 +169,19 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
         if (interactionBusy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-        if (onSaveDraft != null) OutlinedButton(onClick = { saveDraft(false) }, enabled = !interactionBusy && !loading,
-            modifier = Modifier.fillMaxWidth()) { Text("Zapisz szkic lokalnie") }
+        if (onSaveDraft != null) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = automaticSave, onCheckedChange = { automaticSave = it },
+                    enabled = !interactionBusy && !loading)
+                Column(Modifier.weight(1f)) {
+                    Text("Automatyczny zapis szkicu")
+                    Text("Zapis lokalny po 5 sekundach bez zmian. Nie wysyła wiadomości.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            OutlinedButton(onClick = { saveDraft(false) }, enabled = !interactionBusy && !loading,
+                modifier = Modifier.fillMaxWidth()) { Text("Zapisz szkic lokalnie") }
+        }
         Button(onClick = { confirm = true }, enabled = !interactionBusy && !loading && listOf(draft.to, draft.cc, draft.bcc).any { it.isNotBlank() },
             modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
     }
