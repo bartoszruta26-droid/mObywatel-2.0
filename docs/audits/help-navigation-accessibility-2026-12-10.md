@@ -1,0 +1,23 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# Pomoc: nawigacja i dostępność
+
+Stan przeglądu: 10 grudnia 2026, `main` na `00248dddb06bc6b2809d6d18cc2a39027705c662`. Zakres: wyłącznie powrót, nagłówek, rozwijanie tematów i odtworzenie stanu. Bez zmian w aplikacji ani w obszarach dokumentów. W próbach używać wyłącznie neutralnych treści („Temat A”, „Temat B”).
+
+Źródła w repozytorium: [ekran Pomoc](../../obywatel-android/app/src/main/java/pl/gov/obywatel/android/AppHelpScreen.kt) i [istniejący test ekranu](../../obywatel-android/app/src/androidTest/java/pl/gov/obywatel/android/AppHelpScreenTest.kt). Poniższe obserwacje wynikają z odczytu kodu, nie z uruchomienia aplikacji.
+
+| ID | Próba | Oczekiwane zachowanie | Co wiadomo z kodu |
+|---|---|---|---|
+| H01 | Na neutralnym ekranie Pomoc naciśnij Tab, a następnie Enter na akcji Powrót. | Akcja jest osiągalna klawiaturą i wywołuje powrót jeden raz. | Sam tekst używa `clickable`; rola i działanie na urządzeniu do weryfikacji. |
+| H02 | Włącz nawigację po nagłówkach na ekranie Pomoc. | Nagłówek Pomoc i informacje można odnaleźć bez przechodzenia kolejno przez wszystkie tematy. | Tytuł ma styl nagłówka, ale ekran nie oznacza go jawnie semantyką `heading`. |
+| H03 | W fikcyjnym modelu pomocy otwórz temat A, następnie temat B i zamknij B. | Stan aktualnego tematu jest czytelny bez polegania na strzałce. Treść A nie jest już widoczna po otwarciu B. | Wywołanie kafelka przekazuje tekst Zwiń/Rozwiń; ekran nie ustawia jawnie `stateDescription`. Istniejący test obejmuje tylko przełączenie jednego tematu. |
+| H04 | Otwórz fikcyjny temat B i odtwórz stan ekranu; sprawdź też widok z powiększoną czcionką. | Otwarty pozostaje ten sam temat; Powrót i kontrolki pozostają dostępne przy przewijaniu. | Kod zapisuje indeks przez `rememberSaveable`; w testach ekranu brak odtworzenia stanu i próby dużej czcionki. |
+
+Najpierw zweryfikować H01–H03 w odrębnym, neutralnym komponencie demonstracyjnym. Na ekranie, który jest używany także w innych częściach aplikacji, nie zmieniać współdzielonego kafelka bez sprawdzenia jego pozostałych wywołań. Dla H04 sprawdzić, czy odtwarzanie po zmianie kolejności tematów wymaga identyfikatora zamiast indeksu. Nie uznawać wierszy za zaliczone bez wyniku próby.
+
+Odniesienia: [Android Developers: semantyka Compose](https://developer.android.com/develop/ui/compose/accessibility/semantics), [Android Developers: obszary dotyku i domyślna dostępność](https://developer.android.com/develop/ui/compose/accessibility/api-defaults).
+
+W tym przebiegu nie uruchomiono Androida, TalkBack ani kompilacji APK.
