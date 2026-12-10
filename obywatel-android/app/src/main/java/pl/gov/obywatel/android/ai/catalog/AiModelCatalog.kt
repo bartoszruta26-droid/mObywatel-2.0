@@ -6,10 +6,26 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardOpenOption.READ
+import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** A model task is independent from the runtime that happens to execute it. */
 enum class AiModelTask { LLM, ASR, TTS, IMAGE, ANIMATION, EMBEDDING }
@@ -338,71 +354,87 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         requireSafeId(model.version)
         require(model.artifactSizeBytes <= maximumBytes) { "Artefakt przekracza limit instalacji." }
 
-        if (!rootDirectory.exists() && !rootDirectory.mkdirs()) {
+        if (!rootDirectory.exists() && !rootDirectory.mkdirs() && !rootDirectory.isDirectory) {
             throw IllegalStateException("Nie można utworzyć katalogu modeli.")
         }
-        val root = rootDirectory.canonicalFile
-        val unresolvedModelDirectory = File(root, model.id)
-        require(!java.nio.file.Files.isSymbolicLink(unresolvedModelDirectory.toPath())) {
-            "Katalog modelu nie może być dowiązaniem symbolicznym."
-        }
-        val modelDirectory = unresolvedModelDirectory.canonicalFile
-        val unresolvedVersionDirectory = File(modelDirectory, model.version)
-        require(!java.nio.file.Files.isSymbolicLink(unresolvedVersionDirectory.toPath())) {
-            "Katalog wersji nie może być dowiązaniem symbolicznym."
-        }
-        val versionDirectory = unresolvedVersionDirectory.canonicalFile
-        require(modelDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
-        require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka wersji." }
-        if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
-            throw IllegalStateException("Nie można utworzyć katalogu modelu.")
-        }
-        if (!versionDirectory.exists() && !versionDirectory.mkdirs()) {
-            throw IllegalStateException("Nie można utworzyć katalogu wersji.")
-        }
-        val destination = File(versionDirectory, "model.bin")
-        if (java.nio.file.Files.exists(destination.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-            throw IllegalStateException("Ta wersja modelu jest już zainstalowana lub jej ścieżka jest zajęta.")
-        }
-        val temporary = File(versionDirectory, ".model-${System.nanoTime()}.part")
-        try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            var total = 0L
-            input.use { source ->
-                temporary.outputStream().buffered().use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        val count = source.read(buffer)
-                        if (count < 0) break
-                        if (count == 0) continue
-                        total += count
-                        if (total > maximumBytes || total > model.artifactSizeBytes) {
-                            throw ModelManifestException("Pobrany artefakt przekracza zadeklarowany rozmiar.")
+        return withVersionLock(model.id, model.version) { root ->
+            val versionDirectory = versionDirectory(root, model.id, model.version, create = true)
+            cleanupOwnedStaging(versionDirectory, model.id, model.version)
+            val destination = File(versionDirectory, "model.bin")
+            requireVacantDestination(destination)
+            val operationId = UUID.randomUUID().toString()
+            val temporary = File(versionDirectory, ".model-$operationId.part")
+            val owner = File(versionDirectory, ".model-$operationId.owner")
+            // Never adopt a pre-existing path, even if a generated name collides.
+            check(!Files.exists(temporary.toPath(), NOFOLLOW_LINKS)) { "Ścieżka pliku tymczasowego jest zajęta." }
+            var ownerCreated = false
+            var temporaryCreated = false
+            try {
+                val digest = MessageDigest.getInstance("SHA-256")
+                var total = 0L
+                input.use { source ->
+                    FileChannel.open(owner.toPath(), CREATE_NEW, WRITE, NOFOLLOW_LINKS).use { channel ->
+                        ownerCreated = true
+                        val bytes = ByteBuffer.wrap(stagingOwner(model.id, model.version, temporary.name))
+                        while (bytes.hasRemaining()) channel.write(bytes)
+                        // Payload bytes are never written before their owner is durable.
+                        channel.force(true)
+                    }
+                    FileChannel.open(temporary.toPath(), CREATE_NEW, WRITE, NOFOLLOW_LINKS).use { channel ->
+                        temporaryCreated = true
+                        Channels.newOutputStream(channel).buffered().use { output ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                val count = source.read(buffer)
+                                if (count < 0) break
+                                if (count == 0) continue
+                                total += count
+                                if (total > maximumBytes || total > model.artifactSizeBytes) {
+                                    throw ModelManifestException("Pobrany artefakt przekracza zadeklarowany rozmiar.")
+                                }
+                                digest.update(buffer, 0, count)
+                                output.write(buffer, 0, count)
+                            }
                         }
-                        digest.update(buffer, 0, count)
-                        output.write(buffer, 0, count)
                     }
                 }
+                if (total != model.artifactSizeBytes) {
+                    throw ModelManifestException("Rozmiar pobranego artefaktu jest niezgodny z manifestem.")
+                }
+                val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actualSha.equals(model.sha256, ignoreCase = true)) {
+                    throw ModelManifestException("Suma SHA-256 pobranego artefaktu jest niezgodna.")
+                }
+                requireVacantDestination(destination)
+                try {
+                    Files.move(
+                        temporary.toPath(), destination.toPath(),
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                    )
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(temporary.toPath(), destination.toPath())
+                }
+                // A leftover owner after publication is harmless: a later explicit
+                // install clears it only when its .part is absent, never model.bin.
+                try {
+                    owner.delete()
+                } catch (_: SecurityException) {
+                    // Best-effort metadata cleanup cannot undo publication.
+                }
+                destination
+            } catch (failure: Throwable) {
+                if (failure is InterruptedException) Thread.currentThread().interrupt()
+                try {
+                    if (temporaryCreated) {
+                        removeOwnedStaging(temporary, owner)
+                    } else if (ownerCreated) {
+                        Files.deleteIfExists(owner.toPath())
+                    }
+                } catch (cleanupFailure: Throwable) {
+                    throw stagingFailureWithCleanup(failure, cleanupFailure)
+                }
+                throw failure
             }
-            if (total != model.artifactSizeBytes) {
-                throw ModelManifestException("Rozmiar pobranego artefaktu jest niezgodny z manifestem.")
-            }
-            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            if (!actualSha.equals(model.sha256, ignoreCase = true)) {
-                throw ModelManifestException("Suma SHA-256 pobranego artefaktu jest niezgodna.")
-            }
-            try {
-                java.nio.file.Files.move(
-                    temporary.toPath(), destination.toPath(),
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
-                )
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                java.nio.file.Files.move(temporary.toPath(), destination.toPath())
-            }
-            return destination
-        } catch (failure: Throwable) {
-            temporary.delete()
-            throw failure
         }
     }
 
@@ -430,24 +462,34 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         }
     }
 
-    /** Path check only; recovery must still verify size, digest and current trust. */
+    /**
+     * Healthy published artifacts stay read-only, including on a full disk.
+     * Recover this version's owned staging only when its artifact is absent.
+     * The caller must still verify size, digest and current catalog trust.
+     */
     @Synchronized
     internal fun findManagedArtifact(modelId: String, version: String): File? {
         requireSafeId(modelId)
         requireSafeId(version)
         val root = rootDirectory.canonicalFile
-        val modelDirectory = File(root, modelId)
-        val versionDirectory = File(modelDirectory, version)
-        val artifact = File(versionDirectory, "model.bin")
-        if (listOf(modelDirectory, versionDirectory, artifact).any {
-                java.nio.file.Files.isSymbolicLink(it.toPath())
-            } || artifact.canonicalFile != artifact ||
-            (modelDirectory.exists() && !modelDirectory.isDirectory) ||
-            (versionDirectory.exists() && !versionDirectory.isDirectory)) {
+        if (!root.exists()) return null
+        resolveManagedArtifact(root, modelId, version)?.let { return it }
+        return withVersionLock(modelId, version) { root ->
+            val versionDirectory = versionDirectory(root, modelId, version, create = false)
+            if (!versionDirectory.exists()) return@withVersionLock null
+            cleanupOwnedStaging(versionDirectory, modelId, version)
+            resolveManagedArtifact(root, modelId, version)
+        }
+    }
+
+    private fun resolveManagedArtifact(root: File, modelId: String, version: String): File? {
+        val directory = versionDirectory(root, modelId, version, create = false)
+        val artifact = File(directory, "model.bin")
+        if (Files.isSymbolicLink(artifact.toPath()) || artifact.canonicalFile != artifact) {
             throw ModelManifestException("Nieprawidłowa ścieżka magazynu modelu.")
         }
-        if (!java.nio.file.Files.exists(artifact.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null
-        if (!artifact.isFile || artifact.length() <= 0L) {
+        if (!Files.exists(artifact.toPath(), NOFOLLOW_LINKS)) return null
+        if (!Files.isRegularFile(artifact.toPath(), NOFOLLOW_LINKS) || artifact.length() <= 0L) {
             throw ModelManifestException("Plik modelu jest niedostępny lub uszkodzony.")
         }
         return artifact
@@ -458,43 +500,166 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         requireSafeId(modelId)
         requireSafeId(version)
         require(!isActive) { "Nie można usunąć aktywnego modelu." }
-        val root = rootDirectory.canonicalFile
-        val unresolvedModelDirectory = File(root, modelId)
-        val unresolvedVersionDirectory = File(unresolvedModelDirectory, version)
-        require(!java.nio.file.Files.isSymbolicLink(unresolvedModelDirectory.toPath()) &&
-            !java.nio.file.Files.isSymbolicLink(unresolvedVersionDirectory.toPath())) {
-            "Katalog modelu nie może być dowiązaniem symbolicznym."
-        }
-        val versionDirectory = unresolvedVersionDirectory.canonicalFile
-        require(versionDirectory.toPath().startsWith(root.toPath())) { "Nieprawidłowa ścieżka modelu." }
-        if (!versionDirectory.exists()) return false
-        require(versionDirectory.isDirectory) { "Ścieżka modelu nie jest katalogiem." }
-        // Do not follow symlinks to directories outside the managed version.
-        java.nio.file.Files.walkFileTree(versionDirectory.toPath(),
-            object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
-                override fun visitFile(
-                    file: java.nio.file.Path,
-                    attrs: java.nio.file.attribute.BasicFileAttributes
-                ): java.nio.file.FileVisitResult {
-                    java.nio.file.Files.delete(file)
-                    return java.nio.file.FileVisitResult.CONTINUE
-                }
+        if (!rootDirectory.canonicalFile.exists()) return false
+        return withVersionLock(modelId, version) { root ->
+            val versionDirectory = versionDirectory(root, modelId, version, create = false)
+            if (!versionDirectory.exists()) return@withVersionLock false
+            // Do not follow symlinks to directories outside the managed version.
+            Files.walkFileTree(versionDirectory.toPath(),
+                object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                    override fun visitFile(
+                        file: java.nio.file.Path,
+                        attrs: java.nio.file.attribute.BasicFileAttributes
+                    ): java.nio.file.FileVisitResult {
+                        Files.delete(file)
+                        return java.nio.file.FileVisitResult.CONTINUE
+                    }
 
-                override fun postVisitDirectory(
-                    dir: java.nio.file.Path,
-                    exc: java.io.IOException?
-                ): java.nio.file.FileVisitResult {
-                    if (exc != null) throw exc
-                    java.nio.file.Files.delete(dir)
-                    return java.nio.file.FileVisitResult.CONTINUE
+                    override fun postVisitDirectory(
+                        dir: java.nio.file.Path,
+                        exc: IOException?
+                    ): java.nio.file.FileVisitResult {
+                        if (exc != null) throw exc
+                        Files.delete(dir)
+                        return java.nio.file.FileVisitResult.CONTINUE
+                    }
+                })
+            true
+        }
+    }
+
+    private fun <T> withVersionLock(modelId: String, version: String, operation: (File) -> T): T {
+        val root = rootDirectory.canonicalFile
+        require(root.isDirectory) { "Ścieżka magazynu modeli nie jest katalogiem." }
+        val lockDirectory = File(root, ".installation-locks")
+        requireDirectory(lockDirectory, create = true)
+        val key = MessageDigest.getInstance("SHA-256")
+            .digest("$modelId\n$version".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val lockFile = File(lockDirectory, "$key.lock")
+        // JVM file locks overlap across channels, including different store instances.
+        val monitor = versionLocks.computeIfAbsent(lockFile.absolutePath) { ReentrantLock() }
+        check(!monitor.isHeldByCurrentThread) { "Operacja na tej wersji modelu już trwa w bieżącym wątku." }
+        return monitor.withLock {
+            requireDirectory(lockDirectory, create = false)
+            if (Files.exists(lockFile.toPath(), NOFOLLOW_LINKS) &&
+                (!Files.isRegularFile(lockFile.toPath(), NOFOLLOW_LINKS) || lockFile.length() != 0L)) {
+                throw ModelManifestException("Nieprawidłowa ścieżka blokady instalacji.")
+            }
+            // Never unlink this file, including during remove(): waiters must keep
+            // using the same inode after the version directory has been deleted.
+            FileChannel.open(lockFile.toPath(), CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
+                channel.lock().use { operation(root) }
+            }
+        }
+    }
+
+    private fun versionDirectory(root: File, modelId: String, version: String, create: Boolean): File {
+        // Resolve only after acquiring the lock: a preceding removal may have
+        // deleted these directories while this operation was waiting.
+        val modelDirectory = File(root, modelId)
+        requireDirectory(modelDirectory, create)
+        return File(modelDirectory, version).also { requireDirectory(it, create) }
+    }
+
+    private fun requireDirectory(directory: File, create: Boolean) {
+        if (Files.isSymbolicLink(directory.toPath()) || directory.canonicalFile != directory) {
+            throw ModelManifestException("Katalog magazynu modelu nie może być dowiązaniem symbolicznym.")
+        }
+        if (create) {
+            try {
+                Files.createDirectory(directory.toPath())
+            } catch (_: FileAlreadyExistsException) {
+                // Another version can create the common model/lock directory.
+            }
+        }
+        if (Files.exists(directory.toPath(), NOFOLLOW_LINKS) &&
+            !Files.isDirectory(directory.toPath(), NOFOLLOW_LINKS)) {
+            throw ModelManifestException("Ścieżka magazynu modelu nie jest katalogiem.")
+        }
+        if (directory.canonicalFile != directory) {
+            throw ModelManifestException("Nieprawidłowa ścieżka magazynu modelu.")
+        }
+    }
+
+    private fun requireVacantDestination(destination: File) {
+        check(!Files.exists(destination.toPath(), NOFOLLOW_LINKS)) {
+            "Ta wersja modelu jest już zainstalowana lub jej ścieżka jest zajęta."
+        }
+    }
+
+    private fun cleanupOwnedStaging(directory: File, modelId: String, version: String) {
+        Files.newDirectoryStream(directory.toPath(), ".model-*.owner").use { owners ->
+            for (path in owners) {
+                val operationId = OWNER_FILE_PATTERN.matchEntire(path.fileName.toString())
+                    ?.groupValues?.get(1) ?: continue
+                val temporary = File(directory, ".model-$operationId.part")
+                val expected = stagingOwner(modelId, version, temporary.name)
+                if (!hasStagingOwner(path.toFile(), expected)) continue
+                removeOwnedStaging(temporary, path.toFile())
+            }
+        }
+        // Legacy .model-<nanoTime>.part and any unmarked/invalid entries have
+        // no provable owner. Prefix, age, or location alone never authorize deletion.
+    }
+
+    private fun stagingOwner(modelId: String, version: String, fileName: String): ByteArray =
+        "obywatel-model-staging-v1\n$modelId\n$version\n$fileName\n".toByteArray(Charsets.UTF_8)
+
+    private fun hasStagingOwner(owner: File, expected: ByteArray): Boolean {
+        if (!Files.isRegularFile(owner.toPath(), NOFOLLOW_LINKS)) return false
+        return try {
+            if (Files.size(owner.toPath()) != expected.size.toLong()) return false
+            Files.newInputStream(owner.toPath(), READ, NOFOLLOW_LINKS).use { input ->
+                val actual = ByteArray(expected.size)
+                var offset = 0
+                while (offset < actual.size) {
+                    val count = input.read(actual, offset, actual.size - offset)
+                    if (count < 0) return false
+                    offset += count
                 }
-            })
-        return true
+                actual.contentEquals(expected) && input.read() == -1
+            }
+        } catch (_: IOException) {
+            // An incomplete owner write after process death is not authority.
+            false
+        }
+    }
+
+    private fun removeOwnedStaging(temporary: File, owner: File) {
+        if (Files.notExists(temporary.toPath(), NOFOLLOW_LINKS)) {
+            Files.deleteIfExists(owner.toPath())
+        } else if (Files.isRegularFile(temporary.toPath(), NOFOLLOW_LINKS)) {
+            // Keep the owner if payload deletion fails, so a later recovery can retry.
+            Files.delete(temporary.toPath())
+            Files.deleteIfExists(owner.toPath())
+        }
+    }
+
+    private fun stagingFailureWithCleanup(primary: Throwable, cleanup: Throwable): Throwable {
+        if (cleanup is InterruptedException) Thread.currentThread().interrupt()
+        fun priority(failure: Throwable): Int = when {
+            failure !is Exception -> 2
+            failure is CancellationException || failure is InterruptedException -> 1
+            else -> 0
+        }
+        // Match the coordinator: fatal > cancellation/interruption > ordinary.
+        val result = if (priority(cleanup) > priority(primary)) cleanup else primary
+        val secondary = if (result === primary) cleanup else primary
+        if (secondary !== result && result.suppressed.none { it === secondary }) result.addSuppressed(secondary)
+        return result
     }
 
     private fun requireSafeId(value: String) {
         require(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$").matches(value) &&
             value != "." && value != "..") { "Nieprawidłowy identyfikator modelu." }
+    }
+
+    private companion object {
+        val versionLocks = ConcurrentHashMap<String, ReentrantLock>()
+        val OWNER_FILE_PATTERN = Regex(
+            "^\\.model-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.owner$"
+        )
     }
 }
 
