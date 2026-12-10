@@ -103,7 +103,15 @@ internal fun mailReplyDraft(header: MailHeader, ownAddress: String, all: Boolean
         replyToMessageId = header.messageId.ifBlank { null })
 }
 
-internal fun mailForwardDraft(header: MailHeader, body: MailBody): MailDraft =
-    MailDraft(subject = if (header.subject.startsWith("Fwd:", true)) header.subject else "Fwd: " + header.subject,
-        text = ("\n\n--- Przekazana wiadomość ---\nOd: " + header.sender + "\nTemat: " + header.subject + "\n\n" +
-            body.text + if (body.truncated) "\n[Podgląd skrócony]" else "").take(128 * 1024))
+internal fun mailForwardDraft(header: MailHeader, body: MailBody): MailDraft {
+    val limit = 128 * 1024
+    val marker = "\n[Podgląd skrócony]"
+    val content = "\n\n--- Przekazana wiadomość ---\nOd: " + header.sender + "\nTemat: " + header.subject + "\n\n" + body.text
+    val text = if (!body.truncated && content.length <= limit) content else {
+        var end = minOf(content.length, limit - marker.length)
+        if (end > 0 && end < content.length && Character.isHighSurrogate(content[end - 1]) && Character.isLowSurrogate(content[end])) end--
+        content.substring(0, end) + marker
+    }
+    return MailDraft(subject = if (header.subject.startsWith("Fwd:", true)) header.subject else "Fwd: " + header.subject,
+        text = text)
+}
