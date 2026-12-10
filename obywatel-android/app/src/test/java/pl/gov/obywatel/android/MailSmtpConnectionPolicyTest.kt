@@ -30,4 +30,17 @@ class MailSmtpConnectionPolicyTest {
         assertFalse(sameSmtpEndpoint(saved, saved.copy(smtpPort = "587")))
         assertFalse(sameSmtpEndpoint(saved, saved.copy(smtpStartTls = true)))
     }
+    @Test fun savingSettingsRequiresFreshPasswordForChangedSmtpEndpoint() {
+        val saved = MailAccountConfig(address = "user@example.org", login = "user@example.org",
+            imapHost = "imap.example.org", smtpHost = "smtp.example.org")
+        assertTrue(mayReuseSavedSmtpPassword(saved, saved))
+        assertTrue(mayReuseSavedSmtpPassword(saved, saved.copy(smtpHost = "SMTP.EXAMPLE.ORG")))
+        assertFalse(mayReuseSavedSmtpPassword(saved, saved.copy(smtpHost = "other.example.org")))
+        assertFalse(mayReuseSavedSmtpPassword(saved, saved.copy(smtpPort = "587")))
+        assertFalse(mayReuseSavedSmtpPassword(saved, saved.copy(smtpStartTls = true)))
+        val disabled = saved.copy(smtpHost = "")
+        assertTrue(mayReuseSavedSmtpPassword(saved, disabled))
+        assertFalse(mayReuseSavedSmtpPassword(disabled, saved))
+        assertFalse(mayReuseSavedSmtpPassword(null, saved))
+    }
 }

@@ -61,6 +61,11 @@ internal object MailAccountStore {
     fun save(context: Context, config: MailAccountConfig, password: String = "") {
         val c = config.validated()
         val oldSecret = if (password.isEmpty()) this.password(context, c) else password
+        if (password.isEmpty() && !oldSecret.isNullOrEmpty()) {
+            require(mayReuseSavedSmtpPassword(load(context), c)) {
+                "Po zmianie serwera SMTP, portu lub trybu TLS wpisz hasło ponownie."
+            }
+        }
         store.save(context, mapOf("account" to mapOf("address" to c.address, "login" to c.login,
             "pop3Host" to c.pop3Host, "pop3Port" to c.pop3Port, "smtpHost" to c.smtpHost,
             "smtpPort" to c.smtpPort, "smtpStartTls" to c.smtpStartTls.toString(),

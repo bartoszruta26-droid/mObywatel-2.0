@@ -26,6 +26,10 @@ internal fun sameSmtpEndpoint(saved: MailAccountConfig, candidate: MailAccountCo
     saved.smtpHost.isNotBlank() && saved.smtpHost.equals(candidate.smtpHost, ignoreCase = true) &&
         saved.smtpPort == candidate.smtpPort && saved.smtpStartTls == candidate.smtpStartTls
 
+/** A disabled SMTP endpoint may keep the incoming password; enabling a new endpoint requires explicit credentials. */
+internal fun mayReuseSavedSmtpPassword(saved: MailAccountConfig?, candidate: MailAccountConfig): Boolean =
+    candidate.smtpHost.isBlank() || (saved != null && sameSmtpEndpoint(saved, candidate))
+
 /** Opens and closes authenticated SMTP transport; never constructs or sends a message. */
 internal fun testSmtpConnection(account: MailAccountConfig, password: String) {
     require(account.smtpHost.isNotBlank() && password.isNotBlank())
