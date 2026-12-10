@@ -21,14 +21,19 @@ import java.util.concurrent.TimeUnit
 
 internal data class MailBackgroundPreferences(val enabled: Boolean = false, val rules: String = "")
 
-internal fun mailNotificationMatches(sender: String, rules: String): Boolean {
-    val tokens = rules.split(',', ';', '\n').map { it.trim().lowercase(Locale.ROOT) }
+internal fun mailNotificationMatcher(rules: String): (String) -> Boolean {
+    val tokens = rules.split(',', ';', '\n').asSequence().map { it.trim().lowercase(Locale.ROOT) }
         .filter { it.isNotBlank() }.toSet()
-    return mailAddresses(sender).any { value ->
-        val address = value.lowercase(Locale.ROOT)
-        address in tokens || ("@" + address.substringAfterLast('@')) in tokens
+    if (tokens.isEmpty()) return { false }
+    return { sender ->
+        mailAddresses(sender).any { value ->
+            val address = value.lowercase(Locale.ROOT)
+            address in tokens || ("@" + address.substringAfterLast('@')) in tokens
+        }
     }
 }
+
+internal fun mailNotificationMatches(sender: String, rules: String): Boolean = mailNotificationMatcher(rules)(sender)
 
 internal object MailBackgroundSettings {
     private const val WORK = "mail-inbox-periodic-v1"
@@ -88,11 +93,13 @@ class MailBackgroundWorker(context: Context, params: WorkerParameters) : Corouti
                 coroutine.ensureActive()
             }
             val currentInbox = after.folders.firstOrNull { it.role == "inbox" }
-            if (inbox != null && inbox.syncedAt > 0L && currentInbox != null &&
-                MailBackgroundSettings.load(applicationContext, account).enabled) {
-                val known = before.headers.filter { it.folder == inbox.path }.map { it.key }.toHashSet()
+            val latestPrefs = MailBackgroundSettings.load(applicationContext, account)
+            if (inbox != null && inbox.syncedAt > 0L && currentInbox != null && latestPrefs.enabled) {
+                val matches = mailNotificationMatcher(latestPrefs.rules)
+                val known = before.headers.asSequence().filter { it.folder == inbox.path }.map { it.key }.toHashSet()
                 val count = after.headers.count { it.folder == currentInbox.path && it.key !in known &&
-                    !it.seen && mailNotificationMatches(it.sender, prefs.rules) }
+                    !it.seen && matches(it.sender) }
+                coroutine.ensureActive()
                 MailBackgroundSettings.notify(applicationContext, count)
             }
             Result.success()
