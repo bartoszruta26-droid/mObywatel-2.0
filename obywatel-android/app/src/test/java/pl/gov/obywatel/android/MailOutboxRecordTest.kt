@@ -8,7 +8,7 @@ import org.junit.Test
 class MailOutboxRecordTest {
     private val id = "40e93b71-a213-4b9d-9f4b-8b9011c9a9e3"
     private val binding = mailOutboxBinding("a@example.org", "user", "smtp.example.org", "465", false)
-    private val original = MailOutboxRecord(id, binding)
+    private val original = MailOutboxRecord(id, binding, "a".repeat(64))
 
     @Test fun roundTripAndRevisionProtectAgainstStaleEvents() {
         assertEquals(original, MailOutboxRecord.decode(id, original.encode()))
@@ -35,6 +35,9 @@ class MailOutboxRecordTest {
     @Test fun corruptStoredRecordsFailClosed() {
         for (fields in listOf(
             original.encode() - "state",
+            original.encode() - "fingerprint",
+            original.encode() + ("fingerprint" to "bad"),
+            original.encode() + ("type" to "outbox-state-v1"),
             original.encode() + ("state" to "MISSING"),
             original.encode() + ("revision" to "-1"),
             original.encode() + ("binding" to "not-a-fingerprint"),
