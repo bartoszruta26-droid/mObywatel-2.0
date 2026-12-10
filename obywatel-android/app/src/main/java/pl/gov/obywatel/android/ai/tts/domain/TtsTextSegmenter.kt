@@ -56,6 +56,13 @@ object TtsTextSegmenter {
                 if (whitespaceBoundary >= 0) end = whitespaceBoundary
             }
 
+            // Omit trailing separators without losing any non-whitespace source characters.
+            while (end > start) {
+                val previous = source.offsetByCodePoints(end, -1)
+                if (!isWhitespace(source.codePointAt(previous))) break
+                end = previous
+            }
+
             // start is non-whitespace and maxCodePoints is positive, so end must advance.
             check(end > start) { "Segmenter nie przesunął pozycji źródłowej." }
             result += TtsTextSegment(
@@ -71,10 +78,10 @@ object TtsTextSegmenter {
 
     private fun advanceCodePoints(source: String, start: Int, count: Int): Int {
         var offset = start
-        repeat(count) {
-            if (offset < source.length) {
-                offset += Character.charCount(source.codePointAt(offset))
-            }
+        var remaining = count
+        while (remaining > 0 && offset < source.length) {
+            offset += Character.charCount(source.codePointAt(offset))
+            remaining--
         }
         return offset
     }
