@@ -15,6 +15,7 @@ class FixtureParser(HTMLParser):
         super().__init__()
         self.targets = defaultdict(list)
         self.fragments = []
+        self.navigation_order = []
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
@@ -23,6 +24,9 @@ class FixtureParser(HTMLParser):
         href = values.get("href")
         if tag == "a" and href and href.startswith("#"):
             self.fragments.append(href[1:])
+            self.navigation_order.append(href)
+        elif tag == "summary":
+            self.navigation_order.append("summary")
 
 
 class NeutralHelpFixtureTests(unittest.TestCase):
@@ -37,7 +41,8 @@ class NeutralHelpFixtureTests(unittest.TestCase):
         parsed = FixtureParser()
         parsed.feed(self.html)
         parsed.close()
-        self.assertCountEqual(parsed.fragments, ["tematy", "poczatek"])
+        self.assertEqual(parsed.fragments, ["tematy", "poczatek"])
+        self.assertEqual(parsed.navigation_order, ["#tematy", "summary", "summary", "#poczatek"])
         self.assertEqual(parsed.targets["tematy"], [("h2", "-1")])
         self.assertEqual(parsed.targets["poczatek"], [("h1", "-1")])
 
