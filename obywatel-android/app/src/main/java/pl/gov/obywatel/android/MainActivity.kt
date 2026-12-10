@@ -3053,8 +3053,13 @@ private fun SettingsMenuScreen(
 ) {
     var showRecovery by remember { mutableStateOf(false) }
     var selectedAndroidIntegration by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDevelopmentMenu by rememberSaveable { mutableStateOf(false) }
     val selectedCapability = AndroidIntegrationPlan.findCapability(selectedAndroidIntegration)
     val settingsScrollState = rememberScrollState()
+    if (showDevelopmentMenu) {
+        DevelopmentMenuScreen(onBack = { showDevelopmentMenu = false })
+        return
+    }
     if (selectedCapability != null) {
         BackHandler { selectedAndroidIntegration = null }
         AndroidIntegrationPreparationScreen(selectedCapability, onBack = { selectedAndroidIntegration = null })
@@ -3082,6 +3087,10 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", Icons.Filled.Business, onManageNextcloud)
             ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
             ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
+        }
+        CollapsibleGraphicSettingsSection("Plan rozwoju aplikacji") {
+            ProfileActionCard("Centrum rozwoju", "AI, medycyna, poczta, Nextcloud i pozostałe moduły — plan / do weryfikacji",
+                Icons.Filled.Settings, { showDevelopmentMenu = true })
         }
         AndroidIntegrationPlanSection(onOpenCapability = { selectedAndroidIntegration = it })
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
