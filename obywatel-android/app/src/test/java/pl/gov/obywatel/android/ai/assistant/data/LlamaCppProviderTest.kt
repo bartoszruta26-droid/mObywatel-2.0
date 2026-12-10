@@ -40,6 +40,51 @@ class LlamaCppProviderTest {
         assertEquals(1, bridge.closed.get())
     }
 
+    @Test fun lengthLimitInsideUtf8KeepsCompleteTextAndDoesNotReadExtraTokens() = runBlocking {
+        for (character in listOf("ą", "€", "😀", "\u0800", "\uD7FF", "\uDBFF\uDFFF")) {
+            val encoded = character.toByteArray(Charsets.UTF_8)
+            for (prefixBytes in 1 until encoded.size) {
+                val limit = 1 + prefixBytes
+                val bridge = FakeBridge(listOf("Zażółć ".toByteArray()) + encoded.map { byteArrayOf(it) })
+                val events = provider(bridge).generate(request(limit = limit)).toList()
+
+                assertEquals("Zażółć ", events.filterIsInstance<LlmEvent.TextDelta>().joinToString("") { it.text })
+                assertEquals(limit, bridge.reads)
+                assertEquals(limit, events.filterIsInstance<LlmEvent.Usage>().single().outputTokens)
+                assertEquals(LlmFinishReason.LENGTH, (events.last() as LlmEvent.Completed).reason)
+                assertEquals(1, events.count { it is LlmEvent.Completed || it is LlmEvent.Failed })
+                assertEquals(1, bridge.closed.get())
+            }
+        }
+    }
+
+    @Test fun lengthLimitFlushesCompleteStopPrefixBeforeIncompleteUtf8() = runBlocking {
+        val bridge = FakeBridge(listOf("treść ST".toByteArray(), byteArrayOf(0xf0.toByte(), 0x9f.toByte())))
+        val events = provider(bridge).generate(request(stops = listOf("STOP"), limit = 2)).toList()
+
+        assertEquals("treść ST", events.filterIsInstance<LlmEvent.TextDelta>().joinToString("") { it.text })
+        assertEquals(LlmFinishReason.LENGTH, (events.last() as LlmEvent.Completed).reason)
+        assertEquals(2, bridge.reads)
+        assertEquals(1, bridge.closed.get())
+    }
+
+    @Test fun malformedUtf8AtLengthLimitStillFails() = runBlocking {
+        val malformed = listOf(
+            intArrayOf(0xff), intArrayOf(0xc0), intArrayOf(0xe0, 0x80),
+            intArrayOf(0xed, 0xa0), intArrayOf(0xed, 0xbf),
+            intArrayOf(0xf0, 0x80), intArrayOf(0xf4, 0x90)
+        )
+        for (prefix in malformed) {
+            val bridge = FakeBridge(listOf(prefix.map { it.toByte() }.toByteArray()))
+            val events = provider(bridge).generate(request(limit = 1)).toList()
+
+            assertEquals(LlmFailureCode.RUNTIME_FAILURE, (events.last() as LlmEvent.Failed).failure.code)
+            assertFalse(events.any { it is LlmEvent.Completed || it is LlmEvent.Usage })
+            assertEquals(1, bridge.reads)
+            assertEquals(1, bridge.closed.get())
+        }
+    }
+
     @Test fun stopPrefixAtEndIsFlushedAndSplitEmojiRemainsWhole() = runBlocking {
         val bridge = FakeBridge("😀STO".toByteArray().map { byteArrayOf(it) })
         val events = provider(bridge).generate(request(stops = listOf("STOP"))).toList()

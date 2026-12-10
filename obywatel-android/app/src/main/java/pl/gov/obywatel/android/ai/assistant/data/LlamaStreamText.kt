@@ -29,8 +29,13 @@ internal class LlamaStreamText(private val stops: List<String>) {
         return accept(output.toString(), final = false)
     }
 
-    fun finish(): String {
+    fun finish(discardIncompleteUtf8: Boolean = false): String {
         if (stopped) return ""
+        // A token budget may stop between the bytes of a valid character. Keep
+        // every complete character, without consuming another model token.
+        // Decoder UNDERFLOW alone is insufficient: e.g. ED A0 is buffered even
+        // though no continuation can make that surrogate prefix valid UTF-8.
+        if (discardIncompleteUtf8 && isValidIncompleteUtf8(bytes)) bytes = ByteArray(0)
         val input = ByteBuffer.wrap(bytes)
         val output = CharBuffer.allocate(bytes.size + 2)
         decoder.decode(input, output, true).throwIfError()
@@ -38,6 +43,28 @@ internal class LlamaStreamText(private val stops: List<String>) {
         bytes = ByteArray(0)
         output.flip()
         return accept(output.toString(), final = true)
+    }
+
+    private fun isValidIncompleteUtf8(prefix: ByteArray): Boolean {
+        if (prefix.isEmpty()) return false
+        val first = prefix[0].toInt() and 0xff
+        val expectedBytes = when (first) {
+            in 0xc2..0xdf -> 2
+            in 0xe0..0xef -> 3
+            in 0xf0..0xf4 -> 4
+            else -> return false
+        }
+        if (prefix.size >= expectedBytes) return false
+        val secondRange = when (first) {
+            0xe0 -> 0xa0..0xbf
+            0xed -> 0x80..0x9f
+            0xf0 -> 0x90..0xbf
+            0xf4 -> 0x80..0x8f
+            else -> 0x80..0xbf
+        }
+        return (1 until prefix.size).all { index ->
+            (prefix[index].toInt() and 0xff) in if (index == 1) secondRange else 0x80..0xbf
+        }
     }
 
     private fun accept(text: String, final: Boolean): String {

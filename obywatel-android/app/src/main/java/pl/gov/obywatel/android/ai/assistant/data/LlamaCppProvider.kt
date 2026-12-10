@@ -111,7 +111,7 @@ internal class LlamaCppProvider(
                     if (delta.isNotEmpty()) send(LlmEvent.TextDelta(snapshot.requestId, delta))
                     if (text.stopped) { reason = LlmFinishReason.STOP; break }
                 }
-                val tail = text.finish()
+                val tail = text.finish(discardIncompleteUtf8 = reason == LlmFinishReason.LENGTH)
                 if (tail.isNotEmpty()) {
                     model.assertCurrent()
                     send(LlmEvent.TextDelta(snapshot.requestId, tail))
