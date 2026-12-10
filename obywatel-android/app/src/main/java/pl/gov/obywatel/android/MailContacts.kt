@@ -16,7 +16,7 @@ internal data class MailContact(val id: String, val vcard: String, val source: S
     val emails: List<String> get() = card.emails.mapNotNull { validContactEmail(it.value) }.distinctBy { it.lowercase(Locale.ROOT) }
     val groups: List<String> get() = card.categoriesList.flatMap { it.values }.distinct()
     fun matches(query: String): Boolean =
-        (listOf(name) + emails + groups).joinToString(" ").contains(query.trim(), ignoreCase = true)
+        matchesContactSearch((listOf(name) + emails + groups).joinToString(" "), query)
 }
 
 internal fun validContactEmail(raw: String): String? = runCatching {
