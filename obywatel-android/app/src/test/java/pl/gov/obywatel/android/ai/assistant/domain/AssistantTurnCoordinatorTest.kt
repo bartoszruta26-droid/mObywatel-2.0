@@ -17,7 +17,8 @@ class AssistantTurnCoordinatorTest {
     private class FakeProvider(
         private val responses: MutableList<List<LlmEvent>>,
         supportsTools: Boolean = true,
-        location: LlmExecutionLocation = LlmExecutionLocation.LOCAL
+        location: LlmExecutionLocation = LlmExecutionLocation.LOCAL,
+        private val failDuringGeneration: Boolean = false
     ) : LlmProvider {
         override val providerId = "fake"
         override val capabilities = LlmProviderCapabilities(
@@ -33,6 +34,7 @@ class AssistantTurnCoordinatorTest {
             requests += request
             val response = responses.removeAt(0)
             response.forEach { emit(it) }
+            if (failDuringGeneration) throw IllegalStateException("Provider stream failed")
         }
 
         override suspend fun cancel(requestId: String) {
@@ -167,6 +169,37 @@ class AssistantTurnCoordinatorTest {
         assertTrue(assistantMessage.content.any { it is LlmContentPart.ToolCallRequest })
         val toolMessage = provider.requests[1].messages.first { it.role == LlmMessageRole.TOOL }
         assertTrue(toolMessage.content.single() is LlmContentPart.UntrustedToolOutput)
+    }
+
+    @Test
+    fun unexpectedEventConsumerFailureCancelsActiveProvider() = runBlocking {
+        val provider = FakeProvider(mutableListOf(finalRound()))
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy()) { event ->
+            if (event is AssistantTurnEvent.TextDelta) throw IllegalStateException("UI listener failed")
+        }
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE), result)
+        assertEquals(1, provider.cancelCount)
+        assertEquals(1, provider.requests.size)
+    }
+
+    @Test
+    fun unexpectedProviderStreamFailureCancelsActiveGeneration() = runBlocking {
+        val provider = FakeProvider(
+            mutableListOf(listOf(LlmEvent.Started("turn-1"))),
+            failDuringGeneration = true
+        )
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy())
+        assertEquals(AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE), result)
+        assertEquals(1, provider.cancelCount)
+        assertEquals(1, provider.requests.size)
+    }
+
+    @Test
+    fun completedTurnDoesNotCancelHealthyProvider() = runBlocking {
+        val provider = FakeProvider(mutableListOf(finalRound()))
+        val result = AssistantTurnCoordinator(provider, registry(FakeTool())).run(request(), policy())
+        assertTrue(result is AssistantTurnResult.Completed)
+        assertEquals(0, provider.cancelCount)
     }
 
     @Test

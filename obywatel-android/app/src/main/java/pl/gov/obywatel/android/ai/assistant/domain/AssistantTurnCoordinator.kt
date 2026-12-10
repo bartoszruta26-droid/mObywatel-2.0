@@ -229,6 +229,9 @@ class AssistantTurnCoordinator(
         } catch (_: IllegalArgumentException) {
             return AssistantTurnResult.Failed(AssistantTurnFailure.CONTEXT_LIMIT_REACHED)
         } catch (_: Exception) {
+            // Fail closed: the stream collector may have exited before the native
+            // provider stopped producing. Do not leave generation running.
+            cancelGeneration(request.requestId)
             return AssistantTurnResult.Failed(AssistantTurnFailure.PROVIDER_FAILURE)
         }
     }
