@@ -95,8 +95,8 @@ object TtsTextGenreClassifier {
     fun classify(text: String): TtsTextClassification {
         if (text.isBlank()) return result(emptyList())
         val scores = rules.mapNotNull { rule ->
-            val hits = rule.pattern.findAll(text).count()
-            if (hits == 0) null else TtsGenreScore(rule.genre, (hits * rule.weight).coerceAtMost(20))
+            val score = boundedGenreScore(rule.pattern.findAll(text), rule.weight)
+            if (score == 0) null else TtsGenreScore(rule.genre, score)
         }.sortedByDescending { it.score }
         return result(scores)
     }

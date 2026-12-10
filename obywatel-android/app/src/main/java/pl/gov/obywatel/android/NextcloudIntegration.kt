@@ -167,9 +167,10 @@ private fun foldNextcloudPolishSearch(value: String): String {
 }
 
 internal fun filterNextcloudTablePage(rows: List<NextcloudTableRow>, query: String, column: Long?, descending: Boolean): List<NextcloudTableRow> {
-    val term = foldNextcloudPolishSearch(query.trim())
-    val matching = if (term.isEmpty()) rows else rows.filter { row ->
-        row.cells.values.any { foldNextcloudPolishSearch(it).contains(term, ignoreCase = true) }
+    val terms = foldNextcloudPolishSearch(query.trim()).split(Regex("\\s+")).filter { it.isNotEmpty() }.distinct()
+    val matching = if (terms.isEmpty()) rows else rows.filter { row ->
+        val values = row.cells.values.map(::foldNextcloudPolishSearch)
+        terms.all { term -> values.any { it.contains(term, ignoreCase = true) } }
     }
     if (column == null) return matching
     val comparator = compareBy<NextcloudTableRow> { it.cells[column].orEmpty().lowercase(java.util.Locale.ROOT) }
