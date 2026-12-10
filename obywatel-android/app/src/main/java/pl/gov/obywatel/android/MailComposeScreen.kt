@@ -29,11 +29,34 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     var attachmentStatus by remember { mutableStateOf("") }
+    var saving by remember(initial) { mutableStateOf(false) }
+    var exitSaveFailed by remember(initial) { mutableStateOf(false) }
+    val interactionBusy = busy || saving
+    fun saveDraft(closeAfterSave: Boolean) {
+        val save = onSaveDraft ?: return
+        if (busy || loading || saving) return
+        val submitted = draft
+        saving = true
+        exitSaveFailed = false
+        save(submitted) { saved ->
+            saving = false
+            if (saved) {
+                savedBaseline = submitted
+                if (closeAfterSave && draft == submitted) {
+                    confirmExit = false
+                    onBack()
+                }
+            } else if (closeAfterSave) exitSaveFailed = true
+        }
+    }
     fun requestExit() {
-        when (mailDraftExitAction(busy, loading, draft != savedBaseline)) {
+        when (mailDraftExitAction(busy || saving, loading, draft != savedBaseline)) {
             MailDraftExitAction.BLOCK -> Unit
             MailDraftExitAction.EXIT -> onBack()
-            MailDraftExitAction.CONFIRM -> confirmExit = true
+            MailDraftExitAction.CONFIRM -> {
+                exitSaveFailed = false
+                confirmExit = true
+            }
         }
     }
     BackHandler(enabled = true) { requestExit() }
@@ -68,44 +91,44 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = { requestExit() }, enabled = !busy && !loading) { Text("‹ Powrót") }
+        TextButton(onClick = { requestExit() }, enabled = !interactionBusy && !loading) { Text("‹ Powrót") }
         Text("Nowa wiadomość", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(draft.to, { draft = draft.copy(to = it.take(4096)) }, label = { Text("Do") },
-            modifier = Modifier.fillMaxWidth().testTag("mail-compose-to"), enabled = !busy, singleLine = true)
+            modifier = Modifier.fillMaxWidth().testTag("mail-compose-to"), enabled = !interactionBusy, singleLine = true)
         val toSuggestions = remember(contacts, draft.to) { mailRecipientSuggestions(contacts, draft.to) }
         toSuggestions.forEach { suggestion ->
-            TextButton(onClick = { draft = draft.copy(to = mailApplySuggestion(draft.to, suggestion)) }, enabled = !busy) { Text(suggestion) }
+            TextButton(onClick = { draft = draft.copy(to = mailApplySuggestion(draft.to, suggestion)) }, enabled = !interactionBusy) { Text(suggestion) }
         }
         CollapsibleGraphicSettingsSection("DW i UDW") {
             OutlinedTextField(draft.cc, { draft = draft.copy(cc = it.take(4096)) }, label = { Text("DW — do wiadomości") },
-                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+                modifier = Modifier.fillMaxWidth(), enabled = !interactionBusy, singleLine = true)
             val ccSuggestions = remember(contacts, draft.cc) { mailRecipientSuggestions(contacts, draft.cc) }
             ccSuggestions.forEach { suggestion ->
-                TextButton(onClick = { draft = draft.copy(cc = mailApplySuggestion(draft.cc, suggestion)) }, enabled = !busy) { Text(suggestion) }
+                TextButton(onClick = { draft = draft.copy(cc = mailApplySuggestion(draft.cc, suggestion)) }, enabled = !interactionBusy) { Text(suggestion) }
             }
             OutlinedTextField(draft.bcc, { draft = draft.copy(bcc = it.take(4096)) }, label = { Text("UDW — ukryta kopia") },
-                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+                modifier = Modifier.fillMaxWidth(), enabled = !interactionBusy, singleLine = true)
             val bccSuggestions = remember(contacts, draft.bcc) { mailRecipientSuggestions(contacts, draft.bcc) }
             bccSuggestions.forEach { suggestion ->
-                TextButton(onClick = { draft = draft.copy(bcc = mailApplySuggestion(draft.bcc, suggestion)) }, enabled = !busy) { Text(suggestion) }
+                TextButton(onClick = { draft = draft.copy(bcc = mailApplySuggestion(draft.bcc, suggestion)) }, enabled = !interactionBusy) { Text(suggestion) }
             }
         }
         OutlinedTextField(draft.subject, { draft = draft.copy(subject = it.take(1000)) }, label = { Text("Temat") },
-            modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+            modifier = Modifier.fillMaxWidth(), enabled = !interactionBusy, singleLine = true)
         OutlinedTextField(draft.text, { draft = draft.copy(text = it.take(128 * 1024)) }, label = { Text("Treść") },
-            modifier = Modifier.fillMaxWidth(), minLines = 6, enabled = !busy)
+            modifier = Modifier.fillMaxWidth(), minLines = 6, enabled = !interactionBusy)
         draft.attachments.forEachIndexed { index, attachment ->
             Row(Modifier.fillMaxWidth()) {
                 Text(attachment.name, modifier = Modifier.weight(1f))
-                TextButton(onClick = { draft = draft.copy(attachments = draft.attachments.filterIndexed { i, _ -> i != index }) }, enabled = !busy && !loading) { Text("Usuń") }
+                TextButton(onClick = { draft = draft.copy(attachments = draft.attachments.filterIndexed { i, _ -> i != index }) }, enabled = !interactionBusy && !loading) { Text("Usuń") }
             }
         }
-        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && !loading && draft.attachments.size < 5) { Text("Dodaj załącznik") }
+        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !interactionBusy && !loading && draft.attachments.size < 5) { Text("Dodaj załącznik") }
         CollapsibleGraphicSettingsSection("Potwierdzenia wiadomości") {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Checkbox(checked = draft.receipts.delivery, onCheckedChange = {
                     draft = draft.copy(receipts = draft.receipts.copy(delivery = it))
-                }, enabled = !busy)
+                }, enabled = !interactionBusy)
                 Column(Modifier.weight(1f)) {
                     Text("Automatyczne potwierdzenie dostarczenia")
                     Text("Raport DSN od serwera pocztowego, jeśli jest obsługiwany.", style = MaterialTheme.typography.bodySmall)
@@ -114,7 +137,7 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Checkbox(checked = draft.receipts.read, onCheckedChange = {
                     draft = draft.copy(receipts = draft.receipts.copy(read = it))
-                }, enabled = !busy)
+                }, enabled = !interactionBusy)
                 Column(Modifier.weight(1f)) {
                     Text("Ręczne potwierdzenie odczytania")
                     Text("Prośba MDN do odbiorcy. Może odmówić lub nie otrzymać pytania.", style = MaterialTheme.typography.bodySmall)
@@ -122,26 +145,39 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
             }
         }
         if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
-        if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (interactionBusy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-        if (onSaveDraft != null) OutlinedButton(onClick = {
-            val submitted = draft
-            onSaveDraft(submitted) { saved -> if (saved) savedBaseline = submitted }
-        }, enabled = !busy && !loading,
+        if (onSaveDraft != null) OutlinedButton(onClick = { saveDraft(false) }, enabled = !interactionBusy && !loading,
             modifier = Modifier.fillMaxWidth()) { Text("Zapisz szkic lokalnie") }
-        Button(onClick = { confirm = true }, enabled = !busy && !loading && listOf(draft.to, draft.cc, draft.bcc).any { it.isNotBlank() },
+        Button(onClick = { confirm = true }, enabled = !interactionBusy && !loading && listOf(draft.to, draft.cc, draft.bcc).any { it.isNotBlank() },
             modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
     }
     if (confirmExit) AlertDialog(
-        onDismissRequest = { confirmExit = false },
+        onDismissRequest = { if (!busy && !saving && !loading) confirmExit = false },
         title = { Text("Niezapisane zmiany") },
-        text = { Text("Aby zachować zmiany, wróć do edytora i zapisz szkic lokalnie.") },
+        text = {
+            Text(when {
+                saving -> "Zapisywanie szkicu…"
+                exitSaveFailed -> "Nie zapisano szkicu. Spróbuj ponownie albo kontynuuj edycję."
+                onSaveDraft != null -> "Zapisz szkic lokalnie przed wyjściem, odrzuć zmiany albo kontynuuj edycję."
+                else -> "Możesz odrzucić zmiany lub kontynuować edycję."
+            })
+        },
         confirmButton = {
-            TextButton(onClick = { confirmExit = false; onBack() }, enabled = !busy && !loading) {
-                Text("Odrzuć zmiany")
+            Column {
+                if (onSaveDraft != null) TextButton(onClick = { saveDraft(true) }, enabled = !interactionBusy && !loading) {
+                    Text("Zapisz i wyjdź")
+                }
+                TextButton(onClick = { if (!busy && !saving && !loading) { confirmExit = false; onBack() } },
+                    enabled = !interactionBusy && !loading) {
+                    Text("Odrzuć zmiany")
+                }
             }
         },
-        dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Kontynuuj edycję") } }
+        dismissButton = {
+            TextButton(onClick = { if (!busy && !saving && !loading) confirmExit = false },
+                enabled = !interactionBusy && !loading) { Text("Kontynuuj edycję") }
+        }
     )
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Potwierdź wysłanie") }, text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
