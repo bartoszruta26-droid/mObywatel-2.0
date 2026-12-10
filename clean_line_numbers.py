@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import tempfile
+from io import StringIO
 from pathlib import Path
 
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", "build", "dist"}
@@ -41,13 +42,16 @@ def is_text_file(file_path: Path) -> bool:
 
 def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
     """Return content lines and common prefix width only for strict 1..N numbering."""
-    lines = content.splitlines(keepends=True)
+    # Read the same physical line boundaries as a text file opened with
+    # newline="". Other Unicode separators can be ordinary line content.
+    with StringIO(content, newline="") as stream:
+        lines = list(stream)
     if len(lines) < 5:
         return None
 
-    bodies = [line.rstrip("\r\n") for line in lines]
     separator_widths: list[int] = []
-    for expected, body in enumerate(bodies, start=1):
+    for expected, line in enumerate(lines, start=1):
+        body = line.rstrip("\r\n")
         match = PREFIX_RE.match(body)
         if match:
             number, separator, _ = match.groups()
@@ -63,7 +67,7 @@ def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
     # required to infer the gutter; the five-line minimum above limits false positives.
     if not separator_widths:
         return None
-    return bodies, min(separator_widths)
+    return lines, min(separator_widths)
 
 
 def has_line_numbers(content: str) -> bool:
@@ -76,11 +80,11 @@ def remove_line_numbers(content: str) -> str:
     detected = _numbered_prefixes(content)
     if detected is None:
         return content
-    bodies, prefix_width = detected
+    lines, prefix_width = detected
     output: list[str] = []
-    original_lines = content.splitlines(keepends=True)
-    for body, original in zip(bodies, original_lines):
-        ending = original[len(original.rstrip("\r\n")):]
+    for original in lines:
+        body = original.rstrip("\r\n")
+        ending = original[len(body):]
         match = PREFIX_RE.match(body)
         if match:
             number = match.group(1)

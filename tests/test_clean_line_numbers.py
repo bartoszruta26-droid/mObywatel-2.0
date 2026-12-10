@@ -49,6 +49,12 @@ class CleanLineNumbersTests(unittest.TestCase):
             "alpha\r\nbeta\r\ngamma\r\ndelta\r\nepsilon\r\n",
         )
 
+    def test_preserves_unicode_separators_inside_numbered_content(self):
+        source = "1    alfa\u2028beta\r\n2    gamma\u0085delta\r3    epsilon\n4    zeta\r\n5    eta"
+        expected = "alfa\u2028beta\r\ngamma\u0085delta\repsilon\nzeta\r\neta"
+        self.assertTrue(has_line_numbers(source))
+        self.assertEqual(remove_line_numbers(source), expected)
+
     def test_skips_backup_files_during_repository_scan(self):
         with tempfile.TemporaryDirectory() as directory:
             backup = Path(directory) / "source.txt.bak"
