@@ -6,6 +6,7 @@ import java.security.MessageDigest
 
 /** An in-memory immutable snapshot; durable storage and sending are separate. */
 internal class MailOutboxPayload private constructor(private val snapshot: MailDraft) {
+    val draftId: String get() = snapshot.id
     val fingerprint: String = fingerprintOf(snapshot)
 
     /** Each caller gets its own attachment buffers. */
