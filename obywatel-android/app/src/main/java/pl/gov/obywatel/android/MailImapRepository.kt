@@ -34,6 +34,46 @@ internal fun mailPageRange(endInclusive: Int, pageSize: Int): IntRange? {
     return if (endInclusive <= 0) null else maxOf(1, endInclusive - pageSize + 1)..endInclusive
 }
 
+/** Port 143 uses mandatory STARTTLS; other ports use TLS from connection start. */
+internal fun imapProtocol(port: Int): String = if (port == 143) "imap" else "imaps"
+
+internal fun imapConnectionProperties(port: Int): Properties {
+    require(port in 1..65535)
+    val protocol = imapProtocol(port)
+    val startTls = protocol == "imap"
+    return Properties().apply {
+        setProperty("mail.$protocol.ssl.enable", (!startTls).toString())
+        setProperty("mail.$protocol.ssl.checkserveridentity", "true")
+        setProperty("mail.$protocol.starttls.enable", startTls.toString())
+        setProperty("mail.$protocol.starttls.required", startTls.toString())
+        setProperty("mail.$protocol.connectiontimeout", "15000")
+        setProperty("mail.$protocol.timeout", "20000")
+        setProperty("mail.$protocol.writetimeout", "20000")
+        setProperty("mail.$protocol.peek", "true")
+        setProperty("mail.$protocol.partialfetch", "true")
+    }
+}
+
+/** Fixed, user-facing diagnostics; never display server responses or credentials. */
+internal fun incomingMailFailureMessage(failure: Throwable): String {
+    val causes = generateSequence(failure) { it.cause }.take(12).toList()
+    return when {
+        causes.any { it is jakarta.mail.AuthenticationFailedException } ->
+            "Serwer odrzucił logowanie. Sprawdź login, hasło aplikacji i wymagania OAuth."
+        causes.any { it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException } ->
+            "Nie można potwierdzić bezpiecznego połączenia TLS. Sprawdź nazwę serwera i certyfikat."
+        causes.any { it is java.net.UnknownHostException } ->
+            "Nie znaleziono serwera poczty. Sprawdź nazwę hosta i DNS."
+        causes.any { it is java.net.SocketTimeoutException } ->
+            "Serwer poczty nie odpowiedział na czas. Sprawdź połączenie i port."
+        causes.any { it is java.net.ConnectException } ->
+            "Nie można połączyć się z serwerem poczty. Sprawdź host, port i dostępność sieci."
+        causes.any { it is IllegalArgumentException } ->
+            "Niepoprawne ustawienia konta lub niedostępna skrzynka. Sprawdź serwer, port i hasło."
+        else -> "Nie ukończono połączenia lub synchronizacji. Sprawdź konfigurację serwera i wolne miejsce."
+    }
+}
+
 internal object MailImapRepository {
     private val bodies = EncryptedFieldMapStore("owd.mail.body.v1", "mail-bodies.enc")
     private const val WINDOW = 150
@@ -76,21 +116,25 @@ internal object MailImapRepository {
     private fun <T> connected(account: MailAccountConfig, password: String, block: (Store) -> T): T {
         require(account.imapHost.isNotBlank()) { "Uzupełnij serwer IMAP w ustawieniach poczty." }
         require(password.isNotBlank()) { "Uzupełnij hasło aplikacji w ustawieniach poczty." }
-        val props = Properties().apply {
-            setProperty("mail.imaps.ssl.enable", "true")
-            setProperty("mail.imaps.ssl.checkserveridentity", "true")
-            setProperty("mail.imaps.connectiontimeout", "15000")
-            setProperty("mail.imaps.timeout", "20000")
-            setProperty("mail.imaps.writetimeout", "20000")
-            setProperty("mail.imaps.peek", "true")
-            setProperty("mail.imaps.partialfetch", "true")
-        }
-        val store = Session.getInstance(props).getStore("imaps")
+        val port = account.imapPort.toInt()
+        val protocol = imapProtocol(port)
+        val store = Session.getInstance(imapConnectionProperties(port)).getStore(protocol)
         try {
-            store.connect(account.imapHost, account.imapPort.toInt(), account.login, password)
+            store.connect(account.imapHost, port, account.login.ifBlank { account.address }, password)
             return block(store)
         } finally { runCatching { store.close() } }
     }
+
+    /** Test credentials and open INBOX read-only; does not change messages or local cache. */
+    fun testIncomingConnection(account: MailAccountConfig, password: String): Int =
+        if (account.imapHost.isBlank()) connectedPop(account, password) { it.messageCount }
+        else connected(account, password) { store ->
+            val inbox = store.getFolder("INBOX")
+            try {
+                inbox.open(Folder.READ_ONLY)
+                inbox.messageCount
+            } finally { if (inbox.isOpen) inbox.close(false) }
+        }
 
     internal fun classifyFolder(path: String, attributes: List<String>): String {
         val attr = attributes.map { it.lowercase(Locale.ROOT) }
@@ -115,12 +159,21 @@ internal object MailImapRepository {
         checkCancelled()
         if (account.imapHost.isBlank()) return syncPop(context, account, password, previous, older, fullHistory, checkCancelled)
         return connected(account, password) { store ->
-            val folders = store.defaultFolder.list("*").asSequence()
+            val discovered = store.defaultFolder.list("*").asSequence()
                 .filter { it.type and Folder.HOLDS_MESSAGES != 0 }
                 .map { f ->
                     val role = classifyFolder(f.fullName, (f as? IMAPFolder)?.attributes?.toList().orEmpty())
                     MailFolderEntry(f.fullName, f.fullName, role, previous.folders.firstOrNull { it.path == f.fullName }?.syncedAt ?: 0L)
                 }.distinctBy { it.path }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path }).toList()
+            // Some servers omit INBOX from LIST. Open the canonical inbox explicitly.
+            val folders = if (discovered.any { it.role == "inbox" }) discovered else {
+                val inbox = store.getFolder("INBOX")
+                if (inbox.exists() && inbox.type and Folder.HOLDS_MESSAGES != 0) {
+                    listOf(MailFolderEntry(inbox.fullName, "INBOX", "inbox",
+                        previous.folders.firstOrNull { it.path == inbox.fullName }?.syncedAt ?: 0L)) + discovered
+                } else discovered
+            }
+            require(folders.isNotEmpty()) { "Serwer nie udostępnia folderów z wiadomościami." }
             val target = selected?.takeIf { id -> folders.any { it.path == id } }
                 ?: folders.firstOrNull { it.role == "inbox" }?.path ?: folders.firstOrNull()?.path
             val targets = if (allFolders) folders.map { it.path } else listOfNotNull(target)
