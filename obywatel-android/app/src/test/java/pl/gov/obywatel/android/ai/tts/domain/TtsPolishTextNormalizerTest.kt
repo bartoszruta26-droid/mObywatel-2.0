@@ -7,6 +7,19 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class TtsPolishTextNormalizerTest {
+    @Test fun repeatedMixedCountNormalizationPreservesTextAndSourceMappings() {
+        val source = "🧪 W 3 kuwetach, z 22 pipetami i 21 pipetami. Przyjrzano się 2 probówkom."
+        val expected = "🧪 W trzech kuwetach, z dwudziestoma dwiema pipetami i 21 pipetami. Przyjrzano się dwóm probówkom."
+        val first = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(expected, first.text)
+        TtsPolishTextNormalizer.normalize("Tekst bez liczb.")
+        val second = TtsPolishTextNormalizer.normalize(source)
+        assertEquals(first.text, second.text)
+        assertEquals(first.mappings, second.mappings)
+        assertEquals(source.indexOf("22") until source.indexOf("22") + 2,
+            second.sourceRangeForOutput(expected.indexOf("dwudziestoma"), expected.indexOf("dwudziestoma") + "dwudziestoma dwiema".length))
+    }
+
     @Test fun inflectsFeminineLaboratoryEquipmentAndKeepsUncertainCountsNumeric() {
         val source = "🧪 W 3 kuwetach, z 22 pipetami i 21 pipetami. Przyjrzano się 2 probówkom."
         val result = TtsPolishTextNormalizer.normalize(source)
