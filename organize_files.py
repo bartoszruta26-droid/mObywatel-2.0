@@ -74,6 +74,10 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
 
 
 def main() -> int:
+    if len(sys.argv) > 3:
+        print("Usage: organize_files.py [source_dir] [output_dir]", file=sys.stderr)
+        return 2
+
     source_dir = sys.argv[1] if len(sys.argv) > 1 else "."
     output_dir = sys.argv[2] if len(sys.argv) > 2 else "organized"
     try:

@@ -48,6 +48,22 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertEqual((destination / "Próba danych" / "zestaw.bin").read_bytes(), payload)
         self.assertEqual(source_file.read_bytes(), payload)
 
+    def test_cli_rejects_an_extra_argument_before_copying(self):
+        source_file = self.source / "fixture.txt"
+        source_file.write_bytes(b"untouched")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(self.output), "extra"],
+            capture_output=True, text=True, timeout=10,
+        )
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Usage: organize_files.py", result.stderr)
+        self.assertNotIn("Processed:", result.stdout)
+        self.assertFalse(self.output.exists())
+        self.assertEqual(source_file.read_bytes(), b"untouched")
+
     def test_cli_refuses_existing_destination_and_keeps_both_files(self):
         source_file = self.source / "fixture.txt"
         source_file.write_bytes(b"source")
