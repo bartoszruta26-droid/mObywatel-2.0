@@ -6540,6 +6540,41 @@
       },
       "report": "docs/audits/assistant-llm-event-order-2026-12-10.md",
       "next": "Run focused AssistantTurnCoordinatorTest with project dependencies, integrate verified local LLM into conversation UI, complete signed production model catalog, and review aggregate branch before main merge."
+    },
+    "assistantLlmUsageTerminalContinuation": {
+      "date": "2026-12-10",
+      "ownerTasks": [
+        "MASTER-01-03",
+        "MASTER-03-01"
+      ],
+      "status": "implemented_on_branch_pending_main",
+      "branch": "fix/ai-model-repairs-20261210",
+      "baseCommit": "e7dc12e1d7e1a1b3fe1f78ea0955c05dade09375",
+      "codeCommit": "f50a93d0c5c91390c416badfc978456b6036546d",
+      "treeSha": "663597984c9b0b379768a3244839b6781d382de5",
+      "mainAtReview": "dd1e6da0fcf6d11333ec359b73ffa0c461fa87d6",
+      "finding": "LLM_STREAM_POST_USAGE_AND_TERMINAL_EVENTS",
+      "scope": [
+        "reject TextDelta and ToolCallProposed once Usage has been emitted",
+        "reject all events following Completed or Failed",
+        "preserve success after STOP without Usage and failure before Started"
+      ],
+      "auditPath": "docs/audits/assistant-llm-usage-terminal-2026-12-10.md",
+      "verification": {
+        "red": "test for TextDelta after Usage failed against original Git blob 66c9d97e72af7d69cc7549845e0a54ef52e99295",
+        "green": {
+          "directScenariosPassed": 8,
+          "directScenariosTotal": 8,
+          "localJunitShapedTestsPassed": 10,
+          "localJunitShapedTestsTotal": 10
+        },
+        "verifiedProductionBlob": "9c1db49cb8600df088021bb7d0db17d3a520deb4",
+        "runner": "kotlinc with local org.junit API shim (not full Gradle or Android)",
+        "fullProjectUnitTestsRun": false,
+        "androidTestsRun": false
+      },
+      "mergedToMain": false,
+      "next": "Run actual focused AssistantTurnCoordinatorTest with Gradle dependencies, integrate verified local LLM into conversation UI, and review cumulative branch before main merge."
     }
   },
   "previousBaseline": "13c98bfe2b5216a865142add27126b8f74cf3065",
