@@ -60,18 +60,21 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         Text("Nowa wiadomość", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(draft.to, { draft = draft.copy(to = it.take(4096)) }, label = { Text("Do") },
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-        mailRecipientSuggestions(contacts, draft.to).forEach { suggestion ->
+        val toSuggestions = remember(contacts, draft.to) { mailRecipientSuggestions(contacts, draft.to) }
+        toSuggestions.forEach { suggestion ->
             TextButton(onClick = { draft = draft.copy(to = mailApplySuggestion(draft.to, suggestion)) }, enabled = !busy) { Text(suggestion) }
         }
         CollapsibleGraphicSettingsSection("DW i UDW") {
             OutlinedTextField(draft.cc, { draft = draft.copy(cc = it.take(4096)) }, label = { Text("DW — do wiadomości") },
                 modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-            mailRecipientSuggestions(contacts, draft.cc).forEach { suggestion ->
+            val ccSuggestions = remember(contacts, draft.cc) { mailRecipientSuggestions(contacts, draft.cc) }
+            ccSuggestions.forEach { suggestion ->
                 TextButton(onClick = { draft = draft.copy(cc = mailApplySuggestion(draft.cc, suggestion)) }, enabled = !busy) { Text(suggestion) }
             }
             OutlinedTextField(draft.bcc, { draft = draft.copy(bcc = it.take(4096)) }, label = { Text("UDW — ukryta kopia") },
                 modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-            mailRecipientSuggestions(contacts, draft.bcc).forEach { suggestion ->
+            val bccSuggestions = remember(contacts, draft.bcc) { mailRecipientSuggestions(contacts, draft.bcc) }
+            bccSuggestions.forEach { suggestion ->
                 TextButton(onClick = { draft = draft.copy(bcc = mailApplySuggestion(draft.bcc, suggestion)) }, enabled = !busy) { Text(suggestion) }
             }
         }
