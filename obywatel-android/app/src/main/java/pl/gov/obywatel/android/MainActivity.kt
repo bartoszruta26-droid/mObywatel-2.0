@@ -1587,6 +1587,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
                         inlineAppearance = { collapse ->
                             ApplicationAppearanceSettingsScreen(
+                                embedded = true,
                                 appearance = LocalApplicationAppearance.current,
                                 onChange = onAppearanceChange,
                                 documentCardStyle = documentCardStyle,
@@ -1599,6 +1600,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         },
                         inlineVisibility = { collapse ->
                             DocumentVisibilitySettingsScreen(
+                                embedded = true,
                                 documentPlacements = documentPlacements,
                                 onDocumentPlacementsChange = { updated ->
                                     saveDocumentPlacements(context, updated)
@@ -2576,8 +2578,10 @@ private fun DocumentVisibilitySettingsScreen(
     onDefaultDocumentIconChange: (String) -> Unit,
     documentIconOverrides: Map<String, String>,
     onDocumentIconOverridesChange: (Map<String, String>) -> Unit,
+    embedded: Boolean = false,
     onBack: () -> Unit
 ) {
+    BackHandler(enabled = embedded, onBack = onBack)
     var defaultIconMenu by remember { mutableStateOf(false) }
     var expandedDocumentIcon by remember { mutableStateOf<String?>(null) }
     var documentQuery by rememberSaveable { mutableStateOf("") }
@@ -2585,7 +2589,7 @@ private fun DocumentVisibilitySettingsScreen(
         mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
     }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -3001,8 +3005,10 @@ internal fun ContactBusinessCardScreen(embedded: Boolean = false, onBack: () -> 
 @Composable
 private fun DocumentEditorCatalogScreen(
     onOpenDocument: (String) -> Unit,
+    embedded: Boolean = false,
     onBack: () -> Unit
 ) {
+    BackHandler(enabled = embedded, onBack = onBack)
     var documentQuery by rememberSaveable { mutableStateOf("") }
     var expandedGroups by remember(documentQuery) {
         mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
@@ -3010,7 +3016,7 @@ private fun DocumentEditorCatalogScreen(
     val documents = documentDisplayOptions.distinctBy { it.first }
         .filter { (id, title, _) -> documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -3138,10 +3144,10 @@ private fun SettingsMenuScreen(
         }
         CollapsibleGraphicSettingsSection("Wygląd aplikacji") {
             InlineMenuEntry("Ustawienia aplikacji", "Motyw, tła, ikony i animacja kafelków", "settings-inline-appearance") { collapse ->
-                InlineMenuViewport { inlineAppearance(collapse) }
+                inlineAppearance(collapse)
             }
             InlineMenuEntry("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", "settings-inline-visibility") { collapse ->
-                InlineMenuViewport { inlineVisibility(collapse) }
+                inlineVisibility(collapse)
             }
             InlineMenuEntry("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", "settings-inline-credential-appearance") { collapse ->
                 InlineMenuViewport { CredentialAppearanceDefaultsScreen(onBack = collapse) }
@@ -3165,7 +3171,7 @@ private fun SettingsMenuScreen(
                 InlineMenuViewport { OfficialMailNotificationScreen(onBack = collapse, onOpenMailSettings = onManageMail) }
             }
             InlineMenuEntry("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów", "settings-edit-all-documents") { collapse ->
-                InlineMenuViewport { DocumentEditorCatalogScreen(onOpenDocument = onOpenSettingsDocument, onBack = collapse) }
+                DocumentEditorCatalogScreen(onOpenDocument = onOpenSettingsDocument, embedded = true, onBack = collapse)
             }
             InlineMenuEntry("Baza dokumentów JSON", "Aktualizacja z GitHub, wersja i przywracanie", "settings-inline-json") { collapse ->
                 InlineMenuViewport { DocumentCatalogUpdateScreen(onBack = collapse) }
