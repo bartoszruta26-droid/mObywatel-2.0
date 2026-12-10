@@ -34,11 +34,19 @@ internal object QrFileProtocol {
         val stem = if (suffix.isEmpty()) leaf else leaf.dropLast(suffix.length)
         val out = StringBuilder()
         var bytes = suffix.toByteArray(Charsets.UTF_8).size
-        for (c in stem) {
-            if (c.isSurrogate()) continue
-            val n = c.toString().toByteArray(Charsets.UTF_8).size
+        var index = 0
+        while (index < stem.length) {
+            val codePoint = stem.codePointAt(index)
+            index += Character.charCount(codePoint)
+            if (codePoint in 0xD800..0xDFFF) continue
+            val n = when {
+                codePoint <= 0x7F -> 1
+                codePoint <= 0x7FF -> 2
+                codePoint <= 0xFFFF -> 3
+                else -> 4
+            }
             if (bytes + n > 80) break
-            out.append(c); bytes += n
+            out.appendCodePoint(codePoint); bytes += n
         }
         return (out.toString().trim().takeUnless { it.isBlank() || it == "." || it == ".." } ?: "odebrany-plik") + suffix
     }
