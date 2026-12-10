@@ -9,6 +9,8 @@ SPDX-License-Identifier: CC0-1.0
 
 [Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json)
 
+**Refaktoryzacja:** [audyt i kolejka REF-01–07](../audits/development-catalog-refactor-2026-12-10.md), pole `refactoring20261210` w JSON. Rozdzielono katalog na siedem domen przy zachowaniu 242 pozycji; następnie wydzielać komponenty MainActivity, QR, Nextcloud, AI i poczty po odbiorze zależnych zmian NAV. Kod refaktoryzacji oczekuje na CI; nie oznacza uruchomienia planowanych funkcji.
+
 ## Uzupełnienie 10 grudnia 2026 — Centrum rozwoju
 
 Na gałęzi `feature/development-menu-roadmap-20261210` dodano informacyjny indeks 12 grup MASTER i 242 pozycji w Ustawienia → Plan rozwoju aplikacji → Centrum rozwoju. Każda pozycja jest oznaczona jako plan / do weryfikacji, a istniejące funkcje pozostają w dotychczasowych miejscach. Nie zmieniono układu okna głównego. Indeks MENU nie zastępuje źródłowych 36 MASTER, 93 Android/372 podzadań, 26 OM, 36 AB, UI, VIS ani kolejki ruchu.
