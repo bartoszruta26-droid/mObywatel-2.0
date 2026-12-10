@@ -28,4 +28,10 @@ internal object MailOutboxQueue {
     @Synchronized
     fun claim(context: Context, account: MailAccountConfig, id: String, revision: Long): MailOutboxClaim? =
         coordinator(context, account).claim(id, revision)
+
+    /** Persist the result using the same account configuration as at claim time. No SMTP. */
+    @Synchronized
+    fun finish(context: Context, account: MailAccountConfig, claim: MailOutboxClaim,
+        completion: MailOutboxCompletion): MailOutboxRecord? =
+        coordinator(context, account).finish(claim, completion)
 }

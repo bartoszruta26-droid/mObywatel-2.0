@@ -10,6 +10,12 @@ internal interface MailOutboxPersistence {
     fun advance(id: String, revision: Long, event: MailOutboxEvent): MailOutboxRecord?
 }
 
+internal enum class MailOutboxCompletion(val event: MailOutboxEvent) {
+    ACCEPTED(MailOutboxEvent.ACCEPTED),
+    FAILED_BEFORE_SUBMISSION(MailOutboxEvent.FAILED_BEFORE_SUBMISSION),
+    OUTCOME_UNKNOWN(MailOutboxEvent.OUTCOME_UNKNOWN)
+}
+
 internal data class MailOutboxClaim(val record: MailOutboxRecord, val payload: MailOutboxPayload)
 
 /** Caller serializes operations for one application process. Nothing here submits SMTP. */
@@ -48,5 +54,21 @@ internal class MailOutboxCoordinator(private val storage: MailOutboxPersistence,
         val claimed = storage.advance(id, revision, MailOutboxEvent.START) ?: return null
         check(claimed == before.advance(revision, binding, MailOutboxEvent.START))
         return MailOutboxClaim(claimed, payload)
+    }
+    /** Records the result of an already claimed operation, without initiating another transmission.
+     * Use the same account binding as at claim time. Repeating an identical result after a
+     * lost write response is safe; a different or stale result must not replace it.
+     */
+    fun finish(claim: MailOutboxClaim, completion: MailOutboxCompletion): MailOutboxRecord? {
+        val before = claim.record
+        if (before.binding != binding || before.state != MailOutboxState.IN_FLIGHT ||
+            claim.payload.draftId != before.draftId || claim.payload.fingerprint != before.payloadFingerprint) return null
+        val expected = before.advance(before.revision, binding, completion.event) ?: return null
+        val current = storage.readRecord(before.draftId) ?: return null
+        if (current == expected) return current
+        if (current != before) return null
+        val next = storage.advance(before.draftId, before.revision, completion.event) ?: return null
+        check(next == expected && storage.readRecord(before.draftId) == expected)
+        return next
     }
 }
