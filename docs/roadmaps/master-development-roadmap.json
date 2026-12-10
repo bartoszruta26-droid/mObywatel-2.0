@@ -5677,12 +5677,12 @@
   "baselineMeaning": "Zbadana wersja main przed scaleniem tej aktualizacji dokumentacyjnej; wynik CI, ostatnia pełna walidacja i opublikowane APK mają odrębne pola i SHA.",
   "developmentMenu20261210": {
     "mode": "informational_only",
-    "navigation": "Ustawienia / Plan rozwoju aplikacji / Centrum rozwoju",
+    "navigation": "Więcej / Ustawienia / Funkcje w przygotowaniu",
     "baseline": "087286da73ee0a6c6a9138c2884d6469f6ffd02a",
     "implementationBranch": "feature/development-menu-roadmap-20261210",
     "sourceFile": "obywatel-android/app/src/main/java/pl/gov/obywatel/android/DevelopmentMenuPlan.kt",
     "audit": "docs/audits/development-menu-roadmap-2026-12-10.md",
-    "status": "implemented_on_branch_pending_ci",
+    "status": "inline_implementation_pending_ci",
     "sections": [
       {
         "masterId": "MASTER-00",
@@ -6791,5 +6791,82 @@
       }
     ],
     "statusNotes": "Nowe MENU-ID są indeksami widoku, nie nowymi zadaniami MASTER. Nie zmieniono źródłowych statusów bez dowodów. P0 odbioru poczty jest proponowanym wyjątkiem naprawczym od kolejności AI_FIRST; nie zmienia zależności."
+  },
+  "inlineNavigation20261210": {
+    "baseline": "84699976095ea24365ab93dd336870847e16e580",
+    "branch": "feature/inline-settings-qr-20261210",
+    "audit": "docs/audits/inline-settings-qr-navigation-2026-12-10.md",
+    "owner": [
+      "MASTER-04",
+      "MASTER-09"
+    ],
+    "navigation": "Więcej / Ustawienia / Funkcje w przygotowaniu; Kod QR",
+    "status": "implemented_on_branch_pending_ci",
+    "counts": {
+      "settingsEntries": 28,
+      "qrSections": 6,
+      "developmentEntries": 242,
+      "androidCapabilities": 93
+    },
+    "tasks": [
+      {
+        "id": "NAV-01",
+        "title": "Rozwijane wszystkie główne pozycje ustawień",
+        "status": "partial",
+        "owner": "MASTER-04"
+      },
+      {
+        "id": "NAV-02",
+        "title": "Sześć sekcji QR; jawne skanowanie, generowanie i eksport",
+        "status": "partial",
+        "owner": "MASTER-04"
+      },
+      {
+        "id": "NAV-03",
+        "title": "Katalog rozwoju i Android — szczegóły w miejscu",
+        "status": "partial",
+        "owner": "MASTER-04"
+      },
+      {
+        "id": "NAV-04",
+        "title": "Migracja osadzonych formularzy do jednego nadrzędnego przewijania",
+        "status": "planned",
+        "owner": "MASTER-04"
+      },
+      {
+        "id": "NAV-05",
+        "title": "Głębokie podmenu AI, Nextcloud, dokumentów, finansów i kopii",
+        "status": "planned",
+        "owner": "MASTER-04"
+      },
+      {
+        "id": "NAV-06",
+        "title": "Stan szkiców, cykl życia, bezpieczne przerwanie operacji",
+        "status": "planned",
+        "owner": "MASTER-04"
+      },
+      {
+        "id": "NAV-07",
+        "title": "Dostępność, telefon/tablet, powrót systemowy i wydajność",
+        "status": "planned",
+        "owner": "MASTER-04"
+      },
+      {
+        "id": "NAV-08",
+        "title": "Przenoszenie odebranych funkcji z przygotowania do menu działającego",
+        "status": "planned",
+        "owner": "MASTER-04"
+      }
+    ],
+    "promotionGate": [
+      "Istniejąca rzeczywista implementacja, nie strona informacyjna",
+      "Pozytywne testy właściwe dla funkcji i SHA, odbiór urządzenia jeśli wymagany",
+      "Właściwe uprawnienia, prywatność i walidacja medyczna, jeśli dotyczy",
+      "Jedna działająca pozycja w odpowiednim menu; usunięcie tylko odpowiadającego wpisu informacyjnego z zachowaniem identyfikatora roadmapy"
+    ],
+    "limitations": [
+      "Starsze formularze osadzone w ograniczonej wysokości; podmenu wymagają dalszej migracji",
+      "Zwijanie może kończyć sesję lub usuwać niezapisany szkic; nie zapisujemy sekretów w stanie systemowym"
+    ]
   }
 }
