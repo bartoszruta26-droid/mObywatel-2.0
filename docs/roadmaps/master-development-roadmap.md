@@ -9,6 +9,14 @@ SPDX-License-Identifier: CC0-1.0
 
 [Pełny raport audytu](../audits/work-plan-audit-2026-12-09.md) · [Lista i mapowania JSON](master-development-roadmap.json)
 
+## Uzupełnienie 10 grudnia 2026 — Centrum rozwoju
+
+Na gałęzi `feature/development-menu-roadmap-20261210` dodano informacyjny indeks 12 grup MASTER i 242 pozycji w Ustawienia → Plan rozwoju aplikacji → Centrum rozwoju. Każda pozycja jest oznaczona jako plan / do weryfikacji, a istniejące funkcje pozostają w dotychczasowych miejscach. Nie zmieniono układu okna głównego. Indeks MENU nie zastępuje źródłowych 36 MASTER, 93 Android/372 podzadań, 26 OM, 36 AB, UI, VIS ani kolejki ruchu.
+
+Pilne naprawy: rozliczenie PR #409 i #410, odbiór IMAP o2 i zabezpieczenie danych, równolegle z priorytetem AI. Potem rzeczywisty LLM i asystent tekstowy, wspólne UI, ASR/TTS, lokalny OpenMed na danych syntetycznych, Nextcloud/poczta/kontakty, pozostałe domeny oraz serwer OpenMed. Każde wydanie przechodzi odrębną bramkę jakości.
+
+[Audyt Centrum rozwoju](../audits/development-menu-roadmap-2026-12-10.md). Dokładny indeks i kolejność znajdują się w polu `developmentMenu20261210` JSON. Stan: kod na gałęzi, oczekuje na CI; nie oznacza aktywacji funkcji ani publikacji APK. Poniższe historyczne migawki pozostawiono jako dowody właściwych im rewizji.
+
 ## Najbliższa kolejka
 
 **35 otwartych MASTER, 1 ukończone.** Priorytet P0 działa stale; odbiór wydania jest warunkowy i nie wstrzymuje niezależnego AI. Naprawy pełnego formularza i anulowania AI dostarczono przez #392. `MASTER-07-01` wraca do kolejki P2 dla pozostałego zakresu; żaden identyfikator nie został usunięty. Kolejka obejmuje wszystkie nieukończone zadania, także odłożone.
