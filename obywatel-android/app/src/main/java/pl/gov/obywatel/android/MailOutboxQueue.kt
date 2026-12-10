@@ -6,9 +6,9 @@ import android.content.Context
 
 /** Coordinates the encrypted stores within one application process. No network activity. */
 internal object MailOutboxQueue {
-    private fun coordinator(context: Context, account: MailAccountConfig): MailOutboxCoordinator {
+    private fun coordinator(context: Context, account: MailAccountConfig, requireSmtp: Boolean = true): MailOutboxCoordinator {
         val config = account.validated()
-        require(config.smtpHost.isNotBlank())
+        if (requireSmtp) require(config.smtpHost.isNotBlank())
         val binding = mailOutboxBinding(config.address, config.login, config.smtpHost, config.smtpPort, config.smtpStartTls)
         val persistence = object : MailOutboxPersistence {
             override fun readRecord(id: String) = MailOutboxLedger.read(context, config, id)
@@ -34,4 +34,20 @@ internal object MailOutboxQueue {
     fun finish(context: Context, account: MailAccountConfig, claim: MailOutboxClaim,
         completion: MailOutboxCompletion): MailOutboxRecord? =
         coordinator(context, account).finish(claim, completion)
+
+    /** Reconcile interrupted records only when no process-local sender is active.
+     * Null means busy, not an empty queue. Never sends or requeues.
+     */
+    fun recoverInterrupted(context: Context, account: MailAccountConfig): Int? =
+        mailOutboxProcessGate.tryRun {
+            synchronized(this) {
+                val config = account.validated()
+                val coordinator = coordinator(context, config, requireSmtp = false)
+                val interrupted = MailOutboxLedger.list(context, config).filter {
+                    it.state == MailOutboxState.IN_FLIGHT
+                }
+                interrupted.forEach { checkNotNull(coordinator.recoverInterrupted(it)) }
+                interrupted.size
+            }
+        }
 }
