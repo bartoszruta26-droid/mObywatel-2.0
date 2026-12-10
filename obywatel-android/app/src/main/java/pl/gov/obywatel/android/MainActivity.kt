@@ -3071,12 +3071,18 @@ private fun SettingsMenuScreen(
             InlineMenuEntry("Poczta elektroniczna", "Konto, IMAP, POP3 i SMTP", "settings-inline-mail") { collapse ->
                 InlineMenuViewport { MailSettingsScreen(onBack = collapse) }
             }
-            ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
+            InlineMenuEntry("Powiadomienia", "Ustawienia i historia powiadomień", "settings-inline-notifications") { collapse ->
+                InlineMenuViewport { LocalExpiryRemindersScreen(onBack = collapse) }
+            }
             InlineMenuEntry("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", "settings-inline-nextcloud") { collapse ->
                 InlineMenuViewport { NextcloudSettingsScreen(onBack = collapse, embedded = true) }
             }
-            ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
-            ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
+            InlineMenuEntry("Klienci sieci Tor", "Wybór i zarządzanie klientami", "settings-inline-tor") { collapse ->
+                InlineMenuViewport { TorClientSettingsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Języki i tłumaczenia", "Modele, pobieranie i Wi-Fi", "settings-inline-translation") { collapse ->
+                InlineMenuViewport { MedicalTranslationLanguagesSettingsScreen(onBack = collapse) }
+            }
         }
         CollapsibleGraphicSettingsSection("Funkcje w przygotowaniu") {
             DevelopmentMenuScreen(onBack = {}, embedded = true)
@@ -3090,12 +3096,17 @@ private fun SettingsMenuScreen(
             ProfileActionCard("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", Icons.Filled.Visibility, onManageDocumentVisibility)
             ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
             ProfileActionCard("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", Icons.Filled.ImageIcon, onManageDocumentBrandAssets)
-            ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
+            InlineMenuEntry("Rachunki", "Wzór papierowego rachunku i pole Uwagi", "settings-inline-receipts") { collapse ->
+                InlineMenuViewport { ReceiptTemplateSettingsScreen(onBack = collapse) }
+            }
         }
         CollapsibleGraphicSettingsSection("Narzędzia") {
             AiToolEntry.entries.forEach { tool ->
-                MoreResourceTile(tool.title, tool.description, tool.icon, "Otwórz  ›",
-                    modifier = Modifier.testTag("settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}")) { onOpenAiTool(tool) }
+                androidx.compose.runtime.key(tool.name) {
+                    InlineMenuEntry(tool.title, tool.description, "settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}") { collapse ->
+                        InlineMenuViewport { AiToolScreen(tool, onBack = collapse) }
+                    }
+                }
             }
             MoreResourceTile("Korespondencja urzędowa — ePUAP i e-Doręczenia",
                 "Integracja IMAP i rejestr powiadomień", R.drawable.lib_ic_document,
@@ -3103,11 +3114,15 @@ private fun SettingsMenuScreen(
             MoreResourceTile("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów",
                 R.drawable.lib_ic_edit, "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
                 onClick = onManageDocumentEditing)
-            ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
+            InlineMenuEntry("Baza dokumentów JSON", "Aktualizacja z GitHub, wersja i przywracanie", "settings-inline-json") { collapse ->
+                InlineMenuViewport { DocumentCatalogUpdateScreen(onBack = collapse) }
+            }
             ProfileActionCard("Archiwum materiałów – pobierz moje pliki", "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu", Icons.Filled.Public, onOpenStudiaOnlineArchive)
             ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
             ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.PictureAsPdf, onOpenIdentityDesigner)
-            ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.ImageIcon, onOpenImportedDocuments)
+            InlineMenuEntry("Pliki i załączniki", "Import i podgląd PDF, DOCX oraz obrazów", "settings-inline-files") { collapse ->
+                InlineMenuViewport { DocumentsScreen(onBack = collapse, readOnly = true) }
+            }
         }
         CollapsibleGraphicSettingsSection("Kopie zapasowe i przenoszenie danych") {
         InlineMenuEntry("Automatyczna kopia zaszyfrowana", "3 poddokumenty", "settings-automatic-recovery") { collapse ->
