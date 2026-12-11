@@ -2316,14 +2316,6 @@ internal fun UnifiedCredentialCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        // Oznaczenie lokalnego podglądu nie może znikać po wyłączeniu animacji.
-        Text(
-            text = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności",
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
         // Granica wzoru graficznego obejmuje kartę wraz z paskiem statusu ważności.
         // Przycisk animacji i trzy okrągłe skróty pozostają poza tą powierzchnią.
         BoxWithConstraints(
@@ -2699,13 +2691,8 @@ internal fun UnifiedCredentialCard(
                 }
             }
         }
-        Text(
-            DocumentProvenance.LOCAL_PREVIEW_NOTICE,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
+        // Permanent, prominent notice remains inside the card container, independent of motion.
+        LocalCredentialPreviewNotice()
         PreviewMotionControls(
             animationEnabled = animationEnabled,
             sensorActive = motionSensorActive,
