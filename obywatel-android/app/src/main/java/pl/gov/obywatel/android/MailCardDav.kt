@@ -24,7 +24,8 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
     }.let { it.newBuilder().encodedPath(it.encodedPath.trimEnd('/') + "/").build() }
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(60, TimeUnit.SECONDS).build()
+        .callTimeout(60, TimeUnit.SECONDS)
+        .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.CARDDAV)).build()
 
     val source: String get() = "carddav:" + MessageDigest.getInstance("SHA-256")
         .digest((base.toString() + "\u0000" + login).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
