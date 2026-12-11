@@ -85,6 +85,7 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
         except OSError as exc:
             raise OSError(
                 f"Could not copy {source_file.name!r} to {relative_path.as_posix()!r}: {exc}"
+                f". Files fully copied before failure: {processed}."
             ) from exc
         processed += 1
 
