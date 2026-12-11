@@ -6,6 +6,9 @@ import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -350,7 +353,10 @@ internal fun ApplicationAppearanceSettingsScreen(
         }
         AppearanceSection("Animacja kafelków dokumentów", Icons.Filled.Palette) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("appearance-tile-motion-toggle")
+                    .toggleable(value = appearance.documentTileMotionEnabled, role = Role.Switch,
+                        onValueChange = { onChange(appearance.copy(documentTileMotionEnabled = it)) })
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -358,16 +364,14 @@ internal fun ApplicationAppearanceSettingsScreen(
                     Text("Subtelny efekt przestrzenny", fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        "Delikatny cień, reakcja na dotyk i niewielka perspektywa reagująca na obracanie urządzenia. Ustawienie działa na ekranie głównym i można je wyłączyć w dowolnym momencie.",
+                        "Delikatny cień, reakcja na dotyk i niewielka perspektywa reagująca na obracanie urządzenia. Ustawienie dotyczy tylko kafelków na ekranie głównym. Nie zmienia ustawień ruchu systemu Android ani podglądu dokumentów.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
                 Switch(
                     checked = appearance.documentTileMotionEnabled,
-                    onCheckedChange = { enabled ->
-                        onChange(appearance.copy(documentTileMotionEnabled = enabled))
-                    }
+                    onCheckedChange = null
                 )
             }
         }
