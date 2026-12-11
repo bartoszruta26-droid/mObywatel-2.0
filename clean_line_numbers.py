@@ -164,7 +164,7 @@ def rename_html_files(repo_path: Path, dry_run: bool = True) -> list[tuple[Path,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--write", action="store_true", help="apply changes (default is preview only)")
     parser.add_argument("--rename", action="store_true", help="also rename *.ext.html files")
     args = parser.parse_args()
