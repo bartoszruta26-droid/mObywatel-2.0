@@ -55,7 +55,7 @@ internal object MailImapRepository {
         require(password.isNotBlank()) { "Uzupełnij hasło aplikacji w ustawieniach poczty." }
         val port = account.imapPort.toInt()
         val protocol = imapProtocol(port)
-        val store = Session.getInstance(imapConnectionProperties(port)).getStore(protocol)
+        val store = Session.getInstance(imapConnectionProperties(port, account.imapPasswordMode)).getStore(protocol)
         try {
             store.connect(account.imapHost, port, account.login.ifBlank { account.address }, password)
             return block(store)
