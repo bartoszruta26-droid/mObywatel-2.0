@@ -43,4 +43,24 @@ class AndroidIntegrationPlanNavigationTest {
         composeRule.onNodeWithText("Integracja z Androidem — w przygotowaniu").assertIsDisplayed()
         composeRule.onNodeWithTag("android-integration-preparation").assertDoesNotExist()
     }
+
+    @Test fun inlineCapabilityDetailsKeepCatalogAndSearchAvailable() {
+        val section = AndroidIntegrationPlan.sections.first()
+        val entry = section.capabilities.first()
+        composeRule.setContent {
+            MaterialTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    AndroidIntegrationPlanSection(inlineDetails = true)
+                }
+            }
+        }
+        composeRule.onNodeWithText("Integracja z Androidem — w przygotowaniu").performClick()
+        composeRule.onNodeWithText(section.title).performScrollTo().performClick()
+        composeRule.onNodeWithTag("android-integration-${entry.id}").performScrollTo().performClick()
+        composeRule.onNodeWithTag("android-integration-preparation").assertExists()
+        composeRule.onNodeWithTag("android-integration-search").assertExists()
+        composeRule.onNodeWithTag("android-integration-back").assertDoesNotExist()
+        composeRule.onNodeWithTag("android-integration-${entry.id}").performScrollTo().performClick()
+        composeRule.onNodeWithTag("android-integration-preparation").assertDoesNotExist()
+    }
 }

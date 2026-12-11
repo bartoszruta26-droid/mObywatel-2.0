@@ -19,6 +19,12 @@ Pilne naprawy: rozliczenie PR #409 i #410, odbiór IMAP o2 i zabezpieczenie dany
 
 [Audyt Centrum rozwoju](../audits/development-menu-roadmap-2026-12-10.md). Dokładny indeks i kolejność znajdują się w polu `developmentMenu20261210` JSON. Stan: kod na gałęzi, oczekuje na CI; nie oznacza aktywacji funkcji ani publikacji APK. Poniższe historyczne migawki pozostawiono jako dowody właściwych im rewizji.
 
+## Uzupełnienie 10 grudnia 2026 — nawigacja rozwijana
+
+Na gałęzi `feature/inline-settings-qr-20261210` wprowadzono 28 rozwijanych pozycji ustawień, 6 sekcji QR oraz szczegóły 242 pozycji rozwojowych i 93 integracji Androida w miejscu. Katalog znajduje się w Więcej → Ustawienia → Funkcje w przygotowaniu. Nie zmieniono głównego okna. [Audyt i zadania NAV-01–08](../audits/inline-settings-qr-navigation-2026-12-10.md); pola `inlineNavigation20261210` i `developmentMenu20261210` w JSON.
+
+Następne prace NAV-04–08: jeden scroll w starszych formularzach, głębokie podmenu, stan szkiców i cykl życia, dostępność oraz przenoszenie odebranych funkcji do właściwych działających sekcji. Nie przenosić pozycji wyłącznie na podstawie planu lub obecności klasy. Zachować jawne działania systemowe, potwierdzenia, prywatność oraz bramki kliniczne. Kod NAV-01–03 oczekuje na CI i odbiór urządzenia. Pierwszeństwo naprawy poczty i AI zachowane.
+
 ## Najbliższa kolejka
 
 **35 otwartych MASTER, 1 ukończone.** Priorytet P0 działa stale; odbiór wydania jest warunkowy i nie wstrzymuje niezależnego AI. Naprawy pełnego formularza i anulowania AI dostarczono przez #392. `MASTER-07-01` wraca do kolejki P2 dla pozostałego zakresu; żaden identyfikator nie został usunięty. Kolejka obejmuje wszystkie nieukończone zadania, także odłożone.

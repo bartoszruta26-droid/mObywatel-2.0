@@ -234,12 +234,14 @@ class BankAccountsNavigationTest {
         openSettingsGroup("Wygląd aplikacji")
         composeRule.onNodeWithText("Ustawienia aplikacji").performScrollToWithClock().performClick()
         advanceAfterInteraction()
-        composeRule.onNodeWithText("Motyw i kolory").assertIsDisplayed()
+        composeRule.onNodeWithText("Motyw i kolory").performScrollToWithClock().assertIsDisplayed()
 
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         advanceAfterInteraction()
 
-        openSettingsGroup("Wygląd aplikacji")
+        // Back collapses the embedded form; the parent settings group stays open.
+        composeRule.onNodeWithText("Motyw i kolory").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings-inline-appearance").performScrollToWithClock().assertIsDisplayed()
         composeRule.onNodeWithText("Wspólny wygląd legitymacji")
             .performScrollToWithClock()
             .assertIsDisplayed()

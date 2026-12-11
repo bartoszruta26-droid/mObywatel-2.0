@@ -1585,6 +1585,48 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         },
                         onBack = { showSettingsMenu = false },
                         onManageApplicationAppearance = { showSettingsMenu = false; showApplicationAppearanceSettings = true },
+                        inlineAppearance = { collapse ->
+                            ApplicationAppearanceSettingsScreen(
+                                embedded = true,
+                                appearance = LocalApplicationAppearance.current,
+                                onChange = onAppearanceChange,
+                                documentCardStyle = documentCardStyle,
+                                onDocumentCardStyleChange = { style ->
+                                    saveDocumentCardStyle(context, style)
+                                    documentCardStyle = style
+                                },
+                                onBack = collapse
+                            )
+                        },
+                        inlineVisibility = { collapse ->
+                            DocumentVisibilitySettingsScreen(
+                                embedded = true,
+                                documentPlacements = documentPlacements,
+                                onDocumentPlacementsChange = { updated ->
+                                    saveDocumentPlacements(context, updated)
+                                    documentPlacements = updated
+                                },
+                                documentCardStyle = documentCardStyle,
+                                onDocumentCardStyleChange = { style ->
+                                    saveDocumentCardStyle(context, style)
+                                    documentCardStyle = style
+                                },
+                                defaultDocumentIcon = defaultDocumentIcon,
+                                onDefaultDocumentIconChange = { selected ->
+                                    saveDefaultDocumentIcon(context, selected)
+                                    defaultDocumentIcon = selected
+                                },
+                                documentIconOverrides = documentIconOverrides,
+                                onDocumentIconOverridesChange = { updated ->
+                                    saveDocumentIconOverrides(context, updated)
+                                    documentIconOverrides = updated
+                                },
+                                onBack = collapse
+                            )
+                        },
+                        onOpenSettingsDocument = ::openSettingsDocumentEditor,
+                        onOpenSignedPdf = { showSettingsMenu = false; settingsDocumentEditor = "signed_pdf" },
+                        onOpenDonationLedger = { id -> showSettingsMenu = false; activeDonationLedgerId = id },
                         onManageAi = { showSettingsMenu = false; activeService = "Ustawienia AI" },
                         onOpenAiTool = { tool -> showSettingsMenu = false; activeService = tool.route },
                         onManageMail = { showSettingsMenu = false; activeService = "Ustawienia poczty" },
@@ -2536,8 +2578,10 @@ private fun DocumentVisibilitySettingsScreen(
     onDefaultDocumentIconChange: (String) -> Unit,
     documentIconOverrides: Map<String, String>,
     onDocumentIconOverridesChange: (Map<String, String>) -> Unit,
+    embedded: Boolean = false,
     onBack: () -> Unit
 ) {
+    BackHandler(enabled = embedded, onBack = onBack)
     var defaultIconMenu by remember { mutableStateOf(false) }
     var expandedDocumentIcon by remember { mutableStateOf<String?>(null) }
     var documentQuery by rememberSaveable { mutableStateOf("") }
@@ -2545,7 +2589,7 @@ private fun DocumentVisibilitySettingsScreen(
         mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
     }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -2689,7 +2733,7 @@ private fun DocumentVisibilitySettingsScreen(
 }
 
 @Composable
-internal fun ContactBusinessCardScreen(onBack: () -> Unit) {
+internal fun ContactBusinessCardScreen(embedded: Boolean = false, onBack: () -> Unit) {
     val context = LocalContext.current
     val fields = remember { mutableStateMapOf<String, String>().apply {
         putAll(OfficialDocumentStore.load(context)["contact_business_card"].orEmpty())
@@ -2798,9 +2842,9 @@ internal fun ContactBusinessCardScreen(onBack: () -> Unit) {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
+        if (!embedded) Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 5.dp))
         Text("Wizytówka kontaktowa", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Edytowalna wizytówka osoby, specjalisty lub organizacji. Dane są przechowywane lokalnie. Kod QR nie potwierdza tożsamości, kwalifikacji ani umocowania.",
@@ -2961,8 +3005,10 @@ internal fun ContactBusinessCardScreen(onBack: () -> Unit) {
 @Composable
 private fun DocumentEditorCatalogScreen(
     onOpenDocument: (String) -> Unit,
+    embedded: Boolean = false,
     onBack: () -> Unit
 ) {
+    BackHandler(enabled = embedded, onBack = onBack)
     var documentQuery by rememberSaveable { mutableStateOf("") }
     var expandedGroups by remember(documentQuery) {
         mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
@@ -2970,7 +3016,7 @@ private fun DocumentEditorCatalogScreen(
     val documents = documentDisplayOptions.distinctBy { it.first }
         .filter { (id, title, _) -> documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -3019,6 +3065,11 @@ private fun DocumentEditorCatalogScreen(
 private fun SettingsMenuScreen(
     documentPlacements: Map<String, String>,
     onManageApplicationAppearance: () -> Unit,
+    inlineAppearance: @Composable (collapse: () -> Unit) -> Unit,
+    inlineVisibility: @Composable (collapse: () -> Unit) -> Unit,
+    onOpenSettingsDocument: (String) -> Unit,
+    onOpenSignedPdf: () -> Unit,
+    onOpenDonationLedger: (String) -> Unit,
     onManageAi: () -> Unit,
     onOpenAiTool: (AiToolEntry) -> Unit,
     onManageMail: () -> Unit,
@@ -3051,24 +3102,8 @@ private fun SettingsMenuScreen(
     recoveryRestored: Uri?,
     importStatus: String
 ) {
-    var showRecovery by remember { mutableStateOf(false) }
-    var selectedAndroidIntegration by rememberSaveable { mutableStateOf<String?>(null) }
-    var showDevelopmentMenu by rememberSaveable { mutableStateOf(false) }
-    val selectedCapability = AndroidIntegrationPlan.findCapability(selectedAndroidIntegration)
+
     val settingsScrollState = rememberScrollState()
-    if (showDevelopmentMenu) {
-        DevelopmentMenuScreen(onBack = { showDevelopmentMenu = false })
-        return
-    }
-    if (selectedCapability != null) {
-        BackHandler { selectedAndroidIntegration = null }
-        AndroidIntegrationPreparationScreen(selectedCapability, onBack = { selectedAndroidIntegration = null })
-        return
-    }
-    if (showRecovery) {
-        AutomaticRecoverySettingsScreen(onAutomaticRestore, recoveryRestored, onBack = { showRecovery = false })
-        return
-    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(settingsScrollState)
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -3081,56 +3116,96 @@ private fun SettingsMenuScreen(
         Text("Zarządzanie danymi", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
         CollapsibleGraphicSettingsSection("Komunikacja i integracje") {
-            ProfileActionCard("Ustawienia AI", "Tryb pracy, rozmowy i modele", Icons.Filled.Settings, onManageAi)
-            ProfileActionCard("Poczta elektroniczna", "Konto, POP3 i SMTP", Icons.Filled.Description, onManageMail)
-            ProfileActionCard("Powiadomienia", "Ustawienia i historia powiadomień", Icons.Filled.NotificationsNone, onManageNotifications)
-            ProfileActionCard("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", Icons.Filled.Business, onManageNextcloud)
-            ProfileActionCard("Klienci sieci Tor", "Wybór i zarządzanie klientami Tor, w tym wbudowanym klientem oraz Orbotem", Icons.Filled.Public, onManageTorClients)
-            ProfileActionCard("Języki i tłumaczenia", "Modele tłumaczeń, automatyczne pobieranie i użycie Wi-Fi", Icons.Filled.Info, onManageTranslationLanguages)
+            InlineMenuEntry("Ustawienia AI", "Tryb pracy, rozmowy i modele", "settings-inline-ai") { collapse ->
+                InlineMenuViewport { AiSettingsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Poczta elektroniczna", "Konto, IMAP, POP3 i SMTP", "settings-inline-mail") { collapse ->
+                InlineMenuViewport { MailSettingsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Powiadomienia", "Ustawienia i historia powiadomień", "settings-inline-notifications") { collapse ->
+                InlineMenuViewport { LocalExpiryRemindersScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Ustawienia serwera Nextcloud", "Hasła, pliki, kalendarz, sprawy, notatki i tabele", "settings-inline-nextcloud") { collapse ->
+                NextcloudSettingsScreen(onBack = collapse, embedded = true)
+            }
+            InlineMenuEntry("Klienci sieci Tor", "Wybór i zarządzanie klientami", "settings-inline-tor") { collapse ->
+                InlineMenuViewport { TorClientSettingsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Języki i tłumaczenia", "Modele, pobieranie i Wi-Fi", "settings-inline-translation") { collapse ->
+                InlineMenuViewport { MedicalTranslationLanguagesSettingsScreen(onBack = collapse) }
+            }
         }
-        CollapsibleGraphicSettingsSection("Plan rozwoju aplikacji") {
-            ProfileActionCard("Centrum rozwoju", "AI, medycyna, poczta, Nextcloud i pozostałe moduły — plan / do weryfikacji",
-                Icons.Filled.Settings, { showDevelopmentMenu = true })
+        CollapsibleGraphicSettingsSection("Funkcje w przygotowaniu") {
+            DevelopmentMenuScreen(onBack = {}, embedded = true)
         }
-        AndroidIntegrationPlanSection(onOpenCapability = { selectedAndroidIntegration = it })
+        AndroidIntegrationPlanSection(inlineDetails = true)
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
             LocalAccessSettings()
         }
         CollapsibleGraphicSettingsSection("Wygląd aplikacji") {
-            ProfileActionCard("Ustawienia aplikacji", "Motyw, tła ekranów, ikony i animacja kafelków", Icons.Filled.Settings, onManageApplicationAppearance)
-            ProfileActionCard("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", Icons.Filled.Visibility, onManageDocumentVisibility)
+            InlineMenuEntry("Ustawienia aplikacji", "Motyw, tła, ikony i animacja kafelków", "settings-inline-appearance") { collapse ->
+                inlineAppearance(collapse)
+            }
+            InlineMenuEntry("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", "settings-inline-visibility") { collapse ->
+                inlineVisibility(collapse)
+            }
+            // Keep the existing standalone route until this legacy form supports parent scrolling.
             ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
-            ProfileActionCard("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", Icons.Filled.ImageIcon, onManageDocumentBrandAssets)
-            ProfileActionCard("Rachunki", "Modyfikacja wzoru papierowego rachunku i treści pola Uwagi", Icons.Filled.Description, onEditReceipts)
+            InlineMenuEntry("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", "settings-inline-brand-assets") { collapse ->
+                InlineMenuViewport { DocumentBrandAssetsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Rachunki", "Wzór papierowego rachunku i pole Uwagi", "settings-inline-receipts") { collapse ->
+                InlineMenuViewport { ReceiptTemplateSettingsScreen(onBack = collapse) }
+            }
         }
         CollapsibleGraphicSettingsSection("Narzędzia") {
             AiToolEntry.entries.forEach { tool ->
-                MoreResourceTile(tool.title, tool.description, tool.icon, "Otwórz  ›",
-                    modifier = Modifier.testTag("settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}")) { onOpenAiTool(tool) }
+                androidx.compose.runtime.key(tool.name) {
+                    InlineMenuEntry(tool.title, tool.description, "settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}") { collapse ->
+                        AiToolScreen(tool, onBack = collapse, embedded = true)
+                    }
+                }
             }
-            MoreResourceTile("Korespondencja urzędowa — ePUAP i e-Doręczenia",
-                "Integracja IMAP i rejestr powiadomień", R.drawable.lib_ic_document,
-                "Otwórz  ›", modifier = Modifier.testTag("settings-official-mail"), onClick = onOpenOfficialMail)
-            MoreResourceTile("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów",
-                R.drawable.lib_ic_edit, "Otwórz  ›", modifier = Modifier.testTag("settings-edit-all-documents"),
-                onClick = onManageDocumentEditing)
-            ProfileActionCard("Baza dokumentów JSON", "Automatyczna aktualizacja z GitHub, wersja i przywracanie", Icons.Filled.Description, onManageJsonCatalog)
-            ProfileActionCard("Archiwum materiałów – pobierz moje pliki", "Pobierz materiały z studia-online.pl przez Tor, z przerwami i wyborem folderu", Icons.Filled.Public, onOpenStudiaOnlineArchive)
-            ProfileActionCard("Certyfikaty", "Biblioteka certyfikatów, generator, podpisy i pieczęcie", Icons.Filled.Security, onOpenCertificates)
-            ProfileActionCard("Projektant dokumentów", "Tworzenie dokumentów, układ, podgląd i eksport PDF", Icons.Filled.PictureAsPdf, onOpenIdentityDesigner)
-            ProfileActionCard("Pliki i załączniki", "Import i podgląd plików PDF, DOCX oraz obrazów", Icons.Filled.ImageIcon, onOpenImportedDocuments)
+            InlineMenuEntry("Korespondencja urzędowa — ePUAP i e-Doręczenia", "Integracja IMAP i rejestr powiadomień", "settings-official-mail") { collapse ->
+                InlineMenuViewport { OfficialMailNotificationScreen(onBack = collapse, onOpenMailSettings = onManageMail) }
+            }
+            InlineMenuEntry("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów", "settings-edit-all-documents") { collapse ->
+                DocumentEditorCatalogScreen(onOpenDocument = onOpenSettingsDocument, embedded = true, onBack = collapse)
+            }
+            InlineMenuEntry("Baza dokumentów JSON", "Aktualizacja z GitHub, wersja i przywracanie", "settings-inline-json") { collapse ->
+                InlineMenuViewport { DocumentCatalogUpdateScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Archiwum materiałów – pobierz moje pliki", "Pobieranie materiałów i wybór folderu", "settings-inline-archive") { collapse ->
+                InlineMenuViewport { StudiaOnlineBulkDownloadScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Certyfikaty", "Biblioteka, podpisy i pieczęcie", "settings-inline-certificates") { collapse ->
+                InlineMenuViewport { CertificateStudioScreen(onBack = collapse, onOpenDigitalCertificates = onOpenSignedPdf) }
+            }
+            InlineMenuEntry("Projektant dokumentów", "Tworzenie dokumentów, podgląd i eksport PDF", "settings-inline-designer") { collapse ->
+                InlineMenuViewport { IdentityDocumentsScreen(onBack = collapse) }
+            }
+            InlineMenuEntry("Pliki i załączniki", "Import i podgląd PDF, DOCX oraz obrazów", "settings-inline-files") { collapse ->
+                InlineMenuViewport { DocumentsScreen(onBack = collapse, readOnly = true) }
+            }
         }
         CollapsibleGraphicSettingsSection("Kopie zapasowe i przenoszenie danych") {
-        MoreResourceTile("Automatyczna kopia zaszyfrowana", "3 poddokumenty", R.drawable.lib_ic_lock,
-            "Otwórz  ›", modifier = Modifier.testTag("settings-automatic-recovery")) { showRecovery = true }
+        InlineMenuEntry("Automatyczna kopia zaszyfrowana", "3 poddokumenty", "settings-automatic-recovery") { collapse ->
+            InlineMenuViewport { AutomaticRecoverySettingsScreen(onAutomaticRestore, recoveryRestored, onBack = collapse) }
+        }
         Text("Kopia danych vCard", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         Text("Eksport obejmuje pola profilu i ewidencji, w tym załączone dane tekstowe. Plik może zawierać dane wrażliwe — przechowuj go bezpiecznie.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        ProfileActionCard("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", Icons.Filled.Description, onExportAll)
-        ProfileActionCard("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", Icons.Filled.Description, onImportAll)
+        InlineMenuEntry("Eksportuj wszystkie dane", "Zapisz szyfrowane archiwum .owdb", "settings-inline-export") {
+            Button(onClick = onExportAll, modifier = Modifier.fillMaxWidth()) { Text("Wybierz miejsce eksportu") }
+        }
+        InlineMenuEntry("Importuj dane z pliku", "Otwórz .owdb z hasłem lub starszy plik .vcf", "settings-inline-import") {
+            Button(onClick = onImportAll, modifier = Modifier.fillMaxWidth()) { Text("Wybierz plik do importu") }
+        }
         if (importStatus.isNotBlank()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Finanse") {
-        ProfileActionCard("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i ewidencja darowizn", Icons.Filled.Payments, onOpenPaymentLedger)
+            InlineMenuEntry("Rachunki płatnicze", "Rejestr transakcji, walut, kruszców i darowizn", "settings-inline-payment") { collapse ->
+                InlineMenuViewport { PaymentLedgerScreen(onBack = collapse, onOpenDonationLedger = onOpenDonationLedger) }
+            }
         }
         Text("Dane możesz uzupełniać własnym oświadczeniem, wskazując ich źródło, podstawę i zakres odpowiedzialności.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
