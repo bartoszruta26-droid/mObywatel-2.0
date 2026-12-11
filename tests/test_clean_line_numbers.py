@@ -33,6 +33,17 @@ class CleanLineNumbersTests(unittest.TestCase):
         self.assertFalse(has_line_numbers(source))
         self.assertEqual(remove_line_numbers(source), source)
 
+    def test_very_long_numeric_prefix_is_not_a_numbered_listing(self):
+        source = "9" * 5000 + "  a\n2  b\n3  c\n4  d\n5  e\n"
+        self.assertFalse(has_line_numbers(source))
+        self.assertEqual(remove_line_numbers(source), source)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.txt"
+            path.write_text(source, encoding="utf-8")
+            self.assertFalse(process_file(path, dry_run=False)[0])
+            self.assertEqual(path.read_text(encoding="utf-8"), source)
+            self.assertFalse(path.with_name("sample.txt.bak").exists())
+
     def test_rejects_inconsistent_or_missing_sequence(self):
         source = "1    a\n2    b\n4    c\n5    d\n6    e\n"
         self.assertFalse(has_line_numbers(source))
