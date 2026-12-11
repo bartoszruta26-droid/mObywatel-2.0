@@ -39,3 +39,10 @@ class NeutralHelpTargetStylesTests(unittest.TestCase):
         self.assertRegex(
             self.declarations("summary, details > p, a"), r"\boverflow-wrap:\s*anywhere\s*;"
         )
+
+    def test_topic_controls_keep_their_minimum_height_without_a_fixed_height(self):
+        summary = self.declarations("summary")
+        minimum = re.search(r"(?:^|;)\s*min-block-size:\s*(\d+(?:\.\d+)?)rem\s*;", summary)
+        self.assertIsNotNone(minimum, "Topic controls should use a scalable minimum height.")
+        self.assertGreaterEqual(float(minimum.group(1)), 3)
+        self.assertNotRegex(summary, r"(?:^|;)\s*(?:height|block-size|max-height|max-block-size)\s*:")
