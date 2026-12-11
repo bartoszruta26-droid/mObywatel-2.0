@@ -67,6 +67,17 @@ class PreviewMotionEnvironmentTest {
         assertFalse(environment.isActive(true))
     }
 
+    @Test fun diagnosticSeparatesUnavailableObservationFromReducedMotion() {
+        assertEquals(PreviewMotionAvailability.NOT_RESUMED,
+            observedPreviewMotionEnvironment(false, false, false).availability)
+        assertEquals(PreviewMotionAvailability.OBSERVATION_UNAVAILABLE,
+            observedPreviewMotionEnvironment(true, true, false).availability)
+        assertEquals(PreviewMotionAvailability.SYSTEM_RESTRICTED,
+            observedPreviewMotionEnvironment(false, true, true).availability)
+        assertEquals(PreviewMotionAvailability.AVAILABLE,
+            observedPreviewMotionEnvironment(true, true, true).availability)
+    }
+
     @Test fun observedPreferenceAndLifecycleMustBothAllowMotion() {
         for (allowed in listOf(false, true)) {
             for (resumed in listOf(false, true)) {
