@@ -19,6 +19,23 @@ class MailImapPolicyTest {
         assertEquals("true", startTls.getProperty("mail.imap.ssl.checkserveridentity"))
     }
 
+    @Test fun loginCompatibilityIsExplicitAndRetainsTransportProtection() {
+        for (port in listOf(993, 143)) {
+            val prefix = "mail.${imapProtocol(port)}."
+            val automatic = imapConnectionProperties(port)
+            val compatibility = imapConnectionProperties(port, ImapPasswordMode.LOGIN_COMPATIBILITY)
+            assertNull(automatic.getProperty(prefix + "auth.mechanisms"))
+            assertEquals("LOGIN", compatibility.getProperty(prefix + "auth.mechanisms"))
+            for (key in listOf("ssl.enable", "ssl.checkserveridentity", "starttls.enable", "starttls.required")) {
+                assertEquals(automatic.getProperty(prefix + key), compatibility.getProperty(prefix + key))
+            }
+        }
+        assertEquals(ImapPasswordMode.AUTO, ImapPasswordMode.fromStored(null))
+        assertEquals(ImapPasswordMode.AUTO, ImapPasswordMode.fromStored("UNKNOWN"))
+        assertEquals(ImapPasswordMode.LOGIN_COMPATIBILITY,
+            ImapPasswordMode.fromStored(ImapPasswordMode.LOGIN_COMPATIBILITY.name))
+    }
+
     @Test fun incomingConnectionPropertiesAreIndependentAndRejectInvalidPorts() {
         val first = imapConnectionProperties(993)
         first.setProperty("mail.imaps.ssl.checkserveridentity", "false")
