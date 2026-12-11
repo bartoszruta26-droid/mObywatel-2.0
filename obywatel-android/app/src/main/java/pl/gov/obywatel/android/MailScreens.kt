@@ -38,6 +38,12 @@ internal data class MailAccountConfig(
         smtpStartTls = false
     )
 
+    fun withEditedAddress(value: String): MailAccountConfig {
+        // A login derived from the previous address must not survive an address change.
+        val nextLogin = if (login.isBlank() || login.trim() == address.trim()) "" else login
+        return copy(address = value, login = nextLogin)
+    }
+
     fun validated(): MailAccountConfig {
         fun host(value: String) = value.trim().matches(Regex("[A-Za-z0-9.-]{1,253}")) && value.contains(".")
         require(address.trim().matches(Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))) { "Wpisz poprawny adres e-mail." }
@@ -61,7 +67,10 @@ internal object MailAccountStore {
     fun save(context: Context, config: MailAccountConfig, password: String = "") {
         val c = config.validated()
         val oldSecret = if (password.isEmpty()) this.password(context, c) else password
-        if (password.isEmpty() && !oldSecret.isNullOrEmpty()) {
+        require(!oldSecret.isNullOrBlank()) {
+            "Wpisz hasło ponownie. Nie zapisano zmian konta bez danych uwierzytelniających."
+        }
+        if (password.isEmpty()) {
             require(mayReuseSavedSmtpPassword(load(context), c)) {
                 "Po zmianie serwera SMTP, portu lub trybu TLS wpisz hasło ponownie."
             }
@@ -105,8 +114,8 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         Text("Ustawienia poczty", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("IMAP umożliwia odbiór wiadomości i synchronizację folderów. Dla kont z uwierzytelnianiem wieloskładnikowym może być wymagane hasło aplikacji.", style = MaterialTheme.typography.bodySmall)
         CollapsibleGraphicSettingsSection("Konto pocztowe") {
-            OutlinedTextField(config.address, { config = config.copy(address = it.take(254)) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
-            OutlinedTextField(config.login, { config = config.copy(login = it.take(254)) }, label = { Text("Login (opcjonalny)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
+            OutlinedTextField(config.address, { config = config.withEditedAddress(it.take(254)) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
+            OutlinedTextField(config.login, { config = config.copy(login = it.take(254)) }, label = { Text("Login (pusty = adres e-mail)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
         }
         CollapsibleGraphicSettingsSection("Gotowe ustawienia — Poczta o2") {
             Text("Włącz dostęp IMAP lub POP w opcjach Poczty o2. Użyj pełnego adresu e-mail i hasła do programu pocztowego, jeśli masz logowanie dwustopniowe.")
@@ -168,9 +177,11 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                     val count = withContext(Dispatchers.IO) {
                         val validated = snapshot.validated()
                         val password = enteredSecret.ifEmpty { MailAccountStore.password(context, validated).orEmpty() }
+                        if (password.isBlank()) return@withContext null
                         MailImapRepository.testIncomingConnection(validated, password)
                     }
-                    status = "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
+                    status = if (count == null) "Wpisz hasło lub hasło aplikacji. Nie rozpoczęto połączenia."
+                        else "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (failure: Exception) { status = incomingMailFailureMessage(failure) }
                 finally { busy = false }

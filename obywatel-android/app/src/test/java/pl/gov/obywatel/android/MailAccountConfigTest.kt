@@ -32,6 +32,14 @@ class MailAccountConfigTest {
         assertEquals("465", valid.smtpPort)
         assertFalse(valid.smtpStartTls)
     }
+    @Test fun changingAddressClearsDerivedLoginButPreservesCustomLogin() {
+        val original = config.validated()
+        val changed = original.withEditedAddress("other@example.org")
+        assertEquals("", changed.login)
+        assertEquals("other@example.org", changed.validated().login)
+        val custom = original.copy(login = "custom-account")
+        assertEquals("custom-account", custom.withEditedAddress("other@example.org").validated().login)
+    }
     @Test fun invalidSettingsAreRejected() {
         assertTrue(runCatching { config.copy(address = "invalid").validated() }.isFailure)
         assertTrue(runCatching { config.copy(pop3Port = "65536").validated() }.isFailure)
