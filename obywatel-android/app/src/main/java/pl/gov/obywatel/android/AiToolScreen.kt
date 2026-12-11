@@ -29,12 +29,12 @@ internal enum class AiToolEntry(val title: String, val description: String, val 
 }
 
 @Composable
-internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit) {
+internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit, embedded: Boolean = false) {
     val uriHandler = LocalUriHandler.current
     var status by remember(tool) { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("‹ Powrót do ustawień") }
+        if (!embedded) TextButton(onClick = onBack) { Text("‹ Powrót do ustawień") }
         Text(tool.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(tool.description, style = MaterialTheme.typography.bodyMedium)
         when (tool) {

@@ -11,13 +11,15 @@ import org.junit.Test
 class DevelopmentMenuNavigationTest {
     @get:Rule val composeRule = createComposeRule()
 
-    @Test fun searchOpensInformationalDetailAndReturnsToFilteredList() {
+    @Test fun searchExpandsAndCollapsesDetailWithoutLeavingFilteredList() {
         composeRule.setContent { MaterialTheme { DevelopmentMenuScreen(onBack = {}) } }
         composeRule.onNodeWithTag("development-menu-search").performTextInput("IMAP")
-        composeRule.onNodeWithTag("development-menu-MENU-09-01").performClick()
-        composeRule.onNodeWithTag("development-menu-detail").assertIsDisplayed()
+        composeRule.onNodeWithTag("development-menu-MENU-09-01").performScrollTo().performClick()
+        composeRule.onNodeWithTag("development-menu-detail").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Plan / do weryfikacji").assertIsDisplayed()
-        composeRule.onNodeWithText("‹ Powrót do planu").performClick()
+        composeRule.onNodeWithTag("development-menu-search").assertExists()
+        composeRule.onNodeWithTag("development-menu-MENU-09-01").performScrollTo().performClick()
+        composeRule.onNodeWithTag("development-menu-detail").assertDoesNotExist()
         composeRule.onNodeWithTag("development-menu-MENU-09-01").assertIsDisplayed()
     }
 }

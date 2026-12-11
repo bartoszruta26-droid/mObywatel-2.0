@@ -16,33 +16,14 @@ import androidx.compose.ui.unit.dp
 
 /** Informational pages only. No permissions, network, clinical data or external actions. */
 @Composable
-internal fun DevelopmentMenuScreen(onBack: () -> Unit) {
+internal fun DevelopmentMenuScreen(onBack: () -> Unit, embedded: Boolean = false) {
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val selected = DevelopmentMenuPlan.find(selectedId)
     val scroll = rememberScrollState()
-    BackHandler { if (selected != null) selectedId = null else onBack() }
-    if (selected != null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)
-            .testTag("development-menu-detail"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = { selectedId = null }) { Text("‹ Powrót do planu") }
-            Text(selected.title, style = MaterialTheme.typography.headlineSmall)
-            IntegrationInfoCard(DevelopmentMenuPlan.status) {
-                Text("Obszar roadmapy: ${selected.masterId}")
-                Text("Identyfikator menu: ${selected.id}")
-                Text("Ta strona opisuje zakres rozwoju. Nie uruchamia operacji i nie potwierdza gotowości funkcji.")
-                Text("Istniejące narzędzia pozostają dostępne w dotychczasowych miejscach.")
-                if (selected.masterId in setOf("MASTER-05", "MASTER-06")) {
-                    Text("Moduły medyczne wymagają walidacji oraz odrębnych zgód i zabezpieczeń. Do czasu odbioru używane są dane syntetyczne.")
-                }
-            }
-        }
-        return
-    }
+    BackHandler(enabled = !embedded) { onBack() }
     val visible = remember(query) { DevelopmentMenuPlan.filtered(query) }
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp)
+    Column((if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp))
         .testTag("development-menu-screen"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("‹ Powrót do ustawień") }
+        if (!embedded) TextButton(onClick = onBack) { Text("‹ Powrót do ustawień") }
         Text("Centrum rozwoju", style = MaterialTheme.typography.headlineSmall)
         Text("Plan / do weryfikacji. Nie zastępuje działających funkcji i nie zmienia ich dostępności.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -57,23 +38,32 @@ internal fun DevelopmentMenuScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.bodySmall)
         if (visible.isEmpty()) Text("Nie znaleziono funkcji.")
         visible.forEach { section ->
-            val rows: @Composable () -> Unit = {
-                section.entries.forEach { entry ->
-                    IntegrationFeatureTile(entry.title, "${section.masterId} • ${section.priority}",
-                        modifier = Modifier.testTag("development-menu-${entry.id}"),
-                        iconRes = when (section.masterId) {
-                            "MASTER-09" -> R.drawable.lib_ic_cloud
-                            "MASTER-04", "MASTER-11" -> R.drawable.lib_ic_settings
-                            else -> R.drawable.lib_ic_document
-                        },
-                        onClick = { selectedId = entry.id })
+            key(section.masterId) {
+                val rows: @Composable () -> Unit = {
+                    section.entries.forEach { entry ->
+                        key(entry.id) {
+                            InlineMenuEntry(entry.title, "${section.masterId} • ${section.priority} • ${DevelopmentMenuPlan.status}",
+                                "development-menu-${entry.id}") {
+                                Column(Modifier.fillMaxWidth().testTag("development-menu-detail"),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(DevelopmentMenuPlan.status, style = MaterialTheme.typography.titleSmall)
+                                    Text("Obszar roadmapy: ${entry.masterId}")
+                                    Text("Identyfikator menu: ${entry.id}")
+                                    Text("Opis planu, nie uruchomienie funkcji. Istniejące narzędzia pozostają w dotychczasowych miejscach.")
+                                    if (entry.masterId in setOf("MASTER-05", "MASTER-06")) {
+                                        Text("Moduły medyczne wymagają walidacji, odrębnych zgód i zabezpieczeń. Do czasu odbioru używane są dane syntetyczne.")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            if (query.isBlank()) {
-                CollapsibleGraphicSettingsSection(section.title) { rows() }
-            } else {
-                Text(section.title, style = MaterialTheme.typography.titleMedium)
-                rows()
+                if (query.isBlank()) {
+                    CollapsibleGraphicSettingsSection(section.title) { rows() }
+                } else {
+                    Text(section.title, style = MaterialTheme.typography.titleMedium)
+                    rows()
+                }
             }
         }
     }
