@@ -50,4 +50,17 @@ internal object MailOutboxQueue {
                 interrupted.size
             }
         }
+
+    /** Null indicates busy or stale state. This does not start SMTP. */
+    fun applyUserAction(context: Context, account: MailAccountConfig, observed: MailOutboxRecord,
+        action: MailOutboxUserAction): MailOutboxRecord? =
+        mailOutboxProcessGate.tryRun {
+            synchronized(this) {
+                val config = account.validated()
+                // Cancellation is also allowed after SMTP settings were changed.
+                // Requeue requires the original binding and a verified immutable copy.
+                listOf(coordinator(context, config, requireSmtp = action == MailOutboxUserAction.REQUEUE)
+                    .applyUserAction(observed, action))
+            }
+        }?.single()
 }

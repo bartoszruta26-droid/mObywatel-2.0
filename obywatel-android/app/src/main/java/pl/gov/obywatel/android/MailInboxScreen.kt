@@ -214,15 +214,32 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) {
-                        MailImapRepository.send(config, MailAccountStore.password(context, config).orEmpty(),
-                            outgoing.to, outgoing.subject, outgoing.text, outgoing.replyToMessageId, outgoing.attachments, outgoing.receipts, outgoing.cc, outgoing.bcc)
+                        mailSubmitApprovedDraft(
+                            enqueue = { MailOutboxQueue.enqueue(context, config, outgoing) },
+                            submit = { record ->
+                                MailOutboxSender.submit(context, config, MailAccountStore.password(context, config).orEmpty(),
+                                    record.draftId, record.revision)
+                            }
+                        )
                     }
                     draft = null
-                    status = result.summary()
-                    val cleaned = withContext(Dispatchers.IO) { runCatching { MailDraftStore.remove(context, config, outgoing.id) }.isSuccess }
-                    if (!cleaned) status += " Nie usunięto lokalnego szkicu."
+                    status = when (val execution = result.execution) {
+                        is MailOutboxExecution.Recorded -> when (val attempt = execution.attempt) {
+                            is MailSmtpAttempt.Accepted -> attempt.result.summary()
+                            is MailSmtpAttempt.Failed -> mailOutboxStateLabel(result.record.state) + ". Sprawdź skrzynkę nadawczą."
+                        }
+                        MailOutboxExecution.NotClaimed -> "Nie rozpoczęto nowej transmisji. Sprawdź skrzynkę nadawczą."
+                        MailOutboxExecution.Unconfirmed -> "Nie potwierdzono wyniku. Nie ponawiaj bez sprawdzenia skrzynki nadawczej i folderu Wysłane."
+                        null -> mailOutboxStateLabel(result.record.state) + ". Nie rozpoczęto nowej transmisji."
+                    }
+                    // Retain a draft after a failed or uncertain attempt. The original ID
+                    // remains bound to its immutable queued copy and cannot be silently replaced.
+                    if (result.accepted) {
+                        val cleaned = withContext(Dispatchers.IO) { runCatching { MailDraftStore.remove(context, config, outgoing.id) }.isSuccess }
+                        if (!cleaned) status += " Nie usunięto lokalnego szkicu."
+                    }
                 } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { status = "Nie potwierdzono wysłania. Sprawdź SMTP; przed ponowieniem sprawdź folder Wysłane." }
+                catch (_: Exception) { status = "Nie potwierdzono zapisu do kolejki. Sprawdź skrzynkę nadawczą przed ponowną próbą." }
                 finally { busy = false }
             }
         })
