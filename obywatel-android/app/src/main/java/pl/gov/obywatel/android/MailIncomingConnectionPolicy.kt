@@ -7,7 +7,17 @@ import java.util.Properties
 /** Port 143 uses mandatory STARTTLS; other ports use TLS from connection start. */
 internal fun imapProtocol(port: Int): String = if (port == 143) "imap" else "imaps"
 
-internal fun imapConnectionProperties(port: Int): Properties {
+internal enum class ImapPasswordMode(val label: String) {
+    AUTO("Automatycznie (zwykłe hasło)"),
+    LOGIN_COMPATIBILITY("LOGIN — tryb zgodności");
+
+    companion object {
+        fun fromStored(value: String?): ImapPasswordMode =
+            entries.firstOrNull { it.name == value } ?: AUTO
+    }
+}
+
+internal fun imapConnectionProperties(port: Int, passwordMode: ImapPasswordMode = ImapPasswordMode.AUTO): Properties {
     require(port in 1..65535)
     val protocol = imapProtocol(port)
     val startTls = protocol == "imap"
@@ -21,6 +31,12 @@ internal fun imapConnectionProperties(port: Int): Properties {
         setProperty("mail.$protocol.writetimeout", "20000")
         setProperty("mail.$protocol.peek", "true")
         setProperty("mail.$protocol.partialfetch", "true")
+        // A user-selected compatibility mode, not a retry after authentication failure.
+        // Jakarta Mail may use the standard IMAP LOGIN command when AUTHENTICATE LOGIN
+        // is not advertised. TLS and server identity checks are unchanged.
+        if (passwordMode == ImapPasswordMode.LOGIN_COMPATIBILITY) {
+            setProperty("mail.$protocol.auth.mechanisms", "LOGIN")
+        }
     }
 }
 
