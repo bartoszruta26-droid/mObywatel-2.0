@@ -72,7 +72,9 @@ class NeutralHelpFixtureTests(unittest.TestCase):
         self.assertIsNotNone(heading)
         first_details = self.html.index("<details", heading.end())
         hint = self.html[heading.end():first_details]
-        self.assertEqual(re.findall(r"<kbd>([^<]+)</kbd>", hint), ["Tab", "Enter"])
+        self.assertEqual(re.findall(r"<kbd>([^<]+)</kbd>", hint), ["Tab", "Shift", "Tab", "Enter"])
+        self.assertIn("<kbd>Shift</kbd>+<kbd>Tab</kbd>", hint)
+        self.assertIn("aby się cofnąć", hint)
         self.assertIn("spację", hint)
         self.assertIn("zamyka poprzedni", hint)
 
