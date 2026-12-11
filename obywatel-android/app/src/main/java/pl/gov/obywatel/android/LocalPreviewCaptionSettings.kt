@@ -13,8 +13,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-internal const val DEFAULT_PREVIEW_TOP_CAPTION = "WZÓR*"
-internal const val DEFAULT_PREVIEW_BOTTOM_CAPTION = "Dokument nieurzędowy*"
+internal const val DEFAULT_PREVIEW_TOP_CAPTION = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności"
+internal const val DEFAULT_PREVIEW_BOTTOM_CAPTION = DocumentProvenance.LOCAL_PREVIEW_NOTICE
 internal const val MAX_PREVIEW_CAPTION_LENGTH = 160
 
 internal data class LocalPreviewCaptions(
@@ -33,6 +33,13 @@ internal fun supplementalPreviewCaption(value: String, default: String): String?
     cleanPreviewCaption(value).trim().takeIf { it.isNotEmpty() && it != default }
         ?.let { "Adnotacja użytkownika: " + it }
 
+/** Upgrade only the old exact placeholder defaults, never a custom caption. */
+internal fun upgradePreviewCaption(value: String?, top: Boolean): String {
+    val default = if (top) DEFAULT_PREVIEW_TOP_CAPTION else DEFAULT_PREVIEW_BOTTOM_CAPTION
+    val legacy = if (top) "WZÓR*" else "Dokument nieurzędowy*"
+    return if (value == null || value == legacy) default else cleanPreviewCaption(value)
+}
+
 internal object LocalPreviewCaptionPreferences {
     private const val PREFS = "local_preview_caption_preferences"
     private const val TOP = "top_caption"
@@ -42,8 +49,8 @@ internal object LocalPreviewCaptionPreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun read(p: SharedPreferences): LocalPreviewCaptions = LocalPreviewCaptions(
-        cleanPreviewCaption(p.getString(TOP, DEFAULT_PREVIEW_TOP_CAPTION) ?: DEFAULT_PREVIEW_TOP_CAPTION),
-        cleanPreviewCaption(p.getString(BOTTOM, DEFAULT_PREVIEW_BOTTOM_CAPTION) ?: DEFAULT_PREVIEW_BOTTOM_CAPTION)
+        upgradePreviewCaption(p.getString(TOP, null), top = true),
+        upgradePreviewCaption(p.getString(BOTTOM, null), top = false)
     )
 
     fun save(p: SharedPreferences, captions: LocalPreviewCaptions) {
@@ -78,10 +85,10 @@ internal fun LocalPreviewCaptionsEditor() {
         Text("Domyślne napisy można przywrócić. Własne adnotacje są dodatkowymi napisami i nie zastępują stałego oznaczenia dokumentu nieurzędowego.",
             style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(captions.top, { captions = captions.copy(top = cleanPreviewCaption(it)); saved = false },
-            label = { Text("Tekst nad legitymacją") }, singleLine = true,
+            label = { Text("Tekst nad legitymacją") }, minLines = 2, maxLines = 4,
             modifier = Modifier.fillMaxWidth().testTag("preview-caption-top"))
         OutlinedTextField(captions.bottom, { captions = captions.copy(bottom = cleanPreviewCaption(it)); saved = false },
-            label = { Text("Tekst pod legitymacją") }, singleLine = true,
+            label = { Text("Tekst pod legitymacją") }, minLines = 2, maxLines = 4,
             modifier = Modifier.fillMaxWidth().testTag("preview-caption-bottom"))
         Button(onClick = { LocalPreviewCaptionPreferences.save(p, captions); saved = true },
             modifier = Modifier.fillMaxWidth().testTag("preview-captions-save")) { Text("Zapisz napisy") }
