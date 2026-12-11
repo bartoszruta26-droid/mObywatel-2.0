@@ -157,6 +157,39 @@ class InstalledModelMaintenanceScreenTest {
     }
 
     @Test
+    fun failedRegistryRefreshDisablesStaleRemovalControlUntilSuccessfulRefresh() {
+        val selected = install("1.0")
+        val delegate = maintenance
+        val failReads = java.util.concurrent.atomic.AtomicBoolean(false)
+        maintenance = object : InstalledModelMaintenance {
+            override fun installed(): List<InstalledModelRecord> {
+                check(!failReads.get()) { "Synthetic registry read failure" }
+                return delegate.installed()
+            }
+            override fun remove(modelId: String, version: String): Boolean =
+                delegate.remove(modelId, version)
+        }
+        showCatalog()
+        requestRemoval(selected)
+        registry.setActive(selected.id, selected.version)
+        val registryBefore = registryFile.readBytes()
+        failReads.set(true)
+
+        composeRule.onNodeWithTag("model-remove-confirm").performClick()
+        awaitOperation()
+        composeRule.onNodeWithTag("model-operation-error").assertIsDisplayed()
+        composeRule.onNodeWithTag("model-remove:demo:1.0").assertIsNotEnabled()
+        assertArrayEquals(registryBefore, registryFile.readBytes())
+        assertArrayEquals(bytes, File(selected.artifactPath).readBytes())
+
+        failReads.set(false)
+        composeRule.onNodeWithText("Odśwież").performClick()
+        awaitOperation()
+        composeRule.onNodeWithTag("model-remove:demo:1.0").assertIsNotEnabled()
+        assertTrue(registry.list().single().active)
+    }
+
+    @Test
     fun deletionFailureIsVisibleAndDoesNotRemoveTheRegistryEntry() {
         val selected = install("1.0")
         val versionDirectory = File(selected.artifactPath).parentFile!!
