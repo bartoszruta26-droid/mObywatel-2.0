@@ -2316,6 +2316,7 @@ internal fun UnifiedCredentialCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
+        LocalPreviewUserCaption(top = true)
         // Oznaczenie lokalnego podglądu nie może znikać po wyłączeniu animacji.
         Text(
             text = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności",
@@ -2706,6 +2707,7 @@ internal fun UnifiedCredentialCard(
             style = MaterialTheme.typography.bodySmall,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
+        LocalPreviewUserCaption(top = false)
         PreviewMotionControls(
             animationEnabled = animationEnabled,
             sensorActive = motionSensorActive,
@@ -4000,18 +4002,22 @@ internal fun LegitimacyReverseSide(title: String, issuer: String, number: String
 
 
 @Composable
-internal fun CredentialAppearanceDefaultsScreen(onBack: () -> Unit) {
+internal fun CredentialAppearanceDefaultsScreen(onBack: () -> Unit, embedded: Boolean = false) {
+    val layout = if (embedded) Modifier.fillMaxWidth()
+        else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        layout,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("‹  Powrót do zakładki Więcej", color = MaterialTheme.colorScheme.primary,
+        Text(if (embedded) "Zwiń ustawienia wyglądu" else "‹  Powrót do zakładki Więcej",
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp))
-        Text("Wspólny wygląd legitymacji", style = MaterialTheme.typography.headlineSmall,
+        if (!embedded) Text("Wspólny wygląd legitymacji", style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold)
         Text("Wspólne ustawienia wyglądu dotyczą wszystkich legitymacji. Tutaj ustawiasz orientację, rozmieszczenie i kolejność warstw, widoczność, rozmiar, obrót, typografię oraz wspólne grafiki: godło, flagę, logo i tło. Każdy element można rozwinąć do edycji albo usunąć; nowe warstwy dodajesz przyciskiem Dodaj element graficzny.",
             style = MaterialTheme.typography.bodySmall)
+        CollapsibleGraphicSettingsSection("Napisy nad i pod legitymacją") { LocalPreviewCaptionsEditor() }
         CredentialAppearancePreset(GLOBAL_LEGITIMACY_APPEARANCE_KEY, "Ustawienia wyglądu wszystkich legitymacji")
     }
 }
