@@ -26,7 +26,8 @@ internal data class MailAccountConfig(
     val smtpStartTls: Boolean = false,
     val imapHost: String = "",
     val imapPort: String = "993",
-    val imapPasswordMode: ImapPasswordMode = ImapPasswordMode.AUTO
+    val imapPasswordMode: ImapPasswordMode = ImapPasswordMode.AUTO,
+    val smtpPasswordMode: SmtpPasswordMode = SmtpPasswordMode.AUTO
 ) {
     fun withO2Profile(usePop3: Boolean = false): MailAccountConfig = copy(
         login = login.ifBlank { address.trim() },
@@ -63,7 +64,8 @@ internal object MailAccountStore {
         MailAccountConfig(it.getValue("address"), it.getValue("login"), it.getValue("pop3Host"),
             it.getValue("pop3Port"), it.getValue("smtpHost"), it.getValue("smtpPort"),
             it.getValue("smtpStartTls").toBooleanStrict(), it["imapHost"].orEmpty(), it["imapPort"] ?: "993",
-            ImapPasswordMode.fromStored(it["imapPasswordMode"]))
+            ImapPasswordMode.fromStored(it["imapPasswordMode"]),
+            SmtpPasswordMode.fromStored(it["smtpPasswordMode"]))
     }
     fun password(context: Context, config: MailAccountConfig): String? = store.loadStrict(context)["secret"]?.takeIf { it["account"] == config.cacheIdentity() }?.get("password")
     fun save(context: Context, config: MailAccountConfig, password: String = "") {
@@ -81,7 +83,8 @@ internal object MailAccountStore {
             "pop3Host" to c.pop3Host, "pop3Port" to c.pop3Port, "smtpHost" to c.smtpHost,
             "smtpPort" to c.smtpPort, "smtpStartTls" to c.smtpStartTls.toString(),
             "imapHost" to c.imapHost, "imapPort" to c.imapPort,
-            "imapPasswordMode" to c.imapPasswordMode.name),
+            "imapPasswordMode" to c.imapPasswordMode.name,
+            "smtpPasswordMode" to c.smtpPasswordMode.name),
             "secret" to mapOf("account" to c.cacheIdentity(), "password" to oldSecret.orEmpty())))
     }
 }
@@ -140,7 +143,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                     Text(mode.label)
                 }
             }
-            Text("Jeśli zwykłe hasło działa w innym kliencie, a automatyczny wybór jest odrzucany, sprawdź ręcznie tryb zgodności LOGIN. Oba tryby wymagają szyfrowania i weryfikacji certyfikatu.",
+            Text("Jeśli automatyczne logowanie jest odrzucane, wybierz LOGIN lub PLAIN. Biblioteka IMAP może użyć standardowej komendy LOGIN, gdy wybrany mechanizm AUTHENTICATE nie jest dostępny. Każdy tryb wymaga TLS i weryfikacji certyfikatu.",
                 style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Poczta przychodząca — POP3") {
@@ -154,6 +157,15 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             Row {
                 Checkbox(config.smtpStartTls, { config = config.copy(smtpStartTls = it, smtpPort = if (it) "587" else "465") }, enabled = ready && !busy)
                 Text("STARTTLS (zamiast bezpośredniego TLS)")
+            }
+            Text("Metoda logowania SMTP (zwykłe hasło)")
+            SmtpPasswordMode.entries.forEach { mode ->
+                Row {
+                    RadioButton(selected = config.smtpPasswordMode == mode,
+                        onClick = { config = config.copy(smtpPasswordMode = mode) },
+                        enabled = ready && !busy)
+                    Text(mode.label)
+                }
             }
         }
         CollapsibleGraphicSettingsSection("Uwierzytelnianie i synchronizacja") {
