@@ -47,4 +47,43 @@ class IntegrationDiagnosticsTest {
         assertEquals(DiagnosticOutcome.OK, log.state.value.events.single().outcome)
         assertEquals(207, log.state.value.events.single().httpStatus)
     }
+
+    @Test fun transportFailuresPreserveExceptionAndNeverRenderItsMessage() {
+        val failures = listOf(
+            javax.net.ssl.SSLHandshakeException("fixture-secret-tls") to DiagnosticError.TLS,
+            java.net.UnknownHostException("fixture-secret-dns") to DiagnosticError.DNS,
+            java.net.SocketTimeoutException("fixture-secret-timeout") to DiagnosticError.TIMEOUT
+        )
+        for ((failure, category) in failures) {
+            val log = DiagnosticBuffer()
+            log.setLevel(DiagnosticLevel.VERBOSE)
+            val client = OkHttpClient.Builder()
+                .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.NEXTCLOUD, log))
+                .addInterceptor { throw failure }.build()
+            val observed = runCatching {
+                client.newCall(Request.Builder().url("https://example.invalid/").build()).execute().close()
+            }.exceptionOrNull()
+            assertSame(failure, observed)
+            val events = log.state.value.events
+            assertEquals(listOf(DiagnosticOutcome.START, DiagnosticOutcome.ERROR), events.map { it.outcome })
+            assertEquals(category, events.last().error)
+            assertNull(events.last().httpStatus)
+            assertFalse(log.report().contains("fixture-secret"))
+        }
+    }
+
+    @Test fun disabledLoggingDoesNotAlterResponseOrAccumulateEvents() {
+        val log = DiagnosticBuffer()
+        log.setLevel(DiagnosticLevel.OFF)
+        val client = OkHttpClient.Builder()
+            .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.CARDDAV, log))
+            .addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(503).message("Unavailable").body("fixture".toResponseBody()).build()
+            }.build()
+        client.newCall(Request.Builder().url("https://example.invalid/").build()).execute().use {
+            assertEquals(503, it.code)
+        }
+        assertTrue(log.state.value.events.isEmpty())
+    }
 }
