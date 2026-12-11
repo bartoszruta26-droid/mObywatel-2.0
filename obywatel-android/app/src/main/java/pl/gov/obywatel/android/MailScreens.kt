@@ -58,6 +58,13 @@ internal data class MailAccountConfig(
     }
 }
 
+/** A nonempty entered password is authoritative, even if it contains whitespace.
+ * Never trim, normalize, encode or silently truncate a password.
+ * The saved supplier is lazy and is used only for a genuinely empty field.
+ */
+internal fun selectedMailPassword(entered: String, saved: () -> String?): String =
+    if (entered.isEmpty()) saved().orEmpty() else entered
+
 internal object MailAccountStore {
     private val store = EncryptedFieldMapStore("owd.mail.config.v1", "mail-config.enc")
     fun load(context: Context): MailAccountConfig? = store.loadStrict(context)["account"]?.let {
@@ -70,8 +77,8 @@ internal object MailAccountStore {
     fun password(context: Context, config: MailAccountConfig): String? = store.loadStrict(context)["secret"]?.takeIf { it["account"] == config.cacheIdentity() }?.get("password")
     fun save(context: Context, config: MailAccountConfig, password: String = "") {
         val c = config.validated()
-        val oldSecret = if (password.isEmpty()) this.password(context, c) else password
-        require(!oldSecret.isNullOrBlank()) {
+        val oldSecret = selectedMailPassword(password) { this.password(context, c) }
+        require(oldSecret.isNotEmpty()) {
             "Wpisz hasło ponownie. Nie zapisano zmian konta bez danych uwierzytelniających."
         }
         if (password.isEmpty()) {
@@ -85,7 +92,7 @@ internal object MailAccountStore {
             "imapHost" to c.imapHost, "imapPort" to c.imapPort,
             "imapPasswordMode" to c.imapPasswordMode.name,
             "smtpPasswordMode" to c.smtpPasswordMode.name),
-            "secret" to mapOf("account" to c.cacheIdentity(), "password" to oldSecret.orEmpty())))
+            "secret" to mapOf("account" to c.cacheIdentity(), "password" to oldSecret)))
     }
 }
 
@@ -169,7 +176,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             }
         }
         CollapsibleGraphicSettingsSection("Uwierzytelnianie i synchronizacja") {
-            OutlinedTextField(secret, { secret = it.take(1024) }, label = { Text("Hasło lub hasło aplikacji") },
+            OutlinedTextField(secret, { secret = it }, label = { Text("Hasło lub hasło aplikacji") },
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
@@ -203,8 +210,8 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 try {
                     val count = withContext(Dispatchers.IO) {
                         val validated = snapshot.validated()
-                        val password = enteredSecret.ifEmpty { MailAccountStore.password(context, validated).orEmpty() }
-                        if (password.isBlank()) return@withContext null
+                        val password = selectedMailPassword(enteredSecret) { MailAccountStore.password(context, validated) }
+                        if (password.isEmpty()) return@withContext null
                         MailImapRepository.testIncomingConnection(validated, password)
                     }
                     status = if (count == null) "Wpisz hasło lub hasło aplikacji. Nie rozpoczęto połączenia."
@@ -223,12 +230,12 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 try {
                     val tested = withContext(Dispatchers.IO) {
                         val validated = snapshot.validated()
-                        val password = enteredSecret.ifEmpty {
+                        val password = selectedMailPassword(enteredSecret) {
                             val saved = MailAccountStore.load(context)
                             if (saved != null && sameSmtpEndpoint(saved, validated))
                                 MailAccountStore.password(context, validated).orEmpty() else ""
                         }
-                        if (password.isBlank()) false else {
+                        if (password.isEmpty()) false else {
                             testSmtpConnection(validated, password)
                             true
                         }
@@ -243,12 +250,13 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
             val prefs = background
+            val enteredSecret = secret
             busy = true
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) {
                         val validated = snapshot.validated()
-                        MailAccountStore.save(context, validated, secret)
+                        MailAccountStore.save(context, validated, enteredSecret)
                         MailBackgroundSettings.save(context, validated, prefs)
                     }
                     secret = ""
