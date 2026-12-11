@@ -31,3 +31,15 @@ Otwórz lokalnie [samodzielne demo neutralnej Pomocy](fixtures/neutral-help-acco
 3. Powtórz przy powiększeniu **200%**, w wąskim oknie i w obu motywach systemowych. Sprawdź, czy dłuższe nazwy zawijają się bez utraty tekstu, treść można przeczytać bez przewijania w poziomie, a obrys fokusu nie jest ucięty. Zapisz przeglądarkę, wersję i faktyczny wynik każdego punktu.
 
 Kontrole statyczne potwierdzają strukturę HTML i kolory z arkusza CSS, ale nie zastępują tej próby ani testów z TalkBackiem.
+
+## Świeże otwarcie a powrót w historii DEMO
+
+Wykonaj osobno trzy krótkie próby w tej samej przeglądarce i zapisz jej wersję. Nie używaj ekranu Androida ani danych użytkownika.
+
+| Sytuacja | Co sprawdzić |
+|---|---|
+| Nowa karta z adresem demo, bez fragmentu | Oba tematy powinny być zwinięte zgodnie z HTML. Rozwiń drugi temat. |
+| Powrót przez historię po przejściu na inną lokalną stronę | Zapisz, czy temat pozostał otwarty, oraz gdzie znajduje się fokus. Nie utożsamiaj powrotu z historii ze świeżym otwarciem. |
+| Ponowne wczytanie po rozwinięciu tematu | Zapisz stan obu tematów i pozycję fokusu. Powtórz przy wąskim oknie, aby sprawdzić dostępność kontrolek niezależnie od tego, który stan przywróciła przeglądarka. |
+
+Demo nie zapisuje wyboru tematu w ustawieniach aplikacji. Wynik przywrócenia widoku w historii jest obserwacją danej przeglądarki, nie potwierdzeniem działania zapisu stanu w Androidzie.
