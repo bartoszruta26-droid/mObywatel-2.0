@@ -118,6 +118,27 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertEqual(source_file.read_bytes(), b"source")
         self.assertEqual(set(self.root.iterdir()), {self.source, self.output})
 
+    def test_cli_explains_a_file_blocking_nested_destination(self):
+        self.output.mkdir()
+        blocker = self.output / "folder"
+        blocker.write_bytes(b"existing file")
+        source_file = self.source / "folder__child__fixture.txt"
+        source_file.write_bytes(b"source")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), str(self.source), str(self.output)],
+            capture_output=True, text=True, timeout=10,
+        )
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("A file blocks creation of the destination directory:", result.stderr)
+        self.assertIn(str(self.output / "folder" / "child"), result.stderr)
+        self.assertNotIn("Processed:", result.stdout)
+        self.assertEqual(blocker.read_bytes(), b"existing file")
+        self.assertEqual(source_file.read_bytes(), b"source")
+        self.assertEqual(list(self.output.iterdir()), [blocker])
+
     def test_cli_refuses_existing_destination_and_keeps_both_files(self):
         source_file = self.source / "fixture.txt"
         source_file.write_bytes(b"source")
