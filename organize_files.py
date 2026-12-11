@@ -78,7 +78,10 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
                 f"A file blocks creation of the destination directory: {target_path.parent}"
             ) from exc
         if target_path.exists() or target_path.is_symlink():
-            raise FileExistsError(f"Refusing to overwrite existing file: {target_path}")
+            raise FileExistsError(
+                f"Refusing to overwrite existing file: {target_path}"
+                f". Files fully copied before failure: {processed}."
+            )
 
         try:
             shutil.copy2(source_file, target_path)
