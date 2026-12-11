@@ -36,6 +36,34 @@ class MailImapPolicyTest {
             ImapPasswordMode.fromStored(ImapPasswordMode.LOGIN_COMPATIBILITY.name))
     }
 
+    @Test fun manuallySelectedPasswordModesPreserveTlsAndDefaultMigration() {
+        for (port in listOf(993, 143)) {
+            val prefix = "mail.${imapProtocol(port)}."
+            val plain = imapConnectionProperties(port, ImapPasswordMode.PLAIN)
+            val automatic = imapConnectionProperties(port)
+            assertEquals("PLAIN", plain.getProperty(prefix + "auth.mechanisms"))
+            for (key in listOf("ssl.enable", "ssl.checkserveridentity", "starttls.enable", "starttls.required")) {
+                assertEquals(automatic.getProperty(prefix + key), plain.getProperty(prefix + key))
+            }
+        }
+        for (startTls in listOf(false, true)) {
+            val prefix = "mail.${smtpProtocol(startTls)}."
+            val automatic = smtpConnectionProperties(startTls)
+            assertNull(automatic.getProperty(prefix + "auth.mechanisms"))
+            for (mode in listOf(SmtpPasswordMode.LOGIN, SmtpPasswordMode.PLAIN)) {
+                val manual = smtpConnectionProperties(startTls, mode)
+                assertEquals(mode.name, manual.getProperty(prefix + "auth.mechanisms"))
+                for (key in listOf("auth", "ssl.enable", "ssl.checkserveridentity", "starttls.enable", "starttls.required")) {
+                    assertEquals(automatic.getProperty(prefix + key), manual.getProperty(prefix + key))
+                }
+            }
+        }
+        assertEquals(SmtpPasswordMode.AUTO, SmtpPasswordMode.fromStored(null))
+        assertEquals(SmtpPasswordMode.AUTO, SmtpPasswordMode.fromStored("UNKNOWN"))
+        assertEquals(SmtpPasswordMode.PLAIN, SmtpPasswordMode.fromStored("PLAIN"))
+        assertEquals(ImapPasswordMode.PLAIN, ImapPasswordMode.fromStored("PLAIN"))
+    }
+
     @Test fun incomingConnectionPropertiesAreIndependentAndRejectInvalidPorts() {
         val first = imapConnectionProperties(993)
         first.setProperty("mail.imaps.ssl.checkserveridentity", "false")
