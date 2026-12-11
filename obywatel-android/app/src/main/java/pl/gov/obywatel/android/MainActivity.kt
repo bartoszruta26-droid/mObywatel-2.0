@@ -3149,9 +3149,8 @@ private fun SettingsMenuScreen(
             InlineMenuEntry("Widoczność dokumentów", "Wybierz: Dokumenty, Inne dokumenty albo Ukryj", "settings-inline-visibility") { collapse ->
                 inlineVisibility(collapse)
             }
-            InlineMenuEntry("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", "settings-inline-credential-appearance") { collapse ->
-                InlineMenuViewport { CredentialAppearanceDefaultsScreen(onBack = collapse) }
-            }
+            // Keep the existing standalone route until this legacy form supports parent scrolling.
+            ProfileActionCard("Wspólny wygląd legitymacji", "Wspólne ustawienia wyglądu i układu dokumentów", Icons.Filled.Badge, onManageCredentialAppearance)
             InlineMenuEntry("Zasoby graficzne dokumentów", "Biblioteka i przypisywanie zasobów graficznych", "settings-inline-brand-assets") { collapse ->
                 InlineMenuViewport { DocumentBrandAssetsScreen(onBack = collapse) }
             }
