@@ -13,12 +13,20 @@ class ResourceReferences(HTMLParser):
     def __init__(self):
         super().__init__()
         self.references = []
+        self.runtime_dependencies = []
         self.styles = []
         self.in_style = False
 
     def handle_starttag(self, tag, attrs):
         self.in_style = tag == "style"
+        attributes = dict(attrs)
+        if tag == "script":
+            self.runtime_dependencies.append("script element")
+        if tag == "meta" and (attributes.get("http-equiv") or "").strip().lower() == "refresh":
+            self.runtime_dependencies.append("automatic refresh")
         for key, value in attrs:
+            if key.startswith("on"):
+                self.runtime_dependencies.append(f"{tag} {key}")
             if key in {"href", "src", "srcset", "poster", "data"}:
                 if not (tag == "a" and key == "href" and value and value.startswith("#")):
                     self.references.append((tag, key, value))
@@ -48,4 +56,17 @@ class NeutralHelpOfflineTests(unittest.TestCase):
             "\n".join(parsed.styles).lower(),
             re.compile(r"@import\b|url\s*\("),
             "The standalone demo should not load linked CSS assets.",
+        )
+
+    def test_fixture_does_not_script_or_automatically_reload_its_state(self):
+        fixture = (
+            Path(__file__).resolve().parents[1]
+            / "docs" / "audits" / "fixtures" / "neutral-help-accordion.html"
+        )
+        parsed = ResourceReferences()
+        parsed.feed(fixture.read_text(encoding="utf-8"))
+        parsed.close()
+        self.assertEqual(
+            parsed.runtime_dependencies, [],
+            "Topic state must use native HTML, without scripts, event handlers, or automatic reload.",
         )
