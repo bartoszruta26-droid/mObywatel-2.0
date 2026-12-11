@@ -86,4 +86,11 @@ internal class MailOutboxCoordinator(private val storage: MailOutboxPersistence,
         check(next == expected && storage.readRecord(observed.draftId) == expected)
         return next
     }
+
+    /** Apply an explicitly confirmed local action to the exact observed revision. */
+    fun applyUserAction(observed: MailOutboxRecord, action: MailOutboxUserAction): MailOutboxRecord? =
+        mailApplyOutboxUserAction(observed, binding, action,
+            read = { storage.readRecord(observed.draftId) },
+            validatePayload = { checkedPayload(observed) },
+            advance = { event -> storage.advance(observed.draftId, observed.revision, event) })
 }
