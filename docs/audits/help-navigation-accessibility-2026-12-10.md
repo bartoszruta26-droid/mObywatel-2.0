@@ -32,6 +32,18 @@ Otwórz lokalnie [samodzielne demo neutralnej Pomocy](fixtures/neutral-help-acco
 
 Kontrole statyczne potwierdzają strukturę HTML i kolory z arkusza CSS, ale nie zastępują tej próby ani testów z TalkBackiem.
 
+## Próba listy nagłówków i odsyłaczy w czytniku
+
+Włącz czytnik ekranu w przeglądarce i otwórz fikcyjne DEMO bez fragmentu adresu. Użyj listy elementów czytnika, zamiast przechodzić klawiszem Tab po całej stronie.
+
+| Lista | Oczekiwany wynik w DEMO |
+|---|---|
+| Nagłówki | Jeden nagłówek poziomu 1: „DEMO: neutralna pomoc”, a pod nim poziom 2: „Tematy pomocy”. |
+| Punkty orientacyjne | Jeden obszar główny i nazwany obszar „Tematy pomocy”. |
+| Odsyłacze | „Przejdź do tematów” i „Wróć na początek strony” wskazują różne cele, nawet bez otaczającego tekstu. |
+
+Aktywuj każdy odsyłacz z listy i zanotuj oddzielnie położenie kursora czytnika i fokusu klawiatury. Jeżeli czytnik ogłosi właściwy nagłówek, ale następny Tab ruszy z innego miejsca, zapisz tę rozbieżność. Podaj nazwę i wersję czytnika oraz przeglądarki. HTML potwierdza strukturę i nazwy, ale nie potwierdza tego, co czytnik faktycznie ogłosi.
+
 ## Świeże otwarcie a powrót w historii DEMO
 
 Wykonaj osobno trzy krótkie próby w tej samej przeglądarce i zapisz jej wersję. Nie używaj ekranu Androida ani danych użytkownika.
