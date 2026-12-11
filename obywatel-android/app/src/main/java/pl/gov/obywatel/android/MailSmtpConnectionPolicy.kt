@@ -44,14 +44,16 @@ internal fun mayReuseSavedSmtpPassword(saved: MailAccountConfig?, candidate: Mai
 
 /** Opens and closes authenticated SMTP transport; never constructs or sends a message. */
 internal fun testSmtpConnection(account: MailAccountConfig, password: String) {
-    require(account.smtpHost.isNotBlank() && password.isNotBlank())
+    require(account.smtpHost.isNotBlank() && password.isNotEmpty())
     val transport = jakarta.mail.Session.getInstance(smtpConnectionProperties(account.smtpStartTls, account.smtpPasswordMode))
         .getTransport(smtpProtocol(account.smtpStartTls))
     try {
         val protocol = if (account.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
         val port = account.smtpPort.toInt()
         diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, smtpDiagnosticAuth(account.smtpPasswordMode), port) {
-            transport.connect(account.smtpHost, port, account.login.ifBlank { account.address }, password)
+            withExactMailCredentials(account, password) { login, exact ->
+                transport.connect(account.smtpHost, port, login, exact)
+            }
         }
     } finally { runCatching { transport.close() } }
 }
