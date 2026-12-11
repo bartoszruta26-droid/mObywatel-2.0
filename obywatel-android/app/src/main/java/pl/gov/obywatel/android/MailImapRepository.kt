@@ -351,7 +351,7 @@ internal object MailImapRepository {
     fun send(account: MailAccountConfig, password: String, to: String, subject: String, text: String,
         replyToMessageId: String? = null, attachments: List<OutgoingMailAttachment> = emptyList(),
         receipts: MailReceiptOptions = MailReceiptOptions(), cc: String = "", bcc: String = "",
-        onSubmissionStarted: () -> Unit = {}): MailSubmissionResult {
+        outboxDraftId: String? = null, onSubmissionStarted: () -> Unit = {}): MailSubmissionResult {
         require(account.smtpHost.isNotBlank() && password.isNotBlank()) { "Uzupełnij SMTP i hasło." }
         require(subject.length <= 1000 && '\r' !in subject && '\n' !in subject)
         require(text.length <= 128 * 1024)
@@ -366,7 +366,13 @@ internal object MailImapRepository {
         val protocol = smtpProtocol(account.smtpStartTls)
         val props = smtpConnectionProperties(account.smtpStartTls)
         val session = Session.getInstance(props)
-        val message = com.sun.mail.smtp.SMTPMessage(session).apply {
+        val stableId = outboxDraftId?.let(::mailOutboxMessageId)
+        val message = (if (stableId == null) com.sun.mail.smtp.SMTPMessage(session)
+            else object : com.sun.mail.smtp.SMTPMessage(session) {
+                override fun updateMessageID() {
+                    setHeader("Message-ID", stableId)
+                }
+            }).apply {
             setFrom(jakarta.mail.internet.InternetAddress(account.address, true))
             if (recipients.isNotEmpty()) setRecipients(Message.RecipientType.TO, recipients)
             if (ccRecipients.isNotEmpty()) setRecipients(Message.RecipientType.CC, ccRecipients)
@@ -406,7 +412,7 @@ internal object MailImapRepository {
     fun sendAttempt(account: MailAccountConfig, password: String, draft: MailDraft): MailSmtpAttempt<MailSubmissionResult> =
         mailSmtpAttempt { started ->
             send(account, password, draft.to, draft.subject, draft.text, draft.replyToMessageId,
-                draft.attachments, draft.receipts, draft.cc, draft.bcc, onSubmissionStarted = started)
+                draft.attachments, draft.receipts, draft.cc, draft.bcc, outboxDraftId = draft.id, onSubmissionStarted = started)
         }
 
     @Synchronized
