@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026
 """Regression tests for organize_files.py."""
 
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,6 +72,33 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), "")
         self.assertFalse(target_file.exists())
         self.assertEqual(source_file.read_bytes(), b"fixture")
+
+    def test_cli_reports_completed_copies_when_a_later_copy_fails(self):
+        first = self.source / "fixture__a.txt"
+        second = self.source / "fixture__b.txt"
+        first.write_bytes(b"first fixture")
+        second.write_bytes(b"second fixture")
+        real_copy = shutil.copy2
+
+        def copy_until_error(source, target):
+            if source == second:
+                raise OSError("synthetic copy failure")
+            return real_copy(source, target)
+
+        stdout, stderr = StringIO(), StringIO()
+        with (
+            patch.object(sys, "argv", ["organize_files.py", str(self.source), str(self.output)]),
+            patch("organize_files.shutil.copy2", side_effect=copy_until_error),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            self.assertEqual(main(), 1)
+
+        self.assertIn("Files fully copied before failure: 1", stderr.getvalue())
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual((self.output / "fixture" / "a.txt").read_bytes(), b"first fixture")
+        self.assertFalse((self.output / "fixture" / "b.txt").exists())
+        self.assertEqual(second.read_bytes(), b"second fixture")
 
     def test_cli_help_does_not_copy_files(self):
         source_file = self.source / "fake__message.txt"
