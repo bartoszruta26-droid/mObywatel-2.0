@@ -67,6 +67,32 @@ class NeutralHelpFixtureTests(unittest.TestCase):
             "Both topics must share one native group and start collapsed.",
         )
 
+    def test_mobile_viewport_does_not_limit_zoom(self):
+        class ViewportParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.values = []
+
+            def handle_starttag(self, tag, attrs):
+                values = dict(attrs)
+                if tag == "meta" and values.get("name", "").strip().lower() == "viewport":
+                    self.values.append(values.get("content", ""))
+
+        parsed = ViewportParser()
+        parsed.feed(self.html)
+        parsed.close()
+        self.assertEqual(len(parsed.values), 1)
+        directives = {}
+        for directive in re.split(r"[,;]", parsed.values[0]):
+            key, separator, value = directive.partition("=")
+            if separator:
+                key = key.strip().lower()
+                self.assertNotIn(key, directives, "Viewport directives must be unambiguous.")
+                directives[key] = value.strip().lower()
+        self.assertEqual(directives.get("width"), "device-width")
+        self.assertNotIn(directives.get("user-scalable"), {"no", "0"})
+        self.assertNotIn("maximum-scale", directives, "The demo should not cap zoom.")
+
     def test_both_color_schemes_keep_text_links_and_focus_visible(self):
         css = re.search(r"<style>(.*?)</style>", self.html, re.S).group(1)
         palettes = re.findall(r":root\s*\{([^}]+)\}", css)
