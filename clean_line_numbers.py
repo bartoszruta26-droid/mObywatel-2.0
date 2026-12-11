@@ -57,7 +57,7 @@ def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
         body = line.rstrip("\r\n")
         match = PREFIX_RE.match(body)
         if match:
-            number, separator, _ = match.groups()
+            number, separator, text = match.groups()
             try:
                 matches_expected = int(number) == expected
             except ValueError:
@@ -65,7 +65,9 @@ def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
                 return None
             if not matches_expected or len(separator) < 2:
                 return None
-            separator_widths.append(len(separator))
+            # A whitespace-only numbered row cannot tell us the gutter width.
+            if text:
+                separator_widths.append(len(separator))
             continue
         if body == str(expected):
             continue
