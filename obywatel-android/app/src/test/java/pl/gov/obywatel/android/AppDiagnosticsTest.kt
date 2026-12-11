@@ -61,4 +61,18 @@ class AppDiagnosticsTest {
         assertNull(event.port)
         assertEquals(0L, event.elapsedMillis)
     }
+    @Test fun connectionErrorsAreClassifiedWithoutRawDetails() {
+        val privateDetail = "synthetic-private-host"
+        val failures = listOf(
+            java.net.ConnectException(privateDetail),
+            java.net.NoRouteToHostException(privateDetail),
+            java.net.SocketException(privateDetail)
+        )
+        failures.forEach { failure ->
+            assertEquals(DiagnosticError.CONNECTION, diagnosticError(failure))
+            assertEquals(DiagnosticError.CONNECTION, diagnosticError(jakarta.mail.MessagingException("wrapper", failure)))
+        }
+        assertEquals(DiagnosticError.TIMEOUT, diagnosticError(java.net.SocketTimeoutException(privateDetail)))
+        assertEquals(DiagnosticError.TLS, diagnosticError(javax.net.ssl.SSLException(privateDetail)))
+    }
 }
