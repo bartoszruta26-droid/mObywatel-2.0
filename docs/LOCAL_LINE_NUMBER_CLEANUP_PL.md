@@ -5,6 +5,8 @@ SPDX-License-Identifier: CC0-1.0
 
 # Usuwanie numerów wierszy: najpierw podgląd
 
+**Jak odczytać wynik:** kod wyjścia `0` oznacza brak zgłoszonych błędów, a nie to, że program coś zmienił. W podglądzie `candidates` zlicza pliki zakwalifikowane do czyszczenia; po `--write` zlicza pliki, których treść faktycznie oczyszczono. `candidates=0, errors=0` znaczy, że podgląd nie wskazał plików do czyszczenia lub niczego nie oczyszczono, zależnie od trybu. Licznik `scanned` dotyczy tylko plików przekazanych do analizy treści, nie wszystkich wpisów w katalogu.
+
 [`clean_line_numbers.py`](../clean_line_numbers.py) domyślnie pokazuje, które pliki może zmienić. **Skanuje katalog, w którym leży sam skrypt**, i jego podkatalogi. Zmiana katalogu poleceniem `cd` nie ogranicza skanowania, jeśli uruchamiasz skrypt po ścieżce z innego miejsca. Do sprawdzenia pojedynczego pliku skopiuj skrypt i kopię pliku do osobnego, pustego katalogu.
 
 Przykład na tekstowym pliku fikcyjnym (uruchom z katalogu repozytorium):
