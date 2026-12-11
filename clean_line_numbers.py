@@ -58,7 +58,12 @@ def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
         match = PREFIX_RE.match(body)
         if match:
             number, separator, _ = match.groups()
-            if int(number) != expected or len(separator) < 2:
+            try:
+                matches_expected = int(number) == expected
+            except ValueError:
+                # Excessively long decimal strings are not line-number prefixes.
+                return None
+            if not matches_expected or len(separator) < 2:
                 return None
             separator_widths.append(len(separator))
             continue
