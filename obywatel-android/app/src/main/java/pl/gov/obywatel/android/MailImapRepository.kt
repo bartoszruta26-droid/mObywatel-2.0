@@ -364,7 +364,7 @@ internal object MailImapRepository {
         val bccRecipients = parseRecipients(bcc)
         require(recipients.size + ccRecipients.size + bccRecipients.size in 1..50)
         val protocol = smtpProtocol(account.smtpStartTls)
-        val props = smtpConnectionProperties(account.smtpStartTls)
+        val props = smtpConnectionProperties(account.smtpStartTls, account.smtpPasswordMode)
         val session = Session.getInstance(props)
         val stableId = outboxDraftId?.let(::mailOutboxMessageId)
         val message = (if (stableId == null) com.sun.mail.smtp.SMTPMessage(session)

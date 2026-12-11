@@ -6,8 +6,17 @@ import java.util.Properties
 
 internal fun smtpProtocol(startTls: Boolean): String = if (startTls) "smtp" else "smtps"
 
+internal enum class SmtpPasswordMode(val label: String) {
+    AUTO("Automatycznie (zwykłe hasło)"), LOGIN("LOGIN"), PLAIN("PLAIN");
+
+    companion object {
+        fun fromStored(value: String?): SmtpPasswordMode =
+            entries.firstOrNull { it.name == value } ?: AUTO
+    }
+}
+
 /** Same mandatory encryption and authentication for submission and the connection check. */
-internal fun smtpConnectionProperties(startTls: Boolean): Properties {
+internal fun smtpConnectionProperties(startTls: Boolean, passwordMode: SmtpPasswordMode = SmtpPasswordMode.AUTO): Properties {
     val protocol = smtpProtocol(startTls)
     return Properties().apply {
         setProperty("mail.$protocol.auth", "true")
@@ -18,6 +27,9 @@ internal fun smtpConnectionProperties(startTls: Boolean): Properties {
         setProperty("mail.$protocol.connectiontimeout", "15000")
         setProperty("mail.$protocol.timeout", "20000")
         setProperty("mail.$protocol.writetimeout", "20000")
+        if (passwordMode != SmtpPasswordMode.AUTO) {
+            setProperty("mail.$protocol.auth.mechanisms", passwordMode.name)
+        }
     }
 }
 
@@ -33,7 +45,7 @@ internal fun mayReuseSavedSmtpPassword(saved: MailAccountConfig?, candidate: Mai
 /** Opens and closes authenticated SMTP transport; never constructs or sends a message. */
 internal fun testSmtpConnection(account: MailAccountConfig, password: String) {
     require(account.smtpHost.isNotBlank() && password.isNotBlank())
-    val transport = jakarta.mail.Session.getInstance(smtpConnectionProperties(account.smtpStartTls))
+    val transport = jakarta.mail.Session.getInstance(smtpConnectionProperties(account.smtpStartTls, account.smtpPasswordMode))
         .getTransport(smtpProtocol(account.smtpStartTls))
     try {
         transport.connect(account.smtpHost, account.smtpPort.toInt(), account.login.ifBlank { account.address }, password)
