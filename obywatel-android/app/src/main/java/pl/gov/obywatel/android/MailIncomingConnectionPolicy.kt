@@ -28,8 +28,6 @@ internal fun imapConnectionProperties(port: Int): Properties {
 internal fun incomingMailFailureMessage(failure: Throwable): String {
     val causes = generateSequence(failure) { it.cause }.take(12).toList()
     return when {
-        causes.any { it is jakarta.mail.AuthenticationFailedException } ->
-            "Serwer odrzucił logowanie. Sprawdź login, hasło aplikacji i wymagania OAuth."
         causes.any { it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException } ->
             "Nie można potwierdzić bezpiecznego połączenia TLS. Sprawdź nazwę serwera i certyfikat."
         causes.any { it is java.net.UnknownHostException } ->
@@ -38,6 +36,8 @@ internal fun incomingMailFailureMessage(failure: Throwable): String {
             "Serwer poczty nie odpowiedział na czas. Sprawdź połączenie i port."
         causes.any { it is java.net.ConnectException } ->
             "Nie można połączyć się z serwerem poczty. Sprawdź host, port i dostępność sieci."
+        causes.any { it is jakarta.mail.AuthenticationFailedException } ->
+            "Serwer odrzucił logowanie. Sprawdź, czy włączono dostęp IMAP/POP, pełny login, hasło aplikacji lub wymagania OAuth. Nie ponawiaj wielokrotnie tej samej próby."
         causes.any { it is IllegalArgumentException } ->
             "Niepoprawne ustawienia konta lub niedostępna skrzynka. Sprawdź serwer, port i hasło."
         else -> "Nie ukończono połączenia lub synchronizacji. Sprawdź konfigurację serwera i wolne miejsce."
