@@ -18,6 +18,11 @@ internal fun AppDiagnosticsPanel() {
     val log = AppDiagnostics.log
     val state by log.state.collectAsState()
     val clipboard = LocalClipboardManager.current
+    var component by remember { mutableStateOf<DiagnosticComponent?>(null) }
+    var eventLevel by remember { mutableStateOf<DiagnosticLevel?>(null) }
+    val filtered = remember(state.events, component, eventLevel) {
+        filterDiagnosticEvents(state.events, component, eventLevel)
+    }
     Column(Modifier.fillMaxWidth().padding(16.dp).testTag("app-diagnostics-panel"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Rejestr diagnostyczny", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -35,21 +40,59 @@ internal fun AppDiagnosticsPanel() {
                 })
             }
         }
-        Text("Zdarzenia: " + state.events.size)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = state.events.isNotEmpty(), onClick = {
-                clipboard.setText(AnnotatedString(log.report()))
-            }) { Text("Kopiuj raport") }
-            TextButton(enabled = state.events.isNotEmpty(), onClick = { log.clear() }) { Text("Wyczyść") }
-        }
+        Text("Filtry widoku", style = MaterialTheme.typography.titleSmall)
+        Text("Filtry nie zmieniają poziomu rejestrowania.", style = MaterialTheme.typography.bodySmall)
+        DiagnosticFilterMenu("Moduł", component, DiagnosticComponent.entries.toList(),
+            { it.name }, "diagnostics-component-filter") { component = it }
+        DiagnosticFilterMenu("Poziom zdarzenia", eventLevel,
+            DiagnosticLevel.entries.filter { it != DiagnosticLevel.OFF },
+            { it.name }, "diagnostics-event-level-filter") { eventLevel = it }
+        Text("Zdarzenia: ${filtered.size} / ${state.events.size}")
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = state.events.isNotEmpty(), onClick = {
+            clipboard.setText(AnnotatedString(log.report()))
+        }) { Text("Kopiuj cały raport") }
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = filtered.isNotEmpty(), onClick = {
+            clipboard.setText(AnnotatedString(diagnosticReport(filtered)))
+        }) { Text("Kopiuj widoczne zdarzenia (${filtered.size})") }
+        TextButton(enabled = state.events.isNotEmpty(), onClick = { log.clear() }) { Text("Wyczyść cały rejestr") }
         if (state.events.isEmpty()) Text("Brak zdarzeń. Uruchom test połączenia z pocztą.")
+        else if (filtered.isEmpty()) Text("Brak zdarzeń spełniających filtry.")
         else {
-            Text("Najnowsze 40 zdarzeń; kopiowanie obejmuje cały rejestr.",
+            Text("Podgląd najnowszych 40 pasujących zdarzeń; kopiowanie widocznych obejmuje wszystkie wyniki filtra.",
                 style = MaterialTheme.typography.bodySmall)
-            state.events.takeLast(40).asReversed().forEach { event ->
+            filtered.takeLast(40).asReversed().forEach { event ->
                 Text(event.reportLine(), style = MaterialTheme.typography.bodySmall,
                     color = if (event.level == DiagnosticLevel.ERROR) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> DiagnosticFilterMenu(
+    label: String,
+    selection: T?,
+    values: List<T>,
+    display: (T) -> String,
+    tag: String,
+    onSelection: (T?) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().testTag(tag)) {
+            Text(label + ": " + (selection?.let(display) ?: "Wszystkie"))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Wszystkie") }, onClick = {
+                onSelection(null)
+                open = false
+            })
+            values.forEach { value ->
+                DropdownMenuItem(text = { Text(display(value)) }, onClick = {
+                    onSelection(value)
+                    open = false
+                })
             }
         }
     }

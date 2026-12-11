@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal enum class DiagnosticLevel { OFF, ERROR, DEBUG, VERBOSE }
-internal enum class DiagnosticComponent { MAIL, APP }
-internal enum class DiagnosticProtocol { IMAP_TLS, IMAP_STARTTLS, POP3_TLS, SMTP_TLS, SMTP_STARTTLS, NONE }
+internal enum class DiagnosticComponent { MAIL, APP, NEXTCLOUD, CARDDAV }
+internal enum class DiagnosticProtocol { IMAP_TLS, IMAP_STARTTLS, POP3_TLS, SMTP_TLS, SMTP_STARTTLS, NONE, HTTPS }
 internal enum class DiagnosticAuth { AUTO, LOGIN, PLAIN, POP_DEFAULT, NONE }
-internal enum class DiagnosticStage { CONNECT_AND_AUTH, OPEN_INBOX, READ_INBOX, SUBMIT, APPLICATION }
+internal enum class DiagnosticStage { CONNECT_AND_AUTH, OPEN_INBOX, READ_INBOX, SUBMIT, APPLICATION, HTTP_REQUEST }
 internal enum class DiagnosticOutcome { START, OK, ERROR, CANCELLED }
-internal enum class DiagnosticError { AUTHENTICATION, TLS, DNS, TIMEOUT, CONNECTION, CONFIGURATION, MAIL, OTHER }
+internal enum class DiagnosticError { AUTHENTICATION, TLS, DNS, TIMEOUT, CONNECTION, CONFIGURATION, MAIL, OTHER, HTTP_STATUS }
 
 // Only typed, non-personal fields are accepted. No hostnames, addresses, passwords,
 // message content, raw exception messages, stack traces or protocol transcripts.
@@ -29,7 +29,8 @@ internal data class DiagnosticEvent(
     val auth: DiagnosticAuth,
     val port: Int?,
     val elapsedMillis: Long?,
-    val error: DiagnosticError?
+    val error: DiagnosticError?,
+    val httpStatus: Int? = null
 ) {
     fun reportLine(): String = buildString {
         append(Instant.ofEpochMilli(timestampMillis)).append(" #").append(sequence)
@@ -39,6 +40,7 @@ internal data class DiagnosticEvent(
         port?.let { append(" port=").append(it) }
         elapsedMillis?.let { append(" elapsed=").append(it).append("ms") }
         error?.let { append(" error=").append(it) }
+        httpStatus?.let { append(" http=").append(it) }
     }
 }
 
@@ -71,14 +73,15 @@ internal class DiagnosticBuffer(private val capacity: Int = 300) {
         auth: DiagnosticAuth = DiagnosticAuth.NONE,
         port: Int? = null,
         elapsedMillis: Long? = null,
-        error: DiagnosticError? = null
+        error: DiagnosticError? = null,
+        httpStatus: Int? = null
     ) {
         val current = mutable.value
         if (level == DiagnosticLevel.OFF || current.level == DiagnosticLevel.OFF ||
             level.ordinal > current.level.ordinal) return
         val event = DiagnosticEvent(++sequence, System.currentTimeMillis(), level, component,
             protocol, stage, outcome, auth, port?.takeIf { it in 1..65535 },
-            elapsedMillis?.coerceAtLeast(0), error)
+            elapsedMillis?.coerceAtLeast(0), error, httpStatus?.takeIf { it in 100..599 })
         mutable.value = current.copy(events = (current.events + event).takeLast(capacity))
     }
 

@@ -8,8 +8,8 @@ import org.junit.Test
 class LocalPreviewCaptionTest {
     @Test fun fieldsHaveExplicitNonOfficialDefaultsWithoutDuplicatedNotes() {
         val defaults = LocalPreviewCaptions()
-        assertEquals("WZÓR*", defaults.top)
-        assertEquals("Dokument nieurzędowy*", defaults.bottom)
+        assertEquals("WZÓR • Podgląd lokalny — nie potwierdza autentyczności", defaults.top)
+        assertEquals("Dokument nieurzędowy — nie potwierdza tożsamości ani uprawnień.", defaults.bottom)
         assertNull(supplementalPreviewCaption(defaults.top, DEFAULT_PREVIEW_TOP_CAPTION))
         assertNull(supplementalPreviewCaption(defaults.bottom, DEFAULT_PREVIEW_BOTTOM_CAPTION))
     }
@@ -19,6 +19,15 @@ class LocalPreviewCaptionTest {
         assertEquals("Adnotacja użytkownika: Materiał szkoleniowy",
             supplementalPreviewCaption("Materiał szkoleniowy", DEFAULT_PREVIEW_TOP_CAPTION))
         assertTrue(DocumentProvenance.LOCAL_PREVIEW_NOTICE.contains("nieurzędowy"))
+    }
+
+    @Test fun legacyPlaceholdersMigrateWithoutOverwritingCustomValues() {
+        assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption("WZÓR*", true))
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption("Dokument nieurzędowy*", false))
+        assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption(null, true))
+        assertEquals("Materiał szkoleniowy", upgradePreviewCaption("Materiał szkoleniowy", false))
+        assertEquals("", upgradePreviewCaption("", true))
+        assertEquals("WZÓR* — adnotacja", upgradePreviewCaption("WZÓR* — adnotacja", true))
     }
 
     @Test fun controlCharactersAndExcessiveLengthAreExcluded() {

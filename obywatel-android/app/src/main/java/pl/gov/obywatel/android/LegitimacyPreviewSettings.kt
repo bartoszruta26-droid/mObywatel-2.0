@@ -2319,7 +2319,7 @@ internal fun UnifiedCredentialCard(
         LocalPreviewUserCaption(top = true)
         // Oznaczenie lokalnego podglądu nie może znikać po wyłączeniu animacji.
         Text(
-            text = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności",
+            text = DEFAULT_PREVIEW_TOP_CAPTION,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.labelMedium,

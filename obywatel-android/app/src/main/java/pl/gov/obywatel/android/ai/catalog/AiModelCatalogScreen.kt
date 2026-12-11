@@ -105,14 +105,17 @@ private fun AiModelCatalogContent(
     var available by remember { mutableStateOf<List<AiModelDescriptor>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
+    var installedSnapshotKnown by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var pendingRemoval by remember { mutableStateOf<InstalledModelRecord?>(null) }
 
     suspend fun refresh() {
         loading = true
+        installedSnapshotKnown = false
         error = null
         try {
             installed = withContext(Dispatchers.IO) { maintenance.installed() }
+            installedSnapshotKnown = true
             // Catalog revocation or unavailability must not prevent local
             // maintenance of already installed, inactive versions.
             available = emptyList()
@@ -126,7 +129,7 @@ private fun AiModelCatalogContent(
     }
     fun perform(activate: Boolean, model: AiModelDescriptor, configure: Boolean = false) {
         val service = management ?: return
-        if (busy) return
+        if (busy || loading || !installedSnapshotKnown) return
         busy = true
         scope.launch {
             try {
@@ -145,7 +148,7 @@ private fun AiModelCatalogContent(
         }
     }
     fun remove(record: InstalledModelRecord) {
-        if (busy) return
+        if (busy || loading || !installedSnapshotKnown) return
         pendingRemoval = null
         busy = true
         scope.launch {
@@ -219,7 +222,10 @@ private fun AiModelCatalogContent(
         } else {
             LazyColumn(Modifier.weight(1f).testTag("model-catalog-list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (available.isEmpty() && installed.isEmpty()) item {
+                if (!installedSnapshotKnown) item {
+                    Text("Nie potwierdzono aktualnej listy instalacji. Odśwież rejestr przed wykonaniem operacji.")
+                }
+                if (available.isEmpty() && installed.isEmpty() && installedSnapshotKnown) item {
                     Text("Brak zainstalowanych modeli i zweryfikowanych ofert instalacji.")
                 }
                 items(available, key = { "available:${it.id}:${it.version}" }) { model ->
@@ -230,12 +236,12 @@ private fun AiModelCatalogContent(
                             Text("${model.version} • ${model.licenseId} • ${model.artifactSizeBytes / 1_000_000} MB")
                             Text(if (record?.active == true) "Wybrany w rejestrze" else if (record != null) "Zainstalowany" else "Dostępny w podpisanym katalogu")
                             if (record == null) {
-                                Button(onClick = { perform(false, model, configure = true) }, enabled = !busy) { Text("Pobierz, zapisz i skonfiguruj") }
-                                OutlinedButton(onClick = { perform(false, model) }, enabled = !busy) { Text("Tylko pobierz i zainstaluj") }
+                                Button(onClick = { perform(false, model, configure = true) }, enabled = !busy && installedSnapshotKnown) { Text("Pobierz, zapisz i skonfiguruj") }
+                                OutlinedButton(onClick = { perform(false, model) }, enabled = !busy && installedSnapshotKnown) { Text("Tylko pobierz i zainstaluj") }
                             }
-                            else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy) { Text("Aktywuj model") }
+                            else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy && installedSnapshotKnown) { Text("Aktywuj model") }
                             if (record != null) {
-                                RemoveModelButton(record, enabled = !busy) { pendingRemoval = record }
+                                RemoveModelButton(record, enabled = !busy && installedSnapshotKnown) { pendingRemoval = record }
                             }
                         }
                     }
@@ -248,7 +254,7 @@ private fun AiModelCatalogContent(
                             Text("Wersja ${model.version}")
                             Text(if (model.active) "Wybrany w rejestrze — stan silnika niepotwierdzony" else "Zarejestrowany")
                             Text("Brak aktualnego dowodu katalogu dla aktywacji.", style = MaterialTheme.typography.bodySmall)
-                            RemoveModelButton(model, enabled = !busy) { pendingRemoval = model }
+                            RemoveModelButton(model, enabled = !busy && installedSnapshotKnown) { pendingRemoval = model }
                         }
                     }
                 }
