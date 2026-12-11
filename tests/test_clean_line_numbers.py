@@ -54,6 +54,22 @@ class CleanLineNumbersTests(unittest.TestCase):
         cleaned = remove_line_numbers(source)
         self.assertEqual(cleaned, "alpha  \n\n\nbeta\t\ngamma\n")
 
+    def test_whitespace_only_rows_do_not_make_a_file_a_cleanup_candidate(self):
+        original = "1    \n2  \n3\t\t\n4    \n5    \n"
+        self.assertFalse(has_line_numbers(original))
+        self.assertEqual(remove_line_numbers(original), original)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "example.txt"
+            path.write_bytes(original.encode("utf-8"))
+            self.assertFalse(process_file(path, dry_run=False)[0])
+            self.assertEqual(path.read_bytes(), original.encode("utf-8"))
+            self.assertFalse(path.with_suffix(".txt.bak").exists())
+
+    def test_short_padding_on_blank_line_does_not_change_gutter_width(self):
+        source = "1    alpha\n2      beta\n3  \n4    delta\n5    epsilon\n"
+        self.assertTrue(has_line_numbers(source))
+        self.assertEqual(remove_line_numbers(source), "alpha\n  beta\n\ndelta\nepsilon\n")
+
     def test_preserves_crlf_line_endings(self):
         source = "1    alpha\r\n2    beta\r\n3    gamma\r\n4    delta\r\n5    epsilon\r\n"
         self.assertEqual(
