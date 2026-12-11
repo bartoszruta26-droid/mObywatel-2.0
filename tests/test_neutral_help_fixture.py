@@ -67,6 +67,15 @@ class NeutralHelpFixtureTests(unittest.TestCase):
             "Both topics must share one native group and start collapsed.",
         )
 
+    def test_keyboard_hint_is_visible_before_the_disclosures(self):
+        heading = re.search(r'<h2 id="tematy"[^>]*>[^<]+</h2>', self.html)
+        self.assertIsNotNone(heading)
+        first_details = self.html.index("<details", heading.end())
+        hint = self.html[heading.end():first_details]
+        self.assertEqual(re.findall(r"<kbd>([^<]+)</kbd>", hint), ["Tab", "Enter"])
+        self.assertIn("spację", hint)
+        self.assertIn("zamyka poprzedni", hint)
+
     def test_mobile_viewport_does_not_limit_zoom(self):
         class ViewportParser(HTMLParser):
             def __init__(self):
