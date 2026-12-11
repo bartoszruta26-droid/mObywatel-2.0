@@ -32,7 +32,7 @@ PREFIX_RE = re.compile(r"^(\d+)([ \t]+)(.*)$")
 
 def is_text_file(file_path: Path) -> bool:
     """Return whether a file is UTF-8 text and not a known binary or symlink."""
-    if file_path.suffix.lower() in BINARY_EXTENSIONS or file_path.name.endswith(".bak") or file_path.is_symlink() or not file_path.is_file():
+    if file_path.suffix.lower() in BINARY_EXTENSIONS or file_path.name.lower().endswith(".bak") or file_path.is_symlink() or not file_path.is_file():
         return False
     try:
         with file_path.open("r", encoding="utf-8") as stream:
