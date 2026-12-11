@@ -102,6 +102,30 @@ class NeutralHelpFixtureTests(unittest.TestCase):
         self.assertNotIn(directives.get("user-scalable"), {"no", "0"})
         self.assertNotIn("maximum-scale", directives, "The demo should not cap zoom.")
 
+    def test_help_landmarks_and_document_language(self):
+        class LandmarkParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.languages = []
+                self.main_count = 0
+                self.sections = []
+
+            def handle_starttag(self, tag, attrs):
+                values = dict(attrs)
+                if tag == "html":
+                    self.languages.append(values.get("lang"))
+                elif tag == "main":
+                    self.main_count += 1
+                elif tag == "section":
+                    self.sections.append(values.get("aria-labelledby", "").split())
+
+        parsed = LandmarkParser()
+        parsed.feed(self.html)
+        parsed.close()
+        self.assertEqual(parsed.languages, ["pl"])
+        self.assertEqual(parsed.main_count, 1)
+        self.assertEqual(parsed.sections, [["tematy"]])
+
     def test_both_color_schemes_keep_text_links_and_focus_visible(self):
         css = re.search(r"<style>(.*?)</style>", self.html, re.S).group(1)
         palettes = re.findall(r":root\s*\{([^}]+)\}", css)
