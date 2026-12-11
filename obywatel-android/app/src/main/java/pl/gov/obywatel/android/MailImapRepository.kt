@@ -57,19 +57,33 @@ internal object MailImapRepository {
         val protocol = imapProtocol(port)
         val store = Session.getInstance(imapConnectionProperties(port, account.imapPasswordMode)).getStore(protocol)
         try {
-            store.connect(account.imapHost, port, account.login.ifBlank { account.address }, password)
+            val diagnosticProtocol = if (protocol == "imap") DiagnosticProtocol.IMAP_STARTTLS else DiagnosticProtocol.IMAP_TLS
+            diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH,
+                imapDiagnosticAuth(account.imapPasswordMode), port) {
+                store.connect(account.imapHost, port, account.login.ifBlank { account.address }, password)
+            }
             return block(store)
         } finally { runCatching { store.close() } }
     }
 
     /** Test credentials and open INBOX read-only; does not change messages or local cache. */
     fun testIncomingConnection(account: MailAccountConfig, password: String): Int =
-        if (account.imapHost.isBlank()) connectedPop(account, password) { it.messageCount }
+        if (account.imapHost.isBlank()) connectedPop(account, password) {
+            diagnoseMailStage(DiagnosticProtocol.POP3_TLS, DiagnosticStage.READ_INBOX,
+                DiagnosticAuth.POP_DEFAULT, account.pop3Port.toInt()) { it.messageCount }
+        }
         else connected(account, password) { store ->
-            val inbox = store.getFolder("INBOX")
+            val port = account.imapPort.toInt()
+            val protocol = if (imapProtocol(port) == "imap") DiagnosticProtocol.IMAP_STARTTLS else DiagnosticProtocol.IMAP_TLS
+            val auth = imapDiagnosticAuth(account.imapPasswordMode)
+            val inbox = diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
+                store.getFolder("INBOX")
+            }
             try {
-                inbox.open(Folder.READ_ONLY)
-                inbox.messageCount
+                diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
+                    inbox.open(Folder.READ_ONLY)
+                }
+                diagnoseMailStage(protocol, DiagnosticStage.READ_INBOX, auth, port) { inbox.messageCount }
             } finally { if (inbox.isOpen) inbox.close(false) }
         }
 
@@ -230,10 +244,19 @@ internal object MailImapRepository {
         }
         val store = Session.getInstance(props).getStore("pop3s")
         try {
-            store.connect(account.pop3Host, account.pop3Port.toInt(), account.login, password)
-            val folder = store.getFolder("INBOX") as com.sun.mail.pop3.POP3Folder
+            val port = account.pop3Port.toInt()
+            val protocol = DiagnosticProtocol.POP3_TLS
+            val auth = DiagnosticAuth.POP_DEFAULT
+            diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
+                store.connect(account.pop3Host, port, account.login, password)
+            }
+            val folder = diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
+                store.getFolder("INBOX") as com.sun.mail.pop3.POP3Folder
+            }
             try {
-                folder.open(Folder.READ_ONLY)
+                diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
+                    folder.open(Folder.READ_ONLY)
+                }
                 return block(folder)
             } finally { if (folder.isOpen) folder.close(false) }
         } finally { runCatching { store.close() } }
@@ -399,11 +422,18 @@ internal object MailImapRepository {
         }
         val transport = session.getTransport(protocol) as com.sun.mail.smtp.SMTPTransport
         try {
-            transport.connect(account.smtpHost, account.smtpPort.toInt(), account.login, password)
+            val port = account.smtpPort.toInt()
+            val diagnosticProtocol = if (account.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
+            val auth = smtpDiagnosticAuth(account.smtpPasswordMode)
+            diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
+                transport.connect(account.smtpHost, port, account.login, password)
+            }
             val dsnSupported = transport.supportsExtension("DSN")
             // BCC is envelope-only; it is deliberately absent from the MIME message.
             onSubmissionStarted()
-            transport.sendMessage(message, recipients + ccRecipients + bccRecipients)
+            diagnoseMailStage(diagnosticProtocol, DiagnosticStage.SUBMIT, auth, port) {
+                transport.sendMessage(message, recipients + ccRecipients + bccRecipients)
+            }
             return MailSubmissionResult(receipts.delivery && dsnSupported, receipts.delivery && !dsnSupported, receipts.read)
         } finally { runCatching { transport.close() } }
     }
