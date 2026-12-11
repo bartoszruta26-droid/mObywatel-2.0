@@ -98,7 +98,7 @@ internal fun diagnosticError(failure: Throwable): DiagnosticError {
         causes.any { it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException } -> DiagnosticError.TLS
         causes.any { it is java.net.UnknownHostException } -> DiagnosticError.DNS
         causes.any { it is java.net.SocketTimeoutException } -> DiagnosticError.TIMEOUT
-        causes.any { it is java.net.ConnectException } -> DiagnosticError.CONNECTION
+        causes.any { it is java.net.SocketException } -> DiagnosticError.CONNECTION
         causes.any { it is jakarta.mail.AuthenticationFailedException } -> DiagnosticError.AUTHENTICATION
         causes.any { it is IllegalArgumentException } -> DiagnosticError.CONFIGURATION
         causes.any { it is jakarta.mail.MessagingException } -> DiagnosticError.MAIL
