@@ -11,7 +11,8 @@ internal fun mailContactGroups(contacts: List<MailContact>): List<String> = cont
 internal fun filterMailContacts(contacts: List<MailContact>, query: String, group: String?): List<MailContact> {
     val term = query.trim()
     if (term.isEmpty() && group == null) return contacts
+    val search = term.takeIf { it.isNotEmpty() }?.let(::MailContactSearchTerm)
     return contacts.filter { contact ->
-        (group == null || group in contact.groups) && (term.isEmpty() || contact.matches(term))
+        (group == null || group in contact.groups) && (search == null || contact.matches(search))
     }
 }

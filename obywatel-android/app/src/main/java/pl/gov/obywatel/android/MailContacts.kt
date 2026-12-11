@@ -15,8 +15,12 @@ internal data class MailContact(val id: String, val vcard: String, val source: S
     val name: String get() = card.formattedName?.value.orEmpty().ifBlank { emails.firstOrNull().orEmpty() }
     val emails: List<String> get() = card.emails.mapNotNull { validContactEmail(it.value) }.distinctBy { it.lowercase(Locale.ROOT) }
     val groups: List<String> get() = card.categoriesList.flatMap { it.values }.distinct()
-    fun matches(query: String): Boolean =
-        matchesContactSearch((listOf(name) + emails + groups).joinToString(" "), query)
+    // The vCard string is immutable; copy/edit creates a new contact and a fresh cache.
+    private val foldedSearchText by lazy {
+        foldContactSearch((listOf(name) + emails + groups).joinToString(" "))
+    }
+    fun matches(query: String): Boolean = matches(MailContactSearchTerm(query))
+    fun matches(term: MailContactSearchTerm): Boolean = term.matchesFoldedText(foldedSearchText)
 }
 
 internal fun validContactEmail(raw: String): String? = runCatching {
@@ -248,7 +252,8 @@ internal fun mailRecipientSuggestions(contacts: List<MailContact>, input: String
     if (term.isBlank()) return emptyList()
     val already = mailAddresses(if (separator >= 0) input.substring(0, separator) else "")
         .map { it.lowercase(Locale.ROOT) }.toSet()
-    return contacts.asSequence().filter { it.matches(term) }.flatMap { it.emails }
+    val search = MailContactSearchTerm(term)
+    return contacts.asSequence().filter { it.matches(search) }.flatMap { it.emails }
         .distinctBy { it.lowercase(Locale.ROOT) }.filter { it.lowercase(Locale.ROOT) !in already }.take(8).toList()
 }
 

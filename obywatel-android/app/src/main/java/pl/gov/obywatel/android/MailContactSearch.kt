@@ -4,7 +4,7 @@ package pl.gov.obywatel.android
 
 import java.text.Normalizer
 
-private fun foldContactSearch(text: String): String {
+internal fun foldContactSearch(text: String): String {
     val normalized = if (text.all { it.code < 128 }) text else Normalizer.normalize(text, Normalizer.Form.NFC)
     if (normalized.none { it in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" }) return normalized
     return buildString(normalized.length) {
@@ -16,5 +16,11 @@ private fun foldContactSearch(text: String): String {
     }
 }
 
+/** Immutable normalized query, shared by every contact in a single search. */
+internal class MailContactSearchTerm(query: String) {
+    private val folded = foldContactSearch(query.trim())
+    fun matchesFoldedText(text: String): Boolean = text.contains(folded, ignoreCase = true)
+}
+
 internal fun matchesContactSearch(text: String, query: String): Boolean =
-    foldContactSearch(text).contains(foldContactSearch(query.trim()), ignoreCase = true)
+    MailContactSearchTerm(query).matchesFoldedText(foldContactSearch(text))
