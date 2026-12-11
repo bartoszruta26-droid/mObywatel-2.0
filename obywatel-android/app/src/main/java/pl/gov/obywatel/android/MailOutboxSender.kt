@@ -12,10 +12,13 @@ internal object MailOutboxSender {
         draftId: String, revision: Long): MailOutboxExecution<MailSubmissionResult> {
         val config = account.validated()
         require(config.smtpHost.isNotBlank() && password.isNotBlank())
-        return mailExecuteOutboxAttempt(
-            claim = { MailOutboxQueue.claim(context, config, draftId, revision) },
-            send = { MailImapRepository.sendAttempt(config, password, it) },
-            finish = { claim, completion -> MailOutboxQueue.finish(context, config, claim, completion) }
-        )
+        // A busy gate means no record was claimed and no SMTP was attempted.
+        return mailOutboxProcessGate.tryRun {
+            mailExecuteOutboxAttempt(
+                claim = { MailOutboxQueue.claim(context, config, draftId, revision) },
+                send = { MailImapRepository.sendAttempt(config, password, it) },
+                finish = { claim, completion -> MailOutboxQueue.finish(context, config, claim, completion) }
+            )
+        } ?: MailOutboxExecution.NotClaimed
     }
 }

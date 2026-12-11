@@ -16,7 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Local metadata only. The record contains text but the preview projects only its subject.
- * Attachment chunks are not loaded. This view never initiates SMTP or changes queue state.
+ * Attachment chunks are not loaded. Refresh reconciles interrupted records but never initiates SMTP.
  */
 @Composable
 internal fun MailOutboxScreen(account: MailAccountConfig, onBack: () -> Unit) {
@@ -24,34 +24,40 @@ internal fun MailOutboxScreen(account: MailAccountConfig, onBack: () -> Unit) {
     var rows by remember(account) { mutableStateOf<List<MailOutboxPreview>>(emptyList()) }
     var busy by remember(account) { mutableStateOf(true) }
     var error by remember(account) { mutableStateOf("") }
+    var recoveryNotice by remember(account) { mutableStateOf("") }
     var refresh by remember(account) { mutableStateOf(0) }
     LaunchedEffect(account, refresh) {
         busy = true
         error = ""
+        recoveryNotice = ""
         try {
-            rows = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 val config = account.validated()
+                val notice = mailOutboxRecoveryNotice { MailOutboxQueue.recoverInterrupted(context, config) }
                 val prefix = "outbox-payload:" + config.cacheIdentity() + ":"
-                mailSortOutboxPreviews(MailOutboxLedger.list(context, config).map { record ->
+                val previews = mailSortOutboxPreviews(MailOutboxLedger.list(context, config).map { record ->
                     val metadata = try {
                         MailIndexStore.readRecord(context, prefix + record.draftId, "payload")
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { null }
                     mailOutboxPreview(record, metadata)
                 })
+                notice to previews
             }
+            recoveryNotice = result.first
+            rows = result.second
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) {
             rows = emptyList()
             error = "Nie można odczytać rejestru."
         } finally { busy = false }
     }
-    MailOutboxContent(rows, busy, error, onRefresh = { refresh++ }, onBack = onBack)
+    MailOutboxContent(rows, busy, error, onRefresh = { refresh++ }, onBack = onBack, recoveryNotice = recoveryNotice)
 }
 
 @Composable
 internal fun MailOutboxContent(rows: List<MailOutboxPreview>, busy: Boolean, error: String,
-    onRefresh: () -> Unit, onBack: () -> Unit) {
+    onRefresh: () -> Unit, onBack: () -> Unit, recoveryNotice: String = "") {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Wróć") }
@@ -60,6 +66,7 @@ internal fun MailOutboxContent(rows: List<MailOutboxPreview>, busy: Boolean, err
         Text("Skrzynka nadawcza", style = MaterialTheme.typography.titleLarge)
         Text("Lokalny rejestr operacji. Akceptacja SMTP nie oznacza doręczenia.",
             style = MaterialTheme.typography.bodySmall)
+        if (recoveryNotice.isNotBlank()) Text(recoveryNotice, style = MaterialTheme.typography.bodySmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         else if (!busy && rows.isEmpty()) Text("Brak wiadomości w kolejce.")
