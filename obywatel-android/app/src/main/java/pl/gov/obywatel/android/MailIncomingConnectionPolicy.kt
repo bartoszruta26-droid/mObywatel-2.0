@@ -9,7 +9,8 @@ internal fun imapProtocol(port: Int): String = if (port == 143) "imap" else "ima
 
 internal enum class ImapPasswordMode(val label: String) {
     AUTO("Automatycznie (zwykłe hasło)"),
-    LOGIN_COMPATIBILITY("LOGIN — tryb zgodności");
+    LOGIN_COMPATIBILITY("LOGIN — tryb zgodności"),
+    PLAIN("PLAIN — preferowany mechanizm");
 
     companion object {
         fun fromStored(value: String?): ImapPasswordMode =
@@ -34,8 +35,10 @@ internal fun imapConnectionProperties(port: Int, passwordMode: ImapPasswordMode 
         // A user-selected compatibility mode, not a retry after authentication failure.
         // Jakarta Mail may use the standard IMAP LOGIN command when AUTHENTICATE LOGIN
         // is not advertised. TLS and server identity checks are unchanged.
-        if (passwordMode == ImapPasswordMode.LOGIN_COMPATIBILITY) {
-            setProperty("mail.$protocol.auth.mechanisms", "LOGIN")
+        when (passwordMode) {
+            ImapPasswordMode.AUTO -> Unit
+            ImapPasswordMode.LOGIN_COMPATIBILITY -> setProperty("mail.$protocol.auth.mechanisms", "LOGIN")
+            ImapPasswordMode.PLAIN -> setProperty("mail.$protocol.auth.mechanisms", "PLAIN")
         }
     }
 }
