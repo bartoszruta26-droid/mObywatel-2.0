@@ -87,8 +87,14 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
 
 
 def main() -> int:
+    usage = "Usage: organize_files.py [source_dir] [output_dir]"
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(usage)
+        print("Copy files into an organized directory; the default output is 'organized'.")
+        print("For a directory literally named --help, use ./--help.")
+        return 0
     if len(sys.argv) > 3:
-        print("Usage: organize_files.py [source_dir] [output_dir]", file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
 
     source_dir = sys.argv[1] if len(sys.argv) > 1 else "."

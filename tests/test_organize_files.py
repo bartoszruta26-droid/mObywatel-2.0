@@ -48,6 +48,34 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertEqual((destination / "Próba danych" / "zestaw.bin").read_bytes(), payload)
         self.assertEqual(source_file.read_bytes(), payload)
 
+    def test_cli_help_does_not_copy_files(self):
+        source_file = self.source / "fake__message.txt"
+        source_file.write_bytes(b"synthetic")
+        script = Path(__file__).resolve().parents[1] / "organize_files.py"
+
+        for option in ("-h", "--help"):
+            with self.subTest(option=option):
+                result = subprocess.run(
+                    [sys.executable, str(script), option], cwd=self.source,
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, "")
+                self.assertIn("Usage: organize_files.py", result.stdout)
+                self.assertNotIn("Processed:", result.stdout)
+                self.assertFalse((self.source / "organized").exists())
+                self.assertEqual(source_file.read_bytes(), b"synthetic")
+
+        literal = self.source / "--help"
+        literal.mkdir()
+        (literal / "synthetic.txt").write_text("data", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(script), "./--help", str(self.output)],
+            cwd=self.source, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.output / "synthetic.txt").read_text(encoding="utf-8"), "data")
+
     def test_cli_rejects_an_extra_argument_before_copying(self):
         source_file = self.source / "fixture.txt"
         source_file.write_bytes(b"untouched")
