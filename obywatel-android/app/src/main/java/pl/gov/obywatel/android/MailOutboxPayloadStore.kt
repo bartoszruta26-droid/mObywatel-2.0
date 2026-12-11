@@ -23,7 +23,7 @@ internal object MailOutboxPayloadStore {
 
     @Synchronized
     fun saveNew(context: Context, account: MailAccountConfig, payload: MailOutboxPayload) {
-        val id = payload.toDraft().id
+        val id = payload.draftId
         val ns = namespace(account, id)
         val existing = read(context, account, id)
         if (existing != null) {

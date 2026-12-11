@@ -38,6 +38,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var foldersOpen by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var contactsOpen by remember { mutableStateOf(false) }
+    var outboxOpen by remember { mutableStateOf(false) }
     var contactHistory by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var allFolders by remember { mutableStateOf(false) }
@@ -153,16 +154,22 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = settings || contactsOpen || selected != null || draft != null || busy) {
+    BackHandler(enabled = settings || contactsOpen || outboxOpen || selected != null || draft != null || busy) {
         if (!busy) {
             if (settings) settings = false
             else if (contactsOpen) contactsOpen = false
+            else if (outboxOpen) outboxOpen = false
             else if (draft != null) draft = null
             else { selected = null; body = null; status = "" }
         }
     }
     if (settings) {
         MailSettingsScreen(onBack = { settings = false })
+        return
+    }
+
+    if (outboxOpen && account != null) {
+        MailOutboxScreen(requireNotNull(account), onBack = { outboxOpen = false })
         return
     }
 
@@ -379,6 +386,8 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             return@Column
         }
 
+        OutlinedButton(onClick = { outboxOpen = true }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth()) { Text("Skrzynka nadawcza") }
         OutlinedButton(onClick = {
             val config = account
             if (config != null) {

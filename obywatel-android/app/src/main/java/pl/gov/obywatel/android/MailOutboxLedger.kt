@@ -14,12 +14,16 @@ internal object MailOutboxLedger {
     )
 
     @Synchronized
-    fun register(context: Context, account: MailAccountConfig, draftId: String): MailOutboxRecord {
+    fun register(context: Context, account: MailAccountConfig, draftId: String, fingerprint: String): MailOutboxRecord {
         val config = account.validated()
         require(config.smtpHost.isNotBlank())
         val ns = namespace(config)
-        MailIndexStore.readRecord(context, ns, draftId)?.let { return MailOutboxRecord.decode(draftId, it) }
-        val record = MailOutboxRecord(draftId, binding(config))
+        MailIndexStore.readRecord(context, ns, draftId)?.let {
+            val existing = MailOutboxRecord.decode(draftId, it)
+            check(existing.binding == binding(config) && existing.payloadFingerprint == fingerprint)
+            return existing
+        }
+        val record = MailOutboxRecord(draftId, binding(config), fingerprint)
         MailIndexStore.putRecord(context, ns, draftId, record.encode())
         return record
     }
@@ -31,7 +35,7 @@ internal object MailOutboxLedger {
 
     @Synchronized
     fun list(context: Context, account: MailAccountConfig): List<MailOutboxRecord> =
-        MailIndexStore.loadMatching(context, namespace(account.validated())) { it["type"] == "outbox-state-v1" }
+        MailIndexStore.loadMatching(context, namespace(account.validated())) { it["type"]?.startsWith("outbox-state-") == true }
             .map { (id, fields) -> MailOutboxRecord.decode(id, fields) }
 
     @Synchronized

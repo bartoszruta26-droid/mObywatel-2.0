@@ -16,12 +16,14 @@ internal fun mailOutboxBinding(address: String, login: String, host: String, por
 internal data class MailOutboxRecord(
     val draftId: String,
     val binding: String,
+    val payloadFingerprint: String,
     val state: MailOutboxState = MailOutboxState.QUEUED,
     val revision: Long = 0
 ) {
     init {
         require(UUID.fromString(draftId).toString() == draftId)
         require(binding.matches(Regex("[0-9a-f]{64}")))
+        require(payloadFingerprint.matches(Regex("[0-9a-f]{64}")))
         require(revision >= 0)
     }
 
@@ -32,13 +34,14 @@ internal data class MailOutboxRecord(
         return copy(state = next, revision = revision + 1)
     }
 
-    fun encode(): Map<String, String> = mapOf("type" to "outbox-state-v1", "draftId" to draftId,
-        "binding" to binding, "state" to state.name, "revision" to revision.toString())
+    fun encode(): Map<String, String> = mapOf("type" to "outbox-state-v2", "draftId" to draftId,
+        "binding" to binding, "fingerprint" to payloadFingerprint, "state" to state.name, "revision" to revision.toString())
 
     companion object {
         fun decode(id: String, fields: Map<String, String>): MailOutboxRecord {
-            require(fields.getValue("type") == "outbox-state-v1" && fields.getValue("draftId") == id)
-            return MailOutboxRecord(id, fields.getValue("binding"), MailOutboxState.valueOf(fields.getValue("state")),
+            require(fields.getValue("type") == "outbox-state-v2" && fields.getValue("draftId") == id)
+            return MailOutboxRecord(id, fields.getValue("binding"), fields.getValue("fingerprint"),
+                MailOutboxState.valueOf(fields.getValue("state")),
                 fields.getValue("revision").toLong())
         }
     }
