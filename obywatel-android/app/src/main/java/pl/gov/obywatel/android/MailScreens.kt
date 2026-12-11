@@ -209,10 +209,12 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             scope.launch {
                 try {
                     val count = withContext(Dispatchers.IO) {
-                        val validated = snapshot.validated()
-                        val password = selectedMailPassword(enteredSecret) { MailAccountStore.password(context, validated) }
-                        if (password.isEmpty()) return@withContext null
-                        MailImapRepository.testIncomingConnection(validated, password)
+                        val prepared = diagnoseMailSettingsPreflight(snapshot, outgoing = false) {
+                            val validated = snapshot.validated()
+                            val password = selectedMailPassword(enteredSecret) { MailAccountStore.password(context, validated) }
+                            password.takeIf { it.isNotEmpty() }?.let { validated to it }
+                        } ?: return@withContext null
+                        MailImapRepository.testIncomingConnection(prepared.first, prepared.second)
                     }
                     status = if (count == null) "Wpisz hasło lub hasło aplikacji. Nie rozpoczęto połączenia."
                         else "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
@@ -229,14 +231,17 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             scope.launch {
                 try {
                     val tested = withContext(Dispatchers.IO) {
-                        val validated = snapshot.validated()
-                        val password = selectedMailPassword(enteredSecret) {
-                            val saved = MailAccountStore.load(context)
-                            if (saved != null && sameSmtpEndpoint(saved, validated))
-                                MailAccountStore.password(context, validated).orEmpty() else ""
+                        val prepared = diagnoseMailSettingsPreflight(snapshot, outgoing = true) {
+                            val validated = snapshot.validated()
+                            val password = selectedMailPassword(enteredSecret) {
+                                val saved = MailAccountStore.load(context)
+                                if (saved != null && sameSmtpEndpoint(saved, validated))
+                                    MailAccountStore.password(context, validated).orEmpty() else ""
+                            }
+                            password.takeIf { it.isNotEmpty() }?.let { validated to it }
                         }
-                        if (password.isEmpty()) false else {
-                            testSmtpConnection(validated, password)
+                        if (prepared == null) false else {
+                            testSmtpConnection(prepared.first, prepared.second)
                             true
                         }
                     }
