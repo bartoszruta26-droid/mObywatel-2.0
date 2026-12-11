@@ -9,21 +9,33 @@ from pathlib import Path
 
 
 class NeutralHelpTargetStylesTests(unittest.TestCase):
-    def test_fragment_target_and_keyboard_focus_have_distinct_cues(self):
+    def setUp(self):
         root = Path(__file__).resolve().parents[1]
         fixture = root / "docs" / "audits" / "fixtures" / "neutral-help-accordion.html"
         document = fixture.read_text(encoding="utf-8")
         style = re.search(r"<style>(.*?)</style>", document, re.S)
         self.assertIsNotNone(style)
-        css = style.group(1)
+        self.css = style.group(1)
 
-        def declarations(selector):
-            rule = re.search(r"(?:^|[{}])\s*" + re.escape(selector) + r"\s*\{([^{}]+)\}", css)
-            self.assertIsNotNone(rule, f"Missing separate rule for {selector}")
-            return rule.group(1)
+    def declarations(self, selector):
+        rule = re.search(r"(?:^|[{}])\s*" + re.escape(selector) + r"\s*\{([^{}]+)\}", self.css)
+        self.assertIsNotNone(rule, f"Missing separate rule for {selector}")
+        return rule.group(1)
 
-        target = declarations("main :is(h1, h2):target")
-        focus = declarations(":focus-visible")
+    def test_fragment_target_and_keyboard_focus_have_distinct_cues(self):
+        target = self.declarations("main :is(h1, h2):target")
+        focus = self.declarations(":focus-visible")
         self.assertRegex(target, r"\btext-decoration:\s*underline\s*;")
         self.assertNotRegex(target, r"\boutline\s*:")
         self.assertRegex(focus, r"\boutline:\s*3px solid currentColor\s*;")
+
+    def test_fragment_links_keep_room_for_touch_and_wrapped_text(self):
+        links = self.declarations("main > a")
+        height = re.search(r"\bmin-block-size:\s*(\d+(?:\.\d+)?)rem\s*;", links)
+        self.assertIsNotNone(height, "Links need a minimum block size in scalable units")
+        self.assertGreaterEqual(float(height.group(1)), 2.75)
+        self.assertRegex(links, r"\bmax-inline-size:\s*100%\s*;")
+        self.assertNotRegex(links, r"\bwhite-space:\s*nowrap\b")
+        self.assertRegex(
+            self.declarations("summary, details > p, a"), r"\boverflow-wrap:\s*anywhere\s*;"
+        )
