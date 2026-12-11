@@ -2316,6 +2316,7 @@ internal fun UnifiedCredentialCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
+        LocalPreviewUserCaption(top = true)
         // Oznaczenie lokalnego podglądu nie może znikać po wyłączeniu animacji.
         Text(
             text = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności",
@@ -2706,6 +2707,7 @@ internal fun UnifiedCredentialCard(
             style = MaterialTheme.typography.bodySmall,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
+        LocalPreviewUserCaption(top = false)
         PreviewMotionControls(
             animationEnabled = animationEnabled,
             sensorActive = motionSensorActive,
@@ -4015,6 +4017,7 @@ internal fun CredentialAppearanceDefaultsScreen(onBack: () -> Unit, embedded: Bo
             fontWeight = FontWeight.Bold)
         Text("Wspólne ustawienia wyglądu dotyczą wszystkich legitymacji. Tutaj ustawiasz orientację, rozmieszczenie i kolejność warstw, widoczność, rozmiar, obrót, typografię oraz wspólne grafiki: godło, flagę, logo i tło. Każdy element można rozwinąć do edycji albo usunąć; nowe warstwy dodajesz przyciskiem Dodaj element graficzny.",
             style = MaterialTheme.typography.bodySmall)
+        CollapsibleGraphicSettingsSection("Napisy nad i pod legitymacją") { LocalPreviewCaptionsEditor() }
         CredentialAppearancePreset(GLOBAL_LEGITIMACY_APPEARANCE_KEY, "Ustawienia wyglądu wszystkich legitymacji")
     }
 }
