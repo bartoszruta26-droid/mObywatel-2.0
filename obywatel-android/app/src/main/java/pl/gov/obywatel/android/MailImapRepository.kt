@@ -52,7 +52,7 @@ internal object MailImapRepository {
 
     private fun <T> connected(account: MailAccountConfig, password: String, block: (Store) -> T): T {
         require(account.imapHost.isNotBlank()) { "Uzupełnij serwer IMAP w ustawieniach poczty." }
-        require(password.isNotBlank()) { "Uzupełnij hasło aplikacji w ustawieniach poczty." }
+        require(password.isNotEmpty()) { "Uzupełnij hasło aplikacji w ustawieniach poczty." }
         val port = account.imapPort.toInt()
         val protocol = imapProtocol(port)
         val store = Session.getInstance(imapConnectionProperties(port, account.imapPasswordMode)).getStore(protocol)
@@ -60,7 +60,9 @@ internal object MailImapRepository {
             val diagnosticProtocol = if (protocol == "imap") DiagnosticProtocol.IMAP_STARTTLS else DiagnosticProtocol.IMAP_TLS
             diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH,
                 imapDiagnosticAuth(account.imapPasswordMode), port) {
-                store.connect(account.imapHost, port, account.login.ifBlank { account.address }, password)
+                withExactMailCredentials(account, password) { login, exact ->
+                    store.connect(account.imapHost, port, login, exact)
+                }
             }
             return block(store)
         } finally { runCatching { store.close() } }
@@ -234,7 +236,7 @@ internal object MailImapRepository {
     }
 
     private fun <T> connectedPop(account: MailAccountConfig, password: String, block: (com.sun.mail.pop3.POP3Folder) -> T): T {
-        require(account.pop3Host.isNotBlank() && password.isNotBlank()) { "Uzupełnij POP3 i hasło." }
+        require(account.pop3Host.isNotBlank() && password.isNotEmpty()) { "Uzupełnij POP3 i hasło." }
         val props = Properties().apply {
             setProperty("mail.pop3s.ssl.enable", "true")
             setProperty("mail.pop3s.ssl.checkserveridentity", "true")
@@ -248,7 +250,9 @@ internal object MailImapRepository {
             val protocol = DiagnosticProtocol.POP3_TLS
             val auth = DiagnosticAuth.POP_DEFAULT
             diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
-                store.connect(account.pop3Host, port, account.login, password)
+                withExactMailCredentials(account, password) { login, exact ->
+                    store.connect(account.pop3Host, port, login, exact)
+                }
             }
             val folder = diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                 store.getFolder("INBOX") as com.sun.mail.pop3.POP3Folder
@@ -375,7 +379,7 @@ internal object MailImapRepository {
         replyToMessageId: String? = null, attachments: List<OutgoingMailAttachment> = emptyList(),
         receipts: MailReceiptOptions = MailReceiptOptions(), cc: String = "", bcc: String = "",
         outboxDraftId: String? = null, onSubmissionStarted: () -> Unit = {}): MailSubmissionResult {
-        require(account.smtpHost.isNotBlank() && password.isNotBlank()) { "Uzupełnij SMTP i hasło." }
+        require(account.smtpHost.isNotBlank() && password.isNotEmpty()) { "Uzupełnij SMTP i hasło." }
         require(subject.length <= 1000 && '\r' !in subject && '\n' !in subject)
         require(text.length <= 128 * 1024)
         fun parseRecipients(raw: String): Array<jakarta.mail.internet.InternetAddress> =
@@ -426,7 +430,9 @@ internal object MailImapRepository {
             val diagnosticProtocol = if (account.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
             val auth = smtpDiagnosticAuth(account.smtpPasswordMode)
             diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
-                transport.connect(account.smtpHost, port, account.login, password)
+                withExactMailCredentials(account, password) { login, exact ->
+                    transport.connect(account.smtpHost, port, login, exact)
+                }
             }
             val dsnSupported = transport.supportsExtension("DSN")
             // BCC is envelope-only; it is deliberately absent from the MIME message.
