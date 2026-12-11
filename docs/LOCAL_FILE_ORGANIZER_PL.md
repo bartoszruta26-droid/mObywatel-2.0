@@ -26,6 +26,13 @@ ale nie cofa kopii utworzonych wcześniej w tej samej próbie. Jeżeli źródło
 jest nadal dostępne, najprościej ponowić próbę do nowego pustego katalogu.
 Zachowaj poprzedni wynik do czasu porównania plików.
 
+Komunikat `Could not copy` wskazuje plik, przy którym nastąpił błąd.
+Jego ścieżka docelowa może już istnieć, choć zapis był niepełny.
+Licznik `Files fully copied before failure` nie obejmuje tego pliku.
+Przy ponowieniu do nowego katalogu porównaj plik z oryginałem, np. przez
+`cmp`, zanim uznasz kopię za kompletną. Nie zastępuj oryginału plikiem
+z nieudanego przebiegu.
+
 Przed kopiowaniem organizator sprawdza argumenty i katalog źródłowy:
 
 | Komunikat | Kod wyjścia | Co zrobić |
