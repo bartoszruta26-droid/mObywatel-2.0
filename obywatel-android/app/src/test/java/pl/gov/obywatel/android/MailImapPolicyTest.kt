@@ -44,6 +44,22 @@ class MailImapPolicyTest {
         }
     }
 
+    @Test fun transportFailureWrappedInAuthenticationErrorIsNotReportedAsWrongPassword() {
+        val secret = "PRIVATE-RESPONSE-EXAMPLE"
+        val wrappedTls = jakarta.mail.AuthenticationFailedException(secret)
+        wrappedTls.setNextException(javax.net.ssl.SSLHandshakeException(secret))
+        val wrappedDns = jakarta.mail.AuthenticationFailedException(secret)
+        wrappedDns.setNextException(java.net.UnknownHostException(secret))
+        val wrappedTimeout = jakarta.mail.AuthenticationFailedException(secret)
+        wrappedTimeout.setNextException(java.net.SocketTimeoutException(secret))
+        assertTrue(incomingMailFailureMessage(wrappedTls).contains("TLS"))
+        assertTrue(incomingMailFailureMessage(wrappedDns).contains("DNS"))
+        assertTrue(incomingMailFailureMessage(wrappedTimeout).contains("czas"))
+        listOf(wrappedTls, wrappedDns, wrappedTimeout).forEach {
+            assertFalse(incomingMailFailureMessage(it).contains(secret))
+        }
+    }
+
     @Test fun historyPagesCoverMoreThanPreviousFourThousandLimit() {
         var end = 10453
         val received = mutableListOf<Int>()
