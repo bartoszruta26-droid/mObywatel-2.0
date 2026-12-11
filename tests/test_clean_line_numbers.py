@@ -128,6 +128,14 @@ class CleanLineNumbersTests(unittest.TestCase):
             detect.assert_called_once_with(source)
             self.assertEqual(path.read_text(encoding="utf-8"), source)
 
+    def test_cleanup_reuses_one_prefix_match_per_line(self):
+        from clean_line_numbers import PREFIX_RE
+
+        original = "1    alfa\r\n2      beta\r\n3\r\n4    gamma\r\n5    delta"
+        with patch("clean_line_numbers.PREFIX_RE", wraps=PREFIX_RE) as prefix:
+            self.assertEqual(remove_line_numbers(original), "alfa\r\n  beta\r\n\r\ngamma\r\ndelta")
+        self.assertEqual(prefix.match.call_count, 5)
+
     def test_preview_does_not_modify_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "source.txt"
