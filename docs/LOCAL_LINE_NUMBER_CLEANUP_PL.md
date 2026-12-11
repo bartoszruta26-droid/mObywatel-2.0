@@ -1,0 +1,21 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# Usuwanie numerów wierszy: najpierw podgląd
+
+[`clean_line_numbers.py`](../clean_line_numbers.py) domyślnie pokazuje, które pliki może zmienić. **Skanuje katalog, w którym leży sam skrypt**, i jego podkatalogi. Zmiana katalogu poleceniem `cd` nie ogranicza skanowania, jeśli uruchamiasz skrypt po ścieżce z innego miejsca. Do sprawdzenia pojedynczego pliku skopiuj skrypt i kopię pliku do osobnego, pustego katalogu.
+
+Przykład na tekstowym pliku fikcyjnym (uruchom z katalogu repozytorium):
+
+```sh
+demo="$(mktemp -d)"
+cp clean_line_numbers.py "$demo/"
+printf '1  alfa\n2  beta\n3  gamma\n4  delta\n5  epsilon\n' > "$demo/przyklad.txt"
+python3 "$demo/clean_line_numbers.py"
+```
+
+`Would clean (preview only)` to podgląd, nie zapis. Jeśli wynik podglądu jest zgodny z oczekiwaniem, uruchom `python3 "$demo/clean_line_numbers.py" --write`. Kopia `przyklad.txt.bak` zawiera tekst sprzed czyszczenia. Jeżeli taki plik `.bak` już istnieje, skrypt nie zapisze zmian w odpowiadającym mu pliku; zachowaj kopię i ponów próbę na nowej kopii roboczej. Pomiń `--rename`, jeśli nie chcesz zmieniać nazw plików HTML.
+
+Skrypt rozpoznaje pełną sekwencję od 1, z co najmniej pięcioma wierszami. Nie usuwa dowolnych cyfr z tekstu.
