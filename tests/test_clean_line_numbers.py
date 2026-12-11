@@ -86,6 +86,21 @@ class CleanLineNumbersTests(unittest.TestCase):
         source = numbered("a", "b", "c", "d")
         self.assertFalse(has_line_numbers(source))
 
+    def test_preview_analyzes_numbered_content_only_once(self):
+        from clean_line_numbers import _numbered_prefixes
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.txt"
+            source = numbered("a", "b", "c", "d", "e")
+            path.write_text(source, encoding="utf-8")
+            with patch("clean_line_numbers._numbered_prefixes",
+                       wraps=_numbered_prefixes) as detect:
+                changed, message = process_file(path)
+            self.assertTrue(changed)
+            self.assertIn("preview", message)
+            detect.assert_called_once_with(source)
+            self.assertEqual(path.read_text(encoding="utf-8"), source)
+
     def test_preview_does_not_modify_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "source.txt"
