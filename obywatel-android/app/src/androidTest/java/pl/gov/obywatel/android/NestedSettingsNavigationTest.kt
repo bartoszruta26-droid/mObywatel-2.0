@@ -38,6 +38,22 @@ class NestedSettingsNavigationTest {
         composeRule.onNodeWithTag("nextcloud-detail-${second.name}").assertDoesNotExist()
     }
 
+    @Test fun tileMotionSettingTogglesFromWholeRow() {
+        var appearance by mutableStateOf(ApplicationAppearance(documentTileMotionEnabled = true))
+        var changes = 0
+        composeRule.setContent {
+            MaterialTheme {
+                ApplicationAppearanceSettingsScreen(appearance, { appearance = it; changes++ },
+                    documentCardStyle = "large", onDocumentCardStyleChange = {}, onBack = {})
+            }
+        }
+        composeRule.onNodeWithText("Animacja kafelków dokumentów").performScrollTo().performClick()
+        composeRule.onNodeWithTag("appearance-tile-motion-toggle").performScrollTo().assertIsOn().performClick()
+        composeRule.onNodeWithTag("appearance-tile-motion-toggle").assertIsOff().performClick()
+        composeRule.onNodeWithTag("appearance-tile-motion-toggle").assertIsOn()
+        composeRule.runOnIdle { org.junit.Assert.assertEquals(2, changes) }
+    }
+
     @Test fun embeddedAiToolUsesParentScroll() {
         composeRule.setContent {
             MaterialTheme {
