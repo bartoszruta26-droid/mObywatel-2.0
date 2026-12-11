@@ -267,7 +267,8 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
     private val http = OkHttpClient.Builder()
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(35, TimeUnit.SECONDS).build()
+        .callTimeout(35, TimeUnit.SECONDS)
+        .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.NEXTCLOUD)).build()
 
     private fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false, json: String? = null): String {
         require(url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
