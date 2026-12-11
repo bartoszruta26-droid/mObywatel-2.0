@@ -13,6 +13,7 @@ class ResourceReferences(HTMLParser):
     def __init__(self):
         super().__init__()
         self.references = []
+        self.fragment_navigation_overrides = []
         self.runtime_dependencies = []
         self.styles = []
         self.in_style = False
@@ -20,6 +21,11 @@ class ResourceReferences(HTMLParser):
     def handle_starttag(self, tag, attrs):
         self.in_style = tag == "style"
         attributes = dict(attrs)
+        if tag == "base" and "target" in attributes:
+            self.fragment_navigation_overrides.append("base target")
+        if tag == "a" and (attributes.get("href") or "").startswith("#"):
+            if "target" in attributes or "download" in attributes:
+                self.fragment_navigation_overrides.append(attributes["href"])
         if tag == "script":
             self.runtime_dependencies.append("script element")
         if tag == "meta" and (attributes.get("http-equiv") or "").strip().lower() == "refresh":
@@ -69,4 +75,17 @@ class NeutralHelpOfflineTests(unittest.TestCase):
         self.assertEqual(
             parsed.runtime_dependencies, [],
             "Topic state must use native HTML, without scripts, event handlers, or automatic reload.",
+        )
+
+    def test_fragment_links_do_not_override_same_page_navigation(self):
+        fixture = (
+            Path(__file__).resolve().parents[1]
+            / "docs" / "audits" / "fixtures" / "neutral-help-accordion.html"
+        )
+        parsed = ResourceReferences()
+        parsed.feed(fixture.read_text(encoding="utf-8"))
+        parsed.close()
+        self.assertEqual(
+            parsed.fragment_navigation_overrides, [],
+            "Fragment links must not open another context or download the document.",
         )
