@@ -6,9 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
-from organize_files import organize_files
+from organize_files import main, organize_files
 
 
 class OrganizeFilesTests(unittest.TestCase):
@@ -47,6 +50,27 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertIn("Processed: 1; skipped: 0", result.stdout)
         self.assertEqual((destination / "Próba danych" / "zestaw.bin").read_bytes(), payload)
         self.assertEqual(source_file.read_bytes(), payload)
+
+    def test_cli_names_both_files_when_copy_fails(self):
+        source_file = self.source / "fixture__example.txt"
+        source_file.write_bytes(b"fixture")
+        target_file = self.output / "fixture" / "example.txt"
+        stdout, stderr = StringIO(), StringIO()
+
+        with (
+            patch.object(sys, "argv", ["organize_files.py", str(self.source), str(self.output)]),
+            patch("organize_files.shutil.copy2", side_effect=OSError("synthetic copy failure")) as copy,
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            self.assertEqual(main(), 1)
+
+        copy.assert_called_once_with(source_file, target_file)
+        self.assertIn("Could not copy 'fixture__example.txt' to 'fixture/example.txt'", stderr.getvalue())
+        self.assertIn("synthetic copy failure", stderr.getvalue())
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertFalse(target_file.exists())
+        self.assertEqual(source_file.read_bytes(), b"fixture")
 
     def test_cli_help_does_not_copy_files(self):
         source_file = self.source / "fake__message.txt"

@@ -80,7 +80,12 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
         if target_path.exists() or target_path.is_symlink():
             raise FileExistsError(f"Refusing to overwrite existing file: {target_path}")
 
-        shutil.copy2(source_file, target_path)
+        try:
+            shutil.copy2(source_file, target_path)
+        except OSError as exc:
+            raise OSError(
+                f"Could not copy {source_file.name!r} to {relative_path.as_posix()!r}: {exc}"
+            ) from exc
         processed += 1
 
     return {"processed": processed, "skipped": skipped, "output": str(output_path)}
