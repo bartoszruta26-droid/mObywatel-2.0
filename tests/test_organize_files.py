@@ -299,6 +299,25 @@ class OrganizeFilesTests(unittest.TestCase):
         self.assertEqual(result["processed"], 0)
         self.assertEqual(result["skipped"], 1)
 
+    def test_counts_only_top_level_inputs_when_source_contains_a_directory(self):
+        nested = self.source / "already organized"
+        nested.mkdir()
+        (nested / "untouched.txt").write_bytes(b"nested fixture")
+        (self.source / "group__copied.txt").write_bytes(b"top-level fixture")
+        (self.source / ".note").write_bytes(b"hidden fixture")
+
+        result = organize_files(str(self.source), str(self.output))
+
+        self.assertEqual(
+            result, {"processed": 1, "skipped": 2, "output": str(self.output)}
+        )
+        self.assertEqual(
+            sorted(p.relative_to(self.output).as_posix() for p in self.output.rglob("*")),
+            ["group", "group/copied.txt"],
+        )
+        self.assertEqual((self.output / "group" / "copied.txt").read_bytes(), b"top-level fixture")
+        self.assertEqual((nested / "untouched.txt").read_bytes(), b"nested fixture")
+
     def test_skips_hidden_and_manifest_files(self):
         (self.source / ".hidden").write_text("hidden", encoding="utf-8")
         (self.source / "_DIRECTORY_STRUCTURE.txt").write_text("manifest", encoding="utf-8")
