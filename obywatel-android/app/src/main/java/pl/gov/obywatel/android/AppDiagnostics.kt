@@ -1,0 +1,144 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import java.time.Instant
+import java.util.concurrent.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal enum class DiagnosticLevel { OFF, ERROR, DEBUG, VERBOSE }
+internal enum class DiagnosticComponent { MAIL, APP }
+internal enum class DiagnosticProtocol { IMAP_TLS, IMAP_STARTTLS, POP3_TLS, SMTP_TLS, SMTP_STARTTLS, NONE }
+internal enum class DiagnosticAuth { AUTO, LOGIN, PLAIN, POP_DEFAULT, NONE }
+internal enum class DiagnosticStage { CONNECT_AND_AUTH, OPEN_INBOX, READ_INBOX, SUBMIT, APPLICATION }
+internal enum class DiagnosticOutcome { START, OK, ERROR, CANCELLED }
+internal enum class DiagnosticError { AUTHENTICATION, TLS, DNS, TIMEOUT, CONNECTION, CONFIGURATION, MAIL, OTHER }
+
+// Only typed, non-personal fields are accepted. No hostnames, addresses, passwords,
+// message content, raw exception messages, stack traces or protocol transcripts.
+internal data class DiagnosticEvent(
+    val sequence: Long,
+    val timestampMillis: Long,
+    val level: DiagnosticLevel,
+    val component: DiagnosticComponent,
+    val protocol: DiagnosticProtocol,
+    val stage: DiagnosticStage,
+    val outcome: DiagnosticOutcome,
+    val auth: DiagnosticAuth,
+    val port: Int?,
+    val elapsedMillis: Long?,
+    val error: DiagnosticError?
+) {
+    fun reportLine(): String = buildString {
+        append(Instant.ofEpochMilli(timestampMillis)).append(" #").append(sequence)
+        append(" ").append(level).append(" ").append(component)
+        append(" ").append(protocol).append(" ").append(stage).append(" ").append(outcome)
+        if (auth != DiagnosticAuth.NONE) append(" auth=").append(auth)
+        port?.let { append(" port=").append(it) }
+        elapsedMillis?.let { append(" elapsed=").append(it).append("ms") }
+        error?.let { append(" error=").append(it) }
+    }
+}
+
+internal data class DiagnosticState(
+    val level: DiagnosticLevel = DiagnosticLevel.ERROR,
+    val events: List<DiagnosticEvent> = emptyList()
+)
+
+/** Process-local, bounded, thread-safe diagnostic buffer. Never writes to logcat or network. */
+internal class DiagnosticBuffer(private val capacity: Int = 300) {
+    init { require(capacity in 1..1000) }
+    private var sequence = 0L
+    private val mutable = MutableStateFlow(DiagnosticState())
+    val state: StateFlow<DiagnosticState> = mutable.asStateFlow()
+
+    @Synchronized fun setLevel(level: DiagnosticLevel) {
+        mutable.value = mutable.value.copy(level = level)
+    }
+
+    @Synchronized fun clear() {
+        mutable.value = mutable.value.copy(events = emptyList())
+    }
+
+    @Synchronized fun record(
+        level: DiagnosticLevel,
+        component: DiagnosticComponent,
+        protocol: DiagnosticProtocol,
+        stage: DiagnosticStage,
+        outcome: DiagnosticOutcome,
+        auth: DiagnosticAuth = DiagnosticAuth.NONE,
+        port: Int? = null,
+        elapsedMillis: Long? = null,
+        error: DiagnosticError? = null
+    ) {
+        val current = mutable.value
+        if (level == DiagnosticLevel.OFF || current.level == DiagnosticLevel.OFF ||
+            level.ordinal > current.level.ordinal) return
+        val event = DiagnosticEvent(++sequence, System.currentTimeMillis(), level, component,
+            protocol, stage, outcome, auth, port?.takeIf { it in 1..65535 },
+            elapsedMillis?.coerceAtLeast(0), error)
+        mutable.value = current.copy(events = (current.events + event).takeLast(capacity))
+    }
+
+    fun report(): String = state.value.events.joinToString("\n") { it.reportLine() }
+}
+
+internal object AppDiagnostics {
+    val log = DiagnosticBuffer()
+}
+
+internal fun diagnosticError(failure: Throwable): DiagnosticError {
+    val causes = generateSequence(failure) { it.cause }.take(12).toList()
+    return when {
+        causes.any { it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException } -> DiagnosticError.TLS
+        causes.any { it is java.net.UnknownHostException } -> DiagnosticError.DNS
+        causes.any { it is java.net.SocketTimeoutException } -> DiagnosticError.TIMEOUT
+        causes.any { it is java.net.ConnectException } -> DiagnosticError.CONNECTION
+        causes.any { it is jakarta.mail.AuthenticationFailedException } -> DiagnosticError.AUTHENTICATION
+        causes.any { it is IllegalArgumentException } -> DiagnosticError.CONFIGURATION
+        causes.any { it is jakarta.mail.MessagingException } -> DiagnosticError.MAIL
+        else -> DiagnosticError.OTHER
+    }
+}
+
+internal fun imapDiagnosticAuth(mode: ImapPasswordMode): DiagnosticAuth = when (mode) {
+    ImapPasswordMode.AUTO -> DiagnosticAuth.AUTO
+    ImapPasswordMode.LOGIN_COMPATIBILITY -> DiagnosticAuth.LOGIN
+    ImapPasswordMode.PLAIN -> DiagnosticAuth.PLAIN
+}
+
+internal fun smtpDiagnosticAuth(mode: SmtpPasswordMode): DiagnosticAuth = when (mode) {
+    SmtpPasswordMode.AUTO -> DiagnosticAuth.AUTO
+    SmtpPasswordMode.LOGIN -> DiagnosticAuth.LOGIN
+    SmtpPasswordMode.PLAIN -> DiagnosticAuth.PLAIN
+}
+
+internal fun <T> diagnoseMailStage(
+    protocol: DiagnosticProtocol,
+    stage: DiagnosticStage,
+    auth: DiagnosticAuth,
+    port: Int,
+    block: () -> T
+): T {
+    val started = System.nanoTime()
+    fun elapsed() = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0)
+    val log = AppDiagnostics.log
+    log.record(DiagnosticLevel.VERBOSE, DiagnosticComponent.MAIL, protocol, stage,
+        DiagnosticOutcome.START, auth, port)
+    return try {
+        val result = block()
+        log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.MAIL, protocol, stage,
+            DiagnosticOutcome.OK, auth, port, elapsed())
+        result
+    } catch (cancelled: CancellationException) {
+        log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.MAIL, protocol, stage,
+            DiagnosticOutcome.CANCELLED, auth, port, elapsed())
+        throw cancelled
+    } catch (failure: Exception) {
+        log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MAIL, protocol, stage,
+            DiagnosticOutcome.ERROR, auth, port, elapsed(), diagnosticError(failure))
+        throw failure
+    }
+}

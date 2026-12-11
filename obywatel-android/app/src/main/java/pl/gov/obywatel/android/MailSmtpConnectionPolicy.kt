@@ -48,6 +48,10 @@ internal fun testSmtpConnection(account: MailAccountConfig, password: String) {
     val transport = jakarta.mail.Session.getInstance(smtpConnectionProperties(account.smtpStartTls, account.smtpPasswordMode))
         .getTransport(smtpProtocol(account.smtpStartTls))
     try {
-        transport.connect(account.smtpHost, account.smtpPort.toInt(), account.login.ifBlank { account.address }, password)
+        val protocol = if (account.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
+        val port = account.smtpPort.toInt()
+        diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, smtpDiagnosticAuth(account.smtpPasswordMode), port) {
+            transport.connect(account.smtpHost, port, account.login.ifBlank { account.address }, password)
+        }
     } finally { runCatching { transport.close() } }
 }
