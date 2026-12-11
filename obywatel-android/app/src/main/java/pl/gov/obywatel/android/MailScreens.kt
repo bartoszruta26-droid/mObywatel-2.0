@@ -25,7 +25,8 @@ internal data class MailAccountConfig(
     val smtpPort: String = "465",
     val smtpStartTls: Boolean = false,
     val imapHost: String = "",
-    val imapPort: String = "993"
+    val imapPort: String = "993",
+    val imapPasswordMode: ImapPasswordMode = ImapPasswordMode.AUTO
 ) {
     fun withO2Profile(usePop3: Boolean = false): MailAccountConfig = copy(
         login = login.ifBlank { address.trim() },
@@ -61,7 +62,8 @@ internal object MailAccountStore {
     fun load(context: Context): MailAccountConfig? = store.loadStrict(context)["account"]?.let {
         MailAccountConfig(it.getValue("address"), it.getValue("login"), it.getValue("pop3Host"),
             it.getValue("pop3Port"), it.getValue("smtpHost"), it.getValue("smtpPort"),
-            it.getValue("smtpStartTls").toBooleanStrict(), it["imapHost"].orEmpty(), it["imapPort"] ?: "993")
+            it.getValue("smtpStartTls").toBooleanStrict(), it["imapHost"].orEmpty(), it["imapPort"] ?: "993",
+            ImapPasswordMode.fromStored(it["imapPasswordMode"]))
     }
     fun password(context: Context, config: MailAccountConfig): String? = store.loadStrict(context)["secret"]?.takeIf { it["account"] == config.cacheIdentity() }?.get("password")
     fun save(context: Context, config: MailAccountConfig, password: String = "") {
@@ -78,7 +80,8 @@ internal object MailAccountStore {
         store.save(context, mapOf("account" to mapOf("address" to c.address, "login" to c.login,
             "pop3Host" to c.pop3Host, "pop3Port" to c.pop3Port, "smtpHost" to c.smtpHost,
             "smtpPort" to c.smtpPort, "smtpStartTls" to c.smtpStartTls.toString(),
-            "imapHost" to c.imapHost, "imapPort" to c.imapPort),
+            "imapHost" to c.imapHost, "imapPort" to c.imapPort,
+            "imapPasswordMode" to c.imapPasswordMode.name),
             "secret" to mapOf("account" to c.cacheIdentity(), "password" to oldSecret.orEmpty())))
     }
 }
@@ -128,6 +131,17 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             OutlinedTextField(config.imapHost, { config = config.copy(imapHost = it.take(253)) }, label = { Text("Serwer IMAP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.imapPort, { config = config.copy(imapPort = it.filter(Char::isDigit).take(5)) }, label = { Text("Port IMAP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             Text("Port 993: TLS od początku połączenia. Port 143: wymagany STARTTLS. Po zmianie serwera lub portu wpisz hasło ponownie.")
+            Text("Metoda logowania IMAP (zwykłe hasło)")
+            ImapPasswordMode.entries.forEach { mode ->
+                Row {
+                    RadioButton(selected = config.imapPasswordMode == mode,
+                        onClick = { config = config.copy(imapPasswordMode = mode) },
+                        enabled = ready && !busy)
+                    Text(mode.label)
+                }
+            }
+            Text("Jeśli zwykłe hasło działa w innym kliencie, a automatyczny wybór jest odrzucany, sprawdź ręcznie tryb zgodności LOGIN. Oba tryby wymagają szyfrowania i weryfikacji certyfikatu.",
+                style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Poczta przychodząca — POP3") {
             OutlinedTextField(config.pop3Host, { config = config.copy(pop3Host = it.take(253)) }, label = { Text("Serwer POP3") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
@@ -145,6 +159,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         CollapsibleGraphicSettingsSection("Uwierzytelnianie i synchronizacja") {
             OutlinedTextField(secret, { secret = it.take(1024) }, label = { Text("Hasło lub hasło aplikacji") },
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór korzysta z IMAP, a jeśli serwer IMAP jest pusty — z POP3. Wysyłanie wymaga skonfigurowanego SMTP. POP3 nie obsługuje zdalnych folderów.")
         }
