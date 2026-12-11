@@ -160,7 +160,7 @@ internal object AndroidIntegrationPlan {
 }
 
 @Composable
-internal fun AndroidIntegrationPlanSection(onOpenCapability: (String) -> Unit) {
+internal fun AndroidIntegrationPlanSection(inlineDetails: Boolean = false, onOpenCapability: (String) -> Unit = {}) {
     CollapsibleGraphicSettingsSection("Integracja z Androidem — w przygotowaniu") {
         Text("Priorytet rozwoju: AI. Poniższe rozszerzenia są zaplanowane; istniejące funkcje pozostają dostępne.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -181,7 +181,14 @@ internal fun AndroidIntegrationPlanSection(onOpenCapability: (String) -> Unit) {
         filtered.forEach { section ->
             CollapsibleGraphicSettingsSection(section.title) {
                 section.capabilities.forEach { capability ->
-                    IntegrationFeatureTile(capability.title, capability.technology,
+                    if (inlineDetails) {
+                        androidx.compose.runtime.key(capability.id) {
+                            InlineMenuEntry(capability.title, capability.technology + " • W przygotowaniu",
+                                "android-integration-${capability.id}") { collapse ->
+                                AndroidIntegrationPreparationScreen(capability, embedded = true, onBack = collapse)
+                            }
+                        }
+                    } else IntegrationFeatureTile(capability.title, capability.technology,
                         modifier = Modifier.testTag("android-integration-${capability.id}"),
                         iconRes = when (section.number) {
                             1 -> R.drawable.lib_ic_document
@@ -201,16 +208,16 @@ internal fun AndroidIntegrationPlanSection(onOpenCapability: (String) -> Unit) {
 
 /** Dedicated information screen; no implementation is invoked. */
 @Composable
-internal fun AndroidIntegrationPreparationScreen(capability: AndroidIntegrationCapability, onBack: () -> Unit) {
+internal fun AndroidIntegrationPreparationScreen(capability: AndroidIntegrationCapability, embedded: Boolean = false, onBack: () -> Unit) {
     val spec = AndroidIntegrationWorkPlan.spec(capability.parentId)
     val section = AndroidIntegrationWorkPlan.sectionFor(capability)
     var showIllustration by androidx.compose.runtime.saveable.rememberSaveable(capability.id) { androidx.compose.runtime.mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)
+        (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp))
             .testTag("android-integration-preparation"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.testTag("android-integration-back")) {
+        if (!embedded) TextButton(onClick = onBack, modifier = Modifier.testTag("android-integration-back")) {
             Text("‹  Powrót do ustawień")
         }
         Text(capability.title, style = MaterialTheme.typography.headlineSmall)

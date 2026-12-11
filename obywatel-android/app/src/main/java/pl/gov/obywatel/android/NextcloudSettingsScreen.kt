@@ -43,7 +43,7 @@ internal object OfficialDeadlinePlan {
 }
 
 @Composable
-internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
+internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -81,7 +81,7 @@ internal fun NextcloudSettingsScreen(onBack: () -> Unit) {
         if (busy) return
         if (module != null) { module = null; items = emptyList(); status = "" } else onBack()
     }
-    BackHandler { back() }
+    BackHandler(enabled = !embedded) { back() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = { back() }, enabled = !busy) { Text("‹ Powrót") }
