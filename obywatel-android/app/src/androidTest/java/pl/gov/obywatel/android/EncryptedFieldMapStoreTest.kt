@@ -53,6 +53,24 @@ class EncryptedFieldMapStoreTest {
     }
 
     @Test
+    fun syntheticMailPasswordRoundTripPreservesAllCharacters() = isolated { context, file, alias, store ->
+        val fixtures = listOf(
+            "  synthetic Żółć ! @ # \\ \"  ",
+            "  ",
+            "🔑e\u0301",
+            "x".repeat(1025)
+        )
+        for (fixture in fixtures) {
+            val expected = mapOf("secret" to mapOf("account" to "fixture", "password" to fixture))
+            store.save(context, expected)
+            assertEquals(expected, store.loadStrict(context))
+            // A fresh instance must read the same value after reconstruction.
+            val reopened = EncryptedFieldMapStore(alias, file.name)
+            assertEquals(fixture, reopened.loadStrict(context).getValue("secret").getValue("password"))
+        }
+    }
+
+    @Test
     fun corruptExistingCiphertextCannotBeSilentlyOverwritten() = isolated { context, file, _, store ->
         store.save(context, mapOf("test" to mapOf("value" to "old")))
         val damaged = file.readBytes().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() }
