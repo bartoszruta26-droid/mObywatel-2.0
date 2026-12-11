@@ -29,6 +29,14 @@ class NeutralHelpTargetStylesTests(unittest.TestCase):
         self.assertNotRegex(target, r"\boutline\s*:")
         self.assertRegex(focus, r"\boutline:\s*3px solid currentColor\s*;")
 
+    def test_forced_colors_use_system_focus_color(self):
+        self.assertRegex(
+            self.css,
+            r"@media\s*\(forced-colors:\s*active\)\s*\{\s*:focus-visible\s*\{"
+            r"\s*outline-color:\s*Highlight\s*;\s*\}\s*\}",
+        )
+        self.assertNotRegex(self.css, r"\bforced-color-adjust:\s*none\b")
+
     def test_fragment_links_keep_room_for_touch_and_wrapped_text(self):
         links = self.declarations("main > a")
         height = re.search(r"\bmin-block-size:\s*(\d+(?:\.\d+)?)rem\s*;", links)
