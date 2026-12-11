@@ -42,8 +42,8 @@ def is_text_file(file_path: Path) -> bool:
         return False
 
 
-def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
-    """Return content lines and common prefix width only for strict 1..N numbering."""
+def _numbered_prefixes(content: str) -> tuple[list[str], list[int | None], int] | None:
+    """Return lines, number-end offsets and gutter width for strict 1..N numbering."""
     # Read the same physical line boundaries as a text file opened with
     # newline="". Other Unicode separators can be ordinary line content.
     # A leading UTF-8 signature is not part of the numeric gutter.
@@ -52,7 +52,8 @@ def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
     if len(lines) < 5:
         return None
 
-    separator_widths: list[int] = []
+    number_ends: list[int | None] = []
+    prefix_width: int | None = None
     for expected, line in enumerate(lines, start=1):
         body = line.rstrip("\r\n")
         match = PREFIX_RE.match(body)
@@ -67,17 +68,20 @@ def _numbered_prefixes(content: str) -> tuple[list[str], int] | None:
                 return None
             # A whitespace-only numbered row cannot tell us the gutter width.
             if text:
-                separator_widths.append(len(separator))
+                width = len(separator)
+                prefix_width = width if prefix_width is None else min(prefix_width, width)
+            number_ends.append(match.end(1))
             continue
         if body == str(expected):
+            number_ends.append(None)
             continue
         return None
 
     # Blank numbered lines have no separator. At least one nonblank line is
     # required to infer the gutter; the five-line minimum above limits false positives.
-    if not separator_widths:
+    if prefix_width is None:
         return None
-    return lines, min(separator_widths)
+    return lines, number_ends, prefix_width
 
 
 def has_line_numbers(content: str) -> bool:
@@ -90,18 +94,13 @@ def remove_line_numbers(content: str) -> str:
     detected = _numbered_prefixes(content)
     if detected is None:
         return content
-    lines, prefix_width = detected
+    lines, number_ends, prefix_width = detected
     output: list[str] = []
-    for original in lines:
+    for original, number_end in zip(lines, number_ends, strict=True):
         body = original.rstrip("\r\n")
         ending = original[len(body):]
-        match = PREFIX_RE.match(body)
-        if match:
-            number = match.group(1)
-            output.append(body[len(number) + prefix_width:])
-        else:
-            output.append("")
-        output[-1] += ending
+        text = body[number_end + prefix_width:] if number_end is not None else ""
+        output.append(text + ending)
     prefix = UTF8_BOM if content.startswith(UTF8_BOM) else ""
     return prefix + "".join(output)
 
