@@ -17,12 +17,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-private fun readPreviewMotionAllowed(context: Context): Boolean = try {
+/** Missing or unreadable settings must not be interpreted as positive permission. */
+private fun readPreviewMotionAllowed(context: Context): Boolean? = try {
     isPreviewMotionAllowed(Settings.Global.getFloat(
-        context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+        context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE
     ))
-} catch (_: SecurityException) {
-    ValueAnimator.areAnimatorsEnabled()
+} catch (_: Exception) {
+    runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrNull()
 }
 
 /** Observe the system animation preference only while the host screen is resumed. */
@@ -36,9 +37,27 @@ internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
     LifecycleResumeEffect(context, owner, lifecycleOwner = owner) {
         var observing = true
         val resolver = context.contentResolver
+        fun publishPreference(registered: Boolean) {
+            val preference = if (registered) readPreviewMotionAllowed(context) else null
+            environment = observedPreviewMotionEnvironment(
+                allowed = preference == true,
+                resumed = true,
+                observationAvailable = registered && preference != null
+            )
+            // Typed, non-sensitive event; no settings values or device identifiers.
+            AppDiagnostics.log.record(
+                if (environment.observation == PreviewMotionObservation.OBSERVATION_UNAVAILABLE)
+                    DiagnosticLevel.ERROR else DiagnosticLevel.DEBUG,
+                DiagnosticComponent.APP, DiagnosticProtocol.NONE, DiagnosticStage.APPLICATION,
+                if (environment.observation == PreviewMotionObservation.OBSERVATION_UNAVAILABLE)
+                    DiagnosticOutcome.ERROR else DiagnosticOutcome.OK,
+                error = if (environment.observation == PreviewMotionObservation.OBSERVATION_UNAVAILABLE)
+                    DiagnosticError.CONFIGURATION else null
+            )
+        }
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                if (observing) environment = environment.copy(allowed = readPreviewMotionAllowed(context))
+                if (observing) publishPreference(true)
             }
         }
         val registered = try {
@@ -46,18 +65,14 @@ internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
                 Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer
             )
             true
-        } catch (_: SecurityException) {
+        } catch (_: Exception) {
             false
         }
-        environment = observedPreviewMotionEnvironment(
-            allowed = registered && readPreviewMotionAllowed(context),
-            resumed = true,
-            observationAvailable = registered
-        )
+        publishPreference(registered)
         onPauseOrDispose {
             observing = false
-            environment = PreviewMotionEnvironment(allowed = environment.allowed, resumed = false)
-            if (registered) resolver.unregisterContentObserver(observer)
+            environment = environment.copy(resumed = false)
+            if (registered) runCatching { resolver.unregisterContentObserver(observer) }
         }
     }
     return environment
