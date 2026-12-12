@@ -224,6 +224,10 @@ jobs:
         with:
           name: shared-android-apks
           path: ${{ runner.temp }}/shared-android-apks
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Verify tested revision and artifact integrity
         run: |
           cd "$RUNNER_TEMP/shared-android-apks"
@@ -249,9 +253,13 @@ jobs:
             trap 'rm -f "$keyfile"' EXIT
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keyfile"
             "$tools/apksigner" sign --ks "$keyfile" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --min-sdk-version 26 --out "$output/app-debug.apk" "$source_apk"
+            expected_cert=$(keytool -exportcert -storetype PKCS12 -keystore "$keyfile" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)
+            actual_cert=$("$tools/apksigner" verify --print-certs --min-sdk-version 26 "$output/app-debug.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            test -n "$expected_cert" && test "$expected_cert" = "$actual_cert"
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             cp "$source_apk" "$output/app-debug.apk"
+            echo "::warning::Stable signing unavailable; output is test-only runner-signed APK."
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
           "$tools/apksigner" verify --verbose --min-sdk-version 26 "$output/app-debug.apk"
