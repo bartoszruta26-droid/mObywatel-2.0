@@ -26,4 +26,21 @@ class DiagnosticViewFilterTest {
         assertEquals(filtered.single().reportLine(), diagnosticReport(filtered))
         assertEquals("", diagnosticReport(emptyList()))
     }
+    @Test fun outcomeFilterCombinesWithComponentAndSeverity() {
+        val log = DiagnosticBuffer()
+        log.setLevel(DiagnosticLevel.VERBOSE)
+        log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.MAIL, DiagnosticProtocol.IMAP_TLS,
+            DiagnosticStage.CONNECT_AND_AUTH, DiagnosticOutcome.CANCELLED)
+        log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.MAIL, DiagnosticProtocol.IMAP_TLS,
+            DiagnosticStage.CONNECT_AND_AUTH, DiagnosticOutcome.OK)
+        log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.NEXTCLOUD, DiagnosticProtocol.HTTPS,
+            DiagnosticStage.HTTP_REQUEST, DiagnosticOutcome.CANCELLED)
+        val before = log.state.value
+        val filtered = filterDiagnosticEvents(before.events, DiagnosticComponent.MAIL,
+            DiagnosticLevel.DEBUG, outcome = DiagnosticOutcome.CANCELLED)
+        assertEquals(listOf(before.events.first()), filtered)
+        assertEquals(2, filterDiagnosticEvents(before.events, outcome = DiagnosticOutcome.CANCELLED).size)
+        assertEquals(before.events, filterDiagnosticEvents(before.events, outcome = null))
+        assertEquals(before, log.state.value)
+    }
 }
