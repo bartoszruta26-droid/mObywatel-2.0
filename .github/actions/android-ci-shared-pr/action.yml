@@ -21,7 +21,7 @@ runs:
           const isPR = context.eventName === 'pull_request';
           const expectedHead = isPR ? pr.head.sha : context.sha;
           const expectedRepo = isPR ? pr.head.repo.full_name : `${repo.owner}/${repo.repo}`;
-          for (let attempt = 0; attempt < 12; attempt++) {
+          for (let attempt = 0; attempt < 40; attempt++) {
             const response = await github.rest.actions.listWorkflowRuns({
               ...repo, workflow_id: 'android-gui.yml', event: context.eventName,
               head_sha: expectedHead, per_page: 20
@@ -42,7 +42,9 @@ runs:
                 return;
               }
             }
-            if (attempt < 11) await new Promise(resolve => setTimeout(resolve, 10000));
+            if (candidates.length === 0 && attempt >= 3) break;
+            if (candidates.length > 0 && candidates.every(run => run.status === 'completed')) break;
+            if (attempt < 39) await new Promise(resolve => setTimeout(resolve, 15000));
           }
           core.info('No matching artifact available; use the existing independent Gradle test path.');
     - name: Download candidate APK set
