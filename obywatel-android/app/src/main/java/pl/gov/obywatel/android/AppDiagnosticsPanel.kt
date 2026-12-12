@@ -20,8 +20,9 @@ internal fun AppDiagnosticsPanel() {
     val clipboard = LocalClipboardManager.current
     var component by remember { mutableStateOf<DiagnosticComponent?>(null) }
     var eventLevel by remember { mutableStateOf<DiagnosticLevel?>(null) }
-    val filtered = remember(state.events, component, eventLevel) {
-        filterDiagnosticEvents(state.events, component, eventLevel)
+    var outcome by remember { mutableStateOf<DiagnosticOutcome?>(null) }
+    val filtered = remember(state.events, component, eventLevel, outcome) {
+        filterDiagnosticEvents(state.events, component, eventLevel, outcome)
     }
     Column(Modifier.fillMaxWidth().padding(16.dp).testTag("app-diagnostics-panel"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -47,6 +48,13 @@ internal fun AppDiagnosticsPanel() {
         DiagnosticFilterMenu("Poziom zdarzenia", eventLevel,
             DiagnosticLevel.entries.filter { it != DiagnosticLevel.OFF },
             { it.name }, "diagnostics-event-level-filter") { eventLevel = it }
+        DiagnosticFilterMenu("Wynik operacji", outcome, DiagnosticOutcome.entries.toList(),
+            { when (it) {
+                DiagnosticOutcome.START -> "Rozpoczęte"
+                DiagnosticOutcome.OK -> "Udane"
+                DiagnosticOutcome.ERROR -> "Błędy"
+                DiagnosticOutcome.CANCELLED -> "Anulowane"
+            } }, "diagnostics-outcome-filter") { outcome = it }
         Text("Zdarzenia: ${filtered.size} / ${state.events.size}")
         OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = state.events.isNotEmpty(), onClick = {
             clipboard.setText(AnnotatedString(log.report()))
