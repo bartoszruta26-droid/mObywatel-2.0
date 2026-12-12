@@ -38,3 +38,17 @@ Baza etapu: b511a93ae03dcf87b046e9fe81a3c3a4ac6a0c41. Jej Android prototype buil
 - Osobno sprawdzić bezpieczne ponowne podpisanie już przetestowanego APK albo usunięcie clean przy potwierdzonym zachowaniu AGP i weryfikacji certyfikatu. Nie cache'ować podpisanych APK.
 - Test zgodności Configuration Cache (bez ignorowania problemów), cache czystych obrazów AVD, pomiary pamięci i liczby workerów, usunięcie powtórzonych kompilacji między niezależnymi workflow.
 - Uzupełnić ścieżki triggerów o zewnętrzne wejścia zasobów graficznych w osobnym przeglądzie.
+
+
+## Etap 2 — implementacja i bramki akceptacyjne
+
+- Jeden producent w Android GUI buduje app-debug.apk, app-test.apk oraz pades-test.apk, zapisuje dokładną rewizję i sumy SHA-256. API 26 i API 34 pobierają ten sam zestaw; nie instalują Gradle i nie budują ponownie.
+- Testy instrumentacyjne przez ADB mają obowiązkową kontrolę kodów końcowych, dodatniej liczby wykonanych testów oraz błędów i przerwania. Raport tekstowy z urządzenia jest archiwizowany, dotychczasowe klasy testów zachowano. Weryfikacja poprawności parsera i porównania payloadu ma oddzielne testy Python. Przed akceptacją porównać liczbę testów starej ścieżki Gradle i nowej ścieżki ADB.
+- Podpisywanie po obu testach nie wykonuje Gradle ani clean. apksigner sprawdza certyfikat, zipalign sprawdza wyrównanie 16 KiB, porównanie ZIP sprawdza niezmienność wpisów poza metadanymi podpisu. Stabilne klucze wyłącznie w etapie podpisania na main, żadnych kluczy w cache.
+- Oddzielne workflow animacji, WebView i Bridge oraz prototype build próbują pobrać artefakt Android GUI z tego samego PR i tej samej rewizji. Oczekiwanie ograniczone do 12 prób; w razie braku dostępu, niedostępnego artefaktu lub niezgodności wracają do dotychczasowej kompilacji. Nie usuwamy osobnych wymaganych kontroli. Uprawnienia do odczytu ochrony gałęzi main zwróciły 403, więc nie zmieniamy konfiguracji ochrony.
+- Snapshoty czystego AVD przed instalacją APK, tylko zapis z main, osobne klucze API 26/34 i generacji obrazu runnera. Bez zapisu kluczy ADB i bez utrwalania stanu po testach.
+- Profil build-only dobiera 2–4 GiB JVM i 1–3 workery do dostępnej pamięci i liczby CPU; emulatorowe zadania awaryjne pozostają konserwatywne.
+- Osobny workflow Android CI performance benchmark wykonuje 3 niezależne pary cold/warm oraz próbę Configuration Cache w trybie fail. Porównanie dotyczy pustego cache wyników kompilacji, nie gwarantuje identycznego stanu cache zależności. Raport mediany powstaje wyłącznie po komplecie 6 pomiarów.
+- Globalne Configuration Cache pozostaje wyłączone do potwierdzenia zapisu i ponownego użycia w ścisłym teście.
+- Nadal istnieje niezależna kompilacja prototype na main oraz fallback na PR. Nie publikujemy APK z artefaktów innych PR. Dalsza konsolidacja wymaga pomiaru transferu i potwierdzenia wymaganych kontroli.
+- Baza main nie przechodzi istniejących testów JVM. Pierwszy etap #650: 4/6 workflow zaliczone, prototype build i GUI zatrzymane na JVM (48942897630, 48942897595). Nie usuwamy tych asercji. Stan etapu 2 wymaga nowego CI, pomiarów i weryfikacji podpisanego APK.
