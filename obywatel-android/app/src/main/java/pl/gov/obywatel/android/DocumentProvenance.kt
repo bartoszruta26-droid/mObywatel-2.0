@@ -18,7 +18,7 @@ internal object DocumentProvenance {
     const val LOCAL_PREVIEW_NOTICE =
         "Dokument obywatelski"
     const val IMPORT_NOTICE =
-        "Plik importowany — aplikacja nie potwierdza wystawcy, autentyczności ani ważności."
+        "Plik importowany"
 
     const val LOCAL_PDF_NOTICE = "Dokument wydany na podstawie Art. 75 § 2 k.p.a."
     const val LOCAL_QR_NOTICE = "Kod QR jest identyfikatorem obywatelskim"
