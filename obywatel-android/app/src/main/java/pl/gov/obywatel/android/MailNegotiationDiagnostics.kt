@@ -128,7 +128,7 @@ internal fun classifyMailAuthRefusal(protocol: DiagnosticProtocol, message: Stri
             }
         }
         DiagnosticProtocol.SMTP_TLS, DiagnosticProtocol.SMTP_STARTTLS -> {
-            val reply = Regex("^(\\d{3})(?:[ -]+([245]\\.\\d{1,3}\\.\\d{1,3})(?:\\s|$))?")
+            val reply = Regex("^(\\d{3})(?=[ -]|$)(?:[ -]+([245]\\.\\d{1,3}\\.\\d{1,3})(?:\\s|$))?")
                 .find(value)
             when (reply?.groupValues?.get(2)) {
                 "5.7.8" -> MailAuthRefusal.CREDENTIALS_REJECTED
@@ -145,3 +145,23 @@ internal fun classifyMailAuthRefusal(protocol: DiagnosticProtocol, message: Stri
         else -> MailAuthRefusal.UNSPECIFIED
     }
 }
+
+internal fun mailAuthRefusalFromFailure(protocol: DiagnosticProtocol, failure: Throwable): MailAuthRefusal? {
+    if (diagnosticError(failure) != DiagnosticError.AUTHENTICATION) return null
+    return generateSequence(failure) { it.cause }.take(12)
+        .filterIsInstance<jakarta.mail.AuthenticationFailedException>()
+        .map { classifyMailAuthRefusal(protocol, it.message) }
+        .firstOrNull { it != MailAuthRefusal.UNSPECIFIED } ?: MailAuthRefusal.UNSPECIFIED
+}
+
+internal fun mailAuthenticationFailureMessage(protocol: DiagnosticProtocol, failure: Throwable): String =
+    when (mailAuthRefusalFromFailure(protocol, failure)) {
+        MailAuthRefusal.CREDENTIALS_REJECTED -> "Serwer odrzucił dane uwierzytelniające. Nie dowodzi to błędnego hasła; sprawdź zgodność metody logowania z działającym klientem."
+        MailAuthRefusal.AUTHORIZATION_DENIED -> "Serwer odmówił uprawnienia do logowania lub wybranej tożsamości."
+        MailAuthRefusal.TEMPORARY_FAILURE -> "Serwer zgłosił tymczasową niedostępność uwierzytelniania. Nie ponawiaj wielokrotnie próby."
+        MailAuthRefusal.MECHANISM_REJECTED -> "Serwer odrzucił mechanizm uwierzytelniania ze względu na wymagania bezpieczeństwa."
+        MailAuthRefusal.ENCRYPTION_REQUIRED -> "Serwer wymaga szyfrowania dla wybranej metody logowania. Nie wyłączaj TLS."
+        MailAuthRefusal.EXPIRED -> "Serwer zgłosił wygaśnięcie danych uwierzytelniających."
+        MailAuthRefusal.UNSPECIFIED -> "Logowanie odrzucone bez rozpoznanego szczegółowego kodu. Porównaj metodę logowania, TLS i serwery z działającym klientem."
+        null -> incomingMailFailureMessage(failure)
+    }
