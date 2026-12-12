@@ -61,7 +61,7 @@ internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit, embedded: Boole
                     style = MaterialTheme.typography.bodySmall)
                 if (tool == AiToolEntry.CHATGPT) {
                     OutlinedButton(onClick = {
-                        status = if (runCatching { uriHandler.openUri("https://chatgpt.com/") }.isSuccess)
+                        status = if (runCatching { observeCommunication(DiagnosticComponent.AI, DiagnosticProtocol.NONE, DiagnosticStage.EXTERNAL_HANDOFF) { uriHandler.openUri("https://chatgpt.com/") } }.isSuccess)
                             "Otwarto ChatGPT." else "Nie udało się otworzyć ChatGPT."
                     }) { Text("Otwórz ChatGPT") }
                 }
