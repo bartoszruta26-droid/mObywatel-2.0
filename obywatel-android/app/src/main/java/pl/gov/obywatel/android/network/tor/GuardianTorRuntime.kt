@@ -12,6 +12,7 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import org.torproject.jni.TorService
+import pl.gov.obywatel.android.recordTorDiagnostic
 
 /**
  * Owns the embedded Guardian Project TorService while this runtime is started.
@@ -22,6 +23,11 @@ import org.torproject.jni.TorService
 class GuardianTorRuntime(context: Context) : TorRuntime {
     private val appContext = context.applicationContext
     @Volatile private var currentState: TorState = TorState.STOPPED
+        set(value) {
+            if (field == value) return
+            field = value
+            recordTorDiagnostic(value)
+        }
     @Volatile private var torService: TorService? = null
     @Volatile private var socksPort: Int = -1
     @Volatile private var socksPorts: List<Int> = emptyList()
