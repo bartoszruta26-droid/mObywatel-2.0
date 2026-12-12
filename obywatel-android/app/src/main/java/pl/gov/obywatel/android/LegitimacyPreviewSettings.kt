@@ -2711,9 +2711,11 @@ internal fun UnifiedCredentialCard(
         PreviewMotionControls(
             animationEnabled = animationEnabled,
             sensorActive = motionSensorActive,
-            onToggle = { if (motionAllowed) animationRequested = !animationRequested },
+            onToggle = { if (motionAllowed && motionEnvironment.readAvailable && motionEnvironment.resumed) animationRequested = !animationRequested },
             modifier = Modifier.align(Alignment.CenterHorizontally),
-            motionAllowed = motionAllowed
+            motionAllowed = motionAllowed,
+            readAvailable = motionEnvironment.readAvailable,
+            resumed = motionEnvironment.resumed
         )
         Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),

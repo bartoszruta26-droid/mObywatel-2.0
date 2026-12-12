@@ -61,20 +61,41 @@ class PreviewMotionEnvironmentTest {
         }
     }
 
-    @Test fun unavailablePreferenceObservationDisablesMotionEvenWhenResumed() {
+    @Test fun unavailableObserverDoesNotOverrideSuccessfulPreferenceRead() {
         val environment = observedPreviewMotionEnvironment(true, true, false)
-        assertFalse(environment.allowed)
-        assertFalse(environment.isActive(true))
+        assertTrue(environment.allowed)
+        assertTrue(environment.isActive(true))
+        assertFalse(environment.observationAvailable)
     }
 
     @Test fun observedPreferenceAndLifecycleMustBothAllowMotion() {
         for (allowed in listOf(false, true)) {
             for (resumed in listOf(false, true)) {
                 for (observed in listOf(false, true)) {
-                    assertEquals(allowed && resumed && observed,
+                    assertEquals(allowed && resumed,
                         observedPreviewMotionEnvironment(allowed, resumed, observed).isActive(true))
                 }
             }
         }
+    }
+    @Test fun failedReadIsNotConfirmedSystemRestriction() {
+        val unknown = observedPreviewMotionEnvironment(false, true, false, readAvailable = false)
+        assertFalse(unknown.isActive(true))
+        assertFalse(unknown.shouldClearRequest())
+        assertFalse(unknown.readAvailable)
+        assertTrue(unknown.copy(allowed = true, readAvailable = true).isActive(true))
+        assertTrue(observedPreviewMotionEnvironment(false, true, false).shouldClearRequest())
+    }
+    @Test fun observerFailureIsDebugOnlyAndDoesNotDisableMotion() {
+        val log = DiagnosticBuffer()
+        recordPreviewMotionObserverRegistration(false, log)
+        assertTrue(log.state.value.events.isEmpty())
+        log.setLevel(DiagnosticLevel.DEBUG)
+        recordPreviewMotionObserverRegistration(false, log)
+        val event = log.state.value.events.single()
+        assertEquals(DiagnosticStage.MOTION_OBSERVER_REGISTRATION, event.stage)
+        assertEquals(DiagnosticLevel.DEBUG, event.level)
+        assertEquals(DiagnosticOutcome.ERROR, event.outcome)
+        assertTrue(observedPreviewMotionEnvironment(true, true, false).isActive(true))
     }
 }

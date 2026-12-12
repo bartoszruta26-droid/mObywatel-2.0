@@ -29,14 +29,18 @@ internal fun PreviewMotionControls(
     sensorActive: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    motionAllowed: Boolean = true
+    motionAllowed: Boolean = true,
+    readAvailable: Boolean = true,
+    resumed: Boolean = true
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
             onClick = onToggle,
-            enabled = motionAllowed,
+            enabled = motionAllowed && readAvailable && resumed,
             modifier = Modifier.semantics {
                 stateDescription = when {
+                    !resumed -> "Oczekiwanie na aktywny podgląd"
+                    !readAvailable -> "Nie odczytano ustawienia animacji"
                     !motionAllowed -> "Animacja niedostępna"
                     animationEnabled -> "Animacja włączona"
                     else -> "Animacja wyłączona"
@@ -54,9 +58,13 @@ internal fun PreviewMotionControls(
                 fontWeight = FontWeight.SemiBold
             )
         }
-        if (!motionAllowed) {
+        if (!resumed || !readAvailable || !motionAllowed) {
             Text(
-                "Animacja niedostępna: system ogranicza ruch lub nie można odczytać jego ustawienia.",
+                when {
+                    !resumed -> "Oczekiwanie na aktywny podgląd."
+                    !readAvailable -> "Nie można odczytać ustawienia animacji Androida. Odczyt zostanie ponowiony automatycznie."
+                    else -> "Animacja niedostępna: system ogranicza ruch."
+                },
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
