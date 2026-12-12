@@ -229,9 +229,60 @@ jobs:
           path: ${{ runner.temp }}/instrumentation/
           if-no-files-found: warn
 
+  signing-probe:
+    name: Verify APK re-signing with disposable CI key
+    needs: build
+    if: ${{ always() && !cancelled() && needs.build.outputs.apk-ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: build-tools;36.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-android-apks
+          path: ${{ runner.temp }}/shared-android-apks
+      - name: Validate exact revision and artifact integrity
+        run: |
+          cd "$RUNNER_TEMP/shared-android-apks"
+          sha256sum -c SHA256SUMS
+          test "$(cat revision.txt)" = "$GITHUB_SHA"
+      - name: Exercise both signing paths without release secrets
+        run: |
+          set -euo pipefail
+          umask 077
+          probe_dir=$(mktemp -d "$RUNNER_TEMP/signing-probe.XXXXXX")
+          trap 'rm -rf "$probe_dir"' EXIT
+          source_apk="$RUNNER_TEMP/shared-android-apks/app-debug.apk"
+          export ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+          export ANDROID_KEY_ALIAS=ci-disposable-probe
+          keytool -genkeypair -storetype PKCS12 -keystore "$probe_dir/probe.p12" -storepass:env ANDROID_KEYSTORE_PASSWORD -keypass:env ANDROID_KEY_PASSWORD -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable CI signing probe" -noprompt
+          export ANDROID_KEYSTORE_BASE64="$(base64 -w0 "$probe_dir/probe.p12")"
+          echo "::add-mask::$ANDROID_KEYSTORE_BASE64"
+          GITHUB_OUTPUT="$probe_dir/sign-result" bash scripts/android_ci_sign_apk.sh "$source_apk" "$probe_dir/resigned"
+          grep -qx 'configured=true' "$probe_dir/sign-result"
+          export ANDROID_KEYSTORE_BASE64="" ANDROID_KEYSTORE_PASSWORD="" ANDROID_KEY_ALIAS="" ANDROID_KEY_PASSWORD=""
+          GITHUB_OUTPUT="$probe_dir/fallback-result" bash scripts/android_ci_sign_apk.sh "$source_apk" "$probe_dir/copied"
+          grep -qx 'configured=false' "$probe_dir/fallback-result"
+          cmp "$source_apk" "$probe_dir/copied/app-debug.apk"
+          echo "Disposable certificate, payload preservation, alignment and fallback verified." >> "$GITHUB_STEP_SUMMARY"
+
   publish:
     name: Publish APK after all Android validation
-    needs: [build, android, native-api26]
+    needs: [build, android, native-api26, signing-probe]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
