@@ -6,9 +6,11 @@ package pl.gov.obywatel.android
 internal fun filterDiagnosticEvents(
     events: List<DiagnosticEvent>,
     component: DiagnosticComponent? = null,
-    level: DiagnosticLevel? = null
+    level: DiagnosticLevel? = null,
+    outcome: DiagnosticOutcome? = null
 ): List<DiagnosticEvent> = events.filter {
-    (component == null || it.component == component) && (level == null || it.level == level)
+    (component == null || it.component == component) && (level == null || it.level == level) &&
+        (outcome == null || it.outcome == outcome)
 }
 
 internal fun diagnosticReport(events: List<DiagnosticEvent>): String =
