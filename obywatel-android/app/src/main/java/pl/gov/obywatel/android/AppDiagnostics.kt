@@ -12,7 +12,7 @@ internal enum class DiagnosticLevel { OFF, ERROR, DEBUG, VERBOSE }
 internal enum class DiagnosticComponent { MAIL, APP, NEXTCLOUD, CARDDAV }
 internal enum class DiagnosticProtocol { IMAP_TLS, IMAP_STARTTLS, POP3_TLS, SMTP_TLS, SMTP_STARTTLS, NONE, HTTPS }
 internal enum class DiagnosticAuth { AUTO, LOGIN, PLAIN, POP_DEFAULT, NONE }
-internal enum class DiagnosticStage { CONNECT_AND_AUTH, OPEN_INBOX, READ_INBOX, SUBMIT, APPLICATION, HTTP_REQUEST }
+internal enum class DiagnosticStage { CONNECT_AND_AUTH, OPEN_INBOX, READ_INBOX, SUBMIT, APPLICATION, HTTP_REQUEST, MOTION_OBSERVER_REGISTRATION }
 internal enum class DiagnosticOutcome { START, OK, ERROR, CANCELLED }
 internal enum class DiagnosticError { AUTHENTICATION, TLS, DNS, TIMEOUT, CONNECTION, CONFIGURATION, MAIL, OTHER, HTTP_STATUS }
 
