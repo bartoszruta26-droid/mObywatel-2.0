@@ -21,15 +21,15 @@ fi
 tasks=(:app:assembleDebug :app:assembleDebugAndroidTest :pades-android:assembleDebugAndroidTest)
 printf 'phase,seconds,from_cache,up_to_date\n' > "$out/measurements.csv"
 # Configuration and dependency preconditioning are outside the timed interval.
-gradle --daemon --max-workers=2 --console=plain --no-build-cache :app:dependencies > "$out/dependencies.log"
+gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain --no-build-cache :app:dependencies > "$out/dependencies.log"
 for phase in cold warm; do
   # Remove only disposable project-generated state from this ephemeral checkout.
   # Preserve the isolated Gradle task cache and native object cache between runs.
-  gradle --daemon --max-workers=2 --console=plain clean > "$out/$phase-clean.log"
+  gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain clean > "$out/$phase-clean.log"
   rm -rf app/.cxx .gradle app/build pades-android/build pades-validator/build ppocr-sdk/build
   ccache --zero-stats
   start=$(date +%s)
-  gradle --daemon --max-workers=2 --console=plain --build-cache --profile "${tasks[@]}" | tee "$out/$phase.log"
+  gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain --build-cache --profile "${tasks[@]}" | tee "$out/$phase.log"
   elapsed=$(( $(date +%s) - start ))
   from_cache=$(grep -c ' FROM-CACHE$' "$out/$phase.log" || true)
   up_to_date=$(grep -c ' UP-TO-DATE$' "$out/$phase.log" || true)
