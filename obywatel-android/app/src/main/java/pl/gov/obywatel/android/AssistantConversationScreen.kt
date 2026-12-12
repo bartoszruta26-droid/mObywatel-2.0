@@ -195,7 +195,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 Text("Połączenie z wtyczką: niedostępne. Model lokalny: ${if (bridgeStatus.phase == BridgeLocalPhase.OPEN) "gotowy" else "zamknięty"}; transport: brak.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = {
-                    externalStatus = if (runCatching { uriHandler.openUri("https://chatgpt.com/") }.isSuccess)
+                    externalStatus = if (runCatching { observeCommunication(DiagnosticComponent.AI, DiagnosticProtocol.NONE, DiagnosticStage.EXTERNAL_HANDOFF) { uriHandler.openUri("https://chatgpt.com/") } }.isSuccess)
                         "Otwarto ChatGPT. Wybierz AutoPilot w ChatGPT." else "Nie udało się otworzyć ChatGPT."
                 }, modifier = Modifier.fillMaxWidth().testTag("assistant-open-chatgpt")) { Text("Otwórz ChatGPT / AutoPilot") }
                 if (externalStatus.isNotBlank()) Text(externalStatus, style = MaterialTheme.typography.bodySmall)
