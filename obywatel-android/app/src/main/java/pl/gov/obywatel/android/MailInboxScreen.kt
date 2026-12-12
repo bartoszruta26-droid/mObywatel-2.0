@@ -42,8 +42,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
     var contactHistory by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var allFolders by remember { mutableStateOf(false) }
-    var unreadOnly by remember { mutableStateOf(false) }
-    var mailOrder by remember { mutableStateOf(MailInboxOrder.NEWEST) }
+    val viewPreferences = rememberMailInboxViewPreferences()
     var orderMenu by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<MailHeader?>(null) }
     var body by remember { mutableStateOf<MailBody?>(null) }
@@ -128,7 +127,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             snapshot = result.second
             recoveryNotice = result.third
             folder = snapshot.folders.firstOrNull { it.role == "inbox" }?.path ?: snapshot.folders.firstOrNull()?.path
-            selected = null; body = null; query = ""; unreadOnly = false; mailOrder = MailInboxOrder.NEWEST; orderMenu = false
+            selected = null; body = null; query = ""; orderMenu = false
             val config = account
             status = when {
                 config == null -> "Skonfiguruj konto pocztowe."
@@ -262,7 +261,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                     Icon(Icons.Default.Refresh, contentDescription = "Synchronizuj")
                 }
                 IconButton(onClick = { contactsOpen = true }, enabled = !busy && account != null) { Icon(Icons.Default.Person, contentDescription = "Kontakty") }
-                IconButton(onClick = { settings = true }, enabled = !busy) { Icon(Icons.Default.Settings, contentDescription = "Ustawienia poczty") }
+                IconButton(onClick = { viewPreferences.reset(); settings = true }, enabled = !busy) { Icon(Icons.Default.Settings, contentDescription = "Ustawienia poczty") }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -407,7 +406,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             return@Column
         }
         if (account == null) {
-            Button(onClick = { settings = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Skonfiguruj konto") }
+            Button(onClick = { viewPreferences.reset(); settings = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Skonfiguruj konto") }
             return@Column
         }
 
@@ -509,7 +508,7 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
             Text("Szukaj we wszystkich pobranych folderach", style = MaterialTheme.typography.bodySmall)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(unreadOnly, { unreadOnly = it }, modifier = Modifier.testTag("mail-unread-only"))
+            Checkbox(viewPreferences.unreadOnly, { viewPreferences.unreadOnly = it }, modifier = Modifier.testTag("mail-unread-only"))
             Text("Tylko nieprzeczytane", style = MaterialTheme.typography.bodySmall)
         }
         contactHistory?.let { address ->
@@ -518,30 +517,30 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 TextButton(onClick = { contactHistory = null }) { Text("Wyczyść") }
             }
         }
-        val filtered = remember(snapshot.headers, folder, query, allFolders, contactHistory, unreadOnly) {
-            filterMailHeaders(snapshot.headers, folder, query, allFolders, contactHistory, unreadOnly)
+        val filtered = remember(snapshot.headers, folder, query, allFolders, contactHistory, viewPreferences.unreadOnly) {
+            filterMailHeaders(snapshot.headers, folder, query, allFolders, contactHistory, viewPreferences.unreadOnly)
         }
-        val visible = remember(filtered, mailOrder) { orderMailHeaders(filtered, mailOrder) }
+        val visible = remember(filtered, viewPreferences.order) { orderMailHeaders(filtered, viewPreferences.order) }
         Text("${visible.size} zapisanych wiadomości • ${visible.count { !it.seen }} nieprzeczytanych",
             style = MaterialTheme.typography.labelMedium)
         Text("Liczniki dotyczą pamięci lokalnej, nie całej skrzynki na serwerze.", style = MaterialTheme.typography.bodySmall)
-        if (unreadOnly) TextButton(onClick = { unreadOnly = false }) { Text("Pokaż również przeczytane") }
+        if (viewPreferences.unreadOnly) TextButton(onClick = { viewPreferences.unreadOnly = false }) { Text("Pokaż również przeczytane") }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
                 Box {
                     OutlinedButton(onClick = { orderMenu = true }, modifier = Modifier.fillMaxWidth().testTag("mail-sort")) {
-                        Text("Kolejność: ${mailOrder.label}")
+                        Text("Kolejność: ${viewPreferences.order.label}")
                     }
                     DropdownMenu(expanded = orderMenu, onDismissRequest = { orderMenu = false }) {
                         MailInboxOrder.entries.forEach { order ->
                             DropdownMenuItem(text = { Text(order.label) }, onClick = {
-                                mailOrder = order; orderMenu = false
+                                viewPreferences.order = order; orderMenu = false
                             })
                         }
                     }
                 }
             }
-            if (visible.isEmpty()) item { Text(if (unreadOnly) "Brak nieprzeczytanych wiadomości pasujących do filtra w pamięci lokalnej." else "Brak wiadomości w pamięci lokalnej lub brak wyników. Użyj synchronizacji.", style = MaterialTheme.typography.bodyMedium) }
+            if (visible.isEmpty()) item { Text(if (viewPreferences.unreadOnly) "Brak nieprzeczytanych wiadomości pasujących do filtra w pamięci lokalnej." else "Brak wiadomości w pamięci lokalnej lub brak wyników. Użyj synchronizacji.", style = MaterialTheme.typography.bodyMedium) }
             item {
                 OutlinedButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder, older = true) } } },
                     enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pobierz starsze wiadomości") }

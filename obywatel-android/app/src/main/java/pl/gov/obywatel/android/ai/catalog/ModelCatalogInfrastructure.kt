@@ -7,6 +7,10 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import pl.gov.obywatel.android.observeCommunication
+import pl.gov.obywatel.android.DiagnosticComponent
+import pl.gov.obywatel.android.DiagnosticProtocol
+import pl.gov.obywatel.android.DiagnosticStage
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
@@ -253,7 +257,10 @@ class ResumableModelDownloader internal constructor(
     }
 
     @Synchronized
-    override fun download(model: AiModelDescriptor): File {
+    override fun download(model: AiModelDescriptor): File =
+        observeCommunication(DiagnosticComponent.AI, DiagnosticProtocol.HTTPS, DiagnosticStage.AI_MODEL_DOWNLOAD) { downloadArtifact(model) }
+
+    private fun downloadArtifact(model: AiModelDescriptor): File {
         require(model.artifactSizeBytes in 1..maximumBytes) { "Nieprawidłowy rozmiar modelu." }
         require(Regex("^[0-9a-fA-F]{64}$").matches(model.sha256))
         val source = URI(model.sourceUri)

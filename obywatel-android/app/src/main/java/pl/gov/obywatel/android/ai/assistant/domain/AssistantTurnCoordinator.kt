@@ -3,6 +3,11 @@
 package pl.gov.obywatel.android.ai.assistant.domain
 
 import java.util.Collections
+import pl.gov.obywatel.android.CommunicationObservation
+import pl.gov.obywatel.android.DiagnosticComponent
+import pl.gov.obywatel.android.DiagnosticProtocol
+import pl.gov.obywatel.android.DiagnosticStage
+import pl.gov.obywatel.android.DiagnosticError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -68,6 +73,32 @@ class AssistantTurnCoordinator(
         request: LlmRequest,
         policy: AssistantToolSessionPolicy,
         onEvent: suspend (AssistantTurnEvent) -> Unit = {}
+    ): AssistantTurnResult {
+        val observation = CommunicationObservation(DiagnosticComponent.AI,
+            if (provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL) DiagnosticProtocol.LOCAL else DiagnosticProtocol.NONE,
+            DiagnosticStage.AI_GENERATION)
+        return try {
+            val result = runTurn(request, policy, onEvent)
+            when (result) {
+                is AssistantTurnResult.Completed -> observation.success()
+                is AssistantTurnResult.Failed -> observation.failure(when (result.reason) {
+                    AssistantTurnFailure.LOCAL_PROVIDER_REQUIRED -> DiagnosticError.CONFIGURATION
+                    AssistantTurnFailure.PROVIDER_FAILURE -> DiagnosticError.SERVICE_UNAVAILABLE
+                    AssistantTurnFailure.PROVIDER_PROTOCOL_ERROR -> DiagnosticError.PROTOCOL
+                    else -> DiagnosticError.CONFIGURATION
+                })
+            }
+            result
+        } catch (failure: Exception) {
+            observation.failed(failure)
+            throw failure
+        }
+    }
+
+    private suspend fun runTurn(
+        request: LlmRequest,
+        policy: AssistantToolSessionPolicy,
+        onEvent: suspend (AssistantTurnEvent) -> Unit
     ): AssistantTurnResult {
         val completeText = StringBuilder()
         val toolResults = mutableListOf<AssistantTurnToolResult>()
