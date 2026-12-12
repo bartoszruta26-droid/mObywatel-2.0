@@ -7,7 +7,9 @@ plugins {
 
 // Monotoniczny numer kompilacji wspólny dla lokalnych i CI buildów.
  // Pozwala instalatorowi Androida rozpoznać każdą kolejną kompilację jako aktualizację.
-val buildEpochSeconds = System.currentTimeMillis() / 1000L
+val buildEpochSeconds = providers.environmentVariable("OBYWATEL_BUILD_EPOCH")
+    .map { value -> value.toLong().also { require(it in 700_000_001L..2_800_000_000L) } }
+    .orElse(providers.provider { System.currentTimeMillis() / 1000L }).get()
 val monotonicVersionCode = (buildEpochSeconds - 700_000_000L).toInt()
 
 val fullIdentityArtworkDir = layout.buildDirectory.dir("generated/res/fullIdentity")
@@ -40,6 +42,8 @@ android {
                 abiFilters += listOf("arm64-v8a", "x86_64")
                 targets += "obywatel_llama"
                 arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+                val cacheEnabled = providers.environmentVariable("OBYWATEL_ENABLE_CCACHE").orNull == "1"
+                arguments += "-DOBYWATEL_ENABLE_CCACHE=" + if (cacheEnabled) "ON" else "OFF"
             }
         }
     }
