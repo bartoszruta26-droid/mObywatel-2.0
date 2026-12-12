@@ -18,16 +18,16 @@ internal object DocumentProvenance {
     const val LOCAL_PREVIEW_NOTICE =
         "Dokument obywatelski"
     const val IMPORT_NOTICE =
-        "Plik importowany z źródeł zewnętrznych"
+        "Plik importowany — aplikacja nie potwierdza wystawcy, autentyczności ani ważności."
 
     const val LOCAL_PDF_NOTICE = "Dokument wydany na podstawie Art. 75 § 2 k.p.a."
     const val LOCAL_QR_NOTICE = "Kod QR jest identyfikatorem obywatelskim"
 
     // Local records and calendar checks never authenticate an issuer.
     fun localValidityLabel(validity: Boolean?): String = when (validity) {
-        true -> "Status: aktywny"
-        false -> "Status: nieważny"
-        null -> "Status: nieustalony"
+        true -> "Status lokalny: aktywny"
+        false -> "Status lokalny: nieważny"
+        null -> "Status lokalny: nieustalony"
     }
 
     fun notice(origin: DocumentOrigin): String = when (origin) {
