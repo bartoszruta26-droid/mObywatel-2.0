@@ -33,6 +33,11 @@ internal fun supplementalPreviewCaption(value: String, default: String): String?
     cleanPreviewCaption(value).trim().takeIf { it.isNotEmpty() && it != default }
         ?.let { "Adnotacja użytkownika: " + it }
 
+/** Single visible footer: retain provenance and append an optional attributed custom note. */
+internal fun previewBottomCaption(value: String): String =
+    listOfNotNull(DocumentProvenance.LOCAL_PREVIEW_NOTICE,
+        supplementalPreviewCaption(value, DEFAULT_PREVIEW_BOTTOM_CAPTION)).joinToString(" ")
+
 /** Upgrade only the old exact placeholder defaults, never a custom caption. */
 internal fun upgradePreviewCaption(value: String?, top: Boolean): String {
     val default = if (top) DEFAULT_PREVIEW_TOP_CAPTION else DEFAULT_PREVIEW_BOTTOM_CAPTION
@@ -82,31 +87,26 @@ internal fun LocalPreviewCaptionsEditor() {
     var captions by remember(p) { mutableStateOf(LocalPreviewCaptionPreferences.read(p)) }
     var saved by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Domyślne napisy można przywrócić. Własne adnotacje są dodatkowymi napisami i nie zastępują stałego oznaczenia dokumentu nieurzędowego.",
+        Text("Pod kartą wyświetlany jest jeden podpis. Możesz edytować własną adnotację; stała informacja o pochodzeniu lokalnego dokumentu jest zachowana.",
             style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(captions.top, { captions = captions.copy(top = cleanPreviewCaption(it)); saved = false },
-            label = { Text("Tekst nad legitymacją") }, minLines = 2, maxLines = 4,
-            modifier = Modifier.fillMaxWidth().testTag("preview-caption-top"))
         OutlinedTextField(captions.bottom, { captions = captions.copy(bottom = cleanPreviewCaption(it)); saved = false },
-            label = { Text("Tekst pod legitymacją") }, minLines = 2, maxLines = 4,
+            label = { Text("Własna treść pod legitymacją") }, minLines = 2, maxLines = 4,
             modifier = Modifier.fillMaxWidth().testTag("preview-caption-bottom"))
+        Text(previewBottomCaption(captions.bottom), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("preview-caption-combined"))
         Button(onClick = { LocalPreviewCaptionPreferences.save(p, captions); saved = true },
             modifier = Modifier.fillMaxWidth().testTag("preview-captions-save")) { Text("Zapisz napisy") }
-        OutlinedButton(onClick = { captions = LocalPreviewCaptions(); saved = false },
+        OutlinedButton(onClick = { captions = captions.copy(bottom = DEFAULT_PREVIEW_BOTTOM_CAPTION); saved = false },
             modifier = Modifier.fillMaxWidth()) { Text("Przywróć domyślne napisy") }
         if (saved) Text("Zapisano napisy.")
     }
 }
 
 @Composable
-internal fun LocalPreviewUserCaption(top: Boolean) {
+internal fun LocalPreviewFooterCaption() {
     val captions = rememberLocalPreviewCaptions()
-    val note = if (top) supplementalPreviewCaption(captions.top, DEFAULT_PREVIEW_TOP_CAPTION)
-        else supplementalPreviewCaption(captions.bottom, DEFAULT_PREVIEW_BOTTOM_CAPTION)
-    note?.let {
-        Text(it, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-            .testTag(if (top) "preview-user-caption-top" else "preview-user-caption-bottom"),
-            color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center)
-    }
+    Text(previewBottomCaption(captions.bottom),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            .testTag("preview-caption-footer"),
+        color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center)
 }
