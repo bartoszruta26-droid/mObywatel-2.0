@@ -36,10 +36,11 @@ class LocalPreviewCaptionEditorTest {
             composeRule.onNodeWithTag("preview-caption-bottom").performScrollTo().performTextReplacement("Kopia do nauki")
             composeRule.onNodeWithTag("preview-captions-save").performScrollTo().performClick()
             composeRule.runOnIdle {
-                assertEquals(LocalPreviewCaptions("Dawny podpis", "Kopia do nauki"),
+                assertEquals(LocalPreviewCaptions("Dawny podpis", DEFAULT_PREVIEW_BOTTOM_CAPTION + " Kopia do nauki"),
                     LocalPreviewCaptionPreferences.read(preferences))
                 assertTrue(DocumentProvenance.LOCAL_PREVIEW_NOTICE.contains("nieurzędowy"))
             }
+            composeRule.onNodeWithTag("preview-caption-bottom").assertTextContains(DEFAULT_PREVIEW_BOTTOM_CAPTION + " Kopia do nauki")
             composeRule.onNodeWithText("Przywróć domyślne napisy").performScrollTo().performClick()
             composeRule.onNodeWithTag("preview-caption-top").assertDoesNotExist()
             composeRule.onNodeWithTag("preview-caption-bottom").assertTextContains(DEFAULT_PREVIEW_BOTTOM_CAPTION)
