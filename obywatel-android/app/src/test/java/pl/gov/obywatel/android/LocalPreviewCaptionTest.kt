@@ -9,7 +9,7 @@ class LocalPreviewCaptionTest {
     @Test fun fieldsHaveExplicitNonOfficialDefaultsWithoutDuplicatedNotes() {
         val defaults = LocalPreviewCaptions()
         assertEquals("WZÓR • Podgląd lokalny — nie potwierdza autentyczności", defaults.top)
-        assertEquals("Dokument nieurzędowy — nie potwierdza tożsamości ani uprawnień.", defaults.bottom)
+        assertEquals("Podgląd lokalny — aplikacja nie potwierdza autentyczności dokumentu.", defaults.bottom)
         assertNull(supplementalPreviewCaption(defaults.top, DEFAULT_PREVIEW_TOP_CAPTION))
         assertNull(supplementalPreviewCaption(defaults.bottom, DEFAULT_PREVIEW_BOTTOM_CAPTION))
     }
@@ -25,19 +25,27 @@ class LocalPreviewCaptionTest {
         assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption("WZÓR*", true))
         assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption("Dokument nieurzędowy*", false))
         assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption(null, true))
-        assertEquals("Materiał szkoleniowy", upgradePreviewCaption("Materiał szkoleniowy", false))
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION + " Materiał szkoleniowy", upgradePreviewCaption("Materiał szkoleniowy", false))
         assertEquals("", upgradePreviewCaption("", true))
         assertEquals("WZÓR* — adnotacja", upgradePreviewCaption("WZÓR* — adnotacja", true))
     }
 
     @Test fun controlCharactersAndExcessiveLengthAreExcluded() {
         assertEquals("ABC", cleanPreviewCaption("A\nB\u202EC"))
-        assertEquals(MAX_PREVIEW_CAPTION_LENGTH, cleanPreviewCaption("x".repeat(200)).length)
+        assertEquals(MAX_PREVIEW_CAPTION_LENGTH, cleanPreviewCaption("x".repeat(MAX_PREVIEW_CAPTION_LENGTH + 40)).length)
     }
     @Test fun singleFooterRetainsProvenanceAndOptionalUserText() {
-        assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, previewBottomCaption(DEFAULT_PREVIEW_BOTTOM_CAPTION))
-        assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, previewBottomCaption(""))
-        assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE + " Adnotacja użytkownika: Materiał szkoleniowy",
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, previewBottomCaption(DEFAULT_PREVIEW_BOTTOM_CAPTION))
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, previewBottomCaption(""))
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, previewBottomCaption(DocumentProvenance.LOCAL_PREVIEW_NOTICE))
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION + " Materiał szkoleniowy",
             previewBottomCaption("Materiał szkoleniowy"))
+    }
+    @Test fun normalizedCaptionIsIdempotentAndDoesNotLosePrevious160CharacterNote() {
+        val note = "x".repeat(160)
+        val caption = previewBottomCaption(note)
+        assertTrue(caption.endsWith(note))
+        assertEquals(caption, previewBottomCaption(caption))
+        assertEquals(caption, upgradePreviewCaption(caption, false))
     }
 }
