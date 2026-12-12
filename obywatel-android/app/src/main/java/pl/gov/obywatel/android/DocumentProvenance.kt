@@ -10,7 +10,7 @@ package pl.gov.obywatel.android
 internal enum class DocumentOrigin(val label: String) {
     LOCAL_PRIVATE("Dokument obywatelski"),
     LOCAL_ORGANISATIONAL("Dokument organizacyjny"),
-    IMPORTED_UNVERIFIED("Plik importowany — pochodzenie niezweryfikowane"),
+    IMPORTED_UNVERIFIED("Plik importowany"),
     UNKNOWN("Pochodzenie nieustalone")
 }
 
@@ -25,9 +25,9 @@ internal object DocumentProvenance {
 
     // Local records and calendar checks never authenticate an issuer.
     fun localValidityLabel(validity: Boolean?): String = when (validity) {
-        true -> "Status lokalny: aktywny"
-        false -> "Status lokalny: nieważny"
-        null -> "Status lokalny: nieustalony"
+        true -> "Status: aktywny"
+        false -> "Status: nieważny"
+        null -> "Status: nieustalony"
     }
 
     fun notice(origin: DocumentOrigin): String = when (origin) {
