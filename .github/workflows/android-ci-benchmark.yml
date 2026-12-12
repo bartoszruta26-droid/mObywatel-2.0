@@ -66,6 +66,8 @@ jobs:
       - name: Restore compiler results
         id: compiler-cache
         uses: ./.github/actions/android-ci-cache
+        with:
+          profile: build-only
 
       - name: Run paired cold and warm measurements
         run: bash scripts/android_ci_benchmark.sh
@@ -125,13 +127,15 @@ jobs:
       - name: Restore compiler results
         id: compiler-cache
         uses: ./.github/actions/android-ci-cache
+        with:
+          profile: build-only
 
       - name: Check configuration cache storage and reuse
         working-directory: obywatel-android
         run: |
           set -euo pipefail
           for pass in 1 2; do
-            gradle --daemon --max-workers=2 --console=plain --configuration-cache --configuration-cache-problems=fail :app:assembleDebug :app:assembleDebugAndroidTest :pades-android:assembleDebugAndroidTest | tee "$RUNNER_TEMP/config-cache-$pass.log"
+            gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain --configuration-cache --configuration-cache-problems=fail :app:assembleDebug :app:assembleDebugAndroidTest :pades-android:assembleDebugAndroidTest | tee "$RUNNER_TEMP/config-cache-$pass.log"
           done
           grep -E 'Reusing configuration cache|Configuration cache entry reused' "$RUNNER_TEMP/config-cache-2.log"
       - name: Archive configuration cache diagnostics
