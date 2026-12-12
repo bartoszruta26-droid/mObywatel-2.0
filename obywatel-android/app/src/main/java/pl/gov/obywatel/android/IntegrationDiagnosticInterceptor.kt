@@ -8,28 +8,29 @@ import okhttp3.Response
 /** Observe transport metadata only. Never inspect request/response headers, URL or body. */
 internal class IntegrationDiagnosticInterceptor(
     private val component: DiagnosticComponent,
-    private val log: DiagnosticBuffer = AppDiagnostics.log
+    private val log: DiagnosticBuffer = AppDiagnostics.log,
+    private val protocol: DiagnosticProtocol = DiagnosticProtocol.HTTPS
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val start = System.nanoTime()
         fun elapsed() = ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(0)
-        log.record(DiagnosticLevel.VERBOSE, component, DiagnosticProtocol.HTTPS,
+        log.record(DiagnosticLevel.VERBOSE, component, protocol,
             DiagnosticStage.HTTP_REQUEST, DiagnosticOutcome.START)
         return try {
             val response = chain.proceed(chain.request())
             log.record(
-                if (response.isSuccessful) DiagnosticLevel.DEBUG else DiagnosticLevel.ERROR,
-                component, DiagnosticProtocol.HTTPS, DiagnosticStage.HTTP_REQUEST,
-                if (response.isSuccessful) DiagnosticOutcome.OK else DiagnosticOutcome.ERROR,
+                if (response.code in 200..399) DiagnosticLevel.DEBUG else DiagnosticLevel.ERROR,
+                component, protocol, DiagnosticStage.HTTP_REQUEST,
+                if (response.code in 200..399) DiagnosticOutcome.OK else DiagnosticOutcome.ERROR,
                 elapsedMillis = elapsed(),
-                error = if (response.isSuccessful) null else DiagnosticError.HTTP_STATUS,
+                error = communicationHttpError(response.code),
                 httpStatus = response.code
             )
             response
         } catch (failure: Exception) {
             val cancelled = chain.call().isCanceled()
             log.record(if (cancelled) DiagnosticLevel.DEBUG else DiagnosticLevel.ERROR,
-                component, DiagnosticProtocol.HTTPS, DiagnosticStage.HTTP_REQUEST,
+                component, protocol, DiagnosticStage.HTTP_REQUEST,
                 if (cancelled) DiagnosticOutcome.CANCELLED else DiagnosticOutcome.ERROR,
                 elapsedMillis = elapsed(), error = if (cancelled) null else diagnosticError(failure))
             throw failure
