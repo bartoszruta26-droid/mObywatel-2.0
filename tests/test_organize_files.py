@@ -35,6 +35,25 @@ class OrganizeFilesTests(unittest.TestCase):
             "content",
         )
 
+    def test_only_double_underscores_create_directory_levels(self):
+        flat = self.source / "run_01.txt"
+        nested = self.source / "folder_name__sample_01.txt"
+        flat.write_bytes(b"flat file")
+        nested.write_bytes(b"nested file")
+
+        result = organize_files(str(self.source), str(self.output))
+
+        self.assertEqual(result["processed"], 2)
+        self.assertEqual(result["skipped"], 0)
+        self.assertEqual(
+            sorted(p.relative_to(self.output).as_posix() for p in self.output.rglob("*")),
+            ["folder_name", "folder_name/sample_01.txt", "run_01.txt"],
+        )
+        self.assertEqual((self.output / flat.name).read_bytes(), flat.read_bytes())
+        self.assertEqual(
+            (self.output / "folder_name" / "sample_01.txt").read_bytes(), nested.read_bytes()
+        )
+
     def test_cli_preserves_bytes_and_source_with_unicode_path(self):
         source_file = self.source / "Próba danych__zestaw.bin"
         payload = b"\x00\xffneutral\r\n"

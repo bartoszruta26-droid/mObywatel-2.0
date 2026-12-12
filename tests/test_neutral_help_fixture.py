@@ -50,6 +50,24 @@ class NeutralHelpFixtureTests(unittest.TestCase):
         self.assertEqual(parsed.targets["poczatek"], [("h1", "-1")])
 
 
+    def test_heading_outline_has_one_page_title_then_the_topics_section(self):
+        class HeadingParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.headings = []
+
+            def handle_starttag(self, tag, attrs):
+                if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                    self.headings.append((tag, dict(attrs).get("id")))
+
+        parser = HeadingParser()
+        parser.feed(self.html)
+        parser.close()
+        self.assertEqual(
+            parser.headings, [("h1", "poczatek"), ("h2", "tematy")],
+            "The page and its topics must have a clear two-level outline.",
+        )
+
     def test_expandable_topic_labels_identify_their_subjects(self):
         labels = re.findall(r"<summary>([^<]+)</summary>", self.html)
         self.assertEqual(labels, [
