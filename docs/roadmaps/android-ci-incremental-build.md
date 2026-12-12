@@ -75,3 +75,12 @@ Baza etapu: b511a93ae03dcf87b046e9fe81a3c3a4ac6a0c41. Jej Android prototype buil
 - Focused motion z użyciem wspólnego APK (job 150553904435): 19 testów, 1 timeout po powrocie hosta z tła. Test uprzednio zerował zewnętrzną obserwację przy zatrzymanym hoście i oczekiwał nowej kompozycji nawet jeśli stany zostały scalone. Zmieniono synchronizację: rzeczywisty stan STARTED i sprawdzenie resumed=false oraz isActive=false przed CREATED; po powrocie oczekujemy resumed=true. Nie zmieniano logiki produkcyjnej ani wymagań testu. Wymaga nowego CI.
 - Pełny przebieg GUI zbiera wyniki obu zestawów app i PAdES nawet przy błędzie jednego. Oba muszą przejść, żeby kontrola była zielona.
 - Kolejne scalenie dopiero po zielonej walidacji; nie obchodzimy niepowodzeń pochodzenia dokumentów i nie publikujemy nowego APK z czerwonego CI.
+
+
+## Etap 5 — diagnostyka pełnego przebiegu
+
+- Head de21cb0472d78ac308433965d1634d69bfb9f1ef: mediana cold 353 s / warm 16 s, 22,06x (48952371547). Strict configuration cache, podpis próbny i API 26 ponownie zaliczone.
+- Parity API 34 ponownie wykazał to samo 353/354 w aplikacji i 4/4 PAdES. Niezależny job GUI zebrał oba wyniki mimo błędu aplikacji. Testy JVM: 1705 wykonanych, 5 failed, 3 skipped. Przyczyny w pochodzeniu dokumentów pozostają bez zmian.
+- Focused motion 19 testów: dwie zgłoszone awarie jednego testu (ActivityScenario NullPointerException przy powrocie i zamknięciu; last stage STARTED). Poprzedni dodatkowy stan STARTED zastąpiono bezpośrednim CREATED/RESUMED jak w pierwotnym teście. Nowe kryterium: rzeczywisty stan ActivityScenario i nowa sekwencja rejestracji obserwatora, bez ręcznego zerowania stanu UI. Niezmienione testy kontrolowanego cyklu życia nadal sprawdzają wstrzymanie animacji. Jest to hipoteza naprawy, nie potwierdzony wynik.
+- Obie procedury JVM uruchamiają wszystkie trzy moduły z --continue i archiwizują XML nawet przy błędzie; kod wyjścia Gradle nadal blokuje publikację. Ułatwia to pełną diagnostykę bez pomijania nieudanych kontroli.
+- Nie zmieniano stopki, tekstów pochodzenia dokumentów ani asercji LocalPreviewCaption/DocumentProvenance. Scalenie i publikacja pozostają uzależnione od poprawności wszystkich bramek.
