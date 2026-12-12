@@ -40,4 +40,12 @@ class ChatGptCommunicationDiagnosticsTest {
         recordHandoffEnded(log)
         assertTrue(log.state.value.events.isEmpty())
     }
+    @Test fun completedLocalExchangeEndsWithoutClaimingRemoteExecution() {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.DEBUG) }
+        recordHandoffEnded(log, replyAccepted = true)
+        val event = log.state.value.events.single()
+        assertEquals(DiagnosticStage.HANDOFF_END, event.stage)
+        assertEquals(DiagnosticOutcome.OK, event.outcome)
+        assertEquals(DiagnosticProtocol.LOCAL, event.protocol)
+    }
 }
