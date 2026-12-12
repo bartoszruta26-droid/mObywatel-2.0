@@ -151,12 +151,7 @@ internal fun <T> diagnoseMailStage(
         throw cancelled
     } catch (failure: Exception) {
         val error = diagnosticError(failure)
-        val refusal = if (stage == DiagnosticStage.CONNECT_AND_AUTH && error == DiagnosticError.AUTHENTICATION) {
-            generateSequence<Throwable>(failure) { it.cause }.take(12)
-                .filterIsInstance<jakarta.mail.AuthenticationFailedException>()
-                .map { classifyMailAuthRefusal(protocol, it.message) }
-                .firstOrNull { it != MailAuthRefusal.UNSPECIFIED } ?: MailAuthRefusal.UNSPECIFIED
-        } else null
+        val refusal = if (stage == DiagnosticStage.CONNECT_AND_AUTH) mailAuthRefusalFromFailure(protocol, failure) else null
         log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MAIL, protocol, stage,
             DiagnosticOutcome.ERROR, auth, port, elapsed(), error, authRefusal = refusal)
         throw failure
