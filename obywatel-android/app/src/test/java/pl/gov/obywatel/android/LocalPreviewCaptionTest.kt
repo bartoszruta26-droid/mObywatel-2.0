@@ -32,6 +32,6 @@ class LocalPreviewCaptionTest {
 
     @Test fun controlCharactersAndExcessiveLengthAreExcluded() {
         assertEquals("ABC", cleanPreviewCaption("A\nB\u202EC"))
-        assertEquals(MAX_PREVIEW_CAPTION_LENGTH, cleanPreviewCaption("x".repeat(200)).length)*/
-    }
+        assertEquals(MAX_PREVIEW_CAPTION_LENGTH, cleanPreviewCaption("x".repeat(200)).length)
+    }*/
 }
