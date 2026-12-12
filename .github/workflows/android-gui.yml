@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-gui-${{ github.workflow }}-${{ github.ref }}
@@ -27,8 +27,9 @@ concurrency:
 jobs:
   android:
     name: Android tests and debug APK
-    # This job publishes on main only after the minimum-API JNI gate succeeds.
-    needs: native-api26
+    # The API 34 and API 26 validation jobs can run concurrently.
+    outputs:
+      stable-signing: ${{ steps.configure-stable-signing.outputs.configured }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -166,9 +167,43 @@ jobs:
           path: obywatel-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Prepare APK checksum
+      - name: Prepare verified APK transport for publisher
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: sha256sum obywatel-android/app/build/outputs/apk/debug/app-debug.apk > obywatel-android/app/build/outputs/apk/debug/app-debug.apk.sha256
+        run: |
+          cd obywatel-android/app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
+
+      - name: Upload internal publish input
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-android-publish-input
+          path: |
+            obywatel-android/app/build/outputs/apk/debug/app-debug.apk
+            obywatel-android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish APK after all Android validation
+    needs: [android, native-api26]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested APK from this workflow
+        uses: actions/download-artifact@v4
+        with:
+          name: tested-android-publish-input
+          path: ${{ runner.temp }}/tested-android-publish
+
+      - name: Verify transported APK checksum and ZIP integrity
+        run: |
+          cd "$RUNNER_TEMP/tested-android-publish"
+          test -s app-debug.apk
+          sha256sum -c app-debug.apk.sha256
+          unzip -tq app-debug.apk
 
       - name: Move debug-latest tag to the tested commit
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -207,12 +242,12 @@ jobs:
           overwrite_files: true
           body: |
             APK z kompilacji commit ${{ github.sha }}.
-            Tryb podpisu: ${{ steps.configure-stable-signing.outputs.configured == 'true' && 'stabilny klucz wydania' || 'tymczasowy klucz debugowy GitHub Actions' }}.
+            Tryb podpisu: ${{ needs.android.outputs.stable-signing == 'true' && 'stabilny klucz wydania' || 'tymczasowy klucz debugowy GitHub Actions' }}.
 
-            ${{ steps.configure-stable-signing.outputs.configured != 'true' && 'Ważne: to wydanie testowe. Android może wymagać odinstalowania poprzedniej aplikacji przed instalacją; nie jest to aktualizacja podpisana dotychczasowym kluczem.' || 'Wydanie podpisane skonfigurowanym kluczem aplikacji.' }}
+            ${{ needs.android.outputs.stable-signing != 'true' && 'Ważne: to wydanie testowe. Android może wymagać odinstalowania poprzedniej aplikacji przed instalacją; nie jest to aktualizacja podpisana dotychczasowym kluczem.' || 'Wydanie podpisane skonfigurowanym kluczem aplikacji.' }}
           files: |
-            obywatel-android/app/build/outputs/apk/debug/app-debug.apk
-            obywatel-android/app/build/outputs/apk/debug/app-debug.apk.sha256
+            ${{ runner.temp }}/tested-android-publish/app-debug.apk
+            ${{ runner.temp }}/tested-android-publish/app-debug.apk.sha256
           fail_on_unmatched_files: true
 
   native-api26:
