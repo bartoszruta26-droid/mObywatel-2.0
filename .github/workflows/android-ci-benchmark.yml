@@ -147,3 +147,18 @@ jobs:
             ${{ runner.temp }}/config-cache-*.log
             obywatel-android/build/reports/configuration-cache/
           if-no-files-found: warn
+  summary:
+    name: Compare all six compilation timings
+    needs: benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-benchmark-*
+          path: ${{ runner.temp }}/benchmark-results
+          merge-multiple: false
+      - name: Report median measured speedup
+        run: python3 scripts/android_ci_benchmark_summary.py "$RUNNER_TEMP/benchmark-results" | tee -a "$GITHUB_STEP_SUMMARY"
