@@ -101,11 +101,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            if [ "${{ steps.shared.outputs.ready }}" = "true" ]; then
-              python3 scripts/android_ci_instrumentation.py --target-apk "$RUNNER_TEMP/focused-shared-apks/app-debug.apk" --test-apk "$RUNNER_TEMP/focused-shared-apks/app-test.apk" --runner pl.gov.obywatel.android.prototype.test/androidx.test.runner.AndroidJUnitRunner --class-filter pl.gov.obywatel.android.PublicTestBrowserBoundaryTest --report "$RUNNER_TEMP/focused-instrumentation/result.txt" --timeout 1800
-            else
-              gradle -p obywatel-android --daemon --max-workers=2 --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.PublicTestBrowserBoundaryTest
-            fi
+            if [ "${{ steps.shared.outputs.ready }}" = "true" ]; then python3 scripts/android_ci_instrumentation.py --target-apk "$RUNNER_TEMP/focused-shared-apks/app-debug.apk" --test-apk "$RUNNER_TEMP/focused-shared-apks/app-test.apk" --runner pl.gov.obywatel.android.prototype.test/androidx.test.runner.AndroidJUnitRunner --class-filter pl.gov.obywatel.android.PublicTestBrowserBoundaryTest --report "$RUNNER_TEMP/focused-instrumentation/result.txt" --timeout 1800; else gradle -p obywatel-android --daemon --max-workers=2 --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.PublicTestBrowserBoundaryTest; fi
 
       - name: Report native compiler cache statistics
         if: always()
