@@ -4,6 +4,12 @@ package pl.gov.obywatel.android.network.tor
 
 import android.content.Context
 import okhttp3.OkHttpClient
+import pl.gov.obywatel.android.CommunicationObservation
+import pl.gov.obywatel.android.DiagnosticComponent
+import pl.gov.obywatel.android.DiagnosticProtocol
+import pl.gov.obywatel.android.DiagnosticStage
+import pl.gov.obywatel.android.DiagnosticError
+import pl.gov.obywatel.android.IntegrationDiagnosticInterceptor
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.Proxy
@@ -32,9 +38,11 @@ object TorEndpointProbe {
         if (!force && cached != null && now - cached.checkedAt < if (cached.isTor) 60_000L else 15_000L) {
             return cached.isTor
         }
+        val observation = CommunicationObservation(DiagnosticComponent.TOR, DiagnosticProtocol.SOCKS_HTTPS, DiagnosticStage.TOR_VERIFY)
         val result = runCatching {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(endpoint.host, endpoint.port))
             val client = OkHttpClient.Builder().proxy(proxy)
+                .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.TOR, protocol = DiagnosticProtocol.SOCKS_HTTPS))
                 .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
                 .callTimeout(12, TimeUnit.SECONDS).followRedirects(false).cache(null).build()
             val request = Request.Builder().url("https://check.torproject.org/api/ip")
@@ -43,7 +51,13 @@ object TorEndpointProbe {
                 if (!response.isSuccessful) false
                 else JSONObject(response.body?.string().orEmpty()).optBoolean("IsTor", false)
             }
-        }.getOrDefault(false)
+        }.fold(onSuccess = {
+            if (it) observation.success() else observation.failure(DiagnosticError.SERVICE_UNAVAILABLE)
+            it
+        }, onFailure = {
+            observation.failed(it)
+            false
+        })
         cache[key] = Result(result, now)
         return result
     }
