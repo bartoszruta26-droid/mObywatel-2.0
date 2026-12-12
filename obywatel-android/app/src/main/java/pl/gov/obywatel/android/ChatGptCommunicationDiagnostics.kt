@@ -51,7 +51,7 @@ internal fun <T> observeHandoffStage(
 }
 
 /** User ended the local handoff; remote receipt or cancellation is not observable. */
-internal fun recordHandoffEnded(log: DiagnosticBuffer = AppDiagnostics.log) {
+internal fun recordHandoffEnded(log: DiagnosticBuffer = AppDiagnostics.log, replyAccepted: Boolean = false) {
     log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.CHATGPT, DiagnosticProtocol.LOCAL,
-        DiagnosticStage.HANDOFF_END, DiagnosticOutcome.CANCELLED)
+        DiagnosticStage.HANDOFF_END, if (replyAccepted) DiagnosticOutcome.OK else DiagnosticOutcome.CANCELLED)
 }
