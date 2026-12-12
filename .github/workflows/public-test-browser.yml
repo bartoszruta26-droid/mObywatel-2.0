@@ -12,6 +12,7 @@ on:
       - "obywatel-android/app/src/main/AndroidManifest.xml"
       - "obywatel-android/app/build.gradle.kts"
       - ".github/workflows/public-test-browser.yml"
+      - ".github/actions/android-ci-cache/**"
 
 permissions:
   contents: read
@@ -56,13 +57,21 @@ jobs:
             ${{ steps.native-toolchain.outputs.cmake }}
           key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
 
-      - name: Install pinned Android native toolchain
-        run: sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+      - name: Install pinned Android native toolchain if missing
+        run: |
+          if [ ! -x "$ANDROID_HOME/ndk/29.0.13113456/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || [ ! -x "$ANDROID_HOME/cmake/3.31.6/bin/cmake" ]; then
+            sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' }}
+
+      - name: Restore compiler results
+        id: compiler-cache
+        uses: ./.github/actions/android-ci-cache
 
       - name: Enable KVM access
         run: |
@@ -79,7 +88,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            gradle -p obywatel-android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.PublicTestBrowserBoundaryTest
+            gradle -p obywatel-android --daemon --max-workers=2 --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.PublicTestBrowserBoundaryTest
+
+      - name: Report native compiler cache statistics
+        if: always()
+        run: |
+          if command -v ccache >/dev/null && [ -n "${CCACHE_DIR:-}" ]; then
+            ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Archive focused test results
         if: always()
