@@ -13,8 +13,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-internal const val DEFAULT_PREVIEW_TOP_CAPTION = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności"
-internal const val DEFAULT_PREVIEW_BOTTOM_CAPTION = "Podgląd lokalny — aplikacja nie potwierdza autentyczności dokumentu."
+internal const val DEFAULT_PREVIEW_TOP_CAPTION = ""
+internal const val DEFAULT_PREVIEW_BOTTOM_CAPTION = ""
 internal const val MAX_PREVIEW_CAPTION_LENGTH = 240
 
 internal data class LocalPreviewCaptions(
@@ -46,7 +46,7 @@ internal fun previewBottomCaption(value: String): String {
 /** Upgrade only the old exact placeholder defaults, never a custom caption. */
 internal fun upgradePreviewCaption(value: String?, top: Boolean): String {
     val default = if (top) DEFAULT_PREVIEW_TOP_CAPTION else DEFAULT_PREVIEW_BOTTOM_CAPTION
-    val legacy = if (top) "WZÓR*" else "Dokument nieurzędowy*"
+    val legacy = if (top) "" else ""
     return if (value == null || value == legacy) default
     else if (top) cleanPreviewCaption(value) else previewBottomCaption(value)
 }
