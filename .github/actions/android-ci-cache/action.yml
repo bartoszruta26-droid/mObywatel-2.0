@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: EUPL-1.2
 name: Android CI compiler cache
 description: Restore bounded native object cache and keep version stable within a runner job
+inputs:
+  profile:
+    description: build-only for compile jobs; combined for jobs with an emulator
+    default: combined
+    required: false
 outputs:
   native-cache-key:
     description: Exact key for the native object cache
@@ -23,6 +28,23 @@ runs:
         ccache --version
         echo "OBYWATEL_BUILD_EPOCH=$(date -u +%s)" >> "$GITHUB_ENV"
         echo "OBYWATEL_ENABLE_CCACHE=1" >> "$GITHUB_ENV"
+        # Leave memory for Kotlin, native compiler processes, and the OS.
+        available_kib=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+        cpus=$(nproc)
+        heap=2048
+        workers=2
+        if [ "${{ inputs.profile }}" = "build-only" ]; then
+          if [ "$available_kib" -ge 12582912 ] && [ "$cpus" -ge 4 ]; then
+            heap=4096
+            workers=3
+          elif [ "$available_kib" -ge 8388608 ]; then
+            heap=3072
+          fi
+        fi
+        if [ "$cpus" -lt "$workers" ]; then workers="$cpus"; fi
+        echo "OBYWATEL_GRADLE_WORKERS=$workers" >> "$GITHUB_ENV"
+        echo "OBYWATEL_GRADLE_HEAP_MB=$heap" >> "$GITHUB_ENV"
+        printf 'Gradle heap: %s MiB; workers: %s; available memory: %s KiB\n' "$heap" "$workers" "$available_kib" >> "$GITHUB_STEP_SUMMARY"
         echo "CCACHE_DIR=$RUNNER_TEMP/obywatel-ccache" >> "$GITHUB_ENV"
         echo "CCACHE_MAXSIZE=600M" >> "$GITHUB_ENV"
         echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
