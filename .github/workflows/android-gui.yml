@@ -124,7 +124,19 @@ jobs:
 
       - name: Run Android unit tests
         working-directory: obywatel-android
-        run: gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+        run: gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain --continue :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+
+      - name: Archive all JVM unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-build-jvm-reports
+          path: |
+            obywatel-android/app/build/test-results/testDebugUnitTest/
+            obywatel-android/pades-validator/build/test-results/test/
+            obywatel-android/pades-android/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Report compiler cache statistics
         if: always()
