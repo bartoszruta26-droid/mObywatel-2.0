@@ -9,6 +9,7 @@ class LocalPreviewCaptionTest {
     // Functional tests check the source of defaults and rendering behavior,
     // not the exact editorial wording. DocumentProvenanceTest independently
     // verifies that mandatory provenance information remains accurate.
+    // Exact presentation of the user annotation is tested in LocalPreviewCaptionStyleTest.
     @Test fun fieldsUseConfiguredDefaultsWithoutDuplicatedNotes() {
         val defaults = LocalPreviewCaptions()
         assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, defaults.top)
@@ -22,8 +23,9 @@ class LocalPreviewCaptionTest {
         for (default in listOf(DEFAULT_PREVIEW_TOP_CAPTION, DEFAULT_PREVIEW_BOTTOM_CAPTION)) {
             assertNull(supplementalPreviewCaption("", default))
             assertNull(supplementalPreviewCaption("   ", default))
-            assertEquals("Adnotacja użytkownika: Materiał szkoleniowy",
-                supplementalPreviewCaption("  Materiał szkoleniowy  ", default))
+            val note = requireNotNull(supplementalPreviewCaption("  Materiał szkoleniowy  ", default))
+            assertTrue(note.startsWith("Adnotacja użytkownika:"))
+            assertEquals("Materiał szkoleniowy", note.substringAfter(':').trim())
         }
     }
 
