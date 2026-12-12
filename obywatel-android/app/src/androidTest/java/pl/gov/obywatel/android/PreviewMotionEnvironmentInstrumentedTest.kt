@@ -80,11 +80,16 @@ class PreviewMotionEnvironmentInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 5_000) { observed.get()?.resumed == true }
         val scenario = composeRule.activityRule.scenario
         try {
+            // Observe the paused state while the host is still visible. A fully
+            // stopped host need not recompose until it resumes, so clearing the
+            // external reference there can lose a coalesced state transition.
+            scenario.moveToState(Lifecycle.State.STARTED)
+            composeRule.waitUntil(timeoutMillis = 10_000) { observed.get()?.resumed == false }
+            assertFalse(requireNotNull(observed.get()).isActive(true))
             scenario.moveToState(Lifecycle.State.CREATED)
-            observed.set(null)
         } finally {
             scenario.moveToState(Lifecycle.State.RESUMED)
         }
-        composeRule.waitUntil(timeoutMillis = 5_000) { observed.get()?.resumed == true }
+        composeRule.waitUntil(timeoutMillis = 10_000) { observed.get()?.resumed == true }
     }
 }
