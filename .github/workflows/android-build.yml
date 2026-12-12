@@ -9,10 +9,12 @@ on:
     paths:
       - "obywatel-android/**"
       - ".github/workflows/android-build.yml"
+      - ".github/actions/android-ci-cache/**"
   pull_request:
     paths:
       - "obywatel-android/**"
       - ".github/workflows/android-build.yml"
+      - ".github/actions/android-ci-cache/**"
   workflow_dispatch:
 
 permissions:
@@ -55,17 +57,25 @@ jobs:
             ${{ steps.native-toolchain.outputs.cmake }}
           key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
 
-      - name: Install pinned Android native toolchain
-        run: sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+      - name: Install pinned Android native toolchain if missing
+        run: |
+          if [ ! -x "$ANDROID_HOME/ndk/29.0.13113456/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || [ ! -x "$ANDROID_HOME/cmake/3.31.6/bin/cmake" ]; then
+            sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+          fi
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' }}
+
+      - name: Restore compiler results
+        id: compiler-cache
+        uses: ./.github/actions/android-ci-cache
 
       - name: Run Android JVM unit tests
         working-directory: obywatel-android
-        run: gradle --no-daemon :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+        run: gradle --daemon --max-workers=2 --console=plain :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
 
       - name: Validate DOCX package with LibreOffice Writer
         run: |
@@ -104,7 +114,21 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: obywatel-android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --daemon --max-workers=2 --console=plain :app:assembleDebug
+
+      - name: Report native compiler cache statistics
+        if: always()
+        run: |
+          if command -v ccache >/dev/null && [ -n "${CCACHE_DIR:-}" ]; then
+            ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save reusable native compilation results on main only
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.compiler-cache.outputs.native-cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/obywatel-ccache
+          key: ${{ steps.compiler-cache.outputs.native-cache-key }}
 
       - name: Upload standalone debug APK
         uses: actions/upload-artifact@v7
