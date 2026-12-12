@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -25,7 +26,7 @@ import org.junit.Test
 class LocalPreviewLayoutTest {
     @get:Rule val composeRule = createComposeRule()
 
-    private val notice = "WZÓR • Podgląd lokalny — nie potwierdza autentyczności"
+    private val notice = DocumentProvenance.LOCAL_PREVIEW_NOTICE
 
     // A deliberately fictitious sample: no real personal data, no institutional marks,
     // no actual document number, no validity assertion and no sharing actions.
@@ -57,35 +58,35 @@ class LocalPreviewLayoutTest {
         }
     }
 
-    private fun assertNoticeAndStaticControl() {
-        composeRule.onNodeWithText(notice).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Animuj").performScrollTo().assertIsDisplayed()
+    private fun assertNoticeAndMotionControl() {
+        composeRule.onNodeWithText(notice, substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("Animuj") or hasText("Wyłącz animację")).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun portraitSampleKeepsPermanentLocalNotice() {
         composeRule.setContent { MaterialTheme { Sample("PIONOWA", "__sample_test_a") } }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
     }
 
     @Test fun landscapeSampleKeepsPermanentLocalNotice() {
         composeRule.setContent { MaterialTheme { Sample("POZIOMA", "__sample_test_b") } }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
     }
 
     @Test fun changingOrientationKeepsNoticeAndStaticControl() {
         val orientation = mutableStateOf("PIONOWA")
         composeRule.setContent { MaterialTheme { Sample(orientation.value, "__sample_test_c") } }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
         composeRule.runOnIdle { orientation.value = "POZIOMA" }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
     }
 
     @Test fun switchingFictitiousSamplesKeepsLocalNotice() {
         val key = mutableStateOf("__sample_test_d")
         composeRule.setContent { MaterialTheme { Sample("POZIOMA", key.value) } }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
         composeRule.runOnIdle { key.value = "__sample_test_e" }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
     }
 
     @Test fun themeAndWidthChangeKeepNoticeAndStaticControl() {
@@ -96,11 +97,11 @@ class LocalPreviewLayoutTest {
                 Sample("POZIOMA", "__sample_test_f", width.value)
             }
         }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
         composeRule.runOnIdle {
             dark.value = true
             width.value = 220
         }
-        assertNoticeAndStaticControl()
+        assertNoticeAndMotionControl()
     }
 }
