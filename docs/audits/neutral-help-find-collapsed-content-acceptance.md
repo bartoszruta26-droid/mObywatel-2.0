@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+
 # Neutralna Pomoc: wyszukiwanie tekstu w zwiniętym temacie
 
 Próba dotyczy wyłącznie [samodzielnej makiety HTML](fixtures/neutral-help-accordion.html).
