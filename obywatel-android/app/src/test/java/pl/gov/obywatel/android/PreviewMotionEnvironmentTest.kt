@@ -86,4 +86,16 @@ class PreviewMotionEnvironmentTest {
         assertTrue(unknown.copy(allowed = true, readAvailable = true).isActive(true))
         assertTrue(observedPreviewMotionEnvironment(false, true, false).shouldClearRequest())
     }
+    @Test fun observerFailureIsDebugOnlyAndDoesNotDisableMotion() {
+        val log = DiagnosticBuffer()
+        recordPreviewMotionObserverRegistration(false, log)
+        assertTrue(log.state.value.events.isEmpty())
+        log.setLevel(DiagnosticLevel.DEBUG)
+        recordPreviewMotionObserverRegistration(false, log)
+        val event = log.state.value.events.single()
+        assertEquals(DiagnosticStage.MOTION_OBSERVER_REGISTRATION, event.stage)
+        assertEquals(DiagnosticLevel.DEBUG, event.level)
+        assertEquals(DiagnosticOutcome.ERROR, event.outcome)
+        assertTrue(observedPreviewMotionEnvironment(true, true, false).isActive(true))
+    }
 }
