@@ -72,10 +72,12 @@ jobs:
       - name: Restore compiler results
         id: compiler-cache
         uses: ./.github/actions/android-ci-cache
+        with:
+          profile: build-only
 
       - name: Run Android JVM unit tests
         working-directory: obywatel-android
-        run: gradle --daemon --max-workers=2 --console=plain --profile :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+        run: gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain --profile :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
 
       - name: Validate DOCX package with LibreOffice Writer
         run: |
@@ -119,7 +121,7 @@ jobs:
         run: |
           cache_args=()
           if [ "$STABLE_SIGNING" = "true" ]; then cache_args+=(--no-build-cache); fi
-          gradle --daemon --max-workers=2 --console=plain --profile "${cache_args[@]}" :app:assembleDebug
+          gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain --profile "${cache_args[@]}" :app:assembleDebug
 
       - name: Report native compiler cache statistics
         if: always()
