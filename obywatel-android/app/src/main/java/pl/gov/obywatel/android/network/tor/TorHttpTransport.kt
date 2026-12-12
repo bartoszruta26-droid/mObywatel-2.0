@@ -3,6 +3,9 @@
 package pl.gov.obywatel.android.network.tor
 
 import okhttp3.OkHttpClient
+import pl.gov.obywatel.android.DiagnosticComponent
+import pl.gov.obywatel.android.DiagnosticProtocol
+import pl.gov.obywatel.android.IntegrationDiagnosticInterceptor
 import okhttp3.Request
 import okhttp3.Response
 import java.io.Closeable
@@ -123,6 +126,7 @@ class TorHttpTransport(
     private val directClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .proxy(Proxy.NO_PROXY)
+            .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.TOR, protocol = DiagnosticProtocol.DIRECT_HTTPS))
             .connectTimeout(policy.connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(policy.readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .followRedirects(false)
@@ -137,6 +141,7 @@ class TorHttpTransport(
         clientCache.getOrPut(endpoint) {
             OkHttpClient.Builder()
                 .proxy(endpoint.asJavaProxy())
+                .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.TOR, protocol = DiagnosticProtocol.SOCKS_HTTPS))
                 .connectTimeout(policy.connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
                 .readTimeout(policy.readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
                 .followRedirects(false)
