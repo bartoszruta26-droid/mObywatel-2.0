@@ -6,19 +6,40 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalPreviewCaptionTest {
-    @Test fun fieldsHaveExplicitNonOfficialDefaultsWithoutDuplicatedNotes() {
+    // Functional tests check the source of defaults and rendering behavior,
+    // not the exact editorial wording. DocumentProvenanceTest independently
+    // verifies that mandatory provenance information remains accurate.
+    @Test fun fieldsUseConfiguredDefaultsWithoutDuplicatedNotes() {
         val defaults = LocalPreviewCaptions()
-        assertEquals("WZÓR • Podgląd lokalny — nie potwierdza autentyczności", defaults.top)
-        assertEquals("Dokument nieurzędowy — nie potwierdza tożsamości ani uprawnień.", defaults.bottom)
+        assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, defaults.top)
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, defaults.bottom)
+        assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, defaults.bottom)
         assertNull(supplementalPreviewCaption(defaults.top, DEFAULT_PREVIEW_TOP_CAPTION))
         assertNull(supplementalPreviewCaption(defaults.bottom, DEFAULT_PREVIEW_BOTTOM_CAPTION))
     }
 
-    @Test fun optionalNotesAreExplicitlyAttributedAndCannotSupplyTheProvenanceNotice() {
-        assertNull(supplementalPreviewCaption("", DEFAULT_PREVIEW_TOP_CAPTION))
-        assertEquals("Adnotacja użytkownika: Materiał szkoleniowy",
-            supplementalPreviewCaption("Materiał szkoleniowy", DEFAULT_PREVIEW_TOP_CAPTION))
-        assertTrue(DocumentProvenance.LOCAL_PREVIEW_NOTICE.contains("nieurzędowy"))
+    @Test fun optionalNotesAreExplicitlyAttributedInBothFields() {
+        for (default in listOf(DEFAULT_PREVIEW_TOP_CAPTION, DEFAULT_PREVIEW_BOTTOM_CAPTION)) {
+            assertNull(supplementalPreviewCaption("", default))
+            assertNull(supplementalPreviewCaption("   ", default))
+            assertEquals("Adnotacja użytkownika: Materiał szkoleniowy",
+                supplementalPreviewCaption("  Materiał szkoleniowy  ", default))
+        }
+    }
+
+    @Test fun customCaptionsRemainIndependent() {
+        val defaults = LocalPreviewCaptions()
+        val topChanged = defaults.copy(top = "Przykładowy nagłówek")
+        assertEquals(defaults.bottom, topChanged.bottom)
+        val bottomChanged = defaults.copy(bottom = "Przykładowa stopka")
+        assertEquals(defaults.top, bottomChanged.top)
+        assertEquals("Przykładowy nagłówek", upgradePreviewCaption(topChanged.top, true))
+        assertEquals("Przykładowa stopka", upgradePreviewCaption(bottomChanged.bottom, false))
+    }
+
+    @Test fun permanentHeaderStillIdentifiesUnverifiedLocalPreview() {
+        assertTrue(DEFAULT_PREVIEW_TOP_CAPTION.contains("Podgląd lokalny", ignoreCase = true))
+        assertTrue(DEFAULT_PREVIEW_TOP_CAPTION.contains("nie potwierdza autentyczności", ignoreCase = true))
     }
 
     @Test fun legacyPlaceholdersMigrateWithoutOverwritingCustomValues() {
