@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
 # SPDX-License-Identifier: EUPL-1.2
-name: Reuse same-PR Android build
-description: Reuse only a matching revision artifact for focused tests, never for publishing
+name: Reuse same-revision Android build
+description: Reuse only a matching revision artifact for validation and standalone build output
 outputs:
   ready:
     description: Shared APK set was downloaded and verified
@@ -9,25 +9,28 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Locate matching shared build for this PR
+    - name: Locate matching shared build for this event
       id: locate
-      if: github.event_name == 'pull_request' && github.base_ref == 'main'
+      if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
       continue-on-error: true
       uses: actions/github-script@v7
       with:
         script: |
           const pr = context.payload.pull_request;
           const repo = context.repo;
+          const isPR = context.eventName === 'pull_request';
+          const expectedHead = isPR ? pr.head.sha : context.sha;
+          const expectedRepo = isPR ? pr.head.repo.full_name : `${repo.owner}/${repo.repo}`;
           for (let attempt = 0; attempt < 12; attempt++) {
             const response = await github.rest.actions.listWorkflowRuns({
-              ...repo, workflow_id: 'android-gui.yml', event: 'pull_request',
-              head_sha: pr.head.sha, per_page: 20
+              ...repo, workflow_id: 'android-gui.yml', event: context.eventName,
+              head_sha: expectedHead, per_page: 20
             });
             const candidates = response.data.workflow_runs.filter(run =>
-              run.event === 'pull_request' &&
-              run.head_sha === pr.head.sha &&
-              run.head_repository?.full_name === pr.head.repo.full_name &&
-              run.pull_requests.some(link => link.number === pr.number) &&
+              run.event === context.eventName &&
+              run.head_sha === expectedHead &&
+              run.head_repository?.full_name === expectedRepo &&
+              (isPR ? (run.pull_requests || []).some(link => link.number === pr.number) : run.head_branch === 'main') &&
               !['cancelled', 'skipped', 'stale'].includes(run.conclusion)
             );
             for (const run of candidates) {
@@ -64,8 +67,8 @@ runs:
           sha256sum -c SHA256SUMS
         ); then
           echo "ready=true" >> "$GITHUB_OUTPUT"
-          echo "Focused tests use a shared APK for the exact current revision." >> "$GITHUB_STEP_SUMMARY"
+          echo "CI uses a shared APK for the exact current revision." >> "$GITHUB_STEP_SUMMARY"
         else
           echo "ready=false" >> "$GITHUB_OUTPUT"
-          echo "Focused tests use independent Gradle assembly." >> "$GITHUB_STEP_SUMMARY"
+          echo "CI uses independent Gradle assembly." >> "$GITHUB_STEP_SUMMARY"
         fi
