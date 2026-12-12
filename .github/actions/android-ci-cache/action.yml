@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+# SPDX-License-Identifier: EUPL-1.2
+name: Android CI compiler cache
+description: Restore bounded native object cache and keep version stable within a runner job
+outputs:
+  native-cache-key:
+    description: Exact key for the native object cache
+    value: ${{ steps.native-cache.outputs.cache-primary-key }}
+  native-cache-hit:
+    description: Exact native object cache hit
+    value: ${{ steps.native-cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Configure compilation environment
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v ccache >/dev/null; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache
+        fi
+        ccache --version
+        echo "OBYWATEL_BUILD_EPOCH=$(date -u +%s)" >> "$GITHUB_ENV"
+        echo "OBYWATEL_ENABLE_CCACHE=1" >> "$GITHUB_ENV"
+        echo "CCACHE_DIR=$RUNNER_TEMP/obywatel-ccache" >> "$GITHUB_ENV"
+        echo "CCACHE_MAXSIZE=600M" >> "$GITHUB_ENV"
+        echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+        echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+    - name: Restore native compilation results
+      id: native-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/obywatel-ccache
+        key: android-objects-v1-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-${{ hashFiles('obywatel-android/app/src/main/cpp/**', 'obywatel-android/app/build.gradle.kts') }}
+        restore-keys: |
+          android-objects-v1-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-
+    - name: Initialize native cache statistics
+      shell: bash
+      run: |
+        mkdir -p "$CCACHE_DIR"
+        ccache --zero-stats
+        ccache --show-stats
