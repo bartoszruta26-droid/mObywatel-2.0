@@ -80,13 +80,15 @@ jobs:
       - name: Restore compiler results
         id: compiler-cache
         uses: ./.github/actions/android-ci-cache
+        with:
+          profile: build-only
 
       - name: Validate instrumentation result parser
         run: python3 -m unittest discover -s scripts -p 'test_android_ci_*.py'
 
       - name: Build all APKs once
         working-directory: obywatel-android
-        run: gradle --daemon --max-workers=2 --console=plain --profile :app:assembleDebug :app:assembleDebugAndroidTest :pades-android:assembleDebugAndroidTest
+        run: gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain --profile :app:assembleDebug :app:assembleDebugAndroidTest :pades-android:assembleDebugAndroidTest
 
       - name: Prepare shared APK transport
         run: |
@@ -111,7 +113,7 @@ jobs:
 
       - name: Run Android unit tests
         working-directory: obywatel-android
-        run: gradle --daemon --max-workers=2 --console=plain :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+        run: gradle --daemon --max-workers="$OBYWATEL_GRADLE_WORKERS" "-Dorg.gradle.jvmargs=-Xmx${OBYWATEL_GRADLE_HEAP_MB}m -Dfile.encoding=UTF-8" --console=plain :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
 
       - name: Report compiler cache statistics
         if: always()
