@@ -315,7 +315,7 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
     }
 
     override fun files(): List<NextcloudItem> =
-        observeCommunication(DiagnosticComponent.NEXTCLOUD, DiagnosticProtocol.HTTPS, DiagnosticStage.FILE_TRANSFER) { dav("files", test().uid) }
+        observeCommunication(DiagnosticComponent.NEXTCLOUD, DiagnosticProtocol.HTTPS, DiagnosticStage.FILE_LIST) { dav("files", test().uid) }
     override fun calendars(): List<NextcloudItem> =
         observeCommunication(DiagnosticComponent.NEXTCLOUD, DiagnosticProtocol.HTTPS, DiagnosticStage.CALENDAR) { dav("calendars", test().uid) }
     private fun dav(kind: String, uid: String): List<NextcloudItem> {
