@@ -23,3 +23,11 @@ internal fun observedPreviewMotionEnvironment(
     allowed: Boolean, resumed: Boolean, observationAvailable: Boolean, readAvailable: Boolean = true
 ): PreviewMotionEnvironment = PreviewMotionEnvironment(allowed && readAvailable, resumed,
     readAvailable, observationAvailable)
+
+/** Observer failure is a diagnostic warning, not a system motion restriction. */
+internal fun recordPreviewMotionObserverRegistration(registered: Boolean, log: DiagnosticBuffer = AppDiagnostics.log) {
+    log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.APP, DiagnosticProtocol.NONE,
+        DiagnosticStage.MOTION_OBSERVER_REGISTRATION,
+        if (registered) DiagnosticOutcome.OK else DiagnosticOutcome.ERROR,
+        error = if (registered) null else DiagnosticError.CONFIGURATION)
+}
