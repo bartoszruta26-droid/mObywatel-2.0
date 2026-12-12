@@ -8,11 +8,13 @@ on:
     paths:
       - "obywatel-android/**"
       - ".github/workflows/android-gui.yml"
+      - ".github/actions/android-ci-cache/**"
   pull_request:
     branches: [main]
     paths:
       - "obywatel-android/**"
       - ".github/workflows/android-gui.yml"
+      - ".github/actions/android-ci-cache/**"
   workflow_dispatch:
 
 permissions:
@@ -59,17 +61,25 @@ jobs:
             ${{ steps.native-toolchain.outputs.cmake }}
           key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
 
-      - name: Install pinned Android native toolchain
-        run: sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+      - name: Install pinned Android native toolchain if missing
+        run: |
+          if [ ! -x "$ANDROID_HOME/ndk/29.0.13113456/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || [ ! -x "$ANDROID_HOME/cmake/3.31.6/bin/cmake" ]; then
+            sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+          fi
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' }}
+
+      - name: Restore compiler results
+        id: compiler-cache
+        uses: ./.github/actions/android-ci-cache
 
       - name: Run Android unit tests
         working-directory: obywatel-android
-        run: gradle --no-daemon :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+        run: gradle --daemon --max-workers=2 --console=plain :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
 
       - name: Enable KVM access for Android emulator
         run: |
@@ -92,7 +102,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            cd obywatel-android && gradle --no-daemon :app:assembleDebug && timeout --signal=TERM --kill-after=30s 30m gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest :pades-android:connectedDebugAndroidTest || { echo "Android instrumentation failed or timed out; collecting emulator diagnostics."; adb devices -l || true; adb logcat -d -v threadtime | tail -n 500 || true; exit 1; }
+            cd obywatel-android && gradle --daemon --max-workers=2 --console=plain :app:assembleDebug && timeout --signal=TERM --kill-after=30s 30m gradle --daemon --max-workers=2 --console=plain --stacktrace :app:connectedDebugAndroidTest :pades-android:connectedDebugAndroidTest || { echo "Android instrumentation failed or timed out; collecting emulator diagnostics."; adb devices -l || true; adb logcat -d -v threadtime | tail -n 500 || true; exit 1; }
+
+      - name: Report native compiler cache statistics
+        if: always()
+        run: |
+          if command -v ccache >/dev/null && [ -n "${CCACHE_DIR:-}" ]; then
+            ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Archive Android instrumentation reports
         if: always()
@@ -133,7 +150,7 @@ jobs:
       - name: Assemble Android debug APK with stable signing
         if: steps.configure-stable-signing.outputs.configured == 'true'
         working-directory: obywatel-android
-        run: gradle --no-daemon --stacktrace :app:clean :app:assembleDebug
+        run: gradle --daemon --max-workers=2 --console=plain --stacktrace :app:clean :app:assembleDebug
 
       - name: Verify APK exists and ZIP integrity
         run: |
@@ -232,14 +249,22 @@ jobs:
             ${{ steps.native-toolchain.outputs.cmake }}
           key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
 
-      - name: Install pinned Android native toolchain
-        run: sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+      - name: Install pinned Android native toolchain if missing
+        run: |
+          if [ ! -x "$ANDROID_HOME/ndk/29.0.13113456/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || [ ! -x "$ANDROID_HOME/cmake/3.31.6/bin/cmake" ]; then
+            sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+          fi
 
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' }}
+
+      - name: Restore compiler results
+        id: compiler-cache
+        uses: ./.github/actions/android-ci-cache
 
       - name: Enable KVM access for Android emulator
         run: |
@@ -259,7 +284,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            cd obywatel-android && timeout --signal=TERM --kill-after=30s 20m gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.ai.assistant.data.LlamaNativeSmokeTest || { echo "Native API 26 smoke test failed or timed out."; adb devices -l || true; adb logcat -d -v threadtime | tail -n 300 || true; exit 1; }
+            cd obywatel-android && timeout --signal=TERM --kill-after=30s 20m gradle --daemon --max-workers=2 --console=plain --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pl.gov.obywatel.android.ai.assistant.data.LlamaNativeSmokeTest || { echo "Native API 26 smoke test failed or timed out."; adb devices -l || true; adb logcat -d -v threadtime | tail -n 300 || true; exit 1; }
+
+      - name: Report native compiler cache statistics
+        if: always()
+        run: |
+          if command -v ccache >/dev/null && [ -n "${CCACHE_DIR:-}" ]; then
+            ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Archive native API 26 reports
         if: always()
