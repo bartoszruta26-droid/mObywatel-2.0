@@ -52,3 +52,15 @@ Baza etapu: b511a93ae03dcf87b046e9fe81a3c3a4ac6a0c41. Jej Android prototype buil
 - Globalne Configuration Cache pozostaje wyłączone do potwierdzenia zapisu i ponownego użycia w ścisłym teście.
 - Nadal istnieje niezależna kompilacja prototype na main oraz fallback na PR. Nie publikujemy APK z artefaktów innych PR. Dalsza konsolidacja wymaga pomiaru transferu i potwierdzenia wymaganych kontroli.
 - Baza main nie przechodzi istniejących testów JVM. Pierwszy etap #650: 4/6 workflow zaliczone, prototype build i GUI zatrzymane na JVM (48942897630, 48942897595). Nie usuwamy tych asercji. Stan etapu 2 wymaga nowego CI, pomiarów i weryfikacji podpisanego APK.
+
+
+## Etap 3 — pomiary i dalsza walidacja
+
+- Benchmark 48945785510, head 1aa5922369e27fde519cd9794579e50b24d326a9: zimne 417/449/440 s, ciepłe 17/17/17 s; mediana 440/17 s, 25,88x. Każdy ciepły przebieg 80 FROM-CACHE i 11 UP-TO-DATE. To pomiar kompilacji, nie pełnego CI.
+- Ścisły probe Configuration Cache na tym samym head: zapis i ponowne użycie potwierdzone. Włączono go w unsigned assembly producenta i awaryjnym assembleDebug. Globalne włączenie także dla lokalnych buildów/podpisywania pozostaje odłożone z uwagi na zmienny lokalny numer wersji i niezweryfikowane inne grafy zadań.
+- Wykonanie GUI i API 26 jest możliwe po poprawnym uploadzie wspólnych APK także przy niezaliczonych JVM, wyłącznie w celu zebrania niezależnej diagnostyki. Publikacja nadal wymaga sukcesu build (włącznie z JVM) i obu emulatorów.
+- Reuse obejmuje teraz push main, nie tylko PR. Prototype zachowuje własne testy JVM i LibreOffice; korzysta ze wspólnego APK dokładnie tej rewizji, z ograniczonym oczekiwaniem i niezależnym fallback. Podpisuje bez Gradle przez wspólny helper i sprawdza certyfikat, payload, wyrównanie. Producent zapisuje cache C/C++ z zielonego main.
+- Historyczne liczniki Gradle z #647: native API 26 = 7; GUI API 34 = app 354 + PAdES 4. To inna rewizja, nie dowód zgodności. Etap 2 skupione testy na fallback Gradle: motion 18, WebView 9, Bridge 22. Nowa kontrola parity uruchamia Gradle i bezpośredni ADB na tej samej rewizji/emulatorze i porównuje klasy, metody, liczność oraz wyniki; nie zalicza identycznych niepowodzeń.
+- Pięć niezaliczonych asercji JVM (1703 testy, 5 failed, 3 skipped) w jobach 150541174357 i 150542233242: DocumentProvenanceTest (3) i LocalPreviewCaptionTest (2). Wynik reprodukuje się przed zmianami CI. Nie zmieniano stopki, tych asercji ani ich znaczenia. Wymaga rozstrzygnięcia rozbieżności treści dokumentów z założeniami pochodzenia i weryfikacji; publikacja pozostaje zablokowana.
+- GitHub GET branches/main zwrócił protected:false, protection.enabled:false i puste required_status_checks; rulesets zwróciły pustą listę. Szczegółowy endpoint branch protection nadal 403; effective branch rules nieobsługiwane przez connector. Nie zmieniano ochrony gałęzi i nie pomijamy własnych kontroli.
+- Nowe zmiany etapu 3 wymagają potwierdzenia na dokładnym head PR, przede wszystkim rzeczywistej zgodności ADB, podpisu i testów JVM.
