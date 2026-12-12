@@ -30,7 +30,7 @@ internal class CommunicationObservation(
     fun failed(failure: Throwable) {
         if (failure is CancellationException || failure is InterruptedException)
             finish(DiagnosticOutcome.CANCELLED, DiagnosticLevel.DEBUG)
-        else failure(diagnosticError(failure))
+        else this.failure(diagnosticError(failure))
     }
     private fun finish(outcome: DiagnosticOutcome, level: DiagnosticLevel, error: DiagnosticError? = null) {
         log.record(level, component, protocol, stage, outcome, elapsedMillis = elapsed(), error = error)
@@ -58,7 +58,7 @@ internal fun recordTorDiagnostic(state: TorState, log: DiagnosticBuffer = AppDia
         TorState.BOOTSTRAPPING -> DiagnosticStage.TOR_BOOTSTRAP
         TorState.READY -> DiagnosticStage.TOR_READY
         TorState.STOPPING, TorState.STOPPED -> DiagnosticStage.TOR_STOP
-        TorState.FAILED -> DiagnosticStage.TOR_VERIFY
+        TorState.FAILED -> DiagnosticStage.TOR_RUNTIME
     }
     val outcome = when (state) {
         TorState.STARTING, TorState.BOOTSTRAPPING, TorState.STOPPING -> DiagnosticOutcome.START
