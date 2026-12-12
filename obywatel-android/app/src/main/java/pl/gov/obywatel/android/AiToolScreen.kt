@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
@@ -31,6 +32,7 @@ internal enum class AiToolEntry(val title: String, val description: String, val 
 @Composable
 internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit, embedded: Boolean = false) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     var status by remember(tool) { mutableStateOf("") }
     Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -61,9 +63,14 @@ internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit, embedded: Boole
                     style = MaterialTheme.typography.bodySmall)
                 if (tool == AiToolEntry.CHATGPT) {
                     OutlinedButton(onClick = {
-                        status = if (runCatching { uriHandler.openUri("https://chatgpt.com/") }.isSuccess)
-                            "Otwarto ChatGPT." else "Nie udało się otworzyć ChatGPT."
-                    }) { Text("Otwórz ChatGPT") }
+                        status = runCatching { launchChatGptApp(context) }.fold(
+                            onSuccess = { if (it) "Android przyjął żądanie otwarcia aplikacji ChatGPT. Brak potwierdzenia sesji." else "Aplikacja ChatGPT niedostępna. Możesz osobno otworzyć wersję internetową." },
+                            onFailure = { "Nie udało się uruchomić aplikacji ChatGPT." })
+                    }) { Text("Otwórz aplikację ChatGPT") }
+                    OutlinedButton(onClick = {
+                        status = if (runCatching { observeHandoffStage(DiagnosticStage.WEB_LINK_DISPATCH) { uriHandler.openUri("https://chatgpt.com/") } }.isSuccess)
+                            "Przekazano adres ChatGPT do Androida. Nie potwierdzono sesji." else "Nie udało się otworzyć adresu ChatGPT."
+                    }) { Text("Otwórz ChatGPT w wersji internetowej") }
                 }
                 AssistantHandoffPanel(recipient = tool.title)
             }

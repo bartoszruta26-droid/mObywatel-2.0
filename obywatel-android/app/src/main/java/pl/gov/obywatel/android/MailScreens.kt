@@ -109,6 +109,28 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var imapNegotiation by remember(config) { mutableStateOf<String?>(null) }
+    var smtpNegotiation by remember(config) { mutableStateOf<String?>(null) }
+    fun runNegotiation(outgoing: Boolean) {
+        if (busy || !ready || !supportsMailNegotiationProbe(config, outgoing)) return
+        val snapshot = config
+        busy = true
+        val name = if (outgoing) "SMTP" else "IMAP"
+        status = "Sprawdzanie TLS i możliwości " + name + " bez logowania…"
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { probeMailNegotiation(snapshot, outgoing) }
+                val report = name + ": " + result.reportFields()
+                if (outgoing) smtpNegotiation = report else imapNegotiation = report
+                status = name + ": TLS i odczyt możliwości zakończone. Nie przesłano loginu ani hasła."
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (failure: Exception) {
+                val report = name + ": " + incomingMailFailureMessage(failure)
+                if (outgoing) smtpNegotiation = report else imapNegotiation = report
+                status = report + " Szczegóły etapu w rejestrze diagnostycznym."
+            } finally { busy = false }
+        }
+    }
     LaunchedEffect(Unit) {
         try {
             val loaded = withContext(Dispatchers.IO) {
@@ -126,6 +148,22 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         TextButton(onClick = onBack, enabled = !busy) { Text("‹ Powrót") }
         Text("Ustawienia poczty", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("IMAP umożliwia odbiór wiadomości i synchronizację folderów. Dla kont z uwierzytelnianiem wieloskładnikowym może być wymagane hasło aplikacji.", style = MaterialTheme.typography.bodySmall)
+        CollapsibleGraphicSettingsSection("Kreator konfiguracji i diagnostyki") {
+            Text("1. Uzupełnij adres, login i serwery. W przypadku o2 możesz użyć gotowego profilu poniżej.")
+            Text("2. Sprawdź TLS oraz oferowane możliwości i mechanizmy logowania — bez wysyłania loginu ani hasła.")
+            OutlinedButton(onClick = { runNegotiation(false) },
+                enabled = ready && !busy && supportsMailNegotiationProbe(config, false),
+                modifier = Modifier.fillMaxWidth()) { Text("IMAP: TLS i możliwości (bez logowania)") }
+            imapNegotiation?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            OutlinedButton(onClick = { runNegotiation(true) },
+                enabled = ready && !busy && supportsMailNegotiationProbe(config, true),
+                modifier = Modifier.fillMaxWidth()) { Text("SMTP: TLS i mechanizmy AUTH (bez logowania)") }
+            smtpNegotiation?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Text("Ten test dotyczy bezpośredniego TLS na portach IMAP 993 i SMTP 465. STARTTLS oraz POP3 używają na razie dotychczasowych testów. Wynik dotyczy osobnego połączenia, nie potwierdza logowania.")
+            Text("3. Porównaj oferowane mechanizmy z metodą w działającym kliencie poczty. LOGINDISABLED dotyczy komendy IMAP LOGIN, nie oznacza automatycznie braku SASL AUTH=LOGIN.")
+            Text("4. Wpisz hasło i użyj przycisków sprawdzania logowania niżej. Nie powtarzaj wielokrotnie odrzuconych prób. Nie wyłączaj TLS.")
+            Text("5. Dopiero po udanych testach zapisz ustawienia. W razie błędu włącz DEBUG lub VERBOSE w rejestrze diagnostycznym i skopiuj raport. Raport nie zawiera odpowiedzi tekstowych serwera ani danych konta.")
+        }
         CollapsibleGraphicSettingsSection("Konto pocztowe") {
             OutlinedTextField(config.address, { config = config.withEditedAddress(it.take(254)) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
             OutlinedTextField(config.login, { config = config.copy(login = it.take(254)) }, label = { Text("Login (pusty = adres e-mail)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
@@ -219,7 +257,14 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                     status = if (count == null) "Wpisz hasło lub hasło aplikacji. Nie rozpoczęto połączenia."
                         else "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                catch (failure: Exception) { status = incomingMailFailureMessage(failure) }
+                catch (failure: Exception) {
+                    val protocol = when {
+                        snapshot.imapHost.isBlank() -> DiagnosticProtocol.POP3_TLS
+                        snapshot.imapPort.toIntOrNull() == 143 -> DiagnosticProtocol.IMAP_STARTTLS
+                        else -> DiagnosticProtocol.IMAP_TLS
+                    }
+                    status = mailAuthenticationFailureMessage(protocol, failure)
+                }
                 finally { busy = false }
             }
         }) { Text("Sprawdź połączenie z pocztą") }
@@ -248,7 +293,10 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                     status = if (tested) "SMTP: połączenie i logowanie działają. Nie wysłano wiadomości."
                         else "SMTP: wpisz hasło aplikacji. Zapisane hasło jest używane tylko dla niezmienionego konta i serwera."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                catch (failure: Exception) { status = "SMTP: " + incomingMailFailureMessage(failure) }
+                catch (failure: Exception) {
+                    val protocol = if (snapshot.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
+                    status = "SMTP: " + mailAuthenticationFailureMessage(protocol, failure)
+                }
                 finally { busy = false }
             }
         }) { Text("Sprawdź połączenie SMTP (bez wysyłania)") }

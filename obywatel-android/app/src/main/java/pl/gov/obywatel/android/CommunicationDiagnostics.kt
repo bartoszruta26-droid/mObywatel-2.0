@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import java.util.concurrent.CancellationException
+import pl.gov.obywatel.android.network.tor.TorState
+
+internal fun communicationHttpError(code: Int): DiagnosticError? = when (code) {
+    in 200..399 -> null
+    401 -> DiagnosticError.AUTHENTICATION
+    403 -> DiagnosticError.PERMISSION
+    429 -> DiagnosticError.RATE_LIMIT
+    in 500..599 -> DiagnosticError.SERVER
+    else -> DiagnosticError.HTTP_STATUS
+}
+
+/** Logs only enumerated metadata and durations; never reads return values or raw exceptions. */
+internal class CommunicationObservation(
+    private val component: DiagnosticComponent,
+    private val protocol: DiagnosticProtocol,
+    private val stage: DiagnosticStage,
+    private val log: DiagnosticBuffer = AppDiagnostics.log
+) {
+    private val started = System.nanoTime()
+    init { log.record(DiagnosticLevel.VERBOSE, component, protocol, stage, DiagnosticOutcome.START) }
+    private fun elapsed() = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0)
+    fun success() = finish(DiagnosticOutcome.OK, DiagnosticLevel.DEBUG)
+    fun failure(error: DiagnosticError = DiagnosticError.OTHER) =
+        finish(DiagnosticOutcome.ERROR, DiagnosticLevel.ERROR, error)
+    fun failed(failure: Throwable) {
+        if (failure is CancellationException || failure is InterruptedException)
+            finish(DiagnosticOutcome.CANCELLED, DiagnosticLevel.DEBUG)
+        else this.failure(diagnosticError(failure))
+    }
+    private fun finish(outcome: DiagnosticOutcome, level: DiagnosticLevel, error: DiagnosticError? = null) {
+        log.record(level, component, protocol, stage, outcome, elapsedMillis = elapsed(), error = error)
+    }
+}
+
+internal inline fun <T> observeCommunication(
+    component: DiagnosticComponent, protocol: DiagnosticProtocol, stage: DiagnosticStage,
+    log: DiagnosticBuffer = AppDiagnostics.log, block: () -> T
+): T {
+    val observation = CommunicationObservation(component, protocol, stage, log)
+    try {
+        val result = block()
+        observation.success()
+        return result
+    } catch (failure: Exception) {
+        observation.failed(failure)
+        throw failure
+    }
+}
+
+internal fun recordTorDiagnostic(state: TorState, log: DiagnosticBuffer = AppDiagnostics.log) {
+    val stage = when (state) {
+        TorState.STARTING -> DiagnosticStage.TOR_START
+        TorState.BOOTSTRAPPING -> DiagnosticStage.TOR_BOOTSTRAP
+        TorState.READY -> DiagnosticStage.TOR_READY
+        TorState.STOPPING, TorState.STOPPED -> DiagnosticStage.TOR_STOP
+        TorState.FAILED -> DiagnosticStage.TOR_RUNTIME
+    }
+    val outcome = when (state) {
+        TorState.STARTING, TorState.BOOTSTRAPPING, TorState.STOPPING -> DiagnosticOutcome.START
+        TorState.READY, TorState.STOPPED -> DiagnosticOutcome.OK
+        TorState.FAILED -> DiagnosticOutcome.ERROR
+    }
+    val level = when (outcome) {
+        DiagnosticOutcome.START -> DiagnosticLevel.VERBOSE
+        DiagnosticOutcome.OK -> DiagnosticLevel.DEBUG
+        DiagnosticOutcome.ERROR -> DiagnosticLevel.ERROR
+        DiagnosticOutcome.CANCELLED -> DiagnosticLevel.DEBUG
+    }
+    log.record(level, DiagnosticComponent.TOR, DiagnosticProtocol.LOCAL, stage, outcome,
+        error = if (state == TorState.FAILED) DiagnosticError.SERVICE_UNAVAILABLE else null)
+}

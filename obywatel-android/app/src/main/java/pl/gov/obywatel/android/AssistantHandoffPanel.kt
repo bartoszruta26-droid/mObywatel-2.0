@@ -23,7 +23,8 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
     OutlinedTextField(command, { if (it.length <= 2000) command = it }, label = { Text(recipient?.let { "Polecenie dla $it" } ?: "Polecenie dla AutoPilota lub Julii") },
         modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, enabled = pending == null)
     OutlinedButton(enabled = command.isNotBlank() && pending == null, onClick = {
-        val request = AssistantHandoffCodec.request(command)
+        val request = runCatching { observeHandoffStage(DiagnosticStage.HANDOFF_PREPARE) { AssistantHandoffCodec.request(command) } }
+            .getOrElse { status = "Nie udało się przygotować polecenia."; return@OutlinedButton }
         val target = when (recipient) {
             "Julia (Dot)" -> "Wybierz asystenta Julia, jeżeli jest dostępny. "
             "GitHub AutoPilot" -> "Wybierz GitHub AutoPilot, jeżeli jest dostępny. "
@@ -34,7 +35,7 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
             "Zwróć odpowiedź JSON z polami schemaVersion=1, kind=assistant.reply, requestId (bez zmian) i answer (tekst). " +
             "Nie uznawaj przekazania za wykonanie zdalnej operacji.\n" + request.json()
         val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
-        if (runCatching { context.startActivity(Intent.createChooser(share, "Przekaż polecenie do ChatGPT")) }.isSuccess) {
+        if (runCatching { observeHandoffStage(DiagnosticStage.SHARE_CHOOSER) { context.startActivity(Intent.createChooser(share, "Przekaż polecenie do ChatGPT")) } }.isSuccess) {
             pending = request; answer = ""; response = ""; status = "Przekazanie przygotowane — wybierz aplikację. Brak potwierdzenia odbioru."
         } else status = "Nie można otworzyć udostępniania."
     }, modifier = Modifier.fillMaxWidth()) { Text("Udostępnij polecenie") }
@@ -43,11 +44,11 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
         OutlinedTextField(response, { if (it.length <= AssistantHandoffCodec.MAX_REPLY_BYTES) response = it },
             label = { Text("Wklej odpowiedź JSON") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
         OutlinedButton(enabled = response.isNotBlank(), onClick = {
-            runCatching { AssistantHandoffCodec.reply(response.toByteArray(Charsets.UTF_8), request.requestId) }
+            runCatching { observeHandoffStage(DiagnosticStage.REPLY_VALIDATION) { AssistantHandoffCodec.reply(response.toByteArray(Charsets.UTF_8), request.requestId) } }
                 .onSuccess { answer = it; status = "Odpowiedź skorelowana z poleceniem; nadawca niezweryfikowany." }
                 .onFailure { answer = ""; status = "Odrzucono odpowiedź: błędny format lub identyfikator." }
         }) { Text("Odbierz odpowiedź") }
-        TextButton(onClick = { pending = null; response = ""; answer = ""; status = "" }) { Text("Zakończ przekazanie") }
+        TextButton(onClick = { recordHandoffEnded(replyAccepted = answer.isNotBlank()); pending = null; response = ""; answer = ""; status = "" }) { Text("Zakończ przekazanie") }
     }
     if (answer.isNotBlank()) {
         Text("Odpowiedź zewnętrzna (niezweryfikowana)", style = MaterialTheme.typography.titleSmall)
