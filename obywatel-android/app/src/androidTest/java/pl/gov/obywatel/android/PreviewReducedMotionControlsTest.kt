@@ -26,7 +26,7 @@ class PreviewReducedMotionControlsTest {
         }
         composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Animacja niedostępna"))
-        composeRule.onNodeWithText("Animacja niedostępna: system ogranicza ruch lub nie można odczytać jego ustawienia.").assertIsDisplayed()
+        composeRule.onNodeWithText("Animacja niedostępna: system ogranicza ruch.").assertIsDisplayed()
         composeRule.onNodeWithText("Podgląd bez czujnika ruchu").assertDoesNotExist()
     }
 
@@ -37,7 +37,7 @@ class PreviewReducedMotionControlsTest {
         }
         composeRule.runOnIdle { allowed.value = true }
         composeRule.onNodeWithText("Animuj").assertIsEnabled()
-        composeRule.onNodeWithText("Animacja niedostępna: system ogranicza ruch lub nie można odczytać jego ustawienia.").assertDoesNotExist()
+        composeRule.onNodeWithText("Animacja niedostępna: system ogranicza ruch.").assertDoesNotExist()
     }
 
     @Test fun restoredPreferenceRequiresExplicitActionAndDoesNotTriggerCallback() {
@@ -55,5 +55,20 @@ class PreviewReducedMotionControlsTest {
         composeRule.runOnIdle { allowed.value = false }
         composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
         composeRule.runOnIdle { assertEquals(1, calls) }
+    }
+    @Test fun failedReadShowsDifferentMessageAndRecoversControl() {
+        val available = mutableStateOf(false)
+        composeRule.setContent {
+            MaterialTheme {
+                PreviewMotionControls(false, false, {}, motionAllowed = available.value,
+                    readAvailable = available.value)
+            }
+        }
+        composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
+        composeRule.onNodeWithText("Nie można odczytać ustawienia animacji Androida. Odczyt zostanie ponowiony automatycznie.").assertIsDisplayed()
+        composeRule.onNodeWithText("Animacja niedostępna: system ogranicza ruch.").assertDoesNotExist()
+        composeRule.runOnIdle { available.value = true }
+        composeRule.onNodeWithText("Animuj").assertIsEnabled()
+        composeRule.onNodeWithText("Nie można odczytać ustawienia animacji Androida. Odczyt zostanie ponowiony automatycznie.").assertDoesNotExist()
     }
 }
