@@ -34,4 +34,10 @@ class LocalPreviewCaptionTest {
         assertEquals("ABC", cleanPreviewCaption("A\nB\u202EC"))
         assertEquals(MAX_PREVIEW_CAPTION_LENGTH, cleanPreviewCaption("x".repeat(200)).length)
     }
+    @Test fun singleFooterRetainsProvenanceAndOptionalUserText() {
+        assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, previewBottomCaption(DEFAULT_PREVIEW_BOTTOM_CAPTION))
+        assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, previewBottomCaption(""))
+        assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE + " Adnotacja użytkownika: Materiał szkoleniowy",
+            previewBottomCaption("Materiał szkoleniowy"))
+    }
 }
