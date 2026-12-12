@@ -10,7 +10,7 @@ package pl.gov.obywatel.android
 internal enum class DocumentOrigin(val label: String) {
     LOCAL_PRIVATE("Dokument obywatelski"),
     LOCAL_ORGANISATIONAL("Dokument organizacyjny"),
-    IMPORTED_UNVERIFIED("Plik importowany"),
+    IMPORTED_UNVERIFIED("Plik importowany — pochodzenie niezweryfikowane"),
     UNKNOWN("Pochodzenie nieustalone")
 }
 
@@ -18,7 +18,7 @@ internal object DocumentProvenance {
     const val LOCAL_PREVIEW_NOTICE =
         "Dokument obywatelski"
     const val IMPORT_NOTICE =
-        "Plik importowany"
+        "Plik importowany z źródeł zewnętrznych"
 
     const val LOCAL_PDF_NOTICE = "Dokument wydany na podstawie Art. 75 § 2 k.p.a."
     const val LOCAL_QR_NOTICE = "Kod QR jest identyfikatorem obywatelskim"
