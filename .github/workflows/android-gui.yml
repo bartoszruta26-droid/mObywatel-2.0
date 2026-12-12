@@ -151,7 +151,7 @@ jobs:
       - name: Assemble Android debug APK with stable signing
         if: steps.configure-stable-signing.outputs.configured == 'true'
         working-directory: obywatel-android
-        run: gradle --daemon --max-workers=2 --console=plain --stacktrace :app:clean :app:assembleDebug
+        run: gradle --daemon --max-workers=2 --console=plain --no-build-cache --stacktrace :app:clean :app:assembleDebug
 
       - name: Verify APK exists and ZIP integrity
         run: |
@@ -210,6 +210,13 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            const main = await github.rest.git.getRef({
+              owner: context.repo.owner, repo: context.repo.repo, ref: 'heads/main'
+            });
+            if (main.data.object.sha !== context.sha) {
+              core.setFailed('Refusing to publish an APK from a superseded main commit.');
+              return;
+            }
             const ref = 'tags/debug-latest';
             try {
               await github.rest.git.getRef({ owner: context.repo.owner, repo: context.repo.repo, ref });
