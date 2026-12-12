@@ -22,9 +22,10 @@ class DocumentProvenanceTest {
         for (origin in listOf(DocumentOrigin.LOCAL_PRIVATE, DocumentOrigin.LOCAL_ORGANISATIONAL)) {
             val notice = DocumentProvenance.notice(origin)
             assertEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, notice)
-            requiresMeaning(notice, "dokument nieurzędowy", "nie jest dokumentem urzędowym")
-            requiresMeaning(notice, "nie potwierdza tożsamości ani uprawnień",
-                "nie potwierdza tożsamości ani posiadanych uprawnień")
+            requiresMeaning(notice, "dokument obywatelski")
+            requiresMeaning(notice, "oświadczenie własne lub organizacyjne")
+            requiresMeaning(notice, "nie zastępuje potwierdzenia tożsamości ani uprawnień przez właściwy organ",
+                "nie potwierdza tożsamości ani uprawnień przez organ")
         }
     }
 
@@ -34,6 +35,14 @@ class DocumentProvenanceTest {
         assertEquals(DocumentProvenance.IMPORT_NOTICE, notice)
         requiresMeaning(notice, "nie potwierdza wystawcy", "wystawca niezweryfikowany",
             "nie zweryfikowano wystawcy")
+        requiresMeaning(notice, "dokument ze źródła zewnętrznego")
+    }
+
+    @Test
+    fun exportsDoNotImplyOfficialIssuanceOrIssuerAuthentication() {
+        requiresMeaning(DocumentProvenance.LOCAL_PDF_NOTICE, "oświadczenie")
+        requiresMeaning(DocumentProvenance.LOCAL_PDF_NOTICE, "nie jest dokumentem wydanym przez organ")
+        requiresMeaning(DocumentProvenance.LOCAL_QR_NOTICE, "nie uwierzytelnia wystawcy")
     }
 
     @Test
@@ -52,6 +61,7 @@ class DocumentProvenanceTest {
             assertTrue("Validity must be explicitly local", tokens.any {
                 it in setOf("lokalny", "lokalna", "lokalne", "lokalnie")
             })
+            requiresMeaning(label, "status oświadczenia")
             assertEquals(setOf(state), tokens.intersect(states))
         }
     }

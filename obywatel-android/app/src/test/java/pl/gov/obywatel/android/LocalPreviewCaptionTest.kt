@@ -15,10 +15,10 @@ class LocalPreviewCaptionTest {
         assertNull(supplementalPreviewCaption(defaults.bottom, DEFAULT_PREVIEW_BOTTOM_CAPTION))
     }
 
-    @Test fun permanentHeaderIdentifiesUnverifiedLocalPreview() {
+    @Test fun permanentHeaderIdentifiesStatementPreview() {
         val header = DEFAULT_PREVIEW_TOP_CAPTION
-        assertTrue(header.contains("Podgląd", ignoreCase = true))
-        assertTrue(header.contains(".", ignoreCase = true))
+        assertTrue(header.contains("Podgląd oświadczenia", ignoreCase = true))
+        assertTrue(header.contains("nie przez organ", ignoreCase = true))
     }
 
     @Test fun optionalNotesAreExplicitlyAttributedInBothFields() {
@@ -26,7 +26,7 @@ class LocalPreviewCaptionTest {
             assertNull(supplementalPreviewCaption("", default))
             assertNull(supplementalPreviewCaption("   ", default))
             val note = requireNotNull(supplementalPreviewCaption("  Materiał szkoleniowy  ", default))
-            assertTrue(note.startsWith("Adnotacja obywatelska", ignoreCase = true))
+            assertTrue(note.startsWith("Adnotacja użytkownika", ignoreCase = true))
             assertTrue(note.endsWith("Materiał szkoleniowy"))
             assertNotEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, note)
         }
@@ -41,6 +41,8 @@ class LocalPreviewCaptionTest {
     @Test fun legacyPlaceholdersMigrateWithoutOverwritingCustomValues() {
         assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption("WZÓR*", true))
         assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption("Dokument obywatelski*", false))
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption("Dokument nieurzędowy*", false))
+        assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption("WZÓR • Podgląd lokalny — nie potwierdza autentyczności", true))
         assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption(null, true))
         assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption(null, false))
         assertEquals("Materiał szkoleniowy", upgradePreviewCaption("Materiał szkoleniowy", false))
