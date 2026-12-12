@@ -64,3 +64,14 @@ Baza etapu: b511a93ae03dcf87b046e9fe81a3c3a4ac6a0c41. Jej Android prototype buil
 - Pięć niezaliczonych asercji JVM (1703 testy, 5 failed, 3 skipped) w jobach 150541174357 i 150542233242: DocumentProvenanceTest (3) i LocalPreviewCaptionTest (2). Wynik reprodukuje się przed zmianami CI. Nie zmieniano stopki, tych asercji ani ich znaczenia. Wymaga rozstrzygnięcia rozbieżności treści dokumentów z założeniami pochodzenia i weryfikacji; publikacja pozostaje zablokowana.
 - GitHub GET branches/main zwrócił protected:false, protection.enabled:false i puste required_status_checks; rulesets zwróciły pustą listę. Szczegółowy endpoint branch protection nadal 403; effective branch rules nieobsługiwane przez connector. Nie zmieniano ochrony gałęzi i nie pomijamy własnych kontroli.
 - Nowe zmiany etapu 3 wymagają potwierdzenia na dokładnym head PR, przede wszystkim rzeczywistej zgodności ADB, podpisu i testów JVM.
+
+
+## Etap 4 — rzeczywista walidacja wspólnych APK
+
+- PR #647 (animacje) scalony; main 8f1a00aa4ebb23189a01da53e30456abc52c581d. PR #650 zsynchronizowany z tym main, bez zmian podpisów dokumentów.
+- Head afdee142665dc69ae8ade57549b058867e89d29e: drugi benchmark 48949749130, mediana 314 s zimna / 16 s ciepła, 19,62x. Strict Configuration Cache i disposable signing-probe zaliczone.
+- Parity API 26 (job 150553899768): Gradle i ADB po 7/7, identyczne nazwy i wyniki. API 34 (job 150553900012): oba mechanizmy 353/354 w aplikacji, 4/4 PAdES. Porównanie nie zalicza identycznego niepowodzenia testu aplikacji. Błąd LocalPreviewCaptionEditorTest występuje także w niezależnej walidacji GUI (job 150556367675), więc nie wynika z bezpośredniego ADB.
+- Pięć istniejących błędów JVM nadal odtworzonych (job 150553956504), zachowano asercje i warunek publikacji.
+- Focused motion z użyciem wspólnego APK (job 150553904435): 19 testów, 1 timeout po powrocie hosta z tła. Test uprzednio zerował zewnętrzną obserwację przy zatrzymanym hoście i oczekiwał nowej kompozycji nawet jeśli stany zostały scalone. Zmieniono synchronizację: rzeczywisty stan STARTED i sprawdzenie resumed=false oraz isActive=false przed CREATED; po powrocie oczekujemy resumed=true. Nie zmieniano logiki produkcyjnej ani wymagań testu. Wymaga nowego CI.
+- Pełny przebieg GUI zbiera wyniki obu zestawów app i PAdES nawet przy błędzie jednego. Oba muszą przejść, żeby kontrola była zielona.
+- Kolejne scalenie dopiero po zielonej walidacji; nie obchodzimy niepowodzeń pochodzenia dokumentów i nie publikujemy nowego APK z czerwonego CI.
