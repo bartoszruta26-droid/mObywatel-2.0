@@ -58,4 +58,39 @@ class MailNegotiationDiagnosticsTest {
         assertEquals(MailCipherFamily.CHACHA20_POLY1305, mailCipherFamily("TLS_CHACHA20_POLY1305_SHA256"))
         assertEquals(MailCipherFamily.OTHER, mailCipherFamily("unknown private"))
     }
+    @Test fun probeIsLimitedToConfiguredImplicitTlsEndpoints() {
+        val account = MailAccountConfig(address = "test@example.org").withO2Profile()
+        assertTrue(supportsMailNegotiationProbe(account, false))
+        assertTrue(supportsMailNegotiationProbe(account, true))
+        assertFalse(supportsMailNegotiationProbe(account.copy(imapPort = "143"), false))
+        assertFalse(supportsMailNegotiationProbe(account.copy(smtpStartTls = true, smtpPort = "587"), true))
+        assertFalse(supportsMailNegotiationProbe(account.copy(imapHost = ""), false))
+        assertFalse(supportsMailNegotiationProbe(account.copy(smtpHost = ""), true))
+    }
+
+    @Test fun reportDoesNotContainRawResponsesOrUnknownCapabilities() {
+        val secret = "PRIVATE-test@example.org"
+        val failure = jakarta.mail.AuthenticationFailedException("535 5.7.8 " + secret)
+        val refusal = mailAuthRefusalFromFailure(DiagnosticProtocol.SMTP_TLS, failure)
+        assertEquals(MailAuthRefusal.CREDENTIALS_REJECTED, refusal)
+        val log = DiagnosticBuffer()
+        log.setLevel(DiagnosticLevel.DEBUG)
+        log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.MAIL, DiagnosticProtocol.IMAP_TLS,
+            DiagnosticStage.TLS_HANDSHAKE, DiagnosticOutcome.OK, tls =
+                MailTlsSummary(MailTlsVersion.TLS_1_3, MailCipherFamily.AES_GCM))
+        log.record(DiagnosticLevel.DEBUG, DiagnosticComponent.MAIL, DiagnosticProtocol.IMAP_TLS,
+            DiagnosticStage.CAPABILITY_DISCOVERY, DiagnosticOutcome.OK,
+            mailCapabilities = parseImapCapabilities(listOf("* CAPABILITY IMAP4rev1 AUTH=PLAIN AUTH=" + secret)))
+        log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MAIL, DiagnosticProtocol.SMTP_TLS,
+            DiagnosticStage.CONNECT_AND_AUTH, DiagnosticOutcome.ERROR,
+            error = DiagnosticError.AUTHENTICATION, authRefusal = refusal)
+        val report = log.report()
+        assertTrue(report.contains("tls=TLS_1_3 cipher=AES_GCM peerVerified=true"))
+        assertTrue(report.contains("offeredAuth=PLAIN"))
+        assertTrue(report.contains("refusal=CREDENTIALS_REJECTED"))
+        assertFalse(report.contains(secret))
+        assertFalse(mailAuthenticationFailureMessage(DiagnosticProtocol.SMTP_TLS, failure).contains(secret))
+        assertNull(mailAuthRefusalFromFailure(DiagnosticProtocol.SMTP_TLS,
+            javax.net.ssl.SSLHandshakeException(secret)))
+    }
 }
