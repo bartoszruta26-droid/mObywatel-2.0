@@ -40,6 +40,7 @@ internal fun AppDiagnosticsPanel() {
                 })
             }
         }
+        Text("CHATGPT: uruchomienie aplikacji, przekazanie do Androida i lokalna walidacja odpowiedzi. Wynik OK nie potwierdza sesji ani zdalnego wykonania.", style = MaterialTheme.typography.bodySmall)
         ServiceConnectivityDiagnosticsPanel()
         Text("Filtry widoku", style = MaterialTheme.typography.titleSmall)
         Text("Filtry nie zmieniają poziomu rejestrowania.", style = MaterialTheme.typography.bodySmall)
