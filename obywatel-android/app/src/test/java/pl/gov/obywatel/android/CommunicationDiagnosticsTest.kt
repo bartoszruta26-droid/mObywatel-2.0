@@ -57,4 +57,19 @@ class CommunicationDiagnosticsTest {
         assertEquals(DiagnosticOutcome.START, log.state.value.events[1].outcome)
         assertEquals(DiagnosticOutcome.OK, log.state.value.events[2].outcome)
     }
+    @Test fun serviceCheckAcceptsOnlyHttpsWithoutCredentialsOrQuery() {
+        assertEquals("https://example.invalid/moodle/", serviceCheckUrl("https://example.invalid/moodle/").toString())
+        listOf("http://example.invalid/", "https://user:pass@example.invalid/",
+            "https://example.invalid/?token=secret", "https://example.invalid/#fragment",
+            "example.invalid", "").forEach { input ->
+            assertTrue(runCatching { serviceCheckUrl(input) }.isFailure)
+        }
+    }
+
+    @Test fun serviceCheckOutcomeDoesNotClaimLoginOrExposeAddress() {
+        assertEquals("HTTP 200 — serwer odpowiedział. Nie sprawdzono logowania.", serviceCheckMessage(200))
+        assertTrue(serviceCheckMessage(302).contains("nie śledzono"))
+        assertTrue(serviceCheckMessage(401).contains("uwierzytelniania"))
+        assertTrue(serviceCheckMessage(403).contains("odmówił"))
+    }
 }
