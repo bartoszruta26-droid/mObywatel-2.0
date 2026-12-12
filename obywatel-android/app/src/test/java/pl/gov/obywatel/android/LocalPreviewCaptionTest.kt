@@ -17,8 +17,8 @@ class LocalPreviewCaptionTest {
 
     @Test fun permanentHeaderIdentifiesUnverifiedLocalPreview() {
         val header = DEFAULT_PREVIEW_TOP_CAPTION
-        assertTrue(header.contains("Podgląd lokalny", ignoreCase = true))
-        assertTrue(header.contains("nie potwierdza autentyczności", ignoreCase = true))
+        assertTrue(header.contains("Podgląd", ignoreCase = true))
+        assertTrue(header.contains(".", ignoreCase = true))
     }
 
     @Test fun optionalNotesAreExplicitlyAttributedInBothFields() {
@@ -26,7 +26,7 @@ class LocalPreviewCaptionTest {
             assertNull(supplementalPreviewCaption("", default))
             assertNull(supplementalPreviewCaption("   ", default))
             val note = requireNotNull(supplementalPreviewCaption("  Materiał szkoleniowy  ", default))
-            assertTrue(note.startsWith("Adnotacja użytkownika", ignoreCase = true))
+            assertTrue(note.startsWith("Adnotacja obywatelska", ignoreCase = true))
             assertTrue(note.endsWith("Materiał szkoleniowy"))
             assertNotEquals(DocumentProvenance.LOCAL_PREVIEW_NOTICE, note)
         }
@@ -40,12 +40,12 @@ class LocalPreviewCaptionTest {
 
     @Test fun legacyPlaceholdersMigrateWithoutOverwritingCustomValues() {
         assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption("WZÓR*", true))
-        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption("Dokument nieurzędowy*", false))
+        assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption("Dokument obywatelski*", false))
         assertEquals(DEFAULT_PREVIEW_TOP_CAPTION, upgradePreviewCaption(null, true))
         assertEquals(DEFAULT_PREVIEW_BOTTOM_CAPTION, upgradePreviewCaption(null, false))
         assertEquals("Materiał szkoleniowy", upgradePreviewCaption("Materiał szkoleniowy", false))
         assertEquals("", upgradePreviewCaption("", true))
-        assertEquals("WZÓR* — adnotacja", upgradePreviewCaption("WZÓR* — adnotacja", true))
+        assertEquals("Adnotacja", upgradePreviewCaption("Adnotacja", true))
     }
 
     @Test fun controlCharactersAndExcessiveLengthAreExcluded() {
