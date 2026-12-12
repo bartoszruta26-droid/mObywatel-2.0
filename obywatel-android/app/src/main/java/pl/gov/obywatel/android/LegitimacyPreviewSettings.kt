@@ -2316,15 +2316,6 @@ internal fun UnifiedCredentialCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        LocalPreviewUserCaption(top = true)
-        // Oznaczenie lokalnego podglądu nie może znikać po wyłączeniu animacji.
-        Text(
-            text = DEFAULT_PREVIEW_TOP_CAPTION,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
         // Granica wzoru graficznego obejmuje kartę wraz z paskiem statusu ważności.
         // Przycisk animacji i trzy okrągłe skróty pozostają poza tą powierzchnią.
         BoxWithConstraints(
@@ -2700,14 +2691,8 @@ internal fun UnifiedCredentialCard(
                 }
             }
         }
-        Text(
-            DocumentProvenance.LOCAL_PREVIEW_NOTICE,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-        LocalPreviewUserCaption(top = false)
+        // One readable provenance and custom-caption footer, independent of animation.
+        LocalPreviewFooterCaption()
         PreviewMotionControls(
             animationEnabled = animationEnabled,
             sensorActive = motionSensorActive,
