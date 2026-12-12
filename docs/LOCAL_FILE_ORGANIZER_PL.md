@@ -20,6 +20,21 @@ python3 organize_files.py "$demo/wejscie" "$demo/wynik"
 cmp "$demo/wejscie/notatki__przyklad.txt" "$demo/wynik/notatki/przyklad.txt"
 ```
 
+## Co oznacza licznik „skipped”
+
+Organizator odczytuje tylko wpisy bezpośrednio w katalogu źródłowym.
+Nie schodzi do istniejących folderów w źródle. Pomija foldery, dowiązania
+symboliczne, inne wpisy niebędące zwykłymi plikami oraz nazwy zaczynające
+się od kropki lub podkreślenia.
+
+Jeśli wejście zawiera `notatki__przyklad.txt`, plik `.notatka.txt` oraz
+folder `archiwum` z kilkoma plikami, wynik to `Processed: 1; skipped: 2`.
+Każdy z pominiętych wpisów głównego poziomu liczy się raz, nie według
+liczby plików w środku. Folder `notatki` w wyniku pochodzi z separatora
+`__` w nazwie, nie z kopiowania istniejącego drzewa.
+
+## Wznowienie po błędzie
+
 Powtórne uruchomienie z tym samym katalogiem wynikowym zgłosi kolizję
 i zwróci kod 1, nie nadpisując istniejącego pliku. Błąd zatrzymuje przebieg,
 ale nie cofa kopii utworzonych wcześniej w tej samej próbie. Jeżeli źródło
