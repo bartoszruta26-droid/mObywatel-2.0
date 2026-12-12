@@ -61,20 +61,29 @@ class PreviewMotionEnvironmentTest {
         }
     }
 
-    @Test fun unavailablePreferenceObservationDisablesMotionEvenWhenResumed() {
+    @Test fun unavailableObserverDoesNotOverrideSuccessfulPreferenceRead() {
         val environment = observedPreviewMotionEnvironment(true, true, false)
-        assertFalse(environment.allowed)
-        assertFalse(environment.isActive(true))
+        assertTrue(environment.allowed)
+        assertTrue(environment.isActive(true))
+        assertFalse(environment.observationAvailable)
     }
 
     @Test fun observedPreferenceAndLifecycleMustBothAllowMotion() {
         for (allowed in listOf(false, true)) {
             for (resumed in listOf(false, true)) {
                 for (observed in listOf(false, true)) {
-                    assertEquals(allowed && resumed && observed,
+                    assertEquals(allowed && resumed,
                         observedPreviewMotionEnvironment(allowed, resumed, observed).isActive(true))
                 }
             }
         }
+    }
+    @Test fun failedReadIsNotConfirmedSystemRestriction() {
+        val unknown = observedPreviewMotionEnvironment(false, true, false, readAvailable = false)
+        assertFalse(unknown.isActive(true))
+        assertFalse(unknown.shouldClearRequest())
+        assertFalse(unknown.readAvailable)
+        assertTrue(unknown.copy(allowed = true, readAvailable = true).isActive(true))
+        assertTrue(observedPreviewMotionEnvironment(false, true, false).shouldClearRequest())
     }
 }
