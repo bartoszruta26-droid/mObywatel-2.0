@@ -17,47 +17,63 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-private fun readPreviewMotionAllowed(context: Context): Boolean = try {
-    isPreviewMotionAllowed(Settings.Global.getFloat(
-        context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-    ))
-} catch (_: SecurityException) {
-    ValueAnimator.areAnimatorsEnabled()
+/** Read availability and a confirmed disabled setting are different states. */
+private fun readPreviewMotionAllowed(context: Context): Boolean? {
+    val scale = try {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE)
+    } catch (_: Exception) {
+        null
+    }
+    if (scale != null && scale.isFinite() && scale >= 0f) return isPreviewMotionAllowed(scale)
+    return try { ValueAnimator.areAnimatorsEnabled() } catch (_: Exception) { null }
 }
 
-/** Observe the system animation preference only while the host screen is resumed. */
+/** Observe while resumed; if observing is unavailable, periodically re-read without clearing the request. */
 @Composable
 internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var environment by remember(context, owner) {
-        mutableStateOf(PreviewMotionEnvironment(allowed = false, resumed = false))
+        mutableStateOf(PreviewMotionEnvironment(allowed = false, resumed = false,
+            readAvailable = false, observationAvailable = false))
     }
     LifecycleResumeEffect(context, owner, lifecycleOwner = owner) {
         var observing = true
+        var registered = false
         val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                if (observing) environment = environment.copy(allowed = readPreviewMotionAllowed(context))
-            }
+        val handler = Handler(Looper.getMainLooper())
+        fun refresh() {
+            if (!observing) return
+            val allowed = readPreviewMotionAllowed(context)
+            environment = observedPreviewMotionEnvironment(
+                allowed = allowed == true, resumed = true,
+                observationAvailable = registered, readAvailable = allowed != null
+            )
         }
-        val registered = try {
+        val observer = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) { refresh() }
+        }
+        registered = try {
             resolver.registerContentObserver(
                 Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer
             )
             true
-        } catch (_: SecurityException) {
-            false
+        } catch (_: Exception) { false }
+        val poll = object : Runnable {
+            override fun run() {
+                if (!observing) return
+                refresh()
+                if (observing) handler.postDelayed(this, 1000L)
+            }
         }
-        environment = observedPreviewMotionEnvironment(
-            allowed = registered && readPreviewMotionAllowed(context),
-            resumed = true,
-            observationAvailable = registered
-        )
+        refresh()
+        // Also recover a transient read failure even when observer registration succeeded.
+        handler.postDelayed(poll, 1000L)
         onPauseOrDispose {
             observing = false
-            environment = PreviewMotionEnvironment(allowed = environment.allowed, resumed = false)
-            if (registered) resolver.unregisterContentObserver(observer)
+            handler.removeCallbacks(poll)
+            environment = environment.copy(resumed = false)
+            if (registered) runCatching { resolver.unregisterContentObserver(observer) }
         }
     }
     return environment
