@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal enum class DiagnosticLevel { OFF, ERROR, DEBUG, VERBOSE }
-internal enum class DiagnosticComponent { MAIL, APP, NEXTCLOUD, CARDDAV }
-internal enum class DiagnosticProtocol { IMAP_TLS, IMAP_STARTTLS, POP3_TLS, SMTP_TLS, SMTP_STARTTLS, NONE, HTTPS }
+internal enum class DiagnosticComponent { MAIL, APP, NEXTCLOUD, CARDDAV, TOR, AI, MOODLE, JOOMLA }
+internal enum class DiagnosticProtocol { IMAP_TLS, IMAP_STARTTLS, POP3_TLS, SMTP_TLS, SMTP_STARTTLS, NONE, HTTPS, SOCKS_HTTPS, DIRECT_HTTPS, LOCAL }
 internal enum class DiagnosticAuth { AUTO, LOGIN, PLAIN, POP_DEFAULT, NONE }
-internal enum class DiagnosticStage { CONNECT_AND_AUTH, OPEN_INBOX, READ_INBOX, SUBMIT, APPLICATION, HTTP_REQUEST, TLS_HANDSHAKE, CAPABILITY_DISCOVERY }
+internal enum class DiagnosticStage { CONNECT_AND_AUTH, OPEN_INBOX, READ_INBOX, SUBMIT, APPLICATION, HTTP_REQUEST, TLS_HANDSHAKE, CAPABILITY_DISCOVERY, TOR_START, TOR_BOOTSTRAP, TOR_READY, TOR_STOP, TOR_VERIFY, AI_GENERATION, AI_MODEL_DOWNLOAD, EXTERNAL_HANDOFF, SERVICE_CHECK, API_RESPONSE, FILE_TRANSFER, CALENDAR, NOTES, TABLES }
 internal enum class DiagnosticOutcome { START, OK, ERROR, CANCELLED }
-internal enum class DiagnosticError { AUTHENTICATION, TLS, DNS, TIMEOUT, CONNECTION, CONFIGURATION, MAIL, OTHER, HTTP_STATUS }
+internal enum class DiagnosticError { AUTHENTICATION, TLS, DNS, TIMEOUT, CONNECTION, CONFIGURATION, MAIL, OTHER, HTTP_STATUS, PERMISSION, RATE_LIMIT, SERVER, SERVICE_UNAVAILABLE, PROTOCOL }
 
 // Only typed, non-personal fields are accepted. No hostnames, addresses, passwords,
 // message content, raw exception messages, stack traces or protocol transcripts.
