@@ -59,6 +59,7 @@ internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
             )
             true
         } catch (_: Exception) { false }
+        recordPreviewMotionObserverRegistration(registered)
         val poll = object : Runnable {
             override fun run() {
                 if (!observing) return
