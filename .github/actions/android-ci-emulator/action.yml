@@ -27,13 +27,17 @@ runs:
         sha256sum -c SHA256SUMS
         test "$(cat revision.txt)" = "$GITHUB_SHA"
         if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+    - name: Identify runner image generation
+      id: image-generation
+      shell: bash
+      run: echo "version=${ImageVersion:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
     - name: Restore clean emulator snapshot
       id: avd
       uses: actions/cache/restore@v4
       with:
         path: |
           ~/.android/avd/*
-        key: clean-avd-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.api-level }}-google_apis-x86_64-pixel_2
+        key: clean-avd-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.image-generation.outputs.version }}-${{ inputs.api-level }}-google_apis-x86_64-pixel_2
     - name: Create clean AVD snapshot on trusted main
       if: steps.avd.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: reactivecircus/android-emulator-runner@v2
