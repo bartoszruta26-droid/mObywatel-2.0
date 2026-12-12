@@ -48,7 +48,7 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
                 .onSuccess { answer = it; status = "Odpowiedź skorelowana z poleceniem; nadawca niezweryfikowany." }
                 .onFailure { answer = ""; status = "Odrzucono odpowiedź: błędny format lub identyfikator." }
         }) { Text("Odbierz odpowiedź") }
-        TextButton(onClick = { recordHandoffEnded(); pending = null; response = ""; answer = ""; status = "" }) { Text("Zakończ przekazanie") }
+        TextButton(onClick = { recordHandoffEnded(replyAccepted = answer.isNotBlank()); pending = null; response = ""; answer = ""; status = "" }) { Text("Zakończ przekazanie") }
     }
     if (answer.isNotBlank()) {
         Text("Odpowiedź zewnętrzna (niezweryfikowana)", style = MaterialTheme.typography.titleSmall)
