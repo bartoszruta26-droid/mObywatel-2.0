@@ -75,7 +75,7 @@ jobs:
 
       - name: Run Android JVM unit tests
         working-directory: obywatel-android
-        run: gradle --daemon --max-workers=2 --console=plain :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
+        run: gradle --daemon --max-workers=2 --console=plain --profile :app:testDebugUnitTest :pades-validator:test :pades-android:testDebugUnitTest
 
       - name: Validate DOCX package with LibreOffice Writer
         run: |
@@ -114,7 +114,12 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: obywatel-android
-        run: gradle --daemon --max-workers=2 --console=plain :app:assembleDebug
+        env:
+          STABLE_SIGNING: ${{ steps.configure-stable-signing.outputs.configured }}
+        run: |
+          cache_args=()
+          if [ "$STABLE_SIGNING" = "true" ]; then cache_args+=(--no-build-cache); fi
+          gradle --daemon --max-workers=2 --console=plain --profile "${cache_args[@]}" :app:assembleDebug
 
       - name: Report native compiler cache statistics
         if: always()
@@ -123,7 +128,17 @@ jobs:
             ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Archive Gradle timing reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-profiles
+          path: obywatel-android/build/reports/profile/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Save reusable native compilation results on main only
+        continue-on-error: true
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.compiler-cache.outputs.native-cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
