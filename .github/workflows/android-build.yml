@@ -10,15 +10,18 @@ on:
       - "obywatel-android/**"
       - ".github/workflows/android-build.yml"
       - ".github/actions/android-ci-cache/**"
+      - ".github/actions/android-ci-shared-pr/**"
   pull_request:
     paths:
       - "obywatel-android/**"
       - ".github/workflows/android-build.yml"
       - ".github/actions/android-ci-cache/**"
+      - ".github/actions/android-ci-shared-pr/**"
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -90,6 +93,10 @@ jobs:
           libreoffice --headless --convert-to pdf --outdir "$RUNNER_TEMP/docx-roundtrip" "$DOCX"
           test -s "$RUNNER_TEMP/docx-roundtrip/pdf2ocr2doc-test-fixture.pdf"
 
+      - name: Reuse the shared APK from the same pull request
+        id: shared
+        uses: ./.github/actions/android-ci-shared-pr
+
       - name: Configure stable Android signing key
         id: configure-stable-signing
         if: github.event_name != 'pull_request'
@@ -114,7 +121,14 @@ jobs:
           echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "configured=true" >> "$GITHUB_OUTPUT"
 
+      - name: Copy already assembled APK
+        if: steps.shared.outputs.ready == 'true'
+        run: |
+          mkdir -p obywatel-android/app/build/outputs/apk/debug
+          cp "$RUNNER_TEMP/focused-shared-apks/app-debug.apk" obywatel-android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Build Android debug APK
+        if: steps.shared.outputs.ready != 'true'
         working-directory: obywatel-android
         env:
           STABLE_SIGNING: ${{ steps.configure-stable-signing.outputs.configured }}
