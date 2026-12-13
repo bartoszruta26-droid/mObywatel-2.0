@@ -33,7 +33,7 @@ Przy ponowieniu do nowego katalogu porównaj plik z oryginałem, np. przez
 `cmp`, zanim uznasz kopię za kompletną. Nie zastępuj oryginału plikiem
 z nieudanego przebiegu.
 
-Przed kopiowaniem organizator sprawdza argumenty i katalog źródłowy:
+Przed kopiowaniem organizator sprawdza argumenty oraz ścieżki źródłową i wynikową:
 
 | Komunikat | Kod wyjścia | Co zrobić |
 |---|---:|---|
@@ -41,6 +41,7 @@ Przed kopiowaniem organizator sprawdza argumenty i katalog źródłowy:
 | `Source and output directories must be different.` | 1 | Wskaż inny katalog wynikowy. Dopisek `/.` nie tworzy osobnego katalogu. |
 | `Source directory does not exist:` | 1 | Sprawdź, czy podana ścieżka istnieje i czy nie ma w niej literówki. |
 | `Source path is not a directory:` | 1 | Wskaż katalog zawierający pliki, nie pojedynczy plik. |
+| `Output path is not a directory:` | 1 | Podano istniejący plik jako wynik. Zostaw go bez zmian i wskaż osobny katalog. |
 
 W tych przypadkach organizator nie utworzy katalogu wynikowego i niczego nie skopiuje. To inna
 sytuacja niż kolizja wykryta już w trakcie kopiowania.
