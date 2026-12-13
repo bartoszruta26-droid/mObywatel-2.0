@@ -10,6 +10,13 @@ SPDX-License-Identifier: CC0-1.0
 wynikowym. Oryginały pozostają w źródle. Użyj osobnego, pustego katalogu
 wynikowego, najlepiej poza katalogiem źródłowym.
 
+Bez argumentów źródłem jest katalog, z którego uruchamiasz polecenie. Jeśli
+podasz tylko źródło, wynik nadal trafi do `./organized` względem katalogu
+uruchomienia, a nie do `organized` we wskazanym źródle. Na przykład uruchomione
+z katalogu repozytorium `python3 organize_files.py /tmp/wejscie` zapisze do
+`./organized` w repozytorium. Podaj oba argumenty, jeśli chcesz jawnie wskazać
+inny katalog wynikowy i uniknąć kolizji z poprzednim przebiegiem.
+
 Z katalogu repozytorium (przykład dla powłoki POSIX i fikcyjnego pliku):
 
 ```sh
