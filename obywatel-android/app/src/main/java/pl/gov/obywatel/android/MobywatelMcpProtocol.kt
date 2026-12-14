@@ -42,11 +42,7 @@ internal class MobywatelMcpProtocol(private val appVersion: String) {
         .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", data.toString())))
         .put("structuredContent", data)
 
-    private fun capabilities() = JSONObject()
-        .put("transport", "LOCAL_ONLY")
-        .put("remoteExecution", false)
-        .put("handoffActions", JSONArray().put("SHOW_MESSAGE").put("OPEN_APP"))
-        .put("handoffRequiresUserConfirmation", true)
+    private val agent = QwenMcpAgent(appVersion)
 
     /** Null denotes an accepted notification; nothing is executed on its arrival. */
     fun handle(bytes: ByteArray): JSONObject? {
@@ -95,11 +91,8 @@ internal class MobywatelMcpProtocol(private val appVersion: String) {
                     (params.has("arguments") && args == null) ||
                     (args != null && args.length() != 0))
                     error(requestId, -32602, "Invalid params")
-                else when (name) {
-                    "get_app_version" -> response(requestId, toolResult(JSONObject().put("version", appVersion)))
-                    "get_capabilities" -> response(requestId, toolResult(capabilities()))
-                    else -> error(requestId, -32602, "Unknown tool")
-                }
+                else agent.readMetadata(name)?.let { response(requestId, toolResult(it)) }
+                    ?: error(requestId, -32602, "Unknown tool")
             }
             else -> error(requestId, -32601, "Method not found")
         }
