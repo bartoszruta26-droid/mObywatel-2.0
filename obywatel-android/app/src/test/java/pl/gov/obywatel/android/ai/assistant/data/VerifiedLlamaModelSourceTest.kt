@@ -140,6 +140,32 @@ class VerifiedLlamaModelSourceTest {
         assertEquals(before, f.registry.list())
     }
 
+    @Test fun exactActiveVersionMustMatchTheRequestedVersion() = runBlocking {
+        val f = fixture()
+        expect<LlamaModelUnavailableException> { f.source.resolveVersion(LlmModelId("synthetic"), "2") }
+        val model = f.source.resolveVersion(LlmModelId("synthetic"), "1")
+        assertEquals(f.artifact.canonicalFile, model.file.canonicalFile)
+    }
+
+    @Test fun activePreflightDoesNotModifyRegistryOrRequireNativeModel() = runBlocking {
+        val f = fixture()
+        val before = f.registry.list()
+        assertEquals(ActiveModelPreflight.VERIFIED_ARTIFACT, coordinator(f).preflightActiveModel())
+        assertEquals(before, f.registry.list())
+        f.registry.upsert(f.record.copy(active = false))
+        assertEquals(ActiveModelPreflight.NO_ACTIVE_MODEL, coordinator(f).preflightActiveModel())
+        assertFalse(f.registry.list().single().active)
+    }
+
+    @Test fun activePreflightRejectsChangedBytesAndRevokedProof() = runBlocking {
+        val f = fixture()
+        f.artifact.writeBytes(ByteArray(f.bytes.size) { 42 })
+        assertEquals(ActiveModelPreflight.MODEL_UNAVAILABLE, coordinator(f).preflightActiveModel())
+        f.artifact.writeBytes(f.bytes)
+        f.revokeKey()
+        assertEquals(ActiveModelPreflight.MODEL_UNAVAILABLE, coordinator(f).preflightActiveModel())
+    }
+
     private fun coordinator(f: Fixture) = ModelInstallationCoordinator(
         f.catalog, object : ModelArtifactDownloader {
             override fun download(model: AiModelDescriptor): File = error("No download expected")
