@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+
+/** Independent service profiles. No network calls, session import or automatic token reuse. */
+internal enum class CommunicationApiService(
+    val component: DiagnosticComponent,
+    val kind: CommunicationCredentialKind
+) {
+    MOODLE(DiagnosticComponent.MOODLE, CommunicationCredentialKind.API_TOKEN),
+    JOOMLA(DiagnosticComponent.JOOMLA, CommunicationCredentialKind.API_TOKEN),
+    AI(DiagnosticComponent.AI, CommunicationCredentialKind.API_KEY)
+}
+
+internal fun canonicalCommunicationApiEndpoint(input: String): String =
+    serviceCheckUrl(input).toString()
+
+internal fun requireCommunicationApiSecret(value: String): String {
+    // Reject invalid input instead of repairing, trimming or truncating it.
+    require(value.isNotEmpty() && value.length <= 8192 &&
+        value.none { it.isWhitespace() || it.isISOControl() }) {
+        "Token lub klucz API jest pusty albo zawiera niedozwolone znaki."
+    }
+    return value
+}
+
+/** Do not include authentication material or endpoint in implicit object logging. */
+internal class CommunicationApiProfile(
+    val service: CommunicationApiService,
+    endpoint: String,
+    secret: String
+) {
+    val endpoint = canonicalCommunicationApiEndpoint(endpoint)
+    val secret = requireCommunicationApiSecret(secret)
+    override fun toString() = "CommunicationApiProfile(redacted)"
+}
+
+/** This store uses an independent Keystore key and noBackupFilesDir.
+ * It does not expose a credential to an adapter whose configured endpoint differs.
+ * No token is sent by this storage layer or by the public HEAD diagnostics.
+ */
+internal object CommunicationApiCredentialStore {
+    private val encrypted = EncryptedFieldMapStore(
+        "owd.communication.api.credentials.v1", "communication-api-credentials.enc")
+
+    @Synchronized
+    fun load(context: Context, service: CommunicationApiService): CommunicationApiProfile? =
+        encrypted.loadStrict(context)[service.name]?.let {
+            require(it.getValue("kind") == service.kind.name)
+            CommunicationApiProfile(service, it.getValue("endpoint"), it.getValue("secret"))
+        }
+
+    @Synchronized
+    fun save(context: Context, profile: CommunicationApiProfile) {
+        verifyCommunicationToken(profile.service.component, profile.service.kind, profile.secret)
+        val data = encrypted.loadStrict(context).toMutableMap()
+        data[profile.service.name] = mapOf("kind" to profile.service.kind.name,
+            "endpoint" to profile.endpoint, "secret" to profile.secret)
+        encrypted.save(context, data)
+        val restored = load(context, profile.service)
+        check(restored?.endpoint == profile.endpoint) { "Nie potwierdzono przypisania tokenu do usługi." }
+        verifyCommunicationToken(profile.service.component, profile.service.kind,
+            profile.secret, stored = restored?.secret.orEmpty())
+    }
+
+    /** Explicit removal of a single service; does not affect the other profiles. */
+    @Synchronized
+    fun clear(context: Context, service: CommunicationApiService) {
+        val data = encrypted.loadStrict(context).toMutableMap()
+        if (data.remove(service.name) != null) encrypted.save(context, data)
+    }
+}
