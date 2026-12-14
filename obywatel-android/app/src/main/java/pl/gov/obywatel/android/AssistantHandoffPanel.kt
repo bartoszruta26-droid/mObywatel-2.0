@@ -19,6 +19,7 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
     var answer by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var snapshot by remember { mutableStateOf<String?>(null) }
+    MobywatelMcpServerEntry()
     Text(recipient?.let { "Wymiana poleceń — $it" } ?: "Wymiana poleceń z ChatGPT / Julia / AutoPilot", style = MaterialTheme.typography.titleSmall)
     Text("Przekazanie ręczne. Wybierz odbiorcę w Androidzie i zatwierdź polecenie w ChatGPT. Nie wysyłaj danych pacjentów, haseł ani treści dokumentów.", style = MaterialTheme.typography.bodySmall)
     OutlinedButton(onClick = {
