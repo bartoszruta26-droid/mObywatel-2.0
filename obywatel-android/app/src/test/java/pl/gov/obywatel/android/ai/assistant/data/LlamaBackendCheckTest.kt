@@ -74,7 +74,13 @@ class LlamaBackendCheckTest {
             LlamaBackendCheck.checkAdmitted(LocalInferenceAdmission(log), log) { bridge })
         assertEquals(1, bridge.created)
         assertEquals(1, bridge.closed)
-        assertEquals(DiagnosticOutcome.OK, log.state.value.events.last().outcome)
+        val events = log.state.value.events
+        assertEquals(listOf(DiagnosticLevel.VERBOSE, DiagnosticLevel.DEBUG), events.map { it.level })
+        assertEquals(listOf(DiagnosticOutcome.START, DiagnosticOutcome.OK), events.map { it.outcome })
+        assertNotNull(events.first().operationId)
+        assertEquals(events.first().operationId, events.last().operationId)
+        assertTrue(events.all { (it.elapsedMillis ?: -1) >= 0 })
+        assertEquals(listOf(events.last()), log.state.value.notificationEvents)
     }
 
     @Test fun admittedFailureReleasesGateForAnotherCheck() = runBlocking {
