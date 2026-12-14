@@ -4,6 +4,8 @@
 """Score manually collected synthetic replies locally; never invoke a model."""
 import argparse
 import json
+import os
+import stat
 from pathlib import Path
 
 MAX_BYTES = 262144
@@ -24,7 +26,13 @@ def invalid_constant(_):
 
 
 def read_json(path):
-    with path.open("rb") as stream:
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise ValueError("Expected regular file")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) |
+                 getattr(os, "O_BINARY", 0))
+    with os.fdopen(fd, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("Expected regular file")
         raw = stream.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("Input exceeds limit")
