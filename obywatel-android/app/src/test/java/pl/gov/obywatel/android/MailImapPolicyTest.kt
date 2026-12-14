@@ -115,6 +115,16 @@ class MailImapPolicyTest {
         assertFalse(message.contains("odrzucił logowanie"))
     }
 
+    @Test fun interruptedConnectionIsNotReportedAsWrongPassword() {
+        val secret = "PRIVATE-END-OF-STREAM"
+        val wrapped = jakarta.mail.AuthenticationFailedException(secret)
+        wrapped.setNextException(java.io.EOFException(secret))
+        val message = incomingMailFailureMessage(wrapped)
+        assertTrue(message.contains("zakończył połączenie"))
+        assertFalse(message.contains(secret))
+        assertFalse(message.contains("odrzucił logowanie"))
+    }
+
     @Test fun historyPagesCoverMoreThanPreviousFourThousandLimit() {
         var end = 10453
         val received = mutableListOf<Int>()
