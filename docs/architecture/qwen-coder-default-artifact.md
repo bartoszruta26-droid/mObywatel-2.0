@@ -52,3 +52,11 @@ python3 -m unittest discover -s tests -p test_inspect_qwen_gguf_header.py
 ```
 
 Inspektor odczytuje wyłącznie pierwsze 24 bajty wariantu little-endian GGUF v2/v3. Wynik HEADER_OBSERVED oznacza tylko rozpoznany nagłówek i deklarowane liczby tensorów oraz metadanych. Nie potwierdza pełnej struktury, zawartości metadanych, autentyczności ani zgodności modelu z urządzeniem. Weryfikacja skrótu SHA-256 pozostaje oddzielnym krokiem.
+
+## Korpus oceny odpowiedzi polskojęzycznych
+
+Plik [qwen-polish-evaluation-fixtures.json](qwen-polish-evaluation-fixtures.json) zawiera dziesięć syntetycznych poleceń, bez danych osobowych i dokumentów użytkownika. Nie uruchamia modelu ani nie stanowi oceny jakości.
+
+Każde polecenie należy uruchomić w osobnej pustej rozmowie, dla tego samego zweryfikowanego modelu, profilu i liczby wątków. Zapisać wersję aplikacji, wersję modelu, klasę urządzenia i parametry generowania. Porównywać odpowiedź z polem expected po usunięciu wyłącznie białych znaków na początku i końcu; nie normalizować znaków wewnętrznych ani polskich znaków diakrytycznych. Odpowiedź niepełna lub zakończona limitem pozostaje odrębnym wynikiem.
+
+Raportować liczbę zgodnych odpowiedzi na 10, liczbę błędów i przerw oraz osobno czas do pierwszego tekstu, czas pełnej odpowiedzi i obserwowane zużycie pamięci. Wyniki nie zastępują testów bezpieczeństwa ani weryfikacji podpisanego katalogu. Nie przedstawiać danych syntetycznych jako pomiarów fizycznego Androida.
