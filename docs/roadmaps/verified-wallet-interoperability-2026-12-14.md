@@ -40,3 +40,9 @@ Wniosek: zgodność binarna, zależności przechodnie, licencje plików i wynik 
 - [Multipaz LICENSE](https://github.com/openwallet-foundation/multipaz/blob/bfaef6d8de13bde56cc862c46685de75b44988fb/LICENSE): potwierdzono Apache-2.0.
 
 Kryterium dopuszczenia: dla każdego rzeczywiście wybranego artefaktu lub pliku zapisać rewizję, ścieżkę, licencję, atrybucję, zakres modyfikacji i zależności przechodnie; sprawdzić warunki dystrybucji przed importem. Odczyt licencji głównych nie zastępuje audytu poszczególnych plików. Nie dołączono żadnego kodu ani materiałów graficznych. Wyłącznie weryfikacja poświadczeń pozostaje celem integracji.
+
+## Stan odbioru — 2026-12-14
+
+- B05/B07/B08: dodano syntetyczne testy odmowy przy braku zaufania, nieprawidłowym czasie i pustych identyfikatorach. Nie potwierdzono jeszcze kompletności testów podpisu ani interoperacyjności SDK.
+- B09: diagnostyka walidacji schematu nie zwraca nazw nieznanych pól ani identyfikatorów schematu; test regresyjny jest zapisany. Zgoda na ujawnienie danych pozostaje osobnym wymaganiem.
+- B10: rewizja `845ad0169d472a9669acb57bbbb162410d2e6258` zaliczyła [REUSE](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/49375124134) i [kompilację](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/49375124135). [GUI](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/49375124107) niezaliczone: test blokady usuwania aktywnego modelu. Poprawka wspólnego ekranu przeszła GUI w niezależnym [PR #883](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/883) na `433b4945557a61fef7f66ba290bf2f2086fd79ad`; nie jest jeszcze częścią tej gałęzi. Wymagany odbiór po integracji. Brak certyfikacji produkcyjnej.
