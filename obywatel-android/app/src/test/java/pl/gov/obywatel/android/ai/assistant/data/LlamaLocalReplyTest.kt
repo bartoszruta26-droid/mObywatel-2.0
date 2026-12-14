@@ -372,4 +372,27 @@ class LlamaLocalReplyTest {
             assertEquals(1, p.releases)
         }
     }
+    @Test fun splitSurrogatePairIsNotPublishedUntilComplete() = runBlocking {
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id),
+            LlmEvent.TextDelta(id, "\uD83D"), LlmEvent.TextDelta(id, "\uDE00"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        val previews = mutableListOf<String>()
+        assertEquals("\uD83D\uDE00", LlamaLocalReply.generate(p, model, "Fixture question",
+            onPreview = { previews.add(it) }))
+        assertEquals(listOf("\uD83D\uDE00"), previews)
+        assertEquals(1, p.releases)
+    }
+
+    @Test fun malformedPreviewIsNeverPublished() = runBlocking {
+        for (invalid in listOf("x\u0000y", "\uDC00", "\uD800x")) {
+            val p = Fixture({ id -> listOf(LlmEvent.Started(id),
+                LlmEvent.TextDelta(id, invalid), LlmEvent.Usage(id, 12, 1),
+                LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+            val previews = mutableListOf<String>()
+            assertNull(LlamaLocalReply.generate(p, model, "Fixture question",
+                onPreview = { previews.add(it) }))
+            assertTrue(previews.isEmpty())
+            assertEquals(1, p.releases)
+        }
+    }
 }
