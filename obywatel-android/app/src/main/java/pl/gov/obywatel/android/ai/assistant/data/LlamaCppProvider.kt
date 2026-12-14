@@ -50,7 +50,8 @@ internal class LlamaCppProvider(
     private val threads: Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
     private val diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
     // Opt-in until a validated, model-specific estimator is available.
-    private val memoryEstimate: ((LlmModelId) -> LlamaContextMemoryEstimate?)? = null
+    private val memoryEstimate: ((LlmModelId) -> LlamaContextMemoryEstimate?)? = null,
+    private val memoryProbe: LlamaMemoryProbe? = null
 ) : LlmProvider {
     override val providerId: String = "llama.cpp-1.1.1-cpu"
     override val capabilities = LlmProviderCapabilities(
@@ -93,6 +94,7 @@ internal class LlamaCppProvider(
         }
         admission.success()
         val worker = launch(dispatcher) {
+            var sampledContext: Int? = null
             try {
                 operation.checkActive()
                 val model = observePhase(DiagnosticStage.LLM_MODEL_RESOLVE) {
@@ -106,6 +108,8 @@ internal class LlamaCppProvider(
                     val context = plannedContext(snapshot)
                     currentCoroutineContext().ensureActive()
                     operation.checkActive()
+                    sampledContext = context
+                    memoryProbe?.capture(LlamaMemoryPhase.BEFORE_NATIVE_ALLOCATION, context)
                     val native = bridgeFactory()
                     val id = native.create(context, threads)
                     check(id != 0L) { "Nie utworzono sesji modelu." }
@@ -120,6 +124,7 @@ internal class LlamaCppProvider(
                     operation.checkActive()
                     model.assertCurrent()
                 }
+                memoryProbe?.capture(LlamaMemoryPhase.AFTER_MODEL_LOAD, effectiveContext)
                 val inputTokens = observePhase(DiagnosticStage.LLM_CONTEXT_PREPARE) {
                     val count = bridge.prepare(
                     handle,
@@ -133,6 +138,7 @@ internal class LlamaCppProvider(
                     require(count > 0 && count <= effectiveContext - snapshot.maxOutputTokens)
                     count
                 }
+                memoryProbe?.capture(LlamaMemoryPhase.AFTER_PROMPT, effectiveContext)
                 observePhase(DiagnosticStage.LLM_TOKEN_GENERATION) {
                 val generationStart = System.nanoTime()
                 fun generationElapsed() = ((System.nanoTime() - generationStart) / 1_000_000L).coerceAtLeast(0)
@@ -170,6 +176,7 @@ internal class LlamaCppProvider(
                 send(LlmEvent.Completed(snapshot.requestId, reason))
                 metrics
                 }
+                memoryProbe?.capture(LlamaMemoryPhase.AFTER_GENERATION, effectiveContext)
             } catch (cancelled: CancellationException) {
                 operation.cancel()
                 throw cancelled
@@ -197,7 +204,10 @@ internal class LlamaCppProvider(
                 send(LlmEvent.Failed(snapshot.requestId,
                     LlmFailure(LlmFailureCode.RESOURCE_EXHAUSTED, false)))
             } finally {
-                operation.closeNative { close -> observePhase(DiagnosticStage.LLM_NATIVE_RELEASE) { close() } }
+                operation.closeNative { close ->
+                    observePhase(DiagnosticStage.LLM_NATIVE_RELEASE) { close() }
+                    sampledContext?.let { memoryProbe?.capture(LlamaMemoryPhase.AFTER_RELEASE, it) }
+                }
             }
         }
         // Also runs when cancellation wins before the dispatched worker starts.
