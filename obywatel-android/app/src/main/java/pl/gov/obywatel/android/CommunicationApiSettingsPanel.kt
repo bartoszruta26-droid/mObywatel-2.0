@@ -89,8 +89,7 @@ internal fun CommunicationApiSettingsPanel(
                 }
             }) { Text("Zapisz lokalnie") }
         if (service != CommunicationApiService.AI) {
-            OutlinedButton(enabled = ready && !busy && secret.isEmpty() &&
-                savedEndpoint == endpoint && supportsCommunicationApiProbe(service, endpoint),
+            OutlinedButton(enabled = ready && !busy && canCheckSavedCommunicationApi(service, savedEndpoint, endpoint, secret.isNotEmpty()),
                 modifier = Modifier.fillMaxWidth().testTag("$tag-probe"),
                 onClick = { confirmProbe = true }) { Text("Sprawdź zapisany token w API") }
         }
@@ -108,8 +107,7 @@ internal fun CommunicationApiSettingsPanel(
             TextButton(onClick = {
                 confirmProbe = false
                 val address = savedEndpoint
-                if (!busy && address != null && address == endpoint && secret.isEmpty() &&
-                    supportsCommunicationApiProbe(service, address)) {
+                if (!busy && address != null && canCheckSavedCommunicationApi(service, address, endpoint, secret.isNotEmpty())) {
                     busy = true
                     scope.launch {
                         try {
