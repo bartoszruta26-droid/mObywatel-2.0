@@ -158,4 +158,31 @@ class LlamaLocalReplyTest {
         assertEquals(listOf("Partial"), previews)
         assertEquals(1, p.releases)
     }
+
+    @Test fun metricsArePublishedOnlyAfterSuccessfulCompletionAndRelease() = runBlocking {
+        val observations = mutableListOf<LocalReplyMetrics>()
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        assertEquals("OK", LlamaLocalReply.generate(p, model, "Fixture question",
+            onMetrics = { assertEquals(1, p.releases); observations.add(it) }))
+        val metrics = observations.single()
+        assertEquals(12, metrics.inputTokens)
+        assertEquals(1, metrics.outputTokens)
+        assertTrue(metrics.elapsedMillis >= 0)
+    }
+
+    @Test fun failedOrCancelledGenerationDoesNotPublishMetrics() = runBlocking {
+        val observations = mutableListOf<LocalReplyMetrics>()
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Partial"),
+            LlmEvent.Usage(id, 12, 1)) })
+        assertNull(LlamaLocalReply.generate(p, model, "Fixture question", onMetrics = { observations.add(it) }))
+        val cancelled = Fixture({ throw CancellationException("Synthetic cancellation") })
+        try {
+            LlamaLocalReply.generate(cancelled, model, "Fixture question", onMetrics = { observations.add(it) })
+            fail("Cancellation must propagate")
+        } catch (_: CancellationException) {
+            assertEquals(1, cancelled.releases)
+        }
+        assertTrue(observations.isEmpty())
+    }
 }
