@@ -135,6 +135,9 @@ internal fun AiSettingsScreen(
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
                 androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
         }
+        CollapsibleGraphicSettingsSection("Zewnętrzne AI — klucz API") {
+            CommunicationApiSettingsPanel(CommunicationApiService.AI)
+        }
         CollapsibleGraphicSettingsSection("Wyszukiwanie modeli") { TabletModelDiscoveryPanel() }
         HorizontalDivider()
         CollapsibleGraphicSettingsSection("Modele Qwen • GGUF") {
