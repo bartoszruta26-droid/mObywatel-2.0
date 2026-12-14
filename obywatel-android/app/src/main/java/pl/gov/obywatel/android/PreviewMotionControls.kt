@@ -40,6 +40,7 @@ internal fun PreviewMotionControls(
     resumed: Boolean = true
 ) {
     val unavailable = !resumed || !readAvailable || !motionAllowed
+    val decorativeReplay = remember { DecorativeReplayState() }
     var showMotionHelp by remember(resumed, readAvailable, motionAllowed) { mutableStateOf(false) }
     if (unavailable && showMotionHelp) {
         AlertDialog(
@@ -59,7 +60,12 @@ internal fun PreviewMotionControls(
     }
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
-            onClick = onToggle,
+            onClick = {
+                if (!unavailable) {
+                    if (!animationEnabled) decorativeReplay.replay()
+                    onToggle()
+                }
+            },
             enabled = motionAllowed && readAvailable && resumed,
             modifier = Modifier.semantics {
                 stateDescription = when {
@@ -78,11 +84,14 @@ internal fun PreviewMotionControls(
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
         ) {
             Text(
-                if (animationEnabled && motionAllowed) "Wyłącz animację" else "Włącz ruch podglądu",
+                if (animationEnabled && motionAllowed) "Wyłącz animację" else "Animuj",
                 fontWeight = FontWeight.SemiBold
             )
         }
-        DecorativePreviewReplay(allowed = !unavailable)
+        DecorativePreviewReplay(
+            allowed = !unavailable && animationEnabled,
+            state = decorativeReplay
+        )
         if (unavailable) {
             Text(
                 when {
