@@ -17,7 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Local configuration only. No token is sent to any server from this panel. */
+/** Local configuration with separately confirmed, supported service checks. */
 @Composable
 internal fun CommunicationApiSettingsPanel(
     service: CommunicationApiService,
@@ -49,17 +49,22 @@ internal fun CommunicationApiSettingsPanel(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Konfiguracja API: ${service.name}", style = MaterialTheme.typography.titleMedium)
         Text("Zapis lokalny jest niezależny od testu HTTPS i nie potwierdza logowania.")
-        if (service == CommunicationApiService.AI)
-            Text("Zewnętrzne AI wymaga odrębnego adaptera dostawcy. Nie wysyłamy klucza z tego panelu.")
-        else Text(if (service == CommunicationApiService.MOODLE)
-            "Test API obsługuje adres zakończony /webservice/rest/server.php."
-            else "Test API obsługuje adres zakończony /api/index.php/v1/content/articles.")
+        when (service) {
+            CommunicationApiService.AI -> Text("Konfiguracja starszego typu. Klucz dostawcy AI powinien pozostać na zaufanym serwerze. Ten panel nie wysyła klucza.")
+            CommunicationApiService.AI_GATEWAY -> Text("Podaj adres własnego zaufanego serwera pośredniczącego oraz wydany dla aplikacji token dostępu. Nie podawaj klucza dostawcy AI. Obecnie dostępny jest wyłącznie zapis lokalny.")
+            CommunicationApiService.MOODLE -> Text("Test API obsługuje adres zakończony /webservice/rest/server.php.")
+            CommunicationApiService.JOOMLA -> Text("Test API obsługuje adres zakończony /api/index.php/v1/content/articles.")
+        }
         Text(if (savedEndpoint != null) "Zapisano dane tej usługi." else "Brak zapisanych danych tej usługi.")
         OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Adres HTTPS API") },
             modifier = Modifier.fillMaxWidth().testTag("$tag-endpoint"), singleLine = true,
             enabled = ready && !busy, isError = endpoint.length > 2048)
         CommunicationPasswordField(secret, { secret = it },
-            if (service.kind == CommunicationCredentialKind.API_KEY) "Klucz API" else "Token API",
+            when (service.kind) {
+                CommunicationCredentialKind.API_KEY -> "Klucz API"
+                CommunicationCredentialKind.OAUTH_ACCESS_TOKEN -> "Token dostępu do serwera"
+                else -> "Token API"
+            },
             modifier = Modifier.fillMaxWidth().testTag("$tag-secret"),
             enabled = ready && !busy, maxLength = 8192)
         Button(enabled = ready && !busy && endpoint.isNotBlank() && endpoint.length <= 2048 &&
@@ -88,7 +93,7 @@ internal fun CommunicationApiSettingsPanel(
                     }
                 }
             }) { Text("Zapisz lokalnie") }
-        if (service != CommunicationApiService.AI) {
+        if (service == CommunicationApiService.MOODLE || service == CommunicationApiService.JOOMLA) {
             OutlinedButton(enabled = ready && !busy && canCheckSavedCommunicationApi(service, savedEndpoint, endpoint, secret.isNotEmpty()),
                 modifier = Modifier.fillMaxWidth().testTag("$tag-probe"),
                 onClick = { confirmProbe = true }) { Text("Sprawdź zapisany token w API") }
