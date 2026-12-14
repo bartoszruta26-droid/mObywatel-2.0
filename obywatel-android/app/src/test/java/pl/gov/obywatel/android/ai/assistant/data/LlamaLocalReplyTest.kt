@@ -138,4 +138,24 @@ class LlamaLocalReplyTest {
         }
         Unit
     }
+
+    @Test fun provisionalPreviewFollowsValidatedTextAndDoesNotReplaceCompletion() = runBlocking {
+        val previews = mutableListOf<String>()
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Test"),
+            LlmEvent.TextDelta(id, " reply"), LlmEvent.Usage(id, 12, 2),
+            LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        assertEquals("Test reply", LlamaLocalReply.generate(p, model, "Fixture question",
+            onPreview = { previews.add(it) }))
+        assertEquals(listOf("Test", "Test reply"), previews)
+        assertEquals(1, p.releases)
+    }
+
+    @Test fun incompletePreviewIsNeverReturnedAsFinalReply() = runBlocking {
+        val previews = mutableListOf<String>()
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Partial"),
+            LlmEvent.TextDelta("different", "Rejected")) })
+        assertNull(LlamaLocalReply.generate(p, model, "Fixture question", onPreview = { previews.add(it) }))
+        assertEquals(listOf("Partial"), previews)
+        assertEquals(1, p.releases)
+    }
 }
