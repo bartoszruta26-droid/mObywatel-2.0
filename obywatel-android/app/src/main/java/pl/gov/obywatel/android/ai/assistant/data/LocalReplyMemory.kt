@@ -12,6 +12,11 @@ internal data class LocalReplyMemory(val managedUsedBytes: Long, val nativeAlloc
     }
 
     companion object {
+        internal fun fromSamples(total: Long, free: Long, native: Long?): LocalReplyMemory? {
+            if (total < 0 || free < 0 || free > total) return null
+            return LocalReplyMemory(total - free, native?.takeIf { it >= 0 })
+        }
+
         fun sample(): LocalReplyMemory? {
             val runtime = Runtime.getRuntime()
             val total = runtime.totalMemory()
@@ -20,7 +25,7 @@ internal data class LocalReplyMemory(val managedUsedBytes: Long, val nativeAlloc
             val native = try { Debug.getNativeHeapAllocatedSize().takeIf { it >= 0 } }
                 catch (_: RuntimeException) { null }
                 catch (_: LinkageError) { null }
-            return LocalReplyMemory(total - free, native)
+            return fromSamples(total, free, native)
         }
     }
 }
