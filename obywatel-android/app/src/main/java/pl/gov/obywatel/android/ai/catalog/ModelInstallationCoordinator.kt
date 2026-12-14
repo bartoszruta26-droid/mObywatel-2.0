@@ -10,6 +10,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
@@ -336,7 +337,8 @@ class ModelInstallationCoordinator(
     internal suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
         onPreview: (String) -> Unit = {},
         onMetrics: (LocalReplyMetrics) -> Unit = {},
-        preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS): String? {
+        preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS,
+        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? {
         val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             catalog.assertCurrent()
             registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
@@ -348,10 +350,10 @@ class ModelInstallationCoordinator(
                 require(requested == id)
                 source.resolveVersion(requested, record.version)
             },
-            contextTokens = 2048,
+            contextTokens = profile.contextTokens,
             threads = LocalInferenceResources.threads(preferredThreads)
         )
-        return LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview, onMetrics = onMetrics)
+        return LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview, onMetrics = onMetrics, profile = profile)
     }
 
     @Synchronized
