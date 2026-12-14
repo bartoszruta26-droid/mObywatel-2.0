@@ -25,8 +25,9 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
         snapshot = MobywatelCommunicationSnapshot.encode(AppDiagnostics.log.state.value)
     }, modifier = Modifier.fillMaxWidth()) { Text("Przygotuj raport komunikacji dla AutoPilot") }
     snapshot?.let { report ->
-        Text("Podgląd raportu — tylko liczniki i kategorie błędów. Bez haseł, tokenów i danych dokumentów.",
+        Text("Podgląd raportu — tylko liczniki i kategorie błędów. Bez haseł, tokenów i danych dokumentów. Raport nie jest aktualizowany automatycznie.",
             style = MaterialTheme.typography.bodySmall)
+        Text("Liczniki dotyczą zachowanego bufora. Brak zdarzeń nie potwierdza działania połączenia.", style = MaterialTheme.typography.bodySmall)
         Text(report, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
