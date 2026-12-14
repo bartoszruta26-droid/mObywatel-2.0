@@ -20,7 +20,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pl.gov.obywatel.android.ai.assistant.domain.*
 
 /** Local observation only; elapsed time includes preparation, generation and release. */
-internal data class LocalReplyMetrics(val inputTokens: Int, val outputTokens: Int, val elapsedMillis: Long) {
+internal data class LocalReplyMetrics(
+    val inputTokens: Int, val outputTokens: Int, val elapsedMillis: Long,
+    val memoryBefore: LocalReplyMemory? = null,
+    val memoryAfterRelease: LocalReplyMemory? = null
+) {
     init { require(inputTokens >= 0 && outputTokens > 0 && elapsedMillis >= 0) }
 }
 
@@ -61,7 +65,8 @@ internal object LlamaLocalReply {
         history: List<LlmMessage> = emptyList(),
         diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
         onPreview: (String) -> Unit = {},
-        onMetrics: (LocalReplyMetrics) -> Unit = {}): String? {
+        onMetrics: (LocalReplyMetrics) -> Unit = {},
+        memorySampler: () -> LocalReplyMemory? = LocalReplyMemory::sample): String? {
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -74,11 +79,17 @@ internal object LlamaLocalReply {
         var timedOut = false
         var inputTokens = 0
         var outputTokens = 0
+        var memoryBefore: LocalReplyMemory? = null
+        fun sampleMemory(): LocalReplyMemory? = try { memorySampler() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { null }
+            catch (_: LinkageError) { null }
         return try {
             val result = try {
                 require(question.isNotBlank() && question.length <= 2000)
                 require(provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL &&
                     !provider.capabilities.supportsToolCallProposals)
+                memoryBefore = sampleMemory()
                 withTimeoutOrNull(TIMEOUT_MS) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
@@ -121,7 +132,8 @@ internal object LlamaLocalReply {
             }
             if (!result.isNullOrBlank()) {
                 onMetrics(LocalReplyMetrics(inputTokens, outputTokens,
-                    ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)))
+                    ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0),
+                    memoryBefore, sampleMemory()))
                 record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
                 result
             } else {
