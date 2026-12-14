@@ -80,6 +80,12 @@ internal fun ServiceConnectivityDiagnosticsPanel() {
             } finally { busy = false }
         }
     }
+    CollapsibleGraphicSettingsSection("Moodle — token API") {
+        CommunicationApiSettingsPanel(CommunicationApiService.MOODLE)
+    }
+    CollapsibleGraphicSettingsSection("Joomla — token API") {
+        CommunicationApiSettingsPanel(CommunicationApiService.JOOMLA)
+    }
     CollapsibleGraphicSettingsSection("Usługi — niezależny test HTTPS") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Podaj adres własnej lub uprawnionej do testowania usługi HTTPS. Test HEAD nie loguje się, nie pobiera treści i nie podąża za przekierowaniami. Adres nie jest zapisywany w rejestrze.")
