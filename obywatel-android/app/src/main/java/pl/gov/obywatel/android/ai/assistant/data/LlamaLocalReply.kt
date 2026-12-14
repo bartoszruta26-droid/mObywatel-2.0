@@ -54,7 +54,8 @@ internal object LlamaLocalReply {
 
     suspend fun generate(provider: LlmProvider, modelId: LlmModelId, question: String,
         history: List<LlmMessage> = emptyList(),
-        diagnosticLog: DiagnosticBuffer = AppDiagnostics.log): String? {
+        diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
+        onPreview: (String) -> Unit = {}): String? {
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -88,6 +89,7 @@ internal object LlamaLocalReply {
                                 check(started && tokens == null)
                                 check(event.text.length <= MAX_REPLY_CHARS - answer.length)
                                 answer.append(event.text)
+                                onPreview(answer.toString())
                             }
                             is LlmEvent.Usage -> {
                                 check(started && tokens == null && event.outputTokens in 0..MAX_OUTPUT_TOKENS)
