@@ -268,6 +268,8 @@ class ModelInstallationCoordinator(
     @Synchronized
     fun activate(modelId: String, version: String) {
         validateInstalledForActivation(modelId, version)
+        // Revalidate and commit activation under the same trust-store lock.
+        catalog.withCurrentProof { registry.setActive(modelId, version) }
     }
 
     private fun validateInstalledForActivation(modelId: String, version: String) {
@@ -301,8 +303,6 @@ class ModelInstallationCoordinator(
                 "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
             )
         }
-        // Revalidate and commit activation under the same trust-store lock.
-        catalog.withCurrentProof { registry.setActive(modelId, version) }
     }
 
     @Synchronized
