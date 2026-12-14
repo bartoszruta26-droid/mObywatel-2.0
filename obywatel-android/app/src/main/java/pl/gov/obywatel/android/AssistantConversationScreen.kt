@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
@@ -82,6 +84,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var selectedId by remember { mutableStateOf<String?>(null) }
     var managing by remember { mutableStateOf(settingsMode) }
     var busy by remember { mutableStateOf(false) }
+    var generationJob by remember { mutableStateOf<Job?>(null) }
+    var generating by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
@@ -142,14 +146,16 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         } else emptyList()
         busy = true
         status = ""
-        scope.launch {
+        generationJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                generating = management != null
                 val reply = if (management == null) localAssistantHelp(question) else {
                     management.generateLocalReply(question, localContext) ?: run {
                         status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
                         return@launch
                     }
                 }
+                generating = false
                 val next = withContext(Dispatchers.IO) {
                     AssistantHistoryStore.update(context) { saved ->
                         val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
@@ -164,10 +170,14 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (_: Exception) { status = "Rozmowa zapisana, lecz nie dodano powiadomienia." }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                status = "Generowanie anulowane. Wiadomość pozostaje w polu edycji."
+                throw cancelled
+            }
             catch (_: Exception) { status = "Nie uzyskano lub nie zapisano odpowiedzi lokalnej." }
-            finally { busy = false }
+            finally { generating = false; generationJob = null; busy = false }
         }
+        generationJob?.start()
     }
 
     androidx.activity.compose.BackHandler(enabled = busy || (settingsMode && !managing)) {
@@ -263,6 +273,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 }
             }
             Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
+            if (generating) OutlinedButton(onClick = { generationJob?.cancel() },
+                modifier = Modifier.fillMaxWidth().testTag("assistant-stop-generation")) { Text("Zatrzymaj generowanie") }
             if (settingsMode) OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (showDictation) "Zwiń dyktowanie" else "Dyktowanie lokalne")
             }
