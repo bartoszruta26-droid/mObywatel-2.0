@@ -125,7 +125,14 @@ internal object LlamaLocalReply {
                                 check(started && tokens == null)
                                 check(event.text.length <= MAX_REPLY_CHARS - answer.length)
                                 answer.append(event.text)
-                                onPreview(answer.toString())
+                                // A provider delta can end halfway through a surrogate pair.
+                                // Defer only that final code unit; reject malformed internal text.
+                                val previewLength = if (answer.isNotEmpty() &&
+                                    answer[answer.lastIndex].isHighSurrogate()) answer.length - 1
+                                    else answer.length
+                                val preview = answer.substring(0, previewLength)
+                                check(isValidLocalLlmText(preview))
+                                if (preview.isNotEmpty()) onPreview(preview)
                             }
                             is LlmEvent.Usage -> {
                                 check(started && tokens == null && event.outputTokens in 0..profile.outputTokens)
