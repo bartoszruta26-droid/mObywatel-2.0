@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheck
+import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
 import pl.gov.obywatel.android.ai.catalog.InstalledModelMaintenance
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
@@ -98,6 +100,8 @@ internal fun AiSettingsScreen(
     var showHistory by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var lightweightOnly by remember { mutableStateOf(true) }
+    var checkingBackend by remember { mutableStateOf(false) }
+    var backendResult by remember { mutableStateOf<LlamaBackendCheckResult?>(null) }
     if (showHistory) {
         androidx.activity.compose.BackHandler { showHistory = false }
         AssistantConversationScreen(onBack = { showHistory = false }, settingsMode = true)
@@ -140,6 +144,25 @@ internal fun AiSettingsScreen(
             Text("Domyślny profil: ${QwenMcpAgentProfile.DEFAULT_MODEL_ID}", style = MaterialTheme.typography.bodySmall)
             Text("Preferowany wariant: ${selected ?: "Brak"}", style = MaterialTheme.typography.bodySmall)
             Text("Stan agenta: szkielet lokalny", modifier = Modifier.testTag("qwen-agent-state"))
+            OutlinedButton(enabled = !checkingBackend, onClick = {
+                checkingBackend = true
+                backendResult = null
+                scope.launch {
+                    try {
+                        backendResult = withContext(Dispatchers.IO) { LlamaBackendCheck.check() }
+                    } finally { checkingBackend = false }
+                }
+            }, modifier = Modifier.testTag("llama-backend-check")) { Text("Sprawdź lokalny silnik JNI") }
+            if (checkingBackend) Text("Sprawdzanie biblioteki natywnej…")
+            backendResult?.let { result ->
+                Text(when (result) {
+                    LlamaBackendCheckResult.SESSION_CREATED_AND_CLOSED -> "Sesja JNI utworzona i zwolniona. Nie ładowano modelu."
+                    LlamaBackendCheckResult.LIBRARY_UNAVAILABLE -> "Biblioteka JNI niedostępna na urządzeniu."
+                    LlamaBackendCheckResult.RESOURCE_EXHAUSTED -> "Brak zasobów do kontroli JNI."
+                    LlamaBackendCheckResult.CHECK_FAILED -> "Nie potwierdzono poprawnej sesji JNI."
+                }, modifier = Modifier.testTag("llama-backend-check-result"), style = MaterialTheme.typography.bodySmall)
+            }
+
             Text("Inferencja LLM: niedostępna. Wybór modelu nie potwierdza instalacji, załadowania ani generowania odpowiedzi.",
                 style = MaterialTheme.typography.bodySmall)
             Text("Funkcje MCP: ${QwenMcpAgentProfile.metadataTools.joinToString()}. Obsługa metadanych nie wymaga uruchomienia modelu.",
