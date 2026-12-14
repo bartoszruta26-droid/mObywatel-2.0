@@ -23,6 +23,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
+import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
+import pl.gov.obywatel.android.ai.assistant.domain.LlmMessageRole
+import pl.gov.obywatel.android.ai.assistant.domain.LlmContentPart
 
 /** Deterministic help is independent of model installation, document access and external tools. */
 internal fun localAssistantHelp(input: String): String {
@@ -83,6 +86,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
     var showDictation by remember { mutableStateOf(false) }
+    var includeLocalContext by remember(selectedId) { mutableStateOf(false) }
     val localBridge = remember { BridgeLocalSessionModel() }
     DisposableEffect(localBridge) { onDispose { localBridge.close() } }
     val bridgeStatus = remember(localBridge) { localBridge.status(android.os.SystemClock.elapsedRealtime()) }
@@ -127,12 +131,21 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
+        val localContext = if (includeLocalContext && management != null && existingId != null) {
+            history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty().takeLast(4)
+                .mapNotNull { message ->
+                    message.text.takeIf { it.isNotBlank() }?.let {
+                        LlmMessage(if (message.user) LlmMessageRole.USER else LlmMessageRole.ASSISTANT,
+                            listOf(LlmContentPart.PlainText(it)))
+                    }
+                }
+        } else emptyList()
         busy = true
         status = ""
         scope.launch {
             try {
                 val reply = if (management == null) localAssistantHelp(question) else {
-                    management.generateLocalReply(question) ?: run {
+                    management.generateLocalReply(question, localContext) ?: run {
                         status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
                         return@launch
                     }
@@ -242,6 +255,13 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
                 modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text("Wiadomość") },
                 enabled = !busy, minLines = 2, maxLines = 5)
+            if (management != null) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = includeLocalContext, onCheckedChange = { includeLocalContext = it },
+                        enabled = !busy && selectedId != null, modifier = Modifier.testTag("assistant-local-context"))
+                    Text("Uwzględnij ostatnie dwie tury tej rozmowy (do 1000 znaków UTF-16)")
+                }
+            }
             Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
             if (settingsMode) OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (showDictation) "Zwiń dyktowanie" else "Dyktowanie lokalne")
