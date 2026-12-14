@@ -14,8 +14,9 @@ internal object MobywatelCommunicationSnapshot {
 
     fun encode(state: DiagnosticState): String {
         val groups = JSONArray()
+        val retained = state.events.takeLast(1000)
         for (component in components) {
-            val events = state.events.filter { it.component == component }.takeLast(1000)
+            val events = retained.filter { it.component == component }
             val errors = events.filter { it.outcome == DiagnosticOutcome.ERROR }
             groups.put(JSONObject().put("component", component.name)
                 .put("eventCount", events.size)
