@@ -93,6 +93,37 @@ class VerifiedLlamaModelSourceTest {
         expect<ModelManifestException> { resolved.assertCurrent() }
     }
 
+    @Test fun installedArtifactPreflightDoesNotActivateAnInactiveModel() {
+        val f = fixture()
+        f.registry.upsert(f.record.copy(active = false))
+        val before = f.registry.list()
+        val coordinator = coordinator(f)
+        coordinator.verifyInstalledForActivation(f.record.id, f.record.version)
+        assertEquals(before, f.registry.list())
+        assertFalse(f.registry.list().single().active)
+        coordinator.activate(f.record.id, f.record.version)
+        assertTrue(f.registry.list().single().active)
+    }
+
+    @Test fun preflightRejectsTamperedArtifactWithoutChangingRegistry() {
+        val f = fixture()
+        f.registry.upsert(f.record.copy(active = false))
+        val before = f.registry.list()
+        f.artifact.writeBytes(ByteArray(f.bytes.size) { 42 })
+        assertThrows(ModelManifestException::class.java) {
+            coordinator(f).verifyInstalledForActivation(f.record.id, f.record.version)
+        }
+        assertEquals(before, f.registry.list())
+    }
+
+    private fun coordinator(f: Fixture) = ModelInstallationCoordinator(
+        f.catalog, object : ModelArtifactDownloader {
+            override fun download(model: AiModelDescriptor): File = error("No download expected")
+            override fun discard(model: AiModelDescriptor) = Unit
+        }, f.store, f.registry,
+        { DeviceModelProfile(setOf("arm64-v8a"), 1_000_000, 0) }
+    )
+
     private suspend inline fun <reified T : Throwable> expect(crossinline action: suspend () -> Unit) {
         try { action(); fail("Expected ${T::class.java.simpleName}") }
         catch (failure: Throwable) { if (failure !is T) throw failure }
