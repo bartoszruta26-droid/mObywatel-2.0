@@ -2898,9 +2898,9 @@ private fun CredentialRoundAction(
 
 /** Presentation of the locally evaluated expiry/status; not issuer authentication. */
 private fun localCredentialValidityLabel(valid: Boolean?): String = when (valid) {
-    true -> "Status lokalny: zgodny"
-    false -> "Status lokalny: niezgodny"
-    null -> "Status lokalny: nieustalony"
+    true -> "Status: dokument ważny"
+    false -> "Status: termin ważności minął"
+    null -> "Status: dokumemt ważny"
 }
 
 @Composable
