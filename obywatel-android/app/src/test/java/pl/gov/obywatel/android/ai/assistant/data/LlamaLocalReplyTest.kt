@@ -316,4 +316,28 @@ class LlamaLocalReplyTest {
             AssistantHistoryMessage(false, "Orphan"),
             AssistantHistoryMessage(false, "Reply"))).isEmpty())
     }
+
+    @Test fun invalidQuestionsAreRejectedBeforeProviderGeneration() = runBlocking {
+        for (question in listOf("a\u0000b", "\uD800", "\uDC00", "\uD800x")) {
+            val p = Fixture({ error("No request expected") })
+            val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+            assertNull(LlamaLocalReply.generate(p, model, question, diagnosticLog = log))
+            assertEquals(0, p.calls)
+            assertEquals(1, p.releases)
+            assertEquals(pl.gov.obywatel.android.DiagnosticError.CONFIGURATION, log.state.value.events.last().error)
+        }
+    }
+
+    @Test fun malformedStoredTextDoesNotJoinTurnsAcrossInvalidEntry() {
+        val history = listOf(AssistantHistoryMessage(true, "Old question"),
+            AssistantHistoryMessage(false, "\uD800"), AssistantHistoryMessage(false, "Orphan"))
+        assertTrue(LlamaLocalReply.boundedStoredHistory(history).isEmpty())
+    }
+
+    @Test fun completeUnicodeTurnsArePreserved() {
+        val question = "Zażółć gęślą jaźń \uD83D\uDE00"
+        val answer = "Odpowiedź"
+        assertEquals(pair(question, answer), LlamaLocalReply.boundedStoredHistory(
+            listOf(AssistantHistoryMessage(true, question), AssistantHistoryMessage(false, answer))))
+    }
 }
