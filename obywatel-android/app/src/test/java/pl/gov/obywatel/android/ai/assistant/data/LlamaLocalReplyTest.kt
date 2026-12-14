@@ -418,4 +418,11 @@ class LlamaLocalReplyTest {
         }
         assertNull(LocalReplyMetrics(1, 1, 10).firstTextMillis)
     }
+    @Test fun overallReplyRateIncludesFullObservedDuration() {
+        assertEquals(20.0, requireNotNull(LocalReplyMetrics(10, 40, 2000).observedReplyTokensPerSecond()), 0.0001)
+        assertEquals(0.5, requireNotNull(LocalReplyMetrics(10, 1, 2000).observedReplyTokensPerSecond()), 0.0001)
+        assertNull(LocalReplyMetrics(10, 1, 0).observedReplyTokensPerSecond())
+        assertEquals(1000.0 * Int.MAX_VALUE,
+            requireNotNull(LocalReplyMetrics(1, Int.MAX_VALUE, 1).observedReplyTokensPerSecond()), 0.0)
+    }
 }

@@ -280,6 +280,12 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             Text("Ostatnia odpowiedź lokalna: ${metrics.elapsedMillis} ms · wejście: ${metrics.inputTokens} tokenów · wyjście: ${metrics.outputTokens} tokenów",
                 modifier = Modifier.testTag("assistant-local-reply-metrics"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            metrics.observedReplyTokensPerSecond()?.let { rate ->
+                val formatted = String.format(java.util.Locale.getDefault(), "%.1f", rate)
+                Text("Średnio: $formatted tokenów/s (cała operacja)",
+                    modifier = Modifier.testTag("assistant-local-reply-rate"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             metrics.firstTextMillis?.let { latency ->
                 Text("Pierwszy tekst lokalny: $latency ms (łącznie z przygotowaniem)",
                     modifier = Modifier.testTag("assistant-local-first-text-metrics"),

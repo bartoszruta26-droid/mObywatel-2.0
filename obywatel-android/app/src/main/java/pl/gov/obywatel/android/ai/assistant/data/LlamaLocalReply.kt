@@ -34,6 +34,10 @@ internal data class LocalReplyMetrics(
         require(inputTokens >= 0 && outputTokens > 0 && elapsedMillis >= 0)
         require(firstTextMillis == null || firstTextMillis in 0L..elapsedMillis)
     }
+
+    /** Includes preparation and release; not the native decoding throughput. */
+    fun observedReplyTokensPerSecond(): Double? =
+        if (elapsedMillis > 0) outputTokens * 1000.0 / elapsedMillis else null
 }
 
 /** Bounded local text generation. Never interprets output as tool calls. */
