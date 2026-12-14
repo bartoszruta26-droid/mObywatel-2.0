@@ -39,6 +39,25 @@ class OwdCredentialRejectionTest {
         assertRejected(OwdCredentialVerifier.verify(candidate, mapOf("different-issuer" to unusableKey), now))
     }
 
+    @Test fun blankSchemaIsRejectedBeforeKeyUse() {
+        val invalid = candidate.copy(schema = " ")
+        assertRejected(OwdCredentialVerifier.verify(invalid, mapOf(candidate.issuerId to unusableKey), now))
+    }
+
+    @Test fun blankIssuerCannotBeAcceptedEvenWithDirectoryEntry() {
+        val invalid = candidate.copy(issuerId = "")
+        assertRejected(OwdCredentialVerifier.verify(invalid, mapOf("" to unusableKey), now))
+    }
+
+    @Test fun unknownIssuerRejectionDoesNotExposeSyntheticFields() {
+        val privateValue = "synthetic-private-value"
+        val invalid = candidate.copy(fields = mapOf("synthetic-field" to privateValue))
+        val result = OwdCredentialVerifier.verify(invalid, emptyMap(), now)
+        assertRejected(result)
+        assertFalse(result.reason.contains(privateValue))
+        assertFalse(result.reason.contains(candidate.issuerId))
+    }
+
     @Test fun expiredCredentialIsRejectedBeforeKeyUse() {
         val expired = candidate.copy(validUntilEpochSeconds = now)
         assertRejected(OwdCredentialVerifier.verify(expired, mapOf(candidate.issuerId to unusableKey), now))
