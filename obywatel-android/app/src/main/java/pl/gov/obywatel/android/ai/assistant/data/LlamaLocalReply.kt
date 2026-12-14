@@ -10,13 +10,41 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import pl.gov.obywatel.android.ai.assistant.domain.*
 
-/** Single-turn local text generation. Never interprets output as tool calls. */
+/** Bounded local text generation. Never interprets output as tool calls. */
 internal object LlamaLocalReply {
     const val MAX_OUTPUT_TOKENS = 128
     const val MAX_REPLY_CHARS = 4096
     private const val TIMEOUT_MS = 120_000L
 
-    suspend fun generate(provider: LlmProvider, modelId: LlmModelId, question: String): String? {
+    const val MAX_HISTORY_CHARS = 1000
+    const val MAX_HISTORY_TURNS = 2
+
+    /** Keep whole recent user/assistant pairs. Never include a different chat. */
+    fun boundedHistory(history: List<LlmMessage>): List<LlmMessage> {
+        val retained = mutableListOf<LlmMessage>()
+        var remaining = MAX_HISTORY_CHARS
+        var end = history.size
+        repeat(MAX_HISTORY_TURNS) {
+            if (end < 2) return retained.toList()
+            val pair = history.subList(end - 2, end)
+            if (pair[0].role != LlmMessageRole.USER || pair[1].role != LlmMessageRole.ASSISTANT)
+                return retained.toList()
+            val parts = pair.map { it.content.singleOrNull() as? LlmContentPart.PlainText
+                ?: return retained.toList() }
+            val lengths = parts.sumOf { it.text.length.toLong() }
+            if (lengths > remaining || parts.any { it.text.isBlank() || '\u0000' in it.text })
+                return retained.toList()
+            retained.addAll(0, pair.mapIndexed { i, message ->
+                LlmMessage(message.role, listOf(parts[i].copy()))
+            })
+            remaining -= lengths.toInt()
+            end -= 2
+        }
+        return retained.toList()
+    }
+
+    suspend fun generate(provider: LlmProvider, modelId: LlmModelId, question: String,
+        history: List<LlmMessage> = emptyList()): String? {
         return try {
             try {
                 require(question.isNotBlank() && question.length <= 2000)
@@ -25,7 +53,7 @@ internal object LlamaLocalReply {
                 withTimeoutOrNull(TIMEOUT_MS) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
-                        listOf(LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question)))),
+                        boundedHistory(history) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
                         maxOutputTokens = MAX_OUTPUT_TOKENS, executionMode = LlmExecutionMode.LOCAL_ONLY)
                     val answer = StringBuilder()
                     var started = false
