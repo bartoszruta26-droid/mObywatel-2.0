@@ -175,6 +175,8 @@ class LlamaLocalReplyTest {
         assertEquals(12, metrics.inputTokens)
         assertEquals(1, metrics.outputTokens)
         assertTrue(metrics.elapsedMillis >= 0)
+        assertNotNull(metrics.firstTextMillis)
+        assertTrue(requireNotNull(metrics.firstTextMillis) in 0L..metrics.elapsedMillis)
     }
 
     @Test fun failedOrCancelledGenerationDoesNotPublishMetrics() = runBlocking {
@@ -394,5 +396,26 @@ class LlamaLocalReplyTest {
             assertTrue(previews.isEmpty())
             assertEquals(1, p.releases)
         }
+    }
+    @Test fun unchangedPreviewIsNotPublishedAgain() = runBlocking {
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id),
+            LlmEvent.TextDelta(id, "OK"),
+            LlmEvent.TextDelta(id, "\uD83D"), LlmEvent.TextDelta(id, "\uDE00"),
+            LlmEvent.Usage(id, 12, 2), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        val previews = mutableListOf<String>()
+        val metrics = mutableListOf<LocalReplyMetrics>()
+        assertEquals("OK\uD83D\uDE00", LlamaLocalReply.generate(p, model, "Fixture question",
+            onPreview = { previews.add(it) }, onMetrics = { metrics.add(it) }))
+        assertEquals(listOf("OK", "OK\uD83D\uDE00"), previews)
+        assertTrue(requireNotNull(metrics.single().firstTextMillis) in 0L..metrics.single().elapsedMillis)
+    }
+
+    @Test fun firstTextTimingMustBeWithinObservedDuration() {
+        for (invalid in listOf(-1L, 11L)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                LocalReplyMetrics(1, 1, 10, firstTextMillis = invalid)
+            }
+        }
+        assertNull(LocalReplyMetrics(1, 1, 10).firstTextMillis)
     }
 }

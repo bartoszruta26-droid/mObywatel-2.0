@@ -27,9 +27,13 @@ internal data class LocalReplyMetrics(
     val inputTokens: Int, val outputTokens: Int, val elapsedMillis: Long,
     val memoryBefore: LocalReplyMemory? = null,
     val memoryAfterRelease: LocalReplyMemory? = null,
-    val endedByLimit: Boolean = false
+    val endedByLimit: Boolean = false,
+    val firstTextMillis: Long? = null
 ) {
-    init { require(inputTokens >= 0 && outputTokens > 0 && elapsedMillis >= 0) }
+    init {
+        require(inputTokens >= 0 && outputTokens > 0 && elapsedMillis >= 0)
+        require(firstTextMillis == null || firstTextMillis in 0L..elapsedMillis)
+    }
 }
 
 /** Bounded local text generation. Never interprets output as tool calls. */
@@ -95,6 +99,7 @@ internal object LlamaLocalReply {
         var inputTokens = 0
         var outputTokens = 0
         var endedByLimit = false
+        var firstTextMillis: Long? = null
         var memoryBefore: LocalReplyMemory? = null
         fun sampleMemory(): LocalReplyMemory? = try { memorySampler() }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -117,6 +122,7 @@ internal object LlamaLocalReply {
                     var terminal = false
                     var completed = false
                     var tokens: Int? = null
+                    var publishedLength = 0
                     provider.generate(request).collect { event ->
                         check(event.requestId == id && !terminal)
                         when (event) {
@@ -132,7 +138,13 @@ internal object LlamaLocalReply {
                                     else answer.length
                                 val preview = answer.substring(0, previewLength)
                                 check(isValidLocalLlmText(preview))
-                                if (preview.isNotEmpty()) onPreview(preview)
+                                if (firstTextMillis == null && preview.isNotBlank()) {
+                                    firstTextMillis = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)
+                                }
+                                if (preview.length > publishedLength) {
+                                    publishedLength = preview.length
+                                    onPreview(preview)
+                                }
                             }
                             is LlmEvent.Usage -> {
                                 check(started && tokens == null && event.outputTokens in 0..profile.outputTokens)
@@ -160,7 +172,8 @@ internal object LlamaLocalReply {
             if (!result.isNullOrBlank()) {
                 val metrics = LocalReplyMetrics(inputTokens, outputTokens,
                     ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0),
-                    memoryBefore, sampleMemory(), endedByLimit = endedByLimit)
+                    memoryBefore, sampleMemory(), endedByLimit = endedByLimit,
+                    firstTextMillis = firstTextMillis)
                 currentCoroutineContext().ensureActive()
                 onMetrics(metrics)
                 record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
