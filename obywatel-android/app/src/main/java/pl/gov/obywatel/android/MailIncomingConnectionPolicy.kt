@@ -57,6 +57,8 @@ internal fun incomingMailFailureMessage(failure: Throwable): String {
             "Brak trasy sieciowej do serwera poczty. Sprawdź połączenie z siecią."
         causes.any { it is java.net.ConnectException } ->
             "Nie można połączyć się z serwerem poczty. Sprawdź host, port i dostępność sieci."
+        causes.any { it is java.io.EOFException } ->
+            "Serwer poczty zakończył połączenie przed ukończeniem operacji. Sprawdź ustawienia i dostępność serwera."
         causes.any { it is jakarta.mail.AuthenticationFailedException } ->
             "Serwer odrzucił logowanie. Sprawdź, czy włączono dostęp IMAP/POP, pełny login, hasło aplikacji lub wymagania OAuth. Nie ponawiaj wielokrotnie tej samej próby."
         causes.any { it is IllegalArgumentException } ->
