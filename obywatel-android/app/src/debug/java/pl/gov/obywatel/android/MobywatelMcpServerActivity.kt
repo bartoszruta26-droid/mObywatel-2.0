@@ -48,6 +48,7 @@ class MobywatelMcpServerActivity : ComponentActivity() {
                         Button(enabled = !running && !busy, onClick = { startServer() }) { Text("Uruchom lokalnie") }
                         OutlinedButton(enabled = running || busy, onClick = { stopServer() }) { Text("Zatrzymaj") }
                         if (running) {
+                            OutlinedButton(enabled = !busy, onClick = { checkServer() }) { Text("Sprawdź lokalną odpowiedź MCP") }
                             TextButton(onClick = {
                                 shownToken = if (shownToken == null) server?.token else null
                             }) { Text(if (shownToken == null) "Pokaż tymczasowy token" else "Ukryj token") }
@@ -78,6 +79,20 @@ class MobywatelMcpServerActivity : ComponentActivity() {
                 stopServer()
                 status = "Nie można uruchomić lokalnego serwera"
             }
+        }
+    }
+
+    private fun checkServer() {
+        val candidate = server ?: return
+        if (!running || busy) return
+        busy = true
+        status = "Sprawdzanie odpowiedzi lokalnej"
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { MobywatelMcpSelfCheck.check(candidate) }
+            if (server !== candidate) return@launch
+            busy = false
+            status = if (result) "Lokalna odpowiedź MCP potwierdzona; ChatGPT niezweryfikowane"
+                else "Brak potwierdzenia odpowiedzi lokalnej. Sprawdź ustawienia sieci urządzenia."
         }
     }
 
