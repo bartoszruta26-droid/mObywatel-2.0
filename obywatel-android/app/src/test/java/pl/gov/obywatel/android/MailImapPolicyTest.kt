@@ -105,6 +105,16 @@ class MailImapPolicyTest {
         }
     }
 
+    @Test fun unavailableNetworkRouteIsNotReportedAsWrongPassword() {
+        val secret = "PRIVATE-NETWORK-DETAIL"
+        val wrapped = jakarta.mail.AuthenticationFailedException(secret)
+        wrapped.setNextException(java.net.NoRouteToHostException(secret))
+        val message = incomingMailFailureMessage(wrapped)
+        assertTrue(message.contains("Brak trasy sieciowej"))
+        assertFalse(message.contains(secret))
+        assertFalse(message.contains("odrzucił logowanie"))
+    }
+
     @Test fun historyPagesCoverMoreThanPreviousFourThousandLimit() {
         var end = 10453
         val received = mutableListOf<Int>()
