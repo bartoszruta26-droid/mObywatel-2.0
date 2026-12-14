@@ -235,4 +235,35 @@ class LlamaLocalReplyTest {
         assertEquals(0, p.calls)
         assertEquals(1, p.releases)
     }
+
+    @Test fun providerFailuresRetainRedactedDiagnosticCategory() = runBlocking {
+        for ((code, category) in listOf(
+            LlmFailureCode.INVALID_REQUEST to pl.gov.obywatel.android.DiagnosticError.CONFIGURATION,
+            LlmFailureCode.PERMISSION_REQUIRED to pl.gov.obywatel.android.DiagnosticError.PERMISSION,
+            LlmFailureCode.MODEL_UNAVAILABLE to pl.gov.obywatel.android.DiagnosticError.SERVICE_UNAVAILABLE,
+            LlmFailureCode.RUNTIME_FAILURE to pl.gov.obywatel.android.DiagnosticError.OTHER
+        )) {
+            val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+            val p = Fixture({ id -> listOf(LlmEvent.Failed(id, LlmFailure(code, false))) })
+            assertNull(LlamaLocalReply.generate(p, model, "Fixture question", diagnosticLog = log))
+            assertEquals(category, log.state.value.events.last().error)
+            assertEquals(1, p.releases)
+        }
+    }
+
+    @Test fun providerCancellationIsNotLoggedAsRuntimeFailure() = runBlocking {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        val p = Fixture({ id -> listOf(LlmEvent.Failed(id, LlmFailure(LlmFailureCode.CANCELLED, false))) })
+        assertNull(LlamaLocalReply.generate(p, model, "Fixture question", diagnosticLog = log))
+        assertEquals(DiagnosticOutcome.CANCELLED, log.state.value.events.last().outcome)
+        assertEquals(DiagnosticLevel.DEBUG, log.state.value.events.last().level)
+        assertEquals(1, p.releases)
+    }
+
+    @Test fun usageBeyondInputBudgetIsNotAcceptedAsCompletedReply() = runBlocking {
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Partial"),
+            LlmEvent.Usage(id, 1921, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        assertNull(LlamaLocalReply.generate(p, model, "Fixture question"))
+        assertEquals(1, p.releases)
+    }
 }
