@@ -777,9 +777,9 @@ private fun renderPdf(c:Context,title:String,number:String,recipient:String,body
     disclosurePaint.typeface = Typeface.DEFAULT_BOLD
     disclosurePaint.textSize = 9f
     disclosurePaint.textAlign = Paint.Align.CENTER
-    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_PDF_NOTICE, 297.5f, 11f, disclosurePaint)
+    //canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_PDF_NOTICE, 297.5f, 11f, disclosurePaint)
     disclosurePaint.typeface = Typeface.DEFAULT
-    canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_QR_NOTICE, 297.5f, 24f, disclosurePaint)
+    //canvas.drawText(pl.gov.obywatel.android.DocumentProvenance.LOCAL_QR_NOTICE, 297.5f, 24f, disclosurePaint)
     pdf.finishPage(page)
     }
     val out=java.io.ByteArrayOutputStream();pdf.writeTo(out);pdf.close();return out.toByteArray()
