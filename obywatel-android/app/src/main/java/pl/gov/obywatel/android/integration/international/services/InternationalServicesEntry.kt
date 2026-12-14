@@ -74,6 +74,7 @@ internal fun InternationalServicesEntry(onBack: () -> Unit) {
                 }
             }
         }
+        GenieProtocolDemoPanel(consent)
         OpenApiLocalReviewPanel()
         TextButton(onClick = onBack) { Text("Powrót") }
     }
