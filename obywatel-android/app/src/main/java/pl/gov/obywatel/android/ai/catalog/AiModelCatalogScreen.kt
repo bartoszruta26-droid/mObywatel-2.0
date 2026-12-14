@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.catalog
 
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
 import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
@@ -81,8 +82,9 @@ internal class VerifiedModelManagement(
         coordinator.checkLocalGeneration(id, version)
 
     suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
-        onPreview: (String) -> Unit = {}): String? =
-        coordinator.generateLocalReply(question, history, onPreview)
+        onPreview: (String) -> Unit = {},
+        onMetrics: (LocalReplyMetrics) -> Unit = {}): String? =
+        coordinator.generateLocalReply(question, history, onPreview, onMetrics)
 
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
