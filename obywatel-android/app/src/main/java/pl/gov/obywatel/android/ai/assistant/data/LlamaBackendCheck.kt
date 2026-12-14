@@ -2,13 +2,44 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.assistant.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
+import pl.gov.obywatel.android.*
+
 /** An explicit local JNI session check, not a model load or inference test.
  * Invoke from an IO dispatcher. No file path, prompt, network or tool input. */
 internal enum class LlamaBackendCheckResult {
-    SESSION_CREATED_AND_CLOSED, LIBRARY_UNAVAILABLE, RESOURCE_EXHAUSTED, CHECK_FAILED
+    SESSION_CREATED_AND_CLOSED, LIBRARY_UNAVAILABLE, RESOURCE_EXHAUSTED, CHECK_FAILED, BUSY
 }
 
 internal object LlamaBackendCheck {
+    /** Share admission with model generation and artifact preflight. */
+    suspend fun checkAdmitted(
+        admission: LocalInferenceAdmission = LocalInferenceAdmission.shared,
+        diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
+        bridgeFactory: () -> LlamaBridge = { LlamaJniBridge }
+    ): LlamaBackendCheckResult = admission.runOrBusy(onBusy = { LlamaBackendCheckResult.BUSY }) {
+        val observation = CommunicationObservation(DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
+            DiagnosticStage.SERVICE_CHECK, diagnosticLog)
+        val result = try {
+            withContext(Dispatchers.IO) { check(bridgeFactory) }.also {
+                currentCoroutineContext().ensureActive()
+            }
+        } catch (cancelled: CancellationException) {
+            observation.failed(cancelled)
+            throw cancelled
+        }
+        when (result) {
+            LlamaBackendCheckResult.SESSION_CREATED_AND_CLOSED -> observation.success()
+            LlamaBackendCheckResult.LIBRARY_UNAVAILABLE -> observation.failure(DiagnosticError.SERVICE_UNAVAILABLE)
+            else -> observation.failure(DiagnosticError.OTHER)
+        }
+        result
+    }
+
     fun check(bridgeFactory: () -> LlamaBridge = { LlamaJniBridge }): LlamaBackendCheckResult {
         return try {
             val bridge = bridgeFactory()
