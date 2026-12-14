@@ -13,6 +13,13 @@ import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceAdmission
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
+import pl.gov.obywatel.android.ai.assistant.data.LlamaModelUnavailableException
+import pl.gov.obywatel.android.ai.assistant.data.LlamaDeviceIncompatibleException
+import pl.gov.obywatel.android.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
 import java.io.FileInputStream
@@ -23,6 +30,9 @@ import pl.gov.obywatel.android.DiagnosticComponent
 import pl.gov.obywatel.android.DiagnosticProtocol
 import pl.gov.obywatel.android.DiagnosticStage
 import pl.gov.obywatel.android.observeCommunication
+
+/** Snapshot of verified local artifact state, not proof of successful inference. */
+internal enum class ActiveModelPreflight { VERIFIED_ARTIFACT, NO_ACTIVE_MODEL, MODEL_UNAVAILABLE, DEVICE_INCOMPATIBLE, BUSY, FAILED }
 
 enum class ModelInstallDiagnosticPhase { STATE_OBSERVER, DOWNLOAD_CLEANUP }
 
@@ -315,6 +325,47 @@ class ModelInstallationCoordinator(
                 "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
             )
         }
+    }
+
+    /** Explicit preflight: verify exact active artifact without starting JNI. */
+    internal suspend fun preflightActiveModel(): ActiveModelPreflight = LocalInferenceAdmission.shared.runOrBusy(
+        onBusy = { ActiveModelPreflight.BUSY }
+    ) {
+        val observation = CommunicationObservation(DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
+            DiagnosticStage.AI_MODEL_VERIFY, AppDiagnostics.log)
+        val result = try {
+            withContext(Dispatchers.IO) {
+                catalog.assertCurrent()
+                val record = registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
+                    ?: return@withContext ActiveModelPreflight.NO_ACTIVE_MODEL
+                val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
+                source.resolveVersion(LlmModelId(record.id), record.version).assertCurrent()
+                ActiveModelPreflight.VERIFIED_ARTIFACT
+            }
+        } catch (cancelled: CancellationException) {
+            observation.failed(cancelled)
+            throw cancelled
+        } catch (_: LlamaDeviceIncompatibleException) {
+            ActiveModelPreflight.DEVICE_INCOMPATIBLE
+        } catch (_: LlamaModelUnavailableException) {
+            ActiveModelPreflight.MODEL_UNAVAILABLE
+        } catch (_: ModelManifestException) {
+            ActiveModelPreflight.MODEL_UNAVAILABLE
+        } catch (_: Exception) {
+            ActiveModelPreflight.FAILED
+        }
+        try {
+            currentCoroutineContext().ensureActive()
+        } catch (cancelled: CancellationException) {
+            observation.failed(cancelled)
+            throw cancelled
+        }
+        when (result) {
+            ActiveModelPreflight.VERIFIED_ARTIFACT -> observation.success()
+            ActiveModelPreflight.FAILED -> observation.failure(DiagnosticError.OTHER)
+            else -> observation.failure(DiagnosticError.SERVICE_UNAVAILABLE)
+        }
+        result
     }
 
     /** Local diagnostic, limited to a verified active model and a fixed synthetic prompt.
