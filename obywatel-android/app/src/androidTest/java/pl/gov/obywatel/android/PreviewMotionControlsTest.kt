@@ -29,7 +29,7 @@ class PreviewMotionControlsTest {
 
     @Test fun disabledMotionHasAccessibleState() {
         show(false, false)
-        composeRule.onNodeWithText("Włącz ruch podglądu").assertIsDisplayed()
+        composeRule.onNodeWithText("Animuj").assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Animacja wyłączona"))
     }
 
@@ -41,9 +41,9 @@ class PreviewMotionControlsTest {
 
     @Test fun toggleCanEnableAndDisableMotion() {
         show(false, true)
-        composeRule.onNodeWithText("Włącz ruch podglądu").performClick()
+        composeRule.onNodeWithText("Animuj").performClick()
         composeRule.onNodeWithText("Wyłącz animację").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Włącz ruch podglądu").assertIsDisplayed()
+        composeRule.onNodeWithText("Animuj").assertIsDisplayed()
     }
 
     @Test fun sensorlessModeShowsAccessibleNotice() {
