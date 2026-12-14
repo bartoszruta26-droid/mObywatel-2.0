@@ -32,7 +32,7 @@ internal fun buildCommunicationApiProbeRequest(profile: CommunicationApiProfile)
                 .header("Accept", "application/vnd.api+json")
                 .header("X-Joomla-Token", profile.secret).get().build()
         }
-        CommunicationApiService.AI -> error("Wymagany jest odrębny adapter dostawcy AI.")
+        CommunicationApiService.AI, CommunicationApiService.AI_GATEWAY -> error("Wymagany jest odrębny adapter dostawcy AI.")
     }
 }
 
@@ -85,7 +85,7 @@ internal fun checkSavedCommunicationApi(
                         else when (service) {
                             CommunicationApiService.MOODLE -> classifyMoodleApiPayload(payload)
                             CommunicationApiService.JOOMLA -> classifyJoomlaApiPayload(payload)
-                            CommunicationApiService.AI -> CommunicationApiProbeResult.UNEXPECTED_RESPONSE
+                            CommunicationApiService.AI, CommunicationApiService.AI_GATEWAY -> CommunicationApiProbeResult.UNEXPECTED_RESPONSE
                         }
                     }
                 }
