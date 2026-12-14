@@ -3,6 +3,7 @@
 package pl.gov.obywatel.android
 
 import android.content.Intent
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +32,18 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
                 answer = it
                 status = "Odpowiedź skorelowana z poleceniem; nadawca niezweryfikowany."
             }
+        }
+    }
+    LaunchedEffect(pendingId) {
+        val id = pendingId ?: return@LaunchedEffect
+        while (AssistantReplyInbox.session.isActive(id)) {
+            delay(1000)
+        }
+        if (pending?.requestId == id) {
+            pending = null
+            response = ""
+            answer = ""
+            status = "Przekazanie wygasło. Przygotuj nowe polecenie."
         }
     }
     MobywatelMcpServerEntry()
@@ -87,6 +100,7 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
     }, modifier = Modifier.fillMaxWidth()) { Text("Udostępnij polecenie") }
     pending?.let { request ->
         Text("Identyfikator: ${request.requestId}", style = MaterialTheme.typography.labelSmall)
+        Text("Oczekiwanie na odpowiedź: maksymalnie 60 minut w bieżącej sesji.", style = MaterialTheme.typography.bodySmall)
         Text("Udostępnij odpowiedź JSON z ChatGPT do mObywatel — polecenia asystenta lub wklej ją poniżej. Import wymaga potwierdzenia.", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(response, { if (it.length <= AssistantHandoffCodec.MAX_REPLY_BYTES) response = it },
             label = { Text("Wklej odpowiedź JSON") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
