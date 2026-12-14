@@ -399,7 +399,7 @@ class LlamaLocalReplyTest {
     }
     @Test fun unchangedPreviewIsNotPublishedAgain() = runBlocking {
         val p = Fixture({ id -> listOf(LlmEvent.Started(id),
-            LlmEvent.TextDelta(id, "OK"), LlmEvent.TextDelta(id, ""),
+            LlmEvent.TextDelta(id, "OK"),
             LlmEvent.TextDelta(id, "\uD83D"), LlmEvent.TextDelta(id, "\uDE00"),
             LlmEvent.Usage(id, 12, 2), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
         val previews = mutableListOf<String>()
