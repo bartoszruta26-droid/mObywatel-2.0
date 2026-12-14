@@ -85,6 +85,53 @@ class LlamaCppProviderTest {
         assertEquals(1, bridge.closed.get())
     }
 
+    @Test fun measuredBudgetReducesNativeContextWithoutChangingAdvertisedMaximum() = runBlocking {
+        var allocatedContext = 0
+        val bridge = object : FakeBridge(listOf("OK".toByteArray())) {
+            override fun create(contextTokens: Int, threads: Int): Long {
+                allocatedContext = contextTokens
+                return super.create(contextTokens, threads)
+            }
+        }
+        val provider = LlamaCppProvider(source(), { bridge },
+            memoryEstimate = { LlamaContextMemoryEstimate(600, 100, 100, 1, 64) })
+        val events = provider.generate(request()).toList()
+        assertTrue(events.last() is LlmEvent.Completed)
+        assertEquals(400, allocatedContext)
+        assertEquals(2048, provider.capabilities.maxContextTokens)
+        assertEquals(1, bridge.closed.get())
+        provider.release()
+    }
+
+    @Test fun missingOrInsufficientEstimateRejectsBeforeNativeAllocation() = runBlocking {
+        for (estimate in listOf(null, LlamaContextMemoryEstimate(100, 50, 50, 1))) {
+            var nativeTouched = false
+            val provider = LlamaCppProvider(source(),
+                bridgeFactory = { nativeTouched = true; error("Unexpected native allocation") },
+                memoryEstimate = { estimate })
+            val events = provider.generate(request()).toList()
+            assertEquals(LlmFailureCode.RESOURCE_EXHAUSTED,
+                (events.single() as LlmEvent.Failed).failure.code)
+            assertFalse(nativeTouched)
+            provider.release()
+        }
+    }
+
+    @Test fun promptMustFitEffectiveContextNotJustConfiguredMaximum() = runBlocking {
+        val bridge = object : FakeBridge(emptyList()) {
+            override fun prepare(handle: Long, roles: Array<String>, contents: Array<ByteArray>,
+                maxOutputTokens: Int, temperature: Float, topP: Float): Int = 97
+        }
+        val provider = LlamaCppProvider(source(), { bridge },
+            memoryEstimate = { LlamaContextMemoryEstimate(128, 0, 0, 1) })
+        val events = provider.generate(request(limit = 32)).toList()
+        assertEquals(LlmFailureCode.INVALID_REQUEST, (events.last() as LlmEvent.Failed).failure.code)
+        assertFalse(events.any { it is LlmEvent.Completed || it is LlmEvent.TextDelta })
+        assertEquals(0, bridge.reads)
+        assertEquals(1, bridge.closed.get())
+        provider.release()
+    }
+
     @Test fun memoryExhaustionDuringLoadReleasesSessionAndAllowsNextRequest() = runBlocking {
         val exhausted = object : FakeBridge(emptyList()) {
             override fun load(handle: Long, path: ByteArray) {
