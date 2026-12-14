@@ -361,4 +361,15 @@ class LlamaLocalReplyTest {
         assertTrue(observed.isEmpty())
         assertEquals(1, p.releases)
     }
+    @Test fun malformedCompletedTextIsNotReturnedOrMeasured() = runBlocking {
+        for (invalid in listOf("a\u0000b", "\uD800", "\uDC00")) {
+            val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, invalid),
+                LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+            val observed = mutableListOf<LocalReplyMetrics>()
+            assertNull(LlamaLocalReply.generate(p, model, "Fixture question",
+                onMetrics = { observed.add(it) }))
+            assertTrue(observed.isEmpty())
+            assertEquals(1, p.releases)
+        }
+    }
 }
