@@ -34,6 +34,8 @@ internal class CommunicationApiProfile(
 ) {
     val endpoint = canonicalCommunicationApiEndpoint(endpoint)
     val secret = requireCommunicationApiSecret(secret)
+    fun matchesEndpoint(candidate: String): Boolean =
+        endpoint == canonicalCommunicationApiEndpoint(candidate)
     override fun toString() = "CommunicationApiProfile(redacted)"
 }
 
@@ -45,12 +47,20 @@ internal object CommunicationApiCredentialStore {
     private val encrypted = EncryptedFieldMapStore(
         "owd.communication.api.credentials.v1", "communication-api-credentials.enc")
 
-    @Synchronized
-    fun load(context: Context, service: CommunicationApiService): CommunicationApiProfile? =
+    private fun load(context: Context, service: CommunicationApiService): CommunicationApiProfile? =
         encrypted.loadStrict(context)[service.name]?.let {
             require(it.getValue("kind") == service.kind.name)
             CommunicationApiProfile(service, it.getValue("endpoint"), it.getValue("secret"))
         }
+
+    @Synchronized
+    fun loadForEndpoint(context: Context, service: CommunicationApiService,
+        endpoint: String): CommunicationApiProfile? {
+        val canonical = canonicalCommunicationApiEndpoint(endpoint)
+        val profile = load(context, service)?.takeIf { it.endpoint == canonical } ?: return null
+        verifyCommunicationToken(service.component, service.kind, profile.secret)
+        return profile
+    }
 
     @Synchronized
     fun save(context: Context, profile: CommunicationApiProfile) {
