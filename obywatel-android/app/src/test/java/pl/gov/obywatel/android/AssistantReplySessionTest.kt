@@ -56,4 +56,49 @@ class AssistantReplySessionTest {
         session.end(first)
         assertNull(session.state.value)
     }
+
+    @Test fun pendingReplyExpiresExactlyAtDeadline() {
+        var clock = 100L
+        val session = AssistantReplySession(nowMs = { clock }, timeoutMs = 1000)
+        assertTrue(session.begin(first))
+        clock = 1099L
+        assertTrue(session.isActive(first))
+        assertNotNull(session.preview(reply(first)))
+        clock = 1100L
+        assertFalse(session.accept(reply(first), first))
+        assertFalse(session.isActive(first))
+        assertNull(session.state.value)
+        assertTrue(session.begin(second))
+        assertTrue(session.accept(reply(second), second))
+    }
+
+    @Test fun backwardsClockInvalidatesPendingRequest() {
+        var clock = 100L
+        val session = AssistantReplySession(nowMs = { clock }, timeoutMs = 1000)
+        assertTrue(session.begin(first))
+        clock = 99L
+        assertNull(session.preview(reply(first)))
+        assertNull(session.state.value)
+    }
+
+    @Test fun acceptedReplyRemainsVisibleUntilExplicitClose() {
+        var clock = 0L
+        val session = AssistantReplySession(nowMs = { clock }, timeoutMs = 1000)
+        assertTrue(session.begin(first))
+        assertTrue(session.accept(reply(first), first))
+        clock = 1001L
+        assertTrue(session.isActive(first))
+        assertFalse(session.accept(reply(first), first))
+        session.end(first)
+        assertNull(session.state.value)
+    }
+
+    @Test fun timeoutMustBePositiveAndAtMostOneHour() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AssistantReplySession(timeoutMs = 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AssistantReplySession(timeoutMs = AssistantReplySession.DEFAULT_TIMEOUT_MS + 1)
+        }
+    }
 }
