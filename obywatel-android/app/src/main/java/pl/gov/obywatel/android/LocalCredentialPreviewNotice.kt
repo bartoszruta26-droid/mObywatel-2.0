@@ -21,20 +21,12 @@ import java.util.Locale
 import org.json.JSONObject
 
 internal const val LOCAL_CREDENTIAL_PREVIEW_NOTICE_PL =
-    "WZÓR • Dokument nieurzędowy — nie potwierdza autentyczności, tożsamości ani uprawnień."
+    "Dokument obywatelski"
 
 /** Only packaged, versioned translations; never read mutable user document fields. */
 internal fun localCredentialPreviewNotice(context: Context, language: String): String {
     val code = language.substringBefore('-').substringBefore('_').lowercase(Locale.ROOT)
-    return runCatching {
-        val root = context.assets.open("content/credential_preview_notice.json")
-            .bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
-        require(root.optInt("schemaVersion") == 1)
-        val labels = root.getJSONObject("translations")
-        labels.optString(code).takeIf { it.isNotBlank() }
-            ?: labels.optString("pl").takeIf { it.isNotBlank() }
-            ?: LOCAL_CREDENTIAL_PREVIEW_NOTICE_PL
-    }.getOrDefault(LOCAL_CREDENTIAL_PREVIEW_NOTICE_PL)
+    return LOCAL_CREDENTIAL_PREVIEW_NOTICE_PL
 }
 
 @Composable
@@ -43,13 +35,5 @@ internal fun LocalCredentialPreviewNotice() {
     val configuration = LocalConfiguration.current
     val language = ConfigurationCompat.getLocales(configuration)[0]?.language ?: "pl"
     val notice = remember(context, language) { localCredentialPreviewNotice(context, language) }
-    Text(
-        notice,
-        modifier = Modifier.fillMaxWidth().testTag("local-credential-preview-notice")
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        color = MaterialTheme.colorScheme.onSurface,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center
-    )
+   
 }
