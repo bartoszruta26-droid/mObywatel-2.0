@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 
 internal enum class HealthFileStatus { AVAILABLE, TOO_LARGE, INVALID_DATA, READ_ERROR }
-internal data class HealthFileResult(val status: HealthFileStatus, val review: FhirLocalReviewResult? = null, val reference: HealthClassificationReference? = null)
+internal data class HealthFileResult(val status: HealthFileStatus, val review: FhirLocalReviewResult? = null, val reference: HealthClassificationReference? = null, val whoEntityId: String? = null)
 
 /** Transient selected-file read only. Never persists, logs or transmits raw clinical content. */
 internal object HealthFileImport {
@@ -27,6 +27,11 @@ internal object HealthFileImport {
         val reference = ClassificationReferenceCodec.decode(raw)
         if (reference == null) HealthFileResult(HealthFileStatus.INVALID_DATA)
         else HealthFileResult(HealthFileStatus.AVAILABLE, reference = reference)
+    }
+    fun readWhoEntity(open: () -> InputStream?): HealthFileResult = read(open, 250_000) { raw ->
+        val entity = WhoEntityJsonLd.decode(raw)
+        if (entity == null) HealthFileResult(HealthFileStatus.INVALID_DATA)
+        else HealthFileResult(HealthFileStatus.AVAILABLE, reference = entity.reference, whoEntityId = entity.entityId)
     }
     private fun read(open: () -> InputStream?, maxBytes: Int, parse: (String) -> HealthFileResult): HealthFileResult {
         return try {

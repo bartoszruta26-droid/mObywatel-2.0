@@ -22,7 +22,9 @@ internal fun HealthReferencePanel(
     onSelectClassificationFile: (() -> Unit)? = null,
     onClear: (() -> Unit)? = null,
     busy: Boolean = false,
-    statusMessage: String? = null
+    statusMessage: String? = null,
+    whoEntityId: String? = null,
+    onSelectWhoFile: (() -> Unit)? = null
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -46,6 +48,7 @@ internal fun HealthReferencePanel(
                     Text("Zaimportowane metadane klasyfikacji")
                     Text("${reference.system.name} · ${reference.release} · ${reference.code}")
                     Text(reference.originalLabel)
+                    whoEntityId?.let { Text("Deklarowany identyfikator WHO: $it") }
                     Text("Język: ${reference.language}. Źródło i etykieta nie zostały uwierzytelnione.")
                 }
             }
@@ -53,6 +56,9 @@ internal fun HealthReferencePanel(
         OutlinedButton(enabled = !busy, onClick = onSelectLocalFile) { Text("Wybierz lokalny plik FHIR") }
         onSelectClassificationFile?.let { select ->
             OutlinedButton(enabled = !busy, onClick = select) { Text("Wybierz plik metadanych ICD-11 / ICF") }
+        }
+        onSelectWhoFile?.let { select ->
+            OutlinedButton(enabled = !busy, onClick = select) { Text("Wybierz odpowiedź WHO JSON-LD") }
         }
         if (busy) Text("Odczytywanie pliku…")
         statusMessage?.let { Text(it) }

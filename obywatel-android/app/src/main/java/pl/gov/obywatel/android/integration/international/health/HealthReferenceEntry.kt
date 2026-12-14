@@ -12,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private enum class HealthSelection { FHIR, REFERENCE, WHO_ENTITY }
+
 @Composable
 internal fun HealthReferenceEntry(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -20,10 +22,12 @@ internal fun HealthReferenceEntry(onBack: () -> Unit) {
     var review by remember { mutableStateOf<FhirLocalReviewResult?>(null) }
     var reference by remember { mutableStateOf<HealthClassificationReference?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var whoEntityId by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val accept: (android.net.Uri?, Boolean) -> Unit = { uri, classification ->
+    val accept: (android.net.Uri?, HealthSelection) -> Unit = { uri, selection ->
+        val classification = selection != HealthSelection.FHIR
         if (uri != null && !busy) {
-            if (classification) reference = null else review = null
+            if (classification) { reference = null; whoEntityId = null } else review = null
             message = null
             busy = true
             scope.launch {
@@ -32,13 +36,16 @@ internal fun HealthReferenceEntry(onBack: () -> Unit) {
                         if (uri.scheme != "content") HealthFileResult(HealthFileStatus.READ_ERROR)
                         else try {
                             val open = { context.contentResolver.openInputStream(uri) }
-                            if (classification) HealthFileImport.readClassification(open)
-                            else HealthFileImport.reviewFhir(open)
+                            when (selection) {
+                                HealthSelection.REFERENCE -> HealthFileImport.readClassification(open)
+                                HealthSelection.WHO_ENTITY -> HealthFileImport.readWhoEntity(open)
+                                HealthSelection.FHIR -> HealthFileImport.reviewFhir(open)
+                            }
                         } catch (_: IllegalArgumentException) {
                             HealthFileResult(HealthFileStatus.READ_ERROR)
                         }
                     }
-                    if (classification) reference = result.reference else review = result.review
+                    if (classification) { reference = result.reference; whoEntityId = result.whoEntityId } else review = result.review
                     message = when (result.status) {
                         HealthFileStatus.AVAILABLE -> "Podgląd wybranego pliku. Dane nie są zapisywane w archiwum."
                         HealthFileStatus.TOO_LARGE -> "Plik przekracza limit podglądu."
@@ -49,8 +56,9 @@ internal fun HealthReferenceEntry(onBack: () -> Unit) {
             }
         }
     }
-    val fhirPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { accept(it, false) }
-    val classificationPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { accept(it, true) }
+    val fhirPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { accept(it, HealthSelection.FHIR) }
+    val classificationPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { accept(it, HealthSelection.REFERENCE) }
+    val whoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { accept(it, HealthSelection.WHO_ENTITY) }
     val mimeTypes = arrayOf("application/json", "application/fhir+json", "text/plain", "application/octet-stream")
     HealthReferencePanel(review = review, reference = reference, onSelectLocalFile = {
         try { fhirPicker.launch(mimeTypes) } catch (_: Exception) { message = "Wybór dokumentu niedostępny." }
@@ -61,6 +69,9 @@ internal fun HealthReferenceEntry(onBack: () -> Unit) {
     }, onClear = {
         review = null
         reference = null
+        whoEntityId = null
         message = null
-    }, busy = busy, statusMessage = message)
+    }, busy = busy, statusMessage = message, whoEntityId = whoEntityId, onSelectWhoFile = {
+        try { whoPicker.launch(arrayOf("application/json", "application/ld+json", "text/plain", "application/octet-stream")) } catch (_: Exception) { message = "Wybór dokumentu niedostępny." }
+    })
 }
