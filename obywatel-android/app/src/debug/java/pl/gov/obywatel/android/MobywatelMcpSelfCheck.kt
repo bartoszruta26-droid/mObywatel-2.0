@@ -15,7 +15,35 @@ import java.util.concurrent.TimeUnit
 internal object MobywatelMcpSelfCheck {
     private const val MAX_RESPONSE = 8192L
 
-    fun check(server: MobywatelMcpLocalServer): Boolean {
+    fun check(server: MobywatelMcpLocalServer): Boolean =
+        observeLocalCheck { checkTransport(server) }
+
+    /** Record only the outcome of an explicit local diagnostic; never its token or body. */
+    internal fun observeLocalCheck(log: DiagnosticBuffer = AppDiagnostics.log, check: () -> Boolean): Boolean {
+        val operation = DiagnosticOperationIds.next()
+        val started = System.nanoTime()
+        fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
+            log.record(level, DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
+                DiagnosticStage.SERVICE_CHECK, outcome, operationId = operation,
+                elapsedMillis = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0),
+                error = error)
+        }
+        record(DiagnosticLevel.VERBOSE, DiagnosticOutcome.START)
+        return try {
+            val result = check()
+            if (result) record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
+            else record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.SERVICE_UNAVAILABLE)
+            result
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
+            throw cancelled
+        } catch (_: Exception) {
+            record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.OTHER)
+            false
+        }
+    }
+
+    private fun checkTransport(server: MobywatelMcpLocalServer): Boolean {
         val client = OkHttpClient.Builder()
             .proxy(Proxy.NO_PROXY)
             .followRedirects(false)
