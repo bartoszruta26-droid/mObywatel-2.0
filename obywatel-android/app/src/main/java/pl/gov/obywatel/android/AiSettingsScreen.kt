@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheck
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
 import pl.gov.obywatel.android.ai.catalog.InstalledModelMaintenance
@@ -88,6 +89,15 @@ internal object AssistantPreferences {
         check(prefs(context).edit().putInt("inference_threads", threads).commit())
     }
 
+    fun replyProfile(context: Context): LocalReplyProfile = LocalReplyProfile.fromStored(
+        try { prefs(context).getString("reply_profile", null) }
+        catch (_: ClassCastException) { null }
+    )
+
+    fun setReplyProfile(context: Context, profile: LocalReplyProfile) {
+        check(prefs(context).edit().putString("reply_profile", profile.name).commit())
+    }
+
     fun setPreferredModel(context: Context, id: String) {
         require(publicQwenVariants.any { it.id == id })
         check(prefs(context).edit().putString("preferred_model", id).commit())
@@ -114,6 +124,8 @@ internal fun AiSettingsScreen(
     var checkingBackend by remember { mutableStateOf(false) }
     var inferenceThreads by remember { mutableStateOf(AssistantPreferences.inferenceThreads(context)) }
     var savingThreads by remember { mutableStateOf(false) }
+    var replyProfile by remember { mutableStateOf(AssistantPreferences.replyProfile(context)) }
+    var savingProfile by remember { mutableStateOf(false) }
     var backendResult by remember { mutableStateOf<LlamaBackendCheckResult?>(null) }
     if (showHistory) {
         androidx.activity.compose.BackHandler { showHistory = false }
@@ -200,6 +212,30 @@ internal fun AiSettingsScreen(
                             }
                         }, modifier = Modifier.testTag("llm-threads:$count"))
                     Text("$count")
+                }
+            }
+            HorizontalDivider()
+            Text("Profil generowania", style = MaterialTheme.typography.titleMedium)
+            LocalReplyProfile.entries.forEach { option ->
+                val label = when (option) {
+                    LocalReplyProfile.SHORT -> "Krótki"
+                    LocalReplyProfile.STANDARD -> "Standardowy"
+                    LocalReplyProfile.EXTENDED -> "Rozszerzony"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = replyProfile == option, enabled = !savingProfile,
+                        onClick = {
+                            savingProfile = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { AssistantPreferences.setReplyProfile(context, option) }
+                                    replyProfile = option
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { message = "Nie zapisano profilu generowania." }
+                                finally { savingProfile = false }
+                            }
+                        }, modifier = Modifier.testTag("llm-reply-profile:${option.name}"))
+                    Text("$label: ${option.contextTokens} kontekstu / ${option.outputTokens} tokenów odpowiedzi")
                 }
             }
             Text("Zmiana dotyczy następnego lokalnego generowania. Nie oznacza potwierdzonego pomiaru temperatury ani pamięci RAM.",
