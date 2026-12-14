@@ -32,3 +32,14 @@ Domyślne publiczne odnośniki aplikacji są przypięte do pełnego commitu; ide
 5. Użyć istniejącej ścieżki weryfikacji i instalacji, a następnie wykonać lokalny test generowania na fizycznym Androidzie. Nie rozszerzać uprawnień MCP.
 
 Nie dołączono wag do APK ani repozytorium. Nie wprowadzono obejścia weryfikacji podpisów.
+
+## Lokalna kontrola pobranego pliku
+
+Po niezależnym pobraniu dokładnego pliku z przypiętej rewizji, uruchom w katalogu repozytorium:
+
+```sh
+python3 scripts/verify_qwen_coder_artifact.py /ścieżka/do/modelu.gguf
+python3 -m unittest discover -s tests -p test_verify_qwen_coder_artifact.py
+```
+
+Weryfikator wyłącznie czyta lokalne bajty i porównuje je z rozmiarem oraz SHA-256 z powyższej tabeli. Wynik MATCH i kod wyjścia 0 nie są podpisem manifestu ani dowodem inferencji. Każda odmowa zwraca kod 1. Nie pobiera wag, nie ładuje JNI i nie modyfikuje pliku. Kontrola zmiany pliku w trakcie odczytu jest dodatkowym lokalnym sprawdzeniem, nie gwarancją niezmienności po zakończeniu.
