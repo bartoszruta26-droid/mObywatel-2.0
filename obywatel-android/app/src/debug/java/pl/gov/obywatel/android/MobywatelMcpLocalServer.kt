@@ -90,6 +90,10 @@ internal class MobywatelMcpLocalServer(appVersion: String) {
             call.respondText("", status = HttpStatusCode.Forbidden)
             return false
         }
+        if (!MobywatelMcpProtocol.supportsVersionHeader(headers.getAll("MCP-Protocol-Version"))) {
+            call.respondText("", status = HttpStatusCode.BadRequest)
+            return false
+        }
         val auth = headers.getAll(HttpHeaders.Authorization)?.singleOrNull()
         if (auth == null || !MessageDigest.isEqual(auth.toByteArray(Charsets.UTF_8),
                 ("Bearer " + token).toByteArray(Charsets.UTF_8))) {
