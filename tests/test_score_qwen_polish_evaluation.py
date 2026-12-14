@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -53,6 +54,30 @@ class PolishEvaluationTests(unittest.TestCase):
                     self.assertEqual(code, scorer.main([str(FIXTURE), str(path)]))
                 self.assertEqual("SUPPLIED_SYNTHETIC_RESULTS_ONLY",
                                  json.loads(output.getvalue())["scope"])
+
+    def test_invalid_input_files_and_bounded_reads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "results.json"
+            for payload in (b"\xff", b" " * (scorer.MAX_BYTES + 1), b"[NaN]"):
+                path.write_bytes(payload)
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(2, scorer.main([str(FIXTURE), str(path)]))
+                self.assertEqual("INVALID_INPUT", json.loads(output.getvalue())["result"])
+                self.assertNotIn(str(path), output.getvalue())
+            for invalid in (root, root / "absent"):
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(2, scorer.main([str(FIXTURE), str(invalid)]))
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "Requires POSIX named pipes")
+    def test_named_pipe_is_rejected_without_opening_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pipe"
+            os.mkfifo(path)
+            with self.assertRaises(ValueError):
+                scorer.read_json(path)
 
 
 if __name__ == "__main__":
