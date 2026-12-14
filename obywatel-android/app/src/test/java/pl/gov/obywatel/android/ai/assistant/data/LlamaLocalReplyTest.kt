@@ -185,4 +185,30 @@ class LlamaLocalReplyTest {
         }
         assertTrue(observations.isEmpty())
     }
+
+    @Test fun heapSamplesBracketGenerationAndRelease() = runBlocking {
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        val samples = listOf(LocalReplyMemory(100, 200), LocalReplyMemory(120, 180))
+        var sampleCount = 0
+        val observed = mutableListOf<LocalReplyMetrics>()
+        assertEquals("OK", LlamaLocalReply.generate(p, model, "Fixture question",
+            onMetrics = { observed.add(it) }, memorySampler = {
+                assertEquals(sampleCount, p.releases)
+                samples[sampleCount++]
+            }))
+        assertEquals(2, sampleCount)
+        assertEquals(samples[0], observed.single().memoryBefore)
+        assertEquals(samples[1], observed.single().memoryAfterRelease)
+    }
+
+    @Test fun unavailableHeapSampleDoesNotInvalidateSuccessfulReply() = runBlocking {
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        val observed = mutableListOf<LocalReplyMetrics>()
+        assertEquals("OK", LlamaLocalReply.generate(p, model, "Fixture question",
+            onMetrics = { observed.add(it) }, memorySampler = { error("Unavailable") }))
+        assertNull(observed.single().memoryBefore)
+        assertNull(observed.single().memoryAfterRelease)
+    }
 }
