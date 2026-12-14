@@ -51,7 +51,7 @@ internal fun testSmtpConnection(account: MailAccountConfig, password: String) {
         val protocol = if (account.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
         val port = account.smtpPort.toInt()
         diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, smtpDiagnosticAuth(account.smtpPasswordMode), port) {
-            withExactMailCredentials(account, password) { login, exact ->
+            withExactMailCredentials(account, password, protocol) { login, exact ->
                 transport.connect(account.smtpHost, port, login, exact)
             }
         }
