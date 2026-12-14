@@ -320,7 +320,7 @@ class ModelInstallationCoordinator(
     /** Local diagnostic, limited to a verified active model and a fixed synthetic prompt.
      * The resolver revalidates the precise version on the inference worker. */
     internal suspend fun checkLocalGeneration(modelId: String, version: String): LlamaGenerationCheckResult = LocalInferenceAdmission.shared.runOrBusy(
-        onBusy = { LlamaGenerationCheckResult.FAILED }
+        onBusy = { LlamaGenerationCheckResult.BUSY }
     ) {
         val id = LlmModelId(modelId)
         val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
