@@ -14,8 +14,30 @@ class MobywatelMcpProtocolTest {
         return requireNotNull(protocol.handle(root.toString().toByteArray(Charsets.UTF_8)))
     }
 
+    private fun initializationParams() = JSONObject()
+        .put("protocolVersion", MobywatelMcpProtocol.VERSION)
+        .put("capabilities", JSONObject())
+        .put("clientInfo", JSONObject().put("name", "fixture").put("version", "1"))
+
+    @Test fun rejectsIncompleteInitialization() {
+        for (params in listOf(JSONObject(), JSONObject().put("protocolVersion", "2025-11-25"),
+            initializationParams().put("capabilities", true),
+            initializationParams().put("clientInfo", JSONObject()),
+            initializationParams().put("protocolVersion", ""))) {
+            assertEquals(-32602, call("initialize", params).getJSONObject("error").getInt("code"))
+        }
+    }
+
+    @Test fun explicitProtocolHeaderMustMatchExactly() {
+        assertTrue(MobywatelMcpProtocol.supportsVersionHeader(null))
+        assertTrue(MobywatelMcpProtocol.supportsVersionHeader(listOf(MobywatelMcpProtocol.VERSION)))
+        assertFalse(MobywatelMcpProtocol.supportsVersionHeader(emptyList()))
+        assertFalse(MobywatelMcpProtocol.supportsVersionHeader(listOf("2025-03-26")))
+        assertFalse(MobywatelMcpProtocol.supportsVersionHeader(List(2) { MobywatelMcpProtocol.VERSION }))
+    }
+
     @Test fun initializeAndPing() {
-        val init = call("initialize", JSONObject().put("protocolVersion", "2025-11-25"))
+        val init = call("initialize", initializationParams())
         assertEquals(1, init.getInt("id"))
         assertEquals("2025-11-25", init.getJSONObject("result").getString("protocolVersion"))
         assertTrue(call("ping").has("result"))
