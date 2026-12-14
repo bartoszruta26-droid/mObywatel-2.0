@@ -32,3 +32,11 @@ Nie tworzyć ani nie modyfikować dokumentów w celu pozorowania poświadczeń u
 - Istniejący `OwdCredentialVerifier.kt` używa odrębnie zaufanych kluczy wystawców; klucz dostarczony przez poświadczenie nie jest kotwicą zaufania. Nie jest to dowód zgodności z EUDI ani Multipaz.
 
 Wniosek: zgodność binarna, zależności przechodnie, licencje plików i wynik kompilacji pozostają niepotwierdzone. Nie zmieniono Gradle ani nie importowano kodu. B01–B04 mają częściowe wyniki rozpoznania; żadna z pozycji nie jest uznana za gotową do wdrożenia. Dalszy audyt ma dotyczyć wyłącznie weryfikacji prawdziwych poświadczeń i jednoznacznie syntetycznych testów.
+
+## Odczyt licencji źródłowych (B02–B03)
+
+- [EUDI LICENSE.txt](https://github.com/eu-digital-identity-wallet/eudi-app-android-wallet-ui/blob/0f7e3b3db1918aa6bd04a24acd34faf4f4b92f99/LICENSE.txt): potwierdzono EUPL-1.2.
+- [EUDI NOTICE.txt](https://github.com/eu-digital-identity-wallet/eudi-app-android-wallet-ui/blob/0f7e3b3db1918aa6bd04a24acd34faf4f4b92f99/NOTICE.txt): wskazuje prawa autorskie Komisji Europejskiej oraz pliki pochodzące z google/identity-credential na Apache-2.0, z modyfikacjami EUPL-1.2. Zachować informacje o pochodzeniu oraz właściwe noty.
+- [Multipaz LICENSE](https://github.com/openwallet-foundation/multipaz/blob/bfaef6d8de13bde56cc862c46685de75b44988fb/LICENSE): potwierdzono Apache-2.0.
+
+Kryterium dopuszczenia: dla każdego rzeczywiście wybranego artefaktu lub pliku zapisać rewizję, ścieżkę, licencję, atrybucję, zakres modyfikacji i zależności przechodnie; sprawdzić warunki dystrybucji przed importem. Odczyt licencji głównych nie zastępuje audytu poszczególnych plików. Nie dołączono żadnego kodu ani materiałów graficznych. Wyłącznie weryfikacja poświadczeń pozostaje celem integracji.
