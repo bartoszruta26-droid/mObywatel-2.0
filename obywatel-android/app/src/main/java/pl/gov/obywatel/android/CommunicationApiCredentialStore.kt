@@ -31,6 +31,15 @@ internal fun supportsCommunicationApiProbe(service: CommunicationApiService, end
 }
 
 
+/** No probe when the editor contains an unsaved endpoint or replacement secret. */
+internal fun canCheckSavedCommunicationApi(
+    service: CommunicationApiService,
+    savedEndpoint: String?,
+    editedEndpoint: String,
+    hasUnsavedSecret: Boolean
+): Boolean = savedEndpoint != null && !hasUnsavedSecret &&
+    savedEndpoint == editedEndpoint && supportsCommunicationApiProbe(service, savedEndpoint)
+
 internal fun requireCommunicationApiSecret(value: String): String {
     // Reject invalid input instead of repairing, trimming or truncating it.
     require(value.isNotEmpty() && value.length <= 8192 &&
