@@ -328,11 +328,17 @@ class ModelInstallationCoordinator(
     }
 
     /** Explicit preflight: verify exact active artifact without starting JNI. */
-    internal suspend fun preflightActiveModel(): ActiveModelPreflight = LocalInferenceAdmission.shared.runOrBusy(
+    internal suspend fun preflightActiveModel(diagnosticLog: DiagnosticBuffer = AppDiagnostics.log): ActiveModelPreflight = LocalInferenceAdmission.shared.runOrBusy(
         onBusy = { ActiveModelPreflight.BUSY }
     ) {
-        val observation = CommunicationObservation(DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
-            DiagnosticStage.AI_MODEL_VERIFY, AppDiagnostics.log)
+        val operation = DiagnosticOperationIds.next()
+        val startedAt = System.nanoTime()
+        fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
+            diagnosticLog.record(level, DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
+                DiagnosticStage.AI_MODEL_VERIFY, outcome, error = error, operationId = operation,
+                elapsedMillis = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0))
+        }
+        record(DiagnosticLevel.VERBOSE, DiagnosticOutcome.START)
         val result = try {
             withContext(Dispatchers.IO) {
                 catalog.assertCurrent()
@@ -343,7 +349,7 @@ class ModelInstallationCoordinator(
                 ActiveModelPreflight.VERIFIED_ARTIFACT
             }
         } catch (cancelled: CancellationException) {
-            observation.failed(cancelled)
+            record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
             throw cancelled
         } catch (_: LlamaDeviceIncompatibleException) {
             ActiveModelPreflight.DEVICE_INCOMPATIBLE
@@ -357,13 +363,13 @@ class ModelInstallationCoordinator(
         try {
             currentCoroutineContext().ensureActive()
         } catch (cancelled: CancellationException) {
-            observation.failed(cancelled)
+            record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
             throw cancelled
         }
         when (result) {
-            ActiveModelPreflight.VERIFIED_ARTIFACT -> observation.success()
-            ActiveModelPreflight.FAILED -> observation.failure(DiagnosticError.OTHER)
-            else -> observation.failure(DiagnosticError.SERVICE_UNAVAILABLE)
+            ActiveModelPreflight.VERIFIED_ARTIFACT -> record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
+            ActiveModelPreflight.FAILED -> record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.OTHER)
+            else -> record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.SERVICE_UNAVAILABLE)
         }
         result
     }
