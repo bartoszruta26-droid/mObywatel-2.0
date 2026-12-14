@@ -19,6 +19,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import pl.gov.obywatel.android.ai.assistant.domain.*
 
+/** Local observation only; elapsed time includes preparation, generation and release. */
+internal data class LocalReplyMetrics(val inputTokens: Int, val outputTokens: Int, val elapsedMillis: Long) {
+    init { require(inputTokens >= 0 && outputTokens > 0 && elapsedMillis >= 0) }
+}
+
 /** Bounded local text generation. Never interprets output as tool calls. */
 internal object LlamaLocalReply {
     const val MAX_OUTPUT_TOKENS = 128
@@ -55,7 +60,8 @@ internal object LlamaLocalReply {
     suspend fun generate(provider: LlmProvider, modelId: LlmModelId, question: String,
         history: List<LlmMessage> = emptyList(),
         diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
-        onPreview: (String) -> Unit = {}): String? {
+        onPreview: (String) -> Unit = {},
+        onMetrics: (LocalReplyMetrics) -> Unit = {}): String? {
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -66,6 +72,8 @@ internal object LlamaLocalReply {
         }
         record(DiagnosticLevel.VERBOSE, DiagnosticOutcome.START)
         var timedOut = false
+        var inputTokens = 0
+        var outputTokens = 0
         return try {
             val result = try {
                 require(question.isNotBlank() && question.length <= 2000)
@@ -94,6 +102,8 @@ internal object LlamaLocalReply {
                             is LlmEvent.Usage -> {
                                 check(started && tokens == null && event.outputTokens in 0..MAX_OUTPUT_TOKENS)
                                 tokens = event.outputTokens
+                                inputTokens = event.inputTokens
+                                outputTokens = event.outputTokens
                             }
                             is LlmEvent.Completed -> {
                                 check(started && tokens != null && event.reason != LlmFinishReason.TOOL_PROPOSAL)
@@ -110,6 +120,8 @@ internal object LlamaLocalReply {
                 withContext(NonCancellable) { provider.release() }
             }
             if (!result.isNullOrBlank()) {
+                onMetrics(LocalReplyMetrics(inputTokens, outputTokens,
+                    ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)))
                 record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
                 result
             } else {
