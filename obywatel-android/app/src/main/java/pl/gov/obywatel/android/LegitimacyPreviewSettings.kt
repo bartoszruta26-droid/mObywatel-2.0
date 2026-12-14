@@ -2652,7 +2652,7 @@ internal fun UnifiedCredentialCard(
                     false -> Color(0xFFFF6B6B)
                     null -> Color(0xFFFFC857)
                 }
-                val statusLabel = DocumentProvenance.localValidityLabel(validity)
+                val statusLabel = localCredentialValidityLabel(validity)
                 Row(
                     Modifier.align(Alignment.BottomStart)
                         .fillMaxWidth()
@@ -2896,9 +2896,16 @@ private fun CredentialRoundAction(
     }
 }
 
+/** Presentation of the locally evaluated expiry/status; not issuer authentication. */
+private fun localCredentialValidityLabel(valid: Boolean?): String = when (valid) {
+    true -> "Status lokalny: zgodny"
+    false -> "Status lokalny: niezgodny"
+    null -> "Status lokalny: nieustalony"
+}
+
 @Composable
 internal fun CredentialValidityTile(valid: Boolean?) {
-    val label = DocumentProvenance.localValidityLabel(valid)
+    val label = localCredentialValidityLabel(valid)
     val tint = when (valid) {
         true -> Color(0xFF238548)
         false -> Color(0xFFB3261E)
