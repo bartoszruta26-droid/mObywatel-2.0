@@ -26,9 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
-import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
-import pl.gov.obywatel.android.ai.assistant.domain.LlmMessageRole
-import pl.gov.obywatel.android.ai.assistant.domain.LlmContentPart
+import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 
 /** Deterministic help is independent of model installation, document access and external tools. */
 internal fun localAssistantHelp(input: String): String {
@@ -141,13 +139,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
         val localContext = if (includeLocalContext && management != null && existingId != null) {
-            history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty().takeLast(4)
-                .mapNotNull { message ->
-                    message.text.takeIf { it.isNotBlank() }?.let {
-                        LlmMessage(if (message.user) LlmMessageRole.USER else LlmMessageRole.ASSISTANT,
-                            listOf(LlmContentPart.PlainText(it)))
-                    }
-                }
+            LlamaLocalReply.boundedStoredHistory(
+                history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty())
         } else emptyList()
         busy = true
         status = ""
