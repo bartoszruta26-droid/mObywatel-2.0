@@ -75,6 +75,30 @@ class VerifiedLlamaModelSourceTest {
         }
     }
 
+    @Test fun rechecksAvailableRamAfterHashVerification() = runBlocking {
+        val f = fixture()
+        var samples = 0
+        val source = VerifiedLlamaModelSource(f.catalog, f.registry, f.store) {
+            samples++
+            DeviceModelProfile(setOf("arm64-v8a"), if (samples == 1) 1_000_000L else 1L, 0)
+        }
+        expect<LlamaDeviceIncompatibleException> { source.resolve(LlmModelId("synthetic")) }
+        assertEquals(2, samples)
+        assertEquals(f.record, f.registry.list().single())
+    }
+
+    @Test fun sufficientRamAtBothChecksPermitsResolutionWithoutPollingAfterLoad() = runBlocking {
+        val f = fixture()
+        var samples = 0
+        val source = VerifiedLlamaModelSource(f.catalog, f.registry, f.store) {
+            samples++
+            DeviceModelProfile(setOf("arm64-v8a"), 1_000_000, 0)
+        }
+        val model = source.resolve(LlmModelId("synthetic"))
+        repeat(3) { model.assertCurrent() }
+        assertEquals(2, samples)
+    }
+
     @Test fun revokingSigningKeyInvalidatesBothNewResolutionAndExistingProof() = runBlocking {
         val f = fixture()
         val resolved = f.source.resolve(LlmModelId("synthetic"))
