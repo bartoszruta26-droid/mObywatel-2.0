@@ -3,6 +3,15 @@
 package pl.gov.obywatel.android.ai.assistant.data
 
 import java.util.UUID
+import pl.gov.obywatel.android.AppDiagnostics
+import pl.gov.obywatel.android.DiagnosticBuffer
+import pl.gov.obywatel.android.DiagnosticLevel
+import pl.gov.obywatel.android.DiagnosticComponent
+import pl.gov.obywatel.android.DiagnosticProtocol
+import pl.gov.obywatel.android.DiagnosticStage
+import pl.gov.obywatel.android.DiagnosticOutcome
+import pl.gov.obywatel.android.DiagnosticError
+import pl.gov.obywatel.android.DiagnosticOperationIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collect
@@ -44,8 +53,20 @@ internal object LlamaLocalReply {
     }
 
     suspend fun generate(provider: LlmProvider, modelId: LlmModelId, question: String,
-        history: List<LlmMessage> = emptyList()): String? {
+        history: List<LlmMessage> = emptyList(),
+        diagnosticLog: DiagnosticBuffer = AppDiagnostics.log): String? {
+        val operation = DiagnosticOperationIds.next()
+        val startedAt = System.nanoTime()
+        fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
+            diagnosticLog.record(level, DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
+                DiagnosticStage.AI_GENERATION, outcome,
+                elapsedMillis = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0),
+                error = error, operationId = operation)
+        }
+        record(DiagnosticLevel.VERBOSE, DiagnosticOutcome.START)
+        var timedOut = false
         return try {
+            val result = try {
             try {
                 require(question.isNotBlank() && question.length <= 2000)
                 require(provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL &&
@@ -82,14 +103,27 @@ internal object LlamaLocalReply {
                             is LlmEvent.ToolCallProposed -> error("Text-only provider required")
                         }
                     }
-                    answer.toString().takeIf { completed && (tokens ?: 0) > 0 && it.isNotBlank() }
-                }
+                    answer.toString().takeIf { completed && (tokens ?: 0) > 0 && it.isNotBlank() }.orEmpty()
+                }.also { timedOut = it == null }
             } finally {
                 withContext(NonCancellable) { provider.release() }
             }
+            if (!result.isNullOrBlank()) {
+                record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
+                result
+            } else {
+                record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR,
+                    if (timedOut) DiagnosticError.TIMEOUT else DiagnosticError.SERVICE_UNAVAILABLE)
+                null
+            }
         } catch (cancelled: CancellationException) {
+            record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
             throw cancelled
+        } catch (_: IllegalArgumentException) {
+            record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.CONFIGURATION)
+            null
         } catch (_: Exception) {
+            record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.OTHER)
             null
         }
     }
