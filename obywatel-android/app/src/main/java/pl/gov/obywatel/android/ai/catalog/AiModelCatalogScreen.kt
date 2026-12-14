@@ -4,6 +4,7 @@ package pl.gov.obywatel.android.ai.catalog
 
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
 import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
@@ -85,8 +86,9 @@ internal class VerifiedModelManagement(
     suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
         onPreview: (String) -> Unit = {},
         onMetrics: (LocalReplyMetrics) -> Unit = {},
-        preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS): String? =
-        coordinator.generateLocalReply(question, history, onPreview, onMetrics, preferredThreads)
+        preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS,
+        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? =
+        coordinator.generateLocalReply(question, history, onPreview, onMetrics, preferredThreads, profile)
 
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
