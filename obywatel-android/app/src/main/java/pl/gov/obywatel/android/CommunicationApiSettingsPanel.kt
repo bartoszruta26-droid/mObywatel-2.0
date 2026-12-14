@@ -8,6 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -83,7 +86,7 @@ internal fun CommunicationApiSettingsPanel(
             modifier = Modifier.fillMaxWidth().testTag("$tag-delete"),
             onClick = { confirmDelete = true }) { Text("Usuń zapisane dane") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+        CommunicationApiOperationStatus(status)
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -114,4 +117,10 @@ internal fun CommunicationApiSettingsPanel(
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } }
     )
+}
+
+@Composable
+internal fun CommunicationApiOperationStatus(status: String) {
+    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
