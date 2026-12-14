@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
+import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
 
 /** Deterministic help is independent of model installation, document access and external tools. */
 internal fun localAssistantHelp(input: String): String {
@@ -67,7 +68,8 @@ internal fun AssistantConversationPopup(onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boolean = false, popupMode: Boolean = false) {
+internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boolean = false, popupMode: Boolean = false,
+    management: VerifiedModelManagement? = null) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val mode = remember(context) { AssistantPreferences.mode(context) }
@@ -122,24 +124,36 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     }
     fun submit() {
         val question = draft.trim()
-        if (!mode.local || question.isBlank() || question.length > 2000 || busy) return
+        if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
-        val reply = localAssistantHelp(question)
-        change({ saved ->
-            val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
-            withChat.appendTurn(id, question, reply, System.currentTimeMillis())
-        }) {
-            openChat(id)
-            scope.launch {
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                val reply = if (management == null) localAssistantHelp(question) else {
+                    management.generateLocalReply(question) ?: run {
+                        status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
+                        return@launch
+                    }
+                }
+                val next = withContext(Dispatchers.IO) {
+                    AssistantHistoryStore.update(context) { saved ->
+                        val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
+                        withChat.appendTurn(id, question, reply, System.currentTimeMillis())
+                    }
+                }
+                history = next
+                openChat(id)
                 try {
                     withContext(Dispatchers.IO) {
-                        // Do not keep a second copy of the message after chat deletion.
                         AppNotificationInbox.add(context, InboxCategory.CHATBOT, "Odpowiedź asystenta lokalnego", "Otwórz historię rozmów asystenta.")
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (_: Exception) { status = "Rozmowa zapisana, lecz nie dodano powiadomienia." }
-            }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { status = "Nie uzyskano lub nie zapisano odpowiedzi lokalnej." }
+            finally { busy = false }
         }
     }
 
@@ -185,7 +199,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         }
         if (settingsMode) Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
         if (mode.local) {
-            Text("Model LLM: brak aktywnego silnika. Dostępna pomoc lokalna.",
+            Text(if (management == null) "Model LLM: brak skonfigurowanego zaufanego katalogu. Dostępna pomoc lokalna."
+                else "Model LLM: lokalna odpowiedź z aktywnego zweryfikowanego modelu. Gotowość potwierdza dopiero generowanie.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (settingsMode) preferredModel?.let { Text("Preferowany model: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
         }
