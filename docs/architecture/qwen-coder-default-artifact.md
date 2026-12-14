@@ -60,3 +60,17 @@ Plik [qwen-polish-evaluation-fixtures.json](qwen-polish-evaluation-fixtures.json
 Każde polecenie należy uruchomić w osobnej pustej rozmowie, dla tego samego zweryfikowanego modelu, profilu i liczby wątków. Zapisać wersję aplikacji, wersję modelu, klasę urządzenia i parametry generowania. Porównywać odpowiedź z polem expected po usunięciu wyłącznie białych znaków na początku i końcu; nie normalizować znaków wewnętrznych ani polskich znaków diakrytycznych. Odpowiedź niepełna lub zakończona limitem pozostaje odrębnym wynikiem.
 
 Raportować liczbę zgodnych odpowiedzi na 10, liczbę błędów i przerw oraz osobno czas do pierwszego tekstu, czas pełnej odpowiedzi i obserwowane zużycie pamięci. Wyniki nie zastępują testów bezpieczeństwa ani weryfikacji podpisanego katalogu. Nie przedstawiać danych syntetycznych jako pomiarów fizycznego Androida.
+
+### Obliczenie wyników prób
+
+Zapisz wyniki syntetycznych prób w osobnym lokalnym pliku JSON, jako tablicę obiektów zawierających dokładnie pola id, status i text. Identyfikatory to PL-01 do PL-10; status to COMPLETE, LIMIT, ERROR albo CANCELLED. Brakująca próba jest klasyfikowana jako MISSING.
+
+```json
+[{"id":"PL-01","status":"COMPLETE","text":"56"}]
+```
+
+```sh
+python3 scripts/score_qwen_polish_evaluation.py docs/architecture/qwen-polish-evaluation-fixtures.json results.json
+```
+
+Kod wyjścia 0 oznacza wszystkie dziesięć zgodnych wyników, 1 oznacza co najmniej jedną niezgodną, przerwaną lub brakującą próbę, a 2 oznacza nieprawidłowe wejście. Narzędzie odczytuje zwykłe lokalne pliki, ogranicza rozmiar każdego do 256 KiB i nie wypisuje treści odpowiedzi. Wynik nie jest dowodem pochodzenia odpowiedzi z modelu.
