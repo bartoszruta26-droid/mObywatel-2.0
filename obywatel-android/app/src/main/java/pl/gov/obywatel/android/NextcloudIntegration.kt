@@ -60,9 +60,12 @@ internal object NextcloudAccountStore {
         encrypted.loadStrict(context)["account"]?.let {
             NextcloudAccount(it.getValue("server"), it.getValue("login"), it.getValue("appPassword"))
         }
-    @Synchronized fun save(context: Context, account: NextcloudAccount) =
+    @Synchronized fun save(context: Context, account: NextcloudAccount) {
         encrypted.save(context, mapOf("account" to mapOf("server" to NextcloudUrls.base(account.server).toString(),
             "login" to account.login, "appPassword" to account.appPassword)))
+        verifyCommunicationPassword(DiagnosticComponent.NEXTCLOUD, DiagnosticProtocol.HTTPS,
+            account.appPassword, stored = load(context)?.appPassword.orEmpty())
+    }
     @Synchronized fun clear(context: Context) = encrypted.save(context, emptyMap())
 }
 
@@ -288,7 +291,8 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
         require(url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
             url.encodedPath.startsWith(base.encodedPath))
         val builder = Request.Builder().url(url)
-            .header("Authorization", Credentials.basic(account.login, account.appPassword, Charsets.UTF_8))
+            .header("Authorization", Credentials.basic(account.login, verifyCommunicationPassword(DiagnosticComponent.NEXTCLOUD,
+                DiagnosticProtocol.HTTPS, account.appPassword), Charsets.UTF_8))
             .header("Accept", if (xml == null) "application/json" else "application/xml")
             .header("Cache-Control", "no-store")
         if (ocs) builder.header("OCS-APIRequest", "true")
