@@ -78,6 +78,7 @@ internal object LlamaLocalReply {
         }
         record(DiagnosticLevel.VERBOSE, DiagnosticOutcome.START)
         var timedOut = false
+        var providerFailure: LlmFailureCode? = null
         var inputTokens = 0
         var outputTokens = 0
         var memoryBefore: LocalReplyMemory? = null
@@ -114,6 +115,7 @@ internal object LlamaLocalReply {
                             }
                             is LlmEvent.Usage -> {
                                 check(started && tokens == null && event.outputTokens in 0..profile.outputTokens)
+                                check(event.inputTokens in 1..(profile.contextTokens - profile.outputTokens))
                                 tokens = event.outputTokens
                                 inputTokens = event.inputTokens
                                 outputTokens = event.outputTokens
@@ -123,7 +125,7 @@ internal object LlamaLocalReply {
                                 terminal = true
                                 completed = true
                             }
-                            is LlmEvent.Failed -> { terminal = true }
+                            is LlmEvent.Failed -> { terminal = true; providerFailure = event.failure.code }
                             is LlmEvent.ToolCallProposed -> error("Text-only provider required")
                         }
                     }
@@ -139,8 +141,17 @@ internal object LlamaLocalReply {
                 record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
                 result
             } else {
-                record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR,
-                    if (timedOut) DiagnosticError.TIMEOUT else DiagnosticError.SERVICE_UNAVAILABLE)
+                if (!timedOut && providerFailure == LlmFailureCode.CANCELLED) {
+                    record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
+                } else {
+                    val failure = if (timedOut) DiagnosticError.TIMEOUT else when (providerFailure) {
+                        LlmFailureCode.INVALID_REQUEST -> DiagnosticError.CONFIGURATION
+                        LlmFailureCode.PERMISSION_REQUIRED, LlmFailureCode.NETWORK_DISALLOWED -> DiagnosticError.PERMISSION
+                        LlmFailureCode.RUNTIME_FAILURE, LlmFailureCode.RESOURCE_EXHAUSTED -> DiagnosticError.OTHER
+                        else -> DiagnosticError.SERVICE_UNAVAILABLE
+                    }
+                    record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, failure)
+                }
                 null
             }
         } catch (cancelled: CancellationException) {
