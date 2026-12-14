@@ -10,13 +10,13 @@ This change builds on the token store and local configuration in PR #878.
 ## Supported scope
 - Moodle: one read-only site-information operation against the explicitly saved HTTPS REST endpoint.
 - Joomla: one bounded read-only content API request against the explicitly saved HTTPS endpoint.
-- External AI: local configuration only. A provider-specific secure integration is required before network use.
+- External AI: separate local gateway access-token profile. The legacy provider-key profile remains available for inspection of its saved address and removal, not new key entry. Neither profile is sent by the API probe. Provider keys belong on the trusted server.
 - Independent HEAD checks remain unauthenticated.
 
 ## Security and verification requirements
 - The user must initiate and confirm the API check; no background execution, endpoint discovery or automatic retry.
 - Unsaved address or token changes disable the check. The saved service and exact endpoint must match.
-- No redirect, cookie-based fallback or HTTP downgrade.
+- No redirect, cookie-based fallback or HTTP downgrade. A per-operation network exchange gate prevents a second HTTP request even when the HTTP client considers an internal follow-up.
 - Never record request headers, request bodies, tokens, response text or account identifiers.
 - HTTP success alone does not establish authentication or unrestricted permissions.
 - Distinguish application errors, HTTP refusals, permission errors, rate limits, protocol errors and transport failures.
@@ -27,4 +27,5 @@ This change builds on the token store and local configuration in PR #878.
 ## Remaining work
 - Confirm all checks on the final revision; do not infer success from an older revision.
 - Verify with a dedicated limited-permission token on an authorized test instance.
-- Design external AI transport and OAuth lifecycle independently; do not reuse tokens across providers.
+- Define the trusted AI gateway contract with the server owner before enabling its transport. Implement expiry, revocation and renewal of short-lived gateway access tokens independently; do not reuse tokens across providers.
+- Reference: https://developers.openai.com/api/reference/overview (provider API keys are server-side secrets).
