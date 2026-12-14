@@ -3,6 +3,12 @@
 package pl.gov.obywatel.android.ai.catalog
 
 import java.io.File
+import pl.gov.obywatel.android.ai.assistant.data.LlamaCppProvider
+import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheck
+import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
+import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
+import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
+import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import java.io.FileInputStream
 import java.io.IOException
 import java.util.concurrent.CancellationException
@@ -303,6 +309,22 @@ class ModelInstallationCoordinator(
                 "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
             )
         }
+    }
+
+    /** Local diagnostic, limited to a verified active model and a fixed synthetic prompt.
+     * The resolver revalidates the precise version on the inference worker. */
+    internal suspend fun checkLocalGeneration(modelId: String, version: String): LlamaGenerationCheckResult {
+        val id = LlmModelId(modelId)
+        val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
+        val provider = LlamaCppProvider(
+            models = LlamaModelSource { requested ->
+                require(requested == id)
+                source.resolveVersion(requested, version)
+            },
+            contextTokens = 512,
+            threads = 2
+        )
+        return LlamaGenerationCheck.check(provider, id)
     }
 
     @Synchronized
