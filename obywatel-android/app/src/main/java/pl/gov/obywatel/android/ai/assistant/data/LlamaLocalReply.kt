@@ -26,7 +26,8 @@ import pl.gov.obywatel.android.ai.assistant.domain.*
 internal data class LocalReplyMetrics(
     val inputTokens: Int, val outputTokens: Int, val elapsedMillis: Long,
     val memoryBefore: LocalReplyMemory? = null,
-    val memoryAfterRelease: LocalReplyMemory? = null
+    val memoryAfterRelease: LocalReplyMemory? = null,
+    val endedByLimit: Boolean = false
 ) {
     init { require(inputTokens >= 0 && outputTokens > 0 && elapsedMillis >= 0) }
 }
@@ -93,6 +94,7 @@ internal object LlamaLocalReply {
         var providerFailure: LlmFailureCode? = null
         var inputTokens = 0
         var outputTokens = 0
+        var endedByLimit = false
         var memoryBefore: LocalReplyMemory? = null
         fun sampleMemory(): LocalReplyMemory? = try { memorySampler() }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -136,6 +138,7 @@ internal object LlamaLocalReply {
                                 check(started && tokens != null && event.reason != LlmFinishReason.TOOL_PROPOSAL)
                                 terminal = true
                                 completed = true
+                                endedByLimit = event.reason == LlmFinishReason.LENGTH
                             }
                             is LlmEvent.Failed -> { terminal = true; providerFailure = event.failure.code }
                             is LlmEvent.ToolCallProposed -> error("Text-only provider required")
@@ -150,7 +153,7 @@ internal object LlamaLocalReply {
             if (!result.isNullOrBlank()) {
                 val metrics = LocalReplyMetrics(inputTokens, outputTokens,
                     ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0),
-                    memoryBefore, sampleMemory())
+                    memoryBefore, sampleMemory(), endedByLimit = endedByLimit)
                 currentCoroutineContext().ensureActive()
                 onMetrics(metrics)
                 record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
