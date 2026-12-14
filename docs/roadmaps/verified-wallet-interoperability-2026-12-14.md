@@ -1,3 +1,4 @@
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 # Interoperacyjność portfela zweryfikowanych poświadczeń — 2026-12-14
 
