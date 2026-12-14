@@ -22,6 +22,7 @@ internal fun PublicResourcePanel(
     var category by remember { mutableStateOf<PublicResourceCategory?>(null) }
     var symbol by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(UnDocumentLanguage.ENGLISH) }
+    var bookmarks by remember { mutableStateOf(OdsSessionBookmarks.empty()) }
     val resources = PublicResourceCatalog.list(category = category, query = query)
     val odsReference = OdsDocumentReference.parse(symbol, language)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -71,13 +72,30 @@ internal fun PublicResourcePanel(
                     onClick = { odsReference?.officialLink?.let { onOpenExternal(it.toASCIIString()) } }) {
                     Text("Otwórz dokument w ODS")
                 }
+                OutlinedButton(enabled = odsReference != null &&
+                    bookmarks.entries.size < OdsSessionBookmarks.MAX_BOOKMARKS &&
+                    bookmarks.entries.none { it == odsReference }, onClick = {
+                    bookmarks = bookmarks.add(symbol, language)
+                }) { Text("Dodaj zakładkę") }
+                Text("Zakładki tej sesji: ${bookmarks.entries.size}/${OdsSessionBookmarks.MAX_BOOKMARKS}")
+                Text("Zakładki nie są zapisywane po opuszczeniu ekranu.")
+                bookmarks.entries.forEach { reference ->
+                    Text("${reference.symbol} · ${reference.language.path.uppercase()}")
+                    Row {
+                        TextButton(onClick = { onOpenExternal(reference.officialLink.toASCIIString()) }) { Text("Otwórz") }
+                        TextButton(onClick = { bookmarks = bookmarks.remove(reference) }) { Text("Usuń") }
+                    }
+                }
+                if (bookmarks.entries.isNotEmpty()) {
+                    TextButton(onClick = { bookmarks = bookmarks.clear() }) { Text("Wyczyść zakładki") }
+                }
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Zbiory danych i dokumentacja", style = MaterialTheme.typography.titleMedium)
                 Text("OHCHR udostępnia zbiór zaleceń UHRI w JSON i Excel. Aplikacja nie importuje jeszcze pełnego zbioru.")
-                OutlinedButton(onClick = { onOpenExternal("https://uhri.ohchr.org/assets/our-data-api") }) {
+                OutlinedButton(onClick = { onOpenExternal("https://uhri.ohchr.org/en/our-data-api") }) {
                     Text("OHCHR — dane i API")
                 }
                 OutlinedButton(onClick = { onOpenExternal("https://refugeedata.unhcr.org/en/documentation/technical-reference/api/") }) {
