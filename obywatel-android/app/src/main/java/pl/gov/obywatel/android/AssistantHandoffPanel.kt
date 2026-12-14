@@ -19,6 +19,19 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
     var answer by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var snapshot by remember { mutableStateOf<String?>(null) }
+    val inbox by AssistantReplyInbox.session.state.collectAsState()
+    val pendingId = pending?.requestId
+    DisposableEffect(pendingId) {
+        onDispose { pendingId?.let { AssistantReplyInbox.session.end(it) } }
+    }
+    LaunchedEffect(inbox, pendingId) {
+        if (pendingId != null && inbox?.requestId == pendingId) {
+            inbox?.answer?.let {
+                answer = it
+                status = "Odpowiedź skorelowana z poleceniem; nadawca niezweryfikowany."
+            }
+        }
+    }
     MobywatelMcpServerEntry()
     Text(recipient?.let { "Wymiana poleceń — $it" } ?: "Wymiana poleceń z ChatGPT / Julia / AutoPilot", style = MaterialTheme.typography.titleSmall)
     Text("Przekazanie ręczne. Wybierz odbiorcę w Androidzie i zatwierdź polecenie w ChatGPT. Nie wysyłaj danych pacjentów, haseł ani treści dokumentów.", style = MaterialTheme.typography.bodySmall)
@@ -45,6 +58,10 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
     OutlinedButton(enabled = command.isNotBlank() && pending == null, onClick = {
         val request = runCatching { observeHandoffStage(DiagnosticStage.HANDOFF_PREPARE) { AssistantHandoffCodec.request(command) } }
             .getOrElse { status = "Nie udało się przygotować polecenia."; return@OutlinedButton }
+        if (!AssistantReplyInbox.session.begin(request.requestId)) {
+            status = "Inne przekazanie już oczekuje na odpowiedź."
+            return@OutlinedButton
+        }
         val target = when (recipient) {
             "Julia (Dot)" -> "Wybierz asystenta Julia, jeżeli jest dostępny. "
             "GitHub AutoPilot" -> "Wybierz GitHub AutoPilot, jeżeli jest dostępny. "
@@ -70,18 +87,25 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
         if (opened) {
             pending = request; answer = ""; response = ""
             status = "Przekazanie przygotowane. W ChatGPT wybierz właściwą wtyczkę i zatwierdź polecenie. Brak potwierdzenia odbioru."
-        } else status = "Nie można otworzyć udostępniania."
+        } else {
+            AssistantReplyInbox.session.end(request.requestId)
+            status = "Nie można otworzyć udostępniania."
+        }
     }, modifier = Modifier.fillMaxWidth()) { Text("Udostępnij polecenie") }
     pending?.let { request ->
         Text("Identyfikator: ${request.requestId}", style = MaterialTheme.typography.labelSmall)
+        Text("Udostępnij odpowiedź JSON z ChatGPT do mObywatel — polecenia asystenta lub wklej ją poniżej. Import wymaga potwierdzenia.", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(response, { if (it.length <= AssistantHandoffCodec.MAX_REPLY_BYTES) response = it },
             label = { Text("Wklej odpowiedź JSON") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
         OutlinedButton(enabled = response.isNotBlank(), onClick = {
-            runCatching { observeHandoffStage(DiagnosticStage.REPLY_VALIDATION) { AssistantHandoffCodec.reply(response.toByteArray(Charsets.UTF_8), request.requestId) } }
-                .onSuccess { answer = it; status = "Odpowiedź skorelowana z poleceniem; nadawca niezweryfikowany." }
-                .onFailure { answer = ""; status = "Odrzucono odpowiedź: błędny format lub identyfikator." }
+            val accepted = runCatching {
+                observeHandoffStage(DiagnosticStage.REPLY_VALIDATION) {
+                    check(AssistantReplyInbox.session.accept(response.toByteArray(Charsets.UTF_8), request.requestId))
+                }
+            }.isSuccess
+            if (!accepted) status = "Odrzucono odpowiedź: błędny format, identyfikator lub ponowny import."
         }) { Text("Odbierz odpowiedź") }
-        TextButton(onClick = { recordHandoffEnded(replyAccepted = answer.isNotBlank()); pending = null; response = ""; answer = ""; status = "" }) { Text("Zakończ przekazanie") }
+        TextButton(onClick = { recordHandoffEnded(replyAccepted = answer.isNotBlank()); AssistantReplyInbox.session.end(request.requestId); pending = null; response = ""; answer = ""; status = "" }) { Text("Zakończ przekazanie") }
     }
     if (answer.isNotBlank()) {
         Text("Odpowiedź zewnętrzna (niezweryfikowana)", style = MaterialTheme.typography.titleSmall)
