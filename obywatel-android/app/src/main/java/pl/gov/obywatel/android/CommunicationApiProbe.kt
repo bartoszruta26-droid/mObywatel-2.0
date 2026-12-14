@@ -12,6 +12,15 @@ import java.util.concurrent.CancellationException
 
 private const val MAX_API_PROBE_BYTES = 256L * 1024L
 
+/** One actual HTTP exchange per user-confirmed diagnostic operation.
+ * Client configuration disables ordinary retries; this also blocks internal HTTP follow-ups. */
+internal class CommunicationSingleExchangeGate {
+    private val used = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun acquire() {
+        if (!used.compareAndSet(false, true)) throw java.io.IOException("Dodatkowe żądanie diagnostyczne zablokowane.")
+    }
+}
+
 /** Only a single, user-initiated read-only service operation. No discovery, redirects
  * or automatic retry; no account data or response body leaves this adapter. */
 internal fun buildCommunicationApiProbeRequest(profile: CommunicationApiProfile): Request {
@@ -58,6 +67,7 @@ internal fun checkSavedCommunicationApi(
             "Brak lokalnej konfiguracji dla tego adresu API."
         }
         val request = buildCommunicationApiProbeRequest(profile)
+        val exchangeGate = CommunicationSingleExchangeGate()
         val client = OkHttpClient.Builder()
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .cookieJar(okhttp3.CookieJar.NO_COOKIES)
@@ -66,6 +76,10 @@ internal fun checkSavedCommunicationApi(
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.SECONDS)
             .eventListenerFactory(IntegrationNetworkEvents.factory(service.component, log))
+            .addNetworkInterceptor { chain ->
+                exchangeGate.acquire()
+                chain.proceed(chain.request())
+            }
             .addInterceptor(IntegrationDiagnosticInterceptor(service.component, log,
                 credentialScope = CommunicationAuthScope.APP_MANAGED_TOKEN))
             .build()
