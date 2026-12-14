@@ -60,7 +60,8 @@ internal fun selectMailPasswordWithDiagnostics(
         else -> MailLoginSource.MISSING
     }
     val (protocol, _, port) = mailDiagnosticEndpoint(account, outgoing)
-    val password = selectedMailPassword(entered, saved)
+    var savedValue: String? = null
+    val password = selectedMailPassword(entered) { saved().also { savedValue = it } }
     val source = when {
         entered.isNotEmpty() -> MailPasswordSource.ENTERED
         password.isNotEmpty() -> MailPasswordSource.SAVED
@@ -71,6 +72,7 @@ internal fun selectMailPasswordWithDiagnostics(
         DiagnosticComponent.MAIL, protocol, DiagnosticStage.CREDENTIAL_SELECTION,
         if (usable) DiagnosticOutcome.OK else DiagnosticOutcome.ERROR, port = port,
         error = if (usable) null else DiagnosticError.CONFIGURATION,
-        credentialSelection = MailCredentialSelection(loginSource, source))
+        credentialSelection = MailCredentialSelection(loginSource, source),
+        credentialIntegrity = credentialIntegrity(password, input = entered.takeIf { it.isNotEmpty() }, stored = savedValue))
     return password
 }
