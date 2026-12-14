@@ -164,8 +164,7 @@ fun DocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false) {
 
             if (readOnly && selected != null) {
                 val document = selected!!
-                Text(DocumentProvenance.IMPORT_NOTICE, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 8.dp))
+               
                 when (document.mimeType) {
                     DOCX_MIME_TYPE -> DocxPreviewPane(document = document, modifier = Modifier.weight(1f).fillMaxWidth())
                     ODT_MIME_TYPE -> OdtPreviewPane(document = document, modifier = Modifier.weight(1f).fillMaxWidth())
