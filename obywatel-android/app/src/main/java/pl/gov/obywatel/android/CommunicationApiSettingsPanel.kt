@@ -1,0 +1,117 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Local configuration only. No token is sent to any server from this panel. */
+@Composable
+internal fun CommunicationApiSettingsPanel(
+    service: CommunicationApiService,
+    store: CommunicationApiCredentialStore = CommunicationApiCredentialStore.device
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var endpoint by remember(service) { mutableStateOf("") }
+    // Never use rememberSaveable for credential input.
+    var secret by remember(service) { mutableStateOf("") }
+    var savedEndpoint by remember(service) { mutableStateOf<String?>(null) }
+    var ready by remember(service) { mutableStateOf(false) }
+    var busy by remember(service) { mutableStateOf(false) }
+    var status by remember(service) { mutableStateOf("") }
+    var confirmDelete by remember(service) { mutableStateOf(false) }
+    val tag = "api-credential-${service.name}"
+    LaunchedEffect(service, store, context) {
+        try {
+            savedEndpoint = withContext(Dispatchers.IO) { store.savedEndpoint(context, service) }
+            endpoint = savedEndpoint.orEmpty()
+            ready = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            status = "Nie można odczytać zaszyfrowanej konfiguracji."
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Konfiguracja API: ${service.name}", style = MaterialTheme.typography.titleMedium)
+        Text("Zapis lokalny, niezależny od testu HTTPS. Nie sprawdza jeszcze logowania na serwerze.")
+        Text(if (savedEndpoint != null) "Zapisano dane tej usługi." else "Brak zapisanych danych tej usługi.")
+        OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Adres HTTPS API") },
+            modifier = Modifier.fillMaxWidth().testTag("$tag-endpoint"), singleLine = true,
+            enabled = ready && !busy, isError = endpoint.length > 2048)
+        CommunicationPasswordField(secret, { secret = it },
+            if (service.kind == CommunicationCredentialKind.API_KEY) "Klucz API" else "Token API",
+            modifier = Modifier.fillMaxWidth().testTag("$tag-secret"),
+            enabled = ready && !busy, maxLength = 8192)
+        Button(enabled = ready && !busy && endpoint.isNotBlank() && endpoint.length <= 2048 &&
+            secret.isNotEmpty() && secret.length <= 8192,
+            modifier = Modifier.fillMaxWidth().testTag("$tag-save"), onClick = {
+                if (busy) return@Button
+                val entered = secret
+                val address = endpoint
+                busy = true
+                scope.launch {
+                    try {
+                        savedEndpoint = withContext(Dispatchers.IO) {
+                            val profile = CommunicationApiProfile(service, address, entered)
+                            store.save(context, profile)
+                            profile.endpoint
+                        }
+                        endpoint = savedEndpoint.orEmpty()
+                        secret = ""
+                        status = "Zapisano i sprawdzono integralność lokalnej konfiguracji."
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        status = "Nie potwierdzono zapisu. Sprawdź adres HTTPS i format tokenu."
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) { Text("Zapisz lokalnie") }
+        OutlinedButton(enabled = ready && !busy && savedEndpoint != null,
+            modifier = Modifier.fillMaxWidth().testTag("$tag-delete"),
+            onClick = { confirmDelete = true }) { Text("Usuń zapisane dane") }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Usunąć konfigurację ${service.name}?") },
+        text = { Text("Usuwa wyłącznie lokalny zapis. Nie unieważnia tokenu u dostawcy.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmDelete = false
+                if (!busy) {
+                    busy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { store.clear(context, service) }
+                            savedEndpoint = null
+                            endpoint = ""
+                            secret = ""
+                            status = "Usunięto lokalną konfigurację."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            status = "Nie udało się potwierdzić usunięcia konfiguracji."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            }) { Text("Usuń") }
+        },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } }
+    )
+}
