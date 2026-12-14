@@ -33,6 +33,7 @@ internal fun CommunicationApiSettingsPanel(
     var busy by remember(service) { mutableStateOf(false) }
     var status by remember(service) { mutableStateOf("") }
     var confirmDelete by remember(service) { mutableStateOf(false) }
+    var confirmProbe by remember(service) { mutableStateOf(false) }
     val tag = "api-credential-${service.name}"
     LaunchedEffect(service, store, context) {
         try {
@@ -47,7 +48,12 @@ internal fun CommunicationApiSettingsPanel(
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Konfiguracja API: ${service.name}", style = MaterialTheme.typography.titleMedium)
-        Text("Zapis lokalny, niezależny od testu HTTPS. Nie sprawdza jeszcze logowania na serwerze.")
+        Text("Zapis lokalny jest niezależny od testu HTTPS i nie potwierdza logowania.")
+        if (service == CommunicationApiService.AI)
+            Text("Zewnętrzne AI wymaga odrębnego adaptera dostawcy. Nie wysyłamy klucza z tego panelu.")
+        else Text(if (service == CommunicationApiService.MOODLE)
+            "Test API obsługuje adres zakończony /webservice/rest/server.php."
+            else "Test API obsługuje adres zakończony /api/index.php/v1/content/articles.")
         Text(if (savedEndpoint != null) "Zapisano dane tej usługi." else "Brak zapisanych danych tej usługi.")
         OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Adres HTTPS API") },
             modifier = Modifier.fillMaxWidth().testTag("$tag-endpoint"), singleLine = true,
@@ -82,12 +88,48 @@ internal fun CommunicationApiSettingsPanel(
                     }
                 }
             }) { Text("Zapisz lokalnie") }
+        if (service != CommunicationApiService.AI) {
+            OutlinedButton(enabled = ready && !busy && secret.isEmpty() &&
+                savedEndpoint == endpoint && supportsCommunicationApiProbe(service, endpoint),
+                modifier = Modifier.fillMaxWidth().testTag("$tag-probe"),
+                onClick = { confirmProbe = true }) { Text("Sprawdź zapisany token w API") }
+        }
         OutlinedButton(enabled = ready && !busy && savedEndpoint != null,
             modifier = Modifier.fillMaxWidth().testTag("$tag-delete"),
             onClick = { confirmDelete = true }) { Text("Usuń zapisane dane") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         CommunicationApiOperationStatus(status)
     }
+    if (confirmProbe) AlertDialog(
+        onDismissRequest = { confirmProbe = false },
+        title = { Text("Sprawdzić dostęp do API?") },
+        text = { Text("Jedno żądanie tylko do zapisanego adresu HTTPS, z zapisanym tokenem. Użyj wyłącznie własnej lub uprawnionej usługi. Bez ponawiania i przekierowań.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmProbe = false
+                val address = savedEndpoint
+                if (!busy && address != null && address == endpoint && secret.isEmpty() &&
+                    supportsCommunicationApiProbe(service, address)) {
+                    busy = true
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) {
+                                checkSavedCommunicationApi(context, service, address, store)
+                            }
+                            status = result.userMessage()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            status = "Nie potwierdzono odpowiedzi API. Sprawdź rejestr."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            }) { Text("Sprawdź") }
+        },
+        dismissButton = { TextButton(onClick = { confirmProbe = false }) { Text("Anuluj") } }
+    )
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Usunąć konfigurację ${service.name}?") },
