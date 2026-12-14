@@ -33,9 +33,16 @@ internal class DecorativeReplayState {
     var request by mutableLongStateOf(0L)
         private set
     val progress = Animatable(0f)
+    private var handledRequest = 0L
 
     fun replay() {
         request++
+    }
+
+    fun takeReplay(): Boolean {
+        if (handledRequest == request) return false
+        handledRequest = request
+        return true
     }
 }
 
@@ -45,8 +52,9 @@ internal fun DecorativePreviewReplay(
     state: DecorativeReplayState = remember { DecorativeReplayState() }
 ) {
     LaunchedEffect(state, state.request, allowed) {
+        val replay = state.takeReplay()
         state.progress.snapTo(0f)
-        if (allowed && state.request != 0L) {
+        if (allowed && replay) {
             state.progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(1500, easing = FastOutSlowInEasing)
