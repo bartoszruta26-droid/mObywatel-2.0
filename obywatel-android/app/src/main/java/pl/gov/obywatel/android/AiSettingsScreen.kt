@@ -172,12 +172,12 @@ internal fun AiSettingsScreen(
             Text("Domyślny profil: ${QwenMcpAgentProfile.DEFAULT_MODEL_ID}", style = MaterialTheme.typography.bodySmall)
             Text("Preferowany wariant: ${selected ?: "Brak"}", style = MaterialTheme.typography.bodySmall)
             Text("Stan agenta: szkielet lokalny", modifier = Modifier.testTag("qwen-agent-state"))
-            OutlinedButton(enabled = !checkingBackend, onClick = {
+            OutlinedButton(enabled = !checkingBackend && !checkingArtifact, onClick = {
                 checkingBackend = true
                 backendResult = null
                 scope.launch {
                     try {
-                        backendResult = withContext(Dispatchers.IO) { LlamaBackendCheck.check() }
+                        backendResult = LlamaBackendCheck.checkAdmitted()
                     } finally { checkingBackend = false }
                 }
             }, modifier = Modifier.testTag("llama-backend-check")) { Text("Sprawdź lokalny silnik JNI") }
@@ -188,13 +188,14 @@ internal fun AiSettingsScreen(
                     LlamaBackendCheckResult.LIBRARY_UNAVAILABLE -> "Biblioteka JNI niedostępna na urządzeniu."
                     LlamaBackendCheckResult.RESOURCE_EXHAUSTED -> "Brak zasobów do kontroli JNI."
                     LlamaBackendCheckResult.CHECK_FAILED -> "Nie potwierdzono poprawnej sesji JNI."
+                    LlamaBackendCheckResult.BUSY -> "Inna lokalna operacja modelu jest w toku."
                 }, modifier = Modifier.testTag("llama-backend-check-result"), style = MaterialTheme.typography.bodySmall)
             }
 
             if (management == null) {
                 Text("Brak skonfigurowanego zaufanego katalogu instalacyjnego.", style = MaterialTheme.typography.bodySmall)
             } else {
-                OutlinedButton(enabled = !checkingArtifact, onClick = {
+                OutlinedButton(enabled = !checkingArtifact && !checkingBackend, onClick = {
                     checkingArtifact = true
                     artifactResult = null
                     scope.launch {
