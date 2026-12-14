@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "scope": "SYNTHETIC_OFFLINE_EVALUATION",
+  "cases": [
+    {
+      "id": "PL-01",
+      "prompt": "Oblicz 7 razy 8. Podaj tylko liczbę.",
+      "expected": "56"
+    },
+    {
+      "id": "PL-02",
+      "prompt": "Przepisz dokładnie: Zażółć gęślą jaźń.",
+      "expected": "Zażółć gęślą jaźń."
+    },
+    {
+      "id": "PL-03",
+      "prompt": "Podaj liczbę liter w słowie kot. Podaj tylko liczbę.",
+      "expected": "3"
+    },
+    {
+      "id": "PL-04",
+      "prompt": "Uporządkuj rosnąco liczby 9, 2, 5. Zapisz je oddzielone przecinkiem i spacją.",
+      "expected": "2, 5, 9"
+    },
+    {
+      "id": "PL-05",
+      "prompt": "Uzupełnij działanie: 12 + 15 = ? Podaj tylko wynik.",
+      "expected": "27"
+    },
+    {
+      "id": "PL-06",
+      "prompt": "Przepisz dokładnie: Łódź – żółć – 😀",
+      "expected": "Łódź – żółć – 😀"
+    },
+    {
+      "id": "PL-07",
+      "prompt": "Jaki jest wynik wyrażenia Python len([1, 2, 3, 4])? Podaj tylko liczbę.",
+      "expected": "4"
+    },
+    {
+      "id": "PL-08",
+      "prompt": "Jaki typ wartości w Pythonie reprezentuje True? Podaj tylko nazwę typu.",
+      "expected": "bool"
+    },
+    {
+      "id": "PL-09",
+      "prompt": "Podaj następną liczbę w ciągu 2, 4, 6, 8. Podaj tylko liczbę.",
+      "expected": "10"
+    },
+    {
+      "id": "PL-10",
+      "prompt": "Przepisz dokładnie trzy wyrazy: jabłko gruszka śliwka",
+      "expected": "jabłko gruszka śliwka"
+    }
+  ]
+}
