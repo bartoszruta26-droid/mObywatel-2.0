@@ -18,15 +18,17 @@ class LlamaLocalReplyTest {
     private val model = LlmModelId("synthetic")
     private class Fixture(private val events: (String) -> List<LlmEvent>,
         location: LlmExecutionLocation = LlmExecutionLocation.LOCAL,
-        private val expectedHistory: List<LlmMessage> = emptyList()) : LlmProvider {
+        private val expectedHistory: List<LlmMessage> = emptyList(),
+        private val expectedOutput: Int = 128,
+        contextLimit: Int = 2048) : LlmProvider {
         override val providerId = "fixture"
-        override val capabilities = LlmProviderCapabilities(location, true, false, 2048)
+        override val capabilities = LlmProviderCapabilities(location, true, false, contextLimit)
         var calls = 0
         var releases = 0
         override fun generate(request: LlmRequest): Flow<LlmEvent> = flow {
             calls++
             assertEquals(LlmExecutionMode.LOCAL_ONLY, request.executionMode)
-            assertEquals(128, request.maxOutputTokens)
+            assertEquals(expectedOutput, request.maxOutputTokens)
             assertEquals(expectedHistory, request.messages.dropLast(1))
             assertEquals(expectedHistory.size + 1, request.messages.size)
             assertEquals("Fixture question", (request.messages.last().content.single() as LlmContentPart.PlainText).text)
@@ -210,5 +212,27 @@ class LlamaLocalReplyTest {
             onMetrics = { observed.add(it) }, memorySampler = { error("Unavailable") }))
         assertNull(observed.single().memoryBefore)
         assertNull(observed.single().memoryAfterRelease)
+    }
+
+    @Test fun selectedProfilesSetAndEnforceOutputBudget() = runBlocking {
+        for (profile in LocalReplyProfile.entries) {
+            val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+                LlmEvent.Usage(id, 12, profile.outputTokens), LlmEvent.Completed(id, LlmFinishReason.LENGTH)) },
+                expectedOutput = profile.outputTokens, contextLimit = profile.contextTokens)
+            assertEquals("OK", LlamaLocalReply.generate(p, model, "Fixture question", profile = profile))
+            assertEquals(1, p.releases)
+            val oversized = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Partial"),
+                LlmEvent.Usage(id, 12, profile.outputTokens + 1), LlmEvent.Completed(id, LlmFinishReason.LENGTH)) },
+                expectedOutput = profile.outputTokens, contextLimit = profile.contextTokens)
+            assertNull(LlamaLocalReply.generate(oversized, model, "Fixture question", profile = profile))
+            assertEquals(1, oversized.releases)
+        }
+    }
+
+    @Test fun insufficientContextIsRejectedBeforeCallingProvider() = runBlocking {
+        val p = Fixture({ error("No request expected") }, contextLimit = 1024)
+        assertNull(LlamaLocalReply.generate(p, model, "Fixture question", profile = LocalReplyProfile.EXTENDED))
+        assertEquals(0, p.calls)
+        assertEquals(1, p.releases)
     }
 }
