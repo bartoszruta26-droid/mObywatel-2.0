@@ -7,7 +7,22 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-internal data class AssistantHistoryMessage(val user: Boolean, val text: String)
+internal data class AssistantHistoryMessage(val user: Boolean, val text: String, val endedByLimit: Boolean = false) {
+    init { require(!user || !endedByLimit) }
+
+    fun toJson(): JSONObject = JSONObject().put("user", user).put("text", text).apply {
+        if (endedByLimit) put("endedByLimit", true)
+    }
+
+    companion object {
+        fun fromJson(item: JSONObject): AssistantHistoryMessage {
+            val user = item.getBoolean("user")
+            // Existing version-1 histories omit this optional flag.
+            return AssistantHistoryMessage(user, item.getString("text"),
+                endedByLimit = !user && item.opt("endedByLimit") == true)
+        }
+    }
+}
 internal data class AssistantProject(val id: String, val name: String, val parentId: String?)
 internal data class AssistantConversation(val id: String, val title: String, val projectId: String?,
     val updatedAt: Long, val messages: List<AssistantHistoryMessage> = emptyList())
@@ -52,7 +67,7 @@ internal data class AssistantHistory(
         return copy(chats = chats + AssistantConversation(id, "Nowa rozmowa", project, now), lastId = id)
     }
 
-    fun appendTurn(id: String, question: String, answer: String, now: Long): AssistantHistory {
+    fun appendTurn(id: String, question: String, answer: String, now: Long, endedByLimit: Boolean = false): AssistantHistory {
         require(question.isNotBlank() && question.length <= 2000 && answer.isNotBlank() && answer.length <= 16000)
         val chat = chats.single { it.id == id }
         require(chat.messages.size <= 198) { "Limit 100 tur rozmowy. Utwórz nową rozmowę." }
@@ -60,7 +75,7 @@ internal data class AssistantHistory(
             question.length + answer.length <= 4_000_000L) { "Limit historii. Usuń niepotrzebne rozmowy." }
         val changed = chat.copy(title = if (chat.messages.isEmpty() && chat.title == "Nowa rozmowa")
             question.replace(Regex("\\s+"), " ").take(80) else chat.title,
-            updatedAt = now, messages = chat.messages + listOf(AssistantHistoryMessage(true, question), AssistantHistoryMessage(false, answer)))
+            updatedAt = now, messages = chat.messages + listOf(AssistantHistoryMessage(true, question), AssistantHistoryMessage(false, answer, endedByLimit)))
         return copy(chats = chats.map { if (it.id == id) changed else it }, lastId = id)
     }
 
@@ -113,7 +128,7 @@ internal object AssistantHistoryStore {
             AssistantConversation(o.getString("id"), o.getString("title"), o.optString("project").takeIf { it.isNotBlank() },
                 o.getLong("updated"), (0 until m.length()).map { j ->
                     val item = m.getJSONObject(j)
-                    AssistantHistoryMessage(item.getBoolean("user"), item.getString("text"))
+                    AssistantHistoryMessage.fromJson(item)
                 })
         }
         require(projects.map { it.id }.distinct().size == projects.size && chats.map { it.id }.distinct().size == chats.size)
@@ -132,7 +147,7 @@ internal object AssistantHistoryStore {
         val c = JSONArray()
         next.chats.forEach { chat ->
             val m = JSONArray()
-            chat.messages.forEach { m.put(JSONObject().put("user", it.user).put("text", it.text)) }
+            chat.messages.forEach { m.put(it.toJson()) }
             c.put(JSONObject().put("id", chat.id).put("title", chat.title).put("project", chat.projectId.orEmpty())
                 .put("updated", chat.updatedAt).put("messages", m))
         }

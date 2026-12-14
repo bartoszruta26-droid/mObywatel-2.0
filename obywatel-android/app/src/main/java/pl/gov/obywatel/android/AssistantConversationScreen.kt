@@ -166,7 +166,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 val next = withContext(Dispatchers.IO) {
                     AssistantHistoryStore.update(context) { saved ->
                         val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
-                        withChat.appendTurn(id, question, reply, System.currentTimeMillis())
+                        withChat.appendTurn(id, question, reply, System.currentTimeMillis(),
+                            endedByLimit = completedMetrics?.endedByLimit == true)
                     }
                 }
                 history = next
@@ -266,6 +267,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     Column(Modifier.padding(12.dp)) {
                         Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                        if (message.endedByLimit) {
+                            Text("Osiągnięto limit generowania. Odpowiedź może być niepełna.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag("assistant-local-reply-limit"))
+                        }
                     }
                 }
             }
@@ -274,11 +280,6 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             Text("Ostatnia odpowiedź lokalna: ${metrics.elapsedMillis} ms · wejście: ${metrics.inputTokens} tokenów · wyjście: ${metrics.outputTokens} tokenów",
                 modifier = Modifier.testTag("assistant-local-reply-metrics"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (metrics.endedByLimit) {
-                Text("Osiągnięto limit generowania. Odpowiedź może być niepełna.",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.testTag("assistant-local-reply-limit"))
-            }
             val before = metrics.memoryBefore
             val after = metrics.memoryAfterRelease
             if (before != null && after != null) {
