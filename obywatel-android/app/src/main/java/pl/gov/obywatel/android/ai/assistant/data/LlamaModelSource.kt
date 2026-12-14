@@ -71,6 +71,14 @@ internal class VerifiedLlamaModelSource(
             Unit
         }
         checkCurrent()
+        // Hash verification may take appreciable time for a large artifact.
+        // Refresh compatibility before native allocation; do not enforce the
+        // pre-load free-memory threshold again after the model is loaded.
+        coroutine.ensureActive()
+        if (!ModelCompatibilityChecker.checkForActivation(descriptor, deviceProfile()).compatible) {
+            throw LlamaDeviceIncompatibleException()
+        }
+        checkCurrent()
         return LlamaModelFile(file, checkCurrent)
     }
 
