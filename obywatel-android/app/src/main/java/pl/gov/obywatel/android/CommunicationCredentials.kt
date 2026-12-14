@@ -13,9 +13,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 
+/** Kind is metadata only; never infer it from the contents of a secret. */
+internal enum class CommunicationCredentialKind {
+    PASSWORD, API_TOKEN, API_KEY, OAUTH_ACCESS_TOKEN, OAUTH_REFRESH_TOKEN, SESSION_COOKIE, NONE
+}
+
 /** Describes the local credential boundary, not the result of remote authentication. */
 internal enum class CommunicationAuthScope {
-    APP_MANAGED_PASSWORD, NO_APP_CREDENTIALS, EXTERNAL_SESSION_NOT_INSPECTED, LOCAL_NO_REMOTE_LOGIN
+    APP_MANAGED_PASSWORD, APP_MANAGED_TOKEN, NO_APP_CREDENTIALS, EXTERNAL_SESSION_NOT_INSPECTED, LOCAL_NO_REMOTE_LOGIN
 }
 
 internal fun communicationAuthScope(
@@ -61,20 +66,26 @@ internal fun verifyStoredCommunicationPassword(
 internal data class CommunicationCredentialIntegrity(
     val passwordPresent: Boolean,
     val passwordMatchesInput: Boolean? = null,
-    val passwordMatchesStored: Boolean? = null
+    val passwordMatchesStored: Boolean? = null,
+    val kind: CommunicationCredentialKind = CommunicationCredentialKind.PASSWORD
 ) {
     val valid: Boolean get() = passwordPresent &&
         passwordMatchesInput != false && passwordMatchesStored != false
     fun reportFields(): String = buildString {
-        append("passwordPresent=").append(passwordPresent)
-        passwordMatchesInput?.let { append(" passwordMatchesInput=").append(it) }
-        passwordMatchesStored?.let { append(" passwordMatchesStored=").append(it) }
+        val prefix = if (kind == CommunicationCredentialKind.PASSWORD) "password" else "credential"
+        if (kind != CommunicationCredentialKind.PASSWORD) append("credentialKind=").append(kind.name).append(" ")
+        append(prefix).append("Present=").append(passwordPresent)
+        passwordMatchesInput?.let { append(" ").append(prefix).append("MatchesInput=").append(it) }
+        passwordMatchesStored?.let { append(" ").append(prefix).append("MatchesStored=").append(it) }
     }
 }
 
-internal fun credentialIntegrity(actual: String?, input: String? = null, stored: String? = null) =
-    CommunicationCredentialIntegrity(!actual.isNullOrEmpty(),
-        input?.let { actual == it }, stored?.let { actual == it })
+internal fun credentialIntegrity(actual: String?, input: String? = null, stored: String? = null,
+    kind: CommunicationCredentialKind = CommunicationCredentialKind.PASSWORD): CommunicationCredentialIntegrity {
+    require(kind != CommunicationCredentialKind.NONE)
+    return CommunicationCredentialIntegrity(!actual.isNullOrEmpty(),
+        input?.let { actual == it }, stored?.let { actual == it }, kind)
+}
 
 internal fun selectedCommunicationPassword(entered: String, saved: () -> String?): String =
     if (entered.isEmpty()) saved().orEmpty() else entered
@@ -94,6 +105,27 @@ internal fun verifyCommunicationPassword(
         error = if (integrity.valid) null else DiagnosticError.CONFIGURATION,
         credentialIntegrity = integrity)
     require(integrity.valid) { "Brak hasła lub niezgodność danych uwierzytelniających." }
+    return requireNotNull(actual)
+}
+
+/** Exact local token validation. No remote authentication is implied by success. */
+internal fun verifyCommunicationToken(
+    component: DiagnosticComponent,
+    kind: CommunicationCredentialKind,
+    actual: String?,
+    input: String? = null,
+    stored: String? = null,
+    log: DiagnosticBuffer = AppDiagnostics.log
+): String {
+    require(kind in setOf(CommunicationCredentialKind.API_TOKEN, CommunicationCredentialKind.API_KEY,
+        CommunicationCredentialKind.OAUTH_ACCESS_TOKEN, CommunicationCredentialKind.OAUTH_REFRESH_TOKEN))
+    val integrity = credentialIntegrity(actual, input, stored, kind)
+    log.record(if (integrity.valid) DiagnosticLevel.DEBUG else DiagnosticLevel.ERROR,
+        component, DiagnosticProtocol.LOCAL, DiagnosticStage.CREDENTIAL_SELECTION,
+        if (integrity.valid) DiagnosticOutcome.OK else DiagnosticOutcome.ERROR,
+        error = if (integrity.valid) null else DiagnosticError.CONFIGURATION,
+        credentialIntegrity = integrity, credentialAuthScope = CommunicationAuthScope.APP_MANAGED_TOKEN)
+    require(integrity.valid) { "Brak tokenu lub niezgodność danych uwierzytelniających." }
     return requireNotNull(actual)
 }
 
@@ -119,7 +151,7 @@ internal fun CommunicationPasswordField(
         enabled = enabled,
         singleLine = true,
         isError = tooLong,
-        supportingText = if (tooLong) ({ Text("Hasło przekracza dopuszczalny limit. Popraw je przed zapisem.") }) else null,
+        supportingText = if (tooLong) ({ Text("Dane przekraczają dopuszczalny limit. Popraw je przed zapisem.") }) else null,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
