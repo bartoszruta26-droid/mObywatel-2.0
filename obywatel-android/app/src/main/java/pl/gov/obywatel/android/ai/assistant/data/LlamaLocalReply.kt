@@ -14,6 +14,8 @@ import pl.gov.obywatel.android.DiagnosticError
 import pl.gov.obywatel.android.DiagnosticOperationIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -134,10 +136,13 @@ internal object LlamaLocalReply {
             } finally {
                 withContext(NonCancellable) { provider.release() }
             }
+            currentCoroutineContext().ensureActive()
             if (!result.isNullOrBlank()) {
-                onMetrics(LocalReplyMetrics(inputTokens, outputTokens,
+                val metrics = LocalReplyMetrics(inputTokens, outputTokens,
                     ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0),
-                    memoryBefore, sampleMemory()))
+                    memoryBefore, sampleMemory())
+                currentCoroutineContext().ensureActive()
+                onMetrics(metrics)
                 record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
                 result
             } else {
