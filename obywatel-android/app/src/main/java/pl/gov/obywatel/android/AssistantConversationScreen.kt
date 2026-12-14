@@ -86,6 +86,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var busy by remember { mutableStateOf(false) }
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var generating by remember { mutableStateOf(false) }
+    var provisionalReply by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
@@ -146,16 +147,20 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         } else emptyList()
         busy = true
         status = ""
+        provisionalReply = ""
         generationJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 generating = management != null
                 val reply = if (management == null) localAssistantHelp(question) else {
-                    management.generateLocalReply(question, localContext) ?: run {
+                    management.generateLocalReply(question, localContext, onPreview = { text ->
+                        provisionalReply = text
+                    }) ?: run {
                         status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
                         return@launch
                     }
                 }
                 generating = false
+                provisionalReply = ""
                 val next = withContext(Dispatchers.IO) {
                     AssistantHistoryStore.update(context) { saved ->
                         val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
@@ -175,7 +180,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 throw cancelled
             }
             catch (_: Exception) { status = "Nie uzyskano lub nie zapisano odpowiedzi lokalnej." }
-            finally { generating = false; generationJob = null; busy = false }
+            finally { provisionalReply = ""; generating = false; generationJob = null; busy = false }
         }
         generationJob?.start()
     }
@@ -258,6 +263,16 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                         Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
                     }
+                }
+            }
+        }
+        if (generating && provisionalReply.isNotEmpty()) {
+            Surface(modifier = Modifier.fillMaxWidth().testTag("assistant-provisional-reply"),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Odpowiedź w trakcie generowania", style = MaterialTheme.typography.labelMedium)
+                    Text(provisionalReply, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
