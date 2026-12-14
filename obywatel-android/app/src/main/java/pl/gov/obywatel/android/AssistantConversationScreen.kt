@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessageRole
 import pl.gov.obywatel.android.ai.assistant.domain.LlmContentPart
@@ -87,6 +88,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var generating by remember { mutableStateOf(false) }
     var provisionalReply by remember { mutableStateOf("") }
+    var lastReplyMetrics by remember(selectedId) { mutableStateOf<LocalReplyMetrics?>(null) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
@@ -148,13 +150,15 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         busy = true
         status = ""
         provisionalReply = ""
+        lastReplyMetrics = null
         generationJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 generating = management != null
+                var completedMetrics: LocalReplyMetrics? = null
                 val reply = if (management == null) localAssistantHelp(question) else {
                     management.generateLocalReply(question, localContext, onPreview = { text ->
                         provisionalReply = text
-                    }) ?: run {
+                    }, onMetrics = { completedMetrics = it }) ?: run {
                         status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
                         return@launch
                     }
@@ -169,6 +173,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 }
                 history = next
                 openChat(id)
+                lastReplyMetrics = completedMetrics
                 try {
                     withContext(Dispatchers.IO) {
                         AppNotificationInbox.add(context, InboxCategory.CHATBOT, "Odpowiedź asystenta lokalnego", "Otwórz historię rozmów asystenta.")
@@ -265,6 +270,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     }
                 }
             }
+        }
+        if (!busy) lastReplyMetrics?.let { metrics ->
+            Text("Ostatnia odpowiedź lokalna: ${metrics.elapsedMillis} ms · wejście: ${metrics.inputTokens} tokenów · wyjście: ${metrics.outputTokens} tokenów",
+                modifier = Modifier.testTag("assistant-local-reply-metrics"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (generating && provisionalReply.isNotEmpty()) {
             Surface(modifier = Modifier.fillMaxWidth().testTag("assistant-provisional-reply"),
