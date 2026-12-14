@@ -6,7 +6,12 @@ package pl.gov.obywatel.android.integration.international.health
 import org.json.JSONObject
 
 internal enum class FhirReviewStatus { PREVIEW_AVAILABLE, TOO_LARGE, INVALID_STRUCTURE, UNSUPPORTED_BUNDLE_TYPE, UNSUPPORTED_RESOURCE }
-internal data class FhirLocalReviewResult(val status: FhirReviewStatus, val summary: FhirBundleSummary? = null)
+internal data class FhirLocalReviewResult(
+    val status: FhirReviewStatus,
+    val summary: FhirBundleSummary? = null,
+    val reportedTotal: Long? = null,
+    val hasNextPage: Boolean = false
+)
 
 /** Read-only structural review of a limited collection/search result. Not clinical validation.
  * Transaction, message and document bundles require a different workflow. */
@@ -34,7 +39,21 @@ internal object FhirLocalReview {
                 if (kind !in supportedResources) return result(FhirReviewStatus.UNSUPPORTED_RESOURCE)
                 counts[kind] = (counts[kind] ?: 0) + 1
             }
-            FhirLocalReviewResult(FhirReviewStatus.PREVIEW_AVAILABLE, FhirBundleSummary(type, counts.toMap(), entries.length()))
+            val total = if (type == "searchset" && root.has("total")) {
+                val value = root.opt("total")
+                require(value is Int || value is Long)
+                (value as Number).toLong().also { require(it in 0..4294967295L) }
+            } else null
+            var hasNext = false
+            if (type == "searchset" && root.has("link")) {
+                val links = root.getJSONArray("link")
+                require(links.length() <= 100)
+                for (i in 0 until links.length()) {
+                    if (links.getJSONObject(i).opt("relation") == "next") hasNext = true
+                }
+            }
+            FhirLocalReviewResult(FhirReviewStatus.PREVIEW_AVAILABLE,
+                FhirBundleSummary(type, counts.toMap(), entries.length()), total, hasNext)
         } catch (_: Exception) {
             result(FhirReviewStatus.INVALID_STRUCTURE)
         }

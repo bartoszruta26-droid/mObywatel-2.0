@@ -31,6 +31,15 @@ internal fun HealthReferencePanel(
         HealthReferenceSystem.values().forEach { system ->
             OutlinedButton(onClick = { onOpenExternal(system.officialUrl) }) { Text(system.name.replace('_', ' ')) }
         }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("WHO — wydanie ${Who2026ReleaseLanguages.RELEASE}", style = MaterialTheme.typography.titleMedium)
+                Text("ICD-11: ${Who2026ReleaseLanguages.published(HealthReferenceSystem.ICD11).joinToString(", ")}")
+                Text("ICF: ${Who2026ReleaseLanguages.published(HealthReferenceSystem.ICF).joinToString(", ")}")
+                Text("W zestawieniu tego wydania nie ma opublikowanego polskiego tłumaczenia; niemiecki ICD-11 jest wersją wstępną. Sprawdź bieżący stan WHO.")
+                OutlinedButton(onClick = { onOpenExternal(Who2026ReleaseLanguages.documentation()) }) { Text("Dostępne wersje i języki WHO") }
+            }
+        }
         if (reference != null) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -60,6 +69,8 @@ internal fun HealthReferencePanel(
             })
             review.summary?.takeIf { review.status == FhirReviewStatus.PREVIEW_AVAILABLE }?.let { summary ->
                 Text("Liczba wpisów: ${summary.totalEntries}")
+                review.reportedTotal?.let { Text("Łączna liczba wyników deklarowana w pakiecie: $it") }
+                if (review.hasNextPage) Text("Pakiet wskazuje dalszą stronę wyników. Nie pobieramy jej automatycznie.")
                 summary.counts.toSortedMap().forEach { (type, count) -> Text("$type: $count") }
             }
         }
