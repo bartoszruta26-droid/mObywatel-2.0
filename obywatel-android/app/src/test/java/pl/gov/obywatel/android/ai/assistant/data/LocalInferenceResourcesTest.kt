@@ -40,4 +40,15 @@ class LocalInferenceResourcesTest {
         assertEquals(2048, LocalReplyProfile.STANDARD.contextTokens)
         assertEquals(128, LocalReplyProfile.STANDARD.outputTokens)
     }
+    @Test fun batterySavingCapsOnlyTheEffectiveRequestBudget() {
+        for (processors in listOf(0, 1, 2, 4, 16, Int.MAX_VALUE)) {
+            for (preferred in listOf(-1, 1, 2, 3, 4, Int.MAX_VALUE)) {
+                val normal = LocalInferenceResources.threads(preferred, processors)
+                assertEquals(normal, LocalInferenceResources.effectiveThreads(preferred, processors, false))
+                assertEquals(minOf(normal, 2), LocalInferenceResources.effectiveThreads(preferred, processors, true))
+            }
+        }
+        assertEquals(4, LocalInferenceResources.effectiveThreads(4, 8, false))
+        assertEquals(2, LocalInferenceResources.effectiveThreads(4, 8, true))
+    }
 }
