@@ -80,6 +80,8 @@ internal class VerifiedModelManagement(
         require(catalog.find(id, version)?.task == AiModelTask.LLM)
         coordinator.verifyInstalledForActivation(id, version)
     }
+    suspend fun preflightActiveModel(): ActiveModelPreflight = coordinator.preflightActiveModel()
+
     suspend fun checkGeneration(id: String, version: String): LlamaGenerationCheckResult =
         coordinator.checkLocalGeneration(id, version)
 
