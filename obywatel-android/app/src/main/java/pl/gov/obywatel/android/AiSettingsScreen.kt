@@ -104,7 +104,7 @@ internal fun AiSettingsScreen(
     var backendResult by remember { mutableStateOf<LlamaBackendCheckResult?>(null) }
     if (showHistory) {
         androidx.activity.compose.BackHandler { showHistory = false }
-        AssistantConversationScreen(onBack = { showHistory = false }, settingsMode = true)
+        AssistantConversationScreen(onBack = { showHistory = false }, settingsMode = true, management = management)
         return
     }
     if (showInstalled) {
