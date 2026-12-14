@@ -17,6 +17,20 @@ internal enum class CommunicationApiService(
 internal fun canonicalCommunicationApiEndpoint(input: String): String =
     serviceCheckUrl(input).toString()
 
+/** Only a configured HTTPS endpoint for the documented service contract is eligible.
+ * Existing profiles remain readable; incompatible endpoints cannot be used for a probe. */
+internal fun supportsCommunicationApiProbe(service: CommunicationApiService, endpoint: String): Boolean {
+    val url = try { serviceCheckUrl(endpoint) } catch (_: Exception) { return false }
+    val path = url.encodedPath
+    return when (service) {
+        CommunicationApiService.MOODLE -> path.endsWith("/webservice/rest/server.php")
+        CommunicationApiService.JOOMLA -> path.endsWith("/api/index.php/v1/content/articles")
+        // A provider-specific, authenticated backend is required for external AI.
+        CommunicationApiService.AI -> false
+    }
+}
+
+
 internal fun requireCommunicationApiSecret(value: String): String {
     // Reject invalid input instead of repairing, trimming or truncating it.
     require(value.isNotEmpty() && value.length <= 8192 &&
