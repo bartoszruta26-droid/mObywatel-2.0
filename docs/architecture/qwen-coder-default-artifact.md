@@ -43,3 +43,12 @@ python3 -m unittest discover -s tests -p test_verify_qwen_coder_artifact.py
 ```
 
 Weryfikator wyłącznie czyta lokalne bajty i porównuje je z rozmiarem oraz SHA-256 z powyższej tabeli. Wynik MATCH i kod wyjścia 0 nie są podpisem manifestu ani dowodem inferencji. Każda odmowa zwraca kod 1. Nie pobiera wag, nie ładuje JNI i nie modyfikuje pliku. Kontrola zmiany pliku w trakcie odczytu jest dodatkowym lokalnym sprawdzeniem, nie gwarancją niezmienności po zakończeniu.
+
+## Odczyt nagłówka GGUF
+
+```sh
+python3 scripts/inspect_qwen_gguf_header.py /ścieżka/do/modelu.gguf
+python3 -m unittest discover -s tests -p test_inspect_qwen_gguf_header.py
+```
+
+Inspektor odczytuje wyłącznie pierwsze 24 bajty wariantu little-endian GGUF v2/v3. Wynik HEADER_OBSERVED oznacza tylko rozpoznany nagłówek i deklarowane liczby tensorów oraz metadanych. Nie potwierdza pełnej struktury, zawartości metadanych, autentyczności ani zgodności modelu z urządzeniem. Weryfikacja skrótu SHA-256 pozostaje oddzielnym krokiem.
