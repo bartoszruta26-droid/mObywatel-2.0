@@ -91,4 +91,34 @@ class CommunicationApiProbeTest {
         assertFalse(result.userMessage().contains("synthetic-private-fixture"))
         assertFalse(result.toString().contains("synthetic-private-fixture"))
     }
+
+    @Test fun gateDoesNotPermitASecondExchange() {
+        val gate = CommunicationSingleExchangeGate()
+        gate.acquire()
+        assertThrows(java.io.IOException::class.java) { gate.acquire() }
+        assertThrows(java.io.IOException::class.java) { gate.acquire() }
+        CommunicationSingleExchangeGate().acquire()
+    }
+
+    @Test fun malformedSuccessPayloadsAreRejected() {
+        for (payload in listOf(
+            """{"userid":1,"functions":null}""",
+            """{"userid":1,"functions":{}}""",
+            """{"userid":0,"functions":[]}"""
+        )) assertEquals(CommunicationApiProbeResult.UNEXPECTED_RESPONSE,
+            classifyMoodleApiPayload(JSONObject(payload)))
+        assertEquals(CommunicationApiProbeResult.UNEXPECTED_RESPONSE,
+            classifyJoomlaApiPayload(JSONObject("""{"data":[],"exception":"fixture"}""")))
+    }
+
+    @Test fun aiGatewayIsNotEligibleForUnverifiedNetworkAdapter() {
+        val endpoint = "https://example.invalid/v1/models"
+        val service = CommunicationApiService.AI_GATEWAY
+        assertFalse(supportsCommunicationApiProbe(service, endpoint))
+        assertFalse(canCheckSavedCommunicationApi(service, endpoint, endpoint, false))
+        val profile = CommunicationApiProfile(service, endpoint, "synthetic-gateway-token")
+        assertThrows(IllegalArgumentException::class.java) {
+            buildCommunicationApiProbeRequest(profile)
+        }
+    }
 }
