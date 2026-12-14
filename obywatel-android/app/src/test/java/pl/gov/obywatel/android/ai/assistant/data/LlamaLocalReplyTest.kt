@@ -340,4 +340,25 @@ class LlamaLocalReplyTest {
         assertEquals(pair(question, answer), LlamaLocalReply.boundedStoredHistory(
             listOf(AssistantHistoryMessage(true, question), AssistantHistoryMessage(false, answer))))
     }
+
+    @Test fun successfulMetricsDistinguishStopFromLengthLimit() = runBlocking {
+        for (reason in listOf(LlmFinishReason.STOP, LlmFinishReason.LENGTH)) {
+            val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+                LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, reason)) })
+            val observed = mutableListOf<LocalReplyMetrics>()
+            assertEquals("OK", LlamaLocalReply.generate(p, model, "Fixture question",
+                onMetrics = { observed.add(it) }))
+            assertEquals(reason == LlmFinishReason.LENGTH, observed.single().endedByLimit)
+            assertEquals(1, p.releases)
+        }
+    }
+
+    @Test fun nonTextCompletionNeverPublishesLengthMetadata() = runBlocking {
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Partial"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.TOOL_PROPOSAL)) })
+        val observed = mutableListOf<LocalReplyMetrics>()
+        assertNull(LlamaLocalReply.generate(p, model, "Fixture question", onMetrics = { observed.add(it) }))
+        assertTrue(observed.isEmpty())
+        assertEquals(1, p.releases)
+    }
 }
