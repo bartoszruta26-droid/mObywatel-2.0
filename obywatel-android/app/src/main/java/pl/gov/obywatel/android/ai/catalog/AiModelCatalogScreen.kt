@@ -69,6 +69,11 @@ internal class VerifiedModelManagement(
         // Keep the installed model if runtime readiness prevents activation.
         activate(id, version)
     }
+    fun verifyInstalled(id: String, version: String) {
+        catalog.assertCurrent()
+        require(catalog.find(id, version)?.task == AiModelTask.LLM)
+        coordinator.verifyInstalledForActivation(id, version)
+    }
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
         val model = requireNotNull(catalog.find(id, version))
@@ -107,11 +112,13 @@ private fun AiModelCatalogContent(
     var loading by remember { mutableStateOf(true) }
     var installedSnapshotKnown by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var verificationMessage by remember { mutableStateOf<String?>(null) }
     var pendingRemoval by remember { mutableStateOf<InstalledModelRecord?>(null) }
 
     suspend fun refresh() {
         loading = true
         installedSnapshotKnown = false
+        verificationMessage = null
         error = null
         try {
             installed = withContext(Dispatchers.IO) { maintenance.installed() }
@@ -144,6 +151,24 @@ private fun AiModelCatalogContent(
             } catch (failure: Exception) {
                 refresh()
                 error = failure.localizedMessage ?: "Nie można wykonać operacji na modelu."
+            } finally { busy = false }
+        }
+    }
+    fun verify(model: AiModelDescriptor) {
+        val service = management ?: return
+        if (busy || loading || !installedSnapshotKnown) return
+        busy = true
+        error = null
+        verificationMessage = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { service.verifyInstalled(model.id, model.version) }
+                verificationMessage = "Sprawdzono artefakt i wymagania urządzenia: " + model.displayName +
+                    ". Wynik nie potwierdza załadowania modelu ani działania inferencji."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                error = "Nie potwierdzono poprawności artefaktu lub aktualnej zgodności urządzenia."
             } finally { busy = false }
         }
     }
@@ -213,6 +238,7 @@ private fun AiModelCatalogContent(
         if (busy) Text("Trwa operacja na modelu.")
         if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Możesz przeglądać instalacje i usuwać nieaktywne wersje.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        verificationMessage?.let { Text(it, modifier = Modifier.testTag("model-verification-status"), style = MaterialTheme.typography.bodySmall) }
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("model-operation-error"))
@@ -241,6 +267,8 @@ private fun AiModelCatalogContent(
                             }
                             else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy && installedSnapshotKnown) { Text("Aktywuj model") }
                             if (record != null) {
+                                OutlinedButton(onClick = { verify(model) }, enabled = !busy && installedSnapshotKnown,
+                                    modifier = Modifier.testTag("model-verify:${record.id}:${record.version}")) { Text("Sprawdź plik modelu") }
                                 RemoveModelButton(record, enabled = !busy && installedSnapshotKnown) { pendingRemoval = record }
                             }
                         }
