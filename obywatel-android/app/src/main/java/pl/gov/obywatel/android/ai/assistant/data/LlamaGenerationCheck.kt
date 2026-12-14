@@ -5,6 +5,8 @@ package pl.gov.obywatel.android.ai.assistant.data
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -22,7 +24,7 @@ internal object LlamaGenerationCheck {
 
     suspend fun check(provider: LlmProvider, modelId: LlmModelId): LlamaGenerationCheckResult {
         return try {
-            try {
+            val result = try {
                 if (provider.capabilities.executionLocation != LlmExecutionLocation.LOCAL ||
                     provider.capabilities.supportsToolCallProposals) {
                     LlamaGenerationCheckResult.FAILED
@@ -73,6 +75,8 @@ internal object LlamaGenerationCheck {
             } finally {
                 withContext(NonCancellable) { provider.release() }
             }
+            currentCoroutineContext().ensureActive()
+            result
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
