@@ -4,7 +4,8 @@ package pl.gov.obywatel.android
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,7 +22,7 @@ class DecorativePreviewReplayTest {
             MaterialTheme { DecorativePreviewReplay(true, state) }
         }
         repeat(10) { index ->
-            composeRule.onNodeWithText("Animuj").performClick()
+            composeRule.runOnIdle { state.replay() }
             composeRule.runOnIdle {
                 assertEquals(index + 1L, state.request)
                 assertEquals(1f, state.progress.value, 0.001f)
@@ -35,9 +36,8 @@ class DecorativePreviewReplayTest {
         composeRule.setContent {
             MaterialTheme { DecorativePreviewReplay(allowed.value, state) }
         }
-        composeRule.onNodeWithText("Animuj").performClick()
+        composeRule.runOnIdle { state.replay() }
         composeRule.runOnIdle { allowed.value = false }
-        composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
         composeRule.runOnIdle {
             assertEquals(0f, state.progress.value, 0.001f)
             allowed.value = true
@@ -46,23 +46,30 @@ class DecorativePreviewReplayTest {
             assertEquals(1L, state.request)
             assertEquals(0f, state.progress.value, 0.001f)
         }
-        composeRule.onNodeWithText("Animuj").performClick()
+        composeRule.runOnIdle { state.replay() }
         composeRule.runOnIdle {
             assertEquals(2L, state.request)
             assertEquals(1f, state.progress.value, 0.001f)
         }
     }
 
-    @Test fun decorativeReplayDoesNotToggleCredentialMotion() {
+    @Test fun singleControlEnablesAndDisablesExistingMotion() {
+        val active = mutableStateOf(false)
         var toggleCalls = 0
         composeRule.setContent {
             MaterialTheme {
-                PreviewMotionControls(false, true, { toggleCalls++ })
+                PreviewMotionControls(active.value, true, {
+                    toggleCalls++
+                    active.value = !active.value
+                })
             }
         }
+        composeRule.onAllNodesWithText("Animuj").assertCountEquals(1)
         composeRule.onNodeWithText("Animuj").performClick()
-        composeRule.runOnIdle { assertEquals(0, toggleCalls) }
-        composeRule.onNodeWithText("Włącz ruch podglądu").performClick()
-        composeRule.runOnIdle { assertEquals(1, toggleCalls) }
+        composeRule.onAllNodesWithText("Animuj").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Wyłącz animację").assertCountEquals(1)
+        composeRule.onNodeWithText("Wyłącz animację").performClick()
+        composeRule.onAllNodesWithText("Animuj").assertCountEquals(1)
+        composeRule.runOnIdle { assertEquals(2, toggleCalls) }
     }
 }
