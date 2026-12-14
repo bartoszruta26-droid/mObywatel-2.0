@@ -10,6 +10,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
+import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceAdmission
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
@@ -318,7 +319,9 @@ class ModelInstallationCoordinator(
 
     /** Local diagnostic, limited to a verified active model and a fixed synthetic prompt.
      * The resolver revalidates the precise version on the inference worker. */
-    internal suspend fun checkLocalGeneration(modelId: String, version: String): LlamaGenerationCheckResult {
+    internal suspend fun checkLocalGeneration(modelId: String, version: String): LlamaGenerationCheckResult = LocalInferenceAdmission.shared.runOrBusy(
+        onBusy = { LlamaGenerationCheckResult.FAILED }
+    ) {
         val id = LlmModelId(modelId)
         val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
         val provider = LlamaCppProvider(
@@ -329,7 +332,7 @@ class ModelInstallationCoordinator(
             contextTokens = 512,
             threads = 2
         )
-        return LlamaGenerationCheck.check(provider, id)
+        LlamaGenerationCheck.check(provider, id)
     }
 
     /** User-initiated bounded local reply with a currently selected verified model.
@@ -338,11 +341,13 @@ class ModelInstallationCoordinator(
         onPreview: (String) -> Unit = {},
         onMetrics: (LocalReplyMetrics) -> Unit = {},
         preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS,
-        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? {
+        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? = LocalInferenceAdmission.shared.runOrBusy(
+        onBusy = { null }
+    ) {
         val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             catalog.assertCurrent()
             registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
-        } ?: return null
+        } ?: return@runOrBusy null
         val id = LlmModelId(record.id)
         val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
         val provider = LlamaCppProvider(
@@ -353,7 +358,7 @@ class ModelInstallationCoordinator(
             contextTokens = profile.contextTokens,
             threads = LocalInferenceResources.threads(preferredThreads)
         )
-        return LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview, onMetrics = onMetrics, profile = profile)
+        LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview, onMetrics = onMetrics, profile = profile)
     }
 
     @Synchronized
