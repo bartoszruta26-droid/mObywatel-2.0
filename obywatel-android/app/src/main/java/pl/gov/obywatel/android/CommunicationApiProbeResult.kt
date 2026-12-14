@@ -49,12 +49,12 @@ internal fun classifyMoodleApiPayload(payload: JSONObject): CommunicationApiProb
             else -> CommunicationApiProbeResult.UNEXPECTED_RESPONSE
         }
     }
-    return if (payload.optLong("userid", 0) > 0 && payload.has("functions"))
+    return if (payload.optLong("userid", 0) > 0 && payload.optJSONArray("functions") != null)
         CommunicationApiProbeResult.SERVICE_RESPONSE
     else CommunicationApiProbeResult.UNEXPECTED_RESPONSE
 }
 
 internal fun classifyJoomlaApiPayload(payload: JSONObject): CommunicationApiProbeResult =
-    if (!payload.has("errors") && payload.optJSONArray("data") != null)
+    if (!payload.has("errors") && payload.optJSONArray("data") != null && !payload.has("exception"))
         CommunicationApiProbeResult.SERVICE_RESPONSE
     else CommunicationApiProbeResult.UNEXPECTED_RESPONSE
