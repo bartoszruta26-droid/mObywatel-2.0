@@ -31,13 +31,16 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
     val source: String get() = "carddav:" + MessageDigest.getInstance("SHA-256")
         .digest((base.toString() + "\u0000" + login).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
 
+    private fun authorization(): String = Credentials.basic(login,
+        verifyCommunicationPassword(DiagnosticComponent.CARDDAV, DiagnosticProtocol.HTTPS, password), Charsets.UTF_8)
+
     private fun allowed(url: HttpUrl) = url.scheme == base.scheme && url.host == base.host &&
         url.port == base.port && url.username.isEmpty() && url.password.isEmpty() &&
         (url.encodedPath.startsWith(base.encodedPath) || url.encodedPath == base.encodedPath.trimEnd('/')) && url.query == null && url.fragment == null
 
     private fun request(url: HttpUrl, method: String, xml: String): List<Element> {
         require(allowed(url) && login.isNotBlank() && password.isNotBlank() && ':' !in login)
-        val req = Request.Builder().url(url).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+        val req = Request.Builder().url(url).header("Authorization", authorization())
             .header("Depth", "1").header("Accept", "application/xml").header("Cache-Control", "no-store")
             .method(method, xml.toRequestBody("application/xml; charset=utf-8".toMediaType())).build()
         return http.newCall(req).execute().use { response ->
@@ -59,7 +62,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
         val escaped = token.orEmpty().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         val xml = """<?xml version="1.0"?><d:sync-collection xmlns:d="DAV:"><d:sync-token>$escaped</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"""
         require(login.isNotBlank() && password.isNotBlank() && ':' !in login)
-        val req = Request.Builder().url(base).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+        val req = Request.Builder().url(base).header("Authorization", authorization())
             .header("Depth", "0").header("Accept", "application/xml").header("Cache-Control", "no-store")
             .method("REPORT", xml.toRequestBody("application/xml; charset=utf-8".toMediaType())).build()
         val report = http.newCall(req).execute().use { response ->
@@ -136,7 +139,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
 
     private fun downloadInternal(url: HttpUrl, id: String?, listedTag: String): MailContact {
         require(allowed(url))
-        val req = Request.Builder().url(url).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+        val req = Request.Builder().url(url).header("Authorization", authorization())
             .header("Accept", "text/vcard").header("Cache-Control", "no-store").get().build()
         return http.newCall(req).execute().use { response ->
             require(response.isSuccessful) { "CardDAV: HTTP ${response.code}" }
@@ -166,7 +169,7 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
         val card = requireNotNull(ezvcard.Ezvcard.parse(contact.vcard).first())
         if (card.uid == null) card.setUid(ezvcard.property.Uid("urn:uuid:" + java.util.UUID.nameUUIDFromBytes(contact.id.toByteArray(Charsets.UTF_8))))
         val payload = ezvcard.Ezvcard.write(card).version(ezvcard.VCardVersion.V3_0).go()
-        val req = Request.Builder().url(url).header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+        val req = Request.Builder().url(url).header("Authorization", authorization())
             .header(if (updating) "If-Match" else "If-None-Match", if (updating) contact.etag else "*")
             .put(payload.toRequestBody("text/vcard; charset=utf-8".toMediaType())).build()
         http.newCall(req).execute().use { response ->
