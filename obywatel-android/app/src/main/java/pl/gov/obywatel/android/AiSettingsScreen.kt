@@ -136,6 +136,16 @@ internal fun AiSettingsScreen(
                     style = MaterialTheme.typography.bodySmall)
             }
         } }
+        CollapsibleGraphicSettingsSection("Agent Qwen i MCP") {
+            Text("Domyślny profil: ${QwenMcpAgentProfile.DEFAULT_MODEL_ID}", style = MaterialTheme.typography.bodySmall)
+            Text("Preferowany wariant: ${selected ?: "Brak"}", style = MaterialTheme.typography.bodySmall)
+            Text("Stan agenta: szkielet lokalny", modifier = Modifier.testTag("qwen-agent-state"))
+            Text("Inferencja LLM: niedostępna. Wybór modelu nie potwierdza instalacji, załadowania ani generowania odpowiedzi.",
+                style = MaterialTheme.typography.bodySmall)
+            Text("Funkcje MCP: ${QwenMcpAgentProfile.metadataTools.joinToString()}. Obsługa metadanych nie wymaga uruchomienia modelu.",
+                style = MaterialTheme.typography.bodySmall)
+            Text("Połączenie z ChatGPT, AutoPilot i Julia nie jest potwierdzone.", style = MaterialTheme.typography.bodySmall)
+        }
         CollapsibleGraphicSettingsSection("Instalacja i aktywacja modeli") {
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
                 androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
