@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.catalog
 
+import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
+import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,6 +76,9 @@ internal class VerifiedModelManagement(
         require(catalog.find(id, version)?.task == AiModelTask.LLM)
         coordinator.verifyInstalledForActivation(id, version)
     }
+    suspend fun checkGeneration(id: String, version: String): LlamaGenerationCheckResult =
+        coordinator.checkLocalGeneration(id, version)
+
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
         val model = requireNotNull(catalog.find(id, version))
@@ -172,6 +177,30 @@ private fun AiModelCatalogContent(
             } finally { busy = false }
         }
     }
+    fun checkGeneration(model: AiModelDescriptor) {
+        val service = management ?: return
+        if (busy || loading || !installedSnapshotKnown) return
+        if (installed.none { it.id == model.id && it.version == model.version && it.active }) return
+        busy = true
+        error = null
+        verificationMessage = null
+        scope.launch {
+            try {
+                val result = service.checkGeneration(model.id, model.version)
+                verificationMessage = when (result) {
+                    LlamaGenerationCheckResult.GENERATED_TEXT -> "Lokalna próba generowania tekstu zakończona pomyślnie. Nie potwierdza połączenia MCP."
+                    LlamaGenerationCheckResult.NO_RESULT -> "Model nie wygenerował tekstu w próbie lokalnej."
+                    LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas próby lokalnej."
+                    LlamaGenerationCheckResult.FAILED -> "Nie potwierdzono lokalnego generowania tekstu."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                error = "Nie udało się wykonać lokalnej próby."
+            } finally { busy = false }
+        }
+    }
+
     fun remove(record: InstalledModelRecord) {
         if (busy || loading || !installedSnapshotKnown) return
         pendingRemoval = null
@@ -269,6 +298,11 @@ private fun AiModelCatalogContent(
                             if (record != null) {
                                 OutlinedButton(onClick = { verify(model) }, enabled = !busy && installedSnapshotKnown,
                                     modifier = Modifier.testTag("model-verify:${record.id}:${record.version}")) { Text("Sprawdź plik modelu") }
+                                if (record.active && model.runtimeId == VerifiedLlamaModelSource.RUNTIME_ID &&
+                                    model.artifactFormat.equals("GGUF", ignoreCase = true)) {
+                                    OutlinedButton(onClick = { checkGeneration(model) }, enabled = !busy && installedSnapshotKnown,
+                                        modifier = Modifier.testTag("model-generate-check:${record.id}:${record.version}")) { Text("Sprawdź generowanie lokalne") }
+                                }
                                 RemoveModelButton(record, enabled = !busy && installedSnapshotKnown) { pendingRemoval = record }
                             }
                         }
