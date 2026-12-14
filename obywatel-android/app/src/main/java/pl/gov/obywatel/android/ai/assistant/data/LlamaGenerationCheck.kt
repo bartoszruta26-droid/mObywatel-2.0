@@ -13,7 +13,7 @@ import pl.gov.obywatel.android.ai.assistant.domain.*
 /** Fixed synthetic text-only test, initiated from the local UI. No external
  * endpoints, document content, model output execution or persistent readiness flag. */
 internal enum class LlamaGenerationCheckResult {
-    GENERATED_TEXT, NO_RESULT, TIMED_OUT, FAILED
+    GENERATED_TEXT, NO_RESULT, TIMED_OUT, FAILED, BUSY
 }
 
 internal object LlamaGenerationCheck {
