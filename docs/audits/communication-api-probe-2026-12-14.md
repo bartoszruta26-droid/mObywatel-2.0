@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+SPDX-License-Identifier: EUPL-1.2
+-->
+
 # Communication API checks — acceptance contract
 
 This change builds on the token store and local configuration in PR #878.
