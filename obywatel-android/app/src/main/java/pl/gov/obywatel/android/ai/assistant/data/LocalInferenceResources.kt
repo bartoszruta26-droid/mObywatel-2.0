@@ -12,3 +12,15 @@ internal object LocalInferenceResources {
     fun threads(preferred: Int, processors: Int = Runtime.getRuntime().availableProcessors()): Int =
         preferred.coerceIn(1, maximum(processors))
 }
+
+/** Fixed local budgets. Persist stable names, not enum ordinals. */
+internal enum class LocalReplyProfile(val contextTokens: Int, val outputTokens: Int) {
+    SHORT(1024, 64),
+    STANDARD(2048, 128),
+    EXTENDED(2048, 256);
+
+    companion object {
+        fun fromStored(value: String?): LocalReplyProfile =
+            entries.firstOrNull { it.name == value } ?: STANDARD
+    }
+}
