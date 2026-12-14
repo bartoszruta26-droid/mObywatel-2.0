@@ -297,11 +297,19 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 val mib = 1024L * 1024L
                 Text("Sterta JVM (przed / po): ${before.managedUsedBytes / mib} / ${after.managedUsedBytes / mib} MiB",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-managed-memory"))
+                val managedDelta = String.format(java.util.Locale.getDefault(), "%+.1f", after.managedDeltaFrom(before).toDouble() / mib)
+                Text("Zmiana netto sterty JVM: $managedDelta MiB", style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("assistant-managed-memory-delta"))
                 val nativeBefore = before.nativeAllocatedBytes
                 val nativeAfter = after.nativeAllocatedBytes
                 if (nativeBefore != null && nativeAfter != null) {
                     Text("Sterta natywna (przed / po): ${nativeBefore / mib} / ${nativeAfter / mib} MiB",
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-native-memory"))
+                    after.nativeDeltaFrom(before)?.let { delta ->
+                        val formatted = String.format(java.util.Locale.getDefault(), "%+.1f", delta.toDouble() / mib)
+                        Text("Zmiana netto sterty natywnej: $formatted MiB", style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("assistant-native-memory-delta"))
+                    }
                 }
                 Text("Próbki pamięci całego procesu, bez pomiaru szczytu i pamięci mapowanej modelu.",
                     style = MaterialTheme.typography.bodySmall)

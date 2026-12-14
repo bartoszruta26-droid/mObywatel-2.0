@@ -24,4 +24,22 @@ class LocalReplyMemoryTest {
         assertEquals(LocalReplyMemory(60, null), LocalReplyMemory.fromSamples(100, 40, -1))
         assertEquals(LocalReplyMemory(60, 0), LocalReplyMemory.fromSamples(100, 40, 0))
     }
+    @Test fun differencesPreserveDirectionAndMissingNativeSamples() {
+        val before = LocalReplyMemory(60, 25)
+        assertEquals(20L, LocalReplyMemory(80, 10).managedDeltaFrom(before))
+        assertEquals(-60L, LocalReplyMemory(0, 0).managedDeltaFrom(before))
+        assertEquals(-15L, LocalReplyMemory(80, 10).nativeDeltaFrom(before))
+        assertEquals(0L, before.nativeDeltaFrom(before))
+        assertNull(LocalReplyMemory(80, null).nativeDeltaFrom(before))
+        assertNull(before.nativeDeltaFrom(LocalReplyMemory(80, null)))
+    }
+
+    @Test fun differencesDoNotOverflowForNonnegativeLongSamples() {
+        val empty = LocalReplyMemory(0, 0)
+        val full = LocalReplyMemory(Long.MAX_VALUE, Long.MAX_VALUE)
+        assertEquals(Long.MAX_VALUE, full.managedDeltaFrom(empty))
+        assertEquals(-Long.MAX_VALUE, empty.managedDeltaFrom(full))
+        assertEquals(Long.MAX_VALUE, full.nativeDeltaFrom(empty))
+        assertEquals(-Long.MAX_VALUE, empty.nativeDeltaFrom(full))
+    }
 }
