@@ -60,7 +60,7 @@ internal object MailImapRepository {
             val diagnosticProtocol = if (protocol == "imap") DiagnosticProtocol.IMAP_STARTTLS else DiagnosticProtocol.IMAP_TLS
             diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH,
                 imapDiagnosticAuth(account.imapPasswordMode), port) {
-                withExactMailCredentials(account, password) { login, exact ->
+                withExactMailCredentials(account, password, diagnosticProtocol) { login, exact ->
                     store.connect(account.imapHost, port, login, exact)
                 }
             }
@@ -252,7 +252,7 @@ internal object MailImapRepository {
             val protocol = DiagnosticProtocol.POP3_TLS
             val auth = DiagnosticAuth.POP_DEFAULT
             diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
-                withExactMailCredentials(account, password) { login, exact ->
+                withExactMailCredentials(account, password, protocol) { login, exact ->
                     store.connect(account.pop3Host, port, login, exact)
                 }
             }
@@ -451,7 +451,7 @@ internal object MailImapRepository {
             val diagnosticProtocol = if (account.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
             val auth = smtpDiagnosticAuth(account.smtpPasswordMode)
             diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
-                withExactMailCredentials(account, password) { login, exact ->
+                withExactMailCredentials(account, password, diagnosticProtocol) { login, exact ->
                     transport.connect(account.smtpHost, port, login, exact)
                 }
             }
