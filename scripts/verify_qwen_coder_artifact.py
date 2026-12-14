@@ -50,7 +50,7 @@ def verify_file(path):
                 return "NOT_REGULAR_FILE"
             if before.st_size != EXPECTED_SIZE:
                 return "SIZE_MISMATCH"
-            result = verify_stream(stream)
+            result = verify_stream(stream, EXPECTED_SIZE, EXPECTED_SHA256)
             after = os.fstat(stream.fileno())
             if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
                     after.st_size, after.st_mtime_ns, after.st_ctime_ns):
