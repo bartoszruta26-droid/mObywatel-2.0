@@ -257,8 +257,20 @@ class ModelInstallationCoordinator(
         return ModelInstallationReport(checkNotNull(installedRecord), diagnostics.toList())
     }
 
+    /** Read-only revalidation of an installed artifact. This does not load a model,
+     * establish runtime readiness, or alter the selected version. Run on IO. */
+    @Synchronized
+    fun verifyInstalledForActivation(modelId: String, version: String) {
+        validateInstalledForActivation(modelId, version)
+        catalog.withCurrentProof { Unit }
+    }
+
     @Synchronized
     fun activate(modelId: String, version: String) {
+        validateInstalledForActivation(modelId, version)
+    }
+
+    private fun validateInstalledForActivation(modelId: String, version: String) {
         catalog.assertCurrent()
         val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
             ?: throw IllegalArgumentException("Model nie jest zainstalowany.")
