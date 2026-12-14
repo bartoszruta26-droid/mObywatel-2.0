@@ -19,12 +19,16 @@ import androidx.compose.ui.unit.dp
 class AssistantCommandInboxActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val command = runCatching {
+        val bytes = runCatching {
             require(intent.action == Intent.ACTION_SEND && intent.type == "text/plain")
             val text = requireNotNull(intent.getStringExtra(Intent.EXTRA_TEXT))
-            require(text.length <= AssistantIncomingCommandCodec.MAX_BYTES)
-            AssistantIncomingCommandCodec.decode(text.toByteArray(Charsets.UTF_8))
+            require(text.length <= AssistantHandoffCodec.MAX_REPLY_BYTES)
+            text.toByteArray(Charsets.UTF_8).also { require(it.size <= AssistantHandoffCodec.MAX_REPLY_BYTES) }
         }.getOrNull()
+        val reply = bytes?.let { AssistantReplyInbox.session.preview(it) }
+        val command = if (reply == null) bytes?.let {
+            runCatching { AssistantIncomingCommandCodec.decode(it) }.getOrNull()
+        } else null
         // The original external intent is not forwarded to the main activity.
         setIntent(Intent())
         setContent {
@@ -36,8 +40,17 @@ class AssistantCommandInboxActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Polecenie z aplikacji zewnętrznej", style = MaterialTheme.typography.titleLarge)
                         Text("Nadawca niezweryfikowany. Samo udostępnienie nie potwierdza pochodzenia polecenia.")
-                        if (command == null) {
-                            Text("Nie rozpoznano obsługiwanego polecenia.")
+                        if (reply != null && bytes != null) {
+                            Text("Odpowiedź do oczekującego polecenia")
+                            Text(reply.answer.orEmpty())
+                            Button(enabled = !displayed, onClick = {
+                                if (AssistantReplyInbox.session.accept(bytes, reply.requestId)) {
+                                    displayed = true
+                                    status = "Zaimportowano odpowiedź. Wróć do panelu wymiany poleceń."
+                                } else status = "Przekazanie zakończone albo odpowiedź już przyjęta."
+                            }) { Text("Przyjmij odpowiedź") }
+                        } else if (command == null) {
+                            Text("Nie rozpoznano polecenia ani odpowiedzi do aktywnego przekazania.")
                         } else {
                             when (command.action) {
                                 AssistantIncomingAction.SHOW_MESSAGE -> {
