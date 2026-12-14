@@ -4,6 +4,10 @@ package pl.gov.obywatel.android.ai.assistant.data
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import pl.gov.obywatel.android.DiagnosticBuffer
+import pl.gov.obywatel.android.DiagnosticLevel
+import pl.gov.obywatel.android.DiagnosticOutcome
 
 class LlamaBackendCheckTest {
     private class Bridge(private val handle: Long = 7L) : LlamaBridge {
@@ -49,5 +53,38 @@ class LlamaBackendCheckTest {
         assertThrows(java.util.concurrent.CancellationException::class.java) {
             LlamaBackendCheck.check { throw java.util.concurrent.CancellationException() }
         }
+    }
+
+    @Test fun busyAdmissionPreventsNativeSessionCreation() = runBlocking {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        val gate = LocalInferenceAdmission(log)
+        val bridge = Bridge()
+        val result = gate.runOrBusy({ error("Unexpected busy") }) {
+            LlamaBackendCheck.checkAdmitted(gate, log) { bridge }
+        }
+        assertEquals(LlamaBackendCheckResult.BUSY, result)
+        assertEquals(0, bridge.created)
+        assertEquals(0, bridge.closed)
+    }
+
+    @Test fun admittedCheckRecordsCompletionAndClosesSession() = runBlocking {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        val bridge = Bridge()
+        assertEquals(LlamaBackendCheckResult.SESSION_CREATED_AND_CLOSED,
+            LlamaBackendCheck.checkAdmitted(LocalInferenceAdmission(log), log) { bridge })
+        assertEquals(1, bridge.created)
+        assertEquals(1, bridge.closed)
+        assertEquals(DiagnosticOutcome.OK, log.state.value.events.last().outcome)
+    }
+
+    @Test fun admittedFailureReleasesGateForAnotherCheck() = runBlocking {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        val gate = LocalInferenceAdmission(log)
+        assertEquals(LlamaBackendCheckResult.LIBRARY_UNAVAILABLE,
+            LlamaBackendCheck.checkAdmitted(gate, log) { throw UnsatisfiedLinkError("fixture") })
+        assertEquals(DiagnosticOutcome.ERROR, log.state.value.events.last().outcome)
+        assertFalse(log.report().contains("fixture"))
+        assertEquals(LlamaBackendCheckResult.SESSION_CREATED_AND_CLOSED,
+            LlamaBackendCheck.checkAdmitted(gate, log) { Bridge() })
     }
 }
