@@ -85,4 +85,31 @@ class LlamaGenerationCheckTest {
         assertFalse(returned)
         assertEquals(1, p.releases)
     }
+    @Test fun rejectsMalformedCompletedDiagnosticText() = runBlocking {
+        for (invalid in listOf("a\u0000b", "\uD800", "\uDC00")) {
+            val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, invalid),
+                LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+            assertEquals(LlamaGenerationCheckResult.FAILED, LlamaGenerationCheck.check(p, model))
+            assertEquals(1, p.releases)
+        }
+    }
+
+    @Test fun acceptsUnicodePairSplitAcrossDeltas() = runBlocking {
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "\uD83D"),
+            LlmEvent.TextDelta(id, "\uDE00"), LlmEvent.Usage(id, 12, 1),
+            LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        assertEquals(LlamaGenerationCheckResult.GENERATED_TEXT, LlamaGenerationCheck.check(p, model))
+        assertEquals(1, p.releases)
+    }
+
+    @Test fun inputTokenBudgetMustReserveOutputCapacity() = runBlocking {
+        for (input in listOf(0, 496, 497)) {
+            val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+                LlmEvent.Usage(id, input, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+            val expected = if (input == 496) LlamaGenerationCheckResult.GENERATED_TEXT
+                else LlamaGenerationCheckResult.FAILED
+            assertEquals(expected, LlamaGenerationCheck.check(p, model))
+            assertEquals(1, p.releases)
+        }
+    }
 }
