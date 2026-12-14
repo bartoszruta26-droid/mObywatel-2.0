@@ -26,7 +26,8 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
         .retryOnConnectionFailure(false).connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS)
         .eventListenerFactory(IntegrationNetworkEvents.factory(DiagnosticComponent.CARDDAV))
-        .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.CARDDAV)).build()
+        .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.CARDDAV,
+            credentialScope = CommunicationAuthScope.APP_MANAGED_PASSWORD)).build()
 
     val source: String get() = "carddav:" + MessageDigest.getInstance("SHA-256")
         .digest((base.toString() + "\u0000" + login).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
