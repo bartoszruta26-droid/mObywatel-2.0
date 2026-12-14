@@ -21,7 +21,7 @@ class DecorativePreviewReplayTest {
             MaterialTheme { DecorativePreviewReplay(true, state) }
         }
         repeat(10) { index ->
-            composeRule.onNodeWithText("Animuj dekorację").performClick()
+            composeRule.onNodeWithText("Animuj").performClick()
             composeRule.runOnIdle {
                 assertEquals(index + 1L, state.request)
                 assertEquals(1f, state.progress.value, 0.001f)
@@ -35,9 +35,9 @@ class DecorativePreviewReplayTest {
         composeRule.setContent {
             MaterialTheme { DecorativePreviewReplay(allowed.value, state) }
         }
-        composeRule.onNodeWithText("Animuj dekorację").performClick()
+        composeRule.onNodeWithText("Animuj").performClick()
         composeRule.runOnIdle { allowed.value = false }
-        composeRule.onNodeWithText("Animuj dekorację").assertIsNotEnabled()
+        composeRule.onNodeWithText("Animuj").assertIsNotEnabled()
         composeRule.runOnIdle {
             assertEquals(0f, state.progress.value, 0.001f)
             allowed.value = true
@@ -46,7 +46,7 @@ class DecorativePreviewReplayTest {
             assertEquals(1L, state.request)
             assertEquals(0f, state.progress.value, 0.001f)
         }
-        composeRule.onNodeWithText("Animuj dekorację").performClick()
+        composeRule.onNodeWithText("Animuj").performClick()
         composeRule.runOnIdle {
             assertEquals(2L, state.request)
             assertEquals(1f, state.progress.value, 0.001f)
@@ -60,9 +60,9 @@ class DecorativePreviewReplayTest {
                 PreviewMotionControls(false, true, { toggleCalls++ })
             }
         }
-        composeRule.onNodeWithText("Animuj dekorację").performClick()
-        composeRule.runOnIdle { assertEquals(0, toggleCalls) }
         composeRule.onNodeWithText("Animuj").performClick()
+        composeRule.runOnIdle { assertEquals(0, toggleCalls) }
+        composeRule.onNodeWithText("Włącz ruch podglądu").performClick()
         composeRule.runOnIdle { assertEquals(1, toggleCalls) }
     }
 }
