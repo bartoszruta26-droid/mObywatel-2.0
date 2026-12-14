@@ -12,6 +12,12 @@ internal class MobywatelMcpProtocol(private val appVersion: String) {
     companion object {
         const val VERSION = "2025-11-25"
         const val MAX_BYTES = 4096
+
+        /** Absent headers are permitted by the stateless compatibility profile.
+         * An explicitly unsupported or duplicated version is never accepted. */
+        fun supportsVersionHeader(values: List<String>?): Boolean =
+            values == null || values == listOf(VERSION)
+
     }
 
     private fun response(id: Any, value: JSONObject) =
@@ -62,7 +68,13 @@ internal class MobywatelMcpProtocol(private val appVersion: String) {
         val requestId = requireNotNull(id)
         return when (method) {
             "initialize" -> {
-                if (params?.opt("protocolVersion") !is String)
+                if (params?.opt("protocolVersion") !is String ||
+                    params.optString("protocolVersion").isBlank() ||
+                    params.optJSONObject("capabilities") == null ||
+                    params.optJSONObject("clientInfo")?.let { info ->
+                        info.opt("name") is String && info.optString("name").isNotBlank() &&
+                            info.opt("version") is String && info.optString("version").isNotBlank()
+                    } != true)
                     error(requestId, -32602, "Invalid params")
                 else response(requestId, JSONObject().put("protocolVersion", VERSION)
                     .put("capabilities", JSONObject().put("tools", JSONObject()))
