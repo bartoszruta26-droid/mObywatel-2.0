@@ -2701,7 +2701,7 @@ internal fun UnifiedCredentialCard(
         }
         
 
-        LocalCredentialPreviewNotice()
+        
         PreviewMotionControls(
             animationEnabled = animationEnabled,
             sensorActive = motionSensorActive,
