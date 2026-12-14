@@ -271,4 +271,15 @@ class AiModelCatalogTest {
         assertTrue(store.remove(descriptor.id, descriptor.version, isActive = false))
         assertFalse(store.remove(descriptor.id, descriptor.version, isActive = false))
     }
+    @Test
+    fun catalogUsesStableIdentityTieBreakers() {
+        val first = modelJson(id = "qwen-a").put("version", "1.0.0")
+        val second = modelJson(id = "qwen-a").put("version", "2.0.0")
+        val third = modelJson(id = "qwen-b").put("displayName", "QWEN SMALL")
+        val expected = listOf("qwen-a" to "1.0.0", "qwen-a" to "2.0.0", "qwen-b" to "1.0.0")
+        for (entries in listOf(listOf(first, second, third), listOf(third, second, first))) {
+            val catalog = ManifestBackedAiModelCatalog(AiModelManifestParser.parse(manifest(*entries.toTypedArray())))
+            assertEquals(expected, catalog.list(task = AiModelTask.LLM).map { it.id to it.version })
+        }
+    }
 }

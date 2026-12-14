@@ -74,7 +74,10 @@ class ManifestBackedAiModelCatalog(manifest: AiModelManifest) : AiModelCatalog {
             .asSequence()
             .filter { task == null || it.task == task }
             .filter { language.isNullOrBlank() || language in it.languages }
-            .sortedWith(compareBy<AiModelDescriptor> { it.task.name }.thenBy { it.displayName.lowercase(Locale.ROOT) })
+            .sortedWith(compareBy<AiModelDescriptor> { it.task.name }
+                .thenBy { it.displayName.lowercase(Locale.ROOT) }
+                .thenBy { it.id }
+                .thenBy { it.version })
             .toList()
 
     override fun find(id: String, version: String): AiModelDescriptor? = entries[id to version]
