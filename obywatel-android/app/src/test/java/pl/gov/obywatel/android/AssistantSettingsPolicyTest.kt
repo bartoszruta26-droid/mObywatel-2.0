@@ -28,4 +28,15 @@ class AssistantSettingsPolicyTest {
         assertTrue(publicQwenVariants.any { it.id == QwenMcpAgentProfile.DEFAULT_MODEL_ID })
         assertEquals(2, publicQwenVariants.count { it.family.contains("Coder") })
     }
+    @Test fun defaultQwenDiscoveryLinksUseReviewedImmutableRevision() {
+        val variant = publicQwenVariants.single { it.id == QwenMcpAgentProfile.DEFAULT_MODEL_ID }
+        val revision = QwenMcpAgentProfile.DEFAULT_SOURCE_REVISION
+        assertEquals("bf1da6ca8f02b444067db175f02a14e74f49c5c0", revision)
+        assertEquals(revision, variant.sourceRevision)
+        assertTrue(variant.source.contains("/blob/$revision/"))
+        assertTrue(variant.download.contains("/resolve/$revision/"))
+        assertEquals("${variant.family}/${variant.filename}", variant.id)
+        assertTrue(publicQwenVariants.filter { it.id != variant.id }.all { it.sourceRevision == "main" })
+        assertFalse(QwenMcpAgentProfile.inferenceAvailable)
+    }
 }

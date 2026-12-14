@@ -39,15 +39,17 @@ internal enum class AssistantWorkMode(val label: String, val local: Boolean, val
     }
 }
 
-internal data class PublicQwenVariant(val family: String, val filename: String, val quantization: String, val approxMb: Int) {
+internal data class PublicQwenVariant(val family: String, val filename: String, val quantization: String, val approxMb: Int,
+    val sourceRevision: String = "main") {
     val id: String get() = "$family/$filename"
-    val source: String get() = "https://huggingface.co/Qwen/$family/blob/main/$filename"
-    val download: String get() = "https://huggingface.co/Qwen/$family/resolve/main/$filename?download=true"
+    val source: String get() = "https://huggingface.co/Qwen/$family/blob/$sourceRevision/$filename"
+    val download: String get() = "https://huggingface.co/Qwen/$family/resolve/$sourceRevision/$filename?download=true"
 }
 
 // Discovery only: these public links are not signed installation descriptors.
 internal val publicQwenVariants = listOf(
-    PublicQwenVariant(QwenMcpAgentProfile.DEFAULT_FAMILY, QwenMcpAgentProfile.DEFAULT_FILE, "Q4_K_M", 491),
+    PublicQwenVariant(QwenMcpAgentProfile.DEFAULT_FAMILY, QwenMcpAgentProfile.DEFAULT_FILE, "Q4_K_M", 491,
+        QwenMcpAgentProfile.DEFAULT_SOURCE_REVISION),
     PublicQwenVariant("Qwen2.5-Coder-1.5B-Instruct-GGUF", "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "Q4_K_M", 1120),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q2_k.gguf", "Q2_K", 415),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_0.gguf", "Q4_0", 429),

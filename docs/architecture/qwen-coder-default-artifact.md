@@ -1,0 +1,34 @@
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+
+# Qwen Coder — kandydat do katalogu instalacyjnego
+
+Stan weryfikacji metadanych: 14 grudnia 2026 r. To zapis źródłowy, nie podpisany manifest, nie dowód instalacji ani uruchomienia na Androidzie.
+
+| Pole | Wartość |
+| --- | --- |
+| Repozytorium wydawcy | Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF |
+| Rewizja | bf1da6ca8f02b444067db175f02a14e74f49c5c0 |
+| Plik | qwen2.5-coder-0.5b-instruct-q4_k_m.gguf |
+| Kwantyzacja | Q4_K_M |
+| Rozmiar w bajtach według Git LFS | 491400064 |
+| SHA-256 według Git LFS | 1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32 |
+| Licencja deklarowana w karcie modelu | Apache-2.0 |
+| Status | Kandydat; wagi niepobrane, brak odbioru na urządzeniu |
+
+Źródła:
+- [Commit wydawcy z metadanymi pliku](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/commit/bf1da6ca8f02b444067db175f02a14e74f49c5c0)
+- [Karta modelu i licencja](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF)
+- [Metadane pliku](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/blob/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf)
+
+Domyślne publiczne odnośniki aplikacji są przypięte do pełnego commitu; identyfikator preferencji pozostaje niezmieniony. Pozostałe odnośniki nadal są odkrywcze i mogą wskazywać ruchomą gałąź. Odkrywczy identyfikator zawierający ukośnik nie jest identyfikatorem instalacyjnym manifestu.
+
+## Warunki włączenia do zaufanego katalogu
+
+1. Zweryfikować rzeczywiste bajty artefaktu według rozmiaru i SHA-256; sprawdzić metadane GGUF, licencję i szablon rozmowy.
+2. Uzgodnić odrębny stabilny identyfikator instalacyjny zgodny z parserem manifestu oraz wersję; nie zmieniać publicznej preferencji w dowód instalacji.
+3. Zmierzyć rzeczywiste wymagania RAM i zgodność ABI na urządzeniu; rozmiar GGUF nie jest wymaganiem RAM.
+4. Przygotować autoryzowany podpis manifestu i aktualny zaufany checkpoint istniejącym mechanizmem; nie używać materiałów testowych w produkcji.
+5. Użyć istniejącej ścieżki weryfikacji i instalacji, a następnie wykonać lokalny test generowania na fizycznym Androidzie. Nie rozszerzać uprawnień MCP.
+
+Nie dołączono wag do APK ani repozytorium. Nie wprowadzono obejścia weryfikacji podpisów.
