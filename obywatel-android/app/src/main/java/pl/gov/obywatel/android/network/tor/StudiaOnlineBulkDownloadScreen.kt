@@ -18,7 +18,9 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import pl.gov.obywatel.android.CommunicationPasswordField
+import pl.gov.obywatel.android.DiagnosticComponent
+import pl.gov.obywatel.android.verifyStoredCommunicationPassword
 import pl.gov.obywatel.android.network.studiaonline.StudiaOnlineCredentialStore
 import pl.gov.obywatel.android.network.studiaonline.StudiaOnlineSessionCookies
 import pl.gov.obywatel.android.network.studiaonline.StudiaOnlineLoginWebView
@@ -223,13 +225,11 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                     singleLine = true,
                     enabled = !running
                 )
-                OutlinedTextField(
+                CommunicationPasswordField(
                     value = accountPassword,
                     onValueChange = { accountPassword = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Hasło") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    label = "Hasło",
                     enabled = !running
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,11 +238,17 @@ fun StudiaOnlineBulkDownloadScreen(onBack: () -> Unit) {
                             val candidate = accountPassword.toCharArray()
                             try {
                                 credentialStore.save(accountLogin.trim(), candidate)
+                                val stored = credentialStore.load()
+                                try {
+                                    verifyStoredCommunicationPassword(DiagnosticComponent.TOR, candidate, stored?.password)
+                                } finally {
+                                    stored?.password?.fill(Char.MIN_VALUE)
+                                }
                                 credentialsSaved = true
                                 accountPassword = ""
                                 credentialsMessage = "Dane zapisano w zaszyfrowanym magazynie urządzenia."
                             } catch (failure: Exception) {
-                                credentialsMessage = failure.message ?: "Nie udało się zapisać danych logowania."
+                                credentialsMessage = "Nie udało się potwierdzić zapisu danych logowania."
                             } finally {
                                 candidate.fill(Char.MIN_VALUE)
                             }
