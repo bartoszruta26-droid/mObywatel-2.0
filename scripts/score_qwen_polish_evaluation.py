@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 """Score manually collected synthetic replies locally; never invoke a model."""
 import argparse
+import hashlib
 import json
 import os
 import stat
@@ -46,6 +47,14 @@ def valid_text(value):
     value.encode("utf-8", errors="strict")
 
 
+def fixture_fingerprint(fixtures):
+    """Call only after validation; identifies the corpus, not model provenance."""
+    canonical = {**fixtures, "cases": sorted(fixtures["cases"], key=lambda row: row["id"])}
+    encoded = json.dumps(canonical, ensure_ascii=True, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def score(fixtures, results):
     if (type(fixtures) is not dict or set(fixtures) != {"schemaVersion", "scope", "cases"}
             or type(fixtures["schemaVersion"]) is not int or fixtures["schemaVersion"] != 1
@@ -84,6 +93,8 @@ def score(fixtures, results):
     counts = {name: sum(row["outcome"] == name for row in cases)
               for name in ("MATCH", "MISMATCH", "LIMIT", "ERROR", "CANCELLED", "MISSING")}
     return {"scope": "SUPPLIED_SYNTHETIC_RESULTS_ONLY", "total": 10,
+            "fixtureFingerprintFormat": "SORTED_CASES_ASCII_JSON_V1",
+            "fixtureSha256": fixture_fingerprint(fixtures),
             "counts": counts, "cases": cases}
 
 
