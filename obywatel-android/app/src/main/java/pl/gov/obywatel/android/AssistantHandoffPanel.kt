@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun AssistantHandoffPanel(recipient: String? = null) {
     val context = LocalContext.current
+    val destination = AssistantHandoffRecipient.fromLabel(recipient)
     var command by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<AssistantHandoffRequest?>(null) }
     var response by remember { mutableStateOf("") }
@@ -62,19 +63,11 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
             status = "Inne przekazanie już oczekuje na odpowiedź."
             return@OutlinedButton
         }
-        val target = when (recipient) {
-            "Julia (Dot)" -> "Wybierz asystenta Julia, jeżeli jest dostępny. "
-            "GitHub AutoPilot" -> "Wybierz GitHub AutoPilot, jeżeli jest dostępny. "
-            "ChatGPT" -> "Otwórz rozmowę w ChatGPT. "
-            else -> "W razie potrzeby wybierz GitHub AutoPilot. "
-        }
-        val message = "Przetwórz polecenie wyłącznie w dozwolonym zakresie. " + target +
-            "Zwróć odpowiedź JSON z polami schemaVersion=1, kind=assistant.reply, requestId (bez zmian) i answer (tekst). " +
-            "Nie uznawaj przekazania za wykonanie zdalnej operacji.\n" + request.json()
+        val message = destination.handoffText(request)
         val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
         // Address the installed ChatGPT app when its actual share activity is available.
         // This is a user-initiated Android handoff, not automatic plugin invocation.
-        val direct = if (recipient == "GitHub AutoPilot" || recipient == "ChatGPT")
+        val direct = if (destination.preferChatGptShare)
             Intent(share).setPackage("com.openai.chatgpt") else null
         val opened = runCatching {
             observeHandoffStage(DiagnosticStage.SHARE_CHOOSER) {
@@ -86,7 +79,7 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
         }.isSuccess
         if (opened) {
             pending = request; answer = ""; response = ""
-            status = "Przekazanie przygotowane. W ChatGPT wybierz właściwą wtyczkę i zatwierdź polecenie. Brak potwierdzenia odbioru."
+            status = "Przekazanie przygotowane. " + destination.selectionHint + " Brak potwierdzenia odbioru."
         } else {
             AssistantReplyInbox.session.end(request.requestId)
             status = "Nie można otworzyć udostępniania."
