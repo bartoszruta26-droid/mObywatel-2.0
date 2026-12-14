@@ -40,20 +40,20 @@ internal object LlamaGenerationCheck {
                         var terminal = false
                         var completed = false
                         var outputTokens: Int? = null
-                        var nonBlank = false
-                        var characters = 0
+                        val answer = StringBuilder()
                         provider.generate(request).collect { event ->
                             check(event.requestId == id && !terminal)
                             when (event) {
                                 is LlmEvent.Started -> { check(!started); started = true }
                                 is LlmEvent.TextDelta -> {
                                     check(started && outputTokens == null)
-                                    check(event.text.length <= 4096 - characters)
-                                    characters += event.text.length
-                                    nonBlank = nonBlank || event.text.isNotBlank()
+                                    check(event.text.length <= 4096 - answer.length)
+                                    answer.append(event.text)
                                 }
                                 is LlmEvent.Usage -> {
                                     check(started && outputTokens == null && event.outputTokens in 0..OUTPUT_TOKENS)
+                                    check(event.inputTokens > 0 &&
+                                        event.inputTokens.toLong() + OUTPUT_TOKENS <= provider.capabilities.maxContextTokens.toLong())
                                     outputTokens = event.outputTokens
                                 }
                                 is LlmEvent.Completed -> {
@@ -66,8 +66,8 @@ internal object LlamaGenerationCheck {
                             }
                         }
                         when {
-                            !completed -> LlamaGenerationCheckResult.FAILED
-                            nonBlank && (outputTokens ?: 0) > 0 -> LlamaGenerationCheckResult.GENERATED_TEXT
+                            !completed || !isValidLocalLlmText(answer.toString()) -> LlamaGenerationCheckResult.FAILED
+                            answer.isNotBlank() && (outputTokens ?: 0) > 0 -> LlamaGenerationCheckResult.GENERATED_TEXT
                             else -> LlamaGenerationCheckResult.NO_RESULT
                         }
                     } ?: LlamaGenerationCheckResult.TIMED_OUT
