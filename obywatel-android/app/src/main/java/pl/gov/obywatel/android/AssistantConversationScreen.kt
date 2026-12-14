@@ -88,7 +88,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var generating by remember { mutableStateOf(false) }
     var provisionalReply by remember { mutableStateOf("") }
-    var lastReplyMetrics by remember(selectedId) { mutableStateOf<LocalReplyMetrics?>(null) }
+    var lastReplyMetrics by remember { mutableStateOf<LocalReplyMetrics?>(null) }
+    var metricsChatId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
@@ -99,6 +100,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     val bridgeStatus = remember(localBridge) { localBridge.status(android.os.SystemClock.elapsedRealtime()) }
 
     fun openChat(id: String?) {
+        if (selectedId != id) { lastReplyMetrics = null; metricsChatId = null }
         selectedId = id
         draft = ""
         showDictation = false
@@ -151,6 +153,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         status = ""
         provisionalReply = ""
         lastReplyMetrics = null
+        metricsChatId = null
         generationJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 generating = management != null
@@ -175,6 +178,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 history = next
                 openChat(id)
                 lastReplyMetrics = completedMetrics
+                metricsChatId = id
                 try {
                     withContext(Dispatchers.IO) {
                         AppNotificationInbox.add(context, InboxCategory.CHATBOT, "Odpowiedź asystenta lokalnego", "Otwórz historię rozmów asystenta.")
@@ -272,10 +276,26 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 }
             }
         }
-        if (!busy) lastReplyMetrics?.let { metrics ->
+        if (!busy && metricsChatId == selectedId) lastReplyMetrics?.let { metrics ->
             Text("Ostatnia odpowiedź lokalna: ${metrics.elapsedMillis} ms · wejście: ${metrics.inputTokens} tokenów · wyjście: ${metrics.outputTokens} tokenów",
                 modifier = Modifier.testTag("assistant-local-reply-metrics"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val before = metrics.memoryBefore
+            val after = metrics.memoryAfterRelease
+            if (before != null && after != null) {
+                val mib = 1024L * 1024L
+                Text("Sterta JVM (przed / po): ${before.managedUsedBytes / mib} / ${after.managedUsedBytes / mib} MiB",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-managed-memory"))
+                val nativeBefore = before.nativeAllocatedBytes
+                val nativeAfter = after.nativeAllocatedBytes
+                if (nativeBefore != null && nativeAfter != null) {
+                    Text("Sterta natywna (przed / po): ${nativeBefore / mib} / ${nativeAfter / mib} MiB",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-native-memory"))
+                }
+                Text("Próbki pamięci całego procesu, bez pomiaru szczytu i pamięci mapowanej modelu.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+
         }
         if (generating && provisionalReply.isNotEmpty()) {
             Surface(modifier = Modifier.fillMaxWidth().testTag("assistant-provisional-reply"),
