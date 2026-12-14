@@ -22,6 +22,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
+import pl.gov.obywatel.android.ai.catalog.ActiveModelPreflight
 import pl.gov.obywatel.android.ai.catalog.InstalledModelMaintenance
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +123,8 @@ internal fun AiSettingsScreen(
     var message by remember { mutableStateOf("") }
     var lightweightOnly by remember { mutableStateOf(true) }
     var checkingBackend by remember { mutableStateOf(false) }
+    var checkingArtifact by remember { mutableStateOf(false) }
+    var artifactResult by remember { mutableStateOf<ActiveModelPreflight?>(null) }
     var inferenceThreads by remember { mutableStateOf(AssistantPreferences.inferenceThreads(context)) }
     var savingThreads by remember { mutableStateOf(false) }
     var replyProfile by remember { mutableStateOf(AssistantPreferences.replyProfile(context)) }
@@ -186,6 +189,30 @@ internal fun AiSettingsScreen(
                     LlamaBackendCheckResult.RESOURCE_EXHAUSTED -> "Brak zasobów do kontroli JNI."
                     LlamaBackendCheckResult.CHECK_FAILED -> "Nie potwierdzono poprawnej sesji JNI."
                 }, modifier = Modifier.testTag("llama-backend-check-result"), style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (management == null) {
+                Text("Brak skonfigurowanego zaufanego katalogu instalacyjnego.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                OutlinedButton(enabled = !checkingArtifact, onClick = {
+                    checkingArtifact = true
+                    artifactResult = null
+                    scope.launch {
+                        try { artifactResult = management.preflightActiveModel() }
+                        finally { checkingArtifact = false }
+                    }
+                }, modifier = Modifier.testTag("llm-active-artifact-check")) { Text("Sprawdź aktywny plik modelu") }
+                if (checkingArtifact) Text("Weryfikacja aktywnego modelu…")
+                artifactResult?.let { result ->
+                    Text(when (result) {
+                        ActiveModelPreflight.VERIFIED_ARTIFACT -> "Plik aktywnego modelu zweryfikowany. Nie uruchomiono inferencji."
+                        ActiveModelPreflight.NO_ACTIVE_MODEL -> "Brak jednoznacznie aktywnego modelu LLM."
+                        ActiveModelPreflight.MODEL_UNAVAILABLE -> "Model lub dowód pochodzenia jest niedostępny albo nieaktualny."
+                        ActiveModelPreflight.DEVICE_INCOMPATIBLE -> "Urządzenie nie spełnia wymagań modelu (RAM lub ABI)."
+                        ActiveModelPreflight.BUSY -> "Inna operacja modelu jest w toku."
+                        ActiveModelPreflight.FAILED -> "Nie udało się zweryfikować pliku modelu."
+                    }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("llm-active-artifact-result"))
+                }
             }
 
             Text("Inferencja lokalna wymaga aktywnego modelu i działającego silnika JNI. Wybór modelu nie potwierdza generowania odpowiedzi.",
