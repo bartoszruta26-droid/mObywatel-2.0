@@ -62,6 +62,11 @@ class MobywatelMcpProtocolTest {
         assertEquals("LOCAL_ONLY", capabilities.getString("transport"))
         assertFalse(capabilities.getBoolean("remoteExecution"))
         assertTrue(capabilities.getBoolean("handoffRequiresUserConfirmation"))
+        val agent = capabilities.getJSONObject("agentProfile")
+        assertEquals(QwenMcpAgentProfile.DEFAULT_MODEL_ID, agent.getString("defaultModelId"))
+        assertEquals("SKELETON_ONLY", agent.getString("status"))
+        assertFalse(agent.getBoolean("inferenceAvailable"))
+        assertFalse(agent.getBoolean("autonomousExecutionAvailable"))
     }
 
     @Test fun rejectsUnknownToolsAndNonEmptyArguments() {
