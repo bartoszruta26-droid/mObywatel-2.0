@@ -11,7 +11,8 @@ internal enum class CommunicationApiService(
 ) {
     MOODLE(DiagnosticComponent.MOODLE, CommunicationCredentialKind.API_TOKEN),
     JOOMLA(DiagnosticComponent.JOOMLA, CommunicationCredentialKind.API_TOKEN),
-    AI(DiagnosticComponent.AI, CommunicationCredentialKind.API_KEY)
+    AI(DiagnosticComponent.AI, CommunicationCredentialKind.API_KEY),
+    AI_GATEWAY(DiagnosticComponent.AI, CommunicationCredentialKind.OAUTH_ACCESS_TOKEN)
 }
 
 internal fun canonicalCommunicationApiEndpoint(input: String): String =
@@ -26,7 +27,7 @@ internal fun supportsCommunicationApiProbe(service: CommunicationApiService, end
         CommunicationApiService.MOODLE -> path.endsWith("/webservice/rest/server.php")
         CommunicationApiService.JOOMLA -> path.endsWith("/api/index.php/v1/content/articles")
         // A provider-specific, authenticated backend is required for external AI.
-        CommunicationApiService.AI -> false
+        CommunicationApiService.AI, CommunicationApiService.AI_GATEWAY -> false
     }
 }
 
