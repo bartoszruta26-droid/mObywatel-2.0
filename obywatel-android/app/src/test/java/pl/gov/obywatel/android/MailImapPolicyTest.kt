@@ -125,6 +125,16 @@ class MailImapPolicyTest {
         assertFalse(message.contains("odrzucił logowanie"))
     }
 
+    @Test fun interruptedSocketDoesNotExposePrivateNetworkDetails() {
+        val secret = "PRIVATE-SOCKET-DETAIL"
+        val wrapped = jakarta.mail.AuthenticationFailedException(secret)
+        wrapped.setNextException(java.net.SocketException(secret))
+        val message = incomingMailFailureMessage(wrapped)
+        assertTrue(message.contains("zostało przerwane"))
+        assertFalse(message.contains(secret))
+        assertFalse(message.contains("odrzucił logowanie"))
+    }
+
     @Test fun historyPagesCoverMoreThanPreviousFourThousandLimit() {
         var end = 10453
         val received = mutableListOf<Int>()
