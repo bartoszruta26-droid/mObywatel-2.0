@@ -12,7 +12,8 @@ import pl.gov.obywatel.android.ai.assistant.domain.*
 class LlamaLocalReplyTest {
     private val model = LlmModelId("synthetic")
     private class Fixture(private val events: (String) -> List<LlmEvent>,
-        location: LlmExecutionLocation = LlmExecutionLocation.LOCAL) : LlmProvider {
+        location: LlmExecutionLocation = LlmExecutionLocation.LOCAL,
+        private val expectedHistory: List<LlmMessage> = emptyList()) : LlmProvider {
         override val providerId = "fixture"
         override val capabilities = LlmProviderCapabilities(location, true, false, 2048)
         var calls = 0
@@ -21,8 +22,9 @@ class LlamaLocalReplyTest {
             calls++
             assertEquals(LlmExecutionMode.LOCAL_ONLY, request.executionMode)
             assertEquals(128, request.maxOutputTokens)
-            assertEquals(1, request.messages.size)
-            assertEquals("Fixture question", (request.messages.single().content.single() as LlmContentPart.PlainText).text)
+            assertEquals(expectedHistory, request.messages.dropLast(1))
+            assertEquals(expectedHistory.size + 1, request.messages.size)
+            assertEquals("Fixture question", (request.messages.last().content.single() as LlmContentPart.PlainText).text)
             events(request.requestId).forEach { emit(it) }
         }
         override suspend fun cancel(requestId: String) = Unit
@@ -54,6 +56,40 @@ class LlamaLocalReplyTest {
         val p = Fixture({ error("No request expected") }, LlmExecutionLocation.REMOTE)
         assertNull(LlamaLocalReply.generate(p, model, "Fixture question"))
         assertEquals(0, p.calls)
+        assertEquals(1, p.releases)
+    }
+
+    private fun message(role: LlmMessageRole, text: String) =
+        LlmMessage(role, listOf(LlmContentPart.PlainText(text)))
+
+    private fun pair(question: String, answer: String) =
+        listOf(message(LlmMessageRole.USER, question), message(LlmMessageRole.ASSISTANT, answer))
+
+    @Test fun keepsOnlyTwoNewestCompletePairsInOrder() {
+        val old = pair("old question", "old reply")
+        val middle = pair("middle question", "middle reply")
+        val newest = pair("newest question", "newest reply")
+        assertEquals(middle + newest, LlamaLocalReply.boundedHistory(old + middle + newest))
+    }
+
+    @Test fun historyLimitNeverTruncatesOrSkipsAnOverBudgetPair() {
+        val full = pair("x".repeat(500), "y".repeat(500))
+        val older = pair("old", "answer")
+        assertEquals(full, LlamaLocalReply.boundedHistory(older + full))
+        assertTrue(LlamaLocalReply.boundedHistory(older + pair("x".repeat(500), "y".repeat(501))).isEmpty())
+    }
+
+    @Test fun malformedRoleOrderDoesNotBecomePromptContext() {
+        assertTrue(LlamaLocalReply.boundedHistory(listOf(message(LlmMessageRole.ASSISTANT, "orphan"),
+            message(LlmMessageRole.USER, "unfinished"))).isEmpty())
+    }
+
+    @Test fun sendsOnlyRetainedHistoryAndCurrentQuestionLocally() = runBlocking {
+        val history = pair("old", "reply") + pair("recent", "answer") + pair("new", "result")
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) },
+            expectedHistory = history.takeLast(4))
+        assertEquals("OK", LlamaLocalReply.generate(p, model, "Fixture question", history))
         assertEquals(1, p.releases)
     }
 }
