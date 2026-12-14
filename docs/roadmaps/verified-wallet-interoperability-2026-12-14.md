@@ -23,3 +23,12 @@ Baza analizy: `5033552d7b6589c898b29f266d8c0ca4ec9de55a`. Zakres: wyłącznie we
 
 ## Granice
 Nie tworzyć ani nie modyfikować dokumentów w celu pozorowania poświadczeń urzędowych. Samodzielne oświadczenia pozostają jednoznacznie odrębne od zweryfikowanych poświadczeń. Żadne klucze testowe nie mają zaufania produkcyjnego. Nie wykonywać prezentacji zewnętrznej bez wyraźnej zgody posiadacza. Nie zgłaszać wdrożenia, certyfikacji ani wyniku testów bez dowodu.
+
+## Przypięte źródła i zgodność (rozpoznanie statyczne)
+
+- EUDI UI: [0f7e3b3db1918aa6bd04a24acd34faf4f4b92f99](https://github.com/eu-digital-identity-wallet/eudi-app-android-wallet-ui/commit/0f7e3b3db1918aa6bd04a24acd34faf4f4b92f99), katalog `gradle/libs.versions.toml`: Kotlin 2.4.21, AGP 9.5.3, Wallet Core 1.0.0.
+- Multipaz: [bfaef6d8de13bde56cc862c46685de75b44988fb](https://github.com/openwallet-foundation/multipaz/commit/bfaef6d8de13bde56cc862c46685de75b44988fb), katalog `gradle/libs.versions.toml`: Kotlin 2.4.21, AGP 8.13.2, minSdk 26, compileSdk 37, targetSdk 36.
+- mObywatel (baza analizy): `obywatel-android/build.gradle.kts` deklaruje AGP 9.1.1 oraz wtyczkę Compose 2.2.10; `app/build.gradle.kts` deklaruje minSdk 26, compileSdk 37 i targetSdk 35.
+- Istniejący `OwdCredentialVerifier.kt` używa odrębnie zaufanych kluczy wystawców; klucz dostarczony przez poświadczenie nie jest kotwicą zaufania. Nie jest to dowód zgodności z EUDI ani Multipaz.
+
+Wniosek: zgodność binarna, zależności przechodnie, licencje plików i wynik kompilacji pozostają niepotwierdzone. Nie zmieniono Gradle ani nie importowano kodu. B01–B04 mają częściowe wyniki rozpoznania; żadna z pozycji nie jest uznana za gotową do wdrożenia. Dalszy audyt ma dotyczyć wyłącznie weryfikacji prawdziwych poświadczeń i jednoznacznie syntetycznych testów.
