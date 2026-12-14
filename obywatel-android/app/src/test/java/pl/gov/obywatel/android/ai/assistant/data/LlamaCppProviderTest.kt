@@ -46,6 +46,11 @@ class LlamaCppProviderTest {
             DiagnosticStage.LLM_TOKEN_GENERATION, DiagnosticStage.LLM_NATIVE_RELEASE),
             log.state.value.events.map { it.stage })
         assertTrue(log.state.value.events.all { it.outcome == DiagnosticOutcome.OK })
+        val phases = log.state.value.events
+        assertTrue(phases.all { requireNotNull(it.elapsedMillis) >= 0L })
+        assertEquals(phases.size, phases.map { requireNotNull(it.operationId) }.distinct().size)
+        assertNotNull(phases.single { it.stage == DiagnosticStage.LLM_MODEL_LOAD }.elapsedMillis)
+        assertNotNull(phases.single { it.stage == DiagnosticStage.LLM_NATIVE_RELEASE }.elapsedMillis)
         val measurement = requireNotNull(log.state.value.events.single {
             it.stage == DiagnosticStage.LLM_TOKEN_GENERATION
         }.llmMetrics)
@@ -78,6 +83,7 @@ class LlamaCppProviderTest {
         assertTrue(events.last() is LlmEvent.Failed)
         val observed = log.state.value.events
         assertEquals(DiagnosticOutcome.ERROR, observed.single { it.stage == DiagnosticStage.LLM_MODEL_LOAD }.outcome)
+        assertTrue(requireNotNull(observed.single { it.stage == DiagnosticStage.LLM_MODEL_LOAD }.elapsedMillis) >= 0L)
         assertFalse(observed.any { it.stage == DiagnosticStage.LLM_CONTEXT_PREPARE || it.stage == DiagnosticStage.LLM_TOKEN_GENERATION })
         assertEquals(DiagnosticOutcome.OK, observed.last().outcome)
         assertEquals(DiagnosticStage.LLM_NATIVE_RELEASE, observed.last().stage)
