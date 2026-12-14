@@ -9,6 +9,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
 import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
+import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
@@ -334,7 +335,8 @@ class ModelInstallationCoordinator(
      * Selection is read locally; the worker rechecks the exact artifact and version. */
     internal suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
         onPreview: (String) -> Unit = {},
-        onMetrics: (LocalReplyMetrics) -> Unit = {}): String? {
+        onMetrics: (LocalReplyMetrics) -> Unit = {},
+        preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS): String? {
         val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             catalog.assertCurrent()
             registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
@@ -347,7 +349,7 @@ class ModelInstallationCoordinator(
                 source.resolveVersion(requested, record.version)
             },
             contextTokens = 2048,
-            threads = 2
+            threads = LocalInferenceResources.threads(preferredThreads)
         )
         return LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview, onMetrics = onMetrics)
     }
