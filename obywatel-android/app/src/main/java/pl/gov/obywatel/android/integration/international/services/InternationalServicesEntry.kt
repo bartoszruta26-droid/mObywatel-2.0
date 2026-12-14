@@ -74,6 +74,7 @@ internal fun InternationalServicesEntry(onBack: () -> Unit) {
                 }
             }
         }
+        OpenApiLocalReviewPanel()
         TextButton(onClick = onBack) { Text("Powrót") }
     }
 }
