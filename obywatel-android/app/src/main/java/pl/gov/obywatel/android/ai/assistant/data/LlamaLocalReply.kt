@@ -66,7 +66,8 @@ internal object LlamaLocalReply {
         diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
         onPreview: (String) -> Unit = {},
         onMetrics: (LocalReplyMetrics) -> Unit = {},
-        memorySampler: () -> LocalReplyMemory? = LocalReplyMemory::sample): String? {
+        memorySampler: () -> LocalReplyMemory? = LocalReplyMemory::sample,
+        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? {
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -89,12 +90,13 @@ internal object LlamaLocalReply {
                 require(question.isNotBlank() && question.length <= 2000)
                 require(provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL &&
                     !provider.capabilities.supportsToolCallProposals)
+                require(provider.capabilities.maxContextTokens >= profile.contextTokens)
                 memoryBefore = sampleMemory()
                 withTimeoutOrNull(TIMEOUT_MS) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
                         boundedHistory(history) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
-                        maxOutputTokens = MAX_OUTPUT_TOKENS, executionMode = LlmExecutionMode.LOCAL_ONLY)
+                        maxOutputTokens = profile.outputTokens, executionMode = LlmExecutionMode.LOCAL_ONLY)
                     val answer = StringBuilder()
                     var started = false
                     var terminal = false
@@ -111,7 +113,7 @@ internal object LlamaLocalReply {
                                 onPreview(answer.toString())
                             }
                             is LlmEvent.Usage -> {
-                                check(started && tokens == null && event.outputTokens in 0..MAX_OUTPUT_TOKENS)
+                                check(started && tokens == null && event.outputTokens in 0..profile.outputTokens)
                                 tokens = event.outputTokens
                                 inputTokens = event.inputTokens
                                 outputTokens = event.outputTokens
