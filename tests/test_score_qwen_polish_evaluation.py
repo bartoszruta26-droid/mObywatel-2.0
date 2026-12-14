@@ -80,5 +80,26 @@ class PolishEvaluationTests(unittest.TestCase):
                 scorer.read_json(path)
 
 
+    def test_fixture_identity_is_order_independent_and_content_sensitive(self):
+        original = scorer.score(self.fixtures, self.results)
+        self.assertRegex(original["fixtureSha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual("SORTED_CASES_ASCII_JSON_V1", original["fixtureFingerprintFormat"])
+        reordered = dict(reversed(list(self.fixtures.items())))
+        reordered["cases"] = [dict(reversed(list(row.items())))
+                              for row in reversed(self.fixtures["cases"])]
+        self.assertEqual(original, scorer.score(reordered, self.results))
+        for field in ("prompt", "expected"):
+            changed = json.loads(json.dumps(self.fixtures))
+            changed["cases"][1][field] += " ż"
+            self.assertNotEqual(original["fixtureSha256"],
+                                scorer.score(changed, self.results)["fixtureSha256"])
+
+    def test_fixture_identity_does_not_depend_on_response_contents(self):
+        complete = scorer.score(self.fixtures, self.results)
+        missing = scorer.score(self.fixtures, [])
+        self.assertEqual(complete["fixtureSha256"], missing["fixtureSha256"])
+        self.assertNotEqual(complete["counts"], missing["counts"])
+
+
 if __name__ == "__main__":
     unittest.main()
