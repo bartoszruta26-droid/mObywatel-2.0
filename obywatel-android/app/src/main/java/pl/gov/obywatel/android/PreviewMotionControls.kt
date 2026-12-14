@@ -78,7 +78,7 @@ internal fun PreviewMotionControls(
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
         ) {
             Text(
-                if (animationEnabled && motionAllowed) "Wyłącz animację" else "Animuj",
+                if (animationEnabled && motionAllowed) "Wyłącz animację" else "Włącz ruch podglądu",
                 fontWeight = FontWeight.SemiBold
             )
         }
