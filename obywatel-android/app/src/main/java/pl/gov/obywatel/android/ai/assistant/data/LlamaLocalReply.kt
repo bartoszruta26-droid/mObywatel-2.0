@@ -43,7 +43,7 @@ internal object LlamaLocalReply {
     /** Convert a contiguous suffix of stored turns without dropping intervening messages. */
     fun boundedStoredHistory(history: List<AssistantHistoryMessage>): List<LlmMessage> =
         boundedHistory(history.takeLast(MAX_HISTORY_TURNS * 2)
-            .takeLastWhile { it.text.isNotBlank() && '\u0000' !in it.text }
+            .takeLastWhile { it.text.isNotBlank() && isValidLocalLlmText(it.text) }
             .map { message ->
                 LlmMessage(if (message.user) LlmMessageRole.USER else LlmMessageRole.ASSISTANT,
                     listOf(LlmContentPart.PlainText(message.text)))
@@ -62,7 +62,7 @@ internal object LlamaLocalReply {
             val parts = pair.map { it.content.singleOrNull() as? LlmContentPart.PlainText
                 ?: return retained.toList() }
             val lengths = parts.sumOf { it.text.length.toLong() }
-            if (lengths > remaining || parts.any { it.text.isBlank() || '\u0000' in it.text })
+            if (lengths > remaining || parts.any { it.text.isBlank() || !isValidLocalLlmText(it.text) })
                 return retained.toList()
             retained.addAll(0, pair.mapIndexed { i, message ->
                 LlmMessage(message.role, listOf(parts[i].copy()))
@@ -100,7 +100,7 @@ internal object LlamaLocalReply {
             catch (_: LinkageError) { null }
         return try {
             val result = try {
-                require(question.isNotBlank() && question.length <= 2000)
+                require(question.isNotBlank() && question.length <= 2000 && isValidLocalLlmText(question))
                 require(provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL &&
                     !provider.capabilities.supportsToolCallProposals)
                 require(provider.capabilities.maxContextTokens >= profile.contextTokens)
