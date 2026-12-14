@@ -13,7 +13,11 @@ import androidx.compose.ui.unit.dp
 
 /** Read-only public information panel. The caller handles navigation and opening external URLs. */
 @Composable
-internal fun PublicResourcePanel(onOpenExternal: (String) -> Unit, onBack: () -> Unit) {
+internal fun PublicResourcePanel(
+    onOpenExternal: (String) -> Unit,
+    onBack: () -> Unit,
+    populationContent: (@Composable () -> Unit)? = null
+) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<PublicResourceCategory?>(null) }
     var symbol by remember { mutableStateOf("") }
@@ -69,6 +73,7 @@ internal fun PublicResourcePanel(onOpenExternal: (String) -> Unit, onBack: () ->
                 }
             }
         }
+        populationContent?.invoke()
         TextButton(onClick = onBack) { Text("Powrót") }
     }
 }
