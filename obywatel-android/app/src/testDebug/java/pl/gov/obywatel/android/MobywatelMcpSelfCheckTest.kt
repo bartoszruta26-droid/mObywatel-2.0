@@ -22,4 +22,23 @@ class MobywatelMcpSelfCheckTest {
         assertFalse(check("not JSON"))
         assertFalse(MobywatelMcpSelfCheck.verifyPing(ByteArray(8193)))
     }
+
+    @Test fun successfulLocalCheckRecordsCorrelatedRedactedEvents() {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        assertTrue(MobywatelMcpSelfCheck.observeLocalCheck(log) { true })
+        val events = log.state.value.events
+        assertEquals(listOf(DiagnosticLevel.VERBOSE, DiagnosticLevel.DEBUG), events.map { it.level })
+        assertEquals(listOf(DiagnosticOutcome.START, DiagnosticOutcome.OK), events.map { it.outcome })
+        assertNotNull(events.first().operationId)
+        assertEquals(events.first().operationId, events.last().operationId)
+        assertEquals(listOf(events.last()), log.state.value.notificationEvents)
+    }
+
+    @Test fun unsuccessfulLocalCheckReportsErrorWithoutExceptionText() {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        assertFalse(MobywatelMcpSelfCheck.observeLocalCheck(log) { error("Private test fixture") })
+        assertEquals(DiagnosticLevel.ERROR, log.state.value.events.last().level)
+        assertEquals(DiagnosticOutcome.ERROR, log.state.value.events.last().outcome)
+        assertFalse(log.report().contains("Private test fixture"))
+    }
 }
