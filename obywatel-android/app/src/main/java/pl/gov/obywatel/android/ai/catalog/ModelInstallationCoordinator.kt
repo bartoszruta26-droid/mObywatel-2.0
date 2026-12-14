@@ -10,6 +10,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
+import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
 import java.io.FileInputStream
 import java.io.IOException
 import java.util.concurrent.CancellationException
@@ -328,9 +329,9 @@ class ModelInstallationCoordinator(
         return LlamaGenerationCheck.check(provider, id)
     }
 
-    /** User-initiated single-turn reply with a currently selected verified model.
+    /** User-initiated bounded local reply with a currently selected verified model.
      * Selection is read locally; the worker rechecks the exact artifact and version. */
-    internal suspend fun generateLocalReply(question: String): String? {
+    internal suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList()): String? {
         val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             catalog.assertCurrent()
             registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
@@ -345,7 +346,7 @@ class ModelInstallationCoordinator(
             contextTokens = 2048,
             threads = 2
         )
-        return LlamaLocalReply.generate(provider, id, question)
+        return LlamaLocalReply.generate(provider, id, question, history)
     }
 
     @Synchronized
