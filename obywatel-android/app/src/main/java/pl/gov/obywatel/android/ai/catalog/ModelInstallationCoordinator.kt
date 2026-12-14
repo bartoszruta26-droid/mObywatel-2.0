@@ -7,6 +7,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LlamaCppProvider
 import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheck
 import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
 import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
+import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import java.io.FileInputStream
@@ -325,6 +326,26 @@ class ModelInstallationCoordinator(
             threads = 2
         )
         return LlamaGenerationCheck.check(provider, id)
+    }
+
+    /** User-initiated single-turn reply with a currently selected verified model.
+     * Selection is read locally; the worker rechecks the exact artifact and version. */
+    internal suspend fun generateLocalReply(question: String): String? {
+        val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            catalog.assertCurrent()
+            registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
+        } ?: return null
+        val id = LlmModelId(record.id)
+        val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
+        val provider = LlamaCppProvider(
+            models = LlamaModelSource { requested ->
+                require(requested == id)
+                source.resolveVersion(requested, record.version)
+            },
+            contextTokens = 2048,
+            threads = 2
+        )
+        return LlamaLocalReply.generate(provider, id, question)
     }
 
     @Synchronized
