@@ -60,9 +60,12 @@ internal fun checkSavedCommunicationApi(
         val request = buildCommunicationApiProbeRequest(profile)
         val client = OkHttpClient.Builder()
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+            .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+            .authenticator(okhttp3.Authenticator.NONE)
+            .proxyAuthenticator(okhttp3.Authenticator.NONE)
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.SECONDS)
-            .eventListenerFactory(IntegrationNetworkEvents.factory(service.component))
+            .eventListenerFactory(IntegrationNetworkEvents.factory(service.component, log))
             .addInterceptor(IntegrationDiagnosticInterceptor(service.component, log,
                 credentialScope = CommunicationAuthScope.APP_MANAGED_TOKEN))
             .build()
