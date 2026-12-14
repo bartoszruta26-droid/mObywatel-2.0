@@ -55,6 +55,11 @@ internal class CommunicationApiCredentialStore(private val encrypted: EncryptedF
             CommunicationApiProfile(service, it.getValue("endpoint"), it.getValue("secret"))
         }
 
+    /** UI metadata only: do not populate a form with a saved secret. */
+    @Synchronized
+    fun savedEndpoint(context: Context, service: CommunicationApiService): String? =
+        load(context, service)?.endpoint
+
     @Synchronized
     fun loadForEndpoint(context: Context, service: CommunicationApiService,
         endpoint: String): CommunicationApiProfile? {
