@@ -38,6 +38,27 @@ class LlamaContextBudgetTest {
         assertEquals(ready(201), plan(401, output = 200))
     }
 
+    @Test fun explicitInputCapacityIsReservedAlongsideOutput() {
+        fun withPromptBudget(available: Long) =
+            LlamaContextBudget.plan(4096, 128, 256, available, 100, 100, 1, 512)
+        assertEquals(insufficient, withPromptBudget(967))
+        assertEquals(ready(768), withPromptBudget(968))
+        assertEquals(ready(1024), withPromptBudget(1224))
+        assertThrows(IllegalArgumentException::class.java) {
+            LlamaContextBudget.plan(4096, 128, 256, 10000, 100, 100, 1, 3841)
+        }
+    }
+
+    @Test fun increasingMemoryNeverDecreasesAffordableContext() {
+        var previous = 0
+        for (available in 0L..5000L step 17L) {
+            val decision = plan(available, perToken = 2)
+            val context = (decision as? LlamaContextBudget.Decision.Ready)?.contextTokens ?: 0
+            org.junit.Assert.assertTrue(context >= previous)
+            previous = context
+        }
+    }
+
     @Test fun rejectsInvalidConfiguration() {
         assertThrows(IllegalArgumentException::class.java) { plan(1000, perToken = 0) }
         assertThrows(IllegalArgumentException::class.java) { plan(-1) }
