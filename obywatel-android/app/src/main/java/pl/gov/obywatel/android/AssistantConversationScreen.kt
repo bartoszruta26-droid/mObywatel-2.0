@@ -158,7 +158,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 val reply = if (management == null) localAssistantHelp(question) else {
                     management.generateLocalReply(question, localContext, onPreview = { text ->
                         provisionalReply = text
-                    }, onMetrics = { completedMetrics = it }) ?: run {
+                    }, onMetrics = { completedMetrics = it },
+                        preferredThreads = AssistantPreferences.inferenceThreads(context)) ?: run {
                         status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
                         return@launch
                     }
