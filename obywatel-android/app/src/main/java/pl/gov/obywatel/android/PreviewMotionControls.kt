@@ -82,6 +82,7 @@ internal fun PreviewMotionControls(
                 fontWeight = FontWeight.SemiBold
             )
         }
+        DecorativePreviewReplay(allowed = !unavailable)
         if (unavailable) {
             Text(
                 when {
