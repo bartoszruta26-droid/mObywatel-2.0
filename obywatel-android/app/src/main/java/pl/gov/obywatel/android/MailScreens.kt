@@ -63,7 +63,7 @@ internal data class MailAccountConfig(
  * The saved supplier is lazy and is used only for a genuinely empty field.
  */
 internal fun selectedMailPassword(entered: String, saved: () -> String?): String =
-    if (entered.isEmpty()) saved().orEmpty() else entered
+    selectedCommunicationPassword(entered, saved)
 
 internal object MailAccountStore {
     private val store = EncryptedFieldMapStore("owd.mail.config.v1", "mail-config.enc")
@@ -93,6 +93,9 @@ internal object MailAccountStore {
             "imapPasswordMode" to c.imapPasswordMode.name,
             "smtpPasswordMode" to c.smtpPasswordMode.name),
             "secret" to mapOf("account" to c.cacheIdentity(), "password" to oldSecret)))
+        val (protocol, _, _) = mailDiagnosticEndpoint(c, outgoing = false)
+        verifyCommunicationPassword(DiagnosticComponent.MAIL, protocol, oldSecret,
+            stored = this.password(context, c).orEmpty())
     }
 }
 
@@ -215,10 +218,8 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             }
         }
         CollapsibleGraphicSettingsSection("Uwierzytelnianie i synchronizacja") {
-            OutlinedTextField(secret, { secret = it }, label = { Text("Hasło lub hasło aplikacji") },
-                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
+            CommunicationPasswordField(secret, { secret = it }, "Hasło lub hasło aplikacji",
+                modifier = Modifier.fillMaxWidth(), enabled = ready && !busy)
             Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór korzysta z IMAP, a jeśli serwer IMAP jest pusty — z POP3. Wysyłanie wymaga skonfigurowanego SMTP. POP3 nie obsługuje zdalnych folderów.")
         }
         CollapsibleGraphicSettingsSection("Synchronizacja w tle i powiadomienia") {
