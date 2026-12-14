@@ -62,7 +62,7 @@ internal val publicQwenVariants = listOf(
     PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q6_k.gguf", "Q6_K", 1460),
     PublicQwenVariant("Qwen3-1.7B-GGUF", "Qwen3-1.7B-Q8_0.gguf", "Q8_0", 1830),
     PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q8_0.gguf", "Q8_0", 1890),
-)
+).sortedBy { it.approxMb }
 
 internal object AssistantPreferences {
     private fun prefs(context: Context) = context.getSharedPreferences("assistant_settings_v1", Context.MODE_PRIVATE)
