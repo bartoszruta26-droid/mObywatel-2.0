@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheck
+import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
 import pl.gov.obywatel.android.ai.catalog.InstalledModelMaintenance
@@ -77,6 +78,16 @@ internal object AssistantPreferences {
             prefs(context).getString("preferred_model", null),
             publicQwenVariants.map { it.id }
         )
+    fun inferenceThreads(context: Context): Int = LocalInferenceResources.threads(
+        try { prefs(context).getInt("inference_threads", LocalInferenceResources.DEFAULT_THREADS) }
+        catch (_: ClassCastException) { LocalInferenceResources.DEFAULT_THREADS }
+    )
+
+    fun setInferenceThreads(context: Context, threads: Int) {
+        require(threads == LocalInferenceResources.threads(threads))
+        check(prefs(context).edit().putInt("inference_threads", threads).commit())
+    }
+
     fun setPreferredModel(context: Context, id: String) {
         require(publicQwenVariants.any { it.id == id })
         check(prefs(context).edit().putString("preferred_model", id).commit())
@@ -101,6 +112,8 @@ internal fun AiSettingsScreen(
     var message by remember { mutableStateOf("") }
     var lightweightOnly by remember { mutableStateOf(true) }
     var checkingBackend by remember { mutableStateOf(false) }
+    var inferenceThreads by remember { mutableStateOf(AssistantPreferences.inferenceThreads(context)) }
+    var savingThreads by remember { mutableStateOf(false) }
     var backendResult by remember { mutableStateOf<LlamaBackendCheckResult?>(null) }
     if (showHistory) {
         androidx.activity.compose.BackHandler { showHistory = false }
@@ -136,7 +149,7 @@ internal fun AiSettingsScreen(
                         Text(option.label)
                     }
                 }
-                Text("Tryb zapisuje preferencję. Silnik LLM i bezpośredni transport AutoPilot nie są obecnie aktywne.",
+                Text("Tryb zapisuje preferencję. Lokalny LLM wymaga zweryfikowanego aktywnego modelu; bezpośredni transport AutoPilot nie jest potwierdzony.",
                     style = MaterialTheme.typography.bodySmall)
             }
         } }
@@ -163,11 +176,34 @@ internal fun AiSettingsScreen(
                 }, modifier = Modifier.testTag("llama-backend-check-result"), style = MaterialTheme.typography.bodySmall)
             }
 
-            Text("Inferencja LLM: niedostępna. Wybór modelu nie potwierdza instalacji, załadowania ani generowania odpowiedzi.",
+            Text("Inferencja lokalna wymaga aktywnego modelu i działającego silnika JNI. Wybór modelu nie potwierdza generowania odpowiedzi.",
                 style = MaterialTheme.typography.bodySmall)
             Text("Funkcje MCP: ${QwenMcpAgentProfile.metadataTools.joinToString()}. Obsługa metadanych nie wymaga uruchomienia modelu.",
                 style = MaterialTheme.typography.bodySmall)
             Text("Połączenie z ChatGPT, AutoPilot i Julia nie jest potwierdzone.", style = MaterialTheme.typography.bodySmall)
+        }
+        CollapsibleGraphicSettingsSection("Wydajność lokalnego LLM") {
+            Text("Wątki CPU: $inferenceThreads", style = MaterialTheme.typography.titleMedium)
+            val maximum = LocalInferenceResources.maximum(Runtime.getRuntime().availableProcessors())
+            (1..maximum).forEach { count ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = inferenceThreads == count, enabled = !savingThreads,
+                        onClick = {
+                            savingThreads = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { AssistantPreferences.setInferenceThreads(context, count) }
+                                    inferenceThreads = count
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { message = "Nie zapisano liczby wątków CPU." }
+                                finally { savingThreads = false }
+                            }
+                        }, modifier = Modifier.testTag("llm-threads:$count"))
+                    Text("$count")
+                }
+            }
+            Text("Zmiana dotyczy następnego lokalnego generowania. Nie oznacza potwierdzonego pomiaru temperatury ani pamięci RAM.",
+                style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Instalacja i aktywacja modeli") {
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
