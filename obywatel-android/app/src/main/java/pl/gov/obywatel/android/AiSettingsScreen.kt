@@ -42,6 +42,8 @@ internal data class PublicQwenVariant(val family: String, val filename: String, 
 
 // Discovery only: these public links are not signed installation descriptors.
 internal val publicQwenVariants = listOf(
+    PublicQwenVariant(QwenMcpAgentProfile.DEFAULT_FAMILY, QwenMcpAgentProfile.DEFAULT_FILE, "Q4_K_M", 491),
+    PublicQwenVariant("Qwen2.5-Coder-1.5B-Instruct-GGUF", "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "Q4_K_M", 1120),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q2_k.gguf", "Q2_K", 415),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_0.gguf", "Q4_0", 429),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q3_k_m.gguf", "Q3_K_M", 432),
@@ -69,7 +71,10 @@ internal object AssistantPreferences {
         check(prefs(context).edit().putString("mode", mode.name).commit())
     }
     fun preferredModel(context: Context): String? =
-        prefs(context).getString("preferred_model", null)?.takeIf { id -> publicQwenVariants.any { it.id == id } }
+        QwenMcpAgentProfile.preferredModel(
+            prefs(context).getString("preferred_model", null),
+            publicQwenVariants.map { it.id }
+        )
     fun setPreferredModel(context: Context, id: String) {
         require(publicQwenVariants.any { it.id == id })
         check(prefs(context).edit().putString("preferred_model", id).commit())
