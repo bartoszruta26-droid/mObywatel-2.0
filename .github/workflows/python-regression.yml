@@ -10,6 +10,8 @@ on:
       - "clean_line_numbers.py"
       - "scripts/verify_qwen_coder_artifact.py"
       - "scripts/inspect_qwen_gguf_header.py"
+      - "scripts/score_qwen_polish_evaluation.py"
+      - "docs/architecture/qwen-polish-evaluation-fixtures.json"
       - "tests/**"
       - ".github/workflows/python-regression.yml"
   pull_request:
@@ -19,6 +21,8 @@ on:
       - "clean_line_numbers.py"
       - "scripts/verify_qwen_coder_artifact.py"
       - "scripts/inspect_qwen_gguf_header.py"
+      - "scripts/score_qwen_polish_evaluation.py"
+      - "docs/architecture/qwen-polish-evaluation-fixtures.json"
       - "tests/**"
       - ".github/workflows/python-regression.yml"
   workflow_dispatch:
@@ -39,4 +43,4 @@ jobs:
       - name: Run Python regression tests
         run: python -m unittest discover -s tests -v
       - name: Compile Python sources
-        run: python -m py_compile organize_files.py clean_line_numbers.py scripts/verify_qwen_coder_artifact.py scripts/inspect_qwen_gguf_header.py
+        run: python -m py_compile organize_files.py clean_line_numbers.py scripts/verify_qwen_coder_artifact.py scripts/inspect_qwen_gguf_header.py scripts/score_qwen_polish_evaluation.py
