@@ -80,8 +80,9 @@ internal class VerifiedModelManagement(
     suspend fun checkGeneration(id: String, version: String): LlamaGenerationCheckResult =
         coordinator.checkLocalGeneration(id, version)
 
-    suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList()): String? =
-        coordinator.generateLocalReply(question, history)
+    suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
+        onPreview: (String) -> Unit = {}): String? =
+        coordinator.generateLocalReply(question, history, onPreview)
 
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
