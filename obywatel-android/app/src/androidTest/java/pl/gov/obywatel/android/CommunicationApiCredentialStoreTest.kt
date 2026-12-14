@@ -48,6 +48,11 @@ class CommunicationApiCredentialStoreTest {
             assertEquals(endpoint, reopened.savedEndpoint(context, CommunicationApiService.JOOMLA))
             assertNotNull(reopened.loadForEndpoint(context, CommunicationApiService.JOOMLA, endpoint))
             assertNotNull(reopened.loadForEndpoint(context, CommunicationApiService.AI, endpoint))
+            assertEquals("synthetic-fixture-AI_GATEWAY-Aa09",
+                reopened.loadForEndpoint(context, CommunicationApiService.AI_GATEWAY, endpoint)?.secret)
+            reopened.clear(context, CommunicationApiService.AI)
+            assertNull(reopened.loadForEndpoint(context, CommunicationApiService.AI, endpoint))
+            assertNotNull(reopened.loadForEndpoint(context, CommunicationApiService.AI_GATEWAY, endpoint))
         } finally {
             KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
             directory.deleteRecursively()
