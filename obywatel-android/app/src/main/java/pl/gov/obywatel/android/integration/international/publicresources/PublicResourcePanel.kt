@@ -73,6 +73,18 @@ internal fun PublicResourcePanel(
                 }
             }
         }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Zbiory danych i dokumentacja", style = MaterialTheme.typography.titleMedium)
+                Text("OHCHR udostępnia zbiór zaleceń UHRI w JSON i Excel. Aplikacja nie importuje jeszcze pełnego zbioru.")
+                OutlinedButton(onClick = { onOpenExternal("https://uhri.ohchr.org/assets/our-data-api") }) {
+                    Text("OHCHR — dane i API")
+                }
+                OutlinedButton(onClick = { onOpenExternal("https://refugeedata.unhcr.org/en/documentation/technical-reference/api/") }) {
+                    Text("UNHCR — dokumentacja API")
+                }
+            }
+        }
         populationContent?.invoke()
         TextButton(onClick = onBack) { Text("Powrót") }
     }
@@ -81,13 +93,34 @@ internal fun PublicResourcePanel(
 /** A local imported page is not authenticated by this view. No automatic fetch or paging. */
 @Composable
 internal fun UnhcrPopulationPreview(page: UnhcrPopulationPage) {
+    var country by remember(page) { mutableStateOf("") }
+    var period by remember(page) { mutableStateOf("") }
+    var populationType by remember(page) { mutableStateOf("") }
+    var includeMissing by remember(page) { mutableStateOf(true) }
+    val visible = PopulationPageView.filter(page, PopulationPageFilter(country, period, populationType, includeMissing))
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Statystyki migracyjne — lokalny podgląd", style = MaterialTheme.typography.titleMedium)
         Text(page.attribution)
         Text("Strona ${page.page} · ${page.records.size} rekordów")
         if (page.hasNext) Text("Dane niepełne: istnieją dalsze strony.")
         Text("Dane z importu; pochodzenie pliku nie zostało uwierzytelnione.")
-        page.records.forEach { record ->
+        OutlinedTextField(value = country, onValueChange = { country = it.take(32) },
+            label = { Text("Kod kraju") }, supportingText = { Text(PopulationPageView.countries(page).take(12).joinToString(", ")) },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = period, onValueChange = { period = it.take(7) },
+            label = { Text("Okres") }, supportingText = { Text(PopulationPageView.periods(page).take(12).joinToString(", ")) },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = populationType, onValueChange = { populationType = it.take(32) },
+            label = { Text("Typ populacji") }, supportingText = { Text(PopulationPageView.types(page).take(12).joinToString(", ")) },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row {
+            Checkbox(checked = includeMissing, onCheckedChange = { includeMissing = it })
+            Text("Pokaż również brakujące wartości", modifier = Modifier.padding(top = 12.dp))
+        }
+        TextButton(onClick = { country = ""; period = ""; populationType = ""; includeMissing = true }) { Text("Wyczyść filtry") }
+        Text("Widoczne rekordy: ${visible.size} z ${page.records.size} na tej stronie")
+        if (visible.isEmpty()) Text("Brak wyników dla wybranych filtrów.")
+        visible.forEach { record ->
             Text("${record.period} · ${record.countryLabel} · ${record.populationType}")
             Text(record.observedValue?.toPlainString()?.let { "$it [${record.unitMeasure}; mnożnik ${record.unitMultiplier.toPlainString()}; ${record.unitComponent}]" } ?: "Brak wartości")
         }
