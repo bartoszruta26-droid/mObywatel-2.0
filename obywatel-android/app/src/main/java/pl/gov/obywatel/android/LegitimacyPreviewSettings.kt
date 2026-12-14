@@ -2699,13 +2699,7 @@ internal fun UnifiedCredentialCard(
                 }
             }
         }
-        Text(
-            DEFAULT_PREVIEW_BOTTOM_CAPTION,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
+        
 
         LocalCredentialPreviewNotice()
         PreviewMotionControls(
