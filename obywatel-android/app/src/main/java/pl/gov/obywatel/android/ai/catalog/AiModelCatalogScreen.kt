@@ -203,6 +203,7 @@ private fun AiModelCatalogContent(
                     LlamaGenerationCheckResult.NO_RESULT -> "Model nie wygenerował tekstu w próbie lokalnej."
                     LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas próby lokalnej."
                     LlamaGenerationCheckResult.FAILED -> "Nie potwierdzono lokalnego generowania tekstu."
+                    LlamaGenerationCheckResult.BUSY -> "Inne lokalne generowanie jest w toku. Ponów próbę po jego zakończeniu."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
