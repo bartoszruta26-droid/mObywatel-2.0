@@ -37,12 +37,15 @@ class CommunicationApiCredentialStoreTest {
             for (service in CommunicationApiService.entries) {
                 val secret = "synthetic-fixture-${service.name}-Aa09"
                 assertEquals(secret, reopened.loadForEndpoint(context, service, endpoint)?.secret)
+                assertEquals(endpoint, reopened.savedEndpoint(context, service))
                 assertNull(reopened.loadForEndpoint(context, service, "https://other.invalid/api/"))
                 assertNull(reopened.loadForEndpoint(context, service, "https://example.invalid/other/"))
                 assertFalse(file.readBytes().toString(Charsets.ISO_8859_1).contains(secret))
             }
             reopened.clear(context, CommunicationApiService.MOODLE)
             assertNull(reopened.loadForEndpoint(context, CommunicationApiService.MOODLE, endpoint))
+            assertNull(reopened.savedEndpoint(context, CommunicationApiService.MOODLE))
+            assertEquals(endpoint, reopened.savedEndpoint(context, CommunicationApiService.JOOMLA))
             assertNotNull(reopened.loadForEndpoint(context, CommunicationApiService.JOOMLA, endpoint))
             assertNotNull(reopened.loadForEndpoint(context, CommunicationApiService.AI, endpoint))
         } finally {
