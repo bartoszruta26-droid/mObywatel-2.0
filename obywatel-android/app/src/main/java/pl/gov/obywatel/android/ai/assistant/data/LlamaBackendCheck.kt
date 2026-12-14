@@ -22,20 +22,26 @@ internal object LlamaBackendCheck {
         diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
         bridgeFactory: () -> LlamaBridge = { LlamaJniBridge }
     ): LlamaBackendCheckResult = admission.runOrBusy(onBusy = { LlamaBackendCheckResult.BUSY }) {
-        val observation = CommunicationObservation(DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
-            DiagnosticStage.SERVICE_CHECK, diagnosticLog)
+        val operation = DiagnosticOperationIds.next()
+        val startedAt = System.nanoTime()
+        fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
+            diagnosticLog.record(level, DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
+                DiagnosticStage.SERVICE_CHECK, outcome, error = error, operationId = operation,
+                elapsedMillis = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0))
+        }
+        record(DiagnosticLevel.VERBOSE, DiagnosticOutcome.START)
         val result = try {
             withContext(Dispatchers.IO) { check(bridgeFactory) }.also {
                 currentCoroutineContext().ensureActive()
             }
         } catch (cancelled: CancellationException) {
-            observation.failed(cancelled)
+            record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
             throw cancelled
         }
         when (result) {
-            LlamaBackendCheckResult.SESSION_CREATED_AND_CLOSED -> observation.success()
-            LlamaBackendCheckResult.LIBRARY_UNAVAILABLE -> observation.failure(DiagnosticError.SERVICE_UNAVAILABLE)
-            else -> observation.failure(DiagnosticError.OTHER)
+            LlamaBackendCheckResult.SESSION_CREATED_AND_CLOSED -> record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
+            LlamaBackendCheckResult.LIBRARY_UNAVAILABLE -> record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.SERVICE_UNAVAILABLE)
+            else -> record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.OTHER)
         }
         result
     }
