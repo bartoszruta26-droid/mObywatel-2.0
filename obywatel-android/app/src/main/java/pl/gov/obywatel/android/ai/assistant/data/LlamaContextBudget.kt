@@ -19,11 +19,13 @@ internal object LlamaContextBudget {
         availableBytes: Long,
         systemReserveBytes: Long,
         fixedWorkingSetBytes: Long,
-        bytesPerContextToken: Long
+        bytesPerContextToken: Long,
+        minimumInputTokens: Int = 1
     ): Decision {
         require(requestedContextTokens in 128..4096)
         require(minimumContextTokens in 128..requestedContextTokens)
         require(outputTokens in 1 until requestedContextTokens)
+        require(minimumInputTokens in 1..(requestedContextTokens - outputTokens))
         require(availableBytes >= 0 && systemReserveBytes >= 0 && fixedWorkingSetBytes >= 0)
         require(bytesPerContextToken > 0)
 
@@ -33,7 +35,7 @@ internal object LlamaContextBudget {
         val afterReserve = availableBytes - systemReserveBytes
         if (fixedWorkingSetBytes > afterReserve) return Decision.InsufficientMemory
         val affordableTokens = (afterReserve - fixedWorkingSetBytes) / bytesPerContextToken
-        val requiredTokens = maxOf(minimumContextTokens, outputTokens + 1)
+        val requiredTokens = maxOf(minimumContextTokens, outputTokens + minimumInputTokens)
         if (affordableTokens < requiredTokens.toLong()) return Decision.InsufficientMemory
         return Decision.Ready(minOf(requestedContextTokens.toLong(), affordableTokens).toInt())
     }
