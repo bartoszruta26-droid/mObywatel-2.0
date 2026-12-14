@@ -4,6 +4,7 @@ package pl.gov.obywatel.android.ai.assistant.data
 
 import java.util.UUID
 import pl.gov.obywatel.android.AppDiagnostics
+import pl.gov.obywatel.android.AssistantHistoryMessage
 import pl.gov.obywatel.android.DiagnosticBuffer
 import pl.gov.obywatel.android.DiagnosticLevel
 import pl.gov.obywatel.android.DiagnosticComponent
@@ -38,6 +39,15 @@ internal object LlamaLocalReply {
 
     const val MAX_HISTORY_CHARS = 1000
     const val MAX_HISTORY_TURNS = 2
+
+    /** Convert a contiguous suffix of stored turns without dropping intervening messages. */
+    fun boundedStoredHistory(history: List<AssistantHistoryMessage>): List<LlmMessage> =
+        boundedHistory(history.takeLast(MAX_HISTORY_TURNS * 2)
+            .takeLastWhile { it.text.isNotBlank() && '\u0000' !in it.text }
+            .map { message ->
+                LlmMessage(if (message.user) LlmMessageRole.USER else LlmMessageRole.ASSISTANT,
+                    listOf(LlmContentPart.PlainText(message.text)))
+            })
 
     /** Keep whole recent user/assistant pairs. Never include a different chat. */
     fun boundedHistory(history: List<LlmMessage>): List<LlmMessage> {

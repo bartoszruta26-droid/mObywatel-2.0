@@ -9,6 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import pl.gov.obywatel.android.DiagnosticBuffer
+import pl.gov.obywatel.android.AssistantHistoryMessage
 import pl.gov.obywatel.android.DiagnosticLevel
 import pl.gov.obywatel.android.DiagnosticOutcome
 import pl.gov.obywatel.android.DiagnosticStage
@@ -292,5 +293,27 @@ class LlamaLocalReplyTest {
         assertEquals(1, p.releases)
         assertFalse(publishedMetrics)
         assertEquals(DiagnosticOutcome.CANCELLED, log.state.value.events.last().outcome)
+    }
+
+    @Test fun storedHistoryDoesNotJoinMessagesAcrossBlankEntry() {
+        val history = listOf(AssistantHistoryMessage(true, "Old question"),
+            AssistantHistoryMessage(false, " "), AssistantHistoryMessage(false, "Orphan"))
+        assertTrue(LlamaLocalReply.boundedStoredHistory(history).isEmpty())
+    }
+
+    @Test fun storedHistoryRetainsCompleteRecentPairAfterInvalidEntry() {
+        val history = listOf(AssistantHistoryMessage(true, "Old question"),
+            AssistantHistoryMessage(false, ""), AssistantHistoryMessage(true, "New question"),
+            AssistantHistoryMessage(false, "New reply"))
+        assertEquals(pair("New question", "New reply"), LlamaLocalReply.boundedStoredHistory(history))
+    }
+
+    @Test fun storedHistoryRespectsSizeAndRoleLimits() {
+        assertTrue(LlamaLocalReply.boundedStoredHistory(listOf(
+            AssistantHistoryMessage(true, "x".repeat(501)),
+            AssistantHistoryMessage(false, "y".repeat(500)))).isEmpty())
+        assertTrue(LlamaLocalReply.boundedStoredHistory(listOf(
+            AssistantHistoryMessage(false, "Orphan"),
+            AssistantHistoryMessage(false, "Reply"))).isEmpty())
     }
 }
