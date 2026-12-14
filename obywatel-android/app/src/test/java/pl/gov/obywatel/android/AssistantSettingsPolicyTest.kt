@@ -19,11 +19,13 @@ class AssistantSettingsPolicyTest {
     }
 
     @Test fun officialQwenDiscoveryEntriesAreUniqueAndSortedBySize() {
-        assertEquals(18, publicQwenVariants.size)
-        assertEquals(18, publicQwenVariants.map { it.id }.toSet().size)
+        assertEquals(20, publicQwenVariants.size)
+        assertEquals(publicQwenVariants.size, publicQwenVariants.map { it.id }.toSet().size)
         assertEquals(publicQwenVariants.map { it.approxMb }.sorted(), publicQwenVariants.map { it.approxMb })
         assertTrue(publicQwenVariants.all { it.download.startsWith("https://huggingface.co/Qwen/") && it.filename.endsWith(".gguf") })
         assertTrue(publicQwenVariants.any { it.family.contains("0.5B") && it.quantization == "Q2_K" })
         assertTrue(publicQwenVariants.any { it.family.contains("0.6B") })
+        assertTrue(publicQwenVariants.any { it.id == QwenMcpAgentProfile.DEFAULT_MODEL_ID })
+        assertEquals(2, publicQwenVariants.count { it.family.contains("Coder") })
     }
 }
