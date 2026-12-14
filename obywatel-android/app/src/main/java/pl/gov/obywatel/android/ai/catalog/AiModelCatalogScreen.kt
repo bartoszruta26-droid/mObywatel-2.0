@@ -79,6 +79,9 @@ internal class VerifiedModelManagement(
     suspend fun checkGeneration(id: String, version: String): LlamaGenerationCheckResult =
         coordinator.checkLocalGeneration(id, version)
 
+    suspend fun generateLocalReply(question: String): String? =
+        coordinator.generateLocalReply(question)
+
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
         val model = requireNotNull(catalog.find(id, version))
