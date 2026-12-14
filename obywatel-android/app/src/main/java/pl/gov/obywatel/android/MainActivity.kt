@@ -668,6 +668,7 @@ internal data class ServiceItem(
 
 private val services = listOf(
     ServiceItem("Ewidencja QR przesyłek VAT", "Kody QR, skanowanie odbioru, raporty i eksport list", fallbackIcon = Icons.Filled.Description, category = "Dokumenty"),
+    ServiceItem("Integracje międzynarodowe", "Dokumentacja i lokalne demonstracje testowe", fallbackIcon = Icons.Filled.Public, category = "Sprawy urzędowe"),
     ServiceItem("Portfel", "Wszystkie dokumenty i ewidencje", icon = R.drawable.service_folder, fallbackIcon = Icons.Filled.CreditCard, category = "Dokumenty"),
     ServiceItem("Odpis z rejestru podmiotów", "Dane spółki, fundacji, kościoła i instytucji szkoleniowej", fallbackIcon = Icons.Filled.AccountBalance, category = "Rejestry"),
     ServiceItem("Polak za granicą", "Informacje konsularne", icon = R.drawable.mob_abroad, fallbackIcon = Icons.Filled.Public, category = "Transport"),
@@ -1750,6 +1751,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Powiadomienia" -> LocalExpiryRemindersScreen(onBack = { activeService = null }, onOpenModule = { activeService = it.route })
                     activeService == "Ostatnie powiadomienia" -> RecentNotificationsScreen(onBack = { activeService = null }, onOpenModule = { activeService = it.route })
                     activeService == "Ustawienia powiadomień" -> LocalExpiryRemindersScreen(onBack = { activeService = null; showSettingsMenu = true }, onOpenModule = { activeService = it.route })
+                    activeService == "Integracje międzynarodowe" -> pl.gov.obywatel.android.integration.international.services.InternationalServicesEntry(onBack = { activeService = null })
                     activeService == "Wiadomości" -> MailInboxScreen(onBack = { activeService = null })
                     activeService == "Ustawienia poczty" -> MailSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Korespondencja urzędowa" -> OfficialMailNotificationScreen(
