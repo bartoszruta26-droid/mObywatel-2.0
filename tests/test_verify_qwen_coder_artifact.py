@@ -55,6 +55,21 @@ class VerifyQwenCoderArtifactTest(unittest.TestCase):
             self.assertEqual("SIZE_MISMATCH", receipt["result"])
             self.assertNotIn(str(artifact), output.getvalue())
 
+    def test_regular_file_match_and_digest_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "fixture.gguf"
+            with patch.object(verifier, "EXPECTED_SIZE", len(self.payload)), \
+                    patch.object(verifier, "EXPECTED_SHA256", self.digest):
+                artifact.write_bytes(self.payload)
+                self.assertEqual("MATCH", verifier.verify_file(artifact))
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(0, verifier.main([str(artifact)]))
+                self.assertEqual("MATCH", json.loads(output.getvalue())["result"])
+                self.assertEqual(self.payload, artifact.read_bytes())
+                artifact.write_bytes(b"x" + self.payload[1:])
+                self.assertEqual("DIGEST_MISMATCH", verifier.verify_file(artifact))
+
 
 if __name__ == "__main__":
     unittest.main()
