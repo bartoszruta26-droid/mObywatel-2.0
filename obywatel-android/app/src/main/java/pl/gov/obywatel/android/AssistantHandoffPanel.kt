@@ -18,8 +18,26 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
     var response by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var snapshot by remember { mutableStateOf<String?>(null) }
     Text(recipient?.let { "Wymiana poleceń — $it" } ?: "Wymiana poleceń z ChatGPT / Julia / AutoPilot", style = MaterialTheme.typography.titleSmall)
     Text("Przekazanie ręczne. Wybierz odbiorcę w Androidzie i zatwierdź polecenie w ChatGPT. Nie wysyłaj danych pacjentów, haseł ani treści dokumentów.", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = {
+        snapshot = MobywatelCommunicationSnapshot.encode(AppDiagnostics.log.state.value)
+    }, modifier = Modifier.fillMaxWidth()) { Text("Przygotuj raport komunikacji dla AutoPilot") }
+    snapshot?.let { report ->
+        Text("Podgląd raportu — tylko liczniki i kategorie błędów. Bez haseł, tokenów i danych dokumentów.",
+            style = MaterialTheme.typography.bodySmall)
+        Text(report, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report)
+                status = if (runCatching { context.startActivity(Intent.createChooser(share, "Udostępnij raport diagnostyczny")) }.isSuccess)
+                    "Otwarto wybór odbiorcy. Nie potwierdzono odbioru raportu."
+                else "Nie można otworzyć udostępniania."
+            }) { Text("Udostępnij raport") }
+            TextButton(onClick = { snapshot = null }) { Text("Anuluj") }
+        }
+    }
     OutlinedTextField(command, { if (it.length <= 2000) command = it }, label = { Text(recipient?.let { "Polecenie dla $it" } ?: "Polecenie dla AutoPilota lub Julii") },
         modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, enabled = pending == null)
     OutlinedButton(enabled = command.isNotBlank() && pending == null, onClick = {
