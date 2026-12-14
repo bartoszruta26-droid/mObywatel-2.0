@@ -8,6 +8,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheck
 import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
 import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
@@ -332,7 +333,8 @@ class ModelInstallationCoordinator(
     /** User-initiated bounded local reply with a currently selected verified model.
      * Selection is read locally; the worker rechecks the exact artifact and version. */
     internal suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
-        onPreview: (String) -> Unit = {}): String? {
+        onPreview: (String) -> Unit = {},
+        onMetrics: (LocalReplyMetrics) -> Unit = {}): String? {
         val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             catalog.assertCurrent()
             registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
@@ -347,7 +349,7 @@ class ModelInstallationCoordinator(
             contextTokens = 2048,
             threads = 2
         )
-        return LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview)
+        return LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview, onMetrics = onMetrics)
     }
 
     @Synchronized
