@@ -5,6 +5,8 @@ package pl.gov.obywatel.android.ai.assistant.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import pl.gov.obywatel.android.DiagnosticBuffer
 import pl.gov.obywatel.android.DiagnosticLevel
@@ -20,7 +22,8 @@ class LlamaLocalReplyTest {
         location: LlmExecutionLocation = LlmExecutionLocation.LOCAL,
         private val expectedHistory: List<LlmMessage> = emptyList(),
         private val expectedOutput: Int = 128,
-        contextLimit: Int = 2048) : LlmProvider {
+        contextLimit: Int = 2048,
+        private val cleanup: suspend () -> Unit = {}) : LlmProvider {
         override val providerId = "fixture"
         override val capabilities = LlmProviderCapabilities(location, true, false, contextLimit)
         var calls = 0
@@ -35,7 +38,7 @@ class LlamaLocalReplyTest {
             events(request.requestId).forEach { emit(it) }
         }
         override suspend fun cancel(requestId: String) = Unit
-        override suspend fun release() { releases++ }
+        override suspend fun release() { releases++; cleanup() }
     }
 
     @Test fun returnsOnlyCompleteCorrelatedText() = runBlocking {
@@ -265,5 +268,29 @@ class LlamaLocalReplyTest {
             LlmEvent.Usage(id, 1921, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
         assertNull(LlamaLocalReply.generate(p, model, "Fixture question"))
         assertEquals(1, p.releases)
+    }
+
+    @Test fun cancellationDuringReleaseDoesNotPublishSuccess() = runBlocking {
+        val cleaning = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "OK"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) },
+            cleanup = { cleaning.complete(Unit); finish.await() })
+        var returned = false
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        var publishedMetrics = false
+        val job = launch {
+            LlamaLocalReply.generate(p, model, "Fixture question", diagnosticLog = log,
+                onMetrics = { publishedMetrics = true })
+            returned = true
+        }
+        cleaning.await()
+        job.cancel()
+        finish.complete(Unit)
+        job.join()
+        assertFalse(returned)
+        assertEquals(1, p.releases)
+        assertFalse(publishedMetrics)
+        assertEquals(DiagnosticOutcome.CANCELLED, log.state.value.events.last().outcome)
     }
 }
