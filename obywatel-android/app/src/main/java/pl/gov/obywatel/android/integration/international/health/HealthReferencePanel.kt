@@ -18,7 +18,11 @@ internal fun HealthReferencePanel(
     reference: HealthClassificationReference?,
     onSelectLocalFile: () -> Unit,
     onOpenExternal: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSelectClassificationFile: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    busy: Boolean = false,
+    statusMessage: String? = null
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -37,7 +41,15 @@ internal fun HealthReferencePanel(
                 }
             }
         }
-        OutlinedButton(onClick = onSelectLocalFile) { Text("Wybierz lokalny plik FHIR") }
+        OutlinedButton(enabled = !busy, onClick = onSelectLocalFile) { Text("Wybierz lokalny plik FHIR") }
+        onSelectClassificationFile?.let { select ->
+            OutlinedButton(enabled = !busy, onClick = select) { Text("Wybierz plik metadanych ICD-11 / ICF") }
+        }
+        if (busy) Text("Odczytywanie pliku…")
+        statusMessage?.let { Text(it) }
+        onClear?.let { clear ->
+            TextButton(enabled = !busy, onClick = clear) { Text("Wyczyść podglądy") }
+        }
         if (review != null) {
             Text(when (review.status) {
                 FhirReviewStatus.PREVIEW_AVAILABLE -> "Podgląd struktury — nie pełna walidacja FHIR"
