@@ -17,6 +17,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import pl.gov.obywatel.android.ai.catalog.*
+import pl.gov.obywatel.android.DiagnosticBuffer
+import pl.gov.obywatel.android.DiagnosticLevel
+import pl.gov.obywatel.android.DiagnosticOutcome
+import pl.gov.obywatel.android.DiagnosticStage
+import pl.gov.obywatel.android.DiagnosticError
 
 /** Synthetic signed fixtures verify the production resolver, never provision an application key. */
 class VerifiedLlamaModelSourceTest {
@@ -164,6 +169,27 @@ class VerifiedLlamaModelSourceTest {
         f.artifact.writeBytes(f.bytes)
         f.revokeKey()
         assertEquals(ActiveModelPreflight.MODEL_UNAVAILABLE, coordinator(f).preflightActiveModel())
+    }
+
+    @Test fun activePreflightCorrelatesTypedDiagnosticsWithoutArtifactPaths() = runBlocking {
+        val f = fixture()
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        assertEquals(ActiveModelPreflight.VERIFIED_ARTIFACT, coordinator(f).preflightActiveModel(log))
+        val success = log.state.value.events
+        assertEquals(listOf(DiagnosticLevel.VERBOSE, DiagnosticLevel.DEBUG), success.map { it.level })
+        assertEquals(listOf(DiagnosticOutcome.START, DiagnosticOutcome.OK), success.map { it.outcome })
+        assertNotNull(success.first().operationId)
+        assertEquals(success.first().operationId, success.last().operationId)
+        assertTrue(success.all { it.stage == DiagnosticStage.AI_MODEL_VERIFY })
+        f.registry.upsert(f.record.copy(active = false))
+        assertEquals(ActiveModelPreflight.NO_ACTIVE_MODEL, coordinator(f).preflightActiveModel(log))
+        val failure = log.state.value.events.takeLast(2)
+        assertEquals(DiagnosticLevel.ERROR, failure.last().level)
+        assertEquals(DiagnosticError.SERVICE_UNAVAILABLE, failure.last().error)
+        assertEquals(failure.first().operationId, failure.last().operationId)
+        assertNotEquals(success.first().operationId, failure.first().operationId)
+        assertEquals(listOf(success.last(), failure.last()), log.state.value.notificationEvents)
+        assertFalse(log.report().contains(f.artifact.absolutePath))
     }
 
     private fun coordinator(f: Fixture) = ModelInstallationCoordinator(
