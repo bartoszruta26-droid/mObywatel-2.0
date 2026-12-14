@@ -6,6 +6,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import pl.gov.obywatel.android.DiagnosticBuffer
+import pl.gov.obywatel.android.DiagnosticLevel
+import pl.gov.obywatel.android.DiagnosticOutcome
+import pl.gov.obywatel.android.DiagnosticStage
+import kotlinx.coroutines.CancellationException
 import org.junit.Test
 import pl.gov.obywatel.android.ai.assistant.domain.*
 
@@ -91,5 +96,46 @@ class LlamaLocalReplyTest {
             expectedHistory = history.takeLast(4))
         assertEquals("OK", LlamaLocalReply.generate(p, model, "Fixture question", history))
         assertEquals(1, p.releases)
+    }
+
+    @Test fun diagnosticsCorrelateStartAndCompletionWithoutConversationText() = runBlocking {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Private fixture reply"),
+            LlmEvent.Usage(id, 12, 1), LlmEvent.Completed(id, LlmFinishReason.STOP)) })
+        assertEquals("Private fixture reply", LlamaLocalReply.generate(p, model, "Fixture question", diagnosticLog = log))
+        val events = log.state.value.events
+        assertEquals(listOf(DiagnosticLevel.VERBOSE, DiagnosticLevel.DEBUG), events.map { it.level })
+        assertEquals(listOf(DiagnosticOutcome.START, DiagnosticOutcome.OK), events.map { it.outcome })
+        assertTrue(events.all { it.stage == DiagnosticStage.AI_GENERATION })
+        assertNotNull(events.first().operationId)
+        assertEquals(events.first().operationId, events.last().operationId)
+        assertEquals(listOf(events.last()), log.state.value.notificationEvents)
+        assertFalse(log.report().contains("Fixture question"))
+        assertFalse(log.report().contains("Private fixture reply"))
+    }
+
+    @Test fun incompleteReplyRecordsErrorInNotificationBuffer() = runBlocking {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.ERROR) }
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id)) })
+        assertNull(LlamaLocalReply.generate(p, model, "Fixture question", diagnosticLog = log))
+        val event = log.state.value.events.single()
+        assertEquals(DiagnosticLevel.ERROR, event.level)
+        assertEquals(DiagnosticOutcome.ERROR, event.outcome)
+        assertEquals(listOf(event), log.state.value.notificationEvents)
+    }
+
+    @Test fun cancellationReleasesProviderAndRecordsDebugNotError() = runBlocking {
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        val p = Fixture({ throw CancellationException("Synthetic cancellation") })
+        try {
+            LlamaLocalReply.generate(p, model, "Fixture question", diagnosticLog = log)
+            fail("Cancellation must propagate")
+        } catch (_: CancellationException) {
+            assertEquals(1, p.releases)
+            assertEquals(DiagnosticOutcome.CANCELLED, log.state.value.events.last().outcome)
+            assertEquals(DiagnosticLevel.DEBUG, log.state.value.events.last().level)
+            assertFalse(log.report().contains("Synthetic cancellation"))
+        }
+        Unit
     }
 }
