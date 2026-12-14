@@ -87,6 +87,15 @@ internal object AssistantPreferences {
         catch (_: ClassCastException) { LocalInferenceResources.DEFAULT_THREADS }
     )
 
+    fun effectiveInferenceThreads(context: Context): Int {
+        val saving = try {
+            (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode
+        } catch (_: SecurityException) { null }
+        // Unknown power state retains the conservative battery-saving cap.
+        return LocalInferenceResources.effectiveThreads(inferenceThreads(context),
+            Runtime.getRuntime().availableProcessors(), saving != false)
+    }
+
     fun setInferenceThreads(context: Context, threads: Int) {
         require(threads == LocalInferenceResources.threads(threads))
         check(prefs(context).edit().putInt("inference_threads", threads).commit())
@@ -226,6 +235,8 @@ internal fun AiSettingsScreen(
         }
         CollapsibleGraphicSettingsSection("Wydajność lokalnego LLM") {
             Text("Wątki CPU: $inferenceThreads", style = MaterialTheme.typography.titleMedium)
+            Text("Oszczędzanie energii ogranicza nowe odpowiedzi do maksymalnie 2 wątków bez zmiany zapisanej preferencji.",
+                style = MaterialTheme.typography.bodySmall)
             val maximum = LocalInferenceResources.maximum(Runtime.getRuntime().availableProcessors())
             (1..maximum).forEach { count ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
