@@ -135,7 +135,10 @@ internal fun AiSettingsScreen(
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
                 androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
         }
-        CollapsibleGraphicSettingsSection("Zewnętrzne AI — klucz API") {
+        CollapsibleGraphicSettingsSection("Zewnętrzne AI — zaufany serwer") {
+            CommunicationApiSettingsPanel(CommunicationApiService.AI_GATEWAY)
+        }
+        CollapsibleGraphicSettingsSection("Zewnętrzne AI — starsza konfiguracja klucza") {
             CommunicationApiSettingsPanel(CommunicationApiService.AI)
         }
         CollapsibleGraphicSettingsSection("Wyszukiwanie modeli") { TabletModelDiscoveryPanel() }
