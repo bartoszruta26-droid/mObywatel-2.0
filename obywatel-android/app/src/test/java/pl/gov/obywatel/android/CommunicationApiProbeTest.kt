@@ -69,4 +69,26 @@ class CommunicationApiProbeTest {
         assertEquals(CommunicationApiProbeResult.SERVICE_RESPONSE, classifyJoomlaApiPayload(JSONObject("""{"data":[]}""")))
         assertEquals(CommunicationApiProbeResult.UNEXPECTED_RESPONSE, classifyJoomlaApiPayload(JSONObject("""{"errors":[]}""")))
     }
+
+    @Test fun noProbeUsesUnsavedAddressOrSecret() {
+        val service = CommunicationApiService.MOODLE
+        val saved = "https://example.invalid/webservice/rest/server.php"
+        assertTrue(canCheckSavedCommunicationApi(service, saved, saved, false))
+        assertFalse(canCheckSavedCommunicationApi(service, saved, saved, true))
+        assertFalse(canCheckSavedCommunicationApi(service, null, saved, false))
+        assertFalse(canCheckSavedCommunicationApi(service, saved,
+            "https://other.invalid/webservice/rest/server.php", false))
+        assertFalse(canCheckSavedCommunicationApi(service, saved,
+            "https://example.invalid:8443/webservice/rest/server.php", false))
+        assertFalse(canCheckSavedCommunicationApi(CommunicationApiService.AI,
+            "https://example.invalid/v1/models", "https://example.invalid/v1/models", false))
+    }
+
+    @Test fun errorTextIsNotCopiedIntoClassifications() {
+        val payload = JSONObject("""{"exception":"fixture","errorcode":"unknown","message":"synthetic-private-fixture"}""")
+        val result = classifyMoodleApiPayload(payload)
+        assertEquals(CommunicationApiProbeResult.UNEXPECTED_RESPONSE, result)
+        assertFalse(result.userMessage().contains("synthetic-private-fixture"))
+        assertFalse(result.toString().contains("synthetic-private-fixture"))
+    }
 }
