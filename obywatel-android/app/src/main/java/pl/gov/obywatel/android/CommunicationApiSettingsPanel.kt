@@ -35,6 +35,7 @@ internal fun CommunicationApiSettingsPanel(
     var confirmDelete by remember(service) { mutableStateOf(false) }
     var confirmProbe by remember(service) { mutableStateOf(false) }
     val tag = "api-credential-${service.name}"
+    val allowsEditing = service != CommunicationApiService.AI
     LaunchedEffect(service, store, context) {
         try {
             savedEndpoint = withContext(Dispatchers.IO) { store.savedEndpoint(context, service) }
@@ -50,7 +51,7 @@ internal fun CommunicationApiSettingsPanel(
         Text("Konfiguracja API: ${service.name}", style = MaterialTheme.typography.titleMedium)
         Text("Zapis lokalny jest niezależny od testu HTTPS i nie potwierdza logowania.")
         when (service) {
-            CommunicationApiService.AI -> Text("Konfiguracja starszego typu. Klucz dostawcy AI powinien pozostać na zaufanym serwerze. Ten panel nie wysyła klucza.")
+            CommunicationApiService.AI -> Text("Konfiguracja starszego typu, tylko podgląd adresu i usunięcie zapisu. Klucz dostawcy AI powinien pozostać na zaufanym serwerze.")
             CommunicationApiService.AI_GATEWAY -> Text("Podaj adres własnego zaufanego serwera pośredniczącego oraz wydany dla aplikacji token dostępu. Nie podawaj klucza dostawcy AI. Obecnie dostępny jest wyłącznie zapis lokalny.")
             CommunicationApiService.MOODLE -> Text("Test API obsługuje adres zakończony /webservice/rest/server.php.")
             CommunicationApiService.JOOMLA -> Text("Test API obsługuje adres zakończony /api/index.php/v1/content/articles.")
@@ -58,8 +59,8 @@ internal fun CommunicationApiSettingsPanel(
         Text(if (savedEndpoint != null) "Zapisano dane tej usługi." else "Brak zapisanych danych tej usługi.")
         OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Adres HTTPS API") },
             modifier = Modifier.fillMaxWidth().testTag("$tag-endpoint"), singleLine = true,
-            enabled = ready && !busy, isError = endpoint.length > 2048)
-        CommunicationPasswordField(secret, { secret = it },
+            enabled = ready && !busy && allowsEditing, isError = endpoint.length > 2048)
+        if (allowsEditing) CommunicationPasswordField(secret, { secret = it },
             when (service.kind) {
                 CommunicationCredentialKind.API_KEY -> "Klucz API"
                 CommunicationCredentialKind.OAUTH_ACCESS_TOKEN -> "Token dostępu do serwera"
@@ -67,10 +68,10 @@ internal fun CommunicationApiSettingsPanel(
             },
             modifier = Modifier.fillMaxWidth().testTag("$tag-secret"),
             enabled = ready && !busy, maxLength = 8192)
-        Button(enabled = ready && !busy && endpoint.isNotBlank() && endpoint.length <= 2048 &&
+        if (allowsEditing) Button(enabled = ready && !busy && endpoint.isNotBlank() && endpoint.length <= 2048 &&
             secret.isNotEmpty() && secret.length <= 8192,
             modifier = Modifier.fillMaxWidth().testTag("$tag-save"), onClick = {
-                if (busy) return@Button
+                if (busy || !allowsEditing) return@Button
                 val entered = secret
                 val address = endpoint
                 busy = true
