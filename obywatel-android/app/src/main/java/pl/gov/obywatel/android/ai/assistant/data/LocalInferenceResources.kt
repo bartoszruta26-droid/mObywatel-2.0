@@ -11,6 +11,10 @@ internal object LocalInferenceResources {
 
     fun threads(preferred: Int, processors: Int = Runtime.getRuntime().availableProcessors()): Int =
         preferred.coerceIn(1, maximum(processors))
+
+    /** Preserve the stored preference; reduce only the budget of a new request. */
+    fun effectiveThreads(preferred: Int, processors: Int, powerSaving: Boolean): Int =
+        threads(preferred, processors).let { if (powerSaving) minOf(it, 2) else it }
 }
 
 /** Fixed local budgets. Persist stable names, not enum ordinals. */
