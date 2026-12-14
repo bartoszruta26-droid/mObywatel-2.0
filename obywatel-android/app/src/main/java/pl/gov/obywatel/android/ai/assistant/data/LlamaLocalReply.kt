@@ -144,7 +144,7 @@ internal object LlamaLocalReply {
                             is LlmEvent.ToolCallProposed -> error("Text-only provider required")
                         }
                     }
-                    answer.toString().takeIf { completed && (tokens ?: 0) > 0 && it.isNotBlank() }.orEmpty()
+                    answer.toString().takeIf { completed && (tokens ?: 0) > 0 && it.isNotBlank() && isValidLocalLlmText(it) }.orEmpty()
                 }.also { timedOut = it == null }
             } finally {
                 withContext(NonCancellable) { provider.release() }
