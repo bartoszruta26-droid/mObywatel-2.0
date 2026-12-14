@@ -573,8 +573,17 @@ class FileModelArtifactStore(private val rootDirectory: File) {
                 // Another version can create the common model/lock directory.
             }
         }
-        if (Files.exists(directory.toPath(), NOFOLLOW_LINKS) &&
-            !Files.isDirectory(directory.toPath(), NOFOLLOW_LINKS)) {
+        // Distinguish an absent directory from a failed filesystem inspection.
+        // Files.exists can return false when an I/O failure prevents determining
+        // existence; such a failure must never authorize registry deletion.
+        val attributes = try {
+            Files.readAttributes(directory.toPath(),
+                java.nio.file.attribute.BasicFileAttributes::class.java, NOFOLLOW_LINKS)
+        } catch (missing: java.nio.file.NoSuchFileException) {
+            if (create) throw missing
+            null
+        }
+        if (attributes != null && !attributes.isDirectory) {
             throw ModelManifestException("Ścieżka magazynu modelu nie jest katalogiem.")
         }
         if (directory.canonicalFile != directory) {
