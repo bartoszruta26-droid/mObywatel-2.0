@@ -43,9 +43,11 @@ internal class CommunicationApiProfile(
  * It does not expose a credential to an adapter whose configured endpoint differs.
  * No token is sent by this storage layer or by the public HEAD diagnostics.
  */
-internal object CommunicationApiCredentialStore {
-    private val encrypted = EncryptedFieldMapStore(
-        "owd.communication.api.credentials.v1", "communication-api-credentials.enc")
+internal class CommunicationApiCredentialStore(private val encrypted: EncryptedFieldMapStore) {
+    companion object {
+        val device = CommunicationApiCredentialStore(EncryptedFieldMapStore(
+            "owd.communication.api.credentials.v1", "communication-api-credentials.enc"))
+    }
 
     private fun load(context: Context, service: CommunicationApiService): CommunicationApiProfile? =
         encrypted.loadStrict(context)[service.name]?.let {
