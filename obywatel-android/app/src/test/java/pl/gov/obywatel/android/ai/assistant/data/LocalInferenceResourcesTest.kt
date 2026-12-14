@@ -26,4 +26,18 @@ class LocalInferenceResourcesTest {
             }
         }
     }
+
+    @Test fun profilesUseStableNamesAndSafeDefaults() {
+        for (profile in LocalReplyProfile.entries) {
+            assertEquals(profile, LocalReplyProfile.fromStored(profile.name))
+            assertTrue(profile.contextTokens in 1024..2048)
+            assertTrue(profile.outputTokens in 64..256)
+            assertTrue(profile.outputTokens < profile.contextTokens)
+        }
+        for (unknown in listOf(null, "", "0", "unknown", "extended")) {
+            assertEquals(LocalReplyProfile.STANDARD, LocalReplyProfile.fromStored(unknown))
+        }
+        assertEquals(2048, LocalReplyProfile.STANDARD.contextTokens)
+        assertEquals(128, LocalReplyProfile.STANDARD.outputTokens)
+    }
 }
