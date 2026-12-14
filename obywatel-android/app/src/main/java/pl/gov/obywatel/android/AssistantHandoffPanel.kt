@@ -54,8 +54,21 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
             "Zwróć odpowiedź JSON z polami schemaVersion=1, kind=assistant.reply, requestId (bez zmian) i answer (tekst). " +
             "Nie uznawaj przekazania za wykonanie zdalnej operacji.\n" + request.json()
         val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
-        if (runCatching { observeHandoffStage(DiagnosticStage.SHARE_CHOOSER) { context.startActivity(Intent.createChooser(share, "Przekaż polecenie do ChatGPT")) } }.isSuccess) {
-            pending = request; answer = ""; response = ""; status = "Przekazanie przygotowane — wybierz aplikację. Brak potwierdzenia odbioru."
+        // Address the installed ChatGPT app when its actual share activity is available.
+        // This is a user-initiated Android handoff, not automatic plugin invocation.
+        val direct = if (recipient == "GitHub AutoPilot" || recipient == "ChatGPT")
+            Intent(share).setPackage("com.openai.chatgpt") else null
+        val opened = runCatching {
+            observeHandoffStage(DiagnosticStage.SHARE_CHOOSER) {
+                if (direct != null && direct.resolveActivity(context.packageManager) != null) {
+                    if (runCatching { context.startActivity(direct) }.isFailure)
+                        context.startActivity(Intent.createChooser(share, "Przekaż polecenie do ChatGPT"))
+                } else context.startActivity(Intent.createChooser(share, "Przekaż polecenie do ChatGPT"))
+            }
+        }.isSuccess
+        if (opened) {
+            pending = request; answer = ""; response = ""
+            status = "Przekazanie przygotowane. W ChatGPT wybierz właściwą wtyczkę i zatwierdź polecenie. Brak potwierdzenia odbioru."
         } else status = "Nie można otworzyć udostępniania."
     }, modifier = Modifier.fillMaxWidth()) { Text("Udostępnij polecenie") }
     pending?.let { request ->
