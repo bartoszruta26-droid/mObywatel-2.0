@@ -73,7 +73,7 @@ internal fun DecorativePreviewReplay(
         )
         Spacer(Modifier.width(8.dp))
         TextButton(onClick = { state.replay() }, enabled = allowed) {
-            Text("Animuj dekorację")
+            Text("Animuj")
         }
     }
 }
