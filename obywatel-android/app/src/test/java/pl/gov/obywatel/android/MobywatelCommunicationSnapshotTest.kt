@@ -61,4 +61,41 @@ class MobywatelCommunicationSnapshotTest {
         assertEquals(2, group(root, "TOR").getInt("errorCount"))
         assertEquals("TIMEOUT", group(root, "TOR").getString("lastError"))
     }
+
+    @Test fun exportRemainsBoundedEvenForOversizedState() {
+        val log = DiagnosticBuffer(capacity = 1000).also { it.setLevel(DiagnosticLevel.DEBUG) }
+        log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MAIL, DiagnosticProtocol.IMAP_TLS,
+            DiagnosticStage.CONNECT_AND_AUTH, DiagnosticOutcome.ERROR, error = DiagnosticError.AUTHENTICATION)
+        val event = log.state.value.events.single()
+        val state = log.state.value.copy(events = listOf(event) +
+            List(1000) { event.copy(component = DiagnosticComponent.AI, error = DiagnosticError.TIMEOUT) })
+        val raw = MobywatelCommunicationSnapshot.encode(state)
+        val root = JSONObject(raw)
+        assertTrue(raw.toByteArray(Charsets.UTF_8).size <= 4096)
+        assertEquals(0, group(root, "MAIL").getInt("eventCount"))
+        assertEquals(1000, group(root, "AI").getInt("eventCount"))
+        assertEquals(1000, group(root, "AI").getInt("errorCount"))
+    }
+
+    @Test fun errorWithoutCategoryAndDisabledLoggingRemainUnambiguous() {
+        val log = DiagnosticBuffer().also { it.setLevel(DiagnosticLevel.DEBUG) }
+        log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MOODLE, DiagnosticProtocol.HTTPS,
+            DiagnosticStage.API_RESPONSE, DiagnosticOutcome.ERROR)
+        log.setLevel(DiagnosticLevel.OFF)
+        val root = JSONObject(MobywatelCommunicationSnapshot.encode(log.state.value))
+        assertEquals("OFF", root.getString("level"))
+        assertEquals(1, group(root, "MOODLE").getInt("errorCount"))
+        assertTrue(group(root, "MOODLE").isNull("lastError"))
+    }
+
+    @Test fun nonCommunicationEventsDoNotEnterTheExportEvenWhenTheyDisplaceHistory() {
+        val log = DiagnosticBuffer(capacity = 1).also { it.setLevel(DiagnosticLevel.DEBUG) }
+        log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MAIL, DiagnosticProtocol.IMAP_TLS,
+            DiagnosticStage.CONNECT_AND_AUTH, DiagnosticOutcome.ERROR, error = DiagnosticError.AUTHENTICATION)
+        log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MEDICAL, DiagnosticProtocol.LOCAL,
+            DiagnosticStage.MEDICAL_ARCHIVE_DECRYPT, DiagnosticOutcome.ERROR, error = DiagnosticError.OTHER)
+        val raw = MobywatelCommunicationSnapshot.encode(log.state.value)
+        assertEquals(0, group(JSONObject(raw), "MAIL").getInt("eventCount"))
+        assertFalse(raw.contains("MEDICAL"))
+    }
 }
