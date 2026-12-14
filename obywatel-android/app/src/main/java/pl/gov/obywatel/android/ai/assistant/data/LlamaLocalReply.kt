@@ -67,7 +67,6 @@ internal object LlamaLocalReply {
         var timedOut = false
         return try {
             val result = try {
-            try {
                 require(question.isNotBlank() && question.length <= 2000)
                 require(provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL &&
                     !provider.capabilities.supportsToolCallProposals)
