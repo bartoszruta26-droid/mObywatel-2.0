@@ -6,6 +6,9 @@ import android.speech.SpeechRecognizer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
@@ -72,6 +75,7 @@ class DictationDraftEditorTest {
         val field = compose.onNode(hasSetTextAction())
         field.performTextInput("A stary Z")
         field.performTextInputSelection(TextRange(2, 7))
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(2, 7)))
         compose.onNodeWithText("Dyktuj po polsku").performClick()
         compose.onNodeWithText(spoken).assertIsDisplayed()
         field.assertTextContains("A stary Z")
@@ -93,6 +97,7 @@ class DictationDraftEditorTest {
         val field = compose.onNode(hasSetTextAction())
         field.performTextInput("A stary Z")
         field.performTextInputSelection(TextRange(2, 7))
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(2, 7)))
         compose.onNodeWithText("Dyktuj po polsku").performClick()
         compose.onNodeWithText("Anuluj dyktowanie").assertIsDisplayed()
 
