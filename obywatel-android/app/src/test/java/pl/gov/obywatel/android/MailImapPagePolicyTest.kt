@@ -65,4 +65,32 @@ class MailImapPagePolicyTest {
         val ids = longArrayOf(1, 3)
         assertSame(ids, checkedImapPage(2, ids, 4L))
     }
+
+    @Test fun inboxIsTheOnlyCaseInsensitiveTarget() {
+        val folders = listOf("Archive", "Inbox", "archive")
+        assertEquals(listOf("Inbox"), imapSyncTargets(folders, "INBOX", false))
+        assertEquals(listOf("archive"), imapSyncTargets(folders, "archive", false))
+        assertTrue(runCatching { imapSyncTargets(folders, "ARCHIVE", false) }.isFailure)
+    }
+
+    @Test fun missingSelectionDoesNotRedirectToAnotherMailbox() {
+        val failure = runCatching { imapSyncTargets(listOf("INBOX"), "private-name", false) }
+        assertTrue(failure.isFailure)
+        assertFalse(failure.exceptionOrNull()?.message.orEmpty().contains("private-name"))
+        rejects { imapSyncTargets(emptyList(), null, true) }
+    }
+
+    @Test fun defaultAndAllFolderSelectionPreserveServerNames() {
+        val paths = listOf("Archive", "Inbox")
+        assertEquals(listOf("Inbox"), imapSyncTargets(paths, null, false))
+        assertEquals(listOf("Archive"), imapSyncTargets(paths.take(1), "", false))
+        assertEquals(paths, imapSyncTargets(paths, "unavailable", true))
+    }
+
+    @Test fun checkpointRequiresTheSameValidMailbox() {
+        checkImapCheckpoint(1L, 1L)
+        rejects { checkImapCheckpoint(1L, 2L) }
+        rejects { checkImapCheckpoint(0L, 0L) }
+        rejects { checkImapCheckpoint(-1L, -1L) }
+    }
 }

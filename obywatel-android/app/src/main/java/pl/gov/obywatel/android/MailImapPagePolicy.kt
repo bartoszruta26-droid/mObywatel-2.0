@@ -43,3 +43,20 @@ internal fun checkedImapPage(expected: Int, uids: LongArray, exclusiveUpper: Lon
     }
     return uids
 }
+
+internal fun imapSyncTargets(paths: List<String>, selected: String?, allFolders: Boolean): List<String> {
+    require(paths.isNotEmpty()) { "Serwer nie udostępnia folderów z wiadomościami." }
+    if (allFolders) return paths
+    val inbox = paths.firstOrNull { it.equals("INBOX", ignoreCase = true) }
+    val target = when {
+        selected.isNullOrEmpty() -> inbox ?: paths.first()
+        selected in paths -> selected
+        selected.equals("INBOX", ignoreCase = true) && inbox != null -> inbox
+        else -> error("Wybrany folder jest niedostępny. Odśwież listę folderów.")
+    }
+    return listOf(target)
+}
+
+internal fun checkImapCheckpoint(expected: Long, actual: Long) {
+    require(checkedImapValidity(actual) == expected) { "Folder został zmieniony. Odśwież listę." }
+}

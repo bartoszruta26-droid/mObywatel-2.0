@@ -111,30 +111,33 @@ internal object MailImapRepository {
         checkCancelled()
         if (account.imapHost.isBlank()) return syncPop(context, account, password, previous, older, fullHistory, checkCancelled)
         return connected(account, password) { store ->
+            checkCancelled()
+            val previousByPath = previous.folders.associateBy { it.path }
             val discovered = observeMailData(account, DiagnosticStage.MAIL_FOLDER_LIST) {
                 store.defaultFolder.list("*").asSequence()
+                .onEach { checkCancelled() }
                 .filter { it.type and Folder.HOLDS_MESSAGES != 0 }
                 .map { f ->
                     val role = classifyFolder(f.fullName, (f as? IMAPFolder)?.attributes?.toList().orEmpty())
-                    MailFolderEntry(f.fullName, f.fullName, role, previous.folders.firstOrNull { it.path == f.fullName }?.syncedAt ?: 0L)
+                    MailFolderEntry(f.fullName, f.fullName, role, previousByPath[f.fullName]?.syncedAt ?: 0L)
                 }.distinctBy { it.path }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path }).toList()
             }
+            checkCancelled()
             // Some servers omit INBOX from LIST. Open the canonical inbox explicitly.
             val folders = if (discovered.any { it.role == "inbox" }) discovered else {
                 val inbox = store.getFolder("INBOX")
                 if (inbox.exists() && inbox.type and Folder.HOLDS_MESSAGES != 0) {
                     listOf(MailFolderEntry(inbox.fullName, "INBOX", "inbox",
-                        previous.folders.firstOrNull { it.path == inbox.fullName }?.syncedAt ?: 0L)) + discovered
+                        previousByPath[inbox.fullName]?.syncedAt ?: 0L)) + discovered
                 } else discovered
             }
-            require(folders.isNotEmpty()) { "Serwer nie udostępnia folderów z wiadomościami." }
-            val target = selected?.takeIf { id -> folders.any { it.path == id } }
-                ?: folders.firstOrNull { it.role == "inbox" }?.path ?: folders.firstOrNull()?.path
-            val targets = if (allFolders) folders.map { it.path } else listOfNotNull(target)
-            val validPaths = folders.map { it.path }.toSet()
+            checkCancelled()
+            val paths = folders.map { it.path }
+            val targets = imapSyncTargets(paths, selected, allFolders)
+            val validPaths = paths.toSet()
             var next = MailSnapshot(folders, previous.headers.filter { it.folder in validPaths }, previous.updated)
-            save(context, account, next)
-            var persisted = next
+            // Do not replace the offline index until a folder has been opened and validated.
+            var persisted: MailSnapshot? = null
             for (currentTarget in targets) {
                 checkCancelled()
                 val folder = store.getFolder(currentTarget) as IMAPFolder
@@ -188,25 +191,29 @@ internal object MailImapRepository {
                         }
                         checkCancelled()
                         upperUid = uids.first()
-                        val now = System.currentTimeMillis()
-                        next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
-                            (next.headers.filter { it.folder != currentTarget } + known.values).sortedByDescending { it.date }, now)
-                        checkCancelled()
-                        save(context, account, next, persisted)
-                        persisted = next
                         end = range.first - 1
+                        next = next.copy(headers = (next.headers.filter { it.folder != currentTarget } + known.values)
+                            .sortedByDescending { it.date })
+                        if (scanAll && end > 0) {
+                            checkCancelled()
+                            observeMailData(account, DiagnosticStage.MAIL_UID_VALIDITY) {
+                                checkImapCheckpoint(validity, folder.uidValidity)
+                            }
+                            checkCancelled()
+                            save(context, account, next, persisted)
+                            persisted = next
+                        }
                     } while (scanAll && end > 0)
                     checkCancelled()
+                    observeMailData(account, DiagnosticStage.MAIL_UID_VALIDITY) {
+                        checkImapCheckpoint(validity, folder.uidValidity)
+                    }
                     val now = System.currentTimeMillis()
                     next = next.copy(folders = next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it }, updated = now)
+                    checkCancelled()
                     save(context, account, next, persisted)
-                        persisted = next
+                    persisted = next
                 } finally { if (folder.isOpen) folder.close(false) }
-            }
-            if (targets.isEmpty()) {
-                next = next.copy(updated = System.currentTimeMillis())
-                save(context, account, next, persisted)
-                        persisted = next
             }
             next
         }
