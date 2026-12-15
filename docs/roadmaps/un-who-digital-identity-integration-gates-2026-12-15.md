@@ -1,3 +1,4 @@
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
 <!-- SPDX-License-Identifier: EUPL-1.2 -->
 # ONZ, WHO i Digital UN ID — bramki integracji
 
