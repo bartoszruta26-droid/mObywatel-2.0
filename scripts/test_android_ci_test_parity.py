@@ -24,6 +24,26 @@ class TestParity(unittest.TestCase):
             compare(collections.Counter({("X", "a", "pass"): 1}),
                     collections.Counter({("X", "b", "pass"): 1}))
 
+    def test_duplicate_identity_is_not_hidden_by_equal_totals(self):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "TEST-X.xml").write_text(
+                '<testsuite><testcase classname="X" name="a"/>'
+                '<testcase classname="X" name="a"/>'
+                '<testcase classname="X" name="b"/></testsuite>',
+                encoding="utf-8")
+            def instrument(names):
+                return "".join(
+                    f"INSTRUMENTATION_STATUS: class=X\n"
+                    f"INSTRUMENTATION_STATUS: test={name}\n"
+                    "INSTRUMENTATION_STATUS_CODE: 0\n"
+                    for name in names
+                ) + "INSTRUMENTATION_CODE: -1\n"
+
+            gradle = gradle_results(root)
+            compare(gradle, adb_results(instrument(("a", "b", "a"))))
+            with self.assertRaisesRegex(ValueError, "identity or outcome mismatch"):
+                compare(gradle, adb_results(instrument(("a", "b", "b"))))
+
     def test_matching_failures_do_not_pass(self):
         failures = collections.Counter({("X", "a", "fail"): 1})
         with self.assertRaises(ValueError):
