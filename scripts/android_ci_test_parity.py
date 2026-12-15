@@ -30,21 +30,36 @@ def adb_results(output):
     fields = {}
     outcomes = {"0": "pass", "-1": "fail", "-2": "fail", "-3": "skip", "-4": "skip"}
     final = []
+    active = None
     for line in output.splitlines():
         status = re.fullmatch(r"INSTRUMENTATION_STATUS: (class|test)=(.*)", line)
         if status:
+            if final:
+                raise ValueError("ADB test identity after completion")
             fields[status[1]] = status[2].strip()
         code = re.fullmatch(r"INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)\s*", line)
         if code:
+            if final:
+                raise ValueError("ADB status after completion")
+            identity = (fields.get("class"), fields.get("test"))
             if code[1] in outcomes:
                 if not fields.get("class") or not fields.get("test"):
                     raise ValueError("Terminal ADB status missing test identity")
-                results[(fields["class"], fields["test"], outcomes[code[1]])] += 1
-            elif code[1] != "1":
+                if active is not None and active != identity:
+                    raise ValueError("ADB terminal status does not match started test")
+                results[(*identity, outcomes[code[1]])] += 1
+                active = None
+            elif code[1] == "1":
+                if not all(identity) or active is not None:
+                    raise ValueError("Invalid or overlapping ADB test start")
+                active = identity
+            else:
                 raise ValueError("Unknown instrumentation status " + code[1])
             fields = {}
         completion = re.fullmatch(r"INSTRUMENTATION_CODE:\s*(-?\d+)\s*", line)
         if completion:
+            if active is not None or fields:
+                raise ValueError("Unfinished ADB test at completion")
             final.append(completion[1])
     if final != ["-1"] or not results:
         raise ValueError("Incomplete or empty ADB run")
