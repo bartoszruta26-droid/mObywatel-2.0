@@ -266,8 +266,14 @@ internal object MailImapRepository {
             val count = folder.messageCount
             val known = previous.headers.filter { it.popUid.isNotBlank() }.associateBy { it.popUid }.toMutableMap()
             var end = if (older && !fullHistory && known.isNotEmpty()) {
-                val oldest = folder.messages.firstOrNull { folder.getUID(it) in known }
-                (oldest?.messageNumber ?: count + 1) - 1
+                pop3OlderHistoryEnd(count, WINDOW, checkCancelled) { range ->
+                    val messages = folder.getMessages(range.first, range.last)
+                    folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+                    messages.firstOrNull {
+                        checkCancelled()
+                        folder.getUID(it) in known
+                    }?.messageNumber
+                }
             } else count
             var next = previous
             save(context, account, next)
