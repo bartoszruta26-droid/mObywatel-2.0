@@ -24,6 +24,16 @@ def gradle_results(directory):
                     raise ValueError("Invalid Gradle suite test count")
                 if int(declared) != sum(1 for _ in suite.iter("testcase")):
                     raise ValueError("Gradle suite test count mismatch")
+            for attribute, element in (("failures", "failure"), ("errors", "error"),
+                                       ("skipped", "skipped")):
+                declared_outcome = suite.get(attribute)
+                if declared_outcome is None:
+                    continue
+                if not re.fullmatch(r"[0-9]+", declared_outcome):
+                    raise ValueError(f"Invalid Gradle suite {attribute} count")
+                actual = sum(case.find(element) is not None for case in suite.iter("testcase"))
+                if int(declared_outcome) != actual:
+                    raise ValueError(f"Gradle suite {attribute} count mismatch")
         for case in root.iter("testcase"):
             name = (case.get("classname"), case.get("name"))
             if not all(name):
