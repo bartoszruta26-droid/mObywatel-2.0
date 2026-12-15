@@ -39,4 +39,20 @@ class MailContactFiltersTest {
         assertSame(source, filterMailContacts(source, "  ", null))
         assertEquals(listOf(a, b, c, d), source)
     }
+
+    @Test fun groupSubstringAndExactSelectionRemainIndependent() {
+        val office = MailContactCodec.create("Próba A", "a@example.invalid", listOf("Praca"))
+        val remote = MailContactCodec.create("Próba B", "b@example.invalid", listOf("Praca zdalna"))
+        val other = MailContactCodec.create("Próba C", "c@example.invalid")
+        val contacts = listOf(office, remote, other)
+
+        assertEquals(listOf(office, remote), filterMailContacts(contacts, "praca", null))
+        assertEquals(listOf(remote), filterMailContacts(contacts, "praca", "Praca zdalna"))
+        assertEquals(listOf(office), filterMailContacts(contacts, "praca", "Praca"))
+        assertTrue(filterMailContacts(contacts, "zdalna", "Praca").isEmpty())
+        assertSame(contacts, filterMailContacts(contacts, "", null))
+        assertEquals(listOf("Praca"), office.groups)
+        assertEquals(listOf("Praca zdalna"), remote.groups)
+        assertTrue(other.groups.isEmpty())
+    }
 }
