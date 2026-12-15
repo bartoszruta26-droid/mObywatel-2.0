@@ -73,13 +73,17 @@ internal val publicQwenVariants = listOf(
 
 internal object AssistantPreferences {
     private fun prefs(context: Context) = context.getSharedPreferences("assistant_settings_v1", Context.MODE_PRIVATE)
-    fun mode(context: Context) = AssistantWorkMode.fromStored(prefs(context).getString("mode", null))
+    private fun storedString(context: Context, key: String): String? =
+        try { prefs(context).getString(key, null) }
+        catch (_: ClassCastException) { null }
+
+    fun mode(context: Context) = AssistantWorkMode.fromStored(storedString(context, "mode"))
     fun setMode(context: Context, mode: AssistantWorkMode) {
         check(prefs(context).edit().putString("mode", mode.name).commit())
     }
     fun preferredModel(context: Context): String? =
         QwenMcpAgentProfile.preferredModel(
-            prefs(context).getString("preferred_model", null),
+            storedString(context, "preferred_model"),
             publicQwenVariants.map { it.id }
         )
     fun inferenceThreads(context: Context): Int = LocalInferenceResources.threads(
@@ -102,8 +106,7 @@ internal object AssistantPreferences {
     }
 
     fun replyProfile(context: Context): LocalReplyProfile = LocalReplyProfile.fromStored(
-        try { prefs(context).getString("reply_profile", null) }
-        catch (_: ClassCastException) { null }
+        storedString(context, "reply_profile")
     )
 
     fun setReplyProfile(context: Context, profile: LocalReplyProfile) {
