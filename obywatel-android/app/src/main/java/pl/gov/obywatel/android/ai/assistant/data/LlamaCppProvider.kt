@@ -309,13 +309,7 @@ internal class LlamaCppProvider(
     }
 
     private fun requireValidText(text: String) {
-        require('\u0000' !in text)
-        var i = 0
-        while (i < text.length) {
-            val char = text[i++]
-            if (char.isHighSurrogate()) require(i < text.length && text[i++].isLowSurrogate())
-            else require(!char.isLowSurrogate())
-        }
+        require(isValidLocalLlmText(text))
     }
 
     private class Operation(val requestId: String, private val cancelFlow: (CancellationException) -> Unit) {

@@ -39,7 +39,9 @@ internal data class DiagnosticEvent(
     val operationId: Long? = null,
     val network: DiagnosticNetworkSnapshot? = null,
     val llmMetrics: DiagnosticLlmMetrics? = null,
-    val memorySample: DiagnosticMemorySample? = null
+    val memorySample: DiagnosticMemorySample? = null,
+    val credentialIntegrity: CommunicationCredentialIntegrity? = null,
+    val credentialAuthScope: CommunicationAuthScope? = null
 ) {
     fun reportLine(): String = buildString {
         append(Instant.ofEpochMilli(timestampMillis)).append(" #").append(sequence)
@@ -54,6 +56,8 @@ internal data class DiagnosticEvent(
         mailCapabilities?.let { append(" ").append(it.reportFields()) }
         authRefusal?.let { append(" refusal=").append(it.name) }
         credentialSelection?.let { append(" ").append(it.reportFields()) }
+        credentialIntegrity?.let { append(" ").append(it.reportFields()) }
+        credentialAuthScope?.let { append(" credentialScope=").append(it.name) }
         operationId?.let { append(" operation=").append(it) }
         network?.let { append(" ").append(it.reportFields()) }
         llmMetrics?.let { append(" ").append(it.reportFields()) }
@@ -123,7 +127,9 @@ internal class DiagnosticBuffer(private val capacity: Int = 300, notificationCap
         operationId: Long? = null,
         network: DiagnosticNetworkSnapshot? = null,
         llmMetrics: DiagnosticLlmMetrics? = null,
-        memorySample: DiagnosticMemorySample? = null
+        memorySample: DiagnosticMemorySample? = null,
+        credentialIntegrity: CommunicationCredentialIntegrity? = null,
+        credentialAuthScope: CommunicationAuthScope? = null
     ) {
         val current = mutable.value
         if (level == DiagnosticLevel.OFF || current.level == DiagnosticLevel.OFF ||
@@ -134,7 +140,11 @@ internal class DiagnosticBuffer(private val capacity: Int = 300, notificationCap
             mailCapabilities?.let { MailCapabilitySummary(it.capabilities.toSet(), it.mechanisms.toSet()) }, authRefusal, credentialSelection, operationId?.takeIf { it > 0 },
             network?.copy(transports = network.transports.toSet()),
             llmMetrics?.takeIf { component == DiagnosticComponent.AI && stage == DiagnosticStage.LLM_TOKEN_GENERATION && outcome == DiagnosticOutcome.OK },
-            memorySample?.takeIf { component == DiagnosticComponent.APP && stage == DiagnosticStage.APP_MEMORY_SAMPLE && outcome == DiagnosticOutcome.OK })
+            memorySample?.takeIf { component == DiagnosticComponent.APP && stage == DiagnosticStage.APP_MEMORY_SAMPLE && outcome == DiagnosticOutcome.OK },
+            credentialIntegrity?.takeIf { stage == DiagnosticStage.CREDENTIAL_SELECTION },
+            credentialAuthScope ?: if (stage == DiagnosticStage.CREDENTIAL_SELECTION &&
+                (credentialIntegrity != null || credentialSelection != null)) CommunicationAuthScope.APP_MANAGED_PASSWORD
+                else communicationAuthScope(component, protocol, stage))
         val forNotification = level == DiagnosticLevel.DEBUG || level == DiagnosticLevel.ERROR
         // Record at the producer, including workers without an active screen. VERBOSE cannot evict DEBUG/ERROR.
         mutable.value = current.copy(events = (current.events + event).takeLast(capacity),

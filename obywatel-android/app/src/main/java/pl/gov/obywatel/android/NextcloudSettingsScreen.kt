@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -75,17 +74,18 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                         modifier = Modifier.fillMaxWidth(), enabled = loaded && !busy, singleLine = true)
                     OutlinedTextField(login, { if (it.length <= 256) login = it }, label = { Text("Nazwa użytkownika") },
                         modifier = Modifier.fillMaxWidth(), enabled = loaded && !busy, singleLine = true)
-                    OutlinedTextField(secret, { if (it.length <= 512) secret = it }, label = { Text("Hasło aplikacyjne Nextcloud") },
-                        modifier = Modifier.fillMaxWidth(), enabled = loaded && !busy, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation())
+                    CommunicationPasswordField(secret, { secret = it }, "Hasło aplikacyjne Nextcloud",
+                        modifier = Modifier.fillMaxWidth(), enabled = loaded && !busy, maxLength = 512)
                     Text("Utwórz osobne hasło aplikacyjne w ustawieniach bezpieczeństwa Nextcloud. Nie wpisuj głównego hasła. Zapis szyfrowany; nie jest udostępniany AI ani AutoPilotowi.")
-                    Button(enabled = loaded && !busy && !storageError && secret.isNotBlank() && login.isNotBlank() && server.isNotBlank(),
+                    Button(enabled = loaded && !busy && !storageError && secret.isNotBlank() && secret.length <= 512 && login.isNotBlank() && server.isNotBlank(),
                         onClick = {
                             val address = server.trim(); val user = login.trim(); val token = secret
                             secret = ""
                             operation {
                                 val candidate = NextcloudAccount(address, user, token)
                                 withContext(Dispatchers.IO) {
+                                    verifyCommunicationPassword(DiagnosticComponent.NEXTCLOUD, DiagnosticProtocol.HTTPS,
+                                        candidate.appPassword, input = token)
                                     NextcloudClient(candidate).test()
                                     NextcloudAccountStore.save(context, candidate)
                                 }

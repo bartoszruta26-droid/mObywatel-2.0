@@ -17,6 +17,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 import pl.gov.obywatel.android.ai.catalog.*
+import pl.gov.obywatel.android.DiagnosticBuffer
+import pl.gov.obywatel.android.DiagnosticLevel
+import pl.gov.obywatel.android.DiagnosticOutcome
+import pl.gov.obywatel.android.DiagnosticStage
+import pl.gov.obywatel.android.DiagnosticError
 
 /** Synthetic signed fixtures verify the production resolver, never provision an application key. */
 class VerifiedLlamaModelSourceTest {
@@ -75,6 +80,30 @@ class VerifiedLlamaModelSourceTest {
         }
     }
 
+    @Test fun rechecksAvailableRamAfterHashVerification() = runBlocking {
+        val f = fixture()
+        var samples = 0
+        val source = VerifiedLlamaModelSource(f.catalog, f.registry, f.store) {
+            samples++
+            DeviceModelProfile(setOf("arm64-v8a"), if (samples == 1) 1_000_000L else 1L, 0)
+        }
+        expect<LlamaDeviceIncompatibleException> { source.resolve(LlmModelId("synthetic")) }
+        assertEquals(2, samples)
+        assertEquals(f.record, f.registry.list().single())
+    }
+
+    @Test fun sufficientRamAtBothChecksPermitsResolutionWithoutPollingAfterLoad() = runBlocking {
+        val f = fixture()
+        var samples = 0
+        val source = VerifiedLlamaModelSource(f.catalog, f.registry, f.store) {
+            samples++
+            DeviceModelProfile(setOf("arm64-v8a"), 1_000_000, 0)
+        }
+        val model = source.resolve(LlmModelId("synthetic"))
+        repeat(3) { model.assertCurrent() }
+        assertEquals(2, samples)
+    }
+
     @Test fun revokingSigningKeyInvalidatesBothNewResolutionAndExistingProof() = runBlocking {
         val f = fixture()
         val resolved = f.source.resolve(LlmModelId("synthetic"))
@@ -92,6 +121,84 @@ class VerifiedLlamaModelSourceTest {
         f.anchor.value = ModelManifestCheckpoint(2, "a".repeat(64))
         expect<ModelManifestException> { resolved.assertCurrent() }
     }
+
+    @Test fun installedArtifactPreflightDoesNotActivateAnInactiveModel() {
+        val f = fixture()
+        f.registry.upsert(f.record.copy(active = false))
+        val before = f.registry.list()
+        val coordinator = coordinator(f)
+        coordinator.verifyInstalledForActivation(f.record.id, f.record.version)
+        assertEquals(before, f.registry.list())
+        assertFalse(f.registry.list().single().active)
+        coordinator.activate(f.record.id, f.record.version)
+        assertTrue(f.registry.list().single().active)
+    }
+
+    @Test fun preflightRejectsTamperedArtifactWithoutChangingRegistry() {
+        val f = fixture()
+        f.registry.upsert(f.record.copy(active = false))
+        val before = f.registry.list()
+        f.artifact.writeBytes(ByteArray(f.bytes.size) { 42 })
+        assertThrows(ModelManifestException::class.java) {
+            coordinator(f).verifyInstalledForActivation(f.record.id, f.record.version)
+        }
+        assertEquals(before, f.registry.list())
+    }
+
+    @Test fun exactActiveVersionMustMatchTheRequestedVersion() = runBlocking {
+        val f = fixture()
+        expect<LlamaModelUnavailableException> { f.source.resolveVersion(LlmModelId("synthetic"), "2") }
+        val model = f.source.resolveVersion(LlmModelId("synthetic"), "1")
+        assertEquals(f.artifact.canonicalFile, model.file.canonicalFile)
+    }
+
+    @Test fun activePreflightDoesNotModifyRegistryOrRequireNativeModel() = runBlocking {
+        val f = fixture()
+        val before = f.registry.list()
+        assertEquals(ActiveModelPreflight.VERIFIED_ARTIFACT, coordinator(f).preflightActiveModel())
+        assertEquals(before, f.registry.list())
+        f.registry.upsert(f.record.copy(active = false))
+        assertEquals(ActiveModelPreflight.NO_ACTIVE_MODEL, coordinator(f).preflightActiveModel())
+        assertFalse(f.registry.list().single().active)
+    }
+
+    @Test fun activePreflightRejectsChangedBytesAndRevokedProof() = runBlocking {
+        val f = fixture()
+        f.artifact.writeBytes(ByteArray(f.bytes.size) { 42 })
+        assertEquals(ActiveModelPreflight.MODEL_UNAVAILABLE, coordinator(f).preflightActiveModel())
+        f.artifact.writeBytes(f.bytes)
+        f.revokeKey()
+        assertEquals(ActiveModelPreflight.MODEL_UNAVAILABLE, coordinator(f).preflightActiveModel())
+    }
+
+    @Test fun activePreflightCorrelatesTypedDiagnosticsWithoutArtifactPaths() = runBlocking {
+        val f = fixture()
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+        assertEquals(ActiveModelPreflight.VERIFIED_ARTIFACT, coordinator(f).preflightActiveModel(log))
+        val success = log.state.value.events
+        assertEquals(listOf(DiagnosticLevel.VERBOSE, DiagnosticLevel.DEBUG), success.map { it.level })
+        assertEquals(listOf(DiagnosticOutcome.START, DiagnosticOutcome.OK), success.map { it.outcome })
+        assertNotNull(success.first().operationId)
+        assertEquals(success.first().operationId, success.last().operationId)
+        assertTrue(success.all { it.stage == DiagnosticStage.AI_MODEL_VERIFY })
+        f.registry.upsert(f.record.copy(active = false))
+        assertEquals(ActiveModelPreflight.NO_ACTIVE_MODEL, coordinator(f).preflightActiveModel(log))
+        val failure = log.state.value.events.takeLast(2)
+        assertEquals(DiagnosticLevel.ERROR, failure.last().level)
+        assertEquals(DiagnosticError.SERVICE_UNAVAILABLE, failure.last().error)
+        assertEquals(failure.first().operationId, failure.last().operationId)
+        assertNotEquals(success.first().operationId, failure.first().operationId)
+        assertEquals(listOf(success.last(), failure.last()), log.state.value.notificationEvents)
+        assertFalse(log.report().contains(f.artifact.absolutePath))
+    }
+
+    private fun coordinator(f: Fixture) = ModelInstallationCoordinator(
+        f.catalog, object : ModelArtifactDownloader {
+            override fun download(model: AiModelDescriptor): File = error("No download expected")
+            override fun discard(model: AiModelDescriptor) = Unit
+        }, f.store, f.registry,
+        { DeviceModelProfile(setOf("arm64-v8a"), 1_000_000, 0) }
+    )
 
     private suspend inline fun <reified T : Throwable> expect(crossinline action: suspend () -> Unit) {
         try { action(); fail("Expected ${T::class.java.simpleName}") }

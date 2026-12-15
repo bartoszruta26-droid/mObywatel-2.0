@@ -3,6 +3,25 @@
 package pl.gov.obywatel.android.ai.catalog
 
 import java.io.File
+import pl.gov.obywatel.android.ai.assistant.data.LlamaCppProvider
+import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheck
+import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
+import pl.gov.obywatel.android.ai.assistant.data.LlamaModelSource
+import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
+import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
+import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceAdmission
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
+import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
+import pl.gov.obywatel.android.ai.assistant.data.LlamaModelUnavailableException
+import pl.gov.obywatel.android.ai.assistant.data.LlamaDeviceIncompatibleException
+import pl.gov.obywatel.android.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
+import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
 import java.io.FileInputStream
 import java.io.IOException
 import java.util.concurrent.CancellationException
@@ -11,6 +30,9 @@ import pl.gov.obywatel.android.DiagnosticComponent
 import pl.gov.obywatel.android.DiagnosticProtocol
 import pl.gov.obywatel.android.DiagnosticStage
 import pl.gov.obywatel.android.observeCommunication
+
+/** Snapshot of verified local artifact state, not proof of successful inference. */
+internal enum class ActiveModelPreflight { VERIFIED_ARTIFACT, NO_ACTIVE_MODEL, MODEL_UNAVAILABLE, DEVICE_INCOMPATIBLE, BUSY, FAILED }
 
 enum class ModelInstallDiagnosticPhase { STATE_OBSERVER, DOWNLOAD_CLEANUP }
 
@@ -257,8 +279,22 @@ class ModelInstallationCoordinator(
         return ModelInstallationReport(checkNotNull(installedRecord), diagnostics.toList())
     }
 
+    /** Read-only revalidation of an installed artifact. This does not load a model,
+     * establish runtime readiness, or alter the selected version. Run on IO. */
+    @Synchronized
+    fun verifyInstalledForActivation(modelId: String, version: String) {
+        validateInstalledForActivation(modelId, version)
+        catalog.withCurrentProof { Unit }
+    }
+
     @Synchronized
     fun activate(modelId: String, version: String) {
+        validateInstalledForActivation(modelId, version)
+        // Revalidate and commit activation under the same trust-store lock.
+        catalog.withCurrentProof { registry.setActive(modelId, version) }
+    }
+
+    private fun validateInstalledForActivation(modelId: String, version: String) {
         catalog.assertCurrent()
         val record = registry.list().singleOrNull { it.id == modelId && it.version == version }
             ?: throw IllegalArgumentException("Model nie jest zainstalowany.")
@@ -289,8 +325,97 @@ class ModelInstallationCoordinator(
                 "Urządzenie nie spełnia aktualnych wymagań modelu: ${compatibility.reasons.joinToString(" ")}"
             )
         }
-        // Revalidate and commit activation under the same trust-store lock.
-        catalog.withCurrentProof { registry.setActive(modelId, version) }
+    }
+
+    /** Explicit preflight: verify exact active artifact without starting JNI. */
+    internal suspend fun preflightActiveModel(diagnosticLog: DiagnosticBuffer = AppDiagnostics.log): ActiveModelPreflight = LocalInferenceAdmission.shared.runOrBusy(
+        onBusy = { ActiveModelPreflight.BUSY }
+    ) {
+        val operation = DiagnosticOperationIds.next()
+        val startedAt = System.nanoTime()
+        fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
+            diagnosticLog.record(level, DiagnosticComponent.AI, DiagnosticProtocol.LOCAL,
+                DiagnosticStage.AI_MODEL_VERIFY, outcome, error = error, operationId = operation,
+                elapsedMillis = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0))
+        }
+        record(DiagnosticLevel.VERBOSE, DiagnosticOutcome.START)
+        val result = try {
+            withContext(Dispatchers.IO) {
+                catalog.assertCurrent()
+                val record = registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
+                    ?: return@withContext ActiveModelPreflight.NO_ACTIVE_MODEL
+                val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
+                source.resolveVersion(LlmModelId(record.id), record.version).assertCurrent()
+                ActiveModelPreflight.VERIFIED_ARTIFACT
+            }
+        } catch (cancelled: CancellationException) {
+            record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
+            throw cancelled
+        } catch (_: LlamaDeviceIncompatibleException) {
+            ActiveModelPreflight.DEVICE_INCOMPATIBLE
+        } catch (_: LlamaModelUnavailableException) {
+            ActiveModelPreflight.MODEL_UNAVAILABLE
+        } catch (_: ModelManifestException) {
+            ActiveModelPreflight.MODEL_UNAVAILABLE
+        } catch (_: Exception) {
+            ActiveModelPreflight.FAILED
+        }
+        try {
+            currentCoroutineContext().ensureActive()
+        } catch (cancelled: CancellationException) {
+            record(DiagnosticLevel.DEBUG, DiagnosticOutcome.CANCELLED)
+            throw cancelled
+        }
+        when (result) {
+            ActiveModelPreflight.VERIFIED_ARTIFACT -> record(DiagnosticLevel.DEBUG, DiagnosticOutcome.OK)
+            ActiveModelPreflight.FAILED -> record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.OTHER)
+            else -> record(DiagnosticLevel.ERROR, DiagnosticOutcome.ERROR, DiagnosticError.SERVICE_UNAVAILABLE)
+        }
+        result
+    }
+
+    /** Local diagnostic, limited to a verified active model and a fixed synthetic prompt.
+     * The resolver revalidates the precise version on the inference worker. */
+    internal suspend fun checkLocalGeneration(modelId: String, version: String): LlamaGenerationCheckResult = LocalInferenceAdmission.shared.runOrBusy(
+        onBusy = { LlamaGenerationCheckResult.BUSY }
+    ) {
+        val id = LlmModelId(modelId)
+        val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
+        val provider = LlamaCppProvider(
+            models = LlamaModelSource { requested ->
+                require(requested == id)
+                source.resolveVersion(requested, version)
+            },
+            contextTokens = 512,
+            threads = 2
+        )
+        LlamaGenerationCheck.check(provider, id)
+    }
+
+    /** User-initiated bounded local reply with a currently selected verified model.
+     * Selection is read locally; the worker rechecks the exact artifact and version. */
+    internal suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
+        onPreview: (String) -> Unit = {},
+        onMetrics: (LocalReplyMetrics) -> Unit = {},
+        preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS,
+        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? = LocalInferenceAdmission.shared.runOrBusy(
+        onBusy = { null }
+    ) {
+        val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            catalog.assertCurrent()
+            registry.list().singleOrNull { it.task == AiModelTask.LLM && it.active }
+        } ?: return@runOrBusy null
+        val id = LlmModelId(record.id)
+        val source = VerifiedLlamaModelSource(catalog, registry, artifactStore, deviceProfile)
+        val provider = LlamaCppProvider(
+            models = LlamaModelSource { requested ->
+                require(requested == id)
+                source.resolveVersion(requested, record.version)
+            },
+            contextTokens = profile.contextTokens,
+            threads = LocalInferenceResources.threads(preferredThreads)
+        )
+        LlamaLocalReply.generate(provider, id, question, history, onPreview = onPreview, onMetrics = onMetrics, profile = profile)
     }
 
     @Synchronized

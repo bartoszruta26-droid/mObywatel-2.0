@@ -4,6 +4,7 @@ package pl.gov.obywatel.android.network.tor
 
 import android.content.Context
 import okhttp3.OkHttpClient
+import pl.gov.obywatel.android.CommunicationAuthScope
 import pl.gov.obywatel.android.CommunicationObservation
 import pl.gov.obywatel.android.DiagnosticComponent
 import pl.gov.obywatel.android.DiagnosticProtocol
@@ -42,7 +43,8 @@ object TorEndpointProbe {
         val result = runCatching {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(endpoint.host, endpoint.port))
             val client = OkHttpClient.Builder().proxy(proxy)
-                .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.TOR, protocol = DiagnosticProtocol.SOCKS_HTTPS))
+                .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.TOR, protocol = DiagnosticProtocol.SOCKS_HTTPS,
+                    credentialScope = CommunicationAuthScope.NO_APP_CREDENTIALS))
                 .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
                 .callTimeout(12, TimeUnit.SECONDS).followRedirects(false).cache(null).build()
             val request = Request.Builder().url("https://check.torproject.org/api/ip")

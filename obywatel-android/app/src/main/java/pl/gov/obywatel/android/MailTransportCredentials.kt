@@ -9,10 +9,12 @@ package pl.gov.obywatel.android
 internal fun <T> withExactMailCredentials(
     account: MailAccountConfig,
     password: String,
+    protocol: DiagnosticProtocol? = null,
     connect: (login: String, password: String) -> T
 ): T {
     require(password.isNotEmpty()) { "Uzupełnij hasło poczty." }
     val login = account.login.ifBlank { account.address }
     require(login.isNotBlank()) { "Uzupełnij login poczty." }
-    return connect(login, password)
+    val exact = protocol?.let { verifyCommunicationPassword(DiagnosticComponent.MAIL, it, password) } ?: password
+    return connect(login, exact)
 }

@@ -31,13 +31,19 @@ internal class VerifiedLlamaModelSource(
     private val artifacts: FileModelArtifactStore,
     private val deviceProfile: () -> DeviceModelProfile
 ) : LlamaModelSource {
-    override suspend fun resolve(modelId: LlmModelId): LlamaModelFile {
+    override suspend fun resolve(modelId: LlmModelId): LlamaModelFile =
+        resolveVersion(modelId, null)
+
+    suspend fun resolveVersion(modelId: LlmModelId, expectedVersion: String?): LlamaModelFile {
         val coroutine = currentCoroutineContext()
         coroutine.ensureActive()
         catalog.assertCurrent()
         val record = registry.list().singleOrNull {
             it.id == modelId.value && it.task == AiModelTask.LLM && it.active
         } ?: throw LlamaModelUnavailableException()
+        if (expectedVersion != null && record.version != expectedVersion) {
+            throw LlamaModelUnavailableException()
+        }
         val descriptor = catalog.find(record.id, record.version)
             ?: throw LlamaModelUnavailableException()
         if (descriptor.task != AiModelTask.LLM || descriptor.runtimeId != RUNTIME_ID ||
@@ -63,6 +69,14 @@ internal class VerifiedLlamaModelSource(
             if (registry.list().none { it == record }) throw LlamaModelUnavailableException()
             artifacts.requireInstalledArtifact(record.id, record.version, record.artifactPath)
             Unit
+        }
+        checkCurrent()
+        // Hash verification may take appreciable time for a large artifact.
+        // Refresh compatibility before native allocation; do not enforce the
+        // pre-load free-memory threshold again after the model is loaded.
+        coroutine.ensureActive()
+        if (!ModelCompatibilityChecker.checkForActivation(descriptor, deviceProfile()).compatible) {
+            throw LlamaDeviceIncompatibleException()
         }
         checkCurrent()
         return LlamaModelFile(file, checkCurrent)

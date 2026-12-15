@@ -9,14 +9,15 @@ import okhttp3.Response
 internal class IntegrationDiagnosticInterceptor(
     private val component: DiagnosticComponent,
     private val log: DiagnosticBuffer = AppDiagnostics.log,
-    private val protocol: DiagnosticProtocol = DiagnosticProtocol.HTTPS
+    private val protocol: DiagnosticProtocol = DiagnosticProtocol.HTTPS,
+    private val credentialScope: CommunicationAuthScope? = null
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val operation = DiagnosticOperationIds.next()
         val start = System.nanoTime()
         fun elapsed() = ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(0)
         log.record(DiagnosticLevel.VERBOSE, component, protocol,
-            DiagnosticStage.HTTP_REQUEST, DiagnosticOutcome.START, operationId = operation)
+            DiagnosticStage.HTTP_REQUEST, DiagnosticOutcome.START, operationId = operation, credentialAuthScope = credentialScope)
         return try {
             val response = chain.proceed(chain.request())
             log.record(
@@ -26,7 +27,8 @@ internal class IntegrationDiagnosticInterceptor(
                 elapsedMillis = elapsed(),
                 error = communicationHttpError(response.code),
                 httpStatus = response.code,
-                operationId = operation
+                operationId = operation,
+                credentialAuthScope = credentialScope
             )
             response
         } catch (failure: Exception) {
@@ -35,7 +37,7 @@ internal class IntegrationDiagnosticInterceptor(
                 component, protocol, DiagnosticStage.HTTP_REQUEST,
                 if (cancelled) DiagnosticOutcome.CANCELLED else DiagnosticOutcome.ERROR,
                 elapsedMillis = elapsed(), error = if (cancelled) null else diagnosticError(failure),
-                operationId = operation)
+                operationId = operation, credentialAuthScope = credentialScope)
             throw failure
         }
     }

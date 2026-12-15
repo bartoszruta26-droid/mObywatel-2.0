@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+# SPDX-License-Identifier: EUPL-1.2
+"""Observe bounded scalar Qwen2 metadata before the first GGUF array."""
+import argparse
+import json
+import os
+import re
+import stat
+import struct
+from pathlib import Path
+
+from scripts.inspect_qwen_gguf_header import HEADER_SIZE, inspect_header
+
+MAX_BYTES = 2 * 1024 * 1024
+MAX_ENTRIES = 4096
+MAX_KEY_BYTES = 4096
+MAX_STRING_BYTES = 256 * 1024
+WIDTHS = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1,
+          10: 8, 11: 8, 12: 8}
+NUMERIC_KEYS = frozenset({
+    "qwen2.context_length", "qwen2.embedding_length", "qwen2.block_count",
+    "qwen2.attention.head_count", "qwen2.attention.head_count_kv",
+    "qwen2.attention.key_length", "qwen2.attention.value_length",
+})
+
+
+class PrefixLimit(Exception):
+    pass
+
+
+class Reader:
+    def __init__(self, stream):
+        self.stream = stream
+        self.consumed = HEADER_SIZE
+
+    def read(self, size):
+        if size > MAX_BYTES - self.consumed:
+            raise PrefixLimit("BYTE_LIMIT")
+        raw = self.stream.read(size)
+        self.consumed += len(raw)
+        if len(raw) != size:
+            raise ValueError("Truncated metadata")
+        return raw
+
+    def number(self, fmt):
+        return struct.unpack(fmt, self.read(struct.calcsize(fmt)))[0]
+
+    def string(self, limit, reason):
+        size = self.number("<Q")
+        if size > limit:
+            raise PrefixLimit(reason)
+        return self.read(size).decode("utf-8", errors="strict")
+
+
+def inspect_metadata(stream):
+    header = inspect_header(stream)
+    if header["result"] != "HEADER_OBSERVED":
+        return header
+    reader = Reader(stream)
+    seen = set()
+    observed = {}
+    stop = "ALL_ENTRIES"
+    try:
+        for _ in range(min(header["metadataCount"], MAX_ENTRIES)):
+            key = reader.string(MAX_KEY_BYTES, "KEY_LIMIT")
+            if not re.fullmatch(r"[a-z0-9_]+(?:\.[a-z0-9_]+)*", key) or key in seen:
+                raise ValueError("Invalid metadata key")
+            kind = reader.number("<I")
+            if kind == 9:
+                raise PrefixLimit("ARRAY_NOT_READ")
+            if kind == 8:
+                value = reader.string(MAX_STRING_BYTES, "STRING_LIMIT")
+            elif kind in WIDTHS:
+                value = reader.read(WIDTHS[kind])
+                if kind == 7 and value not in (b"\x00", b"\x01"):
+                    raise ValueError("Invalid boolean")
+            else:
+                raise ValueError("Unknown metadata type")
+            if key == "general.architecture":
+                if kind != 8:
+                    raise ValueError("Unexpected architecture type")
+                observed[key] = "qwen2" if value == "qwen2" else "OTHER"
+            elif key in NUMERIC_KEYS:
+                if kind not in (4, 10):
+                    raise ValueError("Unexpected numeric type")
+                numeric = int.from_bytes(value, "little")
+                if numeric == 0:
+                    raise ValueError("Zero dimension")
+                observed[key] = numeric
+            seen.add(key)
+        if header["metadataCount"] > MAX_ENTRIES:
+            stop = "ENTRY_LIMIT"
+    except PrefixLimit as limit:
+        stop = str(limit)
+    except ValueError:
+        return {"result": "INVALID_OR_TRUNCATED_METADATA"}
+    return {**header, "result": "PREFIX_OBSERVED", "stopReason": stop,
+            "entriesObserved": len(seen), "bytesRead": reader.consumed,
+            "observed": observed}
+
+
+def inspect_file(path):
+    try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            return {"result": "NOT_REGULAR_FILE"}
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) |
+                     getattr(os, "O_BINARY", 0))
+        with os.fdopen(fd, "rb", buffering=0) as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return {"result": "NOT_REGULAR_FILE"}
+            return inspect_metadata(stream)
+    except OSError:
+        return {"result": "IO_ERROR"}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file", type=Path)
+    result = inspect_file(parser.parse_args(argv).file)
+    print(json.dumps({"scope": "SCALAR_METADATA_PREFIX_ONLY", **result}, sort_keys=True))
+    return 0 if result["result"] == "PREFIX_OBSERVED" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

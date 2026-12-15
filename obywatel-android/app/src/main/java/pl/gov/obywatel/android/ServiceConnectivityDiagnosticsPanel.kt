@@ -51,7 +51,7 @@ internal fun testServiceConnectivity(component: DiagnosticComponent, input: Stri
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS)
             .eventListenerFactory(IntegrationNetworkEvents.factory(component))
-            .addInterceptor(IntegrationDiagnosticInterceptor(component))
+            .addInterceptor(IntegrationDiagnosticInterceptor(component, credentialScope = CommunicationAuthScope.NO_APP_CREDENTIALS))
             .build()
         client.newCall(Request.Builder().url(url).head().build()).execute().use { it.code }
     }
@@ -79,6 +79,12 @@ internal fun ServiceConnectivityDiagnosticsPanel() {
                 status = component.name + ": " + diagnosticError(failure).name + ". Sprawdź rejestr."
             } finally { busy = false }
         }
+    }
+    CollapsibleGraphicSettingsSection("Moodle — token API") {
+        CommunicationApiSettingsPanel(CommunicationApiService.MOODLE)
+    }
+    CollapsibleGraphicSettingsSection("Joomla — token API") {
+        CommunicationApiSettingsPanel(CommunicationApiService.JOOMLA)
     }
     CollapsibleGraphicSettingsSection("Usługi — niezależny test HTTPS") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

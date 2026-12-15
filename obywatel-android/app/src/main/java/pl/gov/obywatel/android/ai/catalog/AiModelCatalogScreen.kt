@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android.ai.catalog
 
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
+import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
+import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
+import pl.gov.obywatel.android.ai.assistant.data.LlamaGenerationCheckResult
+import pl.gov.obywatel.android.ai.assistant.data.VerifiedLlamaModelSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +75,23 @@ internal class VerifiedModelManagement(
         // Keep the installed model if runtime readiness prevents activation.
         activate(id, version)
     }
+    fun verifyInstalled(id: String, version: String) {
+        catalog.assertCurrent()
+        require(catalog.find(id, version)?.task == AiModelTask.LLM)
+        coordinator.verifyInstalledForActivation(id, version)
+    }
+    suspend fun preflightActiveModel(): ActiveModelPreflight = coordinator.preflightActiveModel()
+
+    suspend fun checkGeneration(id: String, version: String): LlamaGenerationCheckResult =
+        coordinator.checkLocalGeneration(id, version)
+
+    suspend fun generateLocalReply(question: String, history: List<LlmMessage> = emptyList(),
+        onPreview: (String) -> Unit = {},
+        onMetrics: (LocalReplyMetrics) -> Unit = {},
+        preferredThreads: Int = LocalInferenceResources.DEFAULT_THREADS,
+        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? =
+        coordinator.generateLocalReply(question, history, onPreview, onMetrics, preferredThreads, profile)
+
     fun activate(id: String, version: String) {
         catalog.assertCurrent()
         val model = requireNotNull(catalog.find(id, version))
@@ -107,11 +130,13 @@ private fun AiModelCatalogContent(
     var loading by remember { mutableStateOf(true) }
     var installedSnapshotKnown by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var verificationMessage by remember { mutableStateOf<String?>(null) }
     var pendingRemoval by remember { mutableStateOf<InstalledModelRecord?>(null) }
 
     suspend fun refresh() {
         loading = true
         installedSnapshotKnown = false
+        verificationMessage = null
         error = null
         try {
             installed = withContext(Dispatchers.IO) { maintenance.installed() }
@@ -147,6 +172,49 @@ private fun AiModelCatalogContent(
             } finally { busy = false }
         }
     }
+    fun verify(model: AiModelDescriptor) {
+        val service = management ?: return
+        if (busy || loading || !installedSnapshotKnown) return
+        busy = true
+        error = null
+        verificationMessage = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { service.verifyInstalled(model.id, model.version) }
+                verificationMessage = "Sprawdzono artefakt i wymagania urządzenia: " + model.displayName +
+                    ". Wynik nie potwierdza załadowania modelu ani działania inferencji."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                error = "Nie potwierdzono poprawności artefaktu lub aktualnej zgodności urządzenia."
+            } finally { busy = false }
+        }
+    }
+    fun checkGeneration(model: AiModelDescriptor) {
+        val service = management ?: return
+        if (busy || loading || !installedSnapshotKnown) return
+        if (installed.none { it.id == model.id && it.version == model.version && it.active }) return
+        busy = true
+        error = null
+        verificationMessage = null
+        scope.launch {
+            try {
+                val result = service.checkGeneration(model.id, model.version)
+                verificationMessage = when (result) {
+                    LlamaGenerationCheckResult.GENERATED_TEXT -> "Lokalna próba generowania tekstu zakończona pomyślnie. Nie potwierdza połączenia MCP."
+                    LlamaGenerationCheckResult.NO_RESULT -> "Model nie wygenerował tekstu w próbie lokalnej."
+                    LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas próby lokalnej."
+                    LlamaGenerationCheckResult.FAILED -> "Nie potwierdzono lokalnego generowania tekstu."
+                    LlamaGenerationCheckResult.BUSY -> "Inne lokalne generowanie jest w toku. Ponów próbę po jego zakończeniu."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                error = "Nie udało się wykonać lokalnej próby."
+            } finally { busy = false }
+        }
+    }
+
     fun remove(record: InstalledModelRecord) {
         if (busy || loading || !installedSnapshotKnown) return
         pendingRemoval = null
@@ -217,6 +285,7 @@ private fun AiModelCatalogContent(
         if (busy) Text("Trwa operacja na modelu.")
         if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Możesz przeglądać instalacje i usuwać nieaktywne wersje.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        verificationMessage?.let { Text(it, modifier = Modifier.testTag("model-verification-status"), style = MaterialTheme.typography.bodySmall) }
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("model-operation-error"))
@@ -245,6 +314,13 @@ private fun AiModelCatalogContent(
                             }
                             else if (!record.active) Button(onClick = { perform(true, model) }, enabled = !busy && installedSnapshotKnown) { Text("Aktywuj model") }
                             if (record != null) {
+                                OutlinedButton(onClick = { verify(model) }, enabled = !busy && installedSnapshotKnown,
+                                    modifier = Modifier.testTag("model-verify:${record.id}:${record.version}")) { Text("Sprawdź plik modelu") }
+                                if (record.active && model.runtimeId == VerifiedLlamaModelSource.RUNTIME_ID &&
+                                    model.artifactFormat.equals("GGUF", ignoreCase = true)) {
+                                    OutlinedButton(onClick = { checkGeneration(model) }, enabled = !busy && installedSnapshotKnown,
+                                        modifier = Modifier.testTag("model-generate-check:${record.id}:${record.version}")) { Text("Sprawdź generowanie lokalne") }
+                                }
                                 RemoveModelButton(record, enabled = !busy && installedSnapshotKnown) { pendingRemoval = record }
                             }
                         }

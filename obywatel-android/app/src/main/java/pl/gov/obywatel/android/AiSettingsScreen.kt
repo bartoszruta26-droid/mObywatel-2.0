@@ -17,7 +17,12 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheck
+import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
+import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
+import pl.gov.obywatel.android.ai.catalog.ActiveModelPreflight
 import pl.gov.obywatel.android.ai.catalog.InstalledModelMaintenance
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
 import kotlinx.coroutines.Dispatchers
@@ -34,14 +39,18 @@ internal enum class AssistantWorkMode(val label: String, val local: Boolean, val
     }
 }
 
-internal data class PublicQwenVariant(val family: String, val filename: String, val quantization: String, val approxMb: Int) {
+internal data class PublicQwenVariant(val family: String, val filename: String, val quantization: String, val approxMb: Int,
+    val sourceRevision: String = "main") {
     val id: String get() = "$family/$filename"
-    val source: String get() = "https://huggingface.co/Qwen/$family/blob/main/$filename"
-    val download: String get() = "https://huggingface.co/Qwen/$family/resolve/main/$filename?download=true"
+    val source: String get() = "https://huggingface.co/Qwen/$family/blob/$sourceRevision/$filename"
+    val download: String get() = "https://huggingface.co/Qwen/$family/resolve/$sourceRevision/$filename?download=true"
 }
 
 // Discovery only: these public links are not signed installation descriptors.
 internal val publicQwenVariants = listOf(
+    PublicQwenVariant(QwenMcpAgentProfile.DEFAULT_FAMILY, QwenMcpAgentProfile.DEFAULT_FILE, "Q4_K_M", 491,
+        QwenMcpAgentProfile.DEFAULT_SOURCE_REVISION),
+    PublicQwenVariant("Qwen2.5-Coder-1.5B-Instruct-GGUF", "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "Q4_K_M", 1120),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q2_k.gguf", "Q2_K", 415),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_0.gguf", "Q4_0", 429),
     PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q3_k_m.gguf", "Q3_K_M", 432),
@@ -60,16 +69,50 @@ internal val publicQwenVariants = listOf(
     PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q6_k.gguf", "Q6_K", 1460),
     PublicQwenVariant("Qwen3-1.7B-GGUF", "Qwen3-1.7B-Q8_0.gguf", "Q8_0", 1830),
     PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q8_0.gguf", "Q8_0", 1890),
-)
+).sortedBy { it.approxMb }
 
 internal object AssistantPreferences {
     private fun prefs(context: Context) = context.getSharedPreferences("assistant_settings_v1", Context.MODE_PRIVATE)
-    fun mode(context: Context) = AssistantWorkMode.fromStored(prefs(context).getString("mode", null))
+    private fun storedString(context: Context, key: String): String? =
+        try { prefs(context).getString(key, null) }
+        catch (_: ClassCastException) { null }
+
+    fun mode(context: Context) = AssistantWorkMode.fromStored(storedString(context, "mode"))
     fun setMode(context: Context, mode: AssistantWorkMode) {
         check(prefs(context).edit().putString("mode", mode.name).commit())
     }
     fun preferredModel(context: Context): String? =
-        prefs(context).getString("preferred_model", null)?.takeIf { id -> publicQwenVariants.any { it.id == id } }
+        QwenMcpAgentProfile.preferredModel(
+            storedString(context, "preferred_model"),
+            publicQwenVariants.map { it.id }
+        )
+    fun inferenceThreads(context: Context): Int = LocalInferenceResources.threads(
+        try { prefs(context).getInt("inference_threads", LocalInferenceResources.DEFAULT_THREADS) }
+        catch (_: ClassCastException) { LocalInferenceResources.DEFAULT_THREADS }
+    )
+
+    fun effectiveInferenceThreads(context: Context): Int {
+        val saving = try {
+            (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode
+        } catch (_: SecurityException) { null }
+        // Unknown power state retains the conservative battery-saving cap.
+        return LocalInferenceResources.effectiveThreads(inferenceThreads(context),
+            Runtime.getRuntime().availableProcessors(), saving != false)
+    }
+
+    fun setInferenceThreads(context: Context, threads: Int) {
+        require(threads == LocalInferenceResources.threads(threads))
+        check(prefs(context).edit().putInt("inference_threads", threads).commit())
+    }
+
+    fun replyProfile(context: Context): LocalReplyProfile = LocalReplyProfile.fromStored(
+        storedString(context, "reply_profile")
+    )
+
+    fun setReplyProfile(context: Context, profile: LocalReplyProfile) {
+        check(prefs(context).edit().putString("reply_profile", profile.name).commit())
+    }
+
     fun setPreferredModel(context: Context, id: String) {
         require(publicQwenVariants.any { it.id == id })
         check(prefs(context).edit().putString("preferred_model", id).commit())
@@ -93,9 +136,17 @@ internal fun AiSettingsScreen(
     var showHistory by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var lightweightOnly by remember { mutableStateOf(true) }
+    var checkingBackend by remember { mutableStateOf(false) }
+    var checkingArtifact by remember { mutableStateOf(false) }
+    var artifactResult by remember { mutableStateOf<ActiveModelPreflight?>(null) }
+    var inferenceThreads by remember { mutableStateOf(AssistantPreferences.inferenceThreads(context)) }
+    var savingThreads by remember { mutableStateOf(false) }
+    var replyProfile by remember { mutableStateOf(AssistantPreferences.replyProfile(context)) }
+    var savingProfile by remember { mutableStateOf(false) }
+    var backendResult by remember { mutableStateOf<LlamaBackendCheckResult?>(null) }
     if (showHistory) {
         androidx.activity.compose.BackHandler { showHistory = false }
-        AssistantConversationScreen(onBack = { showHistory = false }, settingsMode = true)
+        AssistantConversationScreen(onBack = { showHistory = false }, settingsMode = true, management = management)
         return
     }
     if (showInstalled) {
@@ -127,13 +178,122 @@ internal fun AiSettingsScreen(
                         Text(option.label)
                     }
                 }
-                Text("Tryb zapisuje preferencję. Silnik LLM i bezpośredni transport AutoPilot nie są obecnie aktywne.",
+                Text("Tryb zapisuje preferencję. Lokalny LLM wymaga zweryfikowanego aktywnego modelu; bezpośredni transport AutoPilot nie jest potwierdzony.",
                     style = MaterialTheme.typography.bodySmall)
             }
         } }
+        CollapsibleGraphicSettingsSection("Agent Qwen i MCP") {
+            Text("Domyślny profil: ${QwenMcpAgentProfile.DEFAULT_MODEL_ID}", style = MaterialTheme.typography.bodySmall)
+            Text("Preferowany wariant: ${selected ?: "Brak"}", style = MaterialTheme.typography.bodySmall)
+            Text("Stan agenta: szkielet lokalny", modifier = Modifier.testTag("qwen-agent-state"))
+            OutlinedButton(enabled = !checkingBackend && !checkingArtifact, onClick = {
+                checkingBackend = true
+                backendResult = null
+                scope.launch {
+                    try {
+                        backendResult = LlamaBackendCheck.checkAdmitted()
+                    } finally { checkingBackend = false }
+                }
+            }, modifier = Modifier.testTag("llama-backend-check")) { Text("Sprawdź lokalny silnik JNI") }
+            if (checkingBackend) Text("Sprawdzanie biblioteki natywnej…")
+            backendResult?.let { result ->
+                Text(when (result) {
+                    LlamaBackendCheckResult.SESSION_CREATED_AND_CLOSED -> "Sesja JNI utworzona i zwolniona. Nie ładowano modelu."
+                    LlamaBackendCheckResult.LIBRARY_UNAVAILABLE -> "Biblioteka JNI niedostępna na urządzeniu."
+                    LlamaBackendCheckResult.RESOURCE_EXHAUSTED -> "Brak zasobów do kontroli JNI."
+                    LlamaBackendCheckResult.CHECK_FAILED -> "Nie potwierdzono poprawnej sesji JNI."
+                    LlamaBackendCheckResult.BUSY -> "Inna lokalna operacja modelu jest w toku."
+                }, modifier = Modifier.testTag("llama-backend-check-result"), style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (management == null) {
+                Text("Brak skonfigurowanego zaufanego katalogu instalacyjnego.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                OutlinedButton(enabled = !checkingArtifact && !checkingBackend, onClick = {
+                    checkingArtifact = true
+                    artifactResult = null
+                    scope.launch {
+                        try { artifactResult = management.preflightActiveModel() }
+                        finally { checkingArtifact = false }
+                    }
+                }, modifier = Modifier.testTag("llm-active-artifact-check")) { Text("Sprawdź aktywny plik modelu") }
+                if (checkingArtifact) Text("Weryfikacja aktywnego modelu…")
+                artifactResult?.let { result ->
+                    Text(when (result) {
+                        ActiveModelPreflight.VERIFIED_ARTIFACT -> "Plik aktywnego modelu zweryfikowany. Nie uruchomiono inferencji."
+                        ActiveModelPreflight.NO_ACTIVE_MODEL -> "Brak jednoznacznie aktywnego modelu LLM."
+                        ActiveModelPreflight.MODEL_UNAVAILABLE -> "Model lub dowód pochodzenia jest niedostępny albo nieaktualny."
+                        ActiveModelPreflight.DEVICE_INCOMPATIBLE -> "Urządzenie nie spełnia wymagań modelu (RAM lub ABI)."
+                        ActiveModelPreflight.BUSY -> "Inna operacja modelu jest w toku."
+                        ActiveModelPreflight.FAILED -> "Nie udało się zweryfikować pliku modelu."
+                    }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("llm-active-artifact-result"))
+                }
+            }
+
+            Text("Inferencja lokalna wymaga aktywnego modelu i działającego silnika JNI. Wybór modelu nie potwierdza generowania odpowiedzi.",
+                style = MaterialTheme.typography.bodySmall)
+            Text("Funkcje MCP: ${QwenMcpAgentProfile.metadataTools.joinToString()}. Obsługa metadanych nie wymaga uruchomienia modelu.",
+                style = MaterialTheme.typography.bodySmall)
+            Text("Połączenie z ChatGPT, AutoPilot i Julia nie jest potwierdzone.", style = MaterialTheme.typography.bodySmall)
+        }
+        CollapsibleGraphicSettingsSection("Wydajność lokalnego LLM") {
+            Text("Wątki CPU: $inferenceThreads", style = MaterialTheme.typography.titleMedium)
+            Text("Oszczędzanie energii ogranicza nowe odpowiedzi do maksymalnie 2 wątków bez zmiany zapisanej preferencji.",
+                style = MaterialTheme.typography.bodySmall)
+            val maximum = LocalInferenceResources.maximum(Runtime.getRuntime().availableProcessors())
+            (1..maximum).forEach { count ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = inferenceThreads == count, enabled = !savingThreads,
+                        onClick = {
+                            savingThreads = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { AssistantPreferences.setInferenceThreads(context, count) }
+                                    inferenceThreads = count
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { message = "Nie zapisano liczby wątków CPU." }
+                                finally { savingThreads = false }
+                            }
+                        }, modifier = Modifier.testTag("llm-threads:$count"))
+                    Text("$count")
+                }
+            }
+            HorizontalDivider()
+            Text("Profil generowania", style = MaterialTheme.typography.titleMedium)
+            LocalReplyProfile.entries.forEach { option ->
+                val label = when (option) {
+                    LocalReplyProfile.SHORT -> "Krótki"
+                    LocalReplyProfile.STANDARD -> "Standardowy"
+                    LocalReplyProfile.EXTENDED -> "Rozszerzony"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = replyProfile == option, enabled = !savingProfile,
+                        onClick = {
+                            savingProfile = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { AssistantPreferences.setReplyProfile(context, option) }
+                                    replyProfile = option
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { message = "Nie zapisano profilu generowania." }
+                                finally { savingProfile = false }
+                            }
+                        }, modifier = Modifier.testTag("llm-reply-profile:${option.name}"))
+                    Text("$label: ${option.contextTokens} kontekstu / ${option.outputTokens} tokenów odpowiedzi")
+                }
+            }
+            Text("Zmiana dotyczy następnego lokalnego generowania. Nie oznacza potwierdzonego pomiaru temperatury ani pamięci RAM.",
+                style = MaterialTheme.typography.bodySmall)
+        }
         CollapsibleGraphicSettingsSection("Instalacja i aktywacja modeli") {
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
                 androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
+        }
+        CollapsibleGraphicSettingsSection("Zewnętrzne AI — zaufany serwer") {
+            CommunicationApiSettingsPanel(CommunicationApiService.AI_GATEWAY)
+        }
+        CollapsibleGraphicSettingsSection("Zewnętrzne AI — starsza konfiguracja klucza") {
+            CommunicationApiSettingsPanel(CommunicationApiService.AI)
         }
         CollapsibleGraphicSettingsSection("Wyszukiwanie modeli") { TabletModelDiscoveryPanel() }
         HorizontalDivider()

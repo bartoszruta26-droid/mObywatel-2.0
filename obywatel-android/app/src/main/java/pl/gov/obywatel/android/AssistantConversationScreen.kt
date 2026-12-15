@@ -19,9 +19,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
+import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
+import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 
 /** Deterministic help is independent of model installation, document access and external tools. */
 internal fun localAssistantHelp(input: String): String {
@@ -67,7 +72,8 @@ internal fun AssistantConversationPopup(onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boolean = false, popupMode: Boolean = false) {
+internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boolean = false, popupMode: Boolean = false,
+    management: VerifiedModelManagement? = null) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val mode = remember(context) { AssistantPreferences.mode(context) }
@@ -77,15 +83,22 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var selectedId by remember { mutableStateOf<String?>(null) }
     var managing by remember { mutableStateOf(settingsMode) }
     var busy by remember { mutableStateOf(false) }
+    var generationJob by remember { mutableStateOf<Job?>(null) }
+    var generating by remember { mutableStateOf(false) }
+    var provisionalReply by remember { mutableStateOf("") }
+    var lastReplyMetrics by remember { mutableStateOf<LocalReplyMetrics?>(null) }
+    var metricsChatId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var externalStatus by remember { mutableStateOf("") }
     var showDictation by remember { mutableStateOf(false) }
+    var includeLocalContext by remember(selectedId) { mutableStateOf(false) }
     val localBridge = remember { BridgeLocalSessionModel() }
     DisposableEffect(localBridge) { onDispose { localBridge.close() } }
     val bridgeStatus = remember(localBridge) { localBridge.status(android.os.SystemClock.elapsedRealtime()) }
 
     fun openChat(id: String?) {
+        if (selectedId != id) { lastReplyMetrics = null; metricsChatId = null }
         selectedId = id
         draft = ""
         showDictation = false
@@ -122,25 +135,59 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     }
     fun submit() {
         val question = draft.trim()
-        if (!mode.local || question.isBlank() || question.length > 2000 || busy) return
+        if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
-        val reply = localAssistantHelp(question)
-        change({ saved ->
-            val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
-            withChat.appendTurn(id, question, reply, System.currentTimeMillis())
-        }) {
-            openChat(id)
-            scope.launch {
+        val localContext = if (includeLocalContext && management != null && existingId != null) {
+            LlamaLocalReply.boundedStoredHistory(
+                history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty())
+        } else emptyList()
+        busy = true
+        status = ""
+        provisionalReply = ""
+        lastReplyMetrics = null
+        metricsChatId = null
+        generationJob = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                generating = management != null
+                var completedMetrics: LocalReplyMetrics? = null
+                val reply = if (management == null) localAssistantHelp(question) else {
+                    management.generateLocalReply(question, localContext, onPreview = { text ->
+                        provisionalReply = text
+                    }, onMetrics = { completedMetrics = it },
+                        preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
+                        profile = AssistantPreferences.replyProfile(context)) ?: run {
+                        status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
+                        return@launch
+                    }
+                }
+                generating = false
+                provisionalReply = ""
+                val next = withContext(Dispatchers.IO) {
+                    AssistantHistoryStore.update(context) { saved ->
+                        val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
+                        withChat.appendTurn(id, question, reply, System.currentTimeMillis(),
+                            endedByLimit = completedMetrics?.endedByLimit == true)
+                    }
+                }
+                history = next
+                openChat(id)
+                lastReplyMetrics = completedMetrics
+                metricsChatId = id
                 try {
                     withContext(Dispatchers.IO) {
-                        // Do not keep a second copy of the message after chat deletion.
                         AppNotificationInbox.add(context, InboxCategory.CHATBOT, "Odpowiedź asystenta lokalnego", "Otwórz historię rozmów asystenta.")
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (_: Exception) { status = "Rozmowa zapisana, lecz nie dodano powiadomienia." }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                status = "Generowanie anulowane. Wiadomość pozostaje w polu edycji."
+                throw cancelled
             }
+            catch (_: Exception) { status = "Nie uzyskano lub nie zapisano odpowiedzi lokalnej." }
+            finally { provisionalReply = ""; generating = false; generationJob = null; busy = false }
         }
+        generationJob?.start()
     }
 
     androidx.activity.compose.BackHandler(enabled = busy || (settingsMode && !managing)) {
@@ -185,7 +232,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         }
         if (settingsMode) Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
         if (mode.local) {
-            Text("Model LLM: brak aktywnego silnika. Dostępna pomoc lokalna.",
+            Text(if (management == null) "Model LLM: brak skonfigurowanego zaufanego katalogu. Dostępna pomoc lokalna."
+                else "Model LLM: lokalna odpowiedź z aktywnego zweryfikowanego modelu. Gotowość potwierdza dopiero generowanie.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (settingsMode) preferredModel?.let { Text("Preferowany model: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
         }
@@ -219,7 +267,62 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     Column(Modifier.padding(12.dp)) {
                         Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                        if (message.endedByLimit) {
+                            Text("Osiągnięto limit generowania. Odpowiedź może być niepełna.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag("assistant-local-reply-limit"))
+                        }
                     }
+                }
+            }
+        }
+        if (!busy && metricsChatId == selectedId) lastReplyMetrics?.let { metrics ->
+            Text("Ostatnia odpowiedź lokalna: ${metrics.elapsedMillis} ms · wejście: ${metrics.inputTokens} tokenów · wyjście: ${metrics.outputTokens} tokenów",
+                modifier = Modifier.testTag("assistant-local-reply-metrics"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            metrics.observedReplyTokensPerSecond()?.let { rate ->
+                val formatted = String.format(java.util.Locale.getDefault(), "%.1f", rate)
+                Text("Średnio: $formatted tokenów/s (cała operacja)",
+                    modifier = Modifier.testTag("assistant-local-reply-rate"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            metrics.firstTextMillis?.let { latency ->
+                Text("Pierwszy tekst lokalny: $latency ms (łącznie z przygotowaniem)",
+                    modifier = Modifier.testTag("assistant-local-first-text-metrics"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val before = metrics.memoryBefore
+            val after = metrics.memoryAfterRelease
+            if (before != null && after != null) {
+                val mib = 1024L * 1024L
+                Text("Sterta JVM (przed / po): ${before.managedUsedBytes / mib} / ${after.managedUsedBytes / mib} MiB",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-managed-memory"))
+                val managedDelta = String.format(java.util.Locale.getDefault(), "%+.1f", after.managedDeltaFrom(before).toDouble() / mib)
+                Text("Zmiana netto sterty JVM: $managedDelta MiB", style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("assistant-managed-memory-delta"))
+                val nativeBefore = before.nativeAllocatedBytes
+                val nativeAfter = after.nativeAllocatedBytes
+                if (nativeBefore != null && nativeAfter != null) {
+                    Text("Sterta natywna (przed / po): ${nativeBefore / mib} / ${nativeAfter / mib} MiB",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-native-memory"))
+                    after.nativeDeltaFrom(before)?.let { delta ->
+                        val formatted = String.format(java.util.Locale.getDefault(), "%+.1f", delta.toDouble() / mib)
+                        Text("Zmiana netto sterty natywnej: $formatted MiB", style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("assistant-native-memory-delta"))
+                    }
+                }
+                Text("Próbki pamięci całego procesu, bez pomiaru szczytu i pamięci mapowanej modelu.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+
+        }
+        if (generating && provisionalReply.isNotEmpty()) {
+            Surface(modifier = Modifier.fillMaxWidth().testTag("assistant-provisional-reply"),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Odpowiedź w trakcie generowania", style = MaterialTheme.typography.labelMedium)
+                    Text(provisionalReply, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -227,7 +330,16 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
                 modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text("Wiadomość") },
                 enabled = !busy, minLines = 2, maxLines = 5)
+            if (management != null) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = includeLocalContext, onCheckedChange = { includeLocalContext = it },
+                        enabled = !busy && selectedId != null, modifier = Modifier.testTag("assistant-local-context"))
+                    Text("Uwzględnij ostatnie dwie tury tej rozmowy (do 1000 znaków UTF-16)")
+                }
+            }
             Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
+            if (generating) OutlinedButton(onClick = { generationJob?.cancel() },
+                modifier = Modifier.fillMaxWidth().testTag("assistant-stop-generation")) { Text("Zatrzymaj generowanie") }
             if (settingsMode) OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (showDictation) "Zwiń dyktowanie" else "Dyktowanie lokalne")
             }
