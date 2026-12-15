@@ -5,7 +5,6 @@ package pl.gov.obywatel.android
 import android.content.Context
 import android.text.Html
 import com.sun.mail.imap.IMAPFolder
-import java.util.Properties
 import java.util.Locale
 import jakarta.mail.*
 import jakarta.mail.internet.ContentType
@@ -239,16 +238,9 @@ internal object MailImapRepository {
 
     private fun <T> connectedPop(account: MailAccountConfig, password: String, block: (com.sun.mail.pop3.POP3Folder) -> T): T {
         require(account.pop3Host.isNotBlank() && password.isNotEmpty()) { "Uzupełnij POP3 i hasło." }
-        val props = Properties().apply {
-            setProperty("mail.pop3s.ssl.enable", "true")
-            setProperty("mail.pop3s.ssl.checkserveridentity", "true")
-            setProperty("mail.pop3s.connectiontimeout", "15000")
-            setProperty("mail.pop3s.timeout", "20000")
-            setProperty("mail.pop3s.writetimeout", "20000")
-        }
-        val store = Session.getInstance(props).getStore("pop3s")
+        val port = account.pop3Port.toInt()
+        val store = Session.getInstance(pop3ConnectionProperties(port)).getStore("pop3s")
         try {
-            val port = account.pop3Port.toInt()
             val protocol = DiagnosticProtocol.POP3_TLS
             val auth = DiagnosticAuth.POP_DEFAULT
             diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
