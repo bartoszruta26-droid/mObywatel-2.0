@@ -49,6 +49,7 @@ internal fun PublicResourcesEntry(onBack: () -> Unit) {
         try { uriHandler.openUri(url) } catch (_: Exception) { browserError = true }
     }, onBack = onBack, populationContent = {
         if (browserError) Text("Nie można otworzyć przeglądarki.")
+        UnPreparationPanel()
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Dane statystyczne UNHCR", style = MaterialTheme.typography.titleMedium)
