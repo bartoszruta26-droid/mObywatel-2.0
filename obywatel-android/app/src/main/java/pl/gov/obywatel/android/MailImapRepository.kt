@@ -219,7 +219,7 @@ internal object MailImapRepository {
             }
         }
         val result = if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
-            val msg = folder.messages.firstOrNull { folder.getUID(it) == header.popUid }
+            val msg = findPopMessage(folder, header.popUid)
                 ?: error("Wiadomość nie jest już dostępna.")
             extractBody(msg, 0) ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
         } else connected(account, password) { store ->
@@ -311,9 +311,16 @@ internal object MailImapRepository {
             next
         }
 
+    private fun findPopMessage(folder: com.sun.mail.pop3.POP3Folder, uid: String): Message? =
+        pop3FindInPages(folder.messageCount, WINDOW, { range ->
+            folder.getMessages(range.first, range.last).also { messages ->
+                folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+            }
+        }) { folder.getUID(it) == uid }
+
     private fun <T> withMessage(account: MailAccountConfig, password: String, header: MailHeader, block: (Message) -> T): T =
         if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
-            block(requireNotNull(folder.messages.firstOrNull { folder.getUID(it) == header.popUid }))
+            block(requireNotNull(findPopMessage(folder, header.popUid)))
         } else connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
             try {
