@@ -220,7 +220,7 @@ class InstalledModelMaintenanceScreenTest {
         requestRemoval(selected)
 
         composeRule.onNodeWithTag("model-remove-confirm").performClick()
-        awaitOperation(expectedError = true)
+        awaitOperation(expectedError = true, disabledRemoval = true)
 
         composeRule.onNodeWithTag("model-operation-error").assertIsDisplayed()
         assertArrayEquals(registryBefore, registryFile.readBytes())

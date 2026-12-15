@@ -500,10 +500,10 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         requireSafeId(modelId)
         requireSafeId(version)
         require(!isActive) { "Nie można usunąć aktywnego modelu." }
-        if (!rootDirectory.canonicalFile.exists()) return false
+        if (!requireDirectory(rootDirectory.canonicalFile, create = false)) return false
         return withVersionLock(modelId, version) { root ->
             val versionDirectory = versionDirectory(root, modelId, version, create = false)
-            if (!versionDirectory.exists()) return@withVersionLock false
+            if (!requireDirectory(versionDirectory, create = false)) return@withVersionLock false
             // Do not follow symlinks to directories outside the managed version.
             Files.walkFileTree(versionDirectory.toPath(),
                 object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
@@ -562,7 +562,7 @@ class FileModelArtifactStore(private val rootDirectory: File) {
         return File(modelDirectory, version).also { requireDirectory(it, create) }
     }
 
-    private fun requireDirectory(directory: File, create: Boolean) {
+    private fun requireDirectory(directory: File, create: Boolean): Boolean {
         if (Files.isSymbolicLink(directory.toPath()) || directory.canonicalFile != directory) {
             throw ModelManifestException("Katalog magazynu modelu nie może być dowiązaniem symbolicznym.")
         }
@@ -573,13 +573,23 @@ class FileModelArtifactStore(private val rootDirectory: File) {
                 // Another version can create the common model/lock directory.
             }
         }
-        if (Files.exists(directory.toPath(), NOFOLLOW_LINKS) &&
-            !Files.isDirectory(directory.toPath(), NOFOLLOW_LINKS)) {
+        // Distinguish an absent directory from a failed filesystem inspection.
+        // Files.exists can return false when an I/O failure prevents determining
+        // existence; such a failure must never authorize registry deletion.
+        val attributes = try {
+            Files.readAttributes(directory.toPath(),
+                java.nio.file.attribute.BasicFileAttributes::class.java, NOFOLLOW_LINKS)
+        } catch (missing: java.nio.file.NoSuchFileException) {
+            if (create) throw missing
+            null
+        }
+        if (attributes != null && !attributes.isDirectory) {
             throw ModelManifestException("Ścieżka magazynu modelu nie jest katalogiem.")
         }
         if (directory.canonicalFile != directory) {
             throw ModelManifestException("Nieprawidłowa ścieżka magazynu modelu.")
         }
+        return attributes != null
     }
 
     private fun requireVacantDestination(destination: File) {
