@@ -96,7 +96,26 @@ internal object InternationalDocumentWorkflowCatalog {
         "who_civil_society_engagement_request", "un_individual_civil_society_submission",
         "un_international_memorandum", "un_human_rights_submission"
     )
+    private fun localRecord(id: String, source: String) = InternationalDocumentWorkflow(
+        id, InternationalIssuerKind.DOCUMENT_HOLDER, source,
+        InternationalDocumentMode.HOLDER_MAINTAINED_RECORD, false, false,
+        setOf(InternationalWorkflowStatus.DRAFT, InternationalWorkflowStatus.READY_FOR_REVIEW)
+    )
     val all: Map<String, InternationalDocumentWorkflow> = listOf(
+        localRecord("un_charter_record", "Karta NZ — oficjalne źródło ONZ"),
+        localRecord("un_official_document_record", "ODS / UN Digital Library"),
+        localRecord("un_general_assembly_resolution", "Zgromadzenie Ogólne — źródło rezolucji"),
+        localRecord("un_security_council_resolution", "Rada Bezpieczeństwa — źródło rezolucji"),
+        localRecord("un_treaty_status_record", "UN Treaty Collection / właściwy depozytariusz"),
+        localRecord("un_credentials_dossier", "Dokumenty źródłowe właściwego wystawcy"),
+        localRecord("who_constitution_record", "WHO — Konstytucja"),
+        localRecord("who_ihr_status_record", "WHO — właściwa wersja IHR"),
+        localRecord("who_fctc_status_record", "WHO FCTC / właściwy depozytariusz"),
+        localRecord("who_pandemic_agreement_status", "WHO — oficjalne dokumenty porozumienia"),
+        localRecord("who_classification_record", "WHO — klasyfikacje"),
+        localRecord("who_guideline_record", "WHO — wytyczne"),
+        localRecord("un_human_rights_report", "Autor raportu własnego"),
+        localRecord("who_public_health_report", "Autor raportu własnego"),
         preparation("un_ecosoc_consultative_status_application", "ECOSOC — właściwa procedura NGO"),
         preparation("un_dgc_association_application", "DGC — właściwa procedura organizacji"),
         preparation("un_event_adhoc_accreditation_request", "Organizator konkretnego wydarzenia ONZ"),
@@ -245,6 +264,9 @@ internal data class InstitutionalTemplateApproval(
 ) {
     fun isUsableFor(date: LocalDate = LocalDate.now()): Boolean =
         documentId in InternationalDocumentWorkflowCatalog.all &&
+            documentId !in InternationalDocumentWorkflowCatalog.unPreparatoryIds &&
+            documentId !in UnLocalDocumentProvenance.referenceIds &&
+            documentId !in UnLocalDocumentProvenance.authorReportIds &&
             jurisdiction.isNotBlank() &&
             issuingAuthority.isNotBlank() &&
             sourceUrl.startsWith("https://", ignoreCase = true) &&

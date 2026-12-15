@@ -31,3 +31,7 @@ Adresy PDF znaleziono w wynikach indeksowania oficjalnych domen; bezpośrednie p
 ## Lokalne karty źródłowe i raporty
 
 Eksport PDF rozróżnia własne pismo, kartę ewidencyjną źródła i raport własny. Karty rezolucji, traktatów, przepisów WHO oraz teczki pełnomocnictw opisują źródła, ale nie są urzędowymi oryginałami. To rozróżnienie nie jest automatycznym potwierdzeniem integralności ani autentyczności PDF.
+
+## Obieg lokalnych kart i raportów
+
+Czternaście kart źródłowych i raportów ma metadane obiegu lokalnego (projekt, gotowość do przeglądu). Wraz z dziesięcioma pismami przygotowawczymi nie kwalifikują się do rejestru zatwierdzonych blankietów instytucjonalnych. Nie ogranicza to odrębnego przechowywania autentycznych dokumentów otrzymanych z instytucji; nie jest to mechanizm ich uwierzytelniania.

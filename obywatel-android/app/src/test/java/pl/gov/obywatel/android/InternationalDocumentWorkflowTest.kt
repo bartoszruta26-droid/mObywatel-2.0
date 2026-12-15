@@ -13,12 +13,12 @@ import org.junit.Test
 class InternationalDocumentWorkflowTest {
     @Test
     fun allInternationalDocumentsHaveIssuerAndWorkflowMetadata() {
-        assertEquals(67, InternationalDocumentWorkflowCatalog.all.size)
+        assertEquals(81, InternationalDocumentWorkflowCatalog.all.size)
         InternationalDocumentWorkflowCatalog.all.forEach { (id, workflow) ->
             assertEquals(id, workflow.documentId)
             assertTrue(workflow.authorityLabel.isNotBlank())
             assertTrue(workflow.statusValues.contains(InternationalWorkflowStatus.DRAFT))
-            if (id !in InternationalDocumentWorkflowCatalog.unPreparatoryIds) assertTrue(workflow.statusValues.contains(InternationalWorkflowStatus.VERIFIED))
+            if (id !in InternationalDocumentWorkflowCatalog.unPreparatoryIds && id !in UnLocalDocumentProvenance.referenceIds && id !in UnLocalDocumentProvenance.authorReportIds) assertTrue(workflow.statusValues.contains(InternationalWorkflowStatus.VERIFIED))
         }
     }
 
@@ -91,7 +91,7 @@ class InternationalDocumentWorkflowTest {
 
     @Test
     fun everyInternationalCatalogueIdResolvesToOneWorkflowEntry() {
-        assertEquals(67, InternationalDocumentWorkflowCatalog.all.keys.toSet().size)
+        assertEquals(81, InternationalDocumentWorkflowCatalog.all.keys.toSet().size)
         assertNotNull(InternationalDocumentWorkflowCatalog.find("icvp"))
         assertNotNull(InternationalDocumentWorkflowCatalog.find("passport_record"))
         assertNotNull(InternationalDocumentWorkflowCatalog.find("vatican_passport_ordinary"))
@@ -180,6 +180,33 @@ class InternationalDocumentWorkflowTest {
     @Test
     fun unrelatedTitlesRemainUnchanged() {
         assertEquals("Zwykły dokument", pdfDocumentDisplayTitle("unknown", "Zwykły dokument"))
+    }
+
+    @Test
+    fun localReferenceCardsAndReportsHaveLocalOnlyWorkflow() {
+        (UnLocalDocumentProvenance.referenceIds + UnLocalDocumentProvenance.authorReportIds).forEach { id ->
+            val spec = requireNotNull(InternationalDocumentWorkflowCatalog.find(id))
+            assertEquals(InternationalIssuerKind.DOCUMENT_HOLDER, spec.issuerKind)
+            assertEquals(InternationalDocumentMode.HOLDER_MAINTAINED_RECORD, spec.mode)
+            assertFalse(spec.authorityIssuesOriginal)
+            assertFalse(spec.requiresIssuerSignature)
+            assertEquals(setOf(InternationalWorkflowStatus.DRAFT, InternationalWorkflowStatus.READY_FOR_REVIEW), spec.statusValues)
+        }
+    }
+
+    @Test
+    fun localUnRecordsCannotBeApprovedAsInstitutionalTemplates() {
+        val date = LocalDate.of(2026, 12, 15)
+        val candidate = InstitutionalTemplateApproval(
+            documentId = "s1", jurisdiction = "PL", issuingAuthority = "Example",
+            sourceUrl = "https://example.org/form", sourceTitle = "Example",
+            sourceVersion = "1", rightsBasis = "Example permission",
+            approvalReference = "Example", checkedBy = "Example", effectiveFrom = date
+        )
+        assertTrue(candidate.isUsableFor(date))
+        val localIds = InternationalDocumentWorkflowCatalog.unPreparatoryIds +
+            UnLocalDocumentProvenance.referenceIds + UnLocalDocumentProvenance.authorReportIds
+        localIds.forEach { assertFalse(candidate.copy(documentId = it).isUsableFor(date)) }
     }
 
 }
