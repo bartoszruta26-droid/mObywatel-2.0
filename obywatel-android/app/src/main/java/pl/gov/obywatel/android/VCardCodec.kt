@@ -544,9 +544,10 @@ internal object ContactBusinessCardCodec {
         val given = fields["firstNames"].orEmpty().trim()
         val family = fields["lastName"].orEmpty().trim()
         val organization = fields["contactOrganization"].orEmpty().trim()
-        val displayName = listOf(fields["honorificPrefix"].orEmpty().trim(),
-            listOf(given, family).filter { it.isNotBlank() }.joinToString(" "))
-            .filter { it.isNotBlank() }.joinToString(" ").ifBlank { organization }
+        val displayName = if (given.isBlank() && family.isBlank()) organization else {
+            listOf(fields["honorificPrefix"].orEmpty(), given, family, fields["honorificSuffix"].orEmpty())
+                .map { it.trim() }.filter { it.isNotBlank() }.joinToString(" ")
+        }
         require(displayName.isNotBlank()) { "Wizytówka wymaga imienia i nazwiska albo nazwy organizacji." }
         val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}")
         val organizationCard = given.isBlank() && family.isBlank() && organization.isNotBlank()
@@ -555,7 +556,11 @@ internal object ContactBusinessCardCodec {
             lines += "N:" + components.joinToString(";") { escapeValue(it) }
         }
         lines += if (organizationCard) "KIND:org" else "KIND:individual"
-        if (organization.isNotBlank()) lines += "ORG:${escapeValue(organization)}"
+        if (organization.isNotBlank()) {
+            val department = fields["department"].orEmpty().takeIf { it.isNotBlank() }
+            lines += "ORG:" + listOfNotNull(organization, department).joinToString(";") { escapeValue(it) }
+        }
+        fields["contactNotes"]?.takeIf { it.isNotBlank() }?.let { lines += "NOTE:${escapeValue(it)}" }
         fields["contactTitle"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "TITLE:${escapeValue(it)}" }
         fields["roleDescription"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "ROLE:${escapeValue(it)}" }
         fields["contactPhone"].orEmpty().takeIf { it.isNotBlank() }?.let { lines += telephoneLine(it, "voice") }
@@ -590,13 +595,46 @@ internal object ContactBusinessCardCodec {
         return VCardCodec.fold(lines).joinToString("\r\n", postfix = "\r\n")
     }
 
+    private val parameterPattern = Regex("""(?:[^;"]++|"[^"]*")++""")
+
+    private fun parameters(left: String) = parameterPattern.findAll(left).drop(1).map { it.value }
+
+    private fun types(left: String) = parameters(left)
+        .filter { '=' !in it || it.startsWith("TYPE=", ignoreCase = true) }
+        .flatMap { it.substringAfter('=').split(',') }
+        .map { it.trim().trim('"').lowercase() }.toSet()
+
+    private fun preference(left: String): Int {
+        val rank = parameters(left).firstOrNull { it.startsWith("PREF=", ignoreCase = true) }
+            ?.substringAfter('=')?.trim('"')?.toIntOrNull()
+        return rank?.takeIf { it in 1..100 } ?: if ("pref" in types(left)) 1 else 101
+    }
+
+    private fun phoneEntry(left: String, value: String): Pair<String, String>? {
+        val phone = if (value.startsWith("tel:", ignoreCase = true)) {
+            value.substringAfter(':')
+        } else {
+            unescapeValue(value)
+        }
+        if (phone.isBlank()) return null
+        val types = types(left)
+        val field = when {
+            "cell" in types || "mobile" in types -> "phoneMobile"
+            "work" in types -> "phoneWork"
+            else -> "contactPhone"
+        }
+        return field to phone
+    }
+
     fun decode(raw: String): Map<String, String> {
         val unfolded = VCardCodec.unfold(raw.removePrefix("\uFEFF"))
         require(unfolded.firstOrNull()?.equals("BEGIN:VCARD", true) == true &&
             unfolded.lastOrNull()?.equals("END:VCARD", true) == true) { "Nieprawidłowa wizytówka vCard." }
         val rawValues = linkedMapOf<String, MutableList<String>>()
         val values = linkedMapOf<String, MutableList<String>>()
-        val phones = mutableListOf<Pair<String, String>>()
+        val phones = mutableMapOf<String, Pair<Int, String>>()
+        val preferred = mutableMapOf<String, Pair<Int, String>>()
+        val rankedKeys = setOf("EMAIL", "URL", "ADR")
         var version: String? = null
         unfolded.drop(1).dropLast(1).forEach { line ->
             val colon = VCardCodec.findValueSeparator(line)
@@ -609,14 +647,26 @@ internal object ContactBusinessCardCodec {
                 require(version == null) { "Powtórzona wersja wizytówki." }
                 version = value
             }
-            if (key == "TEL") phones.add(left to value)
+            if (value.isBlank()) return@forEach
+            if (key == "TEL") {
+                val (field, number) = phoneEntry(left, value) ?: return@forEach
+                val rank = preference(left)
+                if (rank < (phones[field]?.first ?: Int.MAX_VALUE)) phones[field] = rank to number
+                return@forEach
+            }
+            if (key in rankedKeys) {
+                val rank = preference(left)
+                if (rank < (preferred[key]?.first ?: Int.MAX_VALUE)) preferred[key] = rank to value
+                return@forEach
+            }
             rawValues.getOrPut(key) { mutableListOf() }.add(value)
             values.getOrPut(key) { mutableListOf() }.add(unescapeValue(value))
         }
         require(version in setOf("2.1", "3.0", "4.0")) { "Obsługiwane wersje wizytówek: 2.1, 3.0 i 4.0." }
         val result = linkedMapOf<String, String>()
         val name = rawValues["N"]?.firstOrNull()?.let(::splitStructuredValue).orEmpty()
-        name.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { result["firstNames"] = it }
+        listOfNotNull(name.getOrNull(1), name.getOrNull(2)).filter { it.isNotBlank() }
+            .joinToString(" ").takeIf { it.isNotBlank() }?.let { result["firstNames"] = it }
         name.firstOrNull()?.takeIf { it.isNotBlank() }?.let { result["lastName"] = it }
         name.getOrNull(3)?.takeIf { it.isNotBlank() }?.let { result["honorificPrefix"] = it }
         name.getOrNull(4)?.takeIf { it.isNotBlank() }?.let { result["honorificSuffix"] = it }
@@ -631,9 +681,11 @@ internal object ContactBusinessCardCodec {
         }
         values["TITLE"]?.firstOrNull()?.let { result["contactTitle"] = it }
         values["ROLE"]?.firstOrNull()?.let { result["roleDescription"] = it }
-        values["URL"]?.firstOrNull()?.let { result["contactUrl"] = it }
-        values["EMAIL"]?.firstOrNull()?.let { result["contactEmail"] = it }
-        rawValues["ADR"]?.firstOrNull()?.let(::splitStructuredValue)?.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
+        values["NOTE"]?.firstOrNull()?.let { result["contactNotes"] = it }
+        preferred["URL"]?.second?.let { result["contactUrl"] = unescapeValue(it) }
+        preferred["EMAIL"]?.second?.let { result["contactEmail"] = unescapeValue(it) }
+        preferred["ADR"]?.second?.let(::splitStructuredValue)?.take(7)?.filter { it.isNotBlank() }
+            ?.joinToString(", ")?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
         fun imageData(property: String): String? = rawValues[property]?.firstOrNull()?.let { rawImage ->
             Regex("""^data:image/[A-Za-z0-9.+-]+;base64,(.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .find(rawImage)?.groupValues?.getOrNull(1)?.filterNot(Char::isWhitespace)
@@ -641,24 +693,7 @@ internal object ContactBusinessCardCodec {
         imageData("PHOTO")?.let { result["photo"] = it }
         imageData("LOGO")?.let { result["companyLogo"] = it }
         propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
-        phones.forEach { (left, rawPhone) ->
-            if (rawPhone.isBlank()) return@forEach
-            val phone = if (rawPhone.startsWith("tel:", ignoreCase = true)) {
-                rawPhone.substringAfter(':')
-            } else {
-                unescapeValue(rawPhone)
-            }
-            val types = Regex("""(?:[^;"]++|"[^"]*")++""").findAll(left).drop(1)
-                .map { it.value }
-                .filter { '=' !in it || it.startsWith("TYPE=", ignoreCase = true) }
-                .flatMap { it.substringAfter('=').trim('"').split(',') }
-                .map { it.trim().lowercase() }.toSet()
-            when {
-                "cell" in types || "mobile" in types -> result.putIfAbsent("phoneMobile", phone)
-                "work" in types -> result.putIfAbsent("phoneWork", phone)
-                else -> result.putIfAbsent("contactPhone", phone)
-            }
-        }
+        phones.forEach { (field, entry) -> result.putIfAbsent(field, entry.second) }
         require(result.isNotEmpty()) { "Plik nie zawiera danych wizytówki." }
         return result
     }

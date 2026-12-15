@@ -579,4 +579,72 @@ END:VCARD
         }
         assertTrue(error.message.orEmpty().contains("5 MB"))
     }
+
+    @Test
+    fun businessCardChoosesLowestValidEmailRankAndKeepsFirstTie() {
+        val fields = businessCard("EMAIL;PREF=0:a\nEMAIL;PREF=5:b\nEMAIL;PREF=2:c\nEMAIL;PREF=2:d")
+        assertEquals("c", fields["contactEmail"])
+    }
+
+    @Test
+    fun businessCardRecognizesLegacyPreferredWebsite() {
+        val fields = businessCard("URL:https://a.example\nURL;TYPE=PREF:https://b.example")
+        assertEquals("https://b.example", fields["contactUrl"])
+    }
+
+    @Test
+    fun businessCardSelectsPreferredPhoneWithinEachCategory() {
+        val fields = businessCard("TEL;CELL:1\nTEL;WORK:2\nTEL;TYPE=\"CELL\",\"VOICE\";PREF=3:tel:3\nTEL;WORK;PREF:4")
+        assertEquals("3", fields["phoneMobile"])
+        assertEquals("4", fields["phoneWork"])
+    }
+
+    @Test
+    fun businessCardRetainsPreferredPostalAddressComponents() {
+        val fields = businessCard("ADR:;;Old;;;;\nADR;PREF=1:Box;Suite;Nowa\\; 1;Łódź;;90-001;PL")
+        assertEquals("Box, Suite, Nowa; 1, Łódź, 90-001, PL", fields["contactAddress"])
+    }
+
+    @Test
+    fun businessCardIncludesAdditionalGivenNames() {
+        assertEquals("Jan Adam", businessCard("N:Lis;Jan;Adam;;")["firstNames"])
+    }
+
+    @Test
+    fun businessCardExportsStandardDepartment() {
+        val fields = mapOf("contactOrganization" to "ABC", "department" to "A;B")
+        val encoded = ContactBusinessCardCodec.encode(fields)
+        assertTrue(encoded.contains("ORG:ABC;A\\;B\r\n"))
+        assertEquals(fields, ContactBusinessCardCodec.decode(encoded))
+    }
+
+    @Test
+    fun businessCardSupportsStandardNotesAndExplicitOverrides() {
+        assertEquals("A\nB", businessCard("NOTE:A\\nB")["contactNotes"])
+        assertEquals("B", businessCard("NOTE:A\nX-BCARD-NOTES:B")["contactNotes"])
+        val encoded = ContactBusinessCardCodec.encode(mapOf("firstNames" to "Jan", "contactNotes" to "A\nB"))
+        assertTrue(encoded.contains("\r\nNOTE:A\\nB\r\n"))
+    }
+
+    @Test
+    fun businessCardUsesSuffixInFormattedName() {
+        val fields = mapOf("firstNames" to "Jan", "lastName" to "Lis", "honorificSuffix" to "Jr.")
+        assertTrue(ContactBusinessCardCodec.encode(fields).contains("FN:Jan Lis Jr.\r\n"))
+    }
+
+    @Test
+    fun businessCardUsesOrganizationNameDespiteStalePrefix() {
+        val fields = mapOf("contactOrganization" to "ABC", "honorificPrefix" to "dr")
+        assertTrue(ContactBusinessCardCodec.encode(fields).contains("FN:ABC\r\n"))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            ContactBusinessCardCodec.encode(mapOf("honorificPrefix" to "dr"))
+        }
+    }
+
+    @Test
+    fun businessCardIgnoresEmptyOverridesAndEmptyPhoneUris() {
+        val fields = businessCard("TEL;CELL:tel:\nTEL;CELL:123\nX-BCARD-PHONE-MOBILE: \nTITLE:\nTITLE:Dyrektor")
+        assertEquals("123", fields["phoneMobile"])
+        assertEquals("Dyrektor", fields["contactTitle"])
+    }
 }
