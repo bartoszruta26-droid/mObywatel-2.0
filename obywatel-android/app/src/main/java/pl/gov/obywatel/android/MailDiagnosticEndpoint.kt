@@ -47,3 +47,15 @@ internal fun recordMailAttachmentLimit(
     log.record(DiagnosticLevel.ERROR, DiagnosticComponent.MAIL, mailDiagnosticEndpoint(account).protocol,
         DiagnosticStage.MAIL_ATTACHMENT_LIMIT, DiagnosticOutcome.ERROR, error = DiagnosticError.CONFIGURATION)
 }
+
+internal fun <T> withMailConnection(
+    account: MailAccountConfig,
+    outgoing: Boolean,
+    close: () -> Unit,
+    log: DiagnosticBuffer = AppDiagnostics.log,
+    block: () -> T
+): T = MailFolderScope.connection({ block() }, {
+    val protocol = mailDiagnosticEndpoint(account, outgoing).protocol
+    val stage = if (outgoing) DiagnosticStage.MAIL_TRANSPORT_CLOSE else DiagnosticStage.MAIL_STORE_CLOSE
+    observeCommunication(DiagnosticComponent.MAIL, protocol, stage, log, close)
+})

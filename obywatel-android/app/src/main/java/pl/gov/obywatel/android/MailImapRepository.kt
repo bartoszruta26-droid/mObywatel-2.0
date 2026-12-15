@@ -62,7 +62,7 @@ internal object MailImapRepository {
         val port = account.imapPort.toInt()
         val protocol = imapProtocol(port)
         val store = Session.getInstance(imapConnectionProperties(port, account.imapPasswordMode)).getStore(protocol)
-        try {
+        return withMailConnection(account, outgoing = false, close = { store.close() }) {
             val diagnosticProtocol = if (protocol == "imap") DiagnosticProtocol.IMAP_STARTTLS else DiagnosticProtocol.IMAP_TLS
             diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH,
                 imapDiagnosticAuth(account.imapPasswordMode), port) {
@@ -70,8 +70,8 @@ internal object MailImapRepository {
                     store.connect(account.imapHost, port, login, exact)
                 }
             }
-            return block(store)
-        } finally { runCatching { store.close() } }
+            block(store)
+        }
     }
 
     /** Test credentials and open INBOX read-only; does not change messages or local cache. */
@@ -264,7 +264,7 @@ internal object MailImapRepository {
         require(account.pop3Host.isNotBlank() && password.isNotEmpty()) { "Uzupełnij POP3 i hasło." }
         val port = account.pop3Port.toInt()
         val store = Session.getInstance(pop3ConnectionProperties(port)).getStore("pop3s")
-        try {
+        return withMailConnection(account, outgoing = false, close = { store.close() }) {
             val protocol = DiagnosticProtocol.POP3_TLS
             val auth = DiagnosticAuth.POP_DEFAULT
             diagnoseMailStage(protocol, DiagnosticStage.CONNECT_AND_AUTH, auth, port) {
@@ -275,13 +275,13 @@ internal object MailImapRepository {
             val folder = diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                 store.getFolder("INBOX") as com.sun.mail.pop3.POP3Folder
             }
-            return withMailFolder(account, folder) {
+            withMailFolder(account, folder) {
                 diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                     folder.open(Folder.READ_ONLY)
                 }
                 block(folder)
             }
-        } finally { runCatching { store.close() } }
+        }
     }
 
     private fun syncPop(context: Context, account: MailAccountConfig, password: String, previous: MailSnapshot,
@@ -510,7 +510,7 @@ internal object MailImapRepository {
             saveChanges()
         }
         val transport = session.getTransport(protocol) as com.sun.mail.smtp.SMTPTransport
-        try {
+        return withMailConnection(account, outgoing = true, close = { transport.close() }) {
             val port = account.smtpPort.toInt()
             val diagnosticProtocol = if (account.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
             val auth = smtpDiagnosticAuth(account.smtpPasswordMode)
@@ -525,8 +525,8 @@ internal object MailImapRepository {
             diagnoseMailStage(diagnosticProtocol, DiagnosticStage.SUBMIT, auth, port) {
                 transport.sendMessage(message, recipients + ccRecipients + bccRecipients)
             }
-            return MailSubmissionResult(receipts.delivery && dsnSupported, receipts.delivery && !dsnSupported, receipts.read)
-        } finally { runCatching { transport.close() } }
+            MailSubmissionResult(receipts.delivery && dsnSupported, receipts.delivery && !dsnSupported, receipts.read)
+        }
     }
 
     /** Separate opt-in API for durable queue integration. Does not retry. */

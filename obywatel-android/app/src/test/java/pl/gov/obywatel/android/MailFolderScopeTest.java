@@ -61,4 +61,52 @@ public class MailFolderScopeTest {
             check(failure == original && failure.getSuppressed().length == 0);
         }
     }
+
+    @Test public void confirmedSubmissionSurvivesDisconnectFailure() throws Exception {
+        Object receipt = new Object();
+        int[] calls = {0, 0};
+        Object result = MailFolderScope.connection(() -> {
+            calls[0]++;
+            return receipt;
+        }, () -> {
+            calls[1]++;
+            throw new IOException();
+        });
+        check(result == receipt && calls[0] == 1 && calls[1] == 1);
+    }
+
+    @Test public void cancellationKeepsFolderAndConnectionFailuresInOrder() throws Exception {
+        CancellationException cancel = new CancellationException();
+        IOException folder = new IOException();
+        IOException store = new IOException();
+        try {
+            MailFolderScope.connection(() -> MailFolderScope.run(() -> { throw cancel; },
+                    () -> { throw folder; }), () -> { throw store; });
+            throw new AssertionError();
+        } catch (CancellationException failure) {
+            check(failure == cancel && failure.getSuppressed().length == 2);
+            check(failure.getSuppressed()[0] == folder && failure.getSuppressed()[1] == store);
+        }
+    }
+
+    @Test public void failedConnectionKeepsDisconnectAsSecondary() throws Exception {
+        IOException primary = new IOException();
+        IOException secondary = new IOException();
+        try {
+            MailFolderScope.connection(() -> { throw primary; }, () -> { throw secondary; });
+            throw new AssertionError();
+        } catch (IOException failure) {
+            check(failure == primary && failure.getSuppressed()[0] == secondary);
+        }
+    }
+
+    @Test public void fatalDisconnectErrorIsNotSilencedAfterSuccess() throws Exception {
+        AssertionError fatal = new AssertionError();
+        try {
+            MailFolderScope.connection(() -> null, () -> { throw fatal; });
+            throw new AssertionError();
+        } catch (AssertionError failure) {
+            check(failure == fatal);
+        }
+    }
 }
