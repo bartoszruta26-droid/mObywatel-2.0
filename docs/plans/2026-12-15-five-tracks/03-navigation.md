@@ -2,16 +2,16 @@
 <!-- SPDX-License-Identifier: EUPL-1.2 -->
 # Nawigacja i dostępność
 
-Stan: plan, nie wykonane prace. Zależności i zakres odniesienia: #926, #928, #935, #943, #944. Przed zmianą sprawdzić aktualny stan, nie dublować istniejących PR. Każdy z trzech ciągów może być prowadzony niezależnie po rozdzieleniu plików; kolejność zadań w ciągu jest szeregowa. Nie uruchomiono tym plikiem żadnego wykonawcy. Stosować wyłącznie lokalne dane syntetyczne i rzeczywiste dowody testów. Każde zadanie zamknąć dopiero po odnotowaniu SHA, wyników i ograniczeń.
+Stan: plan i rejestr częściowego wykonania. Zaznaczenie oznacza zakres potwierdzony poniższymi dowodami; nie potwierdza pełnego toru. Zależności i zakres odniesienia: #926, #928, #935, #943, #944. Przed zmianą sprawdzić aktualny stan, nie dublować istniejących PR. Każdy z trzech ciągów może być prowadzony niezależnie po rozdzieleniu plików; kolejność zadań w ciągu jest szeregowa. Nie uruchomiono tym plikiem żadnego wykonawcy. Stosować wyłącznie lokalne dane syntetyczne i rzeczywiste dowody testów. Każde zadanie zamknąć dopiero po odnotowaniu SHA, wyników i ograniczeń.
 
 ## Ciąg A — Pomoc
 
-- [ ] 03-navigation-A01: Mapa odsyłaczy
-- [ ] 03-navigation-A02: Brakujący cel
-- [ ] 03-navigation-A03: Unikalność ID
+- [x] 03-navigation-A01: Mapa odsyłaczy — #935 — 2d80a7d7; test dwóch odsyłaczy w main
+- [x] 03-navigation-A02: Brakujący cel — #935 — oba cele odsyłaczy obecne w makiecie
+- [x] 03-navigation-A03: Unikalność ID — #935 — unikalność identyfikatorów celów w makiecie
 - [ ] 03-navigation-A04: Kolejność Tab
 - [ ] 03-navigation-A05: Fokus odsyłacza
-- [ ] 03-navigation-A06: Nazwy obszarów
+- [x] 03-navigation-A06: Nazwy obszarów — #935 — nazwane obszary main i section w makiecie
 - [ ] 03-navigation-A07: Wstecz i Dalej
 - [ ] 03-navigation-A08: Dwie niezależne karty
 - [ ] 03-navigation-A09: Udokumentowanie prób
@@ -46,3 +46,7 @@ Stan: plan, nie wykonane prace. Zależności i zakres odniesienia: #926, #928, #
 ## Odbiór
 
 Oddzielna gałąź lub rozłączny zakres, przegląd zmian, aktualny wynik CI, raport testów. Nie deklarować działania na urządzeniu bez próby.
+
+## Dowody i ograniczenia — 15 grudnia 2026
+
+#953 — 80c8f595, CI 2/2; odrębne nazwy tematów i początkowe zwinięcie akordeonu. #935 i #953 obejmują test statyczny makiety HTML, nie rzeczywisty fokus w przeglądarce ani Androidzie. #944 — karta odbioru prywatności kopii ustawień, nie wynik próby.

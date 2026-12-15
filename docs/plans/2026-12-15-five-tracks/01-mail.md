@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: EUPL-1.2 -->
 # Poczta i kontakty
 
-Stan: plan, nie wykonane prace. Zależności i zakres odniesienia: #925, #931, #929, #937. Przed zmianą sprawdzić aktualny stan, nie dublować istniejących PR. Każdy z trzech ciągów może być prowadzony niezależnie po rozdzieleniu plików; kolejność zadań w ciągu jest szeregowa. Nie uruchomiono tym plikiem żadnego wykonawcy. Stosować wyłącznie lokalne dane syntetyczne i rzeczywiste dowody testów. Każde zadanie zamknąć dopiero po odnotowaniu SHA, wyników i ograniczeń.
+Stan: plan i rejestr częściowego wykonania. Zaznaczenie oznacza zakres potwierdzony poniższymi dowodami; nie potwierdza pełnego toru. Zależności i zakres odniesienia: #925, #931, #929, #937. Przed zmianą sprawdzić aktualny stan, nie dublować istniejących PR. Każdy z trzech ciągów może być prowadzony niezależnie po rozdzieleniu plików; kolejność zadań w ciągu jest szeregowa. Nie uruchomiono tym plikiem żadnego wykonawcy. Stosować wyłącznie lokalne dane syntetyczne i rzeczywiste dowody testów. Każde zadanie zamknąć dopiero po odnotowaniu SHA, wyników i ograniczeń.
 
 ## Ciąg A — POP3 i IMAP
 
@@ -19,7 +19,7 @@ Stan: plan, nie wykonane prace. Zależności i zakres odniesienia: #925, #931, #
 
 ## Ciąg B — vCard i CardDAV
 
-- [ ] 01-mail-B01: Przegląd #931
+- [x] 01-mail-B01: Przegląd #931 — #931 — scalony 43cfdc68; CI 3/3
 - [ ] 01-mail-B02: Mapa obsługiwanych pól
 - [ ] 01-mail-B03: Fixture Unicode
 - [ ] 01-mail-B04: Grupowane telefony
@@ -46,3 +46,7 @@ Stan: plan, nie wykonane prace. Zależności i zakres odniesienia: #925, #931, #
 ## Odbiór
 
 Oddzielna gałąź lub rozłączny zakres, przegląd zmian, aktualny wynik CI, raport testów. Nie deklarować działania na urządzeniu bez próby.
+
+## Dowody i ograniczenia — 15 grudnia 2026
+
+#925 — stronicowanie POP3, scalony 9fcb9c42, CI 3/3; #931 — grupowane telefony, cytowane parametry, składanie wierszy UTF-8 i zachowanie wybranych pól. #956 — test przecięcia filtrów i resetu bez mutacji danych. Brak prób rzeczywistej skrzynki i CardDAV.
