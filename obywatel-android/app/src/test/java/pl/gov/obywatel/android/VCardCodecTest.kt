@@ -647,4 +647,76 @@ END:VCARD
         assertEquals("123", fields["phoneMobile"])
         assertEquals("Dyrektor", fields["contactTitle"])
     }
+
+    @Test
+    fun businessCardImportsLegacyPhoto() {
+        assertEquals("AQI=", businessCard("item1.PHOTO;ENCODING=\"b\":AQI")["photo"])
+    }
+
+    @Test
+    fun businessCardImportsLegacyLogo() {
+        assertEquals("AQI=", businessCard("LOGO;VALUE=BINARY:A Q I=")["companyLogo"])
+    }
+
+    @Test
+    fun businessCardIgnoresRemoteImagesWithoutMaskingInlineData() {
+        val fields = businessCard("PHOTO;PREF=1:https://example.org/a\nPHOTO:data:image/png;base64,AQ==")
+        assertEquals("AQ==", fields["photo"])
+    }
+
+    @Test
+    fun businessCardRanksImagesIndependently() {
+        val fields = businessCard("PHOTO;ENCODING=B:AQ==\nPHOTO;PREF=2;ENCODING=B:Ag==\nLOGO;ENCODING=B:Aw==")
+        assertEquals("Ag==", fields["photo"])
+        assertEquals("Aw==", fields["companyLogo"])
+    }
+
+    @Test
+    fun businessCardRejectsEmptyOrInvalidImagePayloads() {
+        listOf("", "??").forEach {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                businessCard("FN:Jan\nPHOTO:data:image/jpeg;base64,$it")
+            }
+        }
+    }
+
+    @Test
+    fun businessCardRejectsOversizedPhotoBeforeBase64Decode() {
+        val data = "A".repeat(((5 * 1024 * 1024 + 2) / 3) * 4) + "!"
+        val error = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            businessCard("PHOTO;ENCODING=BASE64:$data")
+        }
+        assertTrue(error.message.orEmpty().contains("5 MiB"))
+    }
+
+    @Test
+    fun businessCardChecksDecodedLogoSizeAtPaddingBoundary() {
+        val data = "A".repeat(((2 * 1024 * 1024 + 2) / 3) * 4)
+        val error = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            businessCard("LOGO;ENCODING=B:$data")
+        }
+        assertTrue(error.message.orEmpty().contains("2 MiB"))
+    }
+
+    @Test
+    fun businessCardCanonicalizesPhotoOnExport() {
+        val raw = ContactBusinessCardCodec.encode(mapOf("firstNames" to "Jan", "photo" to "A Q I"))
+        assertTrue(raw.contains("PHOTO:data:image/jpeg;base64,AQI="))
+    }
+
+    @Test
+    fun businessCardRecognizesGifHeaders() {
+        listOf("GIF87a", "GIF89a").forEach {
+            val data = java.util.Base64.getEncoder().encodeToString(it.toByteArray())
+            val raw = ContactBusinessCardCodec.encode(mapOf("firstNames" to "Jan", "photo" to data))
+            assertTrue(raw.contains("PHOTO:data:image/gif;base64,"))
+        }
+    }
+
+    @Test
+    fun businessCardRecognizesWebpLogo() {
+        val data = java.util.Base64.getEncoder().encodeToString("RIFF1234WEBP".toByteArray())
+        val raw = ContactBusinessCardCodec.encode(mapOf("firstNames" to "Jan", "companyLogo" to data))
+        assertTrue(raw.contains("LOGO:data:image/webp;base64,"))
+    }
 }
