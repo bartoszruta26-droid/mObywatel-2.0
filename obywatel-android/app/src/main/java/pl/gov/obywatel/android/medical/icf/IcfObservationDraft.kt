@@ -42,15 +42,23 @@ internal class IcfObservationDraft(
     val qualifierNote: String? = null
 ) {
     init {
-        require(note.length in 1..4000 && note.isNotBlank() && note.hasPermittedControls()) {
+        require(IcfObservationTextPolicy.isNoteValid(note)) {
             "Nieprawidłowa długość lub postać opisu obserwacji."
         }
-        require(qualifierNote == null || (qualifierNote.length in 1..120 &&
-            qualifierNote.isNotBlank() && qualifierNote.none { Character.isISOControl(it) })) {
+        require(IcfObservationTextPolicy.isQualifierValid(qualifierNote)) {
             "Nieprawidłowa postać notatki o kwalifikatorze."
         }
     }
 
-    private fun String.hasPermittedControls(): Boolean =
-        none { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }
+}
+
+/** Shared syntactic validation for the local form and stored draft. */
+internal object IcfObservationTextPolicy {
+    fun isNoteValid(note: String): Boolean =
+        note.length in 1..4000 && note.isNotBlank() &&
+            note.none { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }
+
+    fun isQualifierValid(note: String?): Boolean =
+        note == null || (note.length in 1..120 && note.isNotBlank() &&
+            note.none { Character.isISOControl(it) })
 }
