@@ -140,23 +140,23 @@ internal object MailImapRepository {
                 val folder = store.getFolder(currentTarget) as IMAPFolder
                 try {
                     observeMailData(account, DiagnosticStage.MAIL_FOLDER_OPEN) { folder.open(Folder.READ_ONLY) }
-                    val validity = folder.uidValidity
-                    val count = folder.messageCount
+                    val validity = observeMailData(account, DiagnosticStage.MAIL_UID_VALIDITY) { folder.uidValidity }
+                    val count = observeMailData(account, DiagnosticStage.MAIL_MESSAGE_COUNT) { folder.messageCount }
                     val known = next.headers.filter { it.folder == currentTarget && it.validity == validity }
                         .associateBy { it.uid }.toMutableMap()
                     next = next.copy(headers = next.headers.filter { it.folder != currentTarget || it.validity == validity })
                     var end = if (older && !fullHistory && known.isNotEmpty())
-                        imapPageEndBeforeUid(folder, count, known.keys.minOrNull()!!)
+                        observeMailData(account, DiagnosticStage.MAIL_IMAP_BOUNDARY) { imapPageEndBeforeUid(folder, count, known.keys.minOrNull()!!) }
                     else count
                     val scanAll = fullHistory
                     do {
                         checkCancelled()
                         val range = mailPageRange(end, WINDOW)
                         if (range == null) break
-                        val messages = folder.getMessages(range.first, range.last)
-                        folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS) })
+                        val messages = observeMailData(account, DiagnosticStage.MAIL_PAGE_SELECT) { folder.getMessages(range.first, range.last) }
+                        observeMailData(account, DiagnosticStage.MAIL_UID_FLAGS) { folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS) }) }
                         val missing = messages.filter { folder.getUID(it) !in known }.toTypedArray()
-                        if (missing.isNotEmpty()) folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) })
+                        if (missing.isNotEmpty()) observeMailData(account, DiagnosticStage.MAIL_ENVELOPE) { folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) }) }
                         for (msg in messages) {
                             val uid = folder.getUID(msg)
                             if (uid <= 0) continue
@@ -221,14 +221,14 @@ internal object MailImapRepository {
         val result = if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
             val msg = folder.messages.firstOrNull { folder.getUID(it) == header.popUid }
                 ?: error("Wiadomość nie jest już dostępna.")
-            extractBody(msg, 0) ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
+            observeMailData(account, DiagnosticStage.MAIL_BODY_READ) { extractBody(msg, 0) } ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
         } else connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
             try {
                 folder.open(Folder.READ_ONLY)
                 require(folder.uidValidity == header.validity) { "Folder został zmieniony. Odśwież listę." }
                 val msg = requireNotNull(folder.getMessageByUID(header.uid)) { "Wiadomość nie jest już dostępna." }
-                extractBody(msg, 0) ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
+                observeMailData(account, DiagnosticStage.MAIL_BODY_READ) { extractBody(msg, 0) } ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
             } finally { if (folder.isOpen) folder.close(false) }
         }
         MailIndexStore.putRecord(context, bodyAccount, header.key,
@@ -263,10 +263,10 @@ internal object MailImapRepository {
     private fun syncPop(context: Context, account: MailAccountConfig, password: String, previous: MailSnapshot,
         older: Boolean, fullHistory: Boolean, checkCancelled: () -> Unit): MailSnapshot =
         connectedPop(account, password) { folder ->
-            val count = folder.messageCount
+            val count = observeMailData(account, DiagnosticStage.MAIL_MESSAGE_COUNT) { folder.messageCount }
             val known = previous.headers.filter { it.popUid.isNotBlank() }.associateBy { it.popUid }.toMutableMap()
             var end = if (older && !fullHistory && known.isNotEmpty()) {
-                val oldest = folder.messages.firstOrNull { folder.getUID(it) in known }
+                val oldest = observeMailData(account, DiagnosticStage.MAIL_POP_BOUNDARY) { folder.messages.firstOrNull { folder.getUID(it) in known } }
                 (oldest?.messageNumber ?: count + 1) - 1
             } else count
             var next = previous
@@ -275,8 +275,8 @@ internal object MailImapRepository {
             do {
                 checkCancelled()
                 val range = mailPageRange(end, WINDOW) ?: break
-                val messages = folder.getMessages(range.first, range.last)
-                folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+                val messages = observeMailData(account, DiagnosticStage.MAIL_PAGE_SELECT) { folder.getMessages(range.first, range.last) }
+                observeMailData(account, DiagnosticStage.MAIL_POP_UIDL) { folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) }) }
                 for (msg in messages) {
                     val uid = folder.getUID(msg)?.takeIf { it.isNotBlank() && it.length <= 1024 } ?: continue
                     if (uid !in known) known[uid] = MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
@@ -471,7 +471,7 @@ internal object MailImapRepository {
             try {
                 folder.open(Folder.READ_WRITE)
                 require(folder.uidValidity == header.validity)
-                requireNotNull(folder.getMessageByUID(header.uid)).setFlag(Flags.Flag.SEEN, seen)
+                observeMailData(account, DiagnosticStage.MAIL_SEEN_UPDATE) { requireNotNull(folder.getMessageByUID(header.uid)).setFlag(Flags.Flag.SEEN, seen) }
             } finally { if (folder.isOpen) folder.close(false) }
         }
         // POP3 has no shared read flag; retain it locally by UIDL.
