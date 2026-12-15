@@ -10,7 +10,7 @@ final class QrZlib {
     private QrZlib() {}
 
     static byte[] unpack(byte[] wire, int size, int maxSize, int maxWire) {
-        if (size <= 0 || size > maxSize || wire.length == 0 || wire.length > maxWire) {
+        if (wire == null || size <= 0 || size > maxSize || wire.length == 0 || wire.length > maxWire) {
             throw new IllegalArgumentException("Rozmiar danych QR poza zakresem.");
         }
         byte[] output = new byte[size];
