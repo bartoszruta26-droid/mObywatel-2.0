@@ -33,6 +33,7 @@ internal fun UnFormsDirectory(onOpenExternal: (String) -> Unit) {
                     }
                 }
                 val sources = UnFormsCatalog.list(query, kind)
+                UnLocalPdfReviewPanel()
                 Text("Wyniki: ${sources.size}")
                 sources.forEach { source ->
                     Text(source.title, style = MaterialTheme.typography.titleSmall)

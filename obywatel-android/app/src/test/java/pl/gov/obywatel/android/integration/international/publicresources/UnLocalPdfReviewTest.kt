@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+
+package pl.gov.obywatel.android.integration.international.publicresources
+
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import org.junit.Assert.*
+import org.junit.Test
+
+class UnLocalPdfReviewTest {
+    private fun read(bytes: ByteArray) = UnLocalPdfReview.read { ByteArrayInputStream(bytes) }
+    @Test fun matchingHeaderAndHash() {
+        val bytes = "%PDF-1.7\nSynthetic fixture".toByteArray()
+        val r = read(bytes)
+        assertEquals(UnPdfStatus.HEADER_MATCH,r.status)
+        assertEquals(bytes.size.toLong(),r.bytes)
+        assertEquals(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) },r.sha256)
+    }
+    @Test fun versionTwo() { assertEquals(UnPdfStatus.HEADER_MATCH,read("%PDF-2.0".toByteArray()).status) }
+    @Test fun notPdf() { assertEquals(UnPdfStatus.INVALID_HEADER,read("<html>".toByteArray()).status) }
+    @Test fun truncatedHeader() { assertEquals(UnPdfStatus.INVALID_HEADER,read("%PDF-1.".toByteArray()).status) }
+    @Test fun emptyFile() { assertEquals(UnPdfStatus.INVALID_HEADER,read(byteArrayOf()).status) }
+    @Test fun nullStream() { assertEquals(UnPdfStatus.READ_ERROR,UnLocalPdfReview.read { null }.status) }
+    @Test fun deniedRead() { assertEquals(UnPdfStatus.READ_ERROR,UnLocalPdfReview.read { throw SecurityException() }.status) }
+    @Test fun ioError() { assertEquals(UnPdfStatus.READ_ERROR,UnLocalPdfReview.read { throw IOException() }.status) }
+    @Test fun oversized() {
+        val bytes = ByteArray(UnLocalPdfReview.MAX_BYTES+1)
+        "%PDF-1.7".toByteArray().copyInto(bytes)
+        assertEquals(UnPdfStatus.TOO_LARGE,read(bytes).status)
+    }
+    @Test fun closesStream() {
+        var closed=false
+        val stream=object: ByteArrayInputStream("%PDF-1.7".toByteArray()) {
+            override fun close() { closed=true; super.close() }
+        }
+        UnLocalPdfReview.read { stream }
+        assertTrue(closed)
+    }
+}
