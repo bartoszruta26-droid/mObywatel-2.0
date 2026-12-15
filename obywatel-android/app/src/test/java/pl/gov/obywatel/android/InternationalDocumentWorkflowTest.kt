@@ -209,4 +209,35 @@ class InternationalDocumentWorkflowTest {
         localIds.forEach { assertFalse(candidate.copy(documentId = it).isUsableFor(date)) }
     }
 
+    @Test
+    fun eachLocalCategoryHasStableExportTitle() {
+        val categories = mapOf(
+            UnLocalDocumentKind.PREPARATION to InternationalDocumentWorkflowCatalog.unPreparatoryIds,
+            UnLocalDocumentKind.REFERENCE to UnLocalDocumentProvenance.referenceIds,
+            UnLocalDocumentKind.REPORT to UnLocalDocumentProvenance.authorReportIds
+        )
+        categories.forEach { (kind, ids) ->
+            ids.forEach { id ->
+                assertEquals(kind, unLocalDocumentKind(id))
+                val first = pdfDocumentDisplayTitle(id, "Przykładowy tytuł")
+                assertEquals(kind.prefix + "Przykładowy tytuł", first)
+                assertEquals(first, pdfDocumentDisplayTitle(id, first))
+            }
+        }
+    }
+
+    @Test
+    fun incorrectCategoryDoesNotOverrideActualDocumentKind() {
+        val id = "un_international_memorandum"
+        assertEquals("Pismo własne — Raport własny — Przykład",
+            pdfDocumentDisplayTitle(id, "Raport własny — Przykład"))
+    }
+
+    @Test
+    fun otherDocumentKindsDoNotAcquireUnClassification() {
+        assertNull(unLocalDocumentKind("unknown"))
+        assertNull(unLocalDocumentKind("s1"))
+        assertEquals("Dane / wniosek dotyczący: Dokument S1", pdfDocumentDisplayTitle("s1", "Dokument S1"))
+    }
+
 }

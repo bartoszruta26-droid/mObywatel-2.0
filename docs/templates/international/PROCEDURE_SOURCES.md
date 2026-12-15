@@ -35,3 +35,5 @@ Eksport PDF rozróżnia własne pismo, kartę ewidencyjną źródła i raport w�
 ## Obieg lokalnych kart i raportów
 
 Czternaście kart źródłowych i raportów ma metadane obiegu lokalnego (projekt, gotowość do przeglądu). Wraz z dziesięcioma pismami przygotowawczymi nie kwalifikują się do rejestru zatwierdzonych blankietów instytucjonalnych. Nie ogranicza to odrębnego przechowywania autentycznych dokumentów otrzymanych z instytucji; nie jest to mechanizm ich uwierzytelniania.
+
+Klasyfikacja lokalna jest wspólna dla tytułu eksportu i kwalifikacji do rejestru blankietów. Ponowny eksport nie powiela poprawnego prefiksu rodzaju dokumentu. Tekst użytkownika pozostaje zachowany.

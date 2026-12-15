@@ -199,14 +199,26 @@ internal object UnLocalDocumentProvenance {
     )
     val authorReportIds = setOf("un_human_rights_report", "who_public_health_report")
 }
-internal fun pdfDocumentDisplayTitle(documentId: String, title: String): String =
-    when {
-        documentId in InternationalDocumentWorkflowCatalog.unPreparatoryIds -> "Pismo własne — $title"
-        documentId in UnLocalDocumentProvenance.referenceIds -> "Karta ewidencyjna — $title"
-        documentId in UnLocalDocumentProvenance.authorReportIds -> "Raport własny — $title"
-        InternationalDocumentWorkflowCatalog.find(documentId)?.authorityIssuesOriginal == true -> "Dane / wniosek dotyczący: $title"
-        else -> title
+internal enum class UnLocalDocumentKind(val prefix: String) {
+    PREPARATION("Pismo własne — "),
+    REFERENCE("Karta ewidencyjna — "),
+    REPORT("Raport własny — ")
+}
+internal fun unLocalDocumentKind(documentId: String): UnLocalDocumentKind? = when (documentId) {
+    in InternationalDocumentWorkflowCatalog.unPreparatoryIds -> UnLocalDocumentKind.PREPARATION
+    in UnLocalDocumentProvenance.referenceIds -> UnLocalDocumentKind.REFERENCE
+    in UnLocalDocumentProvenance.authorReportIds -> UnLocalDocumentKind.REPORT
+    else -> null
+}
+internal fun pdfDocumentDisplayTitle(documentId: String, title: String): String {
+    val kind = unLocalDocumentKind(documentId)
+    if (kind != null) {
+        // Keep the correct category on repeated exports; do not strip source text.
+        return if (title.startsWith(kind.prefix)) title else kind.prefix + title
     }
+    return if (InternationalDocumentWorkflowCatalog.find(documentId)?.authorityIssuesOriginal == true)
+        "Dane / wniosek dotyczący: $title" else title
+}
 
 /**
  * Evidence record for an institution's graphic asset. This is a provenance
@@ -264,9 +276,7 @@ internal data class InstitutionalTemplateApproval(
 ) {
     fun isUsableFor(date: LocalDate = LocalDate.now()): Boolean =
         documentId in InternationalDocumentWorkflowCatalog.all &&
-            documentId !in InternationalDocumentWorkflowCatalog.unPreparatoryIds &&
-            documentId !in UnLocalDocumentProvenance.referenceIds &&
-            documentId !in UnLocalDocumentProvenance.authorReportIds &&
+            unLocalDocumentKind(documentId) == null &&
             jurisdiction.isNotBlank() &&
             issuingAuthority.isNotBlank() &&
             sourceUrl.startsWith("https://", ignoreCase = true) &&
