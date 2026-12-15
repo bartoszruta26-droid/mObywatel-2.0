@@ -21,9 +21,11 @@ internal fun UnLocalPdfReviewPanel() {
     val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<UnPdfResult?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var expected by remember { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy) {
             result = null
+            expected = ""
             busy = true
             scope.launch {
                 try {
@@ -51,8 +53,22 @@ internal fun UnLocalPdfReviewPanel() {
                     UnPdfStatus.TOO_LARGE -> "Przekroczono limit 20 MiB."
                     UnPdfStatus.READ_ERROR -> "Nie można odczytać pliku."
                 })
-                value.sha256?.let { Text("${value.bytes} B · SHA-256: $it") }
-                TextButton(onClick = { result = null }) { Text("Wyczyść wynik") }
+                value.sha256?.let { hash ->
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text("${value.bytes} B · SHA-256: $hash")
+                    }
+                    OutlinedTextField(value = expected, onValueChange = { expected = it.take(128) },
+                        label = { Text("SHA-256 ze źródła (opcjonalnie)") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                    Text(when (UnPdfChecksum.compare(value, expected)) {
+                        UnPdfComparison.NO_REFERENCE -> "Nie podano sumy odniesienia."
+                        UnPdfComparison.INVALID_REFERENCE -> "Wymagane 64 znaki szesnastkowe."
+                        UnPdfComparison.NO_RESULT -> "Brak wyniku do porównania."
+                        UnPdfComparison.MATCH -> "Sumy zgodne. Nie potwierdza to autentyczności pliku."
+                        UnPdfComparison.DIFFERENT -> "Sumy różne — sprawdź źródło i wersję pliku."
+                    })
+                }
+                TextButton(onClick = { result = null; expected = "" }) { Text("Wyczyść wynik") }
             }
         }
     }

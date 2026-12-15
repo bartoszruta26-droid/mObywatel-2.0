@@ -47,3 +47,19 @@ internal object UnLocalPdfReview {
         }
     }
 }
+
+/** A matching digest means byte equality with a reference, not authenticated origin. */
+internal enum class UnPdfComparison { NO_REFERENCE, INVALID_REFERENCE, NO_RESULT, MATCH, DIFFERENT }
+internal object UnPdfChecksum {
+    private val pattern = Regex("[0-9a-fA-F]{64}")
+    fun compare(result: UnPdfResult?, expected: String): UnPdfComparison {
+        if (expected.length > 128) return UnPdfComparison.INVALID_REFERENCE
+        val reference = expected.trim()
+        if (reference.isEmpty()) return UnPdfComparison.NO_REFERENCE
+        if (!pattern.matches(reference)) return UnPdfComparison.INVALID_REFERENCE
+        val actual = result?.sha256
+        if (result?.status != UnPdfStatus.HEADER_MATCH || actual == null || !pattern.matches(actual))
+            return UnPdfComparison.NO_RESULT
+        return if (actual.equals(reference, ignoreCase = true)) UnPdfComparison.MATCH else UnPdfComparison.DIFFERENT
+    }
+}

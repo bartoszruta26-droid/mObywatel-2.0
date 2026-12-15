@@ -39,4 +39,22 @@ class UnLocalPdfReviewTest {
         UnLocalPdfReview.read { stream }
         assertTrue(closed)
     }
+    @Test fun checksumMatchesIgnoringCase() {
+        val result = read("%PDF-1.7".toByteArray())
+        assertEquals(UnPdfComparison.MATCH,UnPdfChecksum.compare(result,"  "+result.sha256!!.uppercase()+"  "))
+    }
+    @Test fun differentChecksum() {
+        val result = read("%PDF-1.7".toByteArray())
+        assertEquals(UnPdfComparison.DIFFERENT,UnPdfChecksum.compare(result,"0".repeat(64)))
+    }
+    @Test fun noReference() { assertEquals(UnPdfComparison.NO_REFERENCE,UnPdfChecksum.compare(null,"  ")) }
+    @Test fun malformedReference() {
+        for (value in listOf("a".repeat(63),"g".repeat(64),"a".repeat(65),"a".repeat(129)))
+            assertEquals(UnPdfComparison.INVALID_REFERENCE,UnPdfChecksum.compare(null,value))
+    }
+    @Test fun missingResult() { assertEquals(UnPdfComparison.NO_RESULT,UnPdfChecksum.compare(null,"a".repeat(64))) }
+    @Test fun failedResultCannotMatch() {
+        assertEquals(UnPdfComparison.NO_RESULT,UnPdfChecksum.compare(UnPdfResult(UnPdfStatus.READ_ERROR,sha256="a".repeat(64)),"a".repeat(64)))
+    }
+
 }
