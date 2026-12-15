@@ -76,3 +76,14 @@ python3 scripts/score_qwen_polish_evaluation.py docs/architecture/qwen-polish-ev
 Kod wyjścia 0 oznacza wszystkie dziesięć zgodnych wyników, 1 oznacza co najmniej jedną niezgodną, przerwaną lub brakującą próbę, a 2 oznacza nieprawidłowe wejście. Narzędzie odczytuje zwykłe lokalne pliki, ogranicza rozmiar każdego do 256 KiB i nie wypisuje treści odpowiedzi. Wynik nie jest dowodem pochodzenia odpowiedzi z modelu.
 
 Raport zawiera fixtureFingerprintFormat oraz fixtureSha256. W formacie SORTED_CASES_ASCII_JSON_V1 przypadki są sortowane według id, klucze JSON leksykograficznie, bez dodatkowych odstępów, z kodowaniem znaków jako ASCII. Skrót SHA-256 obejmuje pełny zwalidowany korpus (polecenia i oczekiwane odpowiedzi), nie treść uzyskanych odpowiedzi. Porównuj wyniki tylko dla identycznego formatu i skrótu korpusu oraz odnotowanych warunków pomiaru. Skrót nie potwierdza pochodzenia korpusu ani wykonania modelu.
+
+### Ograniczony odczyt metadanych skalarnych Qwen2
+
+```sh
+python3 -m scripts.inspect_qwen_gguf_metadata /ścieżka/do/modelu.gguf
+python3 -m unittest discover -s tests -p test_inspect_qwen_gguf_metadata.py
+```
+
+Odrębne narzędzie odczytuje najwyżej 2 MiB i 4096 wpisów od początku pliku GGUF v2/v3 little-endian. Zatrzymuje się przed zawartością pierwszej tablicy, więc pola za tablicami mogą pozostać nieodczytane. Wynik PREFIX_OBSERVED zawiera przyczynę zatrzymania, liczbę odczytanych wpisów i bajtów oraz wyłącznie rozpoznaną architekturę Qwen2 (lub OTHER) i dostępne deklarowane wymiary z ograniczonej listy kluczy. ALL_ENTRIES oznacza odczyt wszystkich deklarowanych wpisów skalarnych, a nie walidację całego pliku. Kod 0 oznacza obserwację prefiksu, również częściową; kod 1 oznacza błąd.
+
+Liczby te nie stanowią jeszcze estymatora pamięci RAM. Nie odczytuje się zawartości tablic tokenizatora ani tensorów. Nie zastępuje to weryfikacji rozmiaru, SHA-256, podpisanego katalogu i pomiarów natywnych na urządzeniu.
