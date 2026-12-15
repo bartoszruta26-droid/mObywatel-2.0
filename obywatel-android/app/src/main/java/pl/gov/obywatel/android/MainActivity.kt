@@ -668,12 +668,14 @@ internal data class ServiceItem(
 
 private val services = listOf(
     ServiceItem("Ewidencja QR przesyłek VAT", "Kody QR, skanowanie odbioru, raporty i eksport list", fallbackIcon = Icons.Filled.Description, category = "Dokumenty"),
+    ServiceItem("Integracje międzynarodowe", "Dokumentacja i lokalne demonstracje testowe", fallbackIcon = Icons.Filled.Public, category = "Sprawy urzędowe"),
     ServiceItem("Portfel", "Wszystkie dokumenty i ewidencje", icon = R.drawable.service_folder, fallbackIcon = Icons.Filled.CreditCard, category = "Dokumenty"),
     ServiceItem("Odpis z rejestru podmiotów", "Dane spółki, fundacji, kościoła i instytucji szkoleniowej", fallbackIcon = Icons.Filled.AccountBalance, category = "Rejestry"),
     ServiceItem("Polak za granicą", "Informacje konsularne", icon = R.drawable.mob_abroad, fallbackIcon = Icons.Filled.Public, category = "Transport"),
     ServiceItem("Płatności", "Usługi i opłaty", icon = R.drawable.mob_payments, fallbackIcon = Icons.Filled.Payments, category = "Sprawy urzędowe"),
     ServiceItem("Zdrowie", "Informacje zdrowotne", icon = R.drawable.mob_health, fallbackIcon = Icons.Filled.LocalHospital, category = "Zdrowie"),
     ServiceItem("eKarta Szczepień", "Książeczka szczepień i historia dawek", icon = R.drawable.service_prescription, fallbackIcon = Icons.Filled.HealthAndSafety, category = "Zdrowie"),
+    ServiceItem("Klasyfikacje WHO i FHIR", "ICD-11, ICF oraz prywatny podgląd wybranego pliku", fallbackIcon = Icons.Filled.LocalHospital, category = "Zdrowie"),
     ServiceItem("Dane dzieci", "Rodzinny rejestr danych i dokumentacji dzieci", fallbackIcon = Icons.Filled.AccountCircle, category = "Rodzina"),
     ServiceItem("Formularze dokumentów", "Akty i dokumenty cywilne — ewidencja i załączniki", icon = R.drawable.mob_document_check, fallbackIcon = Icons.Filled.Description, category = "Dokumenty"),
     ServiceItem("Dokumenty Rodowe", "Księgi, akty, rejestry i dokumenty Rodu", fallbackIcon = Icons.Filled.Fingerprint, category = "Rodzina"),
@@ -1751,6 +1753,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Powiadomienia" -> LocalExpiryRemindersScreen(onBack = { activeService = null }, onOpenModule = { activeService = it.route })
                     activeService == "Ostatnie powiadomienia" -> RecentNotificationsScreen(onBack = { activeService = null }, onOpenModule = { activeService = it.route })
                     activeService == "Ustawienia powiadomień" -> LocalExpiryRemindersScreen(onBack = { activeService = null; showSettingsMenu = true }, onOpenModule = { activeService = it.route })
+                    activeService == "Integracje międzynarodowe" -> pl.gov.obywatel.android.integration.international.services.InternationalServicesEntry(onBack = { activeService = null })
                     activeService == "Wiadomości" -> MailInboxScreen(onBack = { activeService = null })
                     activeService == "Ustawienia poczty" -> MailSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Korespondencja urzędowa" -> OfficialMailNotificationScreen(
@@ -1785,6 +1788,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Dokumenty PDF i podpisy elektroniczne" -> SignedPdfDocumentsScreen(onBack = { activeService = null }, allowImport = false, readOnly = true)
                     activeService == "Dane dzieci" -> FamilyHealthRecordsScreen(initialSection = "children", onBack = { activeService = null }, readOnly = true)
                     activeService == "eKarta Szczepień" -> FamilyHealthRecordsScreen(initialSection = "vaccines", onBack = { activeService = null }, readOnly = true)
+                    activeService == "Klasyfikacje WHO i FHIR" -> pl.gov.obywatel.android.integration.international.health.HealthReferenceEntry(onBack = { activeService = null })
                     activeService == "Dokumenty Rodowe" -> FamilyEntityDocumentsScreen(entityMode = false, readOnly = true, onBack = { activeService = null })
                     activeService == "Służba VAT" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         TextButton(onClick = { activeService = null }) { Text("Wstecz") }

@@ -40,6 +40,28 @@ class MailPop3HistoryCursorTest {
         assertEquals(1, pages)
     }
 
+    @Test fun cancellationBeforeFirstPageDoesNotReadMailbox() {
+        var reads = 0
+        assertThrows(CancellationException::class.java) {
+            pop3OlderHistoryEnd(100, 10, { throw CancellationException() }) {
+                reads++
+                null
+            }
+        }
+        assertEquals(0, reads)
+    }
+
+    @Test fun cancellationAfterFindingKnownUidDoesNotReturnStaleCursor() {
+        var reads = 0
+        assertThrows(CancellationException::class.java) {
+            pop3OlderHistoryEnd(100, 10, { if (reads > 0) throw CancellationException() }) {
+                reads++
+                5
+            }
+        }
+        assertEquals(1, reads)
+    }
+
     @Test fun maximumIntegerBoundaryDoesNotOverflow() {
         assertEquals(Int.MAX_VALUE, pop3OlderHistoryEnd(Int.MAX_VALUE, Int.MAX_VALUE, {}) { null })
         assertEquals(Int.MAX_VALUE - 1, pop3OlderHistoryEnd(Int.MAX_VALUE, Int.MAX_VALUE, {}) { Int.MAX_VALUE })
