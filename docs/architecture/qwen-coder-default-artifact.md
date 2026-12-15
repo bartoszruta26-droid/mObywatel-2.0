@@ -87,3 +87,17 @@ python3 -m unittest discover -s tests -p test_inspect_qwen_gguf_metadata.py
 Odrębne narzędzie odczytuje najwyżej 2 MiB i 4096 wpisów od początku pliku GGUF v2/v3 little-endian. Zatrzymuje się przed zawartością pierwszej tablicy, więc pola za tablicami mogą pozostać nieodczytane. Wynik PREFIX_OBSERVED zawiera przyczynę zatrzymania, liczbę odczytanych wpisów i bajtów oraz wyłącznie rozpoznaną architekturę Qwen2 (lub OTHER) i dostępne deklarowane wymiary z ograniczonej listy kluczy. ALL_ENTRIES oznacza odczyt wszystkich deklarowanych wpisów skalarnych, a nie walidację całego pliku. Kod 0 oznacza obserwację prefiksu, również częściową; kod 1 oznacza błąd.
 
 Liczby te nie stanowią jeszcze estymatora pamięci RAM. Nie odczytuje się zawartości tablic tokenizatora ani tensorów. Nie zastępuje to weryfikacji rozmiaru, SHA-256, podpisanego katalogu i pomiarów natywnych na urządzeniu.
+
+### Obliczeniowy rozmiar gęstej pamięci KV
+
+Moduł `scripts/estimate_qwen_kv_payload.py` udostępnia funkcję `estimate_kv_payload(report, context_tokens, key_bytes=2, value_bytes=2)`. Przyjmuje raport inspektora metadanych i oblicza wyłącznie rozmiar nieupakowanego, gęstego ładunku kluczy i wartości, przy założeniu jednakowej geometrii każdej warstwy.
+
+Bajty na token = liczba bloków × liczba głowic KV × (wymiar klucza × bajty elementu klucza + wymiar wartości × bajty elementu wartości). Rozmiar ładunku = bajty na token × długość kontekstu.
+
+Dla niepełnego prefiksu wymagane są jawne wymiary kluczy i wartości oraz liczba głowic KV. Standardowe wartości domyślne GGUF stosuje się wyłącznie, gdy odczytano wszystkie deklarowane wpisy. Kod ogranicza kontekst do 4096 tokenów i deklarowanego maksimum modelu. Syntetyczny przypadek 24 bloków, 2 głowic KV, wymiaru klucza i wartości po 64 oraz elementów dwubajtowych daje 12288 bajtów na token, czyli 24 MiB dla 2048 tokenów.
+
+Nie jest to rzeczywisty rozmiar alokacji llama.cpp ani całkowite wymaganie RAM: brak tu wag, wyrównania pamięci, buforów roboczych, narzutów wykonawczych oraz właściwości konkretnego formatu kwantyzacji cache. Wyniku nie wolno używać jako dowodu gotowości urządzenia ani uprawnienia do instalacji.
+
+```sh
+python3 -m unittest discover -s tests -p test_estimate_qwen_kv_payload.py
+```
