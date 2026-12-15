@@ -174,3 +174,14 @@ Nowa biblioteka ma przenośną bazę CPU (`GGML_NATIVE=OFF`, bez globalnego `-ma
 
 Bramkę techniczną tworzą oba ABI, test JNI API 26, istniejące testy kontraktu i pełny GUI API 34. Job publikujący APK zależy od sukcesu osobnego joba API 26, więc publikacja nie może wyprzedzić tej kontroli. Wyniki zapisuje się po rzeczywistym wykonaniu. Odbiór fizycznego ARM64, jakości językowej, pamięci i temperatury pozostaje otwarty. Dostarczenie adaptera nie oznacza działającej pełnej rozmowy w UI ani aktywacji niepodpisanego katalogu lub produkcyjnych wag.
 
+### Arkusz odbioru: przerwanie lokalnej inferencji na urządzeniu
+
+Próba dotyczy tylko lokalnej rozmowy, nie instalowania ani usuwania modelu. Użyj autoryzowanej kompilacji testowej, zaufanego modelu uprzednio aktywowanego w środowisku testowym i neutralnego tekstu (np. „Wymień pory roku”). Żadnych dokumentów, danych kont ani usług urzędowych. Jeśli w kompilacji nie ma lokalnej rozmowy lub nie można potwierdzić aktywacji modelu, zapisz **nie wykonano**; nie zastępuj próby zrzutem ustawień AI.
+
+| Przebieg | Kryterium odbioru |
+| --- | --- |
+| Zatrzymaj generowanie po pojawieniu się pierwszego fragmentu | Po potwierdzeniu zatrzymania strumień poprzedniej odpowiedzi nie dopisuje treści. Wynik nie wygląda na ukończony. |
+| Wyślij nowy, inny neutralny tekst po zatrzymaniu, w trybie samolotowym | Nowa odpowiedź dotyczy nowego żądania; żaden fragment poprzedniego nie pojawia się w jej strumieniu. Zapisz osobno brak generowania i ewentualne przełączenie trybu. |
+| Rozpocznij osobną próbę i przełącz aplikację w tło, następnie wróć | Zanotuj zachowanie faktyczne: kontynuacja, przerwanie lub błąd. Nie zakładaj, że tło oznacza anulowanie. Po powrocie nie może pojawić się zduplikowany stan ani fragment przypisany do innego żądania. |
+
+Dla każdej próby zapisz osobny PASS/FAIL/NIE WYKONANO, pełny SHA APK, Android API, ABI i identyfikator testowego modelu. Nie zapisuj promptów użytkowników ani treści odpowiedzi w załącznikach; wystarczą znaczniki początku, zatrzymania i kolejnego żądania oraz wynik obserwacji. [Test hostowy JNI](../../obywatel-android/app/src/test/java/pl/gov/obywatel/android/ai/assistant/data/LlamaCppNativeIntegrationTest.kt) pozostaje odrębnym dowodem i nie zalicza odbioru urządzenia.
