@@ -15,7 +15,9 @@ def gradle_results(directory):
         raise ValueError(f"No Gradle test XML in {directory}")
     for path in paths:
         root = ET.parse(path).getroot()
-        for suite in root.iter("testsuite"):
+        for suite in root.iter():
+            if suite.tag not in {"testsuite", "testsuites"}:
+                continue
             declared = suite.get("tests")
             if declared is not None:
                 if not re.fullmatch(r"[0-9]+", declared):
