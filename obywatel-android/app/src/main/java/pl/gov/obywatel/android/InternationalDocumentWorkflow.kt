@@ -79,7 +79,53 @@ internal object InternationalDocumentWorkflowCatalog {
         authorityOriginal: Boolean = mode == InternationalDocumentMode.AUTHORITY_ISSUED_RECORD
     ) = InternationalDocumentWorkflow(id, issuer, authority, mode, signature, authorityOriginal, commonStatuses)
 
+    // These are user-authored preparations, never accreditation or an institutional original.
+    private val unPreparatoryStatuses = setOf(
+        InternationalWorkflowStatus.DRAFT,
+        InternationalWorkflowStatus.READY_FOR_REVIEW,
+        InternationalWorkflowStatus.SUBMITTED_TO_AUTHORITY
+    )
+    private fun preparation(id: String, recipient: String) = InternationalDocumentWorkflow(
+        id, InternationalIssuerKind.DOCUMENT_HOLDER, recipient,
+        InternationalDocumentMode.AUTHORITY_APPLICATION, false, false, unPreparatoryStatuses
+    )
+    val unPreparatoryIds = setOf(
+        "un_ecosoc_consultative_status_application", "un_dgc_association_application",
+        "un_event_adhoc_accreditation_request", "un_ecosoc_written_statement",
+        "un_ecosoc_oral_statement_request", "ohchr_special_procedures_submission",
+        "who_civil_society_engagement_request", "un_individual_civil_society_submission",
+        "un_international_memorandum", "un_human_rights_submission"
+    )
+    private fun localRecord(id: String, source: String) = InternationalDocumentWorkflow(
+        id, InternationalIssuerKind.DOCUMENT_HOLDER, source,
+        InternationalDocumentMode.HOLDER_MAINTAINED_RECORD, false, false,
+        setOf(InternationalWorkflowStatus.DRAFT, InternationalWorkflowStatus.READY_FOR_REVIEW)
+    )
     val all: Map<String, InternationalDocumentWorkflow> = listOf(
+        localRecord("un_charter_record", "Karta NZ — oficjalne źródło ONZ"),
+        localRecord("un_official_document_record", "ODS / UN Digital Library"),
+        localRecord("un_general_assembly_resolution", "Zgromadzenie Ogólne — źródło rezolucji"),
+        localRecord("un_security_council_resolution", "Rada Bezpieczeństwa — źródło rezolucji"),
+        localRecord("un_treaty_status_record", "UN Treaty Collection / właściwy depozytariusz"),
+        localRecord("un_credentials_dossier", "Dokumenty źródłowe właściwego wystawcy"),
+        localRecord("who_constitution_record", "WHO — Konstytucja"),
+        localRecord("who_ihr_status_record", "WHO — właściwa wersja IHR"),
+        localRecord("who_fctc_status_record", "WHO FCTC / właściwy depozytariusz"),
+        localRecord("who_pandemic_agreement_status", "WHO — oficjalne dokumenty porozumienia"),
+        localRecord("who_classification_record", "WHO — klasyfikacje"),
+        localRecord("who_guideline_record", "WHO — wytyczne"),
+        localRecord("un_human_rights_report", "Autor raportu własnego"),
+        localRecord("who_public_health_report", "Autor raportu własnego"),
+        preparation("un_ecosoc_consultative_status_application", "ECOSOC — właściwa procedura NGO"),
+        preparation("un_dgc_association_application", "DGC — właściwa procedura organizacji"),
+        preparation("un_event_adhoc_accreditation_request", "Organizator konkretnego wydarzenia ONZ"),
+        preparation("un_ecosoc_written_statement", "ECOSOC — właściwa sesja i procedura"),
+        preparation("un_ecosoc_oral_statement_request", "ECOSOC — właściwa sesja i procedura"),
+        preparation("ohchr_special_procedures_submission", "OHCHR — procedury specjalne"),
+        preparation("who_civil_society_engagement_request", "WHO — właściwy mechanizm współpracy"),
+        preparation("un_individual_civil_society_submission", "Właściwy adresat w systemie ONZ"),
+        preparation("un_international_memorandum", "Właściwy organ systemu ONZ"),
+        preparation("un_human_rights_submission", "Właściwy mechanizm praw człowieka ONZ"),
         spec("icvp", InternationalIssuerKind.HEALTH_PROFESSIONAL, "Uprawniony punkt szczepień / właściwy organ zdrowia", InternationalDocumentMode.PROFESSIONAL_CERTIFICATE, true, true),
         spec("medical_summary", InternationalIssuerKind.DOCUMENT_HOLDER, "Pacjent lub placówka medyczna — zależnie od autora", InternationalDocumentMode.PERSONAL_INFORMATION),
         spec("allergy_card", InternationalIssuerKind.DOCUMENT_HOLDER, "Pacjent; rozpoznanie może potwierdzić lekarz", InternationalDocumentMode.PERSONAL_INFORMATION),
@@ -143,9 +189,36 @@ internal object InternationalDocumentWorkflowCatalog {
     fun find(documentId: String): InternationalDocumentWorkflow? = all[documentId]
 }
 
-internal fun pdfDocumentDisplayTitle(documentId: String, title: String): String =
-    if (InternationalDocumentWorkflowCatalog.find(documentId)?.authorityIssuesOriginal == true)
+/** Local source cards and records are not copies of institutional originals. */
+internal object UnLocalDocumentProvenance {
+    val referenceIds = setOf(
+        "un_charter_record", "un_official_document_record", "un_general_assembly_resolution",
+        "un_security_council_resolution", "un_treaty_status_record", "un_credentials_dossier",
+        "who_constitution_record", "who_ihr_status_record", "who_fctc_status_record",
+        "who_pandemic_agreement_status", "who_classification_record", "who_guideline_record"
+    )
+    val authorReportIds = setOf("un_human_rights_report", "who_public_health_report")
+}
+internal enum class UnLocalDocumentKind(val prefix: String) {
+    PREPARATION("Pismo własne — "),
+    REFERENCE("Karta ewidencyjna — "),
+    REPORT("Raport własny — ")
+}
+internal fun unLocalDocumentKind(documentId: String): UnLocalDocumentKind? = when (documentId) {
+    in InternationalDocumentWorkflowCatalog.unPreparatoryIds -> UnLocalDocumentKind.PREPARATION
+    in UnLocalDocumentProvenance.referenceIds -> UnLocalDocumentKind.REFERENCE
+    in UnLocalDocumentProvenance.authorReportIds -> UnLocalDocumentKind.REPORT
+    else -> null
+}
+internal fun pdfDocumentDisplayTitle(documentId: String, title: String): String {
+    val kind = unLocalDocumentKind(documentId)
+    if (kind != null) {
+        // Keep the correct category on repeated exports; do not strip source text.
+        return if (title.startsWith(kind.prefix)) title else kind.prefix + title
+    }
+    return if (InternationalDocumentWorkflowCatalog.find(documentId)?.authorityIssuesOriginal == true)
         "Dane / wniosek dotyczący: $title" else title
+}
 
 /**
  * Evidence record for an institution's graphic asset. This is a provenance
@@ -203,6 +276,7 @@ internal data class InstitutionalTemplateApproval(
 ) {
     fun isUsableFor(date: LocalDate = LocalDate.now()): Boolean =
         documentId in InternationalDocumentWorkflowCatalog.all &&
+            unLocalDocumentKind(documentId) == null &&
             jurisdiction.isNotBlank() &&
             issuingAuthority.isNotBlank() &&
             sourceUrl.startsWith("https://", ignoreCase = true) &&

@@ -103,6 +103,7 @@ internal fun PublicResourcePanel(
                 }
             }
         }
+        UnFormsDirectory(onOpenExternal)
         populationContent?.invoke()
         TextButton(onClick = onBack) { Text("Powrót") }
     }
