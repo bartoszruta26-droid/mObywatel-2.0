@@ -500,4 +500,83 @@ END:VCARD
         val fields = mapOf("notes" to "aą😀".repeat(150_000))
         assertEquals(fields, VCardCodec.decodeArchive(VCardCodec.encodeArchive(fields)))
     }
+
+    private fun businessCard(body: String) =
+        ContactBusinessCardCodec.decode("BEGIN:VCARD\nVERSION:4.0\n$body\nEND:VCARD")
+
+    @Test
+    fun businessCardPreservesUnicodeAcrossFolds() {
+        val fields = mapOf("firstNames" to "a".repeat(71) + "😀".repeat(100))
+        val encoded = ContactBusinessCardCodec.encode(fields)
+        assertTrue(encoded.lineSequence().all { it.toByteArray().size <= 75 })
+        assertEquals(fields, ContactBusinessCardCodec.decode(encoded))
+    }
+
+    @Test
+    fun businessCardUnfoldsTabContinuations() {
+        assertEquals("abc".repeat(10000), businessCard("FN:abc" + "\n\tabc".repeat(9999))["firstNames"])
+    }
+
+    @Test
+    fun businessCardNormalizesLineBreaks() {
+        val fields = mapOf("firstNames" to "Jan", "contactNotes" to "a\rb\r\nc")
+        assertEquals("a\nb\nc", ContactBusinessCardCodec.decode(ContactBusinessCardCodec.encode(fields))["contactNotes"])
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun businessCardRejectsMultilinePhone() {
+        ContactBusinessCardCodec.encode(mapOf("firstNames" to "Jan", "contactPhone" to "tel:123\nTEL:456"))
+    }
+
+    @Test
+    fun businessCardEscapesNameComponents() {
+        val fields = mapOf("firstNames" to "Jan", "lastName" to "A;B")
+        assertEquals(fields, ContactBusinessCardCodec.decode(ContactBusinessCardCodec.encode(fields)))
+    }
+
+    @Test
+    fun businessCardImportsStandardTitles() {
+        val fields = businessCard("N:Lis;Jan;;dr;Jr.")
+        assertEquals("dr", fields["honorificPrefix"])
+        assertEquals("Jr.", fields["honorificSuffix"])
+        assertTrue(ContactBusinessCardCodec.encode(fields).contains("N:Lis;Jan;;dr;Jr."))
+    }
+
+    @Test
+    fun businessCardReadsGroupedAndLegacyPhones() {
+        val fields = businessCard("item1.TEL;LABEL=\"A:B\";TYPE=voice;TYPE=cell:tel:+48123\nTEL;WORK:456")
+        assertEquals("+48123", fields["phoneMobile"])
+        assertEquals("456", fields["phoneWork"])
+    }
+
+    @Test
+    fun businessCardReadsOrganizationUnits() {
+        val fields = businessCard("ORG:A\\;B;Oddział;Zespół")
+        assertEquals("A;B", fields["contactOrganization"])
+        assertEquals("Oddział; Zespół", fields["department"])
+    }
+
+    @Test
+    fun businessCardUsesFormattedNameWhenStructuredNameIsMissing() {
+        assertEquals("Jan Lis", businessCard("FN:Jan Lis")["firstNames"])
+        assertEquals("ABC", businessCard("KIND:org\nFN:ABC")["contactOrganization"])
+    }
+
+    @Test
+    fun businessCardRequiresOneRecordAndOneVersion() {
+        listOf("FN:A\nEND:VCARD\nBEGIN:VCARD\nFN:B", "VERSION:3.0\nFN:A").forEach {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { businessCard(it) }
+        }
+    }
+
+    @Test
+    fun rejectsOversizedInlinePhotoBeforeDecodingInvalidBase64() {
+        val maximumPhotoBytes = 5 * 1024 * 1024
+        val oversized = "A".repeat(((maximumPhotoBytes + 2) / 3) * 4 + 8) + "!"
+        val card = "BEGIN:VCARD\nVERSION:4.0\nFN:Jan\nPHOTO;ENCODING=B:${oversized}\nEND:VCARD\n"
+        val error = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(card)
+        }
+        assertTrue(error.message.orEmpty().contains("5 MB"))
+    }
 }
