@@ -5,12 +5,12 @@ SPDX-License-Identifier: CC0-1.0
 
 # Kontakty pocztowe: wyszukiwanie tekstowe a wybór grupy
 
-Użyj pustego profilu testowego i nie łącz go z książką Androida, CardDAV, Nextcloud ani prawdziwą skrzynką. Dodaj trzy fikcyjne kontakty: **Próba A** w grupie **Praca**, **Próba B** w grupie **Pracami testowe**, **Próba C** bez grupy. Jeśli potrzebny jest e-mail, użyj różnych adresów w domenie `example.invalid`. Niczego nie wysyłaj.
+Użyj pustego profilu testowego i nie łącz go z książką Androida, CardDAV, Nextcloud ani prawdziwą skrzynką. Dodaj trzy fikcyjne kontakty: **Próba A** w grupie **Praca**, **Próba B** w grupie **Praca zdalna**, **Próba C** bez grupy. Jeśli potrzebny jest e-mail, użyj różnych adresów w domenie `example.invalid`. Niczego nie wysyłaj.
 
 | Czynność | Oczekiwany wynik |
 | --- | --- |
 | Wpisz `praca` w **Szukaj kontaktu lub grupy**, bez wybranej grupy. | Widoczne A i B, bo wyszukiwanie obejmuje fragment nazwy grupy. |
-| Zostaw zapytanie, wybierz dokładną grupę **Pracami testowe**. | Widoczne tylko B, bo kryteria działają łącznie. |
+| Zostaw zapytanie, wybierz dokładną grupę **Praca zdalna**. | Widoczne tylko B, bo kryteria działają łącznie. |
 | Zostaw zapytanie, wybierz dokładną grupę **Praca**. | Widoczne tylko A. |
 | Naciśnij **Wyczyść filtry**. | Znika zapytanie, wraca wybór wszystkich grup i widać trzy pozycje. Zapisane członkostwa pozostają bez zmian. |
 
