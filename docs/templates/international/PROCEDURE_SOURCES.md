@@ -16,6 +16,14 @@ Rozróżniamy trzy rzeczy: oryginalny formularz udostępniony przez instytucję,
 | Informacje o ochronie w Polsce | https://help.unhcr.org/poland/pl/dostep-do-ochrony-miedzynarodowej/ |
 | Pomoc w Polsce | https://help.unhcr.org/poland/pl/jak-znalezc-pomoc/ |
 
-Źródła sprawdzono 15 grudnia 2026 r. w publicznych stronach instytucji; nie testowano kont, wysyłania ani dostępu do formularzy po zalogowaniu. Terminy i warunki należy sprawdzić w danej procedurze.
+Adresy są odsyłaczami do stron instytucji. 15 grudnia 2026 r. potwierdzono publiczne informacje OHCHR, ECOSOC, UNHCR i WHO; nie testowano kont, wysyłania ani dostępu do formularzy po zalogowaniu. Terminy i warunki należy sprawdzić w danej procedurze.
 
 Lokalne formularze przygotowawcze mogą mieć stan projektu, gotowości do przeglądu lub odnotowanego przez użytkownika złożenia. Żaden z tych stanów nie potwierdza przyjęcia, akredytacji, uznania ani decyzji organu. Nie eksportujemy lokalnego formularza jako urzędowego oryginału.
+
+## Formularze źródłowe i materiały poglądowe
+
+- CRC, model komunikacji: https://www.ohchr.org/Documents/HRBodies/CRC/ModelCommunicationForm_en.pdf
+- Kwestionariusz ECOSOC: https://ecosoc.un.org/sites/default/files/NGO%20Page%20Files/Apply%20for%20Consultative%20Status/Application%20Questionnaire%20-%20Reference%20Only%20-%20English.pdf — materiał poglądowy; nie składać jako części wniosku.
+- WHO Civil Society Commission: https://www.who.int/about/collaboration/civil-society-and-ngo-engagement/civil-society-commission/members
+
+Adresy PDF znaleziono w wynikach indeksowania oficjalnych domen; bezpośrednie pobranie nie powiodło się. Nie potwierdzono integralności, aktualnej wersji, dostępności ani praw do redystrybucji tych plików. Nie są dołączone do aplikacji. Właściwą procedurę i dokumenty należy sprawdzić w oficjalnym źródle.

@@ -13,7 +13,7 @@ import org.junit.Test
 class InternationalDocumentWorkflowTest {
     @Test
     fun allInternationalDocumentsHaveIssuerAndWorkflowMetadata() {
-        assertEquals(65, InternationalDocumentWorkflowCatalog.all.size)
+        assertEquals(67, InternationalDocumentWorkflowCatalog.all.size)
         InternationalDocumentWorkflowCatalog.all.forEach { (id, workflow) ->
             assertEquals(id, workflow.documentId)
             assertTrue(workflow.authorityLabel.isNotBlank())
@@ -91,7 +91,7 @@ class InternationalDocumentWorkflowTest {
 
     @Test
     fun everyInternationalCatalogueIdResolvesToOneWorkflowEntry() {
-        assertEquals(65, InternationalDocumentWorkflowCatalog.all.keys.toSet().size)
+        assertEquals(67, InternationalDocumentWorkflowCatalog.all.keys.toSet().size)
         assertNotNull(InternationalDocumentWorkflowCatalog.find("icvp"))
         assertNotNull(InternationalDocumentWorkflowCatalog.find("passport_record"))
         assertNotNull(InternationalDocumentWorkflowCatalog.find("vatican_passport_ordinary"))
@@ -130,7 +130,7 @@ class InternationalDocumentWorkflowTest {
     }
     @Test
     fun preparatoryUnFormsCannotBeMarkedAsAuthorityIssuedOrVerified() {
-        assertEquals(8, InternationalDocumentWorkflowCatalog.unPreparatoryIds.size)
+        assertEquals(10, InternationalDocumentWorkflowCatalog.unPreparatoryIds.size)
         InternationalDocumentWorkflowCatalog.unPreparatoryIds.forEach { id ->
             val spec = requireNotNull(InternationalDocumentWorkflowCatalog.find(id))
             assertEquals(InternationalIssuerKind.DOCUMENT_HOLDER, spec.issuerKind)
@@ -141,6 +141,18 @@ class InternationalDocumentWorkflowTest {
             assertEquals("Pismo własne — Test", pdfDocumentDisplayTitle(id, "Test"))
             assertNull(InstitutionalTemplateCatalog.findUsable(id))
         }
+    }
+
+    @Test
+    fun ownFormTitleDoesNotAssignAuthority() {
+        assertEquals("Pismo własne — Memorandum", pdfDocumentDisplayTitle("un_international_memorandum", "Memorandum"))
+        assertEquals("Pismo własne — Zgłoszenie", pdfDocumentDisplayTitle("un_human_rights_submission", "Zgłoszenie"))
+    }
+
+    @Test
+    fun preparatoryIdsExistInRepresentationCatalogue() {
+        val actual = internationalRepresentationDocumentTypes.map { it.id }.toSet()
+        assertTrue(actual.containsAll(InternationalDocumentWorkflowCatalog.unPreparatoryIds))
     }
 
 }

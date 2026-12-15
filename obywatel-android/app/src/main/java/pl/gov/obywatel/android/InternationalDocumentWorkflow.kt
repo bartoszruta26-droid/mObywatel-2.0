@@ -93,7 +93,8 @@ internal object InternationalDocumentWorkflowCatalog {
         "un_ecosoc_consultative_status_application", "un_dgc_association_application",
         "un_event_adhoc_accreditation_request", "un_ecosoc_written_statement",
         "un_ecosoc_oral_statement_request", "ohchr_special_procedures_submission",
-        "who_civil_society_engagement_request", "un_individual_civil_society_submission"
+        "who_civil_society_engagement_request", "un_individual_civil_society_submission",
+        "un_international_memorandum", "un_human_rights_submission"
     )
     val all: Map<String, InternationalDocumentWorkflow> = listOf(
         preparation("un_ecosoc_consultative_status_application", "ECOSOC — właściwa procedura NGO"),
@@ -104,6 +105,8 @@ internal object InternationalDocumentWorkflowCatalog {
         preparation("ohchr_special_procedures_submission", "OHCHR — procedury specjalne"),
         preparation("who_civil_society_engagement_request", "WHO — właściwy mechanizm współpracy"),
         preparation("un_individual_civil_society_submission", "Właściwy adresat w systemie ONZ"),
+        preparation("un_international_memorandum", "Właściwy organ systemu ONZ"),
+        preparation("un_human_rights_submission", "Właściwy mechanizm praw człowieka ONZ"),
         spec("icvp", InternationalIssuerKind.HEALTH_PROFESSIONAL, "Uprawniony punkt szczepień / właściwy organ zdrowia", InternationalDocumentMode.PROFESSIONAL_CERTIFICATE, true, true),
         spec("medical_summary", InternationalIssuerKind.DOCUMENT_HOLDER, "Pacjent lub placówka medyczna — zależnie od autora", InternationalDocumentMode.PERSONAL_INFORMATION),
         spec("allergy_card", InternationalIssuerKind.DOCUMENT_HOLDER, "Pacjent; rozpoznanie może potwierdzić lekarz", InternationalDocumentMode.PERSONAL_INFORMATION),
