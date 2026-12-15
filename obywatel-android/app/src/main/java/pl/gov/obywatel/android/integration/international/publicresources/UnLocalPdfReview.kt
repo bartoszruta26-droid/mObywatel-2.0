@@ -63,3 +63,11 @@ internal object UnPdfChecksum {
         return if (actual.equals(reference, ignoreCase = true)) UnPdfComparison.MATCH else UnPdfComparison.DIFFERENT
     }
 }
+
+/** Viewer eligibility is only a local UI gate; it does not authenticate the file. */
+internal object UnPdfViewerPolicy {
+    fun canOpen(result: UnPdfResult?, scheme: String?): Boolean =
+        scheme == "content" && result?.status == UnPdfStatus.HEADER_MATCH &&
+            result.bytes in 8L..UnLocalPdfReview.MAX_BYTES.toLong() &&
+            result.sha256?.matches(Regex("[0-9a-f]{64}")) == true
+}

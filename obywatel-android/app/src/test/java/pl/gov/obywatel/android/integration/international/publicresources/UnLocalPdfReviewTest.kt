@@ -57,4 +57,21 @@ class UnLocalPdfReviewTest {
         assertEquals(UnPdfComparison.NO_RESULT,UnPdfChecksum.compare(UnPdfResult(UnPdfStatus.READ_ERROR,sha256="a".repeat(64)),"a".repeat(64)))
     }
 
+    @Test fun viewerAllowsReviewedContentOnly() {
+        val result = read("%PDF-1.7".toByteArray())
+        assertTrue(UnPdfViewerPolicy.canOpen(result,"content"))
+        for (scheme in listOf(null,"file","https","http")) assertFalse(UnPdfViewerPolicy.canOpen(result,scheme))
+    }
+    @Test fun viewerRejectsUnreviewedAndFailedResults() {
+        assertFalse(UnPdfViewerPolicy.canOpen(null,"content"))
+        for (status in UnPdfStatus.values().filter { it != UnPdfStatus.HEADER_MATCH }) {
+            assertFalse(UnPdfViewerPolicy.canOpen(UnPdfResult(status,8,"a".repeat(64)),"content"))
+        }
+    }
+    @Test fun viewerRejectsIncompleteMetadata() {
+        assertFalse(UnPdfViewerPolicy.canOpen(UnPdfResult(UnPdfStatus.HEADER_MATCH,7,"a".repeat(64)),"content"))
+        assertFalse(UnPdfViewerPolicy.canOpen(UnPdfResult(UnPdfStatus.HEADER_MATCH,8),"content"))
+        assertFalse(UnPdfViewerPolicy.canOpen(UnPdfResult(UnPdfStatus.HEADER_MATCH,UnLocalPdfReview.MAX_BYTES.toLong()+1,"a".repeat(64)),"content"))
+    }
+
 }

@@ -3,6 +3,8 @@
 
 package pl.gov.obywatel.android.integration.international.publicresources
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -22,10 +24,14 @@ internal fun UnLocalPdfReviewPanel() {
     var result by remember { mutableStateOf<UnPdfResult?>(null) }
     var busy by remember { mutableStateOf(false) }
     var expected by remember { mutableStateOf("") }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var viewerError by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy) {
             result = null
             expected = ""
+            selectedUri = null
+            viewerError = false
             busy = true
             scope.launch {
                 try {
@@ -33,6 +39,7 @@ internal fun UnLocalPdfReviewPanel() {
                         if (uri.scheme != "content") UnPdfResult(UnPdfStatus.READ_ERROR)
                         else UnLocalPdfReview.read { context.contentResolver.openInputStream(uri) }
                     }
+                    if (UnPdfViewerPolicy.canOpen(result, uri.scheme)) selectedUri = uri
                 } finally { busy = false }
             }
         }
@@ -43,7 +50,7 @@ internal fun UnLocalPdfReviewPanel() {
             Text("Wybierz pusty formularz (do 20 MiB), bez danych osobowych. Sprawdzamy nagłówek i obliczamy SHA-256, nie weryfikujemy treści, podpisu ani pochodzenia. Nie zapisujemy kopii ani nie wysyłamy danych; dostawca pliku może korzystać z sieci.")
             OutlinedButton(enabled = !busy, onClick = {
                 try { picker.launch(arrayOf("application/pdf")) }
-                catch (_: Exception) { result = UnPdfResult(UnPdfStatus.READ_ERROR) }
+                catch (_: Exception) { result = UnPdfResult(UnPdfStatus.READ_ERROR); selectedUri = null; viewerError = false; expected = "" }
             }) { Text("Wybierz PDF") }
             if (busy) Text("Odczyt pliku…")
             result?.let { value ->
@@ -68,7 +75,27 @@ internal fun UnLocalPdfReviewPanel() {
                         UnPdfComparison.DIFFERENT -> "Sumy różne — sprawdź źródło i wersję pliku."
                     })
                 }
-                TextButton(onClick = { result = null; expected = "" }) { Text("Wyczyść wynik") }
+                selectedUri?.let { uri ->
+                    Text("Czytnik jest osobną aplikacją i otrzyma dostęp do wybranego pliku. Zawartość źródłowa może zmienić się od chwili odczytu.")
+                    OutlinedButton(enabled = !busy && UnPdfViewerPolicy.canOpen(value, uri.scheme), onClick = {
+                        viewerError = false
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/pdf")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Otwórz blankiet PDF"))
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            viewerError = true
+                        } catch (_: SecurityException) {
+                            viewerError = true
+                        } catch (_: IllegalArgumentException) {
+                            viewerError = true
+                        }
+                    }) { Text("Otwórz w czytniku PDF") }
+                    if (viewerError) Text("Nie można otworzyć pliku w czytniku.")
+                }
+                TextButton(onClick = { result = null; expected = ""; selectedUri = null; viewerError = false }) { Text("Wyczyść wynik") }
             }
         }
     }
