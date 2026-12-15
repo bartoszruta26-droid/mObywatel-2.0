@@ -36,6 +36,26 @@ class OwdSchemaRegistryTest {
     }
 
     @Test
+    fun schemaValidationDoesNotEchoUntrustedIdentifiers() {
+        val synthetic = "synthetic-private-identifier"
+        val unknownSchema = ShareableRecord(
+            schema = synthetic,
+            fields = emptyMap(),
+            provenance = DataProvenance.LOCAL_USER
+        )
+        val unknownField = ShareableRecord(
+            schema = OwdSchemaRegistry.PERSONAL_PROFILE,
+            fields = mapOf(synthetic to "synthetic-private-value"),
+            provenance = DataProvenance.LOCAL_USER
+        )
+        val errors = OwdSchemaRegistry.validate(unknownSchema) +
+            OwdSchemaRegistry.validate(unknownField)
+        assertEquals(2, errors.size)
+        assertFalse(errors.joinToString(" ").contains(synthetic))
+        assertFalse(errors.joinToString(" ").contains("synthetic-private-value"))
+    }
+
+    @Test
     fun rejectsMissingRequiredFields() {
         val record = ShareableRecord(
             schema = OwdSchemaRegistry.CIVIC_MANDATE_STATUS,

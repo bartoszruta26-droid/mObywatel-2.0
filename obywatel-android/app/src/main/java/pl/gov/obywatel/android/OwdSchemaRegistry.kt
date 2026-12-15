@@ -84,10 +84,10 @@ internal object OwdSchemaRegistry {
      */
     fun validate(record: ShareableRecord): List<String> {
         val definition = get(record.schema)
-            ?: return listOf("Nieobsługiwany schemat OWD: ${record.schema}")
+            ?: return listOf("Nieobsługiwany schemat OWD.")
         val errors = mutableListOf<String>()
         val unknown = record.fields.keys - definition.fieldNames
-        if (unknown.isNotEmpty()) errors += "Nieznane pola schematu: ${unknown.sorted().joinToString()}"
+        if (unknown.isNotEmpty()) errors += "Nieznane pola schematu: ${unknown.size}."
         val missing = definition.requiredFields - record.fields.keys
         if (missing.isNotEmpty()) errors += "Brak wymaganych pól: ${missing.sorted().joinToString()}"
         definition.fields.forEach { field ->
@@ -149,7 +149,7 @@ internal object OwdSchemaRegistry {
         val keys = fieldsJson.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            require(fieldsJson.get(key) is String) { "Wartość pola $key musi być tekstem." }
+            require(fieldsJson.get(key) is String) { "Wartości pól muszą być tekstem." }
             fields[key] = fieldsJson.getString(key)
         }
         val provenance = try {
