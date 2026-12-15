@@ -568,4 +568,15 @@ END:VCARD
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { businessCard(it) }
         }
     }
+
+    @Test
+    fun rejectsOversizedInlinePhotoBeforeDecodingInvalidBase64() {
+        val maximumPhotoBytes = 5 * 1024 * 1024
+        val oversized = "A".repeat(((maximumPhotoBytes + 2) / 3) * 4 + 8) + "!"
+        val card = "BEGIN:VCARD\nVERSION:4.0\nFN:Jan\nPHOTO;ENCODING=B:${oversized}\nEND:VCARD\n"
+        val error = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            VCardCodec.decodeForImport(card)
+        }
+        assertTrue(error.message.orEmpty().contains("5 MB"))
+    }
 }
