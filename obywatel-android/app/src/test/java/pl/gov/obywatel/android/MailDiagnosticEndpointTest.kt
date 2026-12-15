@@ -64,7 +64,17 @@ class MailDiagnosticEndpointTest {
             DiagnosticStage.MAIL_POP_BOUNDARY,
             DiagnosticStage.MAIL_POP_UIDL,
             DiagnosticStage.MAIL_BODY_READ,
-            DiagnosticStage.MAIL_SEEN_UPDATE
+            DiagnosticStage.MAIL_SEEN_UPDATE,
+            DiagnosticStage.MAIL_INDEX_READ,
+            DiagnosticStage.MAIL_INDEX_WRITE,
+            DiagnosticStage.MAIL_CACHE_READ,
+            DiagnosticStage.MAIL_CACHE_WRITE,
+            DiagnosticStage.MAIL_POP_LOOKUP,
+            DiagnosticStage.MAIL_IDENTITY_CHECK,
+            DiagnosticStage.MAIL_IMAP_LOOKUP,
+            DiagnosticStage.MAIL_MOVE_TARGET,
+            DiagnosticStage.MAIL_MOVE_CAPABILITY,
+            DiagnosticStage.MAIL_MOVE_EXECUTE
         )
         for (stage in stages) {
             val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
@@ -80,6 +90,19 @@ class MailDiagnosticEndpointTest {
             assertTrue(events.all { it.stage == stage && it.protocol == mailDiagnosticEndpoint(config).protocol })
             assertFalse(log.report().contains("private-"))
             assertFalse(log.report().contains("fixture.invalid"))
+        }
+    }
+
+    @Test fun imapIdentityAcceptsBothUnsignedBoundaries() {
+        validateMailIdentity(1L, 1L, 0xffff_ffffL)
+        validateMailIdentity(0xffff_ffffL, 0xffff_ffffL, 1L)
+    }
+
+    @Test fun imapIdentityRejectsChangedFolderAndInvalidIdsEvenWhenEqual() {
+        assertTrue(runCatching { validateMailIdentity(2L, 1L, 1L) }.exceptionOrNull() is IllegalArgumentException)
+        for (invalid in listOf(-1L, 0L, 0x1_0000_0000L, Long.MAX_VALUE)) {
+            assertTrue(runCatching { validateMailIdentity(invalid, invalid, 1L) }.exceptionOrNull() is IllegalArgumentException)
+            assertTrue(runCatching { validateMailIdentity(1L, 1L, invalid) }.exceptionOrNull() is IllegalArgumentException)
         }
     }
 }

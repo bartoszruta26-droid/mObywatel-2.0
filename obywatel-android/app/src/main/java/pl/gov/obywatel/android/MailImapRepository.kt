@@ -17,7 +17,7 @@ internal object MailImapRepository {
 
     @Synchronized
     fun load(context: Context, account: MailAccountConfig): MailSnapshot {
-        val rows = MailIndexStore.load(context, account.cacheIdentity())
+        val rows = observeMailData(account, DiagnosticStage.MAIL_INDEX_READ) { MailIndexStore.load(context, account.cacheIdentity()) }
         val meta = rows["meta"] ?: return MailSnapshot()
         if (meta["account"] != account.cacheIdentity()) return MailSnapshot()
         val folders = rows.values.filter { it["type"] == "folder" }.map {
@@ -46,7 +46,7 @@ internal object MailImapRepository {
         }
 
     private fun save(context: Context, account: MailAccountConfig, snapshot: MailSnapshot, previous: MailSnapshot? = null) {
-        MailIndexStore.save(context, account.cacheIdentity(), rowsFor(account, snapshot), previous?.let { rowsFor(account, it) })
+        observeMailData(account, DiagnosticStage.MAIL_INDEX_WRITE) { MailIndexStore.save(context, account.cacheIdentity(), rowsFor(account, snapshot), previous?.let { rowsFor(account, it) }) }
     }
 
     private fun <T> connected(account: MailAccountConfig, password: String, block: (Store) -> T): T {
@@ -208,31 +208,34 @@ internal object MailImapRepository {
     @Synchronized
     fun read(context: Context, account: MailAccountConfig, password: String, header: MailHeader): MailBody {
         val bodyAccount = "body:" + account.cacheIdentity()
-        MailIndexStore.readRecord(context, bodyAccount, header.key)?.let {
+        observeMailData(account, DiagnosticStage.MAIL_CACHE_READ) { MailIndexStore.readRecord(context, bodyAccount, header.key) }?.let {
             return MailBody(it.getValue("text"), it["truncated"].toBoolean())
         }
         val existing = bodies.loadStrict(context)
         if (existing["meta"]?.get("account") == account.cacheIdentity()) {
             existing[header.key]?.let {
-                MailIndexStore.putRecord(context, bodyAccount, header.key, it)
+                observeMailData(account, DiagnosticStage.MAIL_CACHE_WRITE) { MailIndexStore.putRecord(context, bodyAccount, header.key, it) }
                 return MailBody(it.getValue("text"), it["truncated"].toBoolean())
             }
         }
         val result = if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
-            val msg = folder.messages.firstOrNull { folder.getUID(it) == header.popUid }
-                ?: error("Wiadomość nie jest już dostępna.")
+            val msg = observeMailData(account, DiagnosticStage.MAIL_POP_LOOKUP) {
+                folder.messages.firstOrNull { folder.getUID(it) == header.popUid }
+                    ?: error("Wiadomość nie jest już dostępna.")
+            }
             observeMailData(account, DiagnosticStage.MAIL_BODY_READ) { extractBody(msg, 0) } ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
         } else connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
             try {
                 folder.open(Folder.READ_ONLY)
-                require(folder.uidValidity == header.validity) { "Folder został zmieniony. Odśwież listę." }
-                val msg = requireNotNull(folder.getMessageByUID(header.uid)) { "Wiadomość nie jest już dostępna." }
+                val msg = lookupMessage(account, folder, header)
                 observeMailData(account, DiagnosticStage.MAIL_BODY_READ) { extractBody(msg, 0) } ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
             } finally { if (folder.isOpen) folder.close(false) }
         }
-        MailIndexStore.putRecord(context, bodyAccount, header.key,
-            mapOf("text" to result.text, "truncated" to result.truncated.toString()))
+        observeMailData(account, DiagnosticStage.MAIL_CACHE_WRITE) {
+            MailIndexStore.putRecord(context, bodyAccount, header.key,
+                mapOf("text" to result.text, "truncated" to result.truncated.toString()))
+        }
         return result
     }
 
@@ -302,15 +305,26 @@ internal object MailImapRepository {
 
     private fun <T> withMessage(account: MailAccountConfig, password: String, header: MailHeader, block: (Message) -> T): T =
         if (header.popUid.isNotEmpty()) connectedPop(account, password) { folder ->
-            block(requireNotNull(folder.messages.firstOrNull { folder.getUID(it) == header.popUid }))
+            val msg = observeMailData(account, DiagnosticStage.MAIL_POP_LOOKUP) {
+                requireNotNull(folder.messages.firstOrNull { folder.getUID(it) == header.popUid })
+            }
+            block(msg)
         } else connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
             try {
                 folder.open(Folder.READ_ONLY)
-                require(folder.uidValidity == header.validity)
-                block(requireNotNull(folder.getMessageByUID(header.uid)))
+                block(lookupMessage(account, folder, header))
             } finally { if (folder.isOpen) folder.close(false) }
         }
+
+    private fun lookupMessage(account: MailAccountConfig, folder: IMAPFolder, header: MailHeader): Message {
+        observeMailData(account, DiagnosticStage.MAIL_IDENTITY_CHECK) {
+            validateMailIdentity(folder.uidValidity, header.validity, header.uid)
+        }
+        return observeMailData(account, DiagnosticStage.MAIL_IMAP_LOOKUP) {
+            requireNotNull(folder.getMessageByUID(header.uid)) { "Wiadomość nie jest już dostępna." }
+        }
+    }
 
     private fun walkAttachments(part: Part, path: String, depth: Int, result: MutableList<Pair<String, Part>>, strict: Boolean = false, onLimit: () -> Unit) {
         if (depth > 8 || result.size >= 40) {
@@ -470,8 +484,8 @@ internal object MailImapRepository {
             val folder = store.getFolder(header.folder) as IMAPFolder
             try {
                 folder.open(Folder.READ_WRITE)
-                require(folder.uidValidity == header.validity)
-                observeMailData(account, DiagnosticStage.MAIL_SEEN_UPDATE) { requireNotNull(folder.getMessageByUID(header.uid)).setFlag(Flags.Flag.SEEN, seen) }
+                val message = lookupMessage(account, folder, header)
+                observeMailData(account, DiagnosticStage.MAIL_SEEN_UPDATE) { message.setFlag(Flags.Flag.SEEN, seen) }
             } finally { if (folder.isOpen) folder.close(false) }
         }
         // POP3 has no shared read flag; retain it locally by UIDL.
@@ -488,18 +502,19 @@ internal object MailImapRepository {
         connected(account, password) { store ->
             val source = store.getFolder(header.folder) as IMAPFolder
             val target = store.getFolder(destination)
-            require(target.exists() && target.type and Folder.HOLDS_MESSAGES != 0)
+            observeMailData(account, DiagnosticStage.MAIL_MOVE_TARGET) { require(target.exists() && target.type and Folder.HOLDS_MESSAGES != 0) }
             try {
                 source.open(Folder.READ_WRITE)
-                require(source.uidValidity == header.validity) { "Odśwież folder." }
-                require((store as com.sun.mail.imap.IMAPStore).hasCapability("MOVE")) {
-                    "Serwer nie obsługuje bezpiecznego IMAP MOVE."
+                observeMailData(account, DiagnosticStage.MAIL_MOVE_CAPABILITY) {
+                    require((store as com.sun.mail.imap.IMAPStore).hasCapability("MOVE")) {
+                        "Serwer nie obsługuje bezpiecznego IMAP MOVE."
+                    }
                 }
-                val msg = requireNotNull(source.getMessageByUID(header.uid))
-                source.moveMessages(arrayOf(msg), target)
+                val msg = lookupMessage(account, source, header)
+                observeMailData(account, DiagnosticStage.MAIL_MOVE_EXECUTE) { source.moveMessages(arrayOf(msg), target) }
             } finally { if (source.isOpen) source.close(false) }
         }
-    val snapshot = load(context, account)
+        val snapshot = load(context, account)
         save(context, account, snapshot.copy(
             headers = snapshot.headers.filterNot { it.key == header.key },
             folders = snapshot.folders.map { if (it.path == destination) it.copy(syncedAt = 0L) else it }
@@ -534,4 +549,9 @@ internal object MailImapRepository {
         }
         return null
     }
+}
+
+internal fun validateMailIdentity(current: Long, expected: Long, uid: Long) {
+    require(current in 1L..0xffff_ffffL && current == expected) { "Folder został zmieniony. Odśwież listę." }
+    require(uid in 1L..0xffff_ffffL) { "Nieprawidłowy UID. Odśwież listę." }
 }
