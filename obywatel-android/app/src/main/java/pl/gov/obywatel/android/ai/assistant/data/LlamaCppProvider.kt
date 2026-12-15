@@ -26,6 +26,17 @@ import pl.gov.obywatel.android.DiagnosticStage
 import pl.gov.obywatel.android.ai.assistant.domain.*
 import pl.gov.obywatel.android.ai.catalog.ModelManifestException
 
+/** Model-specific estimates must account for native weights, scratch buffers and KV cache. */
+internal data class LlamaContextMemoryEstimate(
+    val availableBytes: Long,
+    val systemReserveBytes: Long,
+    val fixedWorkingSetBytes: Long,
+    val bytesPerContextToken: Long,
+    val minimumInputTokens: Int = 1
+)
+
+private class LlamaContextBudgetExceededException : RuntimeException()
+
 /**
  * One CPU inference at a time. Each request owns its model, context and sampler;
  * all native memory is released before another request can be admitted.
@@ -37,7 +48,9 @@ internal class LlamaCppProvider(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val contextTokens: Int = 2_048,
     private val threads: Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
-    private val diagnosticLog: DiagnosticBuffer = AppDiagnostics.log
+    private val diagnosticLog: DiagnosticBuffer = AppDiagnostics.log,
+    // Opt-in until a validated, model-specific estimator is available.
+    private val memoryEstimate: ((LlmModelId) -> LlamaContextMemoryEstimate?)? = null
 ) : LlmProvider {
     override val providerId: String = "llama.cpp-1.1.1-cpu"
     override val capabilities = LlmProviderCapabilities(
@@ -89,12 +102,15 @@ internal class LlamaCppProvider(
                         it.assertCurrent()
                     }
                 }
-                val (bridge, handle) = observePhase(DiagnosticStage.LLM_NATIVE_INIT) {
+                val (bridge, handle, effectiveContext) = observePhase(DiagnosticStage.LLM_NATIVE_INIT) {
+                    val context = plannedContext(snapshot)
+                    currentCoroutineContext().ensureActive()
+                    operation.checkActive()
                     val native = bridgeFactory()
-                    val id = native.create(contextTokens, threads)
+                    val id = native.create(context, threads)
                     check(id != 0L) { "Nie utworzono sesji modelu." }
                     operation.attach(native, id)
-                    native to id
+                    Triple(native, id, context)
                 }
                 operation.checkActive()
                 send(LlmEvent.Started(snapshot.requestId))
@@ -114,7 +130,7 @@ internal class LlamaCppProvider(
                     }.toTypedArray(),
                     snapshot.maxOutputTokens, snapshot.temperature, snapshot.topP
                 )
-                    require(count > 0 && count <= contextTokens - snapshot.maxOutputTokens)
+                    require(count > 0 && count <= effectiveContext - snapshot.maxOutputTokens)
                     count
                 }
                 observePhase(DiagnosticStage.LLM_TOKEN_GENERATION) {
@@ -164,7 +180,7 @@ internal class LlamaCppProvider(
                     is LlamaModelUnavailableException -> LlmFailureCode.MODEL_UNAVAILABLE
                     is ModelManifestException -> LlmFailureCode.MODEL_UNAVAILABLE
                     is LlamaDeviceIncompatibleException -> LlmFailureCode.INCOMPATIBLE_DEVICE
-                    is LlamaOutputLimitException -> LlmFailureCode.RESOURCE_EXHAUSTED
+                    is LlamaOutputLimitException, is LlamaContextBudgetExceededException -> LlmFailureCode.RESOURCE_EXHAUSTED
                     is CharacterCodingException -> LlmFailureCode.RUNTIME_FAILURE
                     is IllegalArgumentException -> LlmFailureCode.INVALID_REQUEST
                     else -> LlmFailureCode.RUNTIME_FAILURE
@@ -238,6 +254,25 @@ internal class LlamaCppProvider(
         } catch (failure: Exception) {
             observation.failed(failure)
             throw failure
+        }
+    }
+
+    private fun plannedContext(request: LlmRequest): Int {
+        val estimateSource = memoryEstimate ?: return contextTokens
+        val estimate = estimateSource(request.modelId) ?: throw LlamaContextBudgetExceededException()
+        val decision = LlamaContextBudget.plan(
+            requestedContextTokens = contextTokens,
+            minimumContextTokens = 128,
+            outputTokens = request.maxOutputTokens,
+            availableBytes = estimate.availableBytes,
+            systemReserveBytes = estimate.systemReserveBytes,
+            fixedWorkingSetBytes = estimate.fixedWorkingSetBytes,
+            bytesPerContextToken = estimate.bytesPerContextToken,
+            minimumInputTokens = estimate.minimumInputTokens
+        )
+        return when (decision) {
+            is LlamaContextBudget.Decision.Ready -> decision.contextTokens
+            LlamaContextBudget.Decision.InsufficientMemory -> throw LlamaContextBudgetExceededException()
         }
     }
 

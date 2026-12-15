@@ -22,6 +22,32 @@ class MailSmtpConnectionPolicyTest {
         }
     }
 
+    @Test fun explicitPasswordModesPreserveMandatoryEncryption() {
+        for (startTls in listOf(false, true)) {
+            val protocol = smtpProtocol(startTls)
+            val otherProtocol = smtpProtocol(!startTls)
+            for (mode in listOf(SmtpPasswordMode.LOGIN, SmtpPasswordMode.PLAIN)) {
+                val properties = smtpConnectionProperties(startTls, mode)
+                assertEquals(mode.name, properties.getProperty("mail.$protocol.auth.mechanisms"))
+                assertEquals("true", properties.getProperty("mail.$protocol.auth"))
+                assertEquals("true", properties.getProperty("mail.$protocol.ssl.checkserveridentity"))
+                assertEquals((!startTls).toString(), properties.getProperty("mail.$protocol.ssl.enable"))
+                assertEquals(startTls.toString(), properties.getProperty("mail.$protocol.starttls.required"))
+                assertNull(properties.getProperty("mail.$otherProtocol.auth.mechanisms"))
+            }
+            assertNull(smtpConnectionProperties(startTls, SmtpPasswordMode.AUTO)
+                .getProperty("mail.$protocol.auth.mechanisms"))
+        }
+    }
+
+    @Test fun savedAuthenticationModeHandlesMissingAndUnrecognizedValues() {
+        assertEquals(SmtpPasswordMode.AUTO, SmtpPasswordMode.fromStored(null))
+        assertEquals(SmtpPasswordMode.AUTO, SmtpPasswordMode.fromStored("UNKNOWN"))
+        for (mode in SmtpPasswordMode.entries) {
+            assertEquals(mode, SmtpPasswordMode.fromStored(mode.name))
+        }
+    }
+
     @Test fun savedPasswordIsNotReusedForChangedOutgoingEndpoint() {
         val saved = MailAccountConfig(address = "user@example.org", login = "user@example.org",
             imapHost = "imap.example.org", smtpHost = "smtp.example.org")

@@ -29,6 +29,21 @@ class MailNegotiationDiagnosticsTest {
         assertTrue(parseSmtpCapabilities(listOf("250 AUTH PLAIN")).mechanisms.isEmpty())
     }
 
+    @Test fun smtpDeliveryCapabilitiesAreAllowlistedWithoutRetainingServerText() {
+        val secret = "PRIVATE-test@example.org"
+        val result = parseSmtpCapabilities(listOf(
+            "250-example.org",
+            "250-dsn",
+            "250-ENHANCEDSTATUSCODES",
+            "250 AUTH UNKNOWN-" + secret
+        ))
+        assertEquals(setOf(MailCapability.DSN, MailCapability.ENHANCED_STATUS_CODES), result.capabilities)
+        assertTrue(result.mechanisms.isEmpty())
+        assertFalse(result.reportFields().contains(secret))
+        assertTrue(result.reportFields().contains("DSN"))
+        assertTrue(parseSmtpCapabilities(listOf("250-example.org DSN")).capabilities.isEmpty())
+    }
+
     @Test fun refusalClassificationOnlyUsesKnownProtocolCodes() {
         assertEquals(MailAuthRefusal.CREDENTIALS_REJECTED,
             classifyMailAuthRefusal(DiagnosticProtocol.IMAP_TLS, "[AUTHENTICATIONFAILED] private@example.org"))
