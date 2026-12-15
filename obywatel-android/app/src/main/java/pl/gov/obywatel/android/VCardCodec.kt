@@ -230,10 +230,17 @@ internal object VCardCodec {
         }
         val encoded = dataUri ?: value.takeIf { isInlineBinary }
             ?: return null
+        // Reject oversized payloads before decoding: malformed Base64 must not
+        // force allocation of an oversized image buffer.
+        val maximumPhotoBytes = 5 * 1024 * 1024
+        val maximumBase64Chars = ((maximumPhotoBytes + 2) / 3) * 4
+        require(encoded.count { !it.isWhitespace() } <= maximumBase64Chars) {
+            "Zdjęcie vCard przekracza limit 5 MB."
+        }
         val compact = encoded.filterNot(Char::isWhitespace)
         val decoded = java.util.Base64.getDecoder().decode(compact)
         require(decoded.isNotEmpty()) { "Zdjęcie vCard jest puste." }
-        require(decoded.size <= 5 * 1024 * 1024) { "Zdjęcie vCard przekracza limit 5 MB." }
+        require(decoded.size <= maximumPhotoBytes) { "Zdjęcie vCard przekracza limit 5 MB." }
         return java.util.Base64.getEncoder().encodeToString(decoded)
     }
 
