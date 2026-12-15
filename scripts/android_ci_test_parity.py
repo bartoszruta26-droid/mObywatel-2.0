@@ -14,7 +14,15 @@ def gradle_results(directory):
     if not paths:
         raise ValueError(f"No Gradle test XML in {directory}")
     for path in paths:
-        for case in ET.parse(path).iter("testcase"):
+        root = ET.parse(path).getroot()
+        for suite in root.iter("testsuite"):
+            declared = suite.get("tests")
+            if declared is not None:
+                if not re.fullmatch(r"[0-9]+", declared):
+                    raise ValueError("Invalid Gradle suite test count")
+                if int(declared) != sum(1 for _ in suite.iter("testcase")):
+                    raise ValueError("Gradle suite test count mismatch")
+        for case in root.iter("testcase"):
             name = (case.get("classname"), case.get("name"))
             if not all(name):
                 raise ValueError("Missing test identity in Gradle XML")
