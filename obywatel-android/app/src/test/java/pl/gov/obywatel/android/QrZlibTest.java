@@ -68,4 +68,13 @@ public class QrZlibTest {
         rejects(both, 512);
         rejects(both, 1024);
     }
+
+    @Test public void nullPayloadIsProtocolError() {
+        try {
+            QrZlib.unpack(null, 1, LIMIT, WIRE);
+            throw new AssertionError("Accepted null zlib payload");
+        } catch (IllegalArgumentException expected) {
+            // Invalid wire input is a protocol error, never a NullPointerException.
+        }
+    }
 }
