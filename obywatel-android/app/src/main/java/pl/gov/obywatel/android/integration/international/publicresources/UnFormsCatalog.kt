@@ -7,7 +7,7 @@ import java.net.URI
 import java.text.Normalizer
 import java.util.Locale
 
-internal enum class UnFormKind { SUBMISSION_PORTAL, PROCEDURE_GUIDANCE, EVENT_PORTAL }
+internal enum class UnFormKind { SUBMISSION_PORTAL, PROCEDURE_GUIDANCE, EVENT_PORTAL, MODEL_FORM, REFERENCE_ONLY }
 
 internal data class UnFormSource(
     val id: String, val title: String, val institution: String,
@@ -25,15 +25,19 @@ internal object UnFormsCatalog {
         UnFormSource("dgc-adhoc", "Akredytacja ad hoc organizacji", "ONZ", "https://www.un.org/en/node/229901", UnFormKind.PROCEDURE_GUIDANCE, "Wymogi zależą od konkretnego wydarzenia."),
         UnFormSource("indico", "Rejestracja na wydarzenia ONZ", "ONZ", "https://indico.un.org/", UnFormKind.EVENT_PORTAL, "Konto nie oznacza zatwierdzenia udziału w wydarzeniu."),
         UnFormSource("unhcr-protection-pl", "Ochrona międzynarodowa w Polsce", "UNHCR", "https://help.unhcr.org/poland/pl/dostep-do-ochrony-miedzynarodowej/", UnFormKind.PROCEDURE_GUIDANCE, "Informacja o procedurze krajowej; decyzje wydają właściwe organy państwa."),
+        UnFormSource("who-cso", "Komisja społeczeństwa obywatelskiego WHO — udział organizacji", "WHO", "https://www.who.int/about/collaboration/civil-society-and-ngo-engagement/civil-society-commission/members", UnFormKind.PROCEDURE_GUIDANCE, "Instrukcja oraz odsyłacz do platformy wnioskowej. Sprawdź aktualne warunki."),
+        UnFormSource("unhcr-legal-pl", "Bezpłatna pomoc prawna w Polsce", "UNHCR", "https://help.unhcr.org/poland/pl/bezplatna-pomoc-prawna/", UnFormKind.PROCEDURE_GUIDANCE, "Informacja o dostępnych usługach, nie wniosek o ochronę."),
+        UnFormSource("ohchr-crc-model", "Model formularza indywidualnej komunikacji CRC (PDF)", "OHCHR", "https://www.ohchr.org/Documents/HRBodies/CRC/ModelCommunicationForm_en.pdf", UnFormKind.MODEL_FORM, "Materiał źródłowy w języku angielskim. Sprawdź aktualny tryb i wersję przed użyciem; dostępność pliku nie została potwierdzona pobraniem."),
+        UnFormSource("ecosoc-questionnaire", "Kwestionariusz ECOSOC — materiał poglądowy (PDF)", "ONZ", "https://ecosoc.un.org/sites/default/files/NGO%20Page%20Files/Apply%20for%20Consultative%20Status/Application%20Questionnaire%20-%20Reference%20Only%20-%20English.pdf", UnFormKind.REFERENCE_ONLY, "Wyłącznie do przygotowania odpowiedzi. Nie składać jako części wniosku. Dostępność pliku nie została potwierdzona pobraniem."),
         UnFormSource("unhcr-help-pl", "Pomoc prawna dla uchodźców i migrantów", "UNHCR", "https://help.unhcr.org/poland/pl/jak-znalezc-pomoc/", UnFormKind.PROCEDURE_GUIDANCE, "Informacje o dostępnych usługach i pomocy.")
     )
     private fun normalize(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}+"), "").replace('ł', 'l')
-    fun list(query: String = ""): List<UnFormSource> {
+    fun list(query: String = "", kind: UnFormKind? = null): List<UnFormSource> {
         val terms = normalize(query.take(200)).split(Regex("\\s+")).filter { it.isNotBlank() }
         return sources.filter { source ->
             val text = normalize(listOf(source.id, source.title, source.institution, source.note).joinToString(" "))
-            terms.all(text::contains)
+            (kind == null || kind == source.kind) && terms.all(text::contains)
         }
     }
     fun officialUri(id: String): URI? = sources.firstOrNull { it.id == id }?.url?.let(::URI)

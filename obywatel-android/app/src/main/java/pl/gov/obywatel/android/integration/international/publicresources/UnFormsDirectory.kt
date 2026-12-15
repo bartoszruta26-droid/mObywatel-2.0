@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 internal fun UnFormsDirectory(onOpenExternal: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf<UnFormKind?>(null) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Formularze i procedury ONZ", style = MaterialTheme.typography.titleMedium)
@@ -22,7 +23,16 @@ internal fun UnFormsDirectory(onOpenExternal: (String) -> Unit) {
                 OutlinedTextField(value = query, onValueChange = { query = it.take(200) },
                     label = { Text("Szukaj formularza lub procedury") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
-                val sources = UnFormsCatalog.list(query)
+                TextButton(onClick = { kind = null; query = "" }) { Text("Wyczyść filtry") }
+                listOf(null to "Wszystkie", UnFormKind.SUBMISSION_PORTAL to "Portale zgłoszeń",
+                    UnFormKind.PROCEDURE_GUIDANCE to "Instrukcje", UnFormKind.EVENT_PORTAL to "Wydarzenia",
+                    UnFormKind.MODEL_FORM to "Formularze źródłowe", UnFormKind.REFERENCE_ONLY to "Materiały poglądowe").forEach { (value, label) ->
+                    Row {
+                        RadioButton(selected = kind == value, onClick = { kind = value })
+                        TextButton(onClick = { kind = value }) { Text(label) }
+                    }
+                }
+                val sources = UnFormsCatalog.list(query, kind)
                 Text("Wyniki: ${sources.size}")
                 sources.forEach { source ->
                     Text(source.title, style = MaterialTheme.typography.titleSmall)
@@ -30,6 +40,8 @@ internal fun UnFormsDirectory(onOpenExternal: (String) -> Unit) {
                         UnFormKind.SUBMISSION_PORTAL -> "Portal zgłoszeń"
                         UnFormKind.PROCEDURE_GUIDANCE -> "Instrukcja urzędowa"
                         UnFormKind.EVENT_PORTAL -> "Portal wydarzeń"
+                        UnFormKind.MODEL_FORM -> "Formularz źródłowy"
+                        UnFormKind.REFERENCE_ONLY -> "Wyłącznie poglądowy — nie składać"
                     })
                     Text(source.note)
                     OutlinedButton(onClick = {
