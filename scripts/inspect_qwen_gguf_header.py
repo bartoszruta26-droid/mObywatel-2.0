@@ -35,7 +35,7 @@ def inspect_file(path):
             return {"result": "NOT_REGULAR_FILE"}
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) |
                      getattr(os, "O_BINARY", 0))
-        with os.fdopen(fd, "rb") as stream:
+        with os.fdopen(fd, "rb", buffering=0) as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                 return {"result": "NOT_REGULAR_FILE"}
             return inspect_header(stream)
