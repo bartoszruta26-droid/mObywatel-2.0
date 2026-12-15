@@ -263,13 +263,21 @@ internal object MailImapRepository {
     private fun syncPop(context: Context, account: MailAccountConfig, password: String, previous: MailSnapshot,
         older: Boolean, fullHistory: Boolean, checkCancelled: () -> Unit): MailSnapshot =
         connectedPop(account, password) { folder ->
+            checkCancelled()
             val count = folder.messageCount
             val known = previous.headers.filter { it.popUid.isNotBlank() }.associateBy { it.popUid }.toMutableMap()
             var end = if (older && !fullHistory && known.isNotEmpty()) {
-                val oldest = folder.messages.firstOrNull { folder.getUID(it) in known }
-                (oldest?.messageNumber ?: count + 1) - 1
+                pop3OlderHistoryEnd(count, WINDOW, checkCancelled) { range ->
+                    val messages = folder.getMessages(range.first, range.last)
+                    folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+                    messages.firstOrNull {
+                        checkCancelled()
+                        folder.getUID(it) in known
+                    }?.messageNumber
+                }
             } else count
             var next = previous
+            checkCancelled()
             save(context, account, next)
             var persisted = next
             do {
@@ -278,6 +286,7 @@ internal object MailImapRepository {
                 val messages = folder.getMessages(range.first, range.last)
                 folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
                 for (msg in messages) {
+                    checkCancelled()
                     val uid = folder.getUID(msg)?.takeIf { it.isNotBlank() && it.length <= 1024 } ?: continue
                     if (uid !in known) known[uid] = MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
                         msg.from.orEmpty().joinToString(", ").take(1500),
@@ -289,14 +298,16 @@ internal object MailImapRepository {
                 }
                 val now = System.currentTimeMillis()
                 next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
+                checkCancelled()
                 save(context, account, next, persisted)
-                        persisted = next
+                persisted = next
                 end = range.first - 1
             } while (fullHistory && end > 0)
             val now = System.currentTimeMillis()
             next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
+            checkCancelled()
             save(context, account, next, persisted)
-                        persisted = next
+            persisted = next
             next
         }
 
