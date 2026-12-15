@@ -16,14 +16,12 @@ internal class IcfObservationForm(
         val category = IcfCategoryReference.parse(categoryText)
         if (category == null) errors.add(IcfObservationField.CATEGORY)
         if (source == null) errors.add(IcfObservationField.SOURCE)
-        if (note.length !in 1..4000 || note.isBlank() ||
-            note.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }) {
+        if (!IcfObservationTextPolicy.isNoteValid(note)) {
             errors.add(IcfObservationField.NOTE)
         }
         // An empty field means absent; nonempty invalid input is not silently discarded.
         val qualifier = qualifierNote.takeIf { it.isNotEmpty() }
-        if (qualifier != null && (qualifier.length > 120 || qualifier.isBlank() ||
-            qualifier.any { Character.isISOControl(it) })) {
+        if (!IcfObservationTextPolicy.isQualifierValid(qualifier)) {
             errors.add(IcfObservationField.QUALIFIER_NOTE)
         }
         if (errors.isNotEmpty()) return IcfObservationFormResult.Invalid(errors.toSet())
