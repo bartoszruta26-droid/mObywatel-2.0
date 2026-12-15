@@ -124,24 +124,8 @@ internal object QrFileProtocol {
     data class Frame(val meta: Metadata, val kind: Int, val index: Int, val bytes: ByteArray)
     data class Received(val meta: Metadata, val bytes: ByteArray)
 
-    // GF(256), primitive polynomial 0x11d. Distinct nonzero coefficients 1..12.
-    private fun multiply(a0: Int, b0: Int): Int {
-        var a = a0; var b = b0; var result = 0
-        while (b != 0) {
-            if ((b and 1) != 0) result = result xor a
-            a = (a shl 1) xor if ((a and 128) != 0) 0x11d else 0
-            b = b ushr 1
-        }
-        return result
-    }
-    private fun inverse(a: Int): Int {
-        require(a != 0)
-        var r = 1; var x = a; var p = 254
-        while (p > 0) { if ((p and 1) != 0) r = multiply(r, x); x = multiply(x, x); p = p ushr 1 }
-        return r
-    }
     private fun xorWeighted(target: ByteArray, source: ByteArray, coefficient: Int, offset: Int = 0, length: Int = source.size) {
-        for (i in 0 until length) target[i] = (target[i].toInt() xor multiply(source[offset + i].toInt() and 255, coefficient)).toByte()
+        QrParity.xorWeighted(target, source, coefficient, offset, length)
     }
     class Transmission internal constructor(val meta: Metadata, private val bytes: ByteArray) : AbstractList<String>() {
         override val size get() = meta.frameCount
@@ -259,14 +243,14 @@ internal object QrFileProtocol {
             }
             val a = missing[0]; val ca = a - start + 1
             if (missing.size == 1) {
-                val result = p ?: ByteArray(m.profile.chunk).also { out -> xorWeighted(out, requireNotNull(q), inverse(ca)) }
+                val result = p ?: ByteArray(m.profile.chunk).also { out -> xorWeighted(out, requireNotNull(q), QrParity.inverse(ca)) }
                 chunks[a] = result.copyOf(m.length(a))
             } else {
                 val b = missing[1]; val cb = b - start + 1
                 val pp = requireNotNull(p); val qq = requireNotNull(q)
                 // Q xor cb*P = (ca xor cb)*A; B = P xor A.
                 xorWeighted(qq, pp, cb)
-                val aa = ByteArray(m.profile.chunk).also { xorWeighted(it, qq, inverse(ca xor cb)) }
+                val aa = ByteArray(m.profile.chunk).also { xorWeighted(it, qq, QrParity.inverse(ca xor cb)) }
                 xorWeighted(pp, aa, 1)
                 chunks[a] = aa.copyOf(m.length(a)); chunks[b] = pp.copyOf(m.length(b))
             }
