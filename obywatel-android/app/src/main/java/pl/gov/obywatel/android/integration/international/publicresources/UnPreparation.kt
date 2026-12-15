@@ -78,3 +78,20 @@ internal data class UnPreparationSession private constructor(
     fun clearAll() = empty()
     companion object { fun empty() = UnPreparationSession() }
 }
+
+/** A local working checklist, not a completed application or institutional statement. */
+internal object UnPreparationReport {
+    fun text(progress: UnPreparationProgress): String? {
+        val guide = UnPreparationCatalog.find(progress.guideId) ?: return null
+        return buildString {
+            appendLine("Lista przygotowawcza — dokument własny")
+            appendLine(guide.title)
+            appendLine("Sprawdzone: ${guide.tasks.count { it.id in progress.checked }}/${guide.tasks.size}")
+            appendLine("Lista pomocnicza; nie jest potwierdzeniem przyjęcia, akredytacji ani dopuszczalności.")
+            appendLine()
+            guide.tasks.forEach { task ->
+                appendLine((if (task.id in progress.checked) "[x] " else "[ ] ") + task.label)
+            }
+        }.trimEnd()
+    }
+}

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 internal fun UnPreparationPanel() {
     var expanded by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf(UnPreparationSession.empty()) }
+    var showReport by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Przygotowanie własnego pisma do ONZ", style = MaterialTheme.typography.titleMedium)
@@ -37,6 +38,14 @@ internal fun UnPreparationPanel() {
                                 session = session.toggle(task.id)
                             })
                             Text(task.label, Modifier.padding(top = 12.dp))
+                        }
+                    }
+                    TextButton(onClick = { showReport = !showReport }) {
+                        Text(if (showReport) "Ukryj podsumowanie" else "Pokaż podsumowanie tekstowe")
+                    }
+                    if (showReport) {
+                        UnPreparationReport.text(current)?.let {
+                            androidx.compose.foundation.text.selection.SelectionContainer { Text(it) }
                         }
                     }
                     TextButton(onClick = { session = session.clearCurrent() }) { Text("Wyczyść listę") }

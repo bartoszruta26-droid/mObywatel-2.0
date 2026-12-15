@@ -54,4 +54,32 @@ class UnPreparationTest {
     }
     @Test fun toggleWithoutSelectionIsNoop() { assertEquals(UnPreparationSession.empty(),UnPreparationSession.empty().toggle("ngo-1")) }
 
+    @Test fun textSummaryIsExplicitlyOwnChecklist() {
+        val p = requireNotNull(UnPreparationProgress.start("ngo"))
+        val text = requireNotNull(UnPreparationReport.text(p))
+        assertTrue(text.startsWith("Lista przygotowawcza — dokument własny"))
+        assertTrue(text.contains("Sprawdzone: 0/5"))
+        assertTrue(text.contains("nie jest potwierdzeniem"))
+    }
+    @Test fun selectedTaskOnly() {
+        val p = requireNotNull(UnPreparationProgress.start("ngo")).toggle("ngo-2")
+        val text = requireNotNull(UnPreparationReport.text(p))
+        assertEquals(1,text.lines().count { it.startsWith("[x] ") })
+        assertEquals(4,text.lines().count { it.startsWith("[ ] ") })
+        assertTrue(text.contains("[x] Sprawdzono dokumenty rejestrowe oraz statut"))
+    }
+    @Test fun outputDeterministic() {
+        val p = requireNotNull(UnPreparationProgress.start("crc"))
+        assertEquals(UnPreparationReport.text(p.toggle("crc-1").toggle("crc-2")),
+            UnPreparationReport.text(p.toggle("crc-2").toggle("crc-1")))
+    }
+    @Test fun reportExcludesOtherGuide() {
+        val session = UnPreparationSession.empty().select("ngo").toggle("ngo-1").select("event")
+        assertFalse(requireNotNull(UnPreparationReport.text(requireNotNull(session.current))).contains("dokumenty rejestrowe"))
+    }
+    @Test fun clearReturnsUncheckedSummary() {
+        val p = requireNotNull(UnPreparationProgress.start("crc"))
+        assertEquals(UnPreparationReport.text(p),UnPreparationReport.text(p.toggle("crc-3").clear()))
+    }
+
 }
