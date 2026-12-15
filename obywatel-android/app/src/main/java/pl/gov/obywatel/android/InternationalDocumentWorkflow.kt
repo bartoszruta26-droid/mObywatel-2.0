@@ -170,9 +170,21 @@ internal object InternationalDocumentWorkflowCatalog {
     fun find(documentId: String): InternationalDocumentWorkflow? = all[documentId]
 }
 
+/** Local source cards and records are not copies of institutional originals. */
+internal object UnLocalDocumentProvenance {
+    val referenceIds = setOf(
+        "un_charter_record", "un_official_document_record", "un_general_assembly_resolution",
+        "un_security_council_resolution", "un_treaty_status_record", "un_credentials_dossier",
+        "who_constitution_record", "who_ihr_status_record", "who_fctc_status_record",
+        "who_pandemic_agreement_status", "who_classification_record", "who_guideline_record"
+    )
+    val authorReportIds = setOf("un_human_rights_report", "who_public_health_report")
+}
 internal fun pdfDocumentDisplayTitle(documentId: String, title: String): String =
     when {
         documentId in InternationalDocumentWorkflowCatalog.unPreparatoryIds -> "Pismo własne — $title"
+        documentId in UnLocalDocumentProvenance.referenceIds -> "Karta ewidencyjna — $title"
+        documentId in UnLocalDocumentProvenance.authorReportIds -> "Raport własny — $title"
         InternationalDocumentWorkflowCatalog.find(documentId)?.authorityIssuesOriginal == true -> "Dane / wniosek dotyczący: $title"
         else -> title
     }

@@ -155,4 +155,31 @@ class InternationalDocumentWorkflowTest {
         assertTrue(actual.containsAll(InternationalDocumentWorkflowCatalog.unPreparatoryIds))
     }
 
+    @Test
+    fun sourceCardsAndReportsHaveDistinctLocalTitles() {
+        assertEquals(12, UnLocalDocumentProvenance.referenceIds.size)
+        assertEquals(2, UnLocalDocumentProvenance.authorReportIds.size)
+        UnLocalDocumentProvenance.referenceIds.forEach {
+            assertEquals("Karta ewidencyjna — Test", pdfDocumentDisplayTitle(it, "Test"))
+        }
+        UnLocalDocumentProvenance.authorReportIds.forEach {
+            assertEquals("Raport własny — Test", pdfDocumentDisplayTitle(it, "Test"))
+        }
+    }
+
+    @Test
+    fun localCategoriesDoNotOverlapAndResolveToExistingRecords() {
+        val reference = UnLocalDocumentProvenance.referenceIds
+        val reports = UnLocalDocumentProvenance.authorReportIds
+        val preparation = InternationalDocumentWorkflowCatalog.unPreparatoryIds
+        assertTrue(reference.intersect(reports).isEmpty())
+        assertTrue((reference + reports).intersect(preparation).isEmpty())
+        assertTrue(internationalRepresentationDocumentTypes.map { it.id }.toSet().containsAll(reference + reports))
+    }
+
+    @Test
+    fun unrelatedTitlesRemainUnchanged() {
+        assertEquals("Zwykły dokument", pdfDocumentDisplayTitle("unknown", "Zwykły dokument"))
+    }
+
 }

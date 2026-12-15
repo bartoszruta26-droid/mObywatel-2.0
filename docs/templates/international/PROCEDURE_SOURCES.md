@@ -27,3 +27,7 @@ Lokalne formularze przygotowawcze mogą mieć stan projektu, gotowości do przeg
 - WHO Civil Society Commission: https://www.who.int/about/collaboration/civil-society-and-ngo-engagement/civil-society-commission/members
 
 Adresy PDF znaleziono w wynikach indeksowania oficjalnych domen; bezpośrednie pobranie nie powiodło się. Nie potwierdzono integralności, aktualnej wersji, dostępności ani praw do redystrybucji tych plików. Nie są dołączone do aplikacji. Właściwą procedurę i dokumenty należy sprawdzić w oficjalnym źródle.
+
+## Lokalne karty źródłowe i raporty
+
+Eksport PDF rozróżnia własne pismo, kartę ewidencyjną źródła i raport własny. Karty rezolucji, traktatów, przepisów WHO oraz teczki pełnomocnictw opisują źródła, ale nie są urzędowymi oryginałami. To rozróżnienie nie jest automatycznym potwierdzeniem integralności ani autentyczności PDF.
