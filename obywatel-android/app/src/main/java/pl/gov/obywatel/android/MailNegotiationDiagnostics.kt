@@ -5,7 +5,7 @@ package pl.gov.obywatel.android
 import java.util.Locale
 
 internal enum class MailAuthMechanism { LOGIN, PLAIN, XOAUTH2, OAUTHBEARER, CRAM_MD5, DIGEST_MD5, SCRAM_SHA_1, SCRAM_SHA_256, SCRAM_SHA_256_PLUS, NTLM, GSSAPI, EXTERNAL }
-internal enum class MailCapability { IMAP4REV1, IMAP4REV2, LOGIN_DISABLED, IDLE, UIDPLUS, MOVE, NAMESPACE, CONDSTORE, QRESYNC, SASL_IR, STARTTLS, SIZE, SMTPUTF8, PIPELINING, EIGHT_BIT_MIME }
+internal enum class MailCapability { IMAP4REV1, IMAP4REV2, LOGIN_DISABLED, IDLE, UIDPLUS, MOVE, NAMESPACE, CONDSTORE, QRESYNC, SASL_IR, STARTTLS, SIZE, SMTPUTF8, PIPELINING, EIGHT_BIT_MIME, DSN, ENHANCED_STATUS_CODES }
 internal enum class MailTlsVersion { TLS_1_2, TLS_1_3, OTHER }
 internal enum class MailCipherFamily { AES_GCM, AES_CBC, CHACHA20_POLY1305, OTHER }
 internal enum class MailAuthRefusal { CREDENTIALS_REJECTED, AUTHORIZATION_DENIED, TEMPORARY_FAILURE, MECHANISM_REJECTED, ENCRYPTION_REQUIRED, EXPIRED, UNSPECIFIED }
@@ -103,6 +103,8 @@ internal fun parseSmtpCapabilities(lines: List<String>): MailCapabilitySummary {
                 "SMTPUTF8" -> MailCapability.SMTPUTF8
                 "PIPELINING" -> MailCapability.PIPELINING
                 "8BITMIME" -> MailCapability.EIGHT_BIT_MIME
+                "DSN" -> MailCapability.DSN
+                "ENHANCEDSTATUSCODES" -> MailCapability.ENHANCED_STATUS_CODES
                 else -> null
             }?.let(caps::add)
         }

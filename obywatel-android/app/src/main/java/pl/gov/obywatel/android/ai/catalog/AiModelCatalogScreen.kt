@@ -159,6 +159,10 @@ private fun AiModelCatalogContent(
                 throw cancelled
             } catch (failure: Exception) {
                 refresh()
+                // An unsuccessful removal can indicate that the previously
+                // displayed model state is stale. Require a deliberate refresh
+                // before allowing another mutation, even if the list was read.
+                installedSnapshotKnown = false
                 error = failure.localizedMessage ?: "Nie można usunąć modelu."
             } finally { busy = false }
         }

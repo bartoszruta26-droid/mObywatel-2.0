@@ -132,6 +132,41 @@ class LlamaCppProviderTest {
         provider.release()
     }
 
+    @Test fun memoryExhaustionDuringLoadReleasesSessionAndAllowsNextRequest() = runBlocking {
+        val exhausted = object : FakeBridge(emptyList()) {
+            override fun load(handle: Long, path: ByteArray) {
+                throw OutOfMemoryError("synthetic private model path")
+            }
+        }
+        val recovered = FakeBridge(listOf("OK".toByteArray()))
+        val attempts = AtomicInteger()
+        val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.DEBUG) }
+        val provider = LlamaCppProvider(source(), {
+            if (attempts.getAndIncrement() == 0) exhausted else recovered
+        }, diagnosticLog = log)
+        val failed = provider.generate(request()).toList()
+        assertEquals(LlmFailureCode.RESOURCE_EXHAUSTED,
+            (failed.last() as LlmEvent.Failed).failure.code)
+        assertFalse(failed.any { it is LlmEvent.Completed || it is LlmEvent.TextDelta })
+        assertEquals(1, exhausted.closed.get())
+        assertEquals(0, exhausted.prepared.get())
+        assertFalse(log.report().contains("synthetic private model path"))
+        val next = provider.generate(request().copy(requestId = "recovered")).toList()
+        assertEquals("OK", next.filterIsInstance<LlmEvent.TextDelta>().joinToString("") { it.text })
+        assertTrue(next.last() is LlmEvent.Completed)
+        assertEquals(1, recovered.closed.get())
+        provider.release()
+    }
+
+    @Test fun contextLimitRejectsOversizedOutputBeforeNativeAllocation() = runBlocking {
+        val bridge = FakeBridge(emptyList())
+        val provider = LlamaCppProvider(source(), { bridge }, contextTokens = 128)
+        val events = provider.generate(request(limit = 128)).toList()
+        assertEquals(LlmFailureCode.INVALID_REQUEST, (events.single() as LlmEvent.Failed).failure.code)
+        assertEquals(0, bridge.created.get())
+        provider.release()
+    }
+
     @Test fun optionalMemoryProbeRecordsOnlyNumericLifecycleCheckpoints() = runBlocking {
         val samples = mutableListOf<LlamaMemorySample>()
         val bridge = FakeBridge(listOf("OK".toByteArray()))

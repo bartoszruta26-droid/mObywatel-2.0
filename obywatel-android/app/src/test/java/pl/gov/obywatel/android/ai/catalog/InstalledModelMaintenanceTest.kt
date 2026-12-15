@@ -134,6 +134,35 @@ class InstalledModelMaintenanceTest {
     }
 
     @Test
+    fun missingArtifactRootClearsInactiveRecord() {
+        val f = fixture()
+        val record = install(f)
+        val root = File(record.artifactPath).parentFile!!.parentFile!!.parentFile!!
+        assertTrue(root.deleteRecursively())
+        assertTrue(f.maintenance.remove(record.id, record.version))
+        assertTrue(f.maintenance.installed().isEmpty())
+    }
+
+    @Test
+    fun nonDirectoryArtifactRootPreservesRegistryAndFiles() {
+        val f = fixture()
+        val record = install(f)
+        val root = File(record.artifactPath).parentFile!!.parentFile!!.parentFile!!
+        val displaced = File(root.parentFile, "preserved-artifacts")
+        assertTrue(root.renameTo(displaced))
+        root.writeText("not a directory")
+        val before = f.registryFile.readBytes()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            f.maintenance.remove(record.id, record.version)
+        }
+
+        assertArrayEquals(before, f.registryFile.readBytes())
+        assertEquals("not a directory", root.readText())
+        assertArrayEquals(bytes, File(displaced, "${record.id}/${record.version}/model.bin").readBytes())
+    }
+
+    @Test
     fun damagedInactiveArtifactCanStillBeRemoved() {
         val f = fixture()
         val record = install(f)
