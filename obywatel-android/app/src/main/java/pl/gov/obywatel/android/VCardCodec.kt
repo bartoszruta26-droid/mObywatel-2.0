@@ -390,7 +390,7 @@ internal object VCardCodec {
         return out.toString()
     }
 
-    private fun unfold(raw: String): List<String> {
+    internal fun unfold(raw: String): List<String> {
         val result = mutableListOf<String>()
         var current: StringBuilder? = null
         for (line in raw.lineSequence()) {
@@ -407,7 +407,7 @@ internal object VCardCodec {
         return result
     }
 
-    private fun fold(lines: List<String>): List<String> {
+    internal fun fold(lines: List<String>): List<String> {
         val result = mutableListOf<String>()
         lines.forEach { line ->
             var current = StringBuilder()
@@ -436,7 +436,7 @@ internal object VCardCodec {
         return result
     }
 
-    private fun findValueSeparator(line: String): Int {
+    internal fun findValueSeparator(line: String): Int {
         var quoted = false
         line.forEachIndexed { index, char ->
             if (char == '"') quoted = !quoted
@@ -476,13 +476,11 @@ internal object ContactBusinessCardCodec {
     private val propertyFields = fieldProperties.entries.associate { it.value to it.key }
 
     private fun escapeValue(value: String): String = value
+        .replace("\r\n", "\n").replace('\r', '\n')
         .replace("\\", "\\\\")
         .replace("\n", "\\n")
         .replace(",", "\\,")
         .replace(";", "\\;")
-
-    private fun escapeStructuredValue(value: String): String =
-        value.split(";").joinToString(";") { escapeValue(it) }
 
     private fun unescapeValue(value: String): String {
         val result = StringBuilder()
@@ -519,6 +517,7 @@ internal object ContactBusinessCardCodec {
 
     private fun telephoneLine(value: String, type: String): String {
         val trimmed = value.trim()
+        require('\r' !in trimmed && '\n' !in trimmed) { "Numer telefonu musi zajmować jeden wiersz." }
         val suppliedUri = trimmed.takeIf { it.startsWith("tel:", ignoreCase = true) }
         val compactNumber = trimmed.replace(Regex("[\\s().-]"), "")
         val e164Uri = compactNumber.takeIf {
@@ -534,27 +533,6 @@ internal object ContactBusinessCardCodec {
         }
     }
 
-    private fun foldVCardLines(lines: List<String>): String {
-        val folded = mutableListOf<String>()
-        lines.forEach { line ->
-            val current = StringBuilder()
-            var octets = 0
-            line.forEach { character ->
-                val count = character.toString().toByteArray(Charsets.UTF_8).size
-                if (octets + count > 75) {
-                    folded += current.toString()
-                    current.setLength(0)
-                    current.append(' ')
-                    octets = 1
-                }
-                current.append(character)
-                octets += count
-            }
-            folded += current.toString()
-        }
-        return folded.joinToString("\r\n", postfix = "\r\n")
-    }
-
     fun encode(fields: Map<String, String>): String {
         val given = fields["firstNames"].orEmpty().trim()
         val family = fields["lastName"].orEmpty().trim()
@@ -566,7 +544,8 @@ internal object ContactBusinessCardCodec {
         val lines = mutableListOf("BEGIN:VCARD", "VERSION:4.0", "FN:${escapeValue(displayName)}")
         val organizationCard = given.isBlank() && family.isBlank() && organization.isNotBlank()
         if (given.isNotBlank() || family.isNotBlank()) {
-            lines += "N:${escapeStructuredValue(listOf(family, given, "", "", "").joinToString(";"))}"
+            val components = listOf(family, given, "", fields["honorificPrefix"].orEmpty(), fields["honorificSuffix"].orEmpty())
+            lines += "N:" + components.joinToString(";") { escapeValue(it) }
         }
         lines += if (organizationCard) "KIND:org" else "KIND:individual"
         if (organization.isNotBlank()) lines += "ORG:${escapeValue(organization)}"
@@ -601,28 +580,29 @@ internal object ContactBusinessCardCodec {
             lines += "LOGO:data:$logoMime;base64,$encodedLogo"
         }
         lines += "END:VCARD"
-        return foldVCardLines(lines)
+        return VCardCodec.fold(lines).joinToString("\r\n", postfix = "\r\n")
     }
 
     fun decode(raw: String): Map<String, String> {
-        val normalized = raw.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
-        val unfolded = mutableListOf<String>()
-        normalized.lines().filter { it.isNotEmpty() }.forEach { line ->
-            if ((line.startsWith(" ") || line.startsWith("\t")) && unfolded.isNotEmpty()) unfolded[unfolded.lastIndex] += line.drop(1)
-            else unfolded += line
-        }
+        val unfolded = VCardCodec.unfold(raw.removePrefix("\uFEFF"))
         require(unfolded.firstOrNull()?.equals("BEGIN:VCARD", true) == true &&
             unfolded.lastOrNull()?.equals("END:VCARD", true) == true) { "Nieprawidłowa wizytówka vCard." }
         val rawValues = linkedMapOf<String, MutableList<String>>()
         val values = linkedMapOf<String, MutableList<String>>()
+        val phones = mutableListOf<Pair<String, String>>()
         var version: String? = null
         unfolded.drop(1).dropLast(1).forEach { line ->
-            val colon = line.indexOf(':')
+            val colon = VCardCodec.findValueSeparator(line)
             require(colon > 0) { "Nieprawidłowa właściwość vCard." }
             val left = line.substring(0, colon)
             val key = left.substringBefore(';').substringAfterLast('.').uppercase()
             val value = line.substring(colon + 1)
-            if (key == "VERSION") version = value
+            require(key != "BEGIN" && key != "END") { "Wybierz pojedynczą wizytówkę." }
+            if (key == "VERSION") {
+                require(version == null) { "Powtórzona wersja wizytówki." }
+                version = value
+            }
+            if (key == "TEL") phones.add(left to value)
             rawValues.getOrPut(key) { mutableListOf() }.add(value)
             values.getOrPut(key) { mutableListOf() }.add(unescapeValue(value))
         }
@@ -631,7 +611,17 @@ internal object ContactBusinessCardCodec {
         val name = rawValues["N"]?.firstOrNull()?.let(::splitStructuredValue).orEmpty()
         name.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { result["firstNames"] = it }
         name.firstOrNull()?.takeIf { it.isNotBlank() }?.let { result["lastName"] = it }
-        values["ORG"]?.firstOrNull()?.let { result["contactOrganization"] = it }
+        name.getOrNull(3)?.takeIf { it.isNotBlank() }?.let { result["honorificPrefix"] = it }
+        name.getOrNull(4)?.takeIf { it.isNotBlank() }?.let { result["honorificSuffix"] = it }
+        val org = rawValues["ORG"]?.firstOrNull()?.let(::splitStructuredValue).orEmpty()
+        org.firstOrNull()?.takeIf { it.isNotBlank() }?.let { result["contactOrganization"] = it }
+        org.drop(1).filter { it.isNotBlank() }.joinToString("; ").takeIf { it.isNotBlank() }?.let {
+            result["department"] = it
+        }
+        if (result.keys.none { it in setOf("firstNames", "lastName", "contactOrganization") }) {
+            val field = if (values["KIND"]?.firstOrNull().equals("org", true)) "contactOrganization" else "firstNames"
+            values["FN"]?.firstOrNull { it.isNotBlank() }?.let { result[field] = it }
+        }
         values["TITLE"]?.firstOrNull()?.let { result["contactTitle"] = it }
         values["ROLE"]?.firstOrNull()?.let { result["roleDescription"] = it }
         values["URL"]?.firstOrNull()?.let { result["contactUrl"] = it }
@@ -644,17 +634,18 @@ internal object ContactBusinessCardCodec {
         imageData("PHOTO")?.let { result["photo"] = it }
         imageData("LOGO")?.let { result["companyLogo"] = it }
         propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
-        unfolded.filter { it.substringBefore(':').substringBefore(';').equals("TEL", true) }.forEach { line ->
-            val left = line.substringBefore(':')
-            val rawPhone = line.substringAfter(':')
+        phones.forEach { (left, rawPhone) ->
+            if (rawPhone.isBlank()) return@forEach
             val phone = if (rawPhone.startsWith("tel:", ignoreCase = true)) {
                 rawPhone.substringAfter(':')
             } else {
                 unescapeValue(rawPhone)
             }
-            val typeParameter = Regex("""(?:^|;)TYPE="?([^";:]*)""", RegexOption.IGNORE_CASE)
-                .find(left)?.groupValues?.getOrNull(1).orEmpty()
-            val types = typeParameter.split(',').map { it.trim().lowercase() }.toSet()
+            val types = Regex("""(?:[^;"]++|"[^"]*")++""").findAll(left).drop(1)
+                .map { it.value }
+                .filter { '=' !in it || it.startsWith("TYPE=", ignoreCase = true) }
+                .flatMap { it.substringAfter('=').trim('"').split(',') }
+                .map { it.trim().lowercase() }.toSet()
             when {
                 "cell" in types || "mobile" in types -> result.putIfAbsent("phoneMobile", phone)
                 "work" in types -> result.putIfAbsent("phoneWork", phone)
