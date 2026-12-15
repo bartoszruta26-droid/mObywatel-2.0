@@ -67,7 +67,7 @@ P0 wymaga ręcznego sprawdzania aktualnych kontroli, dopóki main nie ma wymuszo
 | [#395](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/395) | scalony | `19dd1c18a303e8576a09be6d43903c9448faeb15` | Historia zachowana w #396; odbiór tego pakietu nie zastępuje testu UI ani podłączenia runtime. |
 | [#396](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/396) | scalony | `f3ba427c2a51a8d27da37ae54d12ef7d41f6b548` | Naprawy instalatora przyjęto przez #396 do main; historie #394 i #395 zachowano. |
 | [#397](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/397) | scalony | `58babeace5f84b6fb9ac0e4e495497ba3fb41500` | Main `131eb29fa719bcadd2bd0a3376a885081f47c83e`; drzewo identyczne z testowanym połączeniem. Sześć kontroli PR i trzy kontrole push/main zakończone sukcesem; nowe APK wskazuje ten sam commit. |
-| [#398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/398) | otwarty; źródło nieuzgodnione | `55deb7ebee39f2b60a8f0414b4549f57d6250b68` | Historia zachowana w kandydacie P2 `d3db3d52069d0982ffe61a8225d64653bac2de48` na osobnej gałęzi. Opis PR wskazuje kandydata, lecz źródło nadal ma alternatywną głowę; potrzebne świeże odczyty HEAD i uzgodnienie bez dublowania PR. |
+| [#398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/398) | scalony i sprawdzony w CI na SHA scalenia | `d3db3d52069d0982ffe61a8225d64653bac2de48` | Scalenie `2be9682791900cacc0223cae4b47617bdfc7a25f` jest w historii main. Odbiór fizycznego telefonu pozostaje odrębny. |
 | [#399](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/399) | otwarty | `b01fe144ee4d1891872a710d6a916fd61d744cb5` | Niezależny niemutowalny dowód klucza; pozostaje otwarty i niezmieniany, poza integracją instalatora P2. |
 
 Wcześniejsze #381/#383/#388 dostarczono przez #389; #386 i #390 rozliczają dokumentację, a #387 jest zamkniętym duplikatem. Ich historyczne wyniki zachowano w JSON. Wynik integracji nie zastępuje wyniku własnej historycznej głowy PR.
@@ -129,6 +129,12 @@ Treść pobranego pliku checksum zawiera identyczny SHA-256 APK jak API GitHub i
 Pakiet pozostaje podpisany tymczasowym kluczem debugowym runnera; brak stałych sekretów podpisujących i potwierdzenia ciągłości aktualizacji istniejącej instalacji. Dwie kolejne poprawki instalatora opisane niżej nie są częścią tego APK.
 
 ### Dalsze naprawy instalatora w MASTER-01-02
+
+**Aktualizacja 2026-12-15:** [PR #398](https://github.com/bartoszruta26-droid/mObywatel-2.0/pull/398) został scalony do [`2be9682791900cacc0223cae4b47617bdfc7a25f`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/2be9682791900cacc0223cae4b47617bdfc7a25f). Drugim rodzicem scalenia jest uzgodniony kandydat `d3db3d52069d0982ffe61a8225d64653bac2de48`, a scalenie jest przodkiem aktualnego main. Na pełnym SHA scalenia przeszły [build i testy JVM](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48542230543), [walidacja Androida na emulatorze](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48542230576) i [kontrola zgodności repozytorium](https://github.com/bartoszruta26-droid/mObywatel-2.0/actions/runs/48542230473). To nie jest potwierdzenie odtworzenia przerwania instalacji na fizycznym telefonie ani dowód, że poprawka była już w historycznym APK po #397.
+
+#### Stan historyczny przed scaleniem #398
+
+Zapisy o oczekiwaniu na integrację w tej części opisują wcześniejszy etap; nie są aktualną instrukcją przesuwania gałęzi.
 
 **Stan: `implemented_on_branch_pending_integration`.** Gałąź `fix/model-installer-outcome-and-staging-20261209` pochodzi z main `131eb29fa719bcadd2bd0a3376a885081f47c83e`. Jej zapisany kandydat to [commit scalający `d3db3d52069d0982ffe61a8225d64653bac2de48`](https://github.com/bartoszruta26-droid/mObywatel-2.0/commit/d3db3d52069d0982ffe61a8225d64653bac2de48), drzewo `ad25fa341d4e26ed9f0bc53db7bc0ede81e53c80`, rodzice `457c3836ecdd83cfc7d54c7581c5a1c78499fb5c` i `55deb7ebee39f2b60a8f0414b4549f57d6250b68`. API potwierdziło drzewo, obu rodziców, dokładnie cztery zmienione pliki wobec main oraz zgodność czterech blobów z lokalnie zweryfikowanym kodem. Lista blobów: `progress.modelInstallerResilience.sourceBlobs` w JSON.
 
