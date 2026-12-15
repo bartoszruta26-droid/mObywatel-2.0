@@ -6,10 +6,10 @@ package pl.gov.obywatel.android.integration.international.publicresources
 import org.junit.Assert.*
 import org.junit.Test
 class UnPreparationTest {
-    @Test fun fourGuidesAndTwentyUniqueTasks() {
+    @Test fun sixGuidesAndThirtyUniqueTasks() {
         val guides=UnPreparationCatalog.guides
-        assertEquals(4,guides.size)
-        assertEquals(20,guides.flatMap { it.tasks }.map { it.id }.toSet().size)
+        assertEquals(6,guides.size)
+        assertEquals(30,guides.flatMap { it.tasks }.map { it.id }.toSet().size)
     }
     @Test fun unknownGuideRejected() { assertNull(UnPreparationProgress.start("unknown")) }
     @Test fun toggleAndUntoggle() {
@@ -33,4 +33,25 @@ class UnPreparationTest {
         assertEquals(5,done.checked.size)
         assertEquals(5,done.total)
     }
+    @Test fun switchingPreservesIndependentProgress() {
+        val a=UnPreparationSession.empty().select("ngo").toggle("ngo-1")
+        val b=a.select("crc").toggle("crc-2")
+        assertEquals(1,b.count("ngo"))
+        assertEquals(1,b.count("crc"))
+        assertEquals(setOf("ngo-1"),b.select("ngo").current!!.checked)
+    }
+    @Test fun invalidSelectionPreservesState() {
+        val a=UnPreparationSession.empty().select("who-cso")
+        assertEquals(a,a.select("invalid"))
+    }
+    @Test fun clearCurrentDoesNotEraseOthers() {
+        val a=UnPreparationSession.empty().select("ngo").toggle("ngo-1").select("event").toggle("event-1").clearCurrent()
+        assertEquals(1,a.count("ngo"))
+        assertEquals(0,a.count("event"))
+    }
+    @Test fun clearAllReturnsEmpty() {
+        assertEquals(UnPreparationSession.empty(),UnPreparationSession.empty().select("crc").toggle("crc-1").clearAll())
+    }
+    @Test fun toggleWithoutSelectionIsNoop() { assertEquals(UnPreparationSession.empty(),UnPreparationSession.empty().toggle("ngo-1")) }
+
 }

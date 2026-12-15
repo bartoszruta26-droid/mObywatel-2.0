@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun UnPreparationPanel() {
     var expanded by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<UnPreparationProgress?>(null) }
+    var session by remember { mutableStateOf(UnPreparationSession.empty()) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Przygotowanie własnego pisma do ONZ", style = MaterialTheme.typography.titleMedium)
@@ -21,25 +21,26 @@ internal fun UnPreparationPanel() {
             if (expanded) {
                 UnPreparationCatalog.guides.forEach { guide ->
                     Row {
-                        RadioButton(selected = progress?.guideId == guide.id, onClick = {
-                            if (progress?.guideId != guide.id) progress = UnPreparationProgress.start(guide.id)
+                        RadioButton(selected = session.selectedId == guide.id, onClick = {
+                            session = session.select(guide.id)
                         })
                         TextButton(onClick = {
-                            if (progress?.guideId != guide.id) progress = UnPreparationProgress.start(guide.id)
-                        }) { Text(guide.title) }
+                            session = session.select(guide.id)
+                        }) { Text("${guide.title} · ${session.count(guide.id)}/${guide.tasks.size}") }
                     }
                 }
-                progress?.let { current ->
+                session.current?.let { current ->
                     Text("Sprawdzone: ${current.checked.size}/${current.total}")
                     UnPreparationCatalog.find(current.guideId)?.tasks?.forEach { task ->
                         Row {
                             Checkbox(checked = task.id in current.checked, onCheckedChange = {
-                                progress = progress?.toggle(task.id)
+                                session = session.toggle(task.id)
                             })
                             Text(task.label, Modifier.padding(top = 12.dp))
                         }
                     }
-                    TextButton(onClick = { progress = progress?.clear() }) { Text("Wyczyść listę") }
+                    TextButton(onClick = { session = session.clearCurrent() }) { Text("Wyczyść listę") }
+                    TextButton(onClick = { session = session.clearAll() }) { Text("Wyczyść wszystkie listy") }
                 }
             }
         }

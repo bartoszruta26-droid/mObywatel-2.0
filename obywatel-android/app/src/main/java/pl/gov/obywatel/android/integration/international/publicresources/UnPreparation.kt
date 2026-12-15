@@ -26,6 +26,16 @@ internal object UnPreparationCatalog {
             "Sprawdzono wymogi organizatora dotyczące nominacji lub akredytacji",
             "Sprawdzono wymagania podróży i dostępności",
             "Sprawdzono oficjalną instrukcję rejestracji"),
+        guide("who-cso","Współpraca organizacji z WHO",
+            "Sprawdzono aktualne kryteria uczestnictwa", "Sprawdzono statut i zakres działalności",
+            "Sprawdzono umocowanie przedstawiciela organizacji", "Przygotowano informacje o działalności zdrowotnej",
+            "Sprawdzono wymogi platformy i załączników"),
+        guide("crc","Komunikacja dotycząca praw dziecka",
+            "Sprawdzono właściwy instrument i kompetencję komitetu",
+            "Sprawdzono warunki dopuszczalności i środki krajowe",
+            "Sprawdzono podstawę działania w imieniu dziecka",
+            "Sprawdzono bezpieczeństwo danych dziecka i materiałów",
+            "Sprawdzono aktualny formularz i sposób przekazania"),
         guide("memorandum","Własne memorandum do ONZ",
             "Ustalono właściwego adresata i jego kompetencje",
             "Opisano autora i podstawę reprezentacji zgodnie z faktami",
@@ -46,4 +56,25 @@ internal data class UnPreparationProgress private constructor(val guideId: Strin
         fun start(guideId: String): UnPreparationProgress? =
             UnPreparationCatalog.find(guideId)?.let { UnPreparationProgress(it.id, emptySet()) }
     }
+}
+
+/** Independent in-memory progress for each guide. No personal data or persistence. */
+internal data class UnPreparationSession private constructor(
+    val selectedId: String? = null,
+    private val saved: Map<String, UnPreparationProgress> = emptyMap()
+) {
+    val current: UnPreparationProgress? get() = selectedId?.let { saved[it] }
+    fun select(id: String): UnPreparationSession {
+        val progress = saved[id] ?: UnPreparationProgress.start(id) ?: return this
+        return copy(selectedId = id, saved = saved + (id to progress))
+    }
+    fun toggle(taskId: String): UnPreparationSession = current?.let {
+        copy(saved = saved + (it.guideId to it.toggle(taskId)))
+    } ?: this
+    fun clearCurrent(): UnPreparationSession = current?.let {
+        copy(saved = saved + (it.guideId to it.clear()))
+    } ?: this
+    fun count(id: String): Int = saved[id]?.checked?.size ?: 0
+    fun clearAll() = empty()
+    companion object { fun empty() = UnPreparationSession() }
 }
