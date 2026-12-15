@@ -281,32 +281,47 @@ internal object MailImapRepository {
         older: Boolean, fullHistory: Boolean, checkCancelled: () -> Unit): MailSnapshot =
         connectedPop(account, password) { folder ->
             checkCancelled()
-            val count = observeMailData(account, DiagnosticStage.MAIL_MESSAGE_COUNT) { folder.messageCount }
+            val count = observeMailData(account, DiagnosticStage.MAIL_MESSAGE_COUNT) {
+                MailPop3PagePolicy.checkedCount(folder.messageCount)
+            }
+            fun readPopPage(range: IntRange) = observeMailData(account, DiagnosticStage.MAIL_PAGE_SELECT) {
+                checkCancelled()
+                val messages = folder.getMessages(range.first, range.last)
+                val page = MailPop3PagePolicy(range.first, range.last, messages.size)
+                messages to page
+            }.let { (messages, page) ->
+                checkCancelled()
+                observeMailData(account, DiagnosticStage.MAIL_POP_UIDL) {
+                    folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+                    val ids = messages.map { message ->
+                        checkCancelled()
+                        page.accept(message.messageNumber, folder.getUID(message))
+                    }
+                    messages to ids
+                }
+            }
             val known = previous.headers.filter { it.popUid.isNotBlank() }.associateBy { it.popUid }.toMutableMap()
             var end = if (older && !fullHistory && known.isNotEmpty()) {
                 observeMailData(account, DiagnosticStage.MAIL_POP_BOUNDARY) {
                     pop3OlderHistoryEnd(count, WINDOW, checkCancelled) { range ->
-                        val messages = folder.getMessages(range.first, range.last)
-                        folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
-                        messages.firstOrNull {
-                            checkCancelled()
-                            folder.getUID(it) in known
-                        }?.messageNumber
+                        val (_, ids) = readPopPage(range)
+                        val index = ids.indexOfFirst { it in known }
+                        if (index < 0) null else range.first + index
                     }
                 }
             } else count
-            var next = previous
-            checkCancelled()
-            save(context, account, next)
-            var persisted = next
+            var persisted: MailSnapshot? = null
+            val lastSync = previous.folders.firstOrNull { it.path == "INBOX" }?.syncedAt ?: 0L
+            fun snapshot(syncedAt: Long, updated: Long) = MailSnapshot(
+                listOf(MailFolderEntry("INBOX", "INBOX", "inbox", syncedAt)),
+                known.values.sortedByDescending { it.date }, updated)
             do {
                 checkCancelled()
                 val range = mailPageRange(end, WINDOW) ?: break
-                val messages = observeMailData(account, DiagnosticStage.MAIL_PAGE_SELECT) { folder.getMessages(range.first, range.last) }
-                observeMailData(account, DiagnosticStage.MAIL_POP_UIDL) { folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) }) }
-                for (msg in messages) {
+                val (messages, ids) = readPopPage(range)
+                for ((index, msg) in messages.withIndex()) {
                     checkCancelled()
-                    val uid = folder.getUID(msg)?.takeIf { it.isNotBlank() && it.length <= 1024 } ?: continue
+                    val uid = ids[index]
                     if (uid !in known) known[uid] = MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
                         msg.from.orEmpty().joinToString(", ").take(1500),
                         msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
@@ -315,18 +330,20 @@ internal object MailImapRepository {
                         msg.replyTo.orEmpty().joinToString(", ").take(1500),
                         msg.getRecipients(Message.RecipientType.CC).orEmpty().joinToString(", ").take(1500))
                 }
-                val now = System.currentTimeMillis()
-                next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
                 checkCancelled()
-                save(context, account, next, persisted)
-                persisted = next
                 end = range.first - 1
+                if (fullHistory && end > 0) {
+                    val partial = snapshot(lastSync, previous.updated)
+                    checkCancelled()
+                    save(context, account, partial, persisted)
+                    persisted = partial
+                }
             } while (fullHistory && end > 0)
+            checkCancelled()
             val now = System.currentTimeMillis()
-            next = MailSnapshot(listOf(MailFolderEntry("INBOX", "INBOX", "inbox", now)), known.values.sortedByDescending { it.date }, now)
+            val next = snapshot(now, now)
             checkCancelled()
             save(context, account, next, persisted)
-            persisted = next
             next
         }
 
