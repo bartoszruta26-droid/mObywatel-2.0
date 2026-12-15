@@ -8,6 +8,7 @@ import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.DeflaterOutputStream
 import java.util.zip.Deflater
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 /** Optical transfer, with two erasure-recovery frames per block. Not encryption/authentication. */
