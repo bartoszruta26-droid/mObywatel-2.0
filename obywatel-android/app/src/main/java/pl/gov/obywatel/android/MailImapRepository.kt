@@ -11,6 +11,13 @@ import jakarta.mail.internet.ContentType
 import jakarta.mail.internet.MimeUtility
 
 internal object MailImapRepository {
+    private fun <T> withMailFolder(account: MailAccountConfig, folder: Folder, block: () -> T): T =
+        MailFolderScope.run({ block() }, {
+            if (folder.isOpen) {
+                observeMailData(account, DiagnosticStage.MAIL_FOLDER_CLOSE) { folder.close(false) }
+            }
+        })
+
     private val bodies = EncryptedFieldMapStore("owd.mail.body.v1", "mail-bodies.enc")
     private const val WINDOW = 150
     private const val MAX_BODY = 128 * 1024
@@ -80,12 +87,12 @@ internal object MailImapRepository {
             val inbox = diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                 store.getFolder("INBOX")
             }
-            try {
+            withMailFolder(account, inbox) {
                 diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                     inbox.open(Folder.READ_ONLY)
                 }
                 diagnoseMailStage(protocol, DiagnosticStage.READ_INBOX, auth, port) { inbox.messageCount }
-            } finally { if (inbox.isOpen) inbox.close(false) }
+            }
         }
 
     internal fun classifyFolder(path: String, attributes: List<String>): String {
@@ -141,7 +148,7 @@ internal object MailImapRepository {
             for (currentTarget in targets) {
                 checkCancelled()
                 val folder = store.getFolder(currentTarget) as IMAPFolder
-                try {
+                withMailFolder(account, folder) {
                     observeMailData(account, DiagnosticStage.MAIL_FOLDER_OPEN) { folder.open(Folder.READ_ONLY) }
                     val validity = observeMailData(account, DiagnosticStage.MAIL_UID_VALIDITY) { checkedImapValidity(folder.uidValidity) }
                     val count = observeMailData(account, DiagnosticStage.MAIL_MESSAGE_COUNT) { checkedImapCount(folder.messageCount) }
@@ -213,7 +220,7 @@ internal object MailImapRepository {
                     checkCancelled()
                     save(context, account, next, persisted)
                     persisted = next
-                } finally { if (folder.isOpen) folder.close(false) }
+                }
             }
             next
         }
@@ -240,11 +247,11 @@ internal object MailImapRepository {
             observeMailData(account, DiagnosticStage.MAIL_BODY_READ) { extractBody(msg, 0) } ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
         } else connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
-            try {
+            withMailFolder(account, folder) {
                 folder.open(Folder.READ_ONLY)
                 val msg = lookupMessage(account, folder, header)
                 observeMailData(account, DiagnosticStage.MAIL_BODY_READ) { extractBody(msg, 0) } ?: MailBody("Brak obsługiwanej treści tekstowej.", false)
-            } finally { if (folder.isOpen) folder.close(false) }
+            }
         }
         observeMailData(account, DiagnosticStage.MAIL_CACHE_WRITE) {
             MailIndexStore.putRecord(context, bodyAccount, header.key,
@@ -268,12 +275,12 @@ internal object MailImapRepository {
             val folder = diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                 store.getFolder("INBOX") as com.sun.mail.pop3.POP3Folder
             }
-            try {
+            return withMailFolder(account, folder) {
                 diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                     folder.open(Folder.READ_ONLY)
                 }
-                return block(folder)
-            } finally { if (folder.isOpen) folder.close(false) }
+                block(folder)
+            }
         } finally { runCatching { store.close() } }
     }
 
@@ -362,10 +369,10 @@ internal object MailImapRepository {
             block(msg)
         } else connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
-            try {
+            withMailFolder(account, folder) {
                 folder.open(Folder.READ_ONLY)
                 block(lookupMessage(account, folder, header))
-            } finally { if (folder.isOpen) folder.close(false) }
+            }
         }
 
     private fun lookupMessage(account: MailAccountConfig, folder: IMAPFolder, header: MailHeader): Message {
@@ -533,11 +540,11 @@ internal object MailImapRepository {
     fun setSeen(context: Context, account: MailAccountConfig, password: String, header: MailHeader, seen: Boolean): MailSnapshot {
         if (header.popUid.isEmpty()) connected(account, password) { store ->
             val folder = store.getFolder(header.folder) as IMAPFolder
-            try {
+            withMailFolder(account, folder) {
                 folder.open(Folder.READ_WRITE)
                 val message = lookupMessage(account, folder, header)
                 observeMailData(account, DiagnosticStage.MAIL_SEEN_UPDATE) { message.setFlag(Flags.Flag.SEEN, seen) }
-            } finally { if (folder.isOpen) folder.close(false) }
+            }
         }
         // POP3 has no shared read flag; retain it locally by UIDL.
         val current = load(context, account)
@@ -554,7 +561,7 @@ internal object MailImapRepository {
             val source = store.getFolder(header.folder) as IMAPFolder
             val target = store.getFolder(destination)
             observeMailData(account, DiagnosticStage.MAIL_MOVE_TARGET) { require(target.exists() && target.type and Folder.HOLDS_MESSAGES != 0) }
-            try {
+            withMailFolder(account, source) {
                 source.open(Folder.READ_WRITE)
                 observeMailData(account, DiagnosticStage.MAIL_MOVE_CAPABILITY) {
                     require((store as com.sun.mail.imap.IMAPStore).hasCapability("MOVE")) {
@@ -563,7 +570,7 @@ internal object MailImapRepository {
                 }
                 val msg = lookupMessage(account, source, header)
                 observeMailData(account, DiagnosticStage.MAIL_MOVE_EXECUTE) { source.moveMessages(arrayOf(msg), target) }
-            } finally { if (source.isOpen) source.close(false) }
+            }
         }
         val snapshot = load(context, account)
         save(context, account, snapshot.copy(
