@@ -41,13 +41,28 @@ def adb_results(output):
     outcomes = {"0": "pass", "-1": "fail", "-2": "fail", "-3": "skip", "-4": "skip"}
     final = []
     active = None
+    expected_count = None
     for line in output.splitlines():
-        status = re.fullmatch(r"INSTRUMENTATION_STATUS: (class|test)=(.*)", line)
+        if line.startswith(("INSTRUMENTATION_ABORTED:", "INSTRUMENTATION_FAILED:",
+                            "INSTRUMENTATION_RESULT: shortMsg=")):
+            raise ValueError("ADB reported an instrumentation failure")
+        status = re.fullmatch(r"INSTRUMENTATION_STATUS: (class|test|numtests)=(.*)", line)
         if status:
             if final:
-                raise ValueError("ADB test identity after completion")
-            fields[status[1]] = status[2].strip()
-        code = re.fullmatch(r"INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)\s*", line)
+                raise ValueError("ADB test field after completion")
+            key, value = status[1], status[2].strip()
+            if key in fields:
+                raise ValueError(f"Duplicate ADB {key} field before status code")
+            if key == "numtests":
+                if not re.fullmatch(r"[0-9]+", value):
+                    raise ValueError("Invalid ADB test count")
+                count = int(value)
+                if expected_count is not None and count != expected_count:
+                    raise ValueError("Inconsistent ADB test counts")
+                expected_count = count
+            fields[key] = value
+            continue
+        code = re.fullmatch(r"INSTRUMENTATION_STATUS_CODE:\s*(-?[0-9]+)\s*", line)
         if code:
             if final:
                 raise ValueError("ADB status after completion")
@@ -66,13 +81,19 @@ def adb_results(output):
             else:
                 raise ValueError("Unknown instrumentation status " + code[1])
             fields = {}
-        completion = re.fullmatch(r"INSTRUMENTATION_CODE:\s*(-?\d+)\s*", line)
+            continue
+        completion = re.fullmatch(r"INSTRUMENTATION_CODE:\s*(-?[0-9]+)\s*", line)
         if completion:
             if active is not None or fields:
                 raise ValueError("Unfinished ADB test at completion")
             final.append(completion[1])
+        elif line.startswith(("INSTRUMENTATION_STATUS_CODE:", "INSTRUMENTATION_CODE:")):
+            raise ValueError("Malformed ADB status or completion code")
     if final != ["-1"] or not results:
         raise ValueError("Incomplete or empty ADB run")
+    observed_count = sum(results.values())
+    if expected_count is not None and observed_count != expected_count:
+        raise ValueError(f"ADB tests declared {expected_count}, observed {observed_count}")
     return results
 
 
