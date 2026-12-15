@@ -20,6 +20,11 @@ ___; czytnik (jeśli użyty): ___; szerokość widoku i powiększenie: ___.
 | [Wymuszone kolory](neutral-help-system-colors-acceptance.md) | Czy można wskazać osobno temat otwarty i element z fokusem. | ___ |
 | [Czytnik: obszary strony](neutral-help-screen-reader-landmarks-acceptance.md) | Czy da się odnaleźć główny obszar i sekcję tematów po nazwie. | ___ |
 
+**Gdy zgłoszenie dotyczy otwierania odsyłaczy w nowej karcie:** wykonaj też
+[próbę dwóch niezależnych kart](neutral-help-second-tab-state-acceptance.md).
+Zapisz adres i stan rozwinięcia tematów oddzielnie dla każdej karty. Nie
+zastępuj tego wyniku próbą Wstecz/Dalej w jednej karcie.
+
 Wpisz **zaliczone**, **niezaliczone** albo **nie sprawdzono**. Przy
 niezaliczeniu dopisz: użyty klawisz lub czynność, element, oczekiwany
 i zaobserwowany wynik. Przy niewykonanej próbie dopisz brakującą
