@@ -140,26 +140,43 @@ internal object MailImapRepository {
                 val folder = store.getFolder(currentTarget) as IMAPFolder
                 try {
                     observeMailData(account, DiagnosticStage.MAIL_FOLDER_OPEN) { folder.open(Folder.READ_ONLY) }
-                    val validity = observeMailData(account, DiagnosticStage.MAIL_UID_VALIDITY) { folder.uidValidity }
-                    val count = observeMailData(account, DiagnosticStage.MAIL_MESSAGE_COUNT) { folder.messageCount }
-                    val known = next.headers.filter { it.folder == currentTarget && it.validity == validity }
+                    val validity = observeMailData(account, DiagnosticStage.MAIL_UID_VALIDITY) { checkedImapValidity(folder.uidValidity) }
+                    val count = observeMailData(account, DiagnosticStage.MAIL_MESSAGE_COUNT) { checkedImapCount(folder.messageCount) }
+                    val known = next.headers.filter { it.folder == currentTarget && it.validity == validity && it.uid in 1L..0xffff_ffffL }
                         .associateBy { it.uid }.toMutableMap()
-                    next = next.copy(headers = next.headers.filter { it.folder != currentTarget || it.validity == validity })
-                    var end = if (older && !fullHistory && known.isNotEmpty())
-                        observeMailData(account, DiagnosticStage.MAIL_IMAP_BOUNDARY) { imapPageEndBeforeUid(folder, count, known.keys.minOrNull()!!) }
-                    else count
+                    next = next.copy(headers = next.headers.filter { it.folder != currentTarget || (it.validity == validity && it.uid in 1L..0xffff_ffffL) })
+                    var upperUid = if (older && !fullHistory) known.keys.minOrNull() else null
+                    var end = upperUid?.let { boundary ->
+                        observeMailData(account, DiagnosticStage.MAIL_IMAP_BOUNDARY) {
+                            imapEndBeforeUid(count, boundary, checkCancelled) { folder.getUID(folder.getMessage(it)) }
+                        }
+                    } ?: count
                     val scanAll = fullHistory
                     do {
                         checkCancelled()
                         val range = mailPageRange(end, WINDOW)
                         if (range == null) break
                         val messages = observeMailData(account, DiagnosticStage.MAIL_PAGE_SELECT) { folder.getMessages(range.first, range.last) }
-                        observeMailData(account, DiagnosticStage.MAIL_UID_FLAGS) { folder.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS) }) }
-                        val missing = messages.filter { folder.getUID(it) !in known }.toTypedArray()
-                        if (missing.isNotEmpty()) observeMailData(account, DiagnosticStage.MAIL_ENVELOPE) { folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) }) }
-                        for (msg in messages) {
-                            val uid = folder.getUID(msg)
-                            if (uid <= 0) continue
+                        checkCancelled()
+                        val uids = observeMailData(account, DiagnosticStage.MAIL_UID_FLAGS) {
+                            folder.fetch(messages, FetchProfile().apply {
+                                add(UIDFolder.FetchProfileItem.UID)
+                                add(FetchProfile.Item.FLAGS)
+                            })
+                            val ids = LongArray(messages.size) { index ->
+                                checkCancelled()
+                                folder.getUID(messages[index])
+                            }
+                            checkedImapPage(range.last - range.first + 1, ids, upperUid)
+                        }
+                        val missing = messages.filterIndexed { index, _ -> uids[index] !in known }.toTypedArray()
+                        checkCancelled()
+                        if (missing.isNotEmpty()) observeMailData(account, DiagnosticStage.MAIL_ENVELOPE) {
+                            folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) })
+                        }
+                        for ((index, msg) in messages.withIndex()) {
+                            checkCancelled()
+                            val uid = uids[index]
                             known[uid] = known[uid]?.copy(seen = msg.isSet(Flags.Flag.SEEN)) ?: MailHeader(
                                 currentTarget, validity, uid, msg.subject.orEmpty().take(1000),
                                 msg.from.orEmpty().joinToString(", ").take(1500),
@@ -169,13 +186,17 @@ internal object MailImapRepository {
                                 replyTo = msg.replyTo.orEmpty().joinToString(", ").take(1500),
                                 cc = msg.getRecipients(Message.RecipientType.CC).orEmpty().joinToString(", ").take(1500))
                         }
+                        checkCancelled()
+                        upperUid = uids.first()
                         val now = System.currentTimeMillis()
                         next = MailSnapshot(next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it },
                             (next.headers.filter { it.folder != currentTarget } + known.values).sortedByDescending { it.date }, now)
+                        checkCancelled()
                         save(context, account, next, persisted)
                         persisted = next
                         end = range.first - 1
                     } while (scanAll && end > 0)
+                    checkCancelled()
                     val now = System.currentTimeMillis()
                     next = next.copy(folders = next.folders.map { if (it.path == currentTarget) it.copy(syncedAt = now) else it }, updated = now)
                     save(context, account, next, persisted)
@@ -189,20 +210,6 @@ internal object MailImapRepository {
             }
             next
         }
-    }
-
-    /** Sequence numbers can shift after deletion; find a boundary by monotonically increasing UID. */
-    private fun imapPageEndBeforeUid(folder: IMAPFolder, count: Int, boundary: Long): Int {
-        var low = 1
-        var high = count
-        var result = 0
-        while (low <= high) {
-            val mid = low + (high - low) / 2
-            val uid = folder.getUID(folder.getMessage(mid))
-            require(uid > 0) { "Nie można ustalić granicy UID. Odśwież folder." }
-            if (uid < boundary) { result = mid; low = mid + 1 } else high = mid - 1
-        }
-        return result
     }
 
     @Synchronized
