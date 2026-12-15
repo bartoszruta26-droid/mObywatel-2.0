@@ -167,6 +167,29 @@ class LlamaCppProviderTest {
         provider.release()
     }
 
+    @Test fun optionalMemoryProbeRecordsOnlyNumericLifecycleCheckpoints() = runBlocking {
+        val samples = mutableListOf<LlamaMemorySample>()
+        val bridge = FakeBridge(listOf("OK".toByteArray()))
+        val provider = LlamaCppProvider(source(), { bridge },
+            memoryProbe = LlamaMemoryProbe({ 1024L }, { samples.add(it) }))
+        val events = provider.generate(request()).toList()
+        assertTrue(events.last() is LlmEvent.Completed)
+        assertEquals(LlamaMemoryPhase.entries.toList(), samples.map { it.phase })
+        assertTrue(samples.all { it.contextTokens == 2048 && it.processPssBytes == 1048576L })
+        assertEquals(1, bridge.closed.get())
+        provider.release()
+    }
+
+    @Test fun unavailableMemoryProbeDoesNotBreakLocalGeneration() = runBlocking {
+        val bridge = FakeBridge(listOf("OK".toByteArray()))
+        val provider = LlamaCppProvider(source(), { bridge },
+            memoryProbe = LlamaMemoryProbe({ error("Unavailable") }, { error("Unexpected sample") }))
+        val events = provider.generate(request()).toList()
+        assertTrue(events.last() is LlmEvent.Completed)
+        assertEquals(1, bridge.closed.get())
+        provider.release()
+    }
+
     @Test fun lengthLimitCountsEmptyTokensAndDoesNotReadOneExtra() = runBlocking {
         val bridge = FakeBridge(listOf("A".toByteArray(), byteArrayOf(), "B".toByteArray(), "C".toByteArray()))
         val events = provider(bridge).generate(request(limit = 3)).toList()
