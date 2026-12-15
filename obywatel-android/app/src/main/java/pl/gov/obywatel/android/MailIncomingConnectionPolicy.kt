@@ -53,8 +53,14 @@ internal fun incomingMailFailureMessage(failure: Throwable): String {
             "Nie znaleziono serwera poczty. Sprawdź nazwę hosta i DNS."
         causes.any { it is java.net.SocketTimeoutException } ->
             "Serwer poczty nie odpowiedział na czas. Sprawdź połączenie i port."
+        causes.any { it is java.net.NoRouteToHostException } ->
+            "Brak trasy sieciowej do serwera poczty. Sprawdź połączenie z siecią."
         causes.any { it is java.net.ConnectException } ->
             "Nie można połączyć się z serwerem poczty. Sprawdź host, port i dostępność sieci."
+        causes.any { it is java.io.EOFException } ->
+            "Serwer poczty zakończył połączenie przed ukończeniem operacji. Sprawdź ustawienia i dostępność serwera."
+        causes.any { it is java.net.SocketException } ->
+            "Połączenie sieciowe z serwerem poczty zostało przerwane. Sprawdź dostępność sieci i serwera."
         causes.any { it is jakarta.mail.AuthenticationFailedException } ->
             "Serwer odrzucił logowanie. Sprawdź, czy włączono dostęp IMAP/POP, pełny login, hasło aplikacji lub wymagania OAuth. Nie ponawiaj wielokrotnie tej samej próby."
         causes.any { it is IllegalArgumentException } ->
