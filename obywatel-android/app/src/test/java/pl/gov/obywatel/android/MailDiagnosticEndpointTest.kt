@@ -74,7 +74,8 @@ class MailDiagnosticEndpointTest {
             DiagnosticStage.MAIL_IMAP_LOOKUP,
             DiagnosticStage.MAIL_MOVE_TARGET,
             DiagnosticStage.MAIL_MOVE_CAPABILITY,
-            DiagnosticStage.MAIL_MOVE_EXECUTE
+            DiagnosticStage.MAIL_MOVE_EXECUTE,
+            DiagnosticStage.MAIL_FOLDER_CLOSE
         )
         for (stage in stages) {
             val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
