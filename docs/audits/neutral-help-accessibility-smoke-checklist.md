@@ -24,3 +24,13 @@ Wpisz **zaliczone**, **niezaliczone** albo **nie sprawdzono**. Przy
 niezaliczeniu dopisz: użyty klawisz lub czynność, element, oczekiwany
 i zaobserwowany wynik. Przy niewykonanej próbie dopisz brakującą
 konfigurację, np. czytnik lub możliwość włączenia wymuszonych kolorów.
+
+## Przykład zapisu przy rozbieżności
+
+Poniższy wpis jest fikcyjny, nie jest wynikiem pomiaru:
+
+- **Czynność:** na odsyłaczu „Przejdź do tematów” nacisnąłem Enter, potem raz Tab.
+- **Oczekiwany cel:** nagłówek „Tematy pomocy”. **Zaobserwowany cel:** „Tematy pomocy”, adres kończy się `#tematy`.
+- **Zaobserwowany fokus po Tab:** obramowanie na odsyłaczu „Wróć na początek strony”, nie na pierwszym tytule tematu. Zapisz te dwa wyniki oddzielnie i porównaj z [próbą celu i fokusu](neutral-help-target-versus-focus-acceptance.md).
+- Jeśli nie widać obramowania i nie da się ustalić miejsca fokusu, wpisz „fokus nieustalony”, nie „fokus na nagłówku”. Nie zmieniaj w tej samej próbie powiększenia ani metody wejścia.
+
