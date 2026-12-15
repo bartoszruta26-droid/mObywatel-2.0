@@ -6,18 +6,19 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InternationalDocumentWorkflowTest {
     @Test
-    fun allFiftyFourInternationalDocumentsHaveIssuerAndWorkflowMetadata() {
-        assertEquals(57, InternationalDocumentWorkflowCatalog.all.size)
+    fun allInternationalDocumentsHaveIssuerAndWorkflowMetadata() {
+        assertEquals(65, InternationalDocumentWorkflowCatalog.all.size)
         InternationalDocumentWorkflowCatalog.all.forEach { (id, workflow) ->
             assertEquals(id, workflow.documentId)
             assertTrue(workflow.authorityLabel.isNotBlank())
             assertTrue(workflow.statusValues.contains(InternationalWorkflowStatus.DRAFT))
-            assertTrue(workflow.statusValues.contains(InternationalWorkflowStatus.VERIFIED))
+            if (id !in InternationalDocumentWorkflowCatalog.unPreparatoryIds) assertTrue(workflow.statusValues.contains(InternationalWorkflowStatus.VERIFIED))
         }
     }
 
@@ -90,7 +91,7 @@ class InternationalDocumentWorkflowTest {
 
     @Test
     fun everyInternationalCatalogueIdResolvesToOneWorkflowEntry() {
-        assertEquals(57, InternationalDocumentWorkflowCatalog.all.keys.toSet().size)
+        assertEquals(65, InternationalDocumentWorkflowCatalog.all.keys.toSet().size)
         assertNotNull(InternationalDocumentWorkflowCatalog.find("icvp"))
         assertNotNull(InternationalDocumentWorkflowCatalog.find("passport_record"))
         assertNotNull(InternationalDocumentWorkflowCatalog.find("vatican_passport_ordinary"))
@@ -127,4 +128,19 @@ class InternationalDocumentWorkflowTest {
         assertTrue(InstitutionalTemplateCatalog.approved.isEmpty())
         assertEquals(null, InstitutionalTemplateCatalog.findUsable("s1"))
     }
+    @Test
+    fun preparatoryUnFormsCannotBeMarkedAsAuthorityIssuedOrVerified() {
+        assertEquals(8, InternationalDocumentWorkflowCatalog.unPreparatoryIds.size)
+        InternationalDocumentWorkflowCatalog.unPreparatoryIds.forEach { id ->
+            val spec = requireNotNull(InternationalDocumentWorkflowCatalog.find(id))
+            assertEquals(InternationalIssuerKind.DOCUMENT_HOLDER, spec.issuerKind)
+            assertEquals(InternationalDocumentMode.AUTHORITY_APPLICATION, spec.mode)
+            assertFalse(spec.authorityIssuesOriginal)
+            assertFalse(spec.requiresIssuerSignature)
+            assertEquals(setOf(InternationalWorkflowStatus.DRAFT, InternationalWorkflowStatus.READY_FOR_REVIEW, InternationalWorkflowStatus.SUBMITTED_TO_AUTHORITY), spec.statusValues)
+            assertEquals("Pismo własne — Test", pdfDocumentDisplayTitle(id, "Test"))
+            assertNull(InstitutionalTemplateCatalog.findUsable(id))
+        }
+    }
+
 }

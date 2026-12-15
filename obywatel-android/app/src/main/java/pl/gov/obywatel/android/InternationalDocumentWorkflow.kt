@@ -79,7 +79,31 @@ internal object InternationalDocumentWorkflowCatalog {
         authorityOriginal: Boolean = mode == InternationalDocumentMode.AUTHORITY_ISSUED_RECORD
     ) = InternationalDocumentWorkflow(id, issuer, authority, mode, signature, authorityOriginal, commonStatuses)
 
+    // These are user-authored preparations, never accreditation or an institutional original.
+    private val unPreparatoryStatuses = setOf(
+        InternationalWorkflowStatus.DRAFT,
+        InternationalWorkflowStatus.READY_FOR_REVIEW,
+        InternationalWorkflowStatus.SUBMITTED_TO_AUTHORITY
+    )
+    private fun preparation(id: String, recipient: String) = InternationalDocumentWorkflow(
+        id, InternationalIssuerKind.DOCUMENT_HOLDER, recipient,
+        InternationalDocumentMode.AUTHORITY_APPLICATION, false, false, unPreparatoryStatuses
+    )
+    val unPreparatoryIds = setOf(
+        "un_ecosoc_consultative_status_application", "un_dgc_association_application",
+        "un_event_adhoc_accreditation_request", "un_ecosoc_written_statement",
+        "un_ecosoc_oral_statement_request", "ohchr_special_procedures_submission",
+        "who_civil_society_engagement_request", "un_individual_civil_society_submission"
+    )
     val all: Map<String, InternationalDocumentWorkflow> = listOf(
+        preparation("un_ecosoc_consultative_status_application", "ECOSOC — właściwa procedura NGO"),
+        preparation("un_dgc_association_application", "DGC — właściwa procedura organizacji"),
+        preparation("un_event_adhoc_accreditation_request", "Organizator konkretnego wydarzenia ONZ"),
+        preparation("un_ecosoc_written_statement", "ECOSOC — właściwa sesja i procedura"),
+        preparation("un_ecosoc_oral_statement_request", "ECOSOC — właściwa sesja i procedura"),
+        preparation("ohchr_special_procedures_submission", "OHCHR — procedury specjalne"),
+        preparation("who_civil_society_engagement_request", "WHO — właściwy mechanizm współpracy"),
+        preparation("un_individual_civil_society_submission", "Właściwy adresat w systemie ONZ"),
         spec("icvp", InternationalIssuerKind.HEALTH_PROFESSIONAL, "Uprawniony punkt szczepień / właściwy organ zdrowia", InternationalDocumentMode.PROFESSIONAL_CERTIFICATE, true, true),
         spec("medical_summary", InternationalIssuerKind.DOCUMENT_HOLDER, "Pacjent lub placówka medyczna — zależnie od autora", InternationalDocumentMode.PERSONAL_INFORMATION),
         spec("allergy_card", InternationalIssuerKind.DOCUMENT_HOLDER, "Pacjent; rozpoznanie może potwierdzić lekarz", InternationalDocumentMode.PERSONAL_INFORMATION),
@@ -144,8 +168,11 @@ internal object InternationalDocumentWorkflowCatalog {
 }
 
 internal fun pdfDocumentDisplayTitle(documentId: String, title: String): String =
-    if (InternationalDocumentWorkflowCatalog.find(documentId)?.authorityIssuesOriginal == true)
-        "Dane / wniosek dotyczący: $title" else title
+    when {
+        documentId in InternationalDocumentWorkflowCatalog.unPreparatoryIds -> "Pismo własne — $title"
+        InternationalDocumentWorkflowCatalog.find(documentId)?.authorityIssuesOriginal == true -> "Dane / wniosek dotyczący: $title"
+        else -> title
+    }
 
 /**
  * Evidence record for an institution's graphic asset. This is a provenance
