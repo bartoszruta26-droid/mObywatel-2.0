@@ -8,9 +8,7 @@ import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.DeflaterOutputStream
 import java.util.zip.Deflater
-import java.util.zip.InflaterInputStream
 import java.io.ByteArrayOutputStream
-import java.io.ByteArrayInputStream
 
 /** Optical transfer, with two erasure-recovery frames per block. Not encryption/authentication. */
 internal object QrFileProtocol {
@@ -289,17 +287,7 @@ internal object QrFileProtocol {
             val wire = ByteArray(f.meta.wireSize)
             for (i in 0 until f.meta.count) requireNotNull(chunks[i]).copyInto(wire, i * f.meta.profile.chunk)
             val result = if (f.meta.compressed) {
-                val out = ByteArray(f.meta.size)
-                InflaterInputStream(ByteArrayInputStream(wire)).use { input ->
-                    var offset = 0
-                    while (offset < out.size) {
-                        val n = input.read(out, offset, out.size - offset)
-                        require(n > 0) { "Niepełne dane po dekompresji." }
-                        offset += n
-                    }
-                    require(input.read() == -1) { "Przekroczono deklarowany rozmiar." }
-                }
-                out
+                QrZlib.unpack(wire, f.meta.size, MAX_BYTES, MAX_WIRE_BYTES)
             } else wire
             require(digest(result) == f.meta.sha) { "Błąd SHA-256. Rozpocznij odbiór ponownie." }
             validateContent(f.meta.name, result)
