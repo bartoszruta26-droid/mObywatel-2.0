@@ -75,12 +75,30 @@ internal data class UnPreparationSession private constructor(
         copy(saved = saved + (it.guideId to it.clear()))
     } ?: this
     fun count(id: String): Int = saved[id]?.checked?.size ?: 0
+    fun progressFor(id: String): UnPreparationProgress? = saved[id]
+    fun totalChecked(): Int = UnPreparationCatalog.guides.sumOf { count(it.id) }
     fun clearAll() = empty()
     companion object { fun empty() = UnPreparationSession() }
 }
 
 /** A local working checklist, not a completed application or institutional statement. */
 internal object UnPreparationReport {
+    fun all(session: UnPreparationSession): String = buildString {
+        val guides = UnPreparationCatalog.guides
+        appendLine("Zbiorcza lista przygotowawcza — dokument własny")
+        appendLine("Sprawdzone: ${session.totalChecked()}/${guides.sumOf { it.tasks.size }}")
+        appendLine("Podsumowanie lokalne; nie potwierdza przyjęcia, akredytacji ani dopuszczalności.")
+        guides.forEach { guide ->
+            appendLine()
+            val progress = session.progressFor(guide.id) ?: UnPreparationProgress.start(guide.id)
+            progress?.let { appendLine(text(it)) }
+        }
+    }.trimEnd()
+    fun visibleTasks(progress: UnPreparationProgress, onlyRemaining: Boolean): List<UnPreparationTask> =
+        UnPreparationCatalog.find(progress.guideId)?.tasks.orEmpty().filter {
+            !onlyRemaining || it.id !in progress.checked
+        }
+
     fun text(progress: UnPreparationProgress): String? {
         val guide = UnPreparationCatalog.find(progress.guideId) ?: return null
         return buildString {

@@ -14,6 +14,8 @@ internal fun UnPreparationPanel() {
     var expanded by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf(UnPreparationSession.empty()) }
     var showReport by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
+    var onlyRemaining by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Przygotowanie własnego pisma do ONZ", style = MaterialTheme.typography.titleMedium)
@@ -30,9 +32,22 @@ internal fun UnPreparationPanel() {
                         }) { Text("${guide.title} · ${session.count(guide.id)}/${guide.tasks.size}") }
                     }
                 }
+                Text("Łącznie sprawdzone: ${session.totalChecked()}/${UnPreparationCatalog.guides.sumOf { it.tasks.size }}")
+                TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) "Ukryj podsumowanie zbiorcze" else "Pokaż podsumowanie zbiorcze")
+                }
+                if (showAll) {
+                    androidx.compose.foundation.text.selection.SelectionContainer { Text(UnPreparationReport.all(session)) }
+                }
                 session.current?.let { current ->
                     Text("Sprawdzone: ${current.checked.size}/${current.total}")
-                    UnPreparationCatalog.find(current.guideId)?.tasks?.forEach { task ->
+                    Row {
+                        Checkbox(checked = onlyRemaining, onCheckedChange = { onlyRemaining = it })
+                        Text("Tylko niezaznaczone", Modifier.padding(top = 12.dp))
+                    }
+                    val tasks = UnPreparationReport.visibleTasks(current, onlyRemaining)
+                    if (tasks.isEmpty()) Text("Brak niezaznaczonych pozycji.")
+                    tasks.forEach { task ->
                         Row {
                             Checkbox(checked = task.id in current.checked, onCheckedChange = {
                                 session = session.toggle(task.id)

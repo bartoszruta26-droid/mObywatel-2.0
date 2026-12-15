@@ -82,4 +82,32 @@ class UnPreparationTest {
         assertEquals(UnPreparationReport.text(p),UnPreparationReport.text(p.toggle("crc-3").clear()))
     }
 
+    @Test fun combinedReportIncludesAllSixGuides() {
+        val text = UnPreparationReport.all(UnPreparationSession.empty())
+        assertTrue(text.contains("Sprawdzone: 0/30"))
+        UnPreparationCatalog.guides.forEach { assertTrue(text.contains(it.title)) }
+        assertEquals(30,text.lines().count { it.startsWith("[ ] ") })
+    }
+    @Test fun combinedReportCountsIndependentGuides() {
+        val session = UnPreparationSession.empty().select("ngo").toggle("ngo-1").select("crc").toggle("crc-2")
+        assertEquals(2,session.totalChecked())
+        assertTrue(UnPreparationReport.all(session).contains("Sprawdzone: 2/30"))
+        assertEquals(2,UnPreparationReport.all(session).lines().count { it.startsWith("[x] ") })
+    }
+    @Test fun remainingFilterDoesNotChangeProgress() {
+        val progress = requireNotNull(UnPreparationProgress.start("ngo")).toggle("ngo-1")
+        assertEquals(4,UnPreparationReport.visibleTasks(progress,true).size)
+        assertEquals(5,UnPreparationReport.visibleTasks(progress,false).size)
+        assertEquals(setOf("ngo-1"),progress.checked)
+    }
+    @Test fun allCheckedHasNoRemainingTasks() {
+        val p = requireNotNull(UnPreparationProgress.start("ngo"))
+        val done = UnPreparationCatalog.find("ngo")!!.tasks.fold(p) { a,t -> a.toggle(t.id) }
+        assertTrue(UnPreparationReport.visibleTasks(done,true).isEmpty())
+    }
+    @Test fun combinedSummaryAfterReset() {
+        val session = UnPreparationSession.empty().select("ngo").toggle("ngo-1")
+        assertEquals(UnPreparationReport.all(UnPreparationSession.empty()),UnPreparationReport.all(session.clearAll()))
+    }
+
 }
