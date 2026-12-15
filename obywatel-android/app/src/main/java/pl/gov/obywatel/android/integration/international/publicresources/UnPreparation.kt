@@ -113,3 +113,27 @@ internal object UnPreparationReport {
         }.trimEnd()
     }
 }
+
+/** Snapshot of a local checklist at the moment the user chooses export. */
+internal data class UnPreparationTextExport private constructor(val fileName: String, val text: String) {
+    fun write(open: () -> java.io.OutputStream?): Boolean = try {
+        val output = open()
+        if (output == null) false else {
+            output.use { it.write(text.toByteArray(Charsets.UTF_8)); it.flush() }
+            true
+        }
+    } catch (_: java.io.IOException) { false }
+      catch (_: SecurityException) { false }
+      catch (_: IllegalArgumentException) { false }
+
+    companion object {
+        fun create(session: UnPreparationSession, combined: Boolean): UnPreparationTextExport? {
+            if (combined) return UnPreparationTextExport("onz-listy-przygotowawcze.txt", UnPreparationReport.all(session))
+            val progress = session.current ?: return null
+            val guide = UnPreparationCatalog.find(progress.guideId) ?: return null
+            return UnPreparationReport.text(progress)?.let {
+                UnPreparationTextExport("onz-${guide.id}-lista.txt", it)
+            }
+        }
+    }
+}

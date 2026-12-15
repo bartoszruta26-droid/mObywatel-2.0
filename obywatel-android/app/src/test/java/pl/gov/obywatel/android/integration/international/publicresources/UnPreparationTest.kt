@@ -110,4 +110,41 @@ class UnPreparationTest {
         assertEquals(UnPreparationReport.all(UnPreparationSession.empty()),UnPreparationReport.all(session.clearAll()))
     }
 
+    @Test fun exportWithoutSelectionIsUnavailable() {
+        assertNull(UnPreparationTextExport.create(UnPreparationSession.empty(),false))
+    }
+    @Test fun exportSnapshotDoesNotChangeAfterEditing() {
+        val session=UnPreparationSession.empty().select("ngo").toggle("ngo-1")
+        val snapshot=requireNotNull(UnPreparationTextExport.create(session,false))
+        assertEquals("onz-ngo-lista.txt",snapshot.fileName)
+        assertTrue(snapshot.text.contains("Sprawdzone: 1/5"))
+        val edited=requireNotNull(UnPreparationTextExport.create(session.toggle("ngo-2"),false))
+        assertTrue(edited.text.contains("Sprawdzone: 2/5"))
+        assertTrue(snapshot.text.contains("Sprawdzone: 1/5"))
+    }
+    @Test fun combinedExportUtf8() {
+        val snapshot=requireNotNull(UnPreparationTextExport.create(UnPreparationSession.empty(),true))
+        val out=java.io.ByteArrayOutputStream()
+        assertTrue(snapshot.write { out })
+        assertEquals(snapshot.text,out.toString("UTF-8"))
+        assertTrue(out.toString("UTF-8").contains("Zbiorcza lista przygotowawcza"))
+        assertEquals("onz-listy-przygotowawcze.txt",snapshot.fileName)
+    }
+    @Test fun exportReportsUnavailableStream() {
+        val snapshot=requireNotNull(UnPreparationTextExport.create(UnPreparationSession.empty(),true))
+        assertFalse(snapshot.write { null })
+        assertFalse(snapshot.write { throw SecurityException() })
+        assertFalse(snapshot.write { throw java.io.IOException() })
+    }
+    @Test fun exportClosesStreamOnFailure() {
+        val snapshot=requireNotNull(UnPreparationTextExport.create(UnPreparationSession.empty(),true))
+        var closed=false
+        val stream=object:java.io.OutputStream() {
+            override fun write(b:Int) { throw java.io.IOException() }
+            override fun close() { closed=true }
+        }
+        assertFalse(snapshot.write { stream })
+        assertTrue(closed)
+    }
+
 }

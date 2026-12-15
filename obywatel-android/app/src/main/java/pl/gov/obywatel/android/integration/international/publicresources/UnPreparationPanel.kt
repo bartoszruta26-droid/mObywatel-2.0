@@ -3,6 +3,12 @@
 
 package pl.gov.obywatel.android.integration.international.publicresources
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +22,36 @@ internal fun UnPreparationPanel() {
     var showReport by remember { mutableStateOf(false) }
     var showAll by remember { mutableStateOf(false) }
     var onlyRemaining by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<UnPreparationTextExport?>(null) }
+    var writing by remember { mutableStateOf(false) }
+    var exportMessage by remember { mutableStateOf("") }
+    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val snapshot = pending
+        pending = null
+        if (uri == null) exportMessage = "Anulowano zapis."
+        else if (snapshot == null || uri.scheme != "content") exportMessage = "Brak danych do zapisu."
+        else {
+            writing = true
+            scope.launch {
+                try {
+                    val ok = withContext(Dispatchers.IO) {
+                        snapshot.write { context.contentResolver.openOutputStream(uri, "wt") }
+                    }
+                    exportMessage = if (ok) "Zapisano plik TXT." else "Nie udało się zapisać pełnego pliku."
+                } finally { writing = false }
+            }
+        }
+    }
+    fun export(combined: Boolean) {
+        if (writing || pending != null) return
+        val snapshot = UnPreparationTextExport.create(session, combined) ?: return
+        pending = snapshot
+        exportMessage = ""
+        try { createDocument.launch(snapshot.fileName) }
+        catch (_: Exception) { pending = null; exportMessage = "Nie można otworzyć wyboru miejsca zapisu." }
+    }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Przygotowanie własnego pisma do ONZ", style = MaterialTheme.typography.titleMedium)
@@ -36,6 +72,10 @@ internal fun UnPreparationPanel() {
                 TextButton(onClick = { showAll = !showAll }) {
                     Text(if (showAll) "Ukryj podsumowanie zbiorcze" else "Pokaż podsumowanie zbiorcze")
                 }
+                OutlinedButton(enabled = !writing && pending == null, onClick = { export(true) }) { Text("Zapisz wszystkie listy (TXT)") }
+                Text("Miejsce zapisu wybiera użytkownik; dostawca dokumentów może synchronizować plik.")
+                if (writing) Text("Zapisywanie…")
+                if (exportMessage.isNotEmpty()) Text(exportMessage)
                 if (showAll) {
                     androidx.compose.foundation.text.selection.SelectionContainer { Text(UnPreparationReport.all(session)) }
                 }
@@ -58,6 +98,7 @@ internal fun UnPreparationPanel() {
                     TextButton(onClick = { showReport = !showReport }) {
                         Text(if (showReport) "Ukryj podsumowanie" else "Pokaż podsumowanie tekstowe")
                     }
+                    OutlinedButton(enabled = !writing && pending == null, onClick = { export(false) }) { Text("Zapisz bieżącą listę (TXT)") }
                     if (showReport) {
                         UnPreparationReport.text(current)?.let {
                             androidx.compose.foundation.text.selection.SelectionContainer { Text(it) }
