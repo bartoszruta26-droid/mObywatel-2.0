@@ -301,10 +301,7 @@ jobs:
           name: shared-android-apks
           path: ${{ runner.temp }}/shared-android-apks
       - name: Validate exact revision and artifact integrity
-        run: |
-          cd "$RUNNER_TEMP/shared-android-apks"
-          sha256sum -c SHA256SUMS
-          test "$(cat revision.txt)" = "$GITHUB_SHA"
+        run: bash .github/actions/android-ci-shared-pr/verify.sh "$RUNNER_TEMP/shared-android-apks"
       - name: Exercise both signing paths without release secrets
         run: |
           set -euo pipefail
@@ -351,10 +348,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Verify tested revision and artifact integrity
-        run: |
-          cd "$RUNNER_TEMP/shared-android-apks"
-          sha256sum -c SHA256SUMS
-          test "$(cat revision.txt)" = "$GITHUB_SHA"
+        run: bash .github/actions/android-ci-shared-pr/verify.sh "$RUNNER_TEMP/shared-android-apks"
       - name: Sign tested payload without Gradle rebuild
         id: sign
         env:

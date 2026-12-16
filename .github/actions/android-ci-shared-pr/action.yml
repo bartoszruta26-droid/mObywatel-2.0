@@ -62,12 +62,8 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        if [ "${{ steps.download.outcome }}" = "success" ] && (
-          cd "$RUNNER_TEMP/focused-shared-apks" &&
-          test "$(cat revision.txt)" = "$GITHUB_SHA" &&
-          test -s app-debug.apk && test -s app-test.apk &&
-          sha256sum -c SHA256SUMS
-        ); then
+        if [ "${{ steps.download.outcome }}" = "success" ] &&
+          bash .github/actions/android-ci-shared-pr/verify.sh "$RUNNER_TEMP/focused-shared-apks"; then
           echo "ready=true" >> "$GITHUB_OUTPUT"
           echo "CI uses a shared APK for the exact current revision." >> "$GITHUB_STEP_SUMMARY"
         else
