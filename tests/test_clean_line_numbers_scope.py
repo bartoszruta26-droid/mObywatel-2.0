@@ -37,3 +37,34 @@ class CleanupScopeTests(unittest.TestCase):
             self.assertEqual(intended.with_suffix(".txt.bak").read_bytes(), listing)
             self.assertEqual(unrelated.read_bytes(), listing)
             self.assertEqual(list(caller.iterdir()), [unrelated])
+
+    def test_script_alias_still_cleans_only_the_real_script_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            actual, aliases, caller = (root / name for name in ("actual", "aliases", "caller"))
+            for folder in (actual, aliases, caller):
+                folder.mkdir()
+            script = actual / "clean_line_numbers.py"
+            shutil.copyfile(Path(__file__).resolve().parents[1] / script.name, script)
+            alias = aliases / "cleanup.py"
+            try:
+                alias.symlink_to(Path("..") / "actual" / script.name)
+            except (NotImplementedError, OSError) as error:
+                self.skipTest(f"Symlinks unavailable: {error}")
+            listing = b"1  alpha\n2  beta\n3  gamma\n4  delta\n5  epsilon\n"
+            files = [folder / "fixture.txt" for folder in (actual, aliases, caller)]
+            for file in files:
+                file.write_bytes(listing)
+
+            result = subprocess.run(
+                [sys.executable, str(alias), "--write"],
+                cwd=caller, capture_output=True, text=True, timeout=10,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(files[0].read_bytes(), b"alpha\nbeta\ngamma\ndelta\nepsilon\n")
+            self.assertEqual(files[0].with_suffix(".txt.bak").read_bytes(), listing)
+            for file in files[1:]:
+                self.assertEqual(file.read_bytes(), listing)
+                self.assertFalse(file.with_suffix(".txt.bak").exists())
+            self.assertTrue(alias.is_symlink())
