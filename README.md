@@ -8,7 +8,9 @@ Projekt aplikacji Android: [mObywatelska 2.0](obywatel-android/README.md). Pod i
 
 ## Plan prac
 
-[Aktualna lista prac](docs/roadmaps/master-development-roadmap.md) zawiera priorytety, stan wykonania, zależności i kryteria odbioru. [Wersja JSON](docs/roadmaps/master-development-roadmap.json) zachowuje identyfikatory zadań źródłowych, a [audyt z 9 grudnia 2026](docs/audits/work-plan-audit-2026-12-09.md) opisuje dowody i pozostałe blokery.
+[Kolejka prac z 17 grudnia 2026](docs/roadmaps/kolejka-2026-12-17.md) obejmuje 16 zadań i indeks 75 PR otwartych w dniu przeglądu.
+
+[Plan MASTER](docs/roadmaps/master-development-roadmap.md) zawiera priorytety, stan wykonania, zależności i kryteria odbioru. [Wersja JSON](docs/roadmaps/master-development-roadmap.json) zachowuje identyfikatory zadań źródłowych, a [audyt z 9 grudnia 2026](docs/audits/work-plan-audit-2026-12-09.md) opisuje dowody i pozostałe blokery.
 
 ## Materiały źródłowe: mObywatel mobilny
 **🇬🇧English version [HERE](README-en.md)**
