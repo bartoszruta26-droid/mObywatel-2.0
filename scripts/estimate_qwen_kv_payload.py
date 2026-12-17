@@ -50,3 +50,11 @@ def estimate_kv_payload(report, context_tokens, key_bytes=2, value_bytes=2):
             "payloadBytes": total, "keyElementBytes": key_width,
             "valueElementBytes": value_width,
             "metadataComplete": complete}
+
+
+def context_for_kv_budget(report, budget_bytes, key_bytes=2, value_bytes=2):
+    """Maximum tokens for dense KV alone. Zero means no token fits."""
+    budget = _integer(budget_bytes, 0, 2**63 - 1)
+    unit = estimate_kv_payload(report, 1, key_bytes, value_bytes)
+    return min(4096, report["observed"]["qwen2.context_length"],
+               budget // unit["bytesPerToken"])
