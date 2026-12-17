@@ -10,6 +10,15 @@ final class MailFolderScope {
     interface Cleanup { void close() throws Exception; }
 
     static <T> T run(Operation<T> operation, Cleanup cleanup) throws Exception {
+        return execute(operation, cleanup, false);
+    }
+
+    /** A disconnect error after completion must not turn a confirmed SMTP submission into a retry. */
+    static <T> T connection(Operation<T> operation, Cleanup cleanup) throws Exception {
+        return execute(operation, cleanup, true);
+    }
+
+    private static <T> T execute(Operation<T> operation, Cleanup cleanup, boolean disconnect) throws Exception {
         Throwable primary = null;
         try {
             return operation.execute();
@@ -18,7 +27,12 @@ final class MailFolderScope {
             throw failure;
         } finally {
             if (primary == null) {
-                cleanup.close();
+                try {
+                    cleanup.close();
+                } catch (Exception failure) {
+                    if (!disconnect) throw failure;
+                    // The connection's diagnostic observer already recorded the failure.
+                }
             } else {
                 try {
                     cleanup.close();

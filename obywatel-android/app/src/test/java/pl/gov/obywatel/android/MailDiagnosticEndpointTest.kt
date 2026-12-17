@@ -106,4 +106,27 @@ class MailDiagnosticEndpointTest {
             assertTrue(runCatching { validateMailIdentity(1L, 1L, invalid) }.exceptionOrNull() is IllegalArgumentException)
         }
     }
+
+    @Test fun disconnectDiagnosticsRespectDirectionAndHideFailureText() {
+        val cases = listOf(
+            Triple(account, false, DiagnosticProtocol.IMAP_TLS),
+            Triple(account.copy(imapPort = "143"), false, DiagnosticProtocol.IMAP_STARTTLS),
+            Triple(account.copy(imapHost = ""), false, DiagnosticProtocol.POP3_TLS),
+            Triple(account.copy(smtpStartTls = true), true, DiagnosticProtocol.SMTP_STARTTLS),
+            Triple(account.copy(smtpStartTls = false), true, DiagnosticProtocol.SMTP_TLS)
+        )
+        for ((config, outgoing, protocol) in cases) {
+            val log = DiagnosticBuffer().apply { setLevel(DiagnosticLevel.VERBOSE) }
+            val result = withMailConnection(config, outgoing, { throw java.io.IOException("private-close") }, log) {
+                "private-result"
+            }
+            assertEquals("private-result", result)
+            val stage = if (outgoing) DiagnosticStage.MAIL_TRANSPORT_CLOSE else DiagnosticStage.MAIL_STORE_CLOSE
+            val events = log.state.value.events
+            assertEquals(listOf(DiagnosticOutcome.START, DiagnosticOutcome.ERROR), events.map { it.outcome })
+            assertTrue(events.all { it.protocol == protocol && it.stage == stage })
+            assertFalse(log.report().contains("private-"))
+            assertFalse(log.report().contains("fixture.invalid"))
+        }
+    }
 }
