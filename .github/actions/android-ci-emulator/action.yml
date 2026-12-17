@@ -23,9 +23,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        cd "$RUNNER_TEMP/shared-android-apks"
-        sha256sum -c SHA256SUMS
-        test "$(cat revision.txt)" = "$GITHUB_SHA"
+        bash .github/actions/android-ci-shared-pr/verify.sh "$RUNNER_TEMP/shared-android-apks"
         if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
     - name: Identify runner image generation
       id: image-generation

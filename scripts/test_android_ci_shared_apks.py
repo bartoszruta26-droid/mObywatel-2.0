@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+# SPDX-License-Identifier: EUPL-1.2
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+VERIFY = Path(__file__).resolve().parents[1] / ".github/actions/android-ci-shared-pr/verify.sh"
+REVISION = "a" * 40
+FILES = ("app-debug.apk", "app-test.apk", "pades-test.apk", "revision.txt")
+
+
+class SharedApkTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+        for name in FILES[:-1]:
+            (self.directory / name).write_bytes(name.encode())
+        (self.directory / "revision.txt").write_text(REVISION + "\n")
+        self.write_manifest(FILES)
+
+    def write_manifest(self, names):
+        with (self.directory / "SHA256SUMS").open("w") as manifest:
+            for name in names:
+                digest = hashlib.sha256((self.directory / name).read_bytes()).hexdigest()
+                manifest.write(f"{digest}  {name}\n")
+
+    def verify(self, revision=REVISION):
+        return subprocess.run(
+            ["bash", VERIFY, self.directory],
+            env={**os.environ, "GITHUB_SHA": revision},
+            capture_output=True, text=True,
+        )
+
+    def test_complete_set_for_current_revision_is_accepted(self):
+        result = self.verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_each_member_requires_its_own_checksum_even_if_present(self):
+        for omitted in FILES:
+            with self.subTest(omitted=omitted):
+                self.write_manifest(name for name in FILES if name != omitted)
+                self.assertNotEqual(self.verify().returncode, 0)
+
+    def test_duplicate_cannot_replace_another_member(self):
+        self.write_manifest(("app-test.apk", "app-test.apk", "pades-test.apk", "revision.txt"))
+        self.assertNotEqual(self.verify().returncode, 0)
+
+    def test_unexpected_manifest_member_is_rejected(self):
+        (self.directory / "extra.apk").write_bytes(b"extra")
+        self.write_manifest((*FILES, "extra.apk"))
+        self.assertNotEqual(self.verify().returncode, 0)
+
+    def test_link_cannot_substitute_for_an_apk(self):
+        apk = self.directory / "app-test.apk"
+        apk.rename(self.directory / "other.apk")
+        apk.symlink_to("other.apk")
+        self.assertNotEqual(self.verify().returncode, 0)
+
+    def test_empty_apk_is_rejected_even_with_matching_checksum(self):
+        (self.directory / "pades-test.apk").write_bytes(b"")
+        self.write_manifest(FILES)
+        self.assertNotEqual(self.verify().returncode, 0)
+
+    def test_modified_apk_is_rejected(self):
+        (self.directory / "app-debug.apk").write_bytes(b"changed")
+        self.assertNotEqual(self.verify().returncode, 0)
+
+    def test_different_revision_is_rejected_even_with_matching_checksums(self):
+        self.assertNotEqual(self.verify("b" * 40).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
