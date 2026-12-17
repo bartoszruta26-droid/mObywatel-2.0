@@ -55,6 +55,45 @@ class AdbLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adb_results(event("a", 0) + END + END)
 
+    def test_partial_identity_cannot_be_overwritten_by_the_next_test(self):
+        for field in ("class=Lost", "test=missing"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "Duplicate"):
+                adb_results(f"INSTRUMENTATION_STATUS: {field}\n" + event("a", 0) + END)
+
+    def test_invalid_markers_do_not_disappear_among_valid_records(self):
+        for marker in ("INSTRUMENTATION_STATUS_CODE:", "INSTRUMENTATION_STATUS_CODE: a",
+                       "INSTRUMENTATION_STATUS_CODE: 0x", "INSTRUMENTATION_CODE: -1 extra",
+                       "INSTRUMENTATION_CODE: ０"):
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, "Malformed"):
+                adb_results(event("a", 0) + marker + "\n" + END)
+
+    def test_aborted_run_with_valid_results_is_not_complete(self):
+        for marker in ("INSTRUMENTATION_ABORTED: process stopped",
+                       "INSTRUMENTATION_FAILED: runner", "INSTRUMENTATION_RESULT: shortMsg=crash"):
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, "failure"):
+                adb_results(event("a", 0) + marker + "\n" + END)
+
+    def test_declared_total_includes_all_terminal_statuses_and_repeated_tests(self):
+        def result(code):
+            return "INSTRUMENTATION_STATUS: numtests=3\n" + event("a", code)
+        raw = result(1) + result(0) + result(-3) + result(-4) + END
+        self.assertEqual(adb_results(raw.replace("\n", "\r\n")),
+                         collections.Counter({("X", "a", "pass"): 1, ("X", "a", "skip"): 2}))
+
+    def test_partial_or_inconsistent_declared_run_is_rejected(self):
+        start = "INSTRUMENTATION_STATUS: numtests=2\n" + event("a", 1)
+        with self.assertRaisesRegex(ValueError, "declared 2.*observed 1"):
+            adb_results(start + event("a", 0) + END)
+        with self.assertRaisesRegex(ValueError, "Inconsistent"):
+            adb_results(start + "INSTRUMENTATION_STATUS: numtests=1\n" + event("a", 0) + END)
+
+    def test_invalid_declared_count_or_incomplete_final_bundle(self):
+        for count in ("", "1.0", "１", "-1", "1 extra"):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "Invalid"):
+                adb_results(f"INSTRUMENTATION_STATUS: numtests={count}\n" + event("a", 0) + END)
+        with self.assertRaisesRegex(ValueError, "Unfinished"):
+            adb_results(event("a", 0) + "INSTRUMENTATION_STATUS: numtests=1\n" + END)
+
 
 if __name__ == "__main__":
     unittest.main()
