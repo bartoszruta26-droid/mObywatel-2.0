@@ -129,4 +129,24 @@ if (require.main === module) {
       assert.equal(m.snapshot().current, current);
     }
   });
+
+  test('restoring the original bytes does not revive a stale preview', () => {
+    for (const [legacy, current] of [['{"version":1,"theme":"light"}', null], [old, '']]) {
+      const m = migrationDemo(old);
+      m.preview();
+      m.replaceFixture(legacy, current);
+      m.replaceFixture(old, null);
+      assert.equal(m.confirm(), 'stale-preview');
+      assert.deepEqual(m.snapshot(), { legacy: old, current: null });
+    }
+  });
+
+  test('mutating the returned preview is not a change to the pending copy', () => {
+    const m = migrationDemo(old);
+    const plan = m.preview();
+    plan.payload = '{"version":2,"preferences":{"theme":"light"}}';
+    assert.equal(m.confirm(), 'copied');
+    assert.equal(JSON.parse(m.snapshot().current).preferences.theme, 'dark');
+    assert.equal(m.snapshot().legacy, old);
+  });
 }
