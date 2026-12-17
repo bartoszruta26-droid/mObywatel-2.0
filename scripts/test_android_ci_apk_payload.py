@@ -3,9 +3,10 @@
 import tempfile
 import unittest
 import warnings
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
-from android_ci_apk_payload import payload
+from android_ci_apk_payload import payload, verify
 
 
 class ApkPayloadTest(unittest.TestCase):
@@ -21,6 +22,44 @@ class ApkPayloadTest(unittest.TestCase):
             a = self.make_apk(root, "a.apk", [("classes.dex", b"dex"), ("META-INF/OLD.RSA", b"old")])
             b = self.make_apk(root, "b.apk", [("classes.dex", b"dex"), ("META-INF/NEW.RSA", b"new")])
             self.assertEqual(payload(a), payload(b))
+
+    def test_invalid_pairs_do_not_pass_as_equal(self):
+        with tempfile.TemporaryDirectory() as root:
+            for entries in ([], [("META-INF/A.SF", b"x")], [("classes.dex", b"d")]):
+                apk = self.make_apk(root, "bad.apk", entries)
+                with self.assertRaisesRegex(ValueError, "AndroidManifest"):
+                    verify(apk, apk)
+
+    def test_diagnostics_and_signature_changes(self):
+        with tempfile.TemporaryDirectory() as root:
+            manifest = [("AndroidManifest.xml", b"xml")]
+            base = manifest + [("classes.dex", b"dex")]
+            apk = self.make_apk(root, "original.apk", base)
+            signed = self.make_apk(root, "signed.apk", base + [("META-INF/A.RSA", b"x")])
+            verify(apk, signed)
+            for reason, entries in [
+                ("Removed", manifest),
+                ("Added", base + [("assets/a", b"")]),
+                ("content", manifest + [("classes.dex", b"new")]),
+            ]:
+                other = self.make_apk(root, "other.apk", entries)
+                with self.assertRaisesRegex(ValueError, reason):
+                    verify(apk, other)
+            with zipfile.ZipFile(signed, "w", zipfile.ZIP_DEFLATED) as archive:
+                for name, data in base:
+                    archive.writestr(name, data)
+            with self.assertRaisesRegex(ValueError, "compression"):
+                verify(apk, signed)
+
+    def test_size_mismatch_skips_all_hashes(self):
+        with tempfile.TemporaryDirectory() as root:
+            entries = [("AndroidManifest.xml", b"xml")]
+            a = self.make_apk(root, "a.apk", entries + [("classes.dex", b"a")])
+            b = self.make_apk(root, "b.apk", entries + [("classes.dex", b"ab")])
+            with patch("android_ci_apk_payload._digest") as digest:
+                with self.assertRaisesRegex(ValueError, "content"):
+                    verify(a, b)
+                digest.assert_not_called()
 
     def test_modified_entry_rejected(self):
         with tempfile.TemporaryDirectory() as root:
