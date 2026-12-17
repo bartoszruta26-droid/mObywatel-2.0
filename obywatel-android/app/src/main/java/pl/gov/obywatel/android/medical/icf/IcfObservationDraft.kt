@@ -55,10 +55,23 @@ internal class IcfObservationDraft(
 /** Shared syntactic validation for the local form and stored draft. */
 internal object IcfObservationTextPolicy {
     fun isNoteValid(note: String): Boolean =
-        note.length in 1..4000 && note.isNotBlank() &&
+        note.length in 1..4000 && note.isNotBlank() && note.hasWellFormedUtf16() &&
             note.none { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }
 
     fun isQualifierValid(note: String?): Boolean =
-        note == null || (note.length in 1..120 && note.isNotBlank() &&
+        note == null || (note.length in 1..120 && note.isNotBlank() && note.hasWellFormedUtf16() &&
             note.none { Character.isISOControl(it) })
+    private fun String.hasWellFormedUtf16(): Boolean {
+        var index = 0
+        while (index < length) {
+            val current = this[index++]
+            if (current.isHighSurrogate()) {
+                if (index >= length || !this[index].isLowSurrogate()) return false
+                index++
+            } else if (current.isLowSurrogate()) {
+                return false
+            }
+        }
+        return true
+    }
 }
