@@ -571,28 +571,58 @@ internal object ContactBusinessCardCodec {
         fields["contactAddress"].orEmpty().takeIf { it.isNotBlank() }?.let {
             lines += "ADR;TYPE=work:${listOf("", "", it, "", "", "", "").joinToString(";") { escapeValue(it) }}"
         }
-        listOf("photo" to "PHOTO", "phoneMobile" to "X-BCARD-PHONE-MOBILE", "phoneWork" to "X-BCARD-PHONE-WORK")
-            .forEach { (key, property) ->
-                fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { value ->
-                    if (key == "photo") {
-                        val bytes = java.util.Base64.getDecoder().decode(value)
-                        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Zdjęcie musi mieć od 1 bajta do 5 MB." }
-                        val mime = if (bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte()) "image/png" else "image/jpeg"
-                        lines += "PHOTO:data:$mime;base64,$value"
-                    } else lines += "$property:${escapeValue(value)}"
-                }
-            }
-        fieldProperties.filterKeys { it != "phoneMobile" && it != "phoneWork" }.forEach { (key, property) ->
-            fields[key].orEmpty().takeIf { it.isNotBlank() }?.let { lines += "$property:${escapeValue(it)}" }
+        fieldProperties.forEach { (key, property) ->
+            fields[key]?.takeIf { it.isNotBlank() }?.let { lines += "$property:${escapeValue(it)}" }
         }
-        fields["companyLogo"].orEmpty().takeIf { it.isNotBlank() }?.let { encodedLogo ->
-            val logoBytes = java.util.Base64.getDecoder().decode(encodedLogo)
-            require(logoBytes.isNotEmpty() && logoBytes.size <= 2 * 1024 * 1024) { "Logo musi mieć od 1 bajta do 2 MB." }
-            val logoMime = if (logoBytes.size >= 8 && logoBytes[0] == 0x89.toByte() && logoBytes[1] == 0x50.toByte()) "image/png" else "image/jpeg"
-            lines += "LOGO:data:$logoMime;base64,$encodedLogo"
+        images.forEach { (property, spec) ->
+            fields[spec.field]?.takeIf { it.isNotBlank() }?.let { encoded ->
+                val bytes = spec.decodeBytes(encoded)
+                val data = java.util.Base64.getEncoder().encodeToString(bytes)
+                lines += "$property:data:${imageMime(bytes)};base64,$data"
+            }
         }
         lines += "END:VCARD"
         return VCardCodec.fold(lines).joinToString("\r\n", postfix = "\r\n")
+    }
+
+    private data class ImageSpec(val field: String, val label: String, val limitMiB: Int) {
+        fun decodeBytes(encoded: String): ByteArray {
+            val limit = limitMiB * 1024 * 1024
+            val message = "$label przekracza limit $limitMiB MiB."
+            require(encoded.count { !it.isWhitespace() } <= ((limit + 2) / 3) * 4) { message }
+            val bytes = java.util.Base64.getDecoder().decode(encoded.filterNot(Char::isWhitespace))
+            require(bytes.isNotEmpty()) { "Brak danych obrazu ($field)." }
+            require(bytes.size <= limit) { message }
+            return bytes
+        }
+    }
+
+    private val images = mapOf(
+        "PHOTO" to ImageSpec("photo", "Zdjęcie", 5),
+        "LOGO" to ImageSpec("companyLogo", "Logo", 2)
+    )
+
+    private fun imageMime(bytes: ByteArray): String {
+        val header = String(bytes, 0, minOf(12, bytes.size), Charsets.ISO_8859_1)
+        return when {
+            header.startsWith("\u0089PNG\r\n\u001a\n") -> "image/png"
+            header.startsWith("GIF87a") || header.startsWith("GIF89a") -> "image/gif"
+            header.startsWith("RIFF") && header.endsWith("WEBP") && header.length == 12 -> "image/webp"
+            else -> "image/jpeg"
+        }
+    }
+
+    private val imageHeader = Regex("""^data:image/[A-Za-z0-9.+-]+;base64,""", RegexOption.IGNORE_CASE)
+
+    private fun inlineImage(left: String, value: String): String? {
+        val header = imageHeader.find(value)
+        if (header != null) return value.substring(header.range.last + 1)
+        val binary = parameters(left).any {
+            val name = it.substringBefore('=').uppercase()
+            val mode = it.substringAfter('=', "").trim('"').uppercase()
+            (name == "ENCODING" && mode in setOf("B", "BASE64")) || (name == "VALUE" && mode == "BINARY")
+        }
+        return value.takeIf { binary && ':' !in it }
     }
 
     private val parameterPattern = Regex("""(?:[^;"]++|"[^"]*")++""")
@@ -648,6 +678,15 @@ internal object ContactBusinessCardCodec {
                 version = value
             }
             if (value.isBlank()) return@forEach
+            val image = images[key]
+            if (image != null) {
+                val rank = preference(left)
+                if (rank >= (preferred[key]?.first ?: Int.MAX_VALUE)) return@forEach
+                val payload = inlineImage(left, value) ?: return@forEach
+                val bytes = image.decodeBytes(payload)
+                preferred[key] = rank to java.util.Base64.getEncoder().encodeToString(bytes)
+                return@forEach
+            }
             if (key == "TEL") {
                 val (field, number) = phoneEntry(left, value) ?: return@forEach
                 val rank = preference(left)
@@ -686,12 +725,9 @@ internal object ContactBusinessCardCodec {
         preferred["EMAIL"]?.second?.let { result["contactEmail"] = unescapeValue(it) }
         preferred["ADR"]?.second?.let(::splitStructuredValue)?.take(7)?.filter { it.isNotBlank() }
             ?.joinToString(", ")?.takeIf { it.isNotBlank() }?.let { result["contactAddress"] = it }
-        fun imageData(property: String): String? = rawValues[property]?.firstOrNull()?.let { rawImage ->
-            Regex("""^data:image/[A-Za-z0-9.+-]+;base64,(.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-                .find(rawImage)?.groupValues?.getOrNull(1)?.filterNot(Char::isWhitespace)
+        images.forEach { (property, spec) ->
+            preferred[property]?.second?.let { result[spec.field] = it }
         }
-        imageData("PHOTO")?.let { result["photo"] = it }
-        imageData("LOGO")?.let { result["companyLogo"] = it }
         propertyFields.forEach { (property, field) -> values[property]?.firstOrNull()?.let { result[field] = it } }
         phones.forEach { (field, entry) -> result.putIfAbsent(field, entry.second) }
         require(result.isNotEmpty()) { "Plik nie zawiera danych wizytówki." }
