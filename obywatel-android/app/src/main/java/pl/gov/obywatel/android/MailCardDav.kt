@@ -244,7 +244,9 @@ internal fun parseCardDavSyncReport(xml: String): MailCardDavReport {
     val changes = root.children("DAV:", "response").map { response ->
         val href = response.children("DAV:", "href").single().textContent
         require(href.isNotBlank())
-        val status = response.children("DAV:", "status").singleOrNull()?.textContent?.trim()
+        val statuses = response.children("DAV:", "status")
+        require(statuses.size <= 1) { "Sprzeczne statusy zasobu CardDAV." }
+        val status = statuses.singleOrNull()?.textContent?.trim()
         val deleted = status?.matches(Regex("HTTP/\\d(?:\\.\\d)? 404(?: .*)?")) == true
         if (deleted) MailCardDavChange(href, true) else {
             // Reject 507/truncated reports and unexpected per-resource failures.
