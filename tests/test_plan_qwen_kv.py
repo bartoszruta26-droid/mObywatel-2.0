@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+# SPDX-License-Identifier: EUPL-1.2
+import unittest
+
+from scripts.plan_qwen_kv import plan_kv
+
+
+def sample():
+    return {"result": "PREFIX_OBSERVED", "stopReason": "ALL_ENTRIES",
+            "observed": {"general.architecture": "qwen2", "qwen2.context_length": 100,
+                         "qwen2.block_count": 2, "qwen2.embedding_length": 8,
+                         "qwen2.attention.head_count": 2}}
+
+
+class PlanTests(unittest.TestCase):
+    def test_exact_and_short(self):
+        for budget in (0, 63, 64, 65, 6401):
+            plan = plan_kv(sample(), budget)
+            self.assertEqual(plan["tokensPerSequence"], min(100, budget // 64))
+            self.assertEqual(plan["remainingBytes"] + plan["payloadBytes"], budget)
+
+    def test_reserve(self):
+        self.assertEqual(plan_kv(sample(), 128, reserve_bytes=65)["payloadBytes"], 0)
+        for invalid in (-1, True, 129, 1.5):
+            with self.assertRaises(ValueError):
+                plan_kv(sample(), 128, reserve_bytes=invalid)
+
+    def test_sequences(self):
+        plan = plan_kv(sample(), 383, sequences=3)
+        self.assertEqual((plan["tokensPerSequence"], plan["payloadBytes"]), (1, 192))
+        for invalid in (False, 0, -1, 2.5):
+            with self.assertRaises(ValueError):
+                plan_kv(sample(), 383, sequences=invalid)
+
+    def test_ceiling(self):
+        for requested, expected in ((7, 7), (150, 100)):
+            plan = plan_kv(sample(), 65536, requested_tokens=requested)
+            self.assertEqual(plan["tokensPerSequence"], expected)
+            self.assertEqual(plan["shortfallTokensPerSequence"], requested - expected)
+        with self.assertRaises(ValueError):
+            plan_kv(sample(), 64, requested_tokens=True)
+
+    def test_blocks(self):
+        for budget, expected in ((1023, 0), (1024, 8), (2048, 8)):
+            plan = plan_kv(sample(), budget, sequences=2, block_tokens=8, requested_tokens=15)
+            self.assertEqual(plan["tokensPerSequence"], expected)
+        with self.assertRaises(ValueError):
+            plan_kv(sample(), 128, block_tokens=0)
+
+    def test_widths_and_incomplete_metadata(self):
+        plan = plan_kv(sample(), 96, key_bytes=1, value_bytes=2)
+        self.assertEqual((plan["bytesPerToken"], plan["tokensPerSequence"]), (48, 2))
+        prefix = sample()
+        prefix["stopReason"] = "BYTE_LIMIT"
+        with self.assertRaises(ValueError):
+            plan_kv(prefix, 100)
+
+    def test_reference_parity(self):
+        from scripts.estimate_qwen_kv_payload import context_for_kv_budget
+        for maximum in (100, 8192):
+            report = sample()
+            report["observed"]["qwen2.context_length"] = maximum
+            for budget in (0, 1, 63, 64, 8192, 2**63 - 1):
+                self.assertEqual(plan_kv(report, budget)["tokensPerSequence"],
+                                 context_for_kv_budget(report, budget))
+        for invalid in (-1, True, 2**63):
+            with self.assertRaises(ValueError):
+                plan_kv(sample(), invalid)
+
+    def test_maximal_uniform_allocation(self):
+        for count in (1, 2, 5):
+            for block in (1, 8, 32):
+                for budget in range(17, 20000, 127):
+                    plan = plan_kv(sample(), budget, sequences=count, block_tokens=block,
+                                   reserve_bytes=17, requested_tokens=95)
+                    n = plan["tokensPerSequence"]
+                    self.assertEqual(n % block, 0)
+                    self.assertLessEqual(n, 95)
+                    self.assertLessEqual(n * 64 * count + 17, budget)
+                    self.assertTrue(n + block > 95 or (n + block) * 64 * count + 17 > budget)
+        self.assertEqual(plan_kv(sample(), 6400, block_tokens=8)["limits"],
+                         ["model", "budget", "block"])
