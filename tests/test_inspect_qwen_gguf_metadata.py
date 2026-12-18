@@ -38,6 +38,15 @@ class GgufMetadataTests(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertIn("usage:", result.stdout)
 
+    def test_memory_snapshot(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "meminfo"
+            path.write_text("MemFree: 1 kB\nMemAvailable:  12 kB\n")
+            self.assertEqual(metadata.available_memory_bytes(path), 12288)
+            path.write_text("MemFree: 1 kB\n")
+            with self.assertRaises(ValueError):
+                metadata.available_memory_bytes(path)
+
     def test_cli_kv_budget(self):
         raw = fixture(entry("general.architecture", 8, string("qwen2")),
                       *(entry("qwen2." + key, 4, struct.pack("<I", value))
@@ -46,6 +55,12 @@ class GgufMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "model.gguf"
             path.write_bytes(raw)
+            from unittest.mock import patch
+            with patch.object(metadata, "available_memory_bytes", return_value=4096):
+                for fixed, expected in ((2048, 2), (4096, 0)):
+                    with redirect_stdout(io.StringIO()) as buffer:
+                        self.assertEqual(0, metadata.main([str(path), "--auto-kv", "1024", str(fixed)]))
+                    self.assertEqual(expected, json.loads(buffer.getvalue())["kvBudget"]["maxContextTokens"])
             for budget, expected in ((511, 0), (1024, 2), (2**24, 2048)):
                 output = io.StringIO()
                 with redirect_stdout(output):
