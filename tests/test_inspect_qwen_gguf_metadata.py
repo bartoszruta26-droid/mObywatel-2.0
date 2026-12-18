@@ -3,6 +3,8 @@
 import io
 import json
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -27,6 +29,52 @@ def fixture(*entries, count=None):
 
 
 class GgufMetadataTests(unittest.TestCase):
+    def test_direct_script_outside_repository(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [sys.executable, "-E", str(Path(metadata.__file__).resolve()), "--help"],
+                cwd=directory, capture_output=True, text=True,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("usage:", result.stdout)
+
+    def test_cli_kv_budget(self):
+        raw = fixture(entry("general.architecture", 8, string("qwen2")),
+                      *(entry("qwen2." + key, 4, struct.pack("<I", value))
+                        for key, value in (("context_length", 2048), ("block_count", 2),
+                                           ("embedding_length", 64), ("attention.head_count", 4))))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model.gguf"
+            path.write_bytes(raw)
+            for budget, expected in ((511, 0), (1024, 2), (2**24, 2048)):
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(0, metadata.main([str(path), "--kv-budget-bytes", str(budget)]))
+                self.assertEqual(expected, json.loads(output.getvalue())["kvBudget"]["maxContextTokens"])
+            for data, budget in ((raw, "-1"), (fixture(), "1024")):
+                path.write_bytes(data)
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(1, metadata.main([str(path), "--kv-budget-bytes", budget]))
+                self.assertIn("kvBudgetError", json.loads(output.getvalue()))
+
+    def test_unreported_text_is_bounded_and_utf8_checked(self):
+        class Limited(io.BytesIO):
+            def read(self, size=-1):
+                if not 0 <= size <= 8192:
+                    raise AssertionError(size)
+                return super().read(size)
+
+        text = "a" * 8191 + "Ł" + "b" * 9000
+        raw = fixture(entry("general.name", 8, string(text)),
+                      entry("general.architecture", 8, string("qwen2")))
+        report = metadata.inspect_metadata(Limited(raw))
+        self.assertEqual(len(raw), report["bytesRead"])
+        self.assertEqual({"general.architecture": "qwen2"}, report["observed"])
+        invalid = b"a" * 8191 + b"\xc3"
+        raw = fixture(entry("general.name", 8, struct.pack("<Q", len(invalid)) + invalid))
+        self.assertEqual("INVALID_OR_TRUNCATED_METADATA", metadata.inspect_metadata(Limited(raw))["result"])
+
     def test_selected_dimensions_and_architecture_without_tensor_read(self):
         raw = fixture(entry("general.architecture", 8, string("qwen2")),
                       entry("qwen2.block_count", 4, struct.pack("<I", 24)),

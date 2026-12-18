@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 """Observe bounded scalar Qwen2 metadata before the first GGUF array."""
 import argparse
+import codecs
 import json
 import os
 import re
@@ -10,7 +11,12 @@ import stat
 import struct
 from pathlib import Path
 
-from scripts.inspect_qwen_gguf_header import HEADER_SIZE, inspect_header
+if __package__:
+    from .estimate_qwen_kv_payload import context_for_kv_budget
+    from .inspect_qwen_gguf_header import HEADER_SIZE, inspect_header
+else:
+    from estimate_qwen_kv_payload import context_for_kv_budget
+    from inspect_qwen_gguf_header import HEADER_SIZE, inspect_header
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ENTRIES = 4096
@@ -46,10 +52,20 @@ class Reader:
     def number(self, fmt):
         return struct.unpack(fmt, self.read(struct.calcsize(fmt)))[0]
 
-    def string(self, limit, reason):
+    def string(self, limit, reason, *, retain=True):
         size = self.number("<Q")
         if size > limit:
             raise PrefixLimit(reason)
+        if not retain:
+            # Validate unreported text without materializing the entire value.
+            if size > MAX_BYTES - self.consumed:
+                raise PrefixLimit("BYTE_LIMIT")
+            decoder = codecs.getincrementaldecoder("utf-8")()
+            while size:
+                chunk = min(size, 8192)
+                size -= chunk
+                decoder.decode(self.read(chunk), final=size == 0)
+            return None
         return self.read(size).decode("utf-8", errors="strict")
 
 
@@ -70,7 +86,8 @@ def inspect_metadata(stream):
             if kind == 9:
                 raise PrefixLimit("ARRAY_NOT_READ")
             if kind == 8:
-                value = reader.string(MAX_STRING_BYTES, "STRING_LIMIT")
+                value = reader.string(MAX_STRING_BYTES, "STRING_LIMIT",
+                                      retain=key == "general.architecture")
             elif kind in WIDTHS:
                 value = reader.read(WIDTHS[kind])
                 if kind == 7 and value not in (b"\x00", b"\x01"):
@@ -117,9 +134,20 @@ def inspect_file(path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
-    result = inspect_file(parser.parse_args(argv).file)
+    parser.add_argument("--kv-budget-bytes", type=int,
+                        help="Estimate context for dense KV alone (2 bytes per element, up to 4096 tokens)")
+    args = parser.parse_args(argv)
+    result = inspect_file(args.file)
+    if args.kv_budget_bytes is not None and result["result"] == "PREFIX_OBSERVED":
+        try:
+            tokens = context_for_kv_budget(result, args.kv_budget_bytes)
+        except ValueError as exc:
+            result["kvBudgetError"] = str(exc)
+        else:
+            result["kvBudget"] = {"scope": "DENSE_KV_ONLY", "budgetBytes": args.kv_budget_bytes,
+                                  "maxContextTokens": tokens, "elementBytes": 2}
     print(json.dumps({"scope": "SCALAR_METADATA_PREFIX_ONLY", **result}, sort_keys=True))
-    return 0 if result["result"] == "PREFIX_OBSERVED" else 1
+    return 0 if result["result"] == "PREFIX_OBSERVED" and "kvBudgetError" not in result else 1
 
 
 if __name__ == "__main__":
