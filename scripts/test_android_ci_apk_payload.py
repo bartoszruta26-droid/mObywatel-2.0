@@ -25,7 +25,7 @@ class ApkPayloadTest(unittest.TestCase):
 
     def test_invalid_pairs_do_not_pass_as_equal(self):
         with tempfile.TemporaryDirectory() as root:
-            for entries in ([], [("META-INF/A.SF", b"x")], [("classes.dex", b"d")]):
+            for entries in ([], [("AndroidManifest.xml", b"")], [("META-INF/A.SF", b"x")], [("classes.dex", b"d")]):
                 apk = self.make_apk(root, "bad.apk", entries)
                 with self.assertRaisesRegex(ValueError, "AndroidManifest"):
                     verify(apk, apk)
