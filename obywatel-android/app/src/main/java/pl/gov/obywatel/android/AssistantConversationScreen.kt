@@ -267,6 +267,9 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     Column(Modifier.padding(12.dp)) {
                         Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                        if (!message.user) {
+                            ReadingAction("Odpowiedź asystenta", message.text, message.endedByLimit)
+                        }
                         if (message.endedByLimit) {
                             Text("Osiągnięto limit generowania. Odpowiedź może być niepełna.",
                                 style = MaterialTheme.typography.bodySmall,
