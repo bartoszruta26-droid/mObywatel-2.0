@@ -399,6 +399,9 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                     }
                     body?.let {
                         if (it.truncated) Text("Podgląd ograniczony — wiadomość może zawierać dalszą treść.", style = MaterialTheme.typography.labelMedium)
+                        key(message) {
+                            ReadingAction("Podgląd wiadomości", it.text, it.truncated)
+                        }
                         Text(it.text, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
