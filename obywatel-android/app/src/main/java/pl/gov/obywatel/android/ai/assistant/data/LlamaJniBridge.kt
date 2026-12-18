@@ -6,6 +6,7 @@ package pl.gov.obywatel.android.ai.assistant.data
 internal interface LlamaBridge {
     fun create(contextTokens: Int, threads: Int): Long
     fun load(handle: Long, path: ByteArray)
+    fun activeContext(handle: Long, requested: Int): Int = requested
     fun prepare(
         handle: Long, roles: Array<String>, contents: Array<ByteArray>,
         maxOutputTokens: Int, temperature: Float, topP: Float
@@ -21,6 +22,7 @@ internal object LlamaJniBridge : LlamaBridge {
     init { System.loadLibrary("obywatel_llama") }
     override external fun create(contextTokens: Int, threads: Int): Long
     override external fun load(handle: Long, path: ByteArray)
+    override external fun activeContext(handle: Long, requested: Int): Int
     override external fun prepare(
         handle: Long, roles: Array<String>, contents: Array<ByteArray>,
         maxOutputTokens: Int, temperature: Float, topP: Float
