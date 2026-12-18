@@ -117,16 +117,20 @@ internal class MailCardDavClient(endpoint: String, private val login: String, pr
                     .any { it.children("DAV:", "collection").isNotEmpty() || it.children("urn:ietf:params:xml:ns:carddav", "addressbook").isNotEmpty() }
         }) { "Brak potwierdzenia pełnej książki CardDAV." }
         val cached = previous.filter { it.source == source }.associateBy { it.href }
+        val seenResources = mutableSetOf<String>()
         return entries.mapNotNull { response ->
             val href = response.children("DAV:", "href").single().textContent
             val resource = requireNotNull(url.resolve(href))
+            require(seenResources.add(resource.toString())) { "Powtórzony zasób w książce CardDAV." }
             require(allowed(resource))
             val properties = successfulProperties(response)
             require(properties.isNotEmpty()) { "Niepełna odpowiedź CardDAV." }
             val collection = properties.flatMap { it.children("DAV:", "resourcetype") }
                 .any { it.children("DAV:", "collection").isNotEmpty() || it.children("urn:ietf:params:xml:ns:carddav", "addressbook").isNotEmpty() }
             if (collection || resource.encodedPath.trimEnd('/') == url.encodedPath.trimEnd('/')) return@mapNotNull null
-            val tag = properties.flatMap { it.children("DAV:", "getetag") }.singleOrNull()?.textContent.orEmpty()
+            val tags = properties.flatMap { it.children("DAV:", "getetag") }
+            require(tags.size <= 1) { "Niejednoznaczny ETag CardDAV." }
+            val tag = tags.singleOrNull()?.textContent.orEmpty()
             val old = cached[resource.toString()]
             if (old != null && tag.isNotBlank() && old.etag == tag) old
             else download(resource, old?.id, tag)
