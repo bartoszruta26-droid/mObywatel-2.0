@@ -16,8 +16,22 @@ from pathlib import Path
 HEADER_SIZE = 24
 
 
+def read_bounded(stream, size):
+    """Allow short blocking reads without looking beyond the requested field."""
+    first = stream.read(size)
+    if not first or len(first) == size:
+        return first
+    data = bytearray(first)
+    while len(data) < size:
+        part = stream.read(size - len(data))
+        if not part:
+            break
+        data.extend(part)
+    return bytes(data)
+
+
 def inspect_header(stream):
-    raw = stream.read(HEADER_SIZE)
+    raw = read_bounded(stream, HEADER_SIZE)
     if len(raw) != HEADER_SIZE:
         return {"result": "TRUNCATED_HEADER"}
     magic, version, tensors, metadata = struct.unpack("<4sIQQ", raw)
