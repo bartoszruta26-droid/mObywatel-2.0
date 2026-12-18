@@ -222,6 +222,10 @@ def main() -> int:
             if success:
                 cleaned += 1
                 print(f"{path.relative_to(repo_path)}: {message}")
+                if dry_run:
+                    backup = path.with_name(path.name + ".bak")
+                    if backup.exists() or backup.is_symlink():
+                        print(f"{path.relative_to(repo_path)}: Write blocked by existing backup: {backup.name}")
             elif message == SKIPPED_NUL:
                 print(f"{path.relative_to(repo_path)}: {message}")
             elif message.startswith("Error:") or message.startswith("Backup already exists"):
