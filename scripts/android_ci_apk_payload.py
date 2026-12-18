@@ -37,6 +37,8 @@ def verify(before, after):
         original, signed = _index(left), _index(right)
         if "AndroidManifest.xml" not in original or "AndroidManifest.xml" not in signed:
             raise ValueError("Missing AndroidManifest.xml")
+        if any(index["AndroidManifest.xml"].file_size == 0 for index in (original, signed)):
+            raise ValueError("Empty AndroidManifest.xml")
         for name, entry in original.items():
             if name not in signed:
                 raise ValueError(f"Removed APK entry: {name!a}")
