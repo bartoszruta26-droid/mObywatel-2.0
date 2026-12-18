@@ -131,13 +131,36 @@ def inspect_file(path):
         return {"result": "IO_ERROR"}
 
 
+def available_memory_bytes(path=Path("/proc/meminfo")):
+    with path.open(encoding="ascii") as info:
+        for line in info:
+            match = re.fullmatch(r"MemAvailable:\s+([0-9]+) kB\s*", line)
+            if match:
+                return int(match[1]) * 1024
+    raise ValueError("Missing MemAvailable")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
-    parser.add_argument("--kv-budget-bytes", type=int,
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--auto-kv", nargs=2, type=int, metavar=("RESERVE_BYTES", "WORKING_SET_BYTES"),
+                       help="Estimate KV from Linux MemAvailable minus system reserve and model working set")
+    group.add_argument("--kv-budget-bytes", type=int,
                         help="Estimate context for dense KV alone (2 bytes per element, up to 4096 tokens)")
     args = parser.parse_args(argv)
     result = inspect_file(args.file)
+    if args.auto_kv is not None and result["result"] == "PREFIX_OBSERVED":
+        reserve, fixed = args.auto_kv
+        try:
+            if reserve < 0 or fixed <= 0:
+                raise ValueError
+            available = available_memory_bytes()
+            args.kv_budget_bytes = max(0, available - reserve - fixed)
+            result["memoryPlan"] = {"availableBytes": available, "reserveBytes": reserve,
+                                    "workingSetBytes": fixed}
+        except (OSError, ValueError):
+            result["kvBudgetError"] = "Invalid memory inputs or unavailable MemAvailable"
     if args.kv_budget_bytes is not None and result["result"] == "PREFIX_OBSERVED":
         try:
             tokens = context_for_kv_budget(result, args.kv_budget_bytes)
