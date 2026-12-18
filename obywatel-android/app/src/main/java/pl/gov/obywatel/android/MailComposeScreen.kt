@@ -82,10 +82,29 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         }
     }
     BackHandler(enabled = true) { requestExit() }
-    var contacts by remember { mutableStateOf<List<MailContact>>(emptyList()) }
-    LaunchedEffect(account) {
-        if (account != null) contacts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    var contacts by remember(account) { mutableStateOf<List<MailContact>>(emptyList()) }
+    var reloadContacts by remember(account) { mutableStateOf(0) }
+    var contactMessage by remember(account) { mutableStateOf("") }
+    var refreshing by remember(account) { mutableStateOf(false) }
+    LaunchedEffect(account, reloadContacts) {
+        if (account == null) return@LaunchedEffect
+        if (reloadContacts == 0) contacts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { MailContactStore.load(context, account) }.getOrDefault(emptyList())
+        }
+        if (reloadContacts == 0 || !refreshing) return@LaunchedEffect
+        try {
+            val current = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val native = MailAndroidContacts.read(context)
+                MailContactStore.load(context, account).filterNot { it.source == MailAndroidContacts.SOURCE } + native
+            }
+            contacts = current
+            contactMessage = "Odświeżono podpowiedzi dla pól Do, DW i UDW."
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            contactMessage = "Nie udało się odczytać kontaktów. Sprawdź uprawnienia w ustawieniach Androida."
+        } finally {
+            refreshing = false
         }
     }
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -117,6 +136,16 @@ internal fun MailComposeScreen(initial: MailDraft, busy: Boolean, status: String
         Text("Nowa wiadomość", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(draft.to, { draft = draft.copy(to = it.take(4096)) }, label = { Text("Do") },
             modifier = Modifier.fillMaxWidth().testTag("mail-compose-to"), enabled = !interactionBusy, singleLine = true)
+        if (account != null) {
+            TextButton(onClick = {
+                refreshing = true
+                contactMessage = ""
+                reloadContacts++
+            }, enabled = !interactionBusy && !refreshing) {
+                Text(if (refreshing) "Odświeżanie…" else "Odśwież podpowiedzi z kontaktów Androida")
+            }
+            if (contactMessage.isNotBlank()) Text(contactMessage)
+        }
         val toSuggestions = remember(contacts, draft.to) { mailRecipientSuggestions(contacts, draft.to) }
         toSuggestions.forEach { suggestion ->
             TextButton(onClick = { draft = draft.copy(to = mailApplySuggestion(draft.to, suggestion)) }, enabled = !interactionBusy) { Text(suggestion) }
