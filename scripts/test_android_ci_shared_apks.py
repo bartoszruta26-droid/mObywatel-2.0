@@ -36,6 +36,56 @@ class SharedApkTest(unittest.TestCase):
             capture_output=True, text=True,
         )
 
+    def test_unlisted_entries_cannot_bypass_manifest(self):
+        for name in ("extra.apk", ".old.apk", "old builds"):
+            with self.subTest(name=name):
+                extra = self.directory / name
+                if name == "old builds":
+                    extra.mkdir()
+                else:
+                    extra.write_bytes(b"old")
+                result = self.verify()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Unexpected entry", result.stderr)
+                extra.rmdir() if extra.is_dir() else extra.unlink()
+
+    def test_malformed_revision_rejected_even_when_files_agree(self):
+        for revision in ("", "a" * 39, "a" * 41, "g" * 40, "a" * 40 + "\nextra"):
+            with self.subTest(revision=revision):
+                (self.directory / "revision.txt").write_text(revision + "\n")
+                self.write_manifest(FILES)
+                result = self.verify(revision)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("commit SHA", result.stderr)
+
+    def test_invalid_manifest_skips_hashing(self):
+        manifest = self.directory / "SHA256SUMS"
+        valid = manifest.read_bytes()
+        with tempfile.TemporaryDirectory() as tools:
+            marker = Path(tools) / "called"
+            stub = Path(tools) / "sha256sum"
+            stub.write_text('#!/bin/sh\ntouch "$MARKER"\nexit 1\n')
+            stub.chmod(0o755)
+            for data in (valid[:-1], b"z" + valid[1:], valid.replace(b"app-test", b"app-fake")):
+                with self.subTest(data=data[:8]):
+                    manifest.write_bytes(data)
+                    result = subprocess.run(
+                        ["bash", VERIFY, self.directory],
+                        env={**os.environ, "GITHUB_SHA": REVISION, "MARKER": str(marker),
+                             "PATH": tools + os.pathsep + os.environ["PATH"]},
+                        capture_output=True, text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(marker.exists())
+            manifest.write_bytes(valid)
+            subprocess.run(
+                ["bash", VERIFY, self.directory],
+                env={**os.environ, "GITHUB_SHA": REVISION, "MARKER": str(marker),
+                     "PATH": tools + os.pathsep + os.environ["PATH"]},
+                capture_output=True,
+            )
+            self.assertTrue(marker.exists())
+
     def test_complete_set_for_current_revision_is_accepted(self):
         result = self.verify()
         self.assertEqual(result.returncode, 0, result.stderr)
