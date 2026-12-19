@@ -228,7 +228,9 @@ internal object ApplicationAppearanceStore {
             launcherIcon = p.getString("launcher_icon", "default").orEmpty(),
             documentTileMotionEnabled = p.getBoolean("document_tile_motion_enabled", true)
         )
-        encrypted.save(context, mapOf("appearance" to mapOf("json" to RecoveryAppearanceCodec.encode(migrated))))
+        val payload = RecoveryAppearanceCodec.encode(migrated)
+        RecoveryAppearanceCodec.decode(payload) // Leave legacy settings untouched if validation fails.
+        encrypted.save(context, mapOf("appearance" to mapOf("json" to payload)))
         if (p.all.isNotEmpty()) check(p.edit().clear().commit())
         return migrated
     }
