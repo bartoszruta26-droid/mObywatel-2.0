@@ -80,3 +80,25 @@ class PlanTests(unittest.TestCase):
                     self.assertTrue(n + block > 95 or (n + block) * 64 * count + 17 > budget)
         self.assertEqual(plan_kv(sample(), 6400, block_tokens=8)["limits"],
                          ["model", "budget", "block"])
+
+    def test_all_ceiling_reasons_and_block_rounding_are_reported_separately(self):
+        report = sample()
+        report["observed"]["qwen2.context_length"] = 4096
+        sequences = 3
+        reserved = 17
+        stride = 192
+        for usable, block, expected, reasons, remaining in (
+            (4096 * stride, 16, 4096, ["planner", "model", "request", "budget"], 0),
+            (4096 * stride + 1, 16, 4096, ["planner", "model", "request", "budget"], 1),
+            (4096 * stride - 1, 16, 4080, ["budget", "block"], 16 * stride - 1),
+            (4097 * stride, 1000, 4000, ["planner", "model", "request", "block"], 97 * stride),
+        ):
+            with self.subTest(usable=usable, block=block):
+                plan = plan_kv(report, usable + reserved, reserve_bytes=reserved,
+                               sequences=sequences, requested_tokens=4096, block_tokens=block)
+                self.assertEqual(plan["limits"], reasons)
+                self.assertEqual(plan["tokensPerSequence"], expected)
+                self.assertEqual(plan["shortfallTokensPerSequence"], 4096 - expected)
+                self.assertEqual(plan["payloadBytes"], expected * stride)
+                self.assertEqual(plan["reservedBytes"], reserved)
+                self.assertEqual(plan["remainingBytes"], remaining)
