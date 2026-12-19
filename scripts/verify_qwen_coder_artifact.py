@@ -22,10 +22,20 @@ def verify_stream(stream, expected_size=EXPECTED_SIZE, expected_sha256=EXPECTED_
     """Hash at most expected_size + 1 bytes; never load the model into a runtime."""
     digest = hashlib.sha256()
     remaining = expected_size
+    readinto = getattr(stream, "readinto", None)
+    if callable(readinto) and expected_size > 0:
+        buffer = memoryview(bytearray(min(CHUNK_SIZE, expected_size)))
     while remaining > 0:
-        data = stream.read(min(CHUNK_SIZE, remaining))
-        if not data:
-            return "SIZE_MISMATCH"
+        size = min(CHUNK_SIZE, remaining)
+        if callable(readinto):
+            count = readinto(buffer[:size])
+            if not count:
+                return "SIZE_MISMATCH"
+            data = buffer[:count]
+        else:
+            data = stream.read(size)
+            if not data:
+                return "SIZE_MISMATCH"
         digest.update(data)
         remaining -= len(data)
     if stream.read(1):
@@ -48,12 +58,16 @@ def verify_file(path):
             before = os.fstat(stream.fileno())
             if not stat.S_ISREG(before.st_mode):
                 return "NOT_REGULAR_FILE"
+            if not os.path.samestat(initial, before):
+                return "FILE_CHANGED"
             if before.st_size != EXPECTED_SIZE:
                 return "SIZE_MISMATCH"
             result = verify_stream(stream, EXPECTED_SIZE, EXPECTED_SHA256)
             after = os.fstat(stream.fileno())
             if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
                     after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                return "FILE_CHANGED"
+            if not os.path.samestat(after, path.stat()):
                 return "FILE_CHANGED"
             return result
     except OSError:
