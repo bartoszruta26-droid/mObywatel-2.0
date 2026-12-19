@@ -215,8 +215,9 @@ internal object ApplicationAppearanceStore {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val existing = encrypted.loadStrict(context)["appearance"]?.get("json")
         if (existing != null) {
+            val decoded = RecoveryAppearanceCodec.decode(existing)
             if (p.all.isNotEmpty()) check(p.edit().clear().commit())
-            return RecoveryAppearanceCodec.decode(existing)
+            return decoded
         }
         val migrated = ApplicationAppearance(
             theme = p.getString("theme", "system").orEmpty(),
