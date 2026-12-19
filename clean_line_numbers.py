@@ -158,7 +158,11 @@ def process_file(file_path: Path, dry_run: bool = True) -> tuple[bool, str]:
 def rename_html_files(repo_path: Path, dry_run: bool = True) -> list[tuple[Path, Path]]:
     """Preview or rename *.ext.html files, refusing collisions and skipping non-regular files."""
     renamed: list[tuple[Path, Path]] = []
-    for root, dirs, files in os.walk(repo_path, followlinks=False):
+
+    def stop_on_scan_error(error: OSError) -> None:
+        raise error
+
+    for root, dirs, files in os.walk(repo_path, onerror=stop_on_scan_error, followlinks=False):
         dirs[:] = sorted(name for name in dirs if name not in SKIP_DIRS)
         # Plan from the original filenames so preview and write agree even if
         # applying one rename frees another candidate's destination.
@@ -211,7 +215,13 @@ def main() -> int:
         print(f"Rename summary: {rename_status}={len(renames)}")
 
     processed = cleaned = errors = 0
-    for root, dirs, files in os.walk(repo_path, followlinks=False):
+
+    def report_scan_error(error: OSError) -> None:
+        nonlocal errors
+        errors += 1
+        print(f"Error: directory scan incomplete: {error}", file=sys.stderr)
+
+    for root, dirs, files in os.walk(repo_path, onerror=report_scan_error, followlinks=False):
         dirs[:] = sorted(name for name in dirs if name not in SKIP_DIRS)
         for name in sorted(files):
             path = Path(root) / name
