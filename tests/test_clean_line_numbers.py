@@ -192,7 +192,7 @@ class CleanLineNumbersTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(listing, encoding="utf-8")
 
-            def unsorted_walk(start, followlinks):
+            def unsorted_walk(start, followlinks, onerror=None):
                 self.assertEqual(start, root)
                 self.assertFalse(followlinks)
                 folders = ["z-sub", "a-sub"]
@@ -227,7 +227,7 @@ class CleanLineNumbersTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(name.encode("ascii"))
 
-            def unsorted_walk(start, followlinks):
+            def unsorted_walk(start, followlinks, onerror=None):
                 self.assertEqual(start, root)
                 self.assertFalse(followlinks)
                 folders = ["z-sub", "a-sub"]
