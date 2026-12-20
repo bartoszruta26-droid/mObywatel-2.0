@@ -10,12 +10,39 @@ const OPTIONS = Object.freeze({
   motion: ['system', 'reduced'],
 });
 
+// Called only after JSON.parse succeeds. Count decoded keys at the root;
+// nested objects, strings and escaped characters cannot supply root keys.
+function hasDuplicateRootKey(raw) {
+  const keys = new Set();
+  let depth = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '{' || ch === '[') { depth++; continue; }
+    if (ch === '}' || ch === ']') { depth--; continue; }
+    if (ch !== '"') continue;
+    const start = i++;
+    while (raw[i] !== '"') {
+      if (raw[i] === '\\') i++;
+      i++;
+    }
+    if (depth !== 1) continue;
+    let next = i + 1;
+    while (/[ \t\r\n]/.test(raw[next] || '')) next++;
+    if (raw[next] !== ':') continue;
+    const key = JSON.parse(raw.slice(start, i + 1));
+    if (keys.has(key)) return true;
+    keys.add(key);
+  }
+  return false;
+}
+
 function propose(raw) {
   if (typeof raw !== 'string') return { status: 'unreadable' };
   let input;
   try { input = JSON.parse(raw); } catch { return { status: 'unreadable' }; }
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
       !Number.isInteger(input.version)) return { status: 'unreadable' };
+  if (hasDuplicateRootKey(raw)) return { status: 'duplicate-field' };
   if (input.version !== 1) return { status: 'not-legacy' };
   if (Object.keys(input).some(key => key !== 'version' && !Object.hasOwn(OPTIONS, key))) {
     return { status: 'unsupported-field' };
@@ -119,6 +146,27 @@ if (require.main === module) {
       assert.equal(m.confirm(), 'no-preview');
       assert.deepEqual(m.snapshot(), { legacy, current: null });
     }
+  });
+
+  test('duplicate root keys are rejected without saving or changing source', () => {
+    for (const raw of [
+      '{"version":1,"theme":"dark","theme":"light"}',
+      '{"version":2,"version":1,"theme":"dark"}',
+      '{"version":1,"version":2}',
+      '{"version":1,"theme":"dark","th\\u0065me":"light"}',
+    ]) {
+      const m = migrationDemo(raw);
+      assert.equal(m.preview().status, 'duplicate-field');
+      assert.equal(m.confirm(), 'no-preview');
+      assert.deepEqual(m.snapshot(), { legacy: raw, current: null });
+    }
+  });
+
+  test('key-looking text in a value and nested keys are not repeated root fields', () => {
+    const nested = '{"version":1,"theme":"dark","extra":{"theme":"light"}}';
+    assert.equal(migrationDemo(nested).preview().status, 'unsupported-field');
+    const literal = JSON.stringify({version: 1, theme: 'prefix "theme": suffix'});
+    assert.equal(migrationDemo(literal).preview().status, 'unsupported-value');
   });
 
   test('an existing destination is not overwritten even if its text is empty', () => {
