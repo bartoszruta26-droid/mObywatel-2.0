@@ -22,6 +22,25 @@ nie sprawdzaj interakcji w widoku kodu na GitHubie ani w edytorze tekstu.
    Następnie możesz wykonać [próbę odsyłaczy](neutral-help-direct-link-acceptance.md)
    albo [próbę zgodności grupy tematów](neutral-help-disclosure-compatibility.md).
 
+## Gdy Tab nie trafia do treści makiety
+
+Rozróżnij fokus paska adresu lub przycisków przeglądarki od fokusu
+w dokumencie. Jeśli pierwszy Tab porusza się w obrębie przeglądarki,
+zapisz to jako stan początkowy, nie jako pominięty element makiety.
+
+Aby rozpocząć próbę od treści strony, kliknij zwykły akapit obok
+nagłówka, z dala od odsyłaczy i tytułów tematów, i wróć do klawiatury.
+Zapisz w raporcie tę metodę wejścia. Klawiszem Tab sprawdź, czy obrys
+jest w dokumencie. Jeśli zacząłeś od pośredniego miejsca na stronie,
+nie używaj tego przebiegu jako dowodu kolejności od początku strony.
+
+Jeżeli widać obrys w dokumencie, ale Tab nadal omija konkretny odsyłacz
+lub tytuł tematu, zapisz kolejno: ostatni element z fokusem, pominięty
+element, następny element i ustawienia nawigacji klawiaturą w przeglądarce,
+jeśli są widoczne. Nie zmieniaj tych ustawień w trakcie tej samej próby.
+Bez widocznego fokusu lub potwierdzenia jego położenia wpisz „fokus
+nieustalony”. Zobacz [różnicę między celem a fokusem](neutral-help-target-versus-focus-acceptance.md).
+
 [Test offline](../../tests/test_neutral_help_offline.py) sprawdza kod
 HTML i brak zależności od zasobów zewnętrznych. Nie zastępuje otwarcia
 makiety w przeglądarce ani próby klawiatury.
