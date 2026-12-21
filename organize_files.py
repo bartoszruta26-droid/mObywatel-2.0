@@ -33,6 +33,12 @@ def _safe_relative_path(filename: str) -> Path:
     return relative
 
 
+def _preflight_path(path: Path) -> str:
+    """Display a selected directory without splitting the diagnostic."""
+    value = str(path)
+    return value if value.isprintable() else repr(value)
+
+
 def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict:
     """Copy source files into output_dir, rejecting traversal and collisions."""
     if source_dir == "":
@@ -43,9 +49,9 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
     output_path = Path(output_dir).resolve()
 
     if not source_path.exists():
-        raise NotADirectoryError(f"Source directory does not exist: {source_path}")
+        raise NotADirectoryError(f"Source directory does not exist: {_preflight_path(source_path)}")
     if not source_path.is_dir():
-        raise NotADirectoryError(f"Source path is not a directory: {source_path}")
+        raise NotADirectoryError(f"Source path is not a directory: {_preflight_path(source_path)}")
 
     if source_path == output_path:
         raise ValueError("Source and output directories must be different.")
@@ -53,15 +59,15 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
     try:
         source_entries = sorted(source_path.iterdir())
     except OSError as exc:
-        raise OSError(f"Could not list source directory {source_path}: {exc}") from exc
+        raise OSError(f"Could not list source directory {_preflight_path(source_path)}: {exc}") from exc
 
     if output_path.exists() and not output_path.is_dir():
-        raise NotADirectoryError(f"Output path is not a directory: {output_path}")
+        raise NotADirectoryError(f"Output path is not a directory: {_preflight_path(output_path)}")
 
     try:
         output_path.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise OSError(f"Could not prepare output directory {output_path}: {exc}") from exc
+        raise OSError(f"Could not prepare output directory {_preflight_path(output_path)}: {exc}") from exc
     processed = 0
     skipped = 0
 
