@@ -182,6 +182,11 @@ def rename_html_files(repo_path: Path, dry_run: bool = True) -> list[tuple[Path,
     return renamed
 
 
+def _display_path(path: Path) -> str:
+    value = str(path)
+    return value if value.isprintable() else repr(value)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -193,7 +198,7 @@ def main() -> int:
     args = parser.parse_args()
     dry_run = not args.write
     repo_path = Path(__file__).resolve().parent
-    print(f"Processing repository: {repo_path}")
+    print(f"Processing repository: {_display_path(repo_path)}")
     print("PREVIEW ONLY — no files will be modified" if dry_run else "WRITE MODE — backups will be created")
 
     if args.rename:
@@ -206,7 +211,7 @@ def main() -> int:
                       file=sys.stderr)
             return 1
         for old, new in renames:
-            print(f"{old.relative_to(repo_path)} -> {new.relative_to(repo_path)}")
+            print(f"{_display_path(old.relative_to(repo_path))} -> {_display_path(new.relative_to(repo_path))}")
         rename_status = "candidates" if dry_run else "renamed"
         print(f"Rename summary: {rename_status}={len(renames)}")
 
