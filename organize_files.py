@@ -146,7 +146,9 @@ def main() -> int:
         return 1
 
     print(f"Processed: {result['processed']}; skipped: {result['skipped']}")
-    print(f"Output: {result['output']}")
+    output = result["output"]
+    # Preserve the actual path but keep the console summary on one line.
+    print(f"Output: {output if output.isprintable() else repr(output)}")
     return 0
 
 
