@@ -15,6 +15,7 @@ import re
 import shutil
 import sys
 import tempfile
+from errno import ENAMETOOLONG
 from io import StringIO
 from pathlib import Path
 
@@ -134,7 +135,13 @@ def process_file(file_path: Path, dry_run: bool = True) -> tuple[bool, str]:
             shutil.copyfileobj(source, destination)
         shutil.copystat(file_path, backup, follow_symlinks=False)
 
-        fd, temporary_name = tempfile.mkstemp(prefix=f".{file_path.name}.", dir=file_path.parent)
+        try:
+            fd, temporary_name = tempfile.mkstemp(prefix=f".{file_path.name}.", dir=file_path.parent)
+        except OSError as error:
+            if error.errno != ENAMETOOLONG:
+                raise
+            # The source and .bak may fit while the random staging suffix does not.
+            fd, temporary_name = tempfile.mkstemp(prefix=".line-clean.", dir=file_path.parent)
         try:
             # Keep ownership of the descriptor even if fdopen fails.
             try:
