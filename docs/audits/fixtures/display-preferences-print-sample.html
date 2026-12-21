@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO · rozmiar tekstu w podglądzie wydruku</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { max-inline-size: 41rem; margin: auto; padding: 1rem; font: 1rem/1.5 system-ui; }
+  fieldset { margin-block: 1rem; }
+  label { display: block; padding-block: .2rem; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  .sample { padding: .8rem; border: 1px solid currentColor; overflow-wrap: anywhere; font-size: 1rem; }
+  main:has(#text-large:checked) .sample { font-size: 1.5rem; }
+  @media screen and (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+  @media print {
+    :root { color-scheme: light; }
+    body { max-inline-size: none; margin: 0; padding: 0; color: black; background: white; }
+    .screen-only { display: none; }
+    .sample { color: black; background: white; }
+  }
+</style>
+<main>
+<h1>DEMO: rozmiar tekstu w podglądzie wydruku</h1>
+<p class="screen-only">Wybierz rozmiar, potem otwórz podgląd wydruku w przeglądarce.
+  Próbka powinna zachować wybraną wielkość, a pola wyboru mają zniknąć z podglądu.
+  Ta demonstracja niczego nie zapisuje i sama nie rozpoczyna drukowania.</p>
+<fieldset class="screen-only">
+  <legend>Rozmiar tekstu próbki</legend>
+  <label for="text-normal"><input id="text-normal" type="radio" name="sample-size" checked> Zwykły</label>
+  <label for="text-large"><input id="text-large" type="radio" name="sample-size"> Duży</label>
+</fieldset>
+<section class="sample" aria-labelledby="sample-heading">
+  <h2 id="sample-heading">Próbka tekstu</h2>
+  <p>To fikcyjna próbka tekstu. Zmiana rozmiaru dotyczy tylko tej sekcji.</p>
+</section>
+</main>
+</html>
