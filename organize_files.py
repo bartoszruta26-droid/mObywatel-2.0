@@ -89,8 +89,10 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
         try:
             target_path.parent.mkdir(parents=True, exist_ok=True)
         except (FileExistsError, NotADirectoryError) as exc:
+            parent = str(target_path.parent)
+            display_parent = parent if parent.isprintable() else repr(parent)
             raise NotADirectoryError(
-                f"A file blocks creation of the destination directory: {target_path.parent}"
+                f"A file blocks creation of the destination directory: {display_parent}"
                 f". Source file: {source_file.name!r}."
                 f" Files fully copied before failure: {processed}."
             ) from exc
@@ -102,8 +104,10 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
             ) from exc
         if target_path.exists() or target_path.is_symlink():
             target_kind = "directory" if target_path.is_dir() else "file"
+            target = str(target_path)
+            display_target = target if target.isprintable() else repr(target)
             raise FileExistsError(
-                f"Refusing to overwrite existing {target_kind}: {target_path}"
+                f"Refusing to overwrite existing {target_kind}: {display_target}"
                 f". Files fully copied before failure: {processed}."
             )
 
