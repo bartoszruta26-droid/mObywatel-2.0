@@ -10,6 +10,7 @@ Changed files receive a sibling .bak copy before replacement.
 from __future__ import annotations
 
 import argparse
+import codecs
 import os
 import re
 import shutil
@@ -37,8 +38,11 @@ def is_text_file(file_path: Path) -> bool:
     if file_path.suffix.lower() in BINARY_EXTENSIONS or file_path.name.lower().endswith(".bak") or file_path.is_symlink() or not file_path.is_file():
         return False
     try:
-        with file_path.open("r", encoding="utf-8") as stream:
-            stream.read(1024)
+        # A text stream can decode ahead and hide later file errors from the batch.
+        # Read one extra byte to distinguish EOF from a character split at the probe boundary.
+        with file_path.open("rb") as stream:
+            sample = stream.read(1025)
+        codecs.utf_8_decode(sample[:1024], "strict", len(sample) <= 1024)
         return True
     except (UnicodeDecodeError, PermissionError, OSError):
         return False
