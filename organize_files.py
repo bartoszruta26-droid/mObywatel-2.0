@@ -69,7 +69,14 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
         if source_file.name.startswith(("_", ".")):
             skipped += 1
             continue
-        if source_file.is_symlink() or not source_file.is_file():
+        try:
+            regular = not source_file.is_symlink() and source_file.is_file()
+        except OSError as exc:
+            raise OSError(
+                f"Could not inspect source file {source_file.name!r}: {exc}."
+                f" Files fully copied before failure: {processed}."
+            ) from exc
+        if not regular:
             skipped += 1
             continue
 
