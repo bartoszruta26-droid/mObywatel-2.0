@@ -77,7 +77,16 @@ def organize_files(source_dir: str = ".", output_dir: str = "organized") -> dict
             relative_path = _safe_relative_path(source_file.name)
         except ValueError as exc:
             raise ValueError(f"{exc}. Files fully copied before failure: {processed}.") from exc
-        target_path = (output_path / relative_path).resolve()
+        try:
+            target_path = (output_path / relative_path).resolve()
+        except (OSError, RuntimeError) as exc:
+            detail = str(exc)
+            if not detail.isprintable():
+                detail = repr(detail)
+            raise OSError(
+                f"Could not resolve destination for source file {source_file.name!r}: {detail}."
+                f" Files fully copied before failure: {processed}."
+            ) from exc
 
         try:
             target_path.relative_to(output_path)
