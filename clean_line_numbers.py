@@ -72,7 +72,9 @@ def _numbered_prefixes(content: str) -> tuple[list[str], list[int | None], int] 
                     prefix_width = width if prefix_width is None else min(prefix_width, width)
                 number_ends.append(match.end(1))
                 continue
-            if body == str(expected):
+            # A bare row may use the same decimal scripts as the other
+            # prefixes, but must not have leading zeros or a separator.
+            if body.isdecimal() and len(body) == len(str(expected)) and int(body) == expected:
                 number_ends.append(None)
                 continue
             return None
