@@ -126,6 +126,9 @@ def main() -> int:
         print(usage)
         print("Copy files from the current working directory by default.")
         print("The default output is ./organized in that directory, even with an explicit source.")
+        print("Double underscores separate folders: a__b.txt becomes a/b.txt.")
+        print("Only top-level regular files are copied; names starting with . or _ are skipped.")
+        print("If a target path already exists, the run stops. Earlier completed copies remain in place.")
         print("Use -- before a path named -h or --help; ./--help also works.")
         return 0
     if arguments[:1] == ["--"]:
