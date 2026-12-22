@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO: lokalny motyw kontrolek</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { max-inline-size: 34rem; margin: 1rem auto; padding: 1rem; font: 1rem/1.5 system-ui; }
+  fieldset { min-inline-size: 0; margin-block: 1rem; }
+  .sample { padding: .75rem; margin-block-start: .75rem; border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+  #native-theme-light:checked ~ .sample { color-scheme: light; }
+  #native-theme-dark:checked ~ .sample { color-scheme: dark; }
+  select { font: inherit; max-inline-size: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>DEMO: motyw natywnych kontrolek</h1>
+  <p>Motyw zmienia tylko pole w próbce. Pole porównawcze nadal korzysta z motywu systemowego.</p>
+  <label for="system-select">Porównanie poza próbką</label>
+  <select id="system-select"><option>Jeżyny</option><option>Gruszki</option></select>
+  <fieldset>
+    <legend>Motyw próbki</legend>
+    <input id="native-theme-system" name="sample-theme" type="radio" checked>
+    <label for="native-theme-system">Systemowy</label>
+    <input id="native-theme-light" name="sample-theme" type="radio">
+    <label for="native-theme-light">Jasny</label>
+    <input id="native-theme-dark" name="sample-theme" type="radio">
+    <label for="native-theme-dark">Ciemny</label>
+    <div class="sample">
+      <label for="sample-select">Lista wewnątrz próbki</label>
+      <select id="sample-select"><option>Jeżyny</option><option>Gruszki</option></select>
+    </div>
+  </fieldset>
+  <p>Wybór nie jest zapisywany. Wygląd rozwijanej listy może zależeć od przeglądarki.</p>
+</main>
+</body>
+</html>
