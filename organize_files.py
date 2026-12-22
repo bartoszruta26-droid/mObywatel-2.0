@@ -141,6 +141,10 @@ def main() -> int:
     output_dir = arguments[1] if len(arguments) > 1 else "organized"
     try:
         result = organize_files(source_dir, output_dir)
+    except KeyboardInterrupt:
+        print("Interrupted. Check the output before retrying; completed copies "
+              "remain and the current copy may be incomplete.", file=sys.stderr)
+        return 130
     except (OSError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
