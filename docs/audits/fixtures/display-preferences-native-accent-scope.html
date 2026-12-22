@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO: lokalny akcent kontrolek</title>
+<style>
+  body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; }
+  main { inline-size: min(100% - 2rem, 42rem); margin: 1rem auto; }
+  fieldset { min-inline-size: 0; }
+  .choice, .example { display: block; margin-block: .5rem; }
+  .sample { padding: .75rem; border: 1px solid; accent-color: auto; overflow-wrap: anywhere; }
+  .demo:has(#accent-blue:checked) .sample { accent-color: #1456a0; }
+  .demo:has(#accent-plum:checked) .sample { accent-color: #6f287e; }
+  @media (forced-colors: active) {
+    .demo .sample, .demo:has(#accent-blue:checked) .sample,
+    .demo:has(#accent-plum:checked) .sample { accent-color: auto; }
+  }
+</style>
+<main class="demo">
+  <h1>DEMO: lokalny akcent kontrolek</h1>
+  <p>Wybór dotyczy tylko próbki. Nic nie jest zapisywane, a kolory wymuszone pozostają systemowe.</p>
+  <fieldset>
+    <legend>Akcent próbki</legend>
+    <label class="choice"><input type="radio" name="accent" id="accent-system" checked> Systemowy</label>
+    <label class="choice"><input type="radio" name="accent" id="accent-blue"> Niebieski</label>
+    <label class="choice"><input type="radio" name="accent" id="accent-plum"> Śliwkowy</label>
+  </fieldset>
+  <section class="sample" aria-labelledby="sample-title">
+    <h2 id="sample-title">Próbka</h2>
+    <label class="example"><input type="checkbox" checked> Pokaż fikcyjne opisy</label>
+    <label class="example">Zaawansowanie makiety <progress value="2" max="4">2 z 4</progress></label>
+  </section>
+  <section aria-labelledby="reference-title">
+    <h2 id="reference-title">Kontrolka porównawcza poza próbką</h2>
+    <label class="example"><input type="checkbox" checked> Zostaw akcent systemowy</label>
+  </section>
+</main>
+</html>
