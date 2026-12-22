@@ -144,7 +144,8 @@ def process_file(file_path: Path, dry_run: bool = True) -> tuple[bool, str]:
                 os.close(fd)
             shutil.copystat(file_path, temporary_name, follow_symlinks=False)
             os.replace(temporary_name, file_path)
-        except Exception:
+        except (Exception, KeyboardInterrupt):
+            # An interrupted staging write is not a valid replacement either.
             try:
                 os.unlink(temporary_name)
             except OSError:
