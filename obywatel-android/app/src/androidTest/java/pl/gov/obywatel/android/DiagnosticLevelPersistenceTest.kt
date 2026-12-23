@@ -36,6 +36,34 @@ class DiagnosticLevelPersistenceTest {
         }
     }
 
+    @Test fun anInvalidTypeDoesNotChangeTheOtherDiagnosticPreference() {
+        withIsolatedPreferences { prefs ->
+            assertTrue(prefs.edit()
+                .putInt("recording_level", 7)
+                .putInt("notification_capacity", 300)
+                .commit())
+            val beforeInvalidLevel = prefs.all.toMap()
+            assertEquals(DiagnosticLevel.ERROR, DiagnosticLevelPreferences.read(prefs))
+            assertEquals(300, DiagnosticLevelPreferences.readCapacity(prefs))
+            assertEquals(beforeInvalidLevel, prefs.all)
+
+            assertTrue(prefs.edit()
+                .putString("recording_level", DiagnosticLevel.OFF.name)
+                .putString("notification_capacity", "300")
+                .commit())
+            val beforeInvalidCapacity = prefs.all.toMap()
+            assertEquals(DiagnosticLevel.OFF, DiagnosticLevelPreferences.read(prefs))
+            assertEquals(1000, DiagnosticLevelPreferences.readCapacity(prefs))
+            assertEquals(beforeInvalidCapacity, prefs.all)
+
+            DiagnosticLevelPreferences.saveCapacity(prefs, 2000)
+            assertEquals(DiagnosticLevel.OFF, DiagnosticLevelPreferences.read(prefs))
+            assertEquals(2000, DiagnosticLevelPreferences.readCapacity(prefs))
+            assertEquals(mapOf("recording_level" to DiagnosticLevel.OFF.name,
+                "notification_capacity" to 2000), prefs.all)
+        }
+    }
+
     private fun withIsolatedPreferences(block: (android.content.SharedPreferences) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "test-diagnostic-level-" + UUID.randomUUID()
