@@ -140,5 +140,20 @@ class SharedApkTest(unittest.TestCase):
         self.assertNotEqual(self.verify("b" * 40).returncode, 0)
 
 
+    def test_revision_requires_one_lf_even_if_manifest_was_regenerated(self):
+        revision_file = self.directory / "revision.txt"
+        for ending in (b"", b"\r\n", b"\n\n"):
+            with self.subTest(ending=ending):
+                revision_file.write_bytes(REVISION.encode() + ending)
+                self.write_manifest(FILES)
+                result = self.verify()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Shared APK revision does not match GITHUB_SHA.", result.stderr)
+        revision_file.write_bytes(REVISION.encode() + b"\n")
+        self.write_manifest(FILES)
+        accepted = self.verify()
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
