@@ -96,6 +96,22 @@ class SharedApkTest(unittest.TestCase):
                 self.write_manifest(name for name in FILES if name != omitted)
                 self.assertNotEqual(self.verify().returncode, 0)
 
+    def test_manifest_order_is_fixed_but_file_creation_order_is_not(self):
+        for name in FILES[:-1]:
+            (self.directory / name).unlink()
+        for name in reversed(FILES[:-1]):
+            (self.directory / name).write_bytes(name.encode())
+        self.write_manifest(FILES)
+        accepted = self.verify()
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+
+        self.write_manifest(tuple(reversed(FILES)))
+        rejected = self.verify()
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("Invalid shared APK checksum record for app-debug.apk.", rejected.stderr)
+        self.write_manifest(FILES)
+        self.assertEqual(self.verify().returncode, 0)
+
     def test_duplicate_cannot_replace_another_member(self):
         self.write_manifest(("app-test.apk", "app-test.apk", "pades-test.apk", "revision.txt"))
         self.assertNotEqual(self.verify().returncode, 0)
