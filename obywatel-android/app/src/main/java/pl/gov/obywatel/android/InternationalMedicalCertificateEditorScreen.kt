@@ -211,12 +211,18 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                     DropdownMenu(expanded = sourceLanguageExpanded, onDismissRequest = { sourceLanguageExpanded = false }) {
                         languages.forEach { language ->
                             DropdownMenuItem(text = { Text(language.englishName) }, onClick = {
-                                sourceLanguage = language.code
+                                if (sourceLanguage != language.code) {
+                                    translationValues.keys.filterNot { it.substringAfter("|").startsWith("label:") }.toList().forEach { translationValues.remove(it) }
+                                    sourceLanguage = language.code
+                                }
                                 sourceLanguageExpanded = false
                             })
                         }
                         DropdownMenuItem(text = { Text("Other") }, onClick = {
-                            sourceLanguage = "other"
+                            if (sourceLanguage != "other") {
+                                translationValues.keys.filterNot { it.substringAfter("|").startsWith("label:") }.toList().forEach { translationValues.remove(it) }
+                                sourceLanguage = "other"
+                            }
                             sourceLanguageExpanded = false
                         })
                     }
@@ -353,10 +359,15 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                 OutlinedTextField(
                     value = values[key].orEmpty(),
                     onValueChange = { updated ->
-                        values[key] = if (isIsoDateField(definition.key, definition.label, definition.placeholder))
+                        val nextValue = if (isIsoDateField(definition.key, definition.label, definition.placeholder))
                             formatIsoDateInput(updated) else updated
+                        if (values[key].orEmpty() != nextValue) {
+                            translationValues.keys.filter { it.substringAfter("|") == definition.key }.toList()
+                                .forEach { translationValues.remove(it) }
+                            values[key] = nextValue
+                        }
                     },
-                    label = { Text(definition.label) },
+                    label = { Text(if (sourceLanguage == "en") definition.label else translationValues["$sourceLanguage|label:${definition.key}"] ?: definition.label) },
                     placeholder = {
                         if (definition.placeholder.isNotBlank()) Text(
                             if (isIsoDateField(definition.key, definition.label, definition.placeholder))
@@ -461,29 +472,46 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                     translating = true
                     translationScope.launch {
                         val provider = MlKitMedicalTranslationProvider(context)
+                        val requestSourceLanguage = sourceLanguage
                         var completed = 0
                         var failed = 0
-                        val eligible = definitions.filter { definition -> values[fieldKey(definition.key)].orEmpty().isNotBlank() }
-                        selectedTargets.filterValues { it }.keys.toList().forEach { target ->
-                            if (target.substringBefore('-') == sourceLanguage.substringBefore('-')) return@forEach
+                        val eligible = definitions.filterNot { it.key == "sourceLanguage" || it.key == "targetLanguages" }
+                        val requestTargets = selectedTargets.filterValues { it }.keys.toList()
+                        val requestValues = eligible.associate { it.key to values[fieldKey(it.key)].orEmpty() }
+                        if (requestSourceLanguage != "en") {
+                            eligible.forEach { definition ->
+                                val key = definition.key
+                                val sourceLabelResult = runCatching {
+                                    provider.translate(definition.label, "en", requestSourceLanguage).trim()
+                                }
+                                sourceLabelResult.onSuccess { translatedLabel ->
+                                    if (translatedLabel.isNotBlank()) translationValues["$requestSourceLanguage|label:$key"] = translatedLabel
+                                    else failed++
+                                }.onFailure { failed++ }
+                            }
+                        }
+                        requestTargets.forEach { target ->
+                            if (target.substringBefore('-') == requestSourceLanguage.substringBefore('-')) return@forEach
                             eligible.forEach { definition ->
                                 val key = definition.key
                                 // Capture the clinical value before any translation request. Labels and
                                 // values use separate keys and separate provider calls so a translated
                                 // caption can never be stored as the medical content.
-                                val sourceValue = values[fieldKey(key)].orEmpty()
+                                val sourceValue = requestValues.getValue(key)
                                 if (isMedicalCertificateTranslatableField(key) && sourceValue.isNotBlank()) {
                                     val valueResult = runCatching {
-                                        provider.translate(sourceValue, sourceLanguage, target).trim()
+                                        provider.translate(sourceValue, requestSourceLanguage, target).trim()
                                             .also { translated ->
                                                 check(isValidMedicalCertificateValueTranslation(sourceValue, translated, definition.label)) {
-                                                    "The provider returned an empty value or the field label instead of its medical content."
+                                                    "The translation failed clinical value validation (content, codes, numbers or units)."
                                                 }
                                             }
                                     }
                                     valueResult.onSuccess { translatedValue ->
-                                        translationValues["$target|$key"] = translatedValue
-                                        completed++
+                                        if (values[fieldKey(key)].orEmpty() == sourceValue && sourceLanguage == requestSourceLanguage) {
+                                            translationValues["$target|$key"] = translatedValue
+                                            completed++
+                                        } else failed++
                                     }.onFailure { failed++ }
                                 }
                                 val labelResult = if (target == "en") Result.success(definition.label)
@@ -492,15 +520,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                     if (translatedLabel.isNotBlank()) translationValues["$target|label:$key"] = translatedLabel
                                     else failed++
                                 }.onFailure { failed++ }
-                                if (sourceLanguage != "en") {
-                                    val sourceLabelResult = runCatching {
-                                        provider.translate(definition.label, "en", sourceLanguage).trim()
-                                    }
-                                    sourceLabelResult.onSuccess { translatedLabel ->
-                                        if (translatedLabel.isNotBlank()) translationValues["$sourceLanguage|label:$key"] = translatedLabel
-                                        else failed++
-                                    }.onFailure { failed++ }
-                                }
+
                             }
                         }
                         translating = false
@@ -520,9 +540,10 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                         Text("Edit translated field names and values. Source text remains separately preserved.", style = MaterialTheme.typography.bodySmall)
                         val canSwapTranslation = definitions
                             .filter { values[fieldKey(it.key)].orEmpty().isNotBlank() && isMedicalCertificateTranslatableField(it.key) }
-                            .all { definition -> translationValues["$target|${definition.key}"].orEmpty().isNotBlank() }
-                        Button(enabled = canSwapTranslation, onClick = {
+                            .all { definition -> isValidMedicalCertificateValueTranslation(values[fieldKey(definition.key)].orEmpty(), translationValues["$target|${definition.key}"].orEmpty(), definition.label) }
+                        Button(enabled = canSwapTranslation && !translating, onClick = {
                             val previousSource = sourceLanguage
+                            translationValues.keys.filter { !it.substringAfter("|").startsWith("label:") && !it.startsWith("$target|") }.toList().forEach { translationValues.remove(it) }
                             definitions.forEach { definition ->
                                 val key = definition.key
                                 val sourceValue = values[fieldKey(key)].orEmpty()
@@ -550,8 +571,18 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                 label = { Text("Nazwa pola w tłumaczeniu") },
                                 placeholder = { Text("Etykieta nie została przetłumaczona — ponów tłumaczenie") },
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(value = translationValues[translationKey].orEmpty(),
-                                onValueChange = { translationValues[translationKey] = it },
+                            val translatable = isMedicalCertificateTranslatableField(definition.key)
+                            OutlinedTextField(value = if (translatable) translationValues[translationKey].orEmpty() else values[fieldKey(definition.key)].orEmpty(),
+                                onValueChange = { if (translatable) translationValues[translationKey] = it },
+                                readOnly = !translatable,
+                                isError = translatable && translationValues[translationKey].orEmpty().isNotBlank() &&
+                                    !isValidMedicalCertificateValueTranslation(values[fieldKey(definition.key)].orEmpty(), translationValues[translationKey].orEmpty(), definition.label),
+                                supportingText = {
+                                    if (translatable && translationValues[translationKey].orEmpty().isNotBlank() &&
+                                        !isValidMedicalCertificateValueTranslation(values[fieldKey(definition.key)].orEmpty(), translationValues[translationKey].orEmpty(), definition.label)) {
+                                        Text("Sprawdź zgodność treści, kodów, liczb i jednostek z oryginałem.")
+                                    }
+                                },
                                 label = { Text(translatedLabel.ifBlank { "Treść medyczna — brak tłumaczenia etykiety" }) },
                                 placeholder = { Text("Brak tłumaczenia treści medycznej — ponów tłumaczenie") },
                                 modifier = Modifier.fillMaxWidth(),
@@ -572,7 +603,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Button(
-            enabled = loadError.isBlank() && selectedTargets.any { it.value },
+            enabled = !translating && loadError.isBlank() && validationErrors.isEmpty() && selectedTargets.any { it.value },
             onClick = {
                 val targets = selectedTargets.filterValues { it }.keys.toList()
                 val fields = definitions.filter { definition -> values[fieldKey(definition.key)].orEmpty().isNotBlank() }
@@ -587,8 +618,11 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                     translationValues["$target|label:" + definition.key]
                                         ?: if (target == "en") definition.label else "[Etykieta nieprzetłumaczona]"
                                 ),
-                                targetValue = translationValues["$target|" + definition.key]
-                                    ?: if (isMedicalCertificateTranslatableField(definition.key)) "[Brak tłumaczenia treści medycznej]" else sourceValue
+                                targetValue = if (isMedicalCertificateTranslatableField(definition.key)) {
+                                    translationValues["$target|" + definition.key]
+                                        ?.takeIf { isValidMedicalCertificateValueTranslation(sourceValue, it, definition.label) }
+                                        ?: "[Brak poprawnego tłumaczenia treści medycznej]"
+                                } else sourceValue
                             )
                         }
                     }
@@ -689,7 +723,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
 
 internal fun isMedicalCertificateTranslatableField(fieldKey: String): Boolean {
     val key = fieldKey.lowercase()
-    val protectedTokens = listOf("date", "number", "code", "id", "phone", "email", "postal", "zip", "icd", "height", "weight", "pressure", "pulse", "temperature", "saturation", "signature")
+    val protectedTokens = listOf("date", "number", "code", "id", "phone", "email", "postal", "zip", "icd", "icf", "height", "weight", "pressure", "pulse", "temperature", "saturation", "signature")
     return protectedTokens.none { it in key } && !key.endsWith("name")
 }
 

@@ -8,6 +8,68 @@ import org.junit.Test
 
 class InternationalMedicalCertificateTest {
     @Test
+    fun translationPreservesMeasurementMagnitudeAndUnitPairs() {
+        val source = "Dose 2.5 mg and 10 ml"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Dawka 2,5 mg i 10 mL", "Treatment"))
+        listOf("Dawka 2,5 g i 10 ml", "Dawka 2,5 ml i 10 mg",
+            "Dawka 2,5 i 10 ml", "Dawka -2,5 mg i 10 ml").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Treatment"))
+        }
+        assertTrue(isValidMedicalCertificateValueTranslation("Dose 50 µg",
+            "Dawka 50 mcg", "Treatment"))
+    }
+
+    @Test
+    fun translationPreservesNumericValuesWithLocalizedDecimalSeparator() {
+        val source = "Dose 2.5 mg twice daily for 7 days"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Dawka 2,5 mg dwa razy dziennie przez 7 dni", "Treatment"))
+        listOf("Dawka 25 mg przez 7 dni", "Dawka 2,5 mg przez 8 dni",
+            "Dawka 2,5 mg", "Dawka 2,5 mg przez 7 dni, 7").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Treatment"))
+        }
+    }
+
+    @Test
+    fun translationPreservesFunctionalCodesAndQualifiers() {
+        val source = "Mobility d450.2; pain b280.3"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Ból b280.3; chodzenie d450.2", "Functional limitations"))
+        listOf("Ból b280.3; chodzenie d450.1", "Ból b280.3",
+            "Ból b280.3; chodzenie d450.2; s750.1",
+            "Ból b280.3; chodzenie d450.2 d450.2").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Functional limitations"))
+        }
+    }
+
+    @Test
+    fun translationPreservesDiagnosisCodesAndMultiplicity() {
+        val source = "Lumbar pain M54.4; depression F32.2"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Depresja F32.2; ból lędźwiowy M54.4", "Diagnosis"))
+        listOf("Ból M54.5; depresja F32.2", "Ból M54.4",
+            "Ból M54.4; depresja F32.2; K85",
+            "Ból M54.4 M54.4; depresja F32.2").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Diagnosis"))
+        }
+    }
+
+    @Test
+    fun protectedMedicalFieldsAreNotTranslated() {
+        listOf("icf", "icfCategory", "icd10", "patientId", "birthDate",
+            "phone", "email", "postalCode", "patientName", "weight", "signature")
+            .forEach { key -> assertFalse(key, isMedicalCertificateTranslatableField(key)) }
+    }
+
+    @Test
+    fun clinicalNarrativeFieldsRemainTranslatable() {
+        listOf("diagnosis", "chiefComplaint", "medicalHistory", "prognosis",
+            "recommendations", "functionalLimitations", "workCapacity")
+            .forEach { key -> assertTrue(key, isMedicalCertificateTranslatableField(key)) }
+    }
+
+    @Test
     fun supportedLanguagesIncludeRequestedLanguagesAndBelgianVariants() {
         val codes = MedicalCertificateLanguages.supported.map { it.code }.toSet()
         assertTrue(codes.containsAll(setOf(

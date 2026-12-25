@@ -192,4 +192,43 @@ internal fun isValidMedicalCertificateValueTranslation(
 ): Boolean =
     sourceValue.isNotBlank() &&
         translatedValue.isNotBlank() &&
-        !translatedValue.trim().equals(fieldLabel.trim(), ignoreCase = true)
+        !translatedValue.trim().equals(fieldLabel.trim(), ignoreCase = true) &&
+        medicalDiagnosisCodes(sourceValue) == medicalDiagnosisCodes(translatedValue) &&
+        medicalFunctionalCodes(sourceValue) == medicalFunctionalCodes(translatedValue) &&
+        medicalNumericValues(sourceValue) == medicalNumericValues(translatedValue) &&
+        medicalMeasuredValues(sourceValue) == medicalMeasuredValues(translatedValue)
+
+// Keep each recognized unit attached to its original numeric magnitude.
+private fun medicalMeasuredValues(value: String): Map<String, Int> =
+    Regex("""(?<![\p{L}\p{N}])([+\-−]?[0-9]+(?:[.,][0-9]+)?)\s*(mmol/l|mg/dl|mmHg|µg|μg|mcg|mg|kg|mL|ml|IU|g|l)(?![\p{L}\p{N}])""")
+        .findAll(value)
+        .groupingBy {
+            val magnitude = it.groupValues[1].replace(',', '.').replace('−', '-')
+            val unit = when (it.groupValues[2]) {
+                "µg", "μg", "mcg" -> "mcg"
+                "mL" -> "ml"
+                else -> it.groupValues[2]
+            }
+            "$magnitude|$unit"
+        }
+        .eachCount()
+
+// Preserve numeric values while allowing decimal comma/point localization.
+private fun medicalNumericValues(value: String): Map<String, Int> =
+    Regex("""[0-9]+(?:[.,][0-9]+)?""")
+        .findAll(value)
+        .groupingBy { it.value.replace(',', '.') }
+        .eachCount()
+
+private fun medicalFunctionalCodes(value: String): Map<String, Int> =
+    Regex("""(?<![\p{L}\p{N}])[bsde][0-9]{3,5}(?:\.[0-9]{1,3})?(?![\p{L}\p{N}])""")
+        .findAll(value)
+        .groupingBy { it.value }
+        .eachCount()
+
+// Compare complete ICD-style tokens, including multiplicity, rather than substrings.
+private fun medicalDiagnosisCodes(value: String): Map<String, Int> =
+    Regex("""(?<![\p{L}\p{N}])[A-Z][0-9]{2}(?:\.[0-9A-Z]{1,4})?(?![\p{L}\p{N}])""")
+        .findAll(value)
+        .groupingBy { it.value }
+        .eachCount()
