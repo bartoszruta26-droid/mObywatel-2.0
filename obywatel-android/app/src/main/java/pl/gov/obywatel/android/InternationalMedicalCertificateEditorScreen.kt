@@ -540,9 +540,10 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                         Text("Edit translated field names and values. Source text remains separately preserved.", style = MaterialTheme.typography.bodySmall)
                         val canSwapTranslation = definitions
                             .filter { values[fieldKey(it.key)].orEmpty().isNotBlank() && isMedicalCertificateTranslatableField(it.key) }
-                            .all { definition -> translationValues["$target|${definition.key}"].orEmpty().isNotBlank() }
-                        Button(enabled = canSwapTranslation, onClick = {
+                            .all { definition -> isValidMedicalCertificateValueTranslation(values[fieldKey(definition.key)].orEmpty(), translationValues["$target|${definition.key}"].orEmpty(), definition.label) }
+                        Button(enabled = canSwapTranslation && !translating, onClick = {
                             val previousSource = sourceLanguage
+                            translationValues.keys.filter { !it.substringAfter("|").startsWith("label:") && !it.startsWith("$target|") }.toList().forEach { translationValues.remove(it) }
                             definitions.forEach { definition ->
                                 val key = definition.key
                                 val sourceValue = values[fieldKey(key)].orEmpty()
@@ -594,7 +595,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Button(
-            enabled = loadError.isBlank() && selectedTargets.any { it.value },
+            enabled = !translating && loadError.isBlank() && selectedTargets.any { it.value },
             onClick = {
                 val targets = selectedTargets.filterValues { it }.keys.toList()
                 val fields = definitions.filter { definition -> values[fieldKey(definition.key)].orEmpty().isNotBlank() }
