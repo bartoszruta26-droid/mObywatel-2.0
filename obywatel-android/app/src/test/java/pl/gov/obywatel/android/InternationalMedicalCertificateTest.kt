@@ -8,6 +8,18 @@ import org.junit.Test
 
 class InternationalMedicalCertificateTest {
     @Test
+    fun translationPreservesFunctionalCodesAndQualifiers() {
+        val source = "Mobility d450.2; pain b280.3"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Ból b280.3; chodzenie d450.2", "Functional limitations"))
+        listOf("Ból b280.3; chodzenie d450.1", "Ból b280.3",
+            "Ból b280.3; chodzenie d450.2; s750.1",
+            "Ból b280.3; chodzenie d450.2 d450.2").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Functional limitations"))
+        }
+    }
+
+    @Test
     fun translationPreservesDiagnosisCodesAndMultiplicity() {
         val source = "Lumbar pain M54.4; depression F32.2"
         assertTrue(isValidMedicalCertificateValueTranslation(source,
