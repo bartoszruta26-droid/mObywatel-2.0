@@ -8,6 +8,17 @@ import org.junit.Test
 
 class InternationalMedicalCertificateTest {
     @Test
+    fun translationPreservesNumericValuesWithLocalizedDecimalSeparator() {
+        val source = "Dose 2.5 mg twice daily for 7 days"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Dawka 2,5 mg dwa razy dziennie przez 7 dni", "Treatment"))
+        listOf("Dawka 25 mg przez 7 dni", "Dawka 2,5 mg przez 8 dni",
+            "Dawka 2,5 mg", "Dawka 2,5 mg przez 7 dni, 7").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Treatment"))
+        }
+    }
+
+    @Test
     fun translationPreservesFunctionalCodesAndQualifiers() {
         val source = "Mobility d450.2; pain b280.3"
         assertTrue(isValidMedicalCertificateValueTranslation(source,
