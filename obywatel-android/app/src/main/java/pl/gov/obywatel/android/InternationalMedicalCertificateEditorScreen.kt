@@ -611,7 +611,9 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                         ?: if (target == "en") definition.label else "[Etykieta nieprzetłumaczona]"
                                 ),
                                 targetValue = if (isMedicalCertificateTranslatableField(definition.key)) {
-                                    translationValues["$target|" + definition.key] ?: "[Brak tłumaczenia treści medycznej]"
+                                    translationValues["$target|" + definition.key]
+                                        ?.takeIf { isValidMedicalCertificateValueTranslation(sourceValue, it, definition.label) }
+                                        ?: "[Brak poprawnego tłumaczenia treści medycznej]"
                                 } else sourceValue
                             )
                         }
