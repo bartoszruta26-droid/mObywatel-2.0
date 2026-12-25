@@ -193,7 +193,14 @@ internal fun isValidMedicalCertificateValueTranslation(
     sourceValue.isNotBlank() &&
         translatedValue.isNotBlank() &&
         !translatedValue.trim().equals(fieldLabel.trim(), ignoreCase = true) &&
-        medicalDiagnosisCodes(sourceValue) == medicalDiagnosisCodes(translatedValue)
+        medicalDiagnosisCodes(sourceValue) == medicalDiagnosisCodes(translatedValue) &&
+        medicalFunctionalCodes(sourceValue) == medicalFunctionalCodes(translatedValue)
+
+private fun medicalFunctionalCodes(value: String): Map<String, Int> =
+    Regex("""(?<![\p{L}\p{N}])[bsde][0-9]{3,5}(?:\.[0-9]{1,3})?(?![\p{L}\p{N}])""")
+        .findAll(value)
+        .groupingBy { it.value }
+        .eachCount()
 
 // Compare complete ICD-style tokens, including multiplicity, rather than substrings.
 private fun medicalDiagnosisCodes(value: String): Map<String, Int> =
