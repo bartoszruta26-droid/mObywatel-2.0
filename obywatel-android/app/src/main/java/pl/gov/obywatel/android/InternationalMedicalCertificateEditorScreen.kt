@@ -603,7 +603,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Button(
-            enabled = !translating && loadError.isBlank() && selectedTargets.any { it.value },
+            enabled = !translating && loadError.isBlank() && validationErrors.isEmpty() && selectedTargets.any { it.value },
             onClick = {
                 val targets = selectedTargets.filterValues { it }.keys.toList()
                 val fields = definitions.filter { definition -> values[fieldKey(definition.key)].orEmpty().isNotBlank() }
