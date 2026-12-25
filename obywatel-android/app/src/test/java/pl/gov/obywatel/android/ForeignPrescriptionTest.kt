@@ -101,6 +101,25 @@ class ForeignPrescriptionTest {
     }
 
     @Test
+    fun staticLabelsCoverEverySupportedLanguage() {
+        val keys = listOf("patientName", "patientAddress", "medicineInn", "medicineBrand",
+            "medicineForm", "medicineStrength", "medicineQuantity", "medicineDosage",
+            "issueDate", "prescriberName", "prescriberQualifications", "prescriberSpecialty",
+            "prescriberPractice", "prescriberContact", "prescriberAddress", "prescriberCountry", "prescriberRegister")
+        MedicalCertificateLanguages.supported.forEach { language ->
+            keys.forEach { key ->
+                val label = foreignPrescriptionLabel(key, language.code)
+                assertFalse(label.isNullOrBlank())
+                if (language.code != "en") assertFalse(label == foreignPrescriptionLabel(key, "en"))
+            }
+        }
+        assertEquals("Nome completo do paciente", foreignPrescriptionLabel("patientName", "pt"))
+        assertEquals("Pełne imię i nazwisko pacjenta", foreignPrescriptionLabel("patientName", "pl"))
+        assertEquals(foreignPrescriptionLabel("patientName", "fr"), foreignPrescriptionLabel("patientName", "fr-BE"))
+        assertEquals(null, foreignPrescriptionLabel("unknown", "pt"))
+    }
+
+    @Test
     fun defaultTranslationLanguagesAreSupported() {
         val codes = MedicalCertificateLanguages.supported.map { it.code }.toSet()
         assertTrue(codes.containsAll(setOf("pt", "pl")))
