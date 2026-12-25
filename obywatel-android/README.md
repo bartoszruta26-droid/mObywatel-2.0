@@ -235,3 +235,12 @@ Otwórz katalog `obywatel-android` w Android Studio z Android SDK i JDK 17. Proj
 6. Przygotować osobny projekt backendu i formalną specyfikację integracji z usługami publicznymi; nie deklarować integracji przed uzyskaniem uprawnień i testów interoperacyjności.
 7. Utrzymywać aktualny audyt architektury i diagramy po każdej istotnej zmianie modułów.
 
+## Test budżetu pamięci Qwen przed kompilacją APK
+
+Uruchom z katalogu `obywatel-android` na Linuksie z kompilatorem C++17.
+
+```bash
+g++ -std=c++17 app/src/main/cpp/llama/test_qwen_budget.cpp -o /tmp/qwen-budget-test && /tmp/qwen-budget-test
+```
+
+Test sprawdza m.in. odczyt MemAvailable, rezerwę pamięci i zaokrąglanie kontekstu do bloków 256 tokenów. Nie wymaga pliku GGUF. Kod zakończenia 0 oznacza powodzenie.
