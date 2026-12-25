@@ -82,6 +82,208 @@ private val foreignPrescriptionFields = listOf(
     Triple("prescriberRegister", "Professional register / licence number", "e.g. CRM and state in Brazil")
 )
 
+private val foreignPrescriptionLocalizedLabels = mapOf(
+    "pt" to mapOf(
+        "patientName" to "Nome completo do paciente",
+        "patientAddress" to "Endereço do paciente",
+        "medicineInn" to "Denominação comum internacional (DCI)",
+        "medicineBrand" to "Nome comercial (se prescrito)",
+        "medicineForm" to "Forma farmacêutica",
+        "medicineStrength" to "Dosagem (concentração)",
+        "medicineQuantity" to "Quantidade",
+        "medicineDosage" to "Posologia e modo de administração",
+        "issueDate" to "Data de emissão",
+        "prescriberName" to "Nome completo do prescritor",
+        "prescriberQualifications" to "Título profissional / qualificações",
+        "prescriberSpecialty" to "Especialidade médica",
+        "prescriberPractice" to "Nome do consultório / instituição",
+        "prescriberContact" to "E-mail ou telefone do prescritor com indicativo internacional",
+        "prescriberAddress" to "Endereço do prescritor / consultório (opcional)",
+        "prescriberCountry" to "País de emissão",
+        "prescriberRegister" to "Número de inscrição profissional / licença"
+    ),
+    "de" to mapOf(
+        "patientName" to "Vollständiger Name des Patienten",
+        "patientAddress" to "Anschrift des Patienten",
+        "medicineInn" to "Internationaler Freiname (INN)",
+        "medicineBrand" to "Handelsname (falls verordnet)",
+        "medicineForm" to "Darreichungsform",
+        "medicineStrength" to "Wirkstärke",
+        "medicineQuantity" to "Menge",
+        "medicineDosage" to "Dosierung und Anwendung",
+        "issueDate" to "Ausstellungsdatum",
+        "prescriberName" to "Vollständiger Name der verschreibenden Person",
+        "prescriberQualifications" to "Berufsbezeichnung / Qualifikationen",
+        "prescriberSpecialty" to "Fachgebiet",
+        "prescriberPractice" to "Name der Praxis / Einrichtung",
+        "prescriberContact" to "E-Mail oder Telefonnummer mit internationaler Vorwahl",
+        "prescriberAddress" to "Anschrift der verschreibenden Person / Praxis (optional)",
+        "prescriberCountry" to "Ausstellungsland",
+        "prescriberRegister" to "Berufsregister- / Zulassungsnummer"
+    ),
+    "fr" to mapOf(
+        "patientName" to "Nom complet du patient",
+        "patientAddress" to "Adresse du patient",
+        "medicineInn" to "Dénomination commune internationale (DCI)",
+        "medicineBrand" to "Nom commercial (si prescrit)",
+        "medicineForm" to "Forme pharmaceutique",
+        "medicineStrength" to "Dosage",
+        "medicineQuantity" to "Quantité",
+        "medicineDosage" to "Posologie et mode d’administration",
+        "issueDate" to "Date de délivrance de l’ordonnance",
+        "prescriberName" to "Nom complet du prescripteur",
+        "prescriberQualifications" to "Titre professionnel / qualifications",
+        "prescriberSpecialty" to "Spécialité médicale",
+        "prescriberPractice" to "Nom du cabinet / établissement",
+        "prescriberContact" to "Courriel ou téléphone du prescripteur avec indicatif international",
+        "prescriberAddress" to "Adresse du prescripteur / cabinet (facultatif)",
+        "prescriberCountry" to "Pays d’émission",
+        "prescriberRegister" to "Numéro d’inscription professionnelle / autorisation"
+    ),
+    "es" to mapOf(
+        "patientName" to "Nombre completo del paciente",
+        "patientAddress" to "Dirección del paciente",
+        "medicineInn" to "Denominación común internacional (DCI)",
+        "medicineBrand" to "Nombre comercial (si se prescribe)",
+        "medicineForm" to "Forma farmacéutica",
+        "medicineStrength" to "Concentración",
+        "medicineQuantity" to "Cantidad",
+        "medicineDosage" to "Posología y modo de administración",
+        "issueDate" to "Fecha de emisión",
+        "prescriberName" to "Nombre completo del prescriptor",
+        "prescriberQualifications" to "Título profesional / cualificaciones",
+        "prescriberSpecialty" to "Especialidad médica",
+        "prescriberPractice" to "Nombre de la consulta / institución",
+        "prescriberContact" to "Correo electrónico o teléfono del prescriptor con prefijo internacional",
+        "prescriberAddress" to "Dirección del prescriptor / consulta (opcional)",
+        "prescriberCountry" to "País de emisión",
+        "prescriberRegister" to "Número de colegiación / licencia profesional"
+    ),
+    "it" to mapOf(
+        "patientName" to "Nome e cognome del paziente",
+        "patientAddress" to "Indirizzo del paziente",
+        "medicineInn" to "Denominazione comune internazionale (DCI)",
+        "medicineBrand" to "Nome commerciale (se prescritto)",
+        "medicineForm" to "Forma farmaceutica",
+        "medicineStrength" to "Dosaggio",
+        "medicineQuantity" to "Quantità",
+        "medicineDosage" to "Posologia e modalità di somministrazione",
+        "issueDate" to "Data di emissione",
+        "prescriberName" to "Nome e cognome del prescrittore",
+        "prescriberQualifications" to "Titolo professionale / qualifiche",
+        "prescriberSpecialty" to "Specializzazione medica",
+        "prescriberPractice" to "Nome dello studio / struttura",
+        "prescriberContact" to "E-mail o telefono del prescrittore con prefisso internazionale",
+        "prescriberAddress" to "Indirizzo del prescrittore / studio (facoltativo)",
+        "prescriberCountry" to "Paese di emissione",
+        "prescriberRegister" to "Numero di iscrizione all’albo / abilitazione"
+    ),
+    "nl" to mapOf(
+        "patientName" to "Volledige naam van de patiënt",
+        "patientAddress" to "Adres van de patiënt",
+        "medicineInn" to "Internationale generieke naam (INN)",
+        "medicineBrand" to "Merknaam (indien voorgeschreven)",
+        "medicineForm" to "Farmaceutische vorm",
+        "medicineStrength" to "Sterkte",
+        "medicineQuantity" to "Hoeveelheid",
+        "medicineDosage" to "Dosering en gebruiksaanwijzing",
+        "issueDate" to "Datum van afgifte",
+        "prescriberName" to "Volledige naam van de voorschrijver",
+        "prescriberQualifications" to "Beroepstitel / kwalificaties",
+        "prescriberSpecialty" to "Medisch specialisme",
+        "prescriberPractice" to "Naam van de praktijk / instelling",
+        "prescriberContact" to "E-mailadres of telefoonnummer van de voorschrijver met internationaal netnummer",
+        "prescriberAddress" to "Adres van de voorschrijver / praktijk (optioneel)",
+        "prescriberCountry" to "Land van afgifte",
+        "prescriberRegister" to "Beroepsregistratie- / vergunningsnummer"
+    ),
+    "sv" to mapOf(
+        "patientName" to "Patientens fullständiga namn",
+        "patientAddress" to "Patientens adress",
+        "medicineInn" to "Internationellt generiskt namn (INN)",
+        "medicineBrand" to "Handelsnamn (om förskrivet)",
+        "medicineForm" to "Läkemedelsform",
+        "medicineStrength" to "Styrka",
+        "medicineQuantity" to "Mängd",
+        "medicineDosage" to "Dosering och användningsanvisningar",
+        "issueDate" to "Utfärdandedatum",
+        "prescriberName" to "Förskrivarens fullständiga namn",
+        "prescriberQualifications" to "Yrkestitel / kvalifikationer",
+        "prescriberSpecialty" to "Medicinsk specialitet",
+        "prescriberPractice" to "Mottagningens / institutionens namn",
+        "prescriberContact" to "Förskrivarens e-post eller telefonnummer med landskod",
+        "prescriberAddress" to "Förskrivarens / mottagningens adress (valfritt)",
+        "prescriberCountry" to "Utfärdandeland",
+        "prescriberRegister" to "Yrkesregistrerings- / legitimationsnummer"
+    ),
+    "ro" to mapOf(
+        "patientName" to "Numele complet al pacientului",
+        "patientAddress" to "Adresa pacientului",
+        "medicineInn" to "Denumirea comună internațională (DCI)",
+        "medicineBrand" to "Denumirea comercială (dacă este prescrisă)",
+        "medicineForm" to "Forma farmaceutică",
+        "medicineStrength" to "Concentrația",
+        "medicineQuantity" to "Cantitatea",
+        "medicineDosage" to "Posologia și modul de administrare",
+        "issueDate" to "Data emiterii",
+        "prescriberName" to "Numele complet al prescriptorului",
+        "prescriberQualifications" to "Titlul profesional / calificările",
+        "prescriberSpecialty" to "Specialitatea medicală",
+        "prescriberPractice" to "Denumirea cabinetului / instituției",
+        "prescriberContact" to "E-mailul sau telefonul prescriptorului cu prefix internațional",
+        "prescriberAddress" to "Adresa prescriptorului / cabinetului (opțional)",
+        "prescriberCountry" to "Țara emiterii",
+        "prescriberRegister" to "Numărul de înregistrare profesională / autorizație"
+    ),
+    "bg" to mapOf(
+        "patientName" to "Пълно име на пациента",
+        "patientAddress" to "Адрес на пациента",
+        "medicineInn" to "Международно непатентно наименование (INN)",
+        "medicineBrand" to "Търговско наименование (ако е предписано)",
+        "medicineForm" to "Лекарствена форма",
+        "medicineStrength" to "Количество на активното вещество в дозова единица",
+        "medicineQuantity" to "Количество",
+        "medicineDosage" to "Дозировка и начин на приложение",
+        "issueDate" to "Дата на издаване",
+        "prescriberName" to "Пълно име на предписващото лице",
+        "prescriberQualifications" to "Професионална титла / квалификация",
+        "prescriberSpecialty" to "Медицинска специалност",
+        "prescriberPractice" to "Наименование на практиката / лечебното заведение",
+        "prescriberContact" to "Имейл или телефон на предписващото лице с международен код",
+        "prescriberAddress" to "Адрес на предписващото лице / практиката (незадължително)",
+        "prescriberCountry" to "Държава на издаване",
+        "prescriberRegister" to "Номер в професионалния регистър / лиценз"
+    ),
+    "he" to mapOf(
+        "patientName" to "שם מלא של המטופל",
+        "patientAddress" to "כתובת המטופל",
+        "medicineInn" to "שם גנרי בינלאומי (INN)",
+        "medicineBrand" to "שם מסחרי (אם נרשם)",
+        "medicineForm" to "צורת התרופה",
+        "medicineStrength" to "חוזק התרופה",
+        "medicineQuantity" to "כמות",
+        "medicineDosage" to "מינון והוראות שימוש",
+        "issueDate" to "תאריך הנפקה",
+        "prescriberName" to "שם מלא של רושם המרשם",
+        "prescriberQualifications" to "תואר מקצועי / הכשרה",
+        "prescriberSpecialty" to "התמחות רפואית",
+        "prescriberPractice" to "שם המרפאה / המוסד",
+        "prescriberContact" to "דוא״ל או טלפון של רושם המרשם עם קידומת בינלאומית",
+        "prescriberAddress" to "כתובת רושם המרשם / המרפאה (רשות)",
+        "prescriberCountry" to "מדינת ההנפקה",
+        "prescriberRegister" to "מספר רישום מקצועי / רישיון"
+    )
+)
+
+internal fun foreignPrescriptionLabel(key: String, language: String): String? {
+    val code = language.trim().substringBefore('-').lowercase(java.util.Locale.ROOT)
+    return when (code) {
+        "pl" -> foreignPrescriptionPolishLabel(key)
+        else -> foreignPrescriptionLocalizedLabels[code]?.get(key)
+            ?: foreignPrescriptionFields.firstOrNull { it.first == key }?.second
+    }
+}
+
 internal val foreignPrescriptionRequiredFieldKeys = listOf(
     "patientName", "patientAddress", "medicineForm", "medicineStrength", "medicineQuantity",
     "issueDate", "prescriberName", "prescriberQualifications", "prescriberContact"
@@ -121,7 +323,7 @@ internal fun ForeignPrescriptionEditorScreen(onBack: () -> Unit) {
         mutableStateMapOf<String, String>().apply {
             runCatching { JSONObject(values["fpr_translations"].orEmpty()) }.getOrNull()?.let { json ->
                 val keys = json.keys()
-                while (keys.hasNext()) { val key = keys.next(); put(key, json.optString(key)) }
+                while (keys.hasNext()) { val key = keys.next(); if (!key.contains("|label:")) put(key, json.optString(key)) }
             }
         }
     }
@@ -206,7 +408,7 @@ internal fun ForeignPrescriptionEditorScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = values["fpr_$key"].orEmpty(),
                 onValueChange = { values["fpr_$key"] = if (key == "issueDate") formatIsoDateInput(it) else it; translations.remove("$targetLanguage|$key") },
-                label = { Text(if (targetLanguage.equals("pl", ignoreCase = true)) foreignPrescriptionPolishLabel(key) ?: label else label) }, placeholder = { if (hint.isNotBlank()) Text(hint) },
+                label = { Text(foreignPrescriptionLabel(key, sourceLanguage) ?: label) }, placeholder = { if (hint.isNotBlank() && sourceLanguage == "en") Text(hint) },
                 modifier = Modifier.fillMaxWidth(), minLines = if (key == "medicineDosage") 2 else 1
             )
         }
@@ -224,8 +426,6 @@ internal fun ForeignPrescriptionEditorScreen(onBack: () -> Unit) {
                                         translations["$targetLanguage|$key"] = translated; done++
                                     } else failed++ }.onFailure { failed++ }
                             }
-                            runCatching { provider.translate(label, "en", targetLanguage).trim() }
-                                .onSuccess { translations["$targetLanguage|label:$key"] = it }
                         }
                     }.onFailure { failed++ }
                     busy = false
@@ -241,7 +441,7 @@ internal fun ForeignPrescriptionEditorScreen(onBack: () -> Unit) {
                 if (translations.containsKey(valueKey)) {
                     OutlinedTextField(value = translations[valueKey].orEmpty(),
                         onValueChange = { translations[valueKey] = it }, label = {
-                            Text(translations["$targetLanguage|label:$key"] ?: label)
+                            Text(foreignPrescriptionLabel(key, targetLanguage) ?: label)
                         }, modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -268,9 +468,9 @@ internal fun ForeignPrescriptionEditorScreen(onBack: () -> Unit) {
         }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz receptę") }
         Button(enabled = missing.isEmpty() && validDate && !busy, onClick = {
             val pdfFields = foreignPrescriptionFields.map { (key, label, _) ->
-                val sourceLabel = if (targetLanguage.equals("pl", ignoreCase = true)) foreignPrescriptionPolishLabel(key) ?: label else label
+                val sourceLabel = foreignPrescriptionLabel(key, sourceLanguage) ?: label
                 MedicalCertificatePdfField(sourceLabel, values["fpr_$key"].orEmpty(),
-                    translations["$targetLanguage|label:$key"] ?: sourceLabel,
+                    foreignPrescriptionLabel(key, targetLanguage) ?: label,
                     translations["$targetLanguage|$key"].orEmpty())
             }
             pendingPdf = createBilingualMedicalCertificatePdf(
