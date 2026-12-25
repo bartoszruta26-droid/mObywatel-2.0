@@ -194,7 +194,15 @@ internal fun isValidMedicalCertificateValueTranslation(
         translatedValue.isNotBlank() &&
         !translatedValue.trim().equals(fieldLabel.trim(), ignoreCase = true) &&
         medicalDiagnosisCodes(sourceValue) == medicalDiagnosisCodes(translatedValue) &&
-        medicalFunctionalCodes(sourceValue) == medicalFunctionalCodes(translatedValue)
+        medicalFunctionalCodes(sourceValue) == medicalFunctionalCodes(translatedValue) &&
+        medicalNumericValues(sourceValue) == medicalNumericValues(translatedValue)
+
+// Preserve numeric values while allowing decimal comma/point localization.
+private fun medicalNumericValues(value: String): Map<String, Int> =
+    Regex("""[0-9]+(?:[.,][0-9]+)?""")
+        .findAll(value)
+        .groupingBy { it.value.replace(',', '.') }
+        .eachCount()
 
 private fun medicalFunctionalCodes(value: String): Map<String, Int> =
     Regex("""(?<![\p{L}\p{N}])[bsde][0-9]{3,5}(?:\.[0-9]{1,3})?(?![\p{L}\p{N}])""")
