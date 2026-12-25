@@ -477,6 +477,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                         var failed = 0
                         val eligible = definitions.filterNot { it.key == "sourceLanguage" || it.key == "targetLanguages" }
                         val requestTargets = selectedTargets.filterValues { it }.keys.toList()
+                        val requestValues = eligible.associate { it.key to values[fieldKey(it.key)].orEmpty() }
                         if (requestSourceLanguage != "en") {
                             eligible.forEach { definition ->
                                 val key = definition.key
@@ -496,13 +497,13 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                 // Capture the clinical value before any translation request. Labels and
                                 // values use separate keys and separate provider calls so a translated
                                 // caption can never be stored as the medical content.
-                                val sourceValue = values[fieldKey(key)].orEmpty()
+                                val sourceValue = requestValues.getValue(key)
                                 if (isMedicalCertificateTranslatableField(key) && sourceValue.isNotBlank()) {
                                     val valueResult = runCatching {
                                         provider.translate(sourceValue, requestSourceLanguage, target).trim()
                                             .also { translated ->
                                                 check(isValidMedicalCertificateValueTranslation(sourceValue, translated, definition.label)) {
-                                                    "The provider returned an empty value or the field label instead of its medical content."
+                                                    "The translation failed clinical value validation (content, codes, numbers or units)."
                                                 }
                                             }
                                     }
