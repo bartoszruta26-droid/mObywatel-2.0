@@ -353,8 +353,13 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                 OutlinedTextField(
                     value = values[key].orEmpty(),
                     onValueChange = { updated ->
-                        values[key] = if (isIsoDateField(definition.key, definition.label, definition.placeholder))
+                        val nextValue = if (isIsoDateField(definition.key, definition.label, definition.placeholder))
                             formatIsoDateInput(updated) else updated
+                        if (values[key].orEmpty() != nextValue) {
+                            translationValues.keys.filter { it.substringAfter("|") == definition.key }.toList()
+                                .forEach { translationValues.remove(it) }
+                            values[key] = nextValue
+                        }
                     },
                     label = { Text(definition.label) },
                     placeholder = {
@@ -461,6 +466,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                     translating = true
                     translationScope.launch {
                         val provider = MlKitMedicalTranslationProvider(context)
+                        val requestSourceLanguage = sourceLanguage
                         var completed = 0
                         var failed = 0
                         val eligible = definitions.filter { definition -> values[fieldKey(definition.key)].orEmpty().isNotBlank() }
@@ -474,7 +480,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                 val sourceValue = values[fieldKey(key)].orEmpty()
                                 if (isMedicalCertificateTranslatableField(key) && sourceValue.isNotBlank()) {
                                     val valueResult = runCatching {
-                                        provider.translate(sourceValue, sourceLanguage, target).trim()
+                                        provider.translate(sourceValue, requestSourceLanguage, target).trim()
                                             .also { translated ->
                                                 check(isValidMedicalCertificateValueTranslation(sourceValue, translated, definition.label)) {
                                                     "The provider returned an empty value or the field label instead of its medical content."
@@ -482,8 +488,10 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                             }
                                     }
                                     valueResult.onSuccess { translatedValue ->
-                                        translationValues["$target|$key"] = translatedValue
-                                        completed++
+                                        if (values[fieldKey(key)].orEmpty() == sourceValue && sourceLanguage == requestSourceLanguage) {
+                                            translationValues["$target|$key"] = translatedValue
+                                            completed++
+                                        } else failed++
                                     }.onFailure { failed++ }
                                 }
                                 val labelResult = if (target == "en") Result.success(definition.label)
