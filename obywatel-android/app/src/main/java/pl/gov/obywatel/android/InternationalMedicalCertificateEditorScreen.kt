@@ -575,6 +575,14 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                             OutlinedTextField(value = if (translatable) translationValues[translationKey].orEmpty() else values[fieldKey(definition.key)].orEmpty(),
                                 onValueChange = { if (translatable) translationValues[translationKey] = it },
                                 readOnly = !translatable,
+                                isError = translatable && translationValues[translationKey].orEmpty().isNotBlank() &&
+                                    !isValidMedicalCertificateValueTranslation(values[fieldKey(definition.key)].orEmpty(), translationValues[translationKey].orEmpty(), definition.label),
+                                supportingText = {
+                                    if (translatable && translationValues[translationKey].orEmpty().isNotBlank() &&
+                                        !isValidMedicalCertificateValueTranslation(values[fieldKey(definition.key)].orEmpty(), translationValues[translationKey].orEmpty(), definition.label)) {
+                                        Text("Sprawdź zgodność treści, kodów, liczb i jednostek z oryginałem.")
+                                    }
+                                },
                                 label = { Text(translatedLabel.ifBlank { "Treść medyczna — brak tłumaczenia etykiety" }) },
                                 placeholder = { Text("Brak tłumaczenia treści medycznej — ponów tłumaczenie") },
                                 modifier = Modifier.fillMaxWidth(),
