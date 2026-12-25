@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
 # Neutralna Pomoc: odstępy tekstu i nawigacja klawiaturą
 
 **Status: instrukcja odbioru; próba przeglądarkowa niewykonana.** Uruchom lokalną kopię [neutralnego przykładu](fixtures/neutral-help-accordion.html), nie aplikację ani stronę produkcyjną.

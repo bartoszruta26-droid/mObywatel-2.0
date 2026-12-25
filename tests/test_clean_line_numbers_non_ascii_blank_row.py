@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
 # SPDX-License-Identifier: EUPL-1.2
 """Synthetic bare rows in Unicode-decimal listings, preserving physical endings."""
 from pathlib import Path
