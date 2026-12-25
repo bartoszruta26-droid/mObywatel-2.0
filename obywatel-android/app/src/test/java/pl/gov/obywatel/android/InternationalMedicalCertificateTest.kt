@@ -8,6 +8,18 @@ import org.junit.Test
 
 class InternationalMedicalCertificateTest {
     @Test
+    fun translationPreservesDiagnosisCodesAndMultiplicity() {
+        val source = "Lumbar pain M54.4; depression F32.2"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Depresja F32.2; ból lędźwiowy M54.4", "Diagnosis"))
+        listOf("Ból M54.5; depresja F32.2", "Ból M54.4",
+            "Ból M54.4; depresja F32.2; K85",
+            "Ból M54.4 M54.4; depresja F32.2").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Diagnosis"))
+        }
+    }
+
+    @Test
     fun protectedMedicalFieldsAreNotTranslated() {
         listOf("icf", "icfCategory", "icd10", "patientId", "birthDate",
             "phone", "email", "postalCode", "patientName", "weight", "signature")
