@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 #include <jni.h>
 #include "llama.h"
+#include "qwen_budget.h"
 
 #include <algorithm>
 #include <atomic>
@@ -40,9 +41,33 @@ struct FileCloser {
 void acquireBackend();
 void releaseBackend();
 
+int qwenContext(const llama_model * model, int requested, llama_context_params & params) {
+    char arch[32]{};
+    const int length = llama_model_meta_val_str(model, "general.architecture", arch, sizeof arch);
+    if (length <= 0 || length >= int(sizeof arch) || !qwen_budget::supported(arch)) return requested;
+    auto dimension = [&](const char * suffix) {
+        char text[32]{};
+        const auto key = std::string(arch) + ".attention." + suffix;
+        const int n = llama_model_meta_val_str(model, key.c_str(), text, sizeof text);
+        if (n < 0) return 0; // Default to the embedding width per head.
+        return n >= int(sizeof text) ? -1 : qwen_budget::dimension(text);
+    };
+    const auto unit = qwen_budget::cost(llama_model_n_layer(model), llama_model_n_head(model),
+        llama_model_n_head_kv(model), llama_model_n_embd(model),
+        dimension("key_length"), dimension("value_length"));
+    uint64_t available = 0;
+    const bool measured = qwen_budget::availableBytes(available);
+    const int limit = qwen_budget::selectContext(requested, llama_model_n_ctx_train(model),
+                                                 unit, measured, available);
+    if (limit < 128) throw std::bad_alloc();
+    params.type_k = params.type_v = GGML_TYPE_F16;
+    return limit;
+}
+
 struct Session {
-    Session(int context, int workers) : contextTokens(context), threads(workers) { acquireBackend(); }
-    const int contextTokens;
+    Session(int context, int workers) : requestedTokens(context), contextTokens(context), threads(workers) { acquireBackend(); }
+    const int requestedTokens;
+    int contextTokens;
     const int threads;
     std::mutex operation;
     std::atomic<bool> cancelled{false};
@@ -291,6 +316,8 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         if (llama_model_has_encoder(session->model) || !llama_model_has_decoder(session->model))
             throw std::invalid_argument("Unsupported model architecture");
         auto contextParameters = llama_context_default_params();
+        session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters);
+        checkCancelled(*session);
         contextParameters.n_ctx = session->contextTokens;
         contextParameters.n_batch = std::min(session->contextTokens, 256);
         contextParameters.n_ubatch = contextParameters.n_batch;
@@ -304,6 +331,19 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         checkCancelled(*session);
         if (!session->context) throw std::runtime_error("Context creation failed");
         return 0;
+    });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_activeContext(
+        JNIEnv * env, jobject, jlong handle, jint requested) {
+    return translated<jint>(env, 0, [&] {
+        const auto session = getSession(handle);
+        std::lock_guard<std::mutex> guard(session->operation);
+        checkCancelled(*session);
+        if (!session->context || session->requestedTokens != requested)
+            throw std::invalid_argument("Invalid context query");
+        return session->contextTokens;
     });
 }
 
@@ -341,7 +381,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
             texts.push_back(bytes(env, static_cast<jbyteArray>(contentValue.value), kMaxInputBytes - totalBytes));
             totalBytes += texts.back().size();
             hasUser = hasUser || roleNames.back() == "user";
-            rejectControlTokens(vocab, texts.back(), session->contextTokens);
+            rejectControlTokens(vocab, texts.back(), session->requestedTokens);
         }
         if (!hasUser) throw std::invalid_argument("A user message is required");
         const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
@@ -357,9 +397,11 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
         const int written = llama_chat_apply_template(chatTemplate, messages.data(), messages.size(), true,
                                                        formatted.data(), static_cast<int32_t>(formatted.size()));
         if (written != needed) throw std::runtime_error("Template formatting failed");
-        const auto tokens = tokenize(vocab, formatted, true, session->contextTokens);
-        if (tokens.empty() || tokens.size() + static_cast<size_t>(maxOutputTokens) > static_cast<size_t>(session->contextTokens))
+        const auto tokens = tokenize(vocab, formatted, true, session->requestedTokens);
+        if (!qwen_budget::fits(tokens.size(), maxOutputTokens, session->requestedTokens))
             throw std::invalid_argument("Context limit exceeded");
+        if (!qwen_budget::fits(tokens.size(), maxOutputTokens, session->contextTokens))
+            throw std::bad_alloc();
         session->batch = llama_batch_ext_init(session->context);
         session->sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
         if (!session->batch || !session->sampler) throw std::runtime_error("Generation setup failed");

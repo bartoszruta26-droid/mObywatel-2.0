@@ -104,7 +104,7 @@ internal class LlamaCppProvider(
                         it.assertCurrent()
                     }
                 }
-                val (bridge, handle, effectiveContext) = observePhase(DiagnosticStage.LLM_NATIVE_INIT) {
+                val (bridge, handle, plannedTokens) = observePhase(DiagnosticStage.LLM_NATIVE_INIT) {
                     val context = plannedContext(snapshot)
                     currentCoroutineContext().ensureActive()
                     operation.checkActive()
@@ -124,6 +124,9 @@ internal class LlamaCppProvider(
                     operation.checkActive()
                     model.assertCurrent()
                 }
+                val effectiveContext = bridge.activeContext(handle, plannedTokens)
+                check(effectiveContext in 128..plannedTokens)
+                sampledContext = effectiveContext
                 memoryProbe?.capture(LlamaMemoryPhase.AFTER_MODEL_LOAD, effectiveContext)
                 val inputTokens = observePhase(DiagnosticStage.LLM_CONTEXT_PREPARE) {
                     val count = bridge.prepare(

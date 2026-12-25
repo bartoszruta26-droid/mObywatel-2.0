@@ -69,7 +69,19 @@ internal object NextcloudAccountStore {
     @Synchronized fun clear(context: Context) = encrypted.save(context, emptyMap())
 }
 
-internal data class NextcloudItem(val label: String, val detail: String)
+internal data class NextcloudItem(val label: String, val detail: String, val noteId: Long? = null)
+
+internal fun nextcloudNoteId(value: Any?): Long? = when (value) {
+    is Long, is Int, is String -> value.toString().let { raw ->
+        raw.toLongOrNull()?.takeIf { it > 0 && it.toString() == raw }
+    }
+    else -> null
+}
+internal fun validatedNoteContent(expected: Long, actual: Any?, content: Any?): String {
+    require(nextcloudNoteId(actual) == expected && content is String)
+    return content
+}
+
 internal data class NextcloudUser(val uid: String)
 internal data class NextcloudTable(val id: Long, val title: String, val rowsCount: Int)
 internal data class NextcloudSelectionOption(val id: Long, val label: String)
@@ -358,7 +370,20 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
             val array = JSONArray(payload)
             (0 until minOf(array.length(), 200)).map { i ->
                 val item = array.getJSONObject(i)
-                NextcloudItem(item.optString("title", "Notatka").take(200), item.optString("category").take(200))
+                NextcloudItem(item.optString("title", "Notatka").take(200), item.optString("category").take(200),
+                    nextcloudNoteId(item.opt("id")))
+            }
+        }
+    }
+
+    fun noteContent(id: Long): String {
+        require(id > 0)
+        return observeCommunication(DiagnosticComponent.NEXTCLOUD, DiagnosticProtocol.HTTPS, DiagnosticStage.NOTES) {
+            val url = NextcloudUrls.endpoint(base, "index.php", "apps", "notes", "api", "v1", "notes", id.toString())
+            val payload = get(url)
+            observeServicePayload(DiagnosticComponent.NEXTCLOUD) {
+                val note = JSONObject(payload)
+                validatedNoteContent(id, note.opt("id"), note.opt("content"))
             }
         }
     }

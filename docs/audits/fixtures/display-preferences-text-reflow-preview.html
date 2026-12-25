@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 bartoszruta26-droid
+SPDX-License-Identifier: CC0-1.0
+-->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO · Wielkość i zawijanie tekstu</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: auto; padding: 1rem; max-inline-size: 40rem; font: 1em/1.5 system-ui; }
+  fieldset { min-inline-size: 0; }
+  label { display: block; min-block-size: 2rem; }
+  #proba { box-sizing: border-box; max-inline-size: 100%; padding: 1em;
+    border: 1px solid currentColor; line-height: 1.55; overflow-wrap: anywhere; }
+  fieldset:has(#tekst-wiekszy:checked) ~ #proba { font-size: 1.25em; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  @media (forced-colors: active) { :focus-visible { outline-color: Highlight; } }
+</style>
+<main>
+  <h1>DEMO: rozmiar tekstu</h1>
+  <p>Wybór dotyczy tylko próbki. Nie zmienia rozmiaru kontrolek i niczego nie zapisuje.</p>
+  <fieldset>
+    <legend>Rozmiar próbki</legend>
+    <label><input id="tekst-domyslny" type="radio" name="rozmiar" checked> Domyślny</label>
+    <label><input id="tekst-wiekszy" type="radio" name="rozmiar"> Większy</label>
+  </fieldset>
+  <section id="proba" aria-labelledby="tytul-proby">
+    <h2 id="tytul-proby">Próbka tekstu</h2>
+    <p>Zażółć gęślą jaźń. Wąska kolumna nie powinna ukrywać końca akapitu.</p>
+    <p>SamodzielnaPróbkaDługiegoSłowaBezSpacjiDoSprawdzeniaZawijaniaTekstu</p>
+  </section>
+  <p>Próba odbioru: klawiszami Tab i strzałkami wybierz „Większy”, a potem „Domyślny”. Przy powiększeniu strony sprawdź, czy da się przeczytać całe długie słowo bez przewijania w poziomie i czy pozostaje widoczny fokus. Sam kod nie potwierdza wyniku tej próby w przeglądarce.</p>
+</main>
+</html>

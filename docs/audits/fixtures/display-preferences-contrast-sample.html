@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Próbka kontrastu</title>
+<style>
+  body { max-inline-size: 40rem; margin: 2rem auto; padding-inline: 1rem; font: 1rem/1.55 system-ui; }
+  fieldset { min-inline-size: 0; }
+  input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .sample {
+    --paper: #ffffff; --ink: #1f2937; --muted: #4b5563; --strong: #111827;
+    margin-block-start: 1rem; padding: 1rem; border: 1px solid currentColor;
+    background: var(--paper); color: var(--ink); overflow-wrap: anywhere;
+  }
+  #contrast-dark:checked ~ .sample {
+    --paper: #111827; --ink: #f9fafb; --muted: #cbd5e1; --strong: #f9fafb;
+  }
+  .sample p { color: var(--muted); }
+  @media (prefers-contrast: more) and (forced-colors: none) {
+    .sample p { color: var(--strong); }
+    .sample { border-width: 2px; }
+  }
+  @media (forced-colors: active) {
+    .sample, .sample p { color: CanvasText; background: Canvas; }
+  }
+</style>
+<main>
+  <h1>Próbka kontrastu</h1>
+  <p>Motyw próbki można wybrać niezależnie od systemowego kontrastu. Ta strona nie zapisuje ustawień.</p>
+  <fieldset>
+    <legend>Motyw próbki</legend>
+    <input type="radio" name="sample-theme" id="contrast-light" checked>
+    <label for="contrast-light">Jasny</label>
+    <input type="radio" name="sample-theme" id="contrast-dark">
+    <label for="contrast-dark">Ciemny</label>
+    <div class="sample">
+      <strong>Przykładowy tytuł</strong>
+      <p>Tekst pomocniczy. Ustawienie większego kontrastu wzmacnia jego kolor i obrys próbki.</p>
+    </div>
+  </fieldset>
+</main>
+</html>

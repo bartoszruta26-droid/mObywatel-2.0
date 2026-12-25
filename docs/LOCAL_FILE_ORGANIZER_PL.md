@@ -66,6 +66,24 @@ Każdy z pominiętych wpisów głównego poziomu liczy się raz, nie według
 liczby plików w środku. Folder `notatki` w wyniku pochodzi z separatora
 `__` w nazwie, nie z kopiowania istniejącego drzewa.
 
+### `Processed: 0; skipped: N` nie oznacza pustego źródła
+
+Kod wyjścia 0 potwierdza, że polecenie zakończyło się bez błędu, ale nie
+gwarantuje żadnej nowej kopii. Jeśli `Processed: 0` i `skipped` jest większe
+od zera, wszystkie wpisy z listy wejściowej zostały pominięte. Pliki, które
+były wcześniej w katalogu wyniku, pozostają bez zmian. Zobacz
+[test pominięcia wszystkich wpisów](../tests/test_organizer_excluded_inputs.py).
+
+Jeżeli oczekiwany plik leży w podfolderze, wskaż ten podfolder jako źródło
+i inny, pusty katalog jako wynik. Jeżeli nazwa zaczyna się od `.` lub `_`,
+narzędzie pominie ją celowo. Nie zmieniaj nazw oryginałów tylko po to, żeby
+wymusić kopiowanie.
+
+Licznik odnosi się do listy z początku przebiegu. Katalog wyniku utworzony
+dopiero w trakcie tej próby nie zwiększa `skipped`, nawet jeśli znajduje się
+bezpośrednio w źródle. Istniejący już podfolder źródła jest pomijany jak
+każdy inny katalog. Zobacz [test listy wejściowej](../tests/test_organizer_source_snapshot.py).
+
 ### Puste źródło a pusty plik
 
 - Pusty katalog źródłowy daje `Processed: 0; skipped: 0`. Przebieg kończy się powodzeniem i przygotowuje wskazany katalog wynikowy, nawet jeśli jeszcze nie istnieje. Zobacz [test pustego źródła](../tests/test_organizer_empty_source_new_output.py).

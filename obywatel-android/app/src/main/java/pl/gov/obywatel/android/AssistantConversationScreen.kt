@@ -90,6 +90,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var metricsChatId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
+    var draftTarget by remember { mutableStateOf<ContentDraftTarget?>(null) }
+    var targetMenu by remember { mutableStateOf(false) }
     var externalStatus by remember { mutableStateOf("") }
     var showDictation by remember { mutableStateOf(false) }
     var includeLocalContext by remember(selectedId) { mutableStateOf(false) }
@@ -101,6 +103,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (selectedId != id) { lastReplyMetrics = null; metricsChatId = null }
         selectedId = id
         draft = ""
+        draftTarget = null
         showDictation = false
         managing = false
     }
@@ -136,6 +139,9 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     fun submit() {
         val question = draft.trim()
         if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
+        val target = draftTarget
+        if (target != null && management == null) return
+        val modelPrompt = target?.let { ContentDraftRequest(it, question).prompt() } ?: question
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
         val localContext = if (includeLocalContext && management != null && existingId != null) {
@@ -152,7 +158,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 generating = management != null
                 var completedMetrics: LocalReplyMetrics? = null
                 val reply = if (management == null) localAssistantHelp(question) else {
-                    management.generateLocalReply(question, localContext, onPreview = { text ->
+                    management.generateLocalReply(modelPrompt, if (target == null) localContext else emptyList(), onPreview = { text ->
                         provisionalReply = text
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
@@ -267,6 +273,9 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     Column(Modifier.padding(12.dp)) {
                         Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                        if (!message.user) {
+                            ReadingAction("Odpowiedź asystenta", message.text, message.endedByLimit)
+                        }
                         if (message.endedByLimit) {
                             Text("Osiągnięto limit generowania. Odpowiedź może być niepełna.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -327,17 +336,33 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             }
         }
         if (mode.local) {
-            OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
-                modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text("Wiadomość") },
-                enabled = !busy, minLines = 2, maxLines = 5)
             if (management != null) {
+                Box {
+                    OutlinedButton(onClick = { targetMenu = true }, enabled = !busy) {
+                        Text("Tryb: " + draftTargetLabel(draftTarget))
+                    }
+                    DropdownMenu(expanded = targetMenu, onDismissRequest = { targetMenu = false }) {
+                        (listOf<ContentDraftTarget?>(null) + ContentDraftTarget.entries).forEach { target ->
+                            DropdownMenuItem(text = { Text(draftTargetLabel(target)) }, onClick = {
+                                draftTarget = target
+                                targetMenu = false
+                            })
+                        }
+                    }
+                }
+                if (draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
+            }
+            OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
+                modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text(if (draftTarget == null) "Wiadomość" else "Temat szkicu") },
+                enabled = !busy, minLines = 2, maxLines = 5)
+            if (management != null && draftTarget == null) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = includeLocalContext, onCheckedChange = { includeLocalContext = it },
                         enabled = !busy && selectedId != null, modifier = Modifier.testTag("assistant-local-context"))
                     Text("Uwzględnij ostatnie dwie tury tej rozmowy (do 1000 znaków UTF-16)")
                 }
             }
-            Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Wyślij") }
+            Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (draftTarget == null) "Wyślij" else "Generuj szkic") }
             if (generating) OutlinedButton(onClick = { generationJob?.cancel() },
                 modifier = Modifier.fillMaxWidth().testTag("assistant-stop-generation")) { Text("Zatrzymaj generowanie") }
             if (settingsMode) OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
@@ -350,4 +375,12 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         Text("Historia jest szyfrowana i przechowywana lokalnie. Wiadomości nie są automatycznie przekazywane do ChatGPT ani AutoPilota.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+private fun draftTargetLabel(target: ContentDraftTarget?): String = when (target) {
+    null -> "Rozmowa"
+    ContentDraftTarget.EMAIL -> "Poczta"
+    ContentDraftTarget.JOOMLA -> "Artykuł Joomla"
+    ContentDraftTarget.MOODLE -> "Kurs Moodle"
+    ContentDraftTarget.NEXTCLOUD -> "Dokument Nextcloud"
 }

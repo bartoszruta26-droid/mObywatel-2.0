@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO: rozmiar tekstu w polach próbki</title>
+<style>
+  body { margin: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-inline-size: 34rem; }
+  .sample { margin-block: 1rem; padding: 0.75rem; border: 1px solid; }
+  .sample-large { font-size: 1.5em; }
+  .sample label { display: block; overflow-wrap: anywhere; }
+  .sample input, .sample select {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    font: inherit;
+    margin-block-end: 0.75em;
+  }
+</style>
+<main>
+  <h1>DEMO: tekst w natywnych polach</h1>
+  <p>Wpisy są fikcyjne. Zmiany w polach nie są zapisywane.</p>
+  <section class="sample" aria-labelledby="sample-regular-title">
+    <h2 id="sample-regular-title">Rozmiar zwykły</h2>
+    <label for="regular-note">Przykładowa notatka</label>
+    <input id="regular-note" type="text" value="Próba A" autocomplete="off">
+    <label for="regular-topic">Przykładowy temat</label>
+    <select id="regular-topic"><option>Jeżyny</option><option>Gruszki</option></select>
+  </section>
+  <section class="sample sample-large" aria-labelledby="sample-large-title">
+    <h2 id="sample-large-title">Rozmiar powiększony</h2>
+    <label for="large-note">Przykładowa notatka</label>
+    <input id="large-note" type="text" value="Próba B" autocomplete="off">
+    <label for="large-topic">Przykładowy temat</label>
+    <select id="large-topic"><option>Jeżyny</option><option>Gruszki</option></select>
+  </section>
+</main>

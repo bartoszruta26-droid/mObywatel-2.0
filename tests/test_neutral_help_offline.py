@@ -15,12 +15,22 @@ class ResourceReferences(HTMLParser):
         self.references = []
         self.fragment_navigation_overrides = []
         self.runtime_dependencies = []
+        self.fragment_targets = []
+        self.ids = {}
+        self.landmark_labels = []
         self.styles = []
         self.in_style = False
 
     def handle_starttag(self, tag, attrs):
         self.in_style = tag == "style"
         attributes = dict(attrs)
+        if "id" in attributes:
+            self.ids.setdefault(attributes["id"], []).append((tag, attributes))
+        href = attributes.get("href") or ""
+        if tag == "a" and href.startswith("#"):
+            self.fragment_targets.append(href[1:])
+        if tag in {"main", "section"} and "aria-labelledby" in attributes:
+            self.landmark_labels.extend(attributes["aria-labelledby"].split())
         if tag == "base" and "target" in attributes:
             self.fragment_navigation_overrides.append("base target")
         if tag == "a" and (attributes.get("href") or "").startswith("#"):
@@ -89,3 +99,35 @@ class NeutralHelpOfflineTests(unittest.TestCase):
             parsed.fragment_navigation_overrides, [],
             "Fragment links must not open another context or download the document.",
         )
+
+    def test_fragment_targets_are_unique_focusable_headings(self):
+        fixture = (
+            Path(__file__).resolve().parents[1]
+            / "docs" / "audits" / "fixtures" / "neutral-help-accordion.html"
+        )
+        parsed = ResourceReferences()
+        parsed.feed(fixture.read_text(encoding="utf-8"))
+        parsed.close()
+        self.assertTrue(parsed.fragment_targets)
+        for target in parsed.fragment_targets:
+            with self.subTest(target=target):
+                matches = parsed.ids.get(target, [])
+                self.assertEqual(len(matches), 1, "The fragment must name exactly one element.")
+                tag, attributes = matches[0]
+                self.assertIn(tag, {"h1", "h2"})
+                self.assertEqual(attributes.get("tabindex"), "-1")
+
+    def test_landmark_labels_name_exactly_one_heading(self):
+        fixture = (
+            Path(__file__).resolve().parents[1]
+            / "docs" / "audits" / "fixtures" / "neutral-help-accordion.html"
+        )
+        parsed = ResourceReferences()
+        parsed.feed(fixture.read_text(encoding="utf-8"))
+        parsed.close()
+        self.assertTrue(parsed.landmark_labels)
+        for label in parsed.landmark_labels:
+            with self.subTest(label=label):
+                matches = parsed.ids.get(label, [])
+                self.assertEqual(len(matches), 1, "Landmark names must not reference ambiguous IDs.")
+                self.assertIn(matches[0][0], {"h1", "h2"})
