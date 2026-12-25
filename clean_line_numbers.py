@@ -10,11 +10,13 @@ Changed files receive a sibling .bak copy before replacement.
 from __future__ import annotations
 
 import argparse
+import codecs
 import os
 import re
 import shutil
 import sys
 import tempfile
+from errno import ENAMETOOLONG
 from io import StringIO
 from pathlib import Path
 
@@ -37,8 +39,11 @@ def is_text_file(file_path: Path) -> bool:
     if file_path.suffix.lower() in BINARY_EXTENSIONS or file_path.name.lower().endswith(".bak") or file_path.is_symlink() or not file_path.is_file():
         return False
     try:
-        with file_path.open("r", encoding="utf-8") as stream:
-            stream.read(1024)
+        # A text stream can decode ahead and hide later file errors from the batch.
+        # Read one extra byte to distinguish EOF from a character split at the probe boundary.
+        with file_path.open("rb") as stream:
+            sample = stream.read(1025)
+        codecs.utf_8_decode(sample[:1024], "strict", len(sample) <= 1024)
         return True
     except (UnicodeDecodeError, PermissionError, OSError):
         return False
@@ -72,7 +77,9 @@ def _numbered_prefixes(content: str) -> tuple[list[str], list[int | None], int] 
                     prefix_width = width if prefix_width is None else min(prefix_width, width)
                 number_ends.append(match.end(1))
                 continue
-            if body == str(expected):
+            # A bare row may use the same decimal scripts as the other
+            # prefixes, but must not have leading zeros or a separator.
+            if body.isdecimal() and len(body) == len(str(expected)) and int(body) == expected:
                 number_ends.append(None)
                 continue
             return None
@@ -134,7 +141,13 @@ def process_file(file_path: Path, dry_run: bool = True) -> tuple[bool, str]:
             shutil.copyfileobj(source, destination)
         shutil.copystat(file_path, backup, follow_symlinks=False)
 
-        fd, temporary_name = tempfile.mkstemp(prefix=f".{file_path.name}.", dir=file_path.parent)
+        try:
+            fd, temporary_name = tempfile.mkstemp(prefix=f".{file_path.name}.", dir=file_path.parent)
+        except OSError as error:
+            if error.errno != ENAMETOOLONG:
+                raise
+            # The source and .bak may fit while the random staging suffix does not.
+            fd, temporary_name = tempfile.mkstemp(prefix=".line-clean.", dir=file_path.parent)
         try:
             # Keep ownership of the descriptor even if fdopen fails.
             try:
@@ -144,7 +157,8 @@ def process_file(file_path: Path, dry_run: bool = True) -> tuple[bool, str]:
                 os.close(fd)
             shutil.copystat(file_path, temporary_name, follow_symlinks=False)
             os.replace(temporary_name, file_path)
-        except Exception:
+        except (Exception, KeyboardInterrupt):
+            # An interrupted staging write is not a valid replacement either.
             try:
                 os.unlink(temporary_name)
             except OSError:
@@ -158,7 +172,11 @@ def process_file(file_path: Path, dry_run: bool = True) -> tuple[bool, str]:
 def rename_html_files(repo_path: Path, dry_run: bool = True) -> list[tuple[Path, Path]]:
     """Preview or rename *.ext.html files, refusing collisions and skipping non-regular files."""
     renamed: list[tuple[Path, Path]] = []
-    for root, dirs, files in os.walk(repo_path, followlinks=False):
+
+    def stop_on_scan_error(error: OSError) -> None:
+        raise error
+
+    for root, dirs, files in os.walk(repo_path, onerror=stop_on_scan_error, followlinks=False):
         dirs[:] = sorted(name for name in dirs if name not in SKIP_DIRS)
         # Plan from the original filenames so preview and write agree even if
         # applying one rename frees another candidate's destination.
@@ -182,6 +200,11 @@ def rename_html_files(repo_path: Path, dry_run: bool = True) -> list[tuple[Path,
     return renamed
 
 
+def _display_path(path: Path) -> str:
+    value = str(path)
+    return value if value.isprintable() else repr(value)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -193,7 +216,7 @@ def main() -> int:
     args = parser.parse_args()
     dry_run = not args.write
     repo_path = Path(__file__).resolve().parent
-    print(f"Processing repository: {repo_path}")
+    print(f"Processing repository: {_display_path(repo_path)}")
     print("PREVIEW ONLY — no files will be modified" if dry_run else "WRITE MODE — backups will be created")
 
     if args.rename:
@@ -206,12 +229,18 @@ def main() -> int:
                       file=sys.stderr)
             return 1
         for old, new in renames:
-            print(f"{old.relative_to(repo_path)} -> {new.relative_to(repo_path)}")
+            print(f"{_display_path(old.relative_to(repo_path))} -> {_display_path(new.relative_to(repo_path))}")
         rename_status = "candidates" if dry_run else "renamed"
         print(f"Rename summary: {rename_status}={len(renames)}")
 
     processed = cleaned = errors = 0
-    for root, dirs, files in os.walk(repo_path, followlinks=False):
+
+    def report_scan_error(error: OSError) -> None:
+        nonlocal errors
+        errors += 1
+        print(f"Error: directory scan incomplete: {error}", file=sys.stderr)
+
+    for root, dirs, files in os.walk(repo_path, onerror=report_scan_error, followlinks=False):
         dirs[:] = sorted(name for name in dirs if name not in SKIP_DIRS)
         for name in sorted(files):
             path = Path(root) / name
@@ -222,6 +251,10 @@ def main() -> int:
             if success:
                 cleaned += 1
                 print(f"{path.relative_to(repo_path)}: {message}")
+                if dry_run:
+                    backup = path.with_name(path.name + ".bak")
+                    if backup.exists() or backup.is_symlink():
+                        print(f"{path.relative_to(repo_path)}: Write blocked by existing backup: {backup.name}")
             elif message == SKIPPED_NUL:
                 print(f"{path.relative_to(repo_path)}: {message}")
             elif message.startswith("Error:") or message.startswith("Backup already exists"):

@@ -158,6 +158,25 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(item.label, fontWeight = FontWeight.Bold)
                                                 if (item.detail.isNotBlank()) Text(item.detail, style = MaterialTheme.typography.bodySmall)
+                                                val noteId = item.noteId
+                                                if (selected == NextcloudModule.NOTES && noteId != null) {
+                                                    var preview by remember(saved, noteId) {
+                                                        mutableStateOf<pl.gov.obywatel.android.ai.tts.domain.BoundedReadingInput?>(null)
+                                                    }
+                                                    TextButton(enabled = !busy, onClick = {
+                                                        operation {
+                                                            preview = withContext(Dispatchers.IO) {
+                                                                val content = NextcloudClient(saved).noteContent(noteId)
+                                                                pl.gov.obywatel.android.ai.tts.domain.limitReadingInput(content)
+                                                            }
+                                                        }
+                                                    }) { Text("Pobierz treść i otwórz podgląd") }
+                                                    preview?.let { note ->
+                                                        ReadingPreview("Notatka Nextcloud", note.text, note.truncated) {
+                                                            preview = null
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -167,7 +186,7 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                                 NextcloudModule.PASSWORDS -> Text("Własny magazyn haseł otwiera się w przeglądarce. Natywny adapter sesji, odblokowania i szyfrowania Passwords wymaga dalszej implementacji. Hasła nie są pobierane do AI, schowka ani powiadomień.")
                                 NextcloudModule.FILES -> Text("Pierwszy etap: odczyt listy głównego katalogu WebDAV. Nawigacja folderów, pobieranie i zapisywanie plików wymagają dalszego wdrożenia.")
                                 NextcloudModule.TABLES -> Text("Odczyt tabel i wierszy, edycja tekstu, liczb, dat, godzin i pól logicznych. Złożone typy pól edytuj w module WWW.")
-                                NextcloudModule.NOTES -> Text("Pierwszy etap: lista tytułów i kategorii. Edycja treści, wersjonowanie oraz synchronizacja wymagają dalszego wdrożenia.")
+                                NextcloudModule.NOTES -> Text("Treść notatki pobierasz osobno. Podgląd i lektor obejmują do 10 000 znaków. Edycja i synchronizacja zmian są niedostępne.")
                                 NextcloudModule.CALENDAR, NextcloudModule.TASKS -> {
                                     Text("Pierwszy etap: odczyt kolekcji CalDAV. Import zdarzeń i zadań, cykliczność oraz synchronizacja wymagają dalszego wdrożenia.")
                                     CollapsibleGraphicSettingsSection("Termin urzędowy – przypomnienie") { OfficialDeadlinePanel() }

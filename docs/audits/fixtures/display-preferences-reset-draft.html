@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO · przed przywróceniem ustawień</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { max-inline-size: 41rem; margin: auto; padding: 1rem; font: 1rem/1.55 system-ui; }
+  form { margin-block: 1rem; padding: .8rem; border: 1px solid currentColor; }
+  label { display: block; margin-block: .4rem; }
+  .sample { padding: .6rem; border: 1px solid currentColor; overflow-wrap: anywhere; }
+  form:has(option[value="dark"]:checked) .sample { color: #f5f7fa; background: #192732; }
+  form:has(option[value="large"]:checked) .sample { font-size: 1.5rem; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  @media (forced-colors: active) {
+    .sample { color: CanvasText; background: Canvas; }
+    :focus-visible { outline-color: Highlight; }
+  }
+</style>
+<main>
+<h1>DEMO: przywrócenie szkicu wyglądu</h1>
+<p>Każdy z dwóch paneli ma osobny szkic. W pierwszym zmień motyw i rozmiar, potem
+  zmień rozmiar w drugim. Przywróć pierwszy szkic i sprawdź, czy tylko jego
+  pola wróciły do wartości początkowych. Nie zapisuje to żadnych danych.</p>
+<form id="first-draft" aria-labelledby="first-title">
+  <h2 id="first-title">Próbka A</h2>
+  <label>Motyw
+    <select name="theme"><option value="system" selected>Systemowy</option><option value="dark">Ciemny</option></select>
+  </label>
+  <label>Rozmiar
+    <select name="text-size"><option value="normal" selected>Zwykły</option><option value="large">Duży</option></select>
+  </label>
+  <p class="sample">Przykładowy tekst, wyłącznie w próbce A.</p>
+  <button type="reset">Przywróć szkic A</button>
+</form>
+<form id="second-draft" aria-labelledby="second-title">
+  <h2 id="second-title">Próbka B</h2>
+  <label>Motyw
+    <select name="theme"><option value="system">Systemowy</option><option value="dark" selected>Ciemny</option></select>
+  </label>
+  <label>Rozmiar
+    <select name="text-size"><option value="normal" selected>Zwykły</option><option value="large">Duży</option></select>
+  </label>
+  <p class="sample">Przykładowy tekst, wyłącznie w próbce B.</p>
+  <button type="reset">Przywróć szkic B</button>
+</form>
+</main>
+</html>

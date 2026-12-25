@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Próbka motywu</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { max-inline-size: 40rem; margin: 2rem auto; padding-inline: 1rem; font: 1rem/1.5 system-ui; }
+  fieldset { min-inline-size: 0; }
+  input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .sample { color: #17212e; background: #f8fafc; border: 1px solid currentColor; margin-block-start: 1rem; padding: 1rem; }
+  #theme-dark:checked ~ .sample { color: #f1f5f9; background: #1e293b; }
+  @media (prefers-color-scheme: dark) {
+    #theme-system:checked ~ .sample { color: #f1f5f9; background: #1e293b; }
+  }
+  @media (forced-colors: active) {
+    :is(#theme-system, #theme-dark, #theme-light):checked ~ .sample { color: CanvasText; background: Canvas; }
+  }
+</style>
+<main>
+  <h1>Próbka motywu</h1>
+  <p>Wybór zmienia tylko próbkę. Nie zapisuje ustawień i nie zmienia motywu strony.</p>
+  <fieldset>
+    <legend>Motyw próbki</legend>
+    <input type="radio" name="sample-theme" id="theme-system" checked>
+    <label for="theme-system">Systemowy</label>
+    <input type="radio" name="sample-theme" id="theme-light">
+    <label for="theme-light">Jasny</label>
+    <input type="radio" name="sample-theme" id="theme-dark">
+    <label for="theme-dark">Ciemny</label>
+    <div class="sample"><strong>Przykładowy tekst</strong><br>Ta ramka pokazuje wybraną paletę.</div>
+  </fieldset>
+</main>
+</html>

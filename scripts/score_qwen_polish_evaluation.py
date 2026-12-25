@@ -5,6 +5,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import stat
 from pathlib import Path
@@ -26,19 +27,29 @@ def invalid_constant(_):
     raise ValueError("Invalid JSON constant")
 
 
+def finite_number(raw):
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("Non-finite JSON number")
+    return value
+
+
 def read_json(path):
     if not stat.S_ISREG(path.stat().st_mode):
         raise ValueError("Expected regular file")
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) |
                  getattr(os, "O_BINARY", 0))
     with os.fdopen(fd, "rb") as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+        info = os.fstat(stream.fileno())
+        if info.st_size > MAX_BYTES:
+            raise ValueError("Input exceeds limit")
+        if not stat.S_ISREG(info.st_mode):
             raise ValueError("Expected regular file")
         raw = stream.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("Input exceeds limit")
     return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_pairs,
-                      parse_constant=invalid_constant)
+                      parse_constant=invalid_constant, parse_float=finite_number)
 
 
 def valid_text(value):

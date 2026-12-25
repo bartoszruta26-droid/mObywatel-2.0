@@ -29,9 +29,12 @@ class OrganizerStopAfterCopyFailure(unittest.TestCase):
                 return copy_original(original, target)
 
             with patch("organize_files.shutil.copy2", side_effect=copy_until_failure):
-                with self.assertRaisesRegex(OSError, "Files fully copied before failure: 1"):
+                with self.assertRaisesRegex(OSError, "Files fully copied before failure: 1") as failure:
                     organize_files(str(source), str(output))
 
+            self.assertIn(f"Check {str(output / 'b.txt')!r} for an incomplete copy before retrying.",
+                          str(failure.exception))
+            self.assertEqual((output / "b.txt").read_bytes(), b"sec")
             self.assertEqual(attempted, ["a.txt", "b.txt"])
             self.assertEqual((output / "a.txt").read_bytes(), fixtures["a.txt"])
             self.assertFalse((output / "c.txt").exists())

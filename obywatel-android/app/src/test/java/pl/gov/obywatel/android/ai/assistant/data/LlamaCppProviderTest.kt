@@ -186,6 +186,21 @@ class LlamaCppProviderTest {
         provider.release()
     }
 
+    @Test fun reducedContextIsReportedAfterLoading() = runBlocking {
+        val samples = mutableListOf<LlamaMemorySample>()
+        val bridge = object : FakeBridge(listOf("OK".toByteArray())) {
+            override fun activeContext(handle: Long, requested: Int) = 1024
+        }
+        val provider = LlamaCppProvider(source(), { bridge },
+            memoryProbe = LlamaMemoryProbe({ 1024L }, { samples.add(it) }))
+        val events = provider.generate(request()).toList()
+        assertTrue(events.last() is LlmEvent.Completed)
+        assertEquals(2048, samples.first().contextTokens)
+        assertEquals(LlamaMemoryPhase.entries.toList(), samples.map { it.phase })
+        assertTrue(samples.drop(1).all { it.contextTokens == 1024 })
+        provider.release()
+    }
+
     @Test fun unavailableMemoryProbeDoesNotBreakLocalGeneration() = runBlocking {
         val bridge = FakeBridge(listOf("OK".toByteArray()))
         val provider = LlamaCppProvider(source(), { bridge },

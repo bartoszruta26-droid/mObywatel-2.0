@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors -->
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Próbka ustawień ruchu</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { max-inline-size: 40rem; margin: 2rem auto; padding-inline: 1rem; font: 1rem/1.5 system-ui; }
+  .track { margin-block: 0.75rem; min-block-size: 2.5rem; border: 1px solid currentColor; overflow: hidden; }
+  .sample { display: block; inline-size: 1.25rem; block-size: 1.25rem; margin: .625rem; background: currentColor; }
+  input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .system-message { display: none; }
+  @keyframes sample-slide {
+    from { transform: translateX(0); }
+    to { transform: translateX(2rem); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #show-motion:checked ~ .track .sample { animation: sample-slide 650ms ease-out 1 both; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .system-message { display: block; }
+  }
+</style>
+<main>
+  <h1>Próbka ustawień ruchu</h1>
+  <p>To samodzielny przykład. Nie zapisuje ustawień i nie zmienia wyglądu innych stron.</p>
+  <section aria-labelledby="sample-title">
+    <h2 id="sample-title">Jednorazowy ruch próbki</h2>
+    <p id="motion-description">Domyślnie próbka jest nieruchoma. Odznacz pole, aby wrócić do widoku bez ruchu.</p>
+    <input type="checkbox" id="show-motion" aria-describedby="motion-description">
+    <label for="show-motion">Pokaż ruch próbki, jeśli pozwalają ustawienia systemu</label>
+    <p class="system-message">System ogranicza ruch. Próbka pozostanie nieruchoma.</p>
+    <div class="track" aria-hidden="true"><span class="sample"></span></div>
+  </section>
+</main>
+</html>
