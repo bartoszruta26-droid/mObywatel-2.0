@@ -211,12 +211,18 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                     DropdownMenu(expanded = sourceLanguageExpanded, onDismissRequest = { sourceLanguageExpanded = false }) {
                         languages.forEach { language ->
                             DropdownMenuItem(text = { Text(language.englishName) }, onClick = {
-                                sourceLanguage = language.code
+                                if (sourceLanguage != language.code) {
+                                    translationValues.keys.filterNot { it.substringAfter("|").startsWith("label:") }.toList().forEach { translationValues.remove(it) }
+                                    sourceLanguage = language.code
+                                }
                                 sourceLanguageExpanded = false
                             })
                         }
                         DropdownMenuItem(text = { Text("Other") }, onClick = {
-                            sourceLanguage = "other"
+                            if (sourceLanguage != "other") {
+                                translationValues.keys.filterNot { it.substringAfter("|").startsWith("label:") }.toList().forEach { translationValues.remove(it) }
+                                sourceLanguage = "other"
+                            }
                             sourceLanguageExpanded = false
                         })
                     }
@@ -361,7 +367,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                             values[key] = nextValue
                         }
                     },
-                    label = { Text(definition.label) },
+                    label = { Text(if (sourceLanguage == "en") definition.label else translationValues["$sourceLanguage|label:${definition.key}"] ?: definition.label) },
                     placeholder = {
                         if (definition.placeholder.isNotBlank()) Text(
                             if (isIsoDateField(definition.key, definition.label, definition.placeholder))
@@ -469,9 +475,9 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                         val requestSourceLanguage = sourceLanguage
                         var completed = 0
                         var failed = 0
-                        val eligible = definitions.filter { definition -> values[fieldKey(definition.key)].orEmpty().isNotBlank() }
+                        val eligible = definitions.filterNot { it.key == "sourceLanguage" || it.key == "targetLanguages" }
                         selectedTargets.filterValues { it }.keys.toList().forEach { target ->
-                            if (target.substringBefore('-') == sourceLanguage.substringBefore('-')) return@forEach
+                            if (target.substringBefore('-') == requestSourceLanguage.substringBefore('-')) return@forEach
                             eligible.forEach { definition ->
                                 val key = definition.key
                                 // Capture the clinical value before any translation request. Labels and
@@ -500,12 +506,12 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                     if (translatedLabel.isNotBlank()) translationValues["$target|label:$key"] = translatedLabel
                                     else failed++
                                 }.onFailure { failed++ }
-                                if (sourceLanguage != "en") {
+                                if (requestSourceLanguage != "en") {
                                     val sourceLabelResult = runCatching {
-                                        provider.translate(definition.label, "en", sourceLanguage).trim()
+                                        provider.translate(definition.label, "en", requestSourceLanguage).trim()
                                     }
                                     sourceLabelResult.onSuccess { translatedLabel ->
-                                        if (translatedLabel.isNotBlank()) translationValues["$sourceLanguage|label:$key"] = translatedLabel
+                                        if (translatedLabel.isNotBlank()) translationValues["$requestSourceLanguage|label:$key"] = translatedLabel
                                         else failed++
                                     }.onFailure { failed++ }
                                 }
