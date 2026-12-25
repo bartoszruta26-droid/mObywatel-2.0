@@ -476,7 +476,20 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                         var completed = 0
                         var failed = 0
                         val eligible = definitions.filterNot { it.key == "sourceLanguage" || it.key == "targetLanguages" }
-                        selectedTargets.filterValues { it }.keys.toList().forEach { target ->
+                        val requestTargets = selectedTargets.filterValues { it }.keys.toList()
+                        if (requestSourceLanguage != "en") {
+                            eligible.forEach { definition ->
+                                val key = definition.key
+                                val sourceLabelResult = runCatching {
+                                    provider.translate(definition.label, "en", requestSourceLanguage).trim()
+                                }
+                                sourceLabelResult.onSuccess { translatedLabel ->
+                                    if (translatedLabel.isNotBlank()) translationValues["$requestSourceLanguage|label:$key"] = translatedLabel
+                                    else failed++
+                                }.onFailure { failed++ }
+                            }
+                        }
+                        requestTargets.forEach { target ->
                             if (target.substringBefore('-') == requestSourceLanguage.substringBefore('-')) return@forEach
                             eligible.forEach { definition ->
                                 val key = definition.key
@@ -506,15 +519,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                     if (translatedLabel.isNotBlank()) translationValues["$target|label:$key"] = translatedLabel
                                     else failed++
                                 }.onFailure { failed++ }
-                                if (requestSourceLanguage != "en") {
-                                    val sourceLabelResult = runCatching {
-                                        provider.translate(definition.label, "en", requestSourceLanguage).trim()
-                                    }
-                                    sourceLabelResult.onSuccess { translatedLabel ->
-                                        if (translatedLabel.isNotBlank()) translationValues["$requestSourceLanguage|label:$key"] = translatedLabel
-                                        else failed++
-                                    }.onFailure { failed++ }
-                                }
+
                             }
                         }
                         translating = false
