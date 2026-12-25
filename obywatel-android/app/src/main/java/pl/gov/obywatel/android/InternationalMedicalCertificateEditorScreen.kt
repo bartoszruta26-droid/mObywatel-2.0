@@ -569,8 +569,10 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                 label = { Text("Nazwa pola w tłumaczeniu") },
                                 placeholder = { Text("Etykieta nie została przetłumaczona — ponów tłumaczenie") },
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(value = translationValues[translationKey].orEmpty(),
-                                onValueChange = { translationValues[translationKey] = it },
+                            val translatable = isMedicalCertificateTranslatableField(definition.key)
+                            OutlinedTextField(value = if (translatable) translationValues[translationKey].orEmpty() else values[fieldKey(definition.key)].orEmpty(),
+                                onValueChange = { if (translatable) translationValues[translationKey] = it },
+                                readOnly = !translatable,
                                 label = { Text(translatedLabel.ifBlank { "Treść medyczna — brak tłumaczenia etykiety" }) },
                                 placeholder = { Text("Brak tłumaczenia treści medycznej — ponów tłumaczenie") },
                                 modifier = Modifier.fillMaxWidth(),
@@ -606,8 +608,9 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                     translationValues["$target|label:" + definition.key]
                                         ?: if (target == "en") definition.label else "[Etykieta nieprzetłumaczona]"
                                 ),
-                                targetValue = translationValues["$target|" + definition.key]
-                                    ?: if (isMedicalCertificateTranslatableField(definition.key)) "[Brak tłumaczenia treści medycznej]" else sourceValue
+                                targetValue = if (isMedicalCertificateTranslatableField(definition.key)) {
+                                    translationValues["$target|" + definition.key] ?: "[Brak tłumaczenia treści medycznej]"
+                                } else sourceValue
                             )
                         }
                     }
@@ -708,7 +711,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
 
 internal fun isMedicalCertificateTranslatableField(fieldKey: String): Boolean {
     val key = fieldKey.lowercase()
-    val protectedTokens = listOf("date", "number", "code", "id", "phone", "email", "postal", "zip", "icd", "height", "weight", "pressure", "pulse", "temperature", "saturation", "signature")
+    val protectedTokens = listOf("date", "number", "code", "id", "phone", "email", "postal", "zip", "icd", "icf", "height", "weight", "pressure", "pulse", "temperature", "saturation", "signature")
     return protectedTokens.none { it in key } && !key.endsWith("name")
 }
 
