@@ -38,7 +38,11 @@ internal fun createBilingualMedicalCertificatePdf(
     val output = ByteArrayOutputStream()
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 36f
+    val compact = sideBySideFields && documentTitle == "FOREIGN PRESCRIPTION / RECEPTA ZAGRANICZNA"
+    val margin = if (compact) 28f else 36f
+    val rowPadding = if (compact) 5f else 10f
+    val rowSpacing = if (compact) 2f else 5f
+    val lineHeight = if (compact) 10f else 11.5f
     val contentWidth = pageWidth - margin * 2
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -60,7 +64,14 @@ internal fun createBilingualMedicalCertificatePdf(
     var y = 0f
 
     fun finishPage() {
-        page?.let(document::finishPage)
+        page?.let { current ->
+            val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 8f
+                textAlign = Paint.Align.CENTER
+            }
+            current.canvas.drawText(pageNumber.toString(), pageWidth / 2f, pageHeight - 16f, footer)
+            document.finishPage(current)
+        }
         page = null
         canvas = null
     }
@@ -136,20 +147,19 @@ internal fun createBilingualMedicalCertificatePdf(
         val rightLabels = wrapLines(field.targetLabel, headingPaint, columnWidth)
         val left = leftLabels + wrapLines(field.sourceValue, bodyPaint, columnWidth)
         val right = rightLabels + wrapLines(field.targetValue, bodyPaint, columnWidth)
-        val lineHeight = bodyPaint.textSize + 3f
         val bottom = pageHeight - margin - 24f
         val total = maxOf(left.size, right.size)
         var offset = 0
         while (offset < total) {
-            var capacity = ((bottom - y - 10f) / lineHeight).toInt()
-            if (capacity < 1 || (offset == 0 && capacity < total && total * lineHeight + 10f <= bottom - margin - 36f)) {
+            var capacity = ((bottom - y - rowPadding) / lineHeight).toInt()
+            if (capacity < 1 || (offset == 0 && capacity < total && total * lineHeight + rowPadding <= bottom - margin - 36f)) {
                 finishPage()
                 startPage()
-                capacity = ((bottom - y - 10f) / lineHeight).toInt()
+                capacity = ((bottom - y - rowPadding) / lineHeight).toInt()
             }
             check(capacity > 0) { "PDF header leaves no space for document fields" }
             val count = minOf(capacity, total - offset)
-            val rowHeight = count * lineHeight + 10f
+            val rowHeight = count * lineHeight + rowPadding
             canvas!!.drawLine(margin + columnWidth + gap / 2f, y - 7f, margin + columnWidth + gap / 2f, y + rowHeight - 4f, borderPaint)
             for (index in offset until offset + count) {
                 val lineY = y + (index - offset) * lineHeight
@@ -162,7 +172,7 @@ internal fun createBilingualMedicalCertificatePdf(
             }
             y += rowHeight
             canvas!!.drawLine(margin, y - 3f, margin + contentWidth, y - 3f, borderPaint)
-            y += 5f
+            y += rowSpacing
             offset += count
         }
     }
@@ -189,7 +199,8 @@ internal fun createBilingualMedicalCertificatePdf(
             "Specialty: " + doctorSpecialty.ifBlank { "not provided" },
             "Professional licence / register number: " + doctorRegister.ifBlank { "not provided" }
         )
-        val panelHeight = 78f
+        val panelWidthForMeasure = contentWidth - 220f
+        val panelHeight = maxOf(78f, 29f + stampLines.sumOf { wrapLines(it, mutedPaint, panelWidthForMeasure - 12f).size } * 9f)
         if (y + panelHeight + 85f > pageHeight - margin) {
             finishPage()
             startPage()
@@ -206,10 +217,8 @@ internal fun createBilingualMedicalCertificatePdf(
         panelY += 13f
         stampLines.forEach { line ->
             wrapLines(line, mutedPaint, panelWidth - 12f).forEach { wrapped ->
-                if (panelY < panelTop + panelHeight - 3f) {
-                    canvas!!.drawText(wrapped, panelLeft + 6f, panelY, mutedPaint)
-                    panelY += 9f
-                }
+                canvas!!.drawText(wrapped, panelLeft + 6f, panelY, mutedPaint)
+                panelY += 9f
             }
         }
         val signatureY = panelTop + panelHeight - 8f
