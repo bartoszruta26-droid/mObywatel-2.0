@@ -8,6 +8,20 @@ import org.junit.Test
 
 class InternationalMedicalCertificateTest {
     @Test
+    fun protectedMedicalFieldsAreNotTranslated() {
+        listOf("icf", "icfCategory", "icd10", "patientId", "birthDate",
+            "phone", "email", "postalCode", "patientName", "weight", "signature")
+            .forEach { key -> assertFalse(key, isMedicalCertificateTranslatableField(key)) }
+    }
+
+    @Test
+    fun clinicalNarrativeFieldsRemainTranslatable() {
+        listOf("diagnosis", "chiefComplaint", "medicalHistory", "prognosis",
+            "recommendations", "functionalLimitations", "workCapacity")
+            .forEach { key -> assertTrue(key, isMedicalCertificateTranslatableField(key)) }
+    }
+
+    @Test
     fun supportedLanguagesIncludeRequestedLanguagesAndBelgianVariants() {
         val codes = MedicalCertificateLanguages.supported.map { it.code }.toSet()
         assertTrue(codes.containsAll(setOf(
