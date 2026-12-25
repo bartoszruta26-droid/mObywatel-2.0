@@ -8,6 +8,19 @@ import org.junit.Test
 
 class InternationalMedicalCertificateTest {
     @Test
+    fun translationPreservesMeasurementMagnitudeAndUnitPairs() {
+        val source = "Dose 2.5 mg and 10 ml"
+        assertTrue(isValidMedicalCertificateValueTranslation(source,
+            "Dawka 2,5 mg i 10 mL", "Treatment"))
+        listOf("Dawka 2,5 g i 10 ml", "Dawka 2,5 ml i 10 mg",
+            "Dawka 2,5 i 10 ml", "Dawka -2,5 mg i 10 ml").forEach {
+            assertFalse(it, isValidMedicalCertificateValueTranslation(source, it, "Treatment"))
+        }
+        assertTrue(isValidMedicalCertificateValueTranslation("Dose 50 µg",
+            "Dawka 50 mcg", "Treatment"))
+    }
+
+    @Test
     fun translationPreservesNumericValuesWithLocalizedDecimalSeparator() {
         val source = "Dose 2.5 mg twice daily for 7 days"
         assertTrue(isValidMedicalCertificateValueTranslation(source,
