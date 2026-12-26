@@ -33,4 +33,24 @@ class AssistantTasksTest {
             assertTrue(task.prompt(source)!!.endsWith(source))
         }
     }
+
+    @Test fun medicalRoutesNeverAcceptAnEditorIdOrAction() {
+        assertEquals("Recepta" to "", assistantRoute("Otwórz formularz recepty."))
+        assertEquals("Lekarze" to "", assistantRoute("/lekarze"))
+        assertNull(assistantRoute("/recepta zapisz"))
+        assertTrue(isDocumentCommand("/recepta zapisz"))
+        assertEquals("Zaświadczenia" to "TEST-02", assistantRoute("/zaświadczenia TEST-02"))
+        assertEquals("Zaświadczenia" to "", assistantRoute("/zaswiadczenia"))
+        assertNull(assistantRoute("tekst /recepta"))
+    }
+
+    @Test fun searchOnlyUsesNumberAndPatientName() {
+        val fields = mapOf("doc_international_medical_certificate_documentNumber" to "TEST-02",
+            "doc_international_medical_certificate_patientName" to "Osoba Próbna",
+            "diagnosis" to "niewidoczne")
+        assertTrue(certificateMatches(fields, "test-02"))
+        assertTrue(certificateMatches(fields, " PRÓBNA "))
+        assertFalse(certificateMatches(fields, "niewidoczne"))
+        assertTrue(certificateMatches(emptyMap(), ""))
+    }
 }

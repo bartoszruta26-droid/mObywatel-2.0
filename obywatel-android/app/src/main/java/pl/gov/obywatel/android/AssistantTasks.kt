@@ -133,8 +133,20 @@ internal fun AssistantBrowser(initial: String) {
     }
 }
 
+internal fun isDocumentCommand(input: String): Boolean =
+    input.trim().takeWhile { !it.isWhitespace() }.lowercase() in
+        setOf("/recepta", "/lekarze", "/zaswiadczenia", "/zaświadczenia")
+
 internal fun assistantRoute(input: String): Pair<String, String>? {
     val text = input.trim()
+    val normalized = text.lowercase().removeSuffix(".")
+    when (normalized) {
+        "/recepta", "otwórz receptę", "otwórz formularz recepty", "otwórz receptę zagraniczną" -> return "Recepta" to ""
+        "/lekarze", "otwórz katalog lekarzy" -> return "Lekarze" to ""
+        "otwórz zaświadczenia", "otwórz zaświadczenia medyczne" -> return "Zaświadczenia" to ""
+    }
+    if (text.substringBefore(' ').lowercase() in setOf("/zaswiadczenia", "/zaświadczenia"))
+        return "Zaświadczenia" to text.substringAfter(' ', "").trim()
     if (text.equals("odbierz pocztę", true) || text == "/poczta") return "Poczta" to ""
     val dest = when (text.substringBefore(' ').lowercase()) {
         "/www" -> "WWW"

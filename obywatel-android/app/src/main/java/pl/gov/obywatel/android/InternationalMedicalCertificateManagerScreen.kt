@@ -29,12 +29,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.UUID
 
+internal fun certificateMatches(values: Map<String, String>, query: String): Boolean {
+    val term = query.trim()
+    return term.isEmpty() || listOf("documentNumber", "patientName").any {
+        values["doc_international_medical_certificate_" + it]?.contains(term, ignoreCase = true) == true
+    }
+}
+
+@Composable
+internal fun InternationalMedicalCertificateManagerScreen(onBack: () -> Unit, onEdit: (String) -> Unit) =
+    InternationalMedicalCertificateManagerScreen(onBack, onEdit, "")
+
 @Composable
 internal fun InternationalMedicalCertificateManagerScreen(
     onBack: () -> Unit,
-    onEdit: (String) -> Unit
+    onEdit: (String) -> Unit,
+    initialSearch: String
 ) {
     val context = LocalContext.current
+    var query by remember(initialSearch) { mutableStateOf(initialSearch) }
     var refresh by remember { mutableStateOf(0) }
     var showDoctorDirectory by remember { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
@@ -60,8 +73,14 @@ internal fun InternationalMedicalCertificateManagerScreen(
         } else if (records.getOrThrow().isEmpty()) {
             Text("Brak zapisanych zaświadczeń.")
         } else {
+            androidx.compose.material3.OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                label = { Text("Numer dokumentu lub pacjent") }, modifier = Modifier.fillMaxWidth()
+            )
+            val matches = remember(records, query) { records.getOrThrow().filter { certificateMatches(it.second, query) } }
+            if (matches.isEmpty()) Text("Brak pasujących zaświadczeń.")
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(records.getOrThrow(), key = { it.first }) { (id, values) ->
+                items(matches, key = { it.first }) { (id, values) ->
                     val title = values["doc_international_medical_certificate_documentNumber"]
                         ?.takeIf { it.isNotBlank() }
                         ?: values["doc_international_medical_certificate_patientName"]?.takeIf { it.isNotBlank() }

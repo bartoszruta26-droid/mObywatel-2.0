@@ -104,11 +104,25 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         payload = text
         tool = name
     }
+    var certificateId by remember(tool) { mutableStateOf<String?>(null) }
     tool?.let { name ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { tool = null; payload = "" },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = {
+            if (certificateId != null) certificateId = null else { tool = null; payload = "" }
+        },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
             Surface(Modifier.fillMaxSize()) {
                 if (name == "Poczta") MailInboxScreen(syncOnOpen = true, onBack = { tool = null })
+                else if (name == "Recepta") ForeignPrescriptionEditorScreen { tool = null }
+                else if (name == "Lekarze") MedicalDoctorDirectoryScreen { tool = null }
+                else if (name == "Zaświadczenia") {
+                    val id = certificateId
+                    if (id == null) InternationalMedicalCertificateManagerScreen(
+                        onBack = { tool = null; payload = "" },
+                        onEdit = { certificateId = it },
+                        initialSearch = payload
+                    )
+                    else key(id) { InternationalMedicalCertificateEditorScreen(id) { certificateId = null } }
+                }
                 else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { tool = null; payload = "" }) { Text("Wróć do rozmowy") }
@@ -178,15 +192,24 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         val target = draftTarget
         if (target != null && !hasEngine) return
         val writing = task
+        if (isDocumentCommand(question) && (writing != null || target != null)) {
+            status = "Przełącz na tryb Rozmowa, aby otworzyć formularz."
+            return
+        }
         if (writing == AssistantTask.COMMAND) {
             openTool("Android", draft)
             return
         }
         if (target == null && writing == null) {
             assistantRoute(question)?.let { (name, value) ->
+                if (name in setOf("Recepta", "Lekarze", "Zaświadczenia")) draft = ""
                 openTool(name, value)
                 return
             }
+        }
+        if (isDocumentCommand(question)) {
+            status = "Wybierz tryb Rozmowa. Użyj /recepta lub /lekarze bez danych albo /zaswiadczenia z numerem lub nazwiskiem."
+            return
         }
         val modelPrompt = if (writing != null) writing.prompt(question) else target?.let { ContentDraftRequest(it, question).prompt() } ?: question
         if (modelPrompt == null || modelPrompt.length > 2000) {
@@ -426,6 +449,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 else if (task != null || draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
             }
             CollapsibleGraphicSettingsSection("Narzędzia asystenta") {
+                Text("Dokumenty medyczne", fontWeight = FontWeight.SemiBold)
+                Text("/recepta otwiera formularz, /lekarze katalog, a /zaswiadczenia z numerem lub nazwiskiem wyszukuje dokument lokalnie.")
+                OutlinedButton(enabled = !busy, onClick = { openTool("Recepta") }) { Text("Recepta zagraniczna") }
+                OutlinedButton(enabled = !busy, onClick = { openTool("Zaświadczenia") }) { Text("Zaświadczenia medyczne") }
+                OutlinedButton(enabled = !busy, onClick = { openTool("Lekarze") }) { Text("Katalog lekarzy") }
                 Text("W rozmowie wpisz /poczta, /www hasło, /chatgpt polecenie lub /android polecenie. Przekazanie wymaga zatwierdzenia.")
                 OutlinedButton(enabled = !busy, onClick = { openTool("Poczta") }) { Text("Odbierz pocztę") }
                 OutlinedButton(enabled = !busy, onClick = { openTool("WWW") }) { Text("Przeglądarka usług WWW") }
