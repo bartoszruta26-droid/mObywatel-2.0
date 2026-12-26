@@ -129,6 +129,19 @@ internal fun QwenDownloads(context: Context) {
     OutlinedButton(onClick = { open = !open }) { Text("Automatyczne pobieranie Qwen") }
     if (!open) return
     Text("Pobieranie w tle w sieci bez limitu danych. Wstrzymanie zachowuje części. Pliki prywatne po sprawdzeniu SHA-256 nie są automatycznie aktywowane w silniku.")
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(activeQwen(context)) }
+    var notice by remember { mutableStateOf("") }
+    selected?.let { active ->
+        Text("Aktywny w rozmowie lokalnej: " + active.title)
+        TextButton(enabled = !testing, onClick = {
+            context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).edit().remove("checked").apply()
+            selected = null
+            notice = ""
+        }) { Text("Wyłącz model lokalny") }
+    }
+    if (notice.isNotBlank()) Text(notice)
     val wm = remember(context) { WorkManager.getInstance(context) }
     val memory = remember(context) {
         android.app.ActivityManager.MemoryInfo().also {
@@ -162,7 +175,7 @@ internal fun QwenDownloads(context: Context) {
         }
         Text(pack.title + " • " + bytes/1000000 + " / " + total/1000000 + " MB")
         if (pack.repo.startsWith("AGofficial/")) {
-            Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Tylko pobieranie.")
+            Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
         if (!pack.tabletCandidate(memory.totalMem)) Text("Duży model poza limitem profilu tabletu.")
         when {
@@ -170,7 +183,24 @@ internal fun QwenDownloads(context: Context) {
                 Text(if (running.state == WorkInfo.State.RUNNING) "Pobieranie i weryfikacja" else "W kolejce")
                 TextButton(onClick = { wm.cancelUniqueWork(pack.key) }) { Text("Wstrzymaj") }
             }
-            complete -> Text("Pobrano wszystkie części")
+            complete -> {
+                if (pack.parts.size != 1) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
+                else Button(enabled = !testing, onClick = {
+                    testing = true
+                    notice = "Sprawdzam SHA-256, pamięć i generowanie: " + pack.title
+                    scope.launch {
+                        try {
+                            if (DownloadedQwen(context.applicationContext, pack).activate()) {
+                                selected = pack
+                                notice = "Silnik wygenerował tekst. Model aktywny w nowych rozmowach."
+                            } else notice = "Nie aktywowano. Sprawdź wolną pamięć i zgodność modelu lub poczekaj na zakończenie generowania."
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }
+                        catch (_: LinkageError) { notice = "Brak natywnego silnika dla tego urządzenia." }
+                        finally { testing = false }
+                    }
+                }) { Text("Testuj i aktywuj") }
+            }
             else -> {
                 jobs.firstOrNull { it.state == WorkInfo.State.FAILED }?.let {
                     Text(it.outputData.getString("error") ?: "Nie udało się pobrać modelu")

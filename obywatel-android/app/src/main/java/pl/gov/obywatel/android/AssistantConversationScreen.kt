@@ -76,6 +76,10 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     management: VerifiedModelManagement? = null) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val downloaded = remember(context, management) {
+        if (management == null) activeQwen(context)?.let { DownloadedQwen(context.applicationContext, it) } else null
+    }
+    val hasEngine = management != null || downloaded != null
     val mode = remember(context) { AssistantPreferences.mode(context) }
     val preferredModel = remember(context) { AssistantPreferences.preferredModel(context) }
     val scope = rememberCoroutineScope()
@@ -140,11 +144,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         val question = draft.trim()
         if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
         val target = draftTarget
-        if (target != null && management == null) return
+        if (target != null && !hasEngine) return
         val modelPrompt = target?.let { ContentDraftRequest(it, question).prompt() } ?: question
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
-        val localContext = if (includeLocalContext && management != null && existingId != null) {
+        val localContext = if (includeLocalContext && hasEngine && existingId != null) {
             LlamaLocalReply.boundedStoredHistory(
                 history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty())
         } else emptyList()
@@ -155,14 +159,16 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         metricsChatId = null
         generationJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                generating = management != null
+                generating = hasEngine
                 var completedMetrics: LocalReplyMetrics? = null
-                val reply = if (management == null) localAssistantHelp(question) else {
-                    management.generateLocalReply(modelPrompt, if (target == null) localContext else emptyList(), onPreview = { text ->
+                val reply = if (!hasEngine) localAssistantHelp(question) else {
+                    (if (downloaded != null) downloaded.reply(modelPrompt, if (target == null) localContext else emptyList(),
+                        { provisionalReply = it }, { completedMetrics = it })
+                    else requireNotNull(management).generateLocalReply(modelPrompt, if (target == null) localContext else emptyList(), onPreview = { text ->
                         provisionalReply = text
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
-                        profile = AssistantPreferences.replyProfile(context)) ?: run {
+                        profile = AssistantPreferences.replyProfile(context))) ?: run {
                         status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
                         return@launch
                     }
@@ -238,7 +244,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         }
         if (settingsMode) Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
         if (mode.local) {
-            Text(if (management == null) "Model LLM: brak skonfigurowanego zaufanego katalogu. Dostępna pomoc lokalna."
+            Text(if (downloaded != null) "Model lokalny: ${downloaded.pack.title}" else if (!hasEngine) "Model LLM: brak skonfigurowanego zaufanego katalogu. Dostępna pomoc lokalna."
                 else "Model LLM: lokalna odpowiedź z aktywnego zweryfikowanego modelu. Gotowość potwierdza dopiero generowanie.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (settingsMode) preferredModel?.let { Text("Preferowany model: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
@@ -336,7 +342,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             }
         }
         if (mode.local) {
-            if (management != null) {
+            if (hasEngine) {
                 Box {
                     OutlinedButton(onClick = { targetMenu = true }, enabled = !busy) {
                         Text("Tryb: " + draftTargetLabel(draftTarget))
@@ -355,7 +361,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
                 modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text(if (draftTarget == null) "Wiadomość" else "Temat szkicu") },
                 enabled = !busy, minLines = 2, maxLines = 5)
-            if (management != null && draftTarget == null) {
+            if (hasEngine && draftTarget == null) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = includeLocalContext, onCheckedChange = { includeLocalContext = it },
                         enabled = !busy && selectedId != null, modifier = Modifier.testTag("assistant-local-context"))

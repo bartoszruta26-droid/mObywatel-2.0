@@ -25,4 +25,20 @@ class QwenFetchTest {
         assertFalse(validQwenRange("bytes 0-99/100",50,100))
         assertFalse(validQwenRange(null,0,100))
     }
+
+    @Test fun onlyPinnedSingleFilesCanBeSelected() {
+        assertNull(selectablePack("unknown"))
+        assertNull(selectablePack(qwenPacks.single { it.parts.size > 1 }.key))
+        for (pack in qwenPacks.filter { it.parts.size == 1 }) assertEquals(pack, selectablePack(pack.key))
+    }
+    @Test fun rejectsSameSizeCorruption() = kotlinx.coroutines.runBlocking {
+        val file = java.io.File.createTempFile("qwen", ".gguf")
+        try {
+            val p = QwenPart("test", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+            file.writeText("abc")
+            verifyQwenFile(file,p)
+            file.writeText("abd")
+            assertTrue(runCatching { verifyQwenFile(file,p) }.isFailure)
+        } finally { file.delete() }
+    }
 }
