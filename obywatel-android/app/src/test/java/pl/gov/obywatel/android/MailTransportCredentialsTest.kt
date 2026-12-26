@@ -81,4 +81,13 @@ class MailTransportCredentialsTest {
         assertEquals(ImapPasswordMode.PLAIN, legacy.copy(login = "uż").imapModeForCredentials("ascii"))
         assertEquals(ImapPasswordMode.AUTO, account.imapModeForCredentials("Żółć"))
     }
+
+    @Test fun pastedMailArtifactsAreDetectedWithoutChangingInput() {
+        for (sample in listOf("abc\r\n", "a\u200Bb", "\uFEFFabc", "abc ", " abc", "a\u2028b")) {
+            assertTrue(sample.hasMailInputArtifacts())
+            assertSame(sample, selectedMailPassword(sample) { error("Unexpected saved password") })
+        }
+        assertFalse("".hasMailInputArtifacts())
+        assertFalse("Żółć !".hasMailInputArtifacts())
+    }
 }
