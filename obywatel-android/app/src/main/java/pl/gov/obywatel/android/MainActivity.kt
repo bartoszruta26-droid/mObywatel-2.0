@@ -96,7 +96,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -644,11 +643,7 @@ class MainActivity : ComponentActivity() {
         // Ten sam znak i tło są wyświetlane przez okno startowe oraz ekran powitalny.
         window.setBackgroundDrawableResource(R.drawable.splash_screen)
         ApplicationAppearanceStore.applyLauncherIcon(this, ApplicationAppearanceStore.load(this).launcherIcon)
-        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-        val appRecomposer = window.decorView.createLifecycleAwareWindowRecomposer(
-            ApplicationMotionScale, lifecycle
-        )
-        setContent(parent = appRecomposer) {
+        setContent {
             SideEffect { launchTiming.complete() }
             var appearance by remember { mutableStateOf(ApplicationAppearanceStore.load(this@MainActivity)) }
             ObywatelTheme(themeMode = appearance.theme) {
@@ -3796,8 +3791,8 @@ private fun DashboardDocumentGrid(
     }
     val targetRotationX = if (motionEnabled) (-sensorPitch * 8.5f).coerceIn(-1.7f, 1.7f) else 0f
     val targetRotationY = if (motionEnabled) (sensorRoll * 8.5f).coerceIn(-1.7f, 1.7f) else 0f
-    val animatedRotationX by animateFloatAsState(targetRotationX, tween(180), label = "document-tile-pitch")
-    val animatedRotationY by animateFloatAsState(targetRotationY, tween(180), label = "document-tile-roll")
+    val animatedRotationX by documentMotionFloat(targetRotationX, tween(180), label = "document-tile-pitch")
+    val animatedRotationY by documentMotionFloat(targetRotationY, tween(180), label = "document-tile-roll")
     val rows = visibleDocuments.chunked(columns)
     Box(Modifier.fillMaxWidth().onGloballyPositioned { gridOrigin = it.positionInRoot() }) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3810,7 +3805,7 @@ private fun DashboardDocumentGrid(
                     val isDragged = draggedId == id
                     val isSplitting = isDragged && splitIndex > 0
                     val previewTargetIndex = previewOrder.indexOf(id).takeIf { it >= 0 } ?: currentIndex
-                    val previewProgress by animateFloatAsState(
+                    val previewProgress by documentMotionFloat(
                         targetValue = if (previewOrder.isNotEmpty() && !isDragged && previewTargetIndex != currentIndex) 1f else 0f,
                         animationSpec = tween(durationMillis = 520),
                         label = "document-tile-live-reorder"
@@ -3820,13 +3815,13 @@ private fun DashboardDocumentGrid(
                     var tileOrigin by remember(id) { mutableStateOf(Offset.Zero) }
                     val interactionSource = remember(id) { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
-                    val scale by animateFloatAsState(
+                    val scale by documentMotionFloat(
                         targetValue = if (dropTargetId == id) 1.075f else if (motionEnabled && pressed) 0.975f else if (isDragged) 1.035f else 1f,
                         animationSpec = tween(durationMillis = 115),
                         label = "document-tile-press-scale"
                     )
-                    val elevation by animateDpAsState(
-                        targetValue = if (isDragged) 10.dp else if (motionEnabled && !pressed) 3.dp else 1.dp,
+                    val elevation by documentMotionFloat(
+                        targetValue = if (isDragged) 10f else if (motionEnabled && !pressed) 3f else 1f,
                         animationSpec = tween(durationMillis = 140),
                         label = "document-tile-elevation"
                     )
@@ -3840,7 +3835,7 @@ private fun DashboardDocumentGrid(
                                 rotationX = if (motionEnabled) animatedRotationX else 0f
                                 rotationY = if (motionEnabled) animatedRotationY else 0f
                                 cameraDistance = 28f * density
-                                shadowElevation = if (!isStack && (motionEnabled || isDragged)) elevation.toPx() else 0f
+                                shadowElevation = if (!isStack && (motionEnabled || isDragged)) elevation.dp.toPx() else 0f
                                 val cellWidth = size.width + 8.dp.toPx()
                                 val cellHeight = size.height + 8.dp.toPx()
                                 translationX = if (isDragged && !isSplitting) dragOffsetX else previewColumnDelta * cellWidth * previewProgress

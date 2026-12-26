@@ -2148,7 +2148,7 @@ internal fun UnifiedCredentialCard(
             }
         }
     }
-    val animationRotation by animateFloatAsState(
+    val animationRotation by documentMotionFloat(
         targetValue = if (animationEnabled) 7f else 0f,
         animationSpec = if (motionAllowed && motionEnvironment.resumed) tween(durationMillis = 650) else snap(),
         label = "credential-card-animation"
@@ -2156,14 +2156,17 @@ internal fun UnifiedCredentialCard(
     // Devices without an available rotation sensor still display real, gentle 3D motion.
     // The transition leaves composition immediately on pause, opt-out or successful sensor registration.
     val fallbackRotation = if (animationEnabled && !motionSensorActive) {
-        val transition = rememberInfiniteTransition(label = "credential-sensorless-motion")
-        transition.animateFloat(
-            initialValue = -3f, targetValue = 3f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ), label = "credential-sensorless-rotation"
-        )
+        val rotation = remember(documentKey) { mutableFloatStateOf(-3f) }
+        LaunchedEffect(rotation) {
+            val start = androidx.compose.animation.core.withInfiniteAnimationFrameNanos { it }
+            while (true) {
+                val elapsed = androidx.compose.animation.core.withInfiniteAnimationFrameNanos { it - start }
+                val phase = (elapsed % 3_600_000_000L) / 1_800_000_000f
+                val fraction = if (phase <= 1f) phase else 2f - phase
+                rotation.floatValue = -3f + 6f * FastOutSlowInEasing.transform(fraction)
+            }
+        }
+        rotation
     } else null
     val photoFilter = credentialImageColorFilter(effectivePhotoImageFilter(settings))
     val horizontal = settings.orientation == "POZIOMA"

@@ -20,3 +20,18 @@ internal fun rememberPreviewMotionEnvironment(): PreviewMotionEnvironment {
     }
     return PreviewMotionEnvironment(allowed = true, resumed = resumed)
 }
+
+@Composable
+internal fun documentMotionFloat(
+    targetValue: Float,
+    animationSpec: androidx.compose.animation.core.AnimationSpec<Float>,
+    label: String
+): State<Float> {
+    val value = remember(label) { androidx.compose.animation.core.Animatable(targetValue) }
+    LaunchedEffect(value, targetValue, animationSpec) {
+        kotlinx.coroutines.withContext(ApplicationMotionScale) {
+            value.animateTo(targetValue, animationSpec)
+        }
+    }
+    return value.asState()
+}

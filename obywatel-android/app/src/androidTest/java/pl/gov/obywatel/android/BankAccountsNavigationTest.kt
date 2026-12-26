@@ -37,6 +37,7 @@ class BankAccountsNavigationTest {
         check(!ApplicationAppearanceStore.load(context).documentTileMotionEnabled)
         context.getSharedPreferences("document_display_preferences", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        android.util.AtomicFile(java.io.File(context.filesDir, "document_visibility.json")).delete()
         composeRule.activityRule.scenario.recreate()
         composeRule.mainClock.autoAdvance = false
     }
