@@ -239,7 +239,7 @@ internal fun ChurchDocumentsScreen(onBack: () -> Unit, readOnly: Boolean = false
                     fields = previewFields,
                     settings = settingsState.value
                 )
-                Button(onClick = {
+                Button(onClick = RegisterFormSave {
                     runCatching {
                         ChurchDocumentStore.save(context, records + (doc.id to local))
                         records = ChurchDocumentStore.load(context)

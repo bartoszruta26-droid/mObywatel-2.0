@@ -330,6 +330,7 @@ private fun ReadOnlyChildField(label: String, value: String) {
 
 @Composable
 private fun ChildField(label: String, value: String, singleLine: Boolean = true, onChange: (String) -> Unit) {
+    RegisterFormField(label, label, value, onChange)
     OutlinedTextField(value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(),
         label = { Text(label) }, singleLine = singleLine, minLines = if (singleLine) 1 else 3)
 }

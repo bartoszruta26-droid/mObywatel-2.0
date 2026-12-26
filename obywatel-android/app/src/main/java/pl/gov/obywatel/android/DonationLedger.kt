@@ -151,6 +151,7 @@ internal fun DonationLedgerScreen(documentId: String, readOnly: Boolean, onBack:
         aggregateVersion++
     }
     @Composable fun field(key: String, label: String, hint: String = "") {
+        RegisterFormField(key, label, draft[key].orEmpty()) { draft[key] = it }
         OutlinedTextField(value = draft[key].orEmpty(), onValueChange = { draft[key] = it },
             label = { Text(label) }, placeholder = { if (hint.isNotBlank()) Text(hint) },
             modifier = Modifier.fillMaxWidth(), singleLine = key !in setOf("purpose", "evidence", "notes"))
@@ -183,14 +184,17 @@ internal fun DonationLedgerScreen(documentId: String, readOnly: Boolean, onBack:
         }
         if (!readOnly) {
             CollapsibleGraphicSettingsSection("Nowy wpis ewidencji") {
+            RegisterFormField("entityName", definition.entityLabel, entityName) { entityName = it }
             OutlinedTextField(entityName, { entityName = it }, label = { Text(definition.entityLabel) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
             field("date", "Data otrzymania darowizny", "RRRR-MM-DD")
             field("donor", "Darczyńca — imię i nazwisko / nazwa")
             field("donorIdentifier", "Identyfikator darczyńcy (opcjonalnie)", "NIP / PESEL / inny identyfikator")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RegisterFormField("amount", "Kwota / wartość", draft["amount"].orEmpty()) { draft["amount"] = it }
                 OutlinedTextField(draft["amount"].orEmpty(), { draft["amount"] = it }, label = { Text("Kwota / wartość") },
                     modifier = Modifier.weight(1f), singleLine = true)
+                RegisterFormField("currency", "Waluta", draft["currency"].orEmpty()) { draft["currency"] = it.uppercase() }
                 OutlinedTextField(draft["currency"].orEmpty(), { draft["currency"] = it.uppercase() },
                     label = { Text("Waluta") }, modifier = Modifier.weight(0.7f), singleLine = true)
             }

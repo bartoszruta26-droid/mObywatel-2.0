@@ -5082,7 +5082,7 @@ private fun DemoDocumentsScreen(
                 Text("Zapis dokumentu", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Text("Dane i zdjęcie są zabezpieczane przed nieuprawnionym dostępem.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 androidx.compose.material3.Button(
-                    onClick = {
+                    onClick = RegisterFormSave {
                         runCatching {
                             val snapshot = fields.toMutableMap()
                             snapshot["photo"] = photoBase64

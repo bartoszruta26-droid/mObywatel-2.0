@@ -224,6 +224,10 @@ internal fun InternationalDonationDocumentEditorScreen(
         }
         Text("Dane stron i przedmiot darowizny", fontWeight = FontWeight.SemiBold)
         definition.fields.forEach { field ->
+            RegisterFormField(field.key, field.label, values[field.key].orEmpty()) {
+                values[field.key] = it
+                translations.remove("$targetLanguage|${field.key}")
+            }
             OutlinedTextField(
                 value = values[field.key].orEmpty(),
                 onValueChange = {

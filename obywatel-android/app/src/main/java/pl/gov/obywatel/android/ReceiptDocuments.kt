@@ -134,10 +134,10 @@ internal fun ReceiptTemplateSettingsScreen(onBack:()->Unit) {
         Text("‹  Powrót do ustawień",Modifier.clickable(onClick=onBack),color=MaterialTheme.colorScheme.primary)
         Text("Ustawienia rachunków",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
         CollapsibleGraphicSettingsSection("Wygląd i treść rachunku") {
-        OutlinedTextField(title,{title=it},label={Text("Nagłówek rachunku")},modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(defaultSigner,{defaultSigner=it},label={Text("Domyślny podpisujący")},modifier=Modifier.fillMaxWidth())
+        RegisterFormField("title", "Nagłówek rachunku", title) { title = it }; OutlinedTextField(title,{title=it},label={Text("Nagłówek rachunku")},modifier=Modifier.fillMaxWidth())
+        RegisterFormField("defaultSigner", "Domyślny podpisujący", defaultSigner) { defaultSigner = it }; OutlinedTextField(defaultSigner,{defaultSigner=it},label={Text("Domyślny podpisujący")},modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(showPkwiu,{showPkwiu=it}); Text("Pokazuj kolumnę PKWiU") }
-        OutlinedTextField(notes,{notes=it},label={Text("Uwagi – treść drukowana na rachunku")},modifier=Modifier.fillMaxWidth(),minLines=7)
+        RegisterFormField("notes", "Uwagi – treść drukowana na rachunku", notes) { notes = it }; OutlinedTextField(notes,{notes=it},label={Text("Uwagi – treść drukowana na rachunku")},modifier=Modifier.fillMaxWidth(),minLines=7)
         }
         CollapsibleGraphicSettingsSection("Katalog zapisu PDF") {
         Text(if(selectedFolder.isNullOrBlank()) "Nie wybrano katalogu – pliki pozostają w pamięci aplikacji." else "Wybrany katalog: pliki będą porządkowane w podkatalogach rok/miesiąc.")
@@ -256,24 +256,24 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
         Text("Rachunki",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
         Text("Wystaw rachunek według układu papierowego, zapisz go jako PDF lub zarządzaj zapisanymi plikami.")
         CollapsibleGraphicSettingsSection("Dane rachunku i płatności") {
-        OutlinedTextField(number,{number=it},label={Text("Rachunek nr")},modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(saleDate,{saleDate=it},label={Text("Data sprzedaży")},modifier=Modifier.fillMaxWidth())
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) { OutlinedTextField(seller,{seller=it},label={Text("Sprzedawca")},modifier=Modifier.weight(1f),minLines=2); Box { TextButton(onClick={sellerMenu=true}) { Text("Wybierz") }; DropdownMenu(expanded=sellerMenu,onDismissRequest={sellerMenu=false}) { parties.forEach { party-> DropdownMenuItem(text={Text(party.name)},onClick={seller=party.display();sellerMenu=false}) } } } }
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) { OutlinedTextField(buyer,{buyer=it},label={Text("Nabywca")},modifier=Modifier.weight(1f),minLines=2); Box { TextButton(onClick={buyerMenu=true}) { Text("Wybierz") }; DropdownMenu(expanded=buyerMenu,onDismissRequest={buyerMenu=false}) { parties.forEach { party-> DropdownMenuItem(text={Text(party.name)},onClick={buyer=party.display();buyerMenu=false}) } } } }
+        RegisterFormField("number", "Rachunek nr", number) { number = it }; OutlinedTextField(number,{number=it},label={Text("Rachunek nr")},modifier=Modifier.fillMaxWidth())
+        RegisterFormField("saleDate", "Data sprzedaży", saleDate) { saleDate = it }; OutlinedTextField(saleDate,{saleDate=it},label={Text("Data sprzedaży")},modifier=Modifier.fillMaxWidth())
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) { RegisterFormField("seller", "Sprzedawca", seller) { seller = it }; OutlinedTextField(seller,{seller=it},label={Text("Sprzedawca")},modifier=Modifier.weight(1f),minLines=2); Box { TextButton(onClick={sellerMenu=true}) { Text("Wybierz") }; DropdownMenu(expanded=sellerMenu,onDismissRequest={sellerMenu=false}) { parties.forEach { party-> DropdownMenuItem(text={Text(party.name)},onClick={seller=party.display();sellerMenu=false}) } } } }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) { RegisterFormField("buyer", "Nabywca", buyer) { buyer = it }; OutlinedTextField(buyer,{buyer=it},label={Text("Nabywca")},modifier=Modifier.weight(1f),minLines=2); Box { TextButton(onClick={buyerMenu=true}) { Text("Wybierz") }; DropdownMenu(expanded=buyerMenu,onDismissRequest={buyerMenu=false}) { parties.forEach { party-> DropdownMenuItem(text={Text(party.name)},onClick={buyer=party.display();buyerMenu=false}) } } } }
         OutlinedButton(onClick={showPartyManager=true},modifier=Modifier.fillMaxWidth()) { Text("Zarządzaj podmiotami: dodaj / edytuj / usuń") }
-        OutlinedTextField(payment,{payment=it},label={Text("Sposób zapłaty")},modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(due,{due=it},label={Text("Termin zapłaty")},modifier=Modifier.fillMaxWidth())
+        RegisterFormField("payment", "Sposób zapłaty", payment) { payment = it }; OutlinedTextField(payment,{payment=it},label={Text("Sposób zapłaty")},modifier=Modifier.fillMaxWidth())
+        RegisterFormField("due", "Termin zapłaty", due) { due = it }; OutlinedTextField(due,{due=it},label={Text("Termin zapłaty")},modifier=Modifier.fillMaxWidth())
         }
         CollapsibleGraphicSettingsSection("Pozycje rachunku") {
         repeat(3){i->
             androidx.compose.runtime.key(i) {
             CollapsibleGraphicSettingsSection("Pozycja ${i+1}") {
-            OutlinedTextField(names[i],{v->names=names.toMutableList().also{it[i]=v}},label={Text("Nazwa towaru lub usługi")},modifier=Modifier.fillMaxWidth())
+            RegisterFormField("names_$i", "Nazwa towaru lub usługi · ${i+1}", names[i], {v->names=names.toMutableList().also{it[i]=v}}); OutlinedTextField(names[i],{v->names=names.toMutableList().also{it[i]=v}},label={Text("Nazwa towaru lub usługi")},modifier=Modifier.fillMaxWidth())
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(pkwiu[i],{v->pkwiu=pkwiu.toMutableList().also{it[i]=v}},label={Text("PKWiU")},modifier=Modifier.weight(1f))
-                OutlinedTextField(units[i],{v->units=units.toMutableList().also{it[i]=v}},label={Text("Jm")},modifier=Modifier.weight(0.7f))
-                OutlinedTextField(quantities[i],{v->quantities=quantities.toMutableList().also{it[i]=v}},label={Text("Ilość")},modifier=Modifier.weight(0.8f))
-                OutlinedTextField(prices[i],{v->prices=prices.toMutableList().also{it[i]=v}},label={Text("Cena jednostkowa (zł i gr)")},modifier=Modifier.weight(1f))
+                RegisterFormField("pkwiu_$i", "PKWiU · ${i+1}", pkwiu[i], {v->pkwiu=pkwiu.toMutableList().also{it[i]=v}}); OutlinedTextField(pkwiu[i],{v->pkwiu=pkwiu.toMutableList().also{it[i]=v}},label={Text("PKWiU")},modifier=Modifier.weight(1f))
+                RegisterFormField("units_$i", "Jm · ${i+1}", units[i], {v->units=units.toMutableList().also{it[i]=v}}); OutlinedTextField(units[i],{v->units=units.toMutableList().also{it[i]=v}},label={Text("Jm")},modifier=Modifier.weight(0.7f))
+                RegisterFormField("quantities_$i", "Ilość · ${i+1}", quantities[i], {v->quantities=quantities.toMutableList().also{it[i]=v}}); OutlinedTextField(quantities[i],{v->quantities=quantities.toMutableList().also{it[i]=v}},label={Text("Ilość")},modifier=Modifier.weight(0.8f))
+                RegisterFormField("prices_$i", "Cena jednostkowa (zł i gr) · ${i+1}", prices[i], {v->prices=prices.toMutableList().also{it[i]=v}}); OutlinedTextField(prices[i],{v->prices=prices.toMutableList().also{it[i]=v}},label={Text("Cena jednostkowa (zł i gr)")},modifier=Modifier.weight(1f))
             }
             OutlinedTextField(
                 receiptMoneyLabel(receiptLineAmountCents(quantities[i],prices[i])),
@@ -287,7 +287,7 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
         }
         }
         CollapsibleGraphicSettingsSection("Osoba wystawiająca") {
-        OutlinedTextField(signature,{signature=it},label={Text("Imię i nazwisko osoby wystawiającej")},modifier=Modifier.fillMaxWidth())
+        RegisterFormField("signature", "Imię i nazwisko osoby wystawiającej", signature) { signature = it }; OutlinedTextField(signature,{signature=it},label={Text("Imię i nazwisko osoby wystawiającej")},modifier=Modifier.fillMaxWidth())
         }
         val totalCents=names.indices.fold(0L) { acc,i -> acc+receiptLineAmountCents(quantities[i],prices[i]) }
         val total=totalCents/100.0
@@ -378,8 +378,8 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
             title={Text("Podmioty rachunku")},
             text={
                 Column(Modifier.heightIn(max=430.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(partyName,{partyName=it},label={Text("Nazwa podmiotu")},modifier=Modifier.fillMaxWidth())
-                    OutlinedTextField(partyAddress,{partyAddress=it},label={Text("Adres i dane identyfikacyjne")},modifier=Modifier.fillMaxWidth(),minLines=2)
+                    RegisterFormField("partyName", "Nazwa podmiotu", partyName) { partyName = it }; OutlinedTextField(partyName,{partyName=it},label={Text("Nazwa podmiotu")},modifier=Modifier.fillMaxWidth())
+                    RegisterFormField("partyAddress", "Adres i dane identyfikacyjne", partyAddress) { partyAddress = it }; OutlinedTextField(partyAddress,{partyAddress=it},label={Text("Adres i dane identyfikacyjne")},modifier=Modifier.fillMaxWidth(),minLines=2)
                     Button(onClick={
                         val item=ReceiptParty(partyName.trim(),partyAddress.trim())
                         if(item.name.isNotBlank()) {

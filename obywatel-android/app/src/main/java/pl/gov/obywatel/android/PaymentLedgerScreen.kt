@@ -724,11 +724,16 @@ fun PaymentLedgerScreen(onBack: () -> Unit, onOpenDonationLedger: (String) -> Un
                         Button(onClick = { assetKindInput = AssetKind.CURRENCY }) { Text(if (assetKindInput == AssetKind.CURRENCY) "✓ Waluta" else "Waluta") }
                         Button(onClick = { assetKindInput = AssetKind.PRECIOUS_METAL }) { Text(if (assetKindInput == AssetKind.PRECIOUS_METAL) "✓ Kruszec" else "Kruszec") }
                     }
+                    RegisterFormField("assetCodeInput", "Kod aktywa", assetCodeInput) { assetCodeInput = it }
                     OutlinedTextField(value = assetCodeInput, onValueChange = { assetCodeInput = it }, label = { Text("Kod aktywa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("assetNameInput", "Nazwa", assetNameInput) { assetNameInput = it }
                     OutlinedTextField(value = assetNameInput, onValueChange = { assetNameInput = it }, label = { Text("Nazwa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("assetUnitInput", "Jednostka (np. PLN, g)", assetUnitInput) { assetUnitInput = it }
                     OutlinedTextField(value = assetUnitInput, onValueChange = { assetUnitInput = it }, label = { Text("Jednostka (np. PLN, g)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("assetPrecisionInput", "Miejsca dziesiętne (0–12)", assetPrecisionInput) { assetPrecisionInput = it }
                     OutlinedTextField(value = assetPrecisionInput, onValueChange = { assetPrecisionInput = it }, label = { Text("Miejsca dziesiętne (0–12)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (assetKindInput == AssetKind.PRECIOUS_METAL) {
+                        RegisterFormField("assetPurityInput", "Próba (opcjonalnie, 1–1000)", assetPurityInput) { assetPurityInput = it }
                         OutlinedTextField(value = assetPurityInput, onValueChange = { assetPurityInput = it }, label = { Text("Próba (opcjonalnie, 1–1000)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     Button(onClick = { saveAssetForm() }, enabled = !loading && assetCodeInput.isNotBlank() && assetNameInput.isNotBlank()) { Text("Zapisz definicję aktywa") }
@@ -751,31 +756,38 @@ fun PaymentLedgerScreen(onBack: () -> Unit, onOpenDonationLedger: (String) -> Un
                             }
                         }
                     }
+                    RegisterFormField("executedAtText", "Data i czas ISO-8601", executedAtText) { executedAtText = it }
                     OutlinedTextField(value = executedAtText, onValueChange = { executedAtText = it }, label = { Text("Data i czas ISO-8601") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (transactionType != FinancialTransactionType.DEPOSIT) {
+                        RegisterFormField("fromAssetText", "Aktywo oddane", fromAssetText) { fromAssetText = it }
                         OutlinedTextField(value = fromAssetText, onValueChange = { fromAssetText = it }, label = { Text("Aktywo oddane") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(assets, key = { it.code }) { asset ->
                                 Button(onClick = { fromAssetText = asset.code }) { Text(if (fromAssetText == asset.code) "✓ ${asset.code}" else asset.code) }
                             }
                         }
+                        RegisterFormField("fromAmountText", "Ilość oddana", fromAmountText) { fromAmountText = it }
                         OutlinedTextField(value = fromAmountText, onValueChange = { fromAmountText = it }, label = { Text("Ilość oddana") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     if (transactionType != FinancialTransactionType.WITHDRAWAL) {
+                        RegisterFormField("toAssetText", "Aktywo otrzymane", toAssetText) { toAssetText = it }
                         OutlinedTextField(value = toAssetText, onValueChange = { toAssetText = it }, label = { Text("Aktywo otrzymane") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(assets, key = { it.code }) { asset ->
                                 Button(onClick = { toAssetText = asset.code }) { Text(if (toAssetText == asset.code) "✓ ${asset.code}" else asset.code) }
                             }
                         }
+                        RegisterFormField("toAmountText", "Ilość otrzymana", toAmountText) { toAmountText = it }
                         OutlinedTextField(value = toAmountText, onValueChange = { toAmountText = it }, label = { Text("Ilość otrzymana") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
+                    RegisterFormField("feeAssetText", "Aktywo prowizji (opcjonalnie)", feeAssetText) { feeAssetText = it }
                     OutlinedTextField(value = feeAssetText, onValueChange = { feeAssetText = it }, label = { Text("Aktywo prowizji (opcjonalnie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(assets, key = { it.code }) { asset ->
                             Button(onClick = { feeAssetText = asset.code }) { Text(if (feeAssetText == asset.code) "✓ ${asset.code}" else asset.code) }
                         }
                     }
+                    RegisterFormField("feeAmountText", "Kwota prowizji (opcjonalnie)", feeAmountText) { feeAmountText = it }
                     OutlinedTextField(value = feeAmountText, onValueChange = { feeAmountText = it }, label = { Text("Kwota prowizji (opcjonalnie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Wybierz zapisy bankowe do powiązania")
                     val availableEntries = entries.filter { bankEntry ->
@@ -934,18 +946,26 @@ fun PaymentLedgerScreen(onBack: () -> Unit, onOpenDonationLedger: (String) -> Un
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Darowizny gotówkowe", style = MaterialTheme.typography.titleMedium)
                     Text("Rejestr przyjętych środków z nazwą organizacji-beneficjenta, celem i rozliczeniem przekazania.")
+                    RegisterFormField("donationAmountText", "Kwota przyjęta", donationAmountText) { donationAmountText = it }
                     OutlinedTextField(value = donationAmountText, onValueChange = { donationAmountText = it }, label = { Text("Kwota przyjęta") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("donationCurrencyText", "Waluta (kod ISO)", donationCurrencyText) { donationCurrencyText = it }
                     OutlinedTextField(value = donationCurrencyText, onValueChange = { donationCurrencyText = it }, label = { Text("Waluta (kod ISO)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("donationOrganizationText", "Nazwa organizacji-beneficjenta *", donationOrganizationText) { donationOrganizationText = it }
                     OutlinedTextField(value = donationOrganizationText, onValueChange = { donationOrganizationText = it }, label = { Text("Nazwa organizacji-beneficjenta *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("donationPurposeText", "Cel darowizny *", donationPurposeText) { donationPurposeText = it }
                     OutlinedTextField(value = donationPurposeText, onValueChange = { donationPurposeText = it }, label = { Text("Cel darowizny *") }, modifier = Modifier.fillMaxWidth())
+                    if (!donationAnonymous) RegisterFormField("donationDonorText", "Darczyńca (opcjonalnie)", donationDonorText) { donationDonorText = it }
                     OutlinedTextField(value = donationDonorText, onValueChange = { donationDonorText = it }, label = { Text("Darczyńca (opcjonalnie)") }, singleLine = true, enabled = !donationAnonymous, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { donationAnonymous = !donationAnonymous; if (donationAnonymous) donationDonorText = "" }) {
                             Text(if (donationAnonymous) "✓ Darczyńca anonimowy" else "Darczyńca anonimowy")
                         }
                     }
+                    RegisterFormField("donationCampaignText", "Nazwa zbiórki / kampanii (opcjonalnie)", donationCampaignText) { donationCampaignText = it }
                     OutlinedTextField(value = donationCampaignText, onValueChange = { donationCampaignText = it }, label = { Text("Nazwa zbiórki / kampanii (opcjonalnie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("donationCollectedByText", "Osoba przyjmująca (opcjonalnie)", donationCollectedByText) { donationCollectedByText = it }
                     OutlinedTextField(value = donationCollectedByText, onValueChange = { donationCollectedByText = it }, label = { Text("Osoba przyjmująca (opcjonalnie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("donationReceiptText", "Numer pokwitowania (opcjonalnie)", donationReceiptText) { donationReceiptText = it }
                     OutlinedTextField(value = donationReceiptText, onValueChange = { donationReceiptText = it }, label = { Text("Numer pokwitowania (opcjonalnie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(DonationCustodyStatus.values().toList(), key = { it.name }) { status ->
@@ -954,8 +974,11 @@ fun PaymentLedgerScreen(onBack: () -> Unit, onOpenDonationLedger: (String) -> Un
                             }
                         }
                     }
+                    RegisterFormField("donationTransferredAmountText", "Kwota przekazana organizacji (opcjonalnie)", donationTransferredAmountText) { donationTransferredAmountText = it }
                     OutlinedTextField(value = donationTransferredAmountText, onValueChange = { donationTransferredAmountText = it }, label = { Text("Kwota przekazana organizacji (opcjonalnie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("donationTransferredAtText", "Data przekazania ISO-8601 (wymagana z kwotą)", donationTransferredAtText) { donationTransferredAtText = it }
                     OutlinedTextField(value = donationTransferredAtText, onValueChange = { donationTransferredAtText = it }, label = { Text("Data przekazania ISO-8601 (wymagana z kwotą)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    RegisterFormField("donationNoteText", "Uwagi (opcjonalnie)", donationNoteText) { donationNoteText = it }
                     OutlinedTextField(value = donationNoteText, onValueChange = { donationNoteText = it }, label = { Text("Uwagi (opcjonalnie)") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(

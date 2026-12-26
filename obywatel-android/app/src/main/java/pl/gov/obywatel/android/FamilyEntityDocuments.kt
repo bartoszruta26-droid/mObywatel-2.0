@@ -452,7 +452,7 @@ internal fun FamilyEntityDocumentsScreen(entityMode: Boolean, onBack: () -> Unit
                     settings = settingsState.value
                 )
                 Button(
-                    onClick = {
+                    onClick = RegisterFormSave {
                         runCatching {
                             val savedValues = if (isBankRegister) local + ("accountCount" to accountCount.toString()) else local
                             FamilyEntityDocumentStore.save(context, records + (doc.id to savedValues))

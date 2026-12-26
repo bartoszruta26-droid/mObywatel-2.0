@@ -56,8 +56,21 @@ internal fun AssistantDocumentPicker(initial: String, close: () -> Unit) {
 internal class FormSlot(val label: String, val read: () -> String, val change: (String) -> Unit)
 internal class FormBridge {
     val slots = mutableStateListOf<FormSlot>()
+    val saves = mutableStateListOf<() -> Unit>()
 }
 internal val LocalFormBridge = staticCompositionLocalOf<FormBridge?> { null }
+
+@Composable
+internal fun RegisterFormSave(action: () -> Unit): () -> Unit {
+    val bridge = LocalFormBridge.current ?: return action
+    val current = rememberUpdatedState(action)
+    DisposableEffect(bridge) {
+        val save: () -> Unit = { current.value.invoke() }
+        bridge.saves.add(save)
+        onDispose { bridge.saves.remove(save) }
+    }
+    return action
+}
 
 @Composable
 internal fun RegisterFormField(key: String, label: String, value: String, write: (String) -> Unit) {
@@ -106,6 +119,7 @@ internal fun FormBridgeButton(bridge: FormBridge) {
     }
     if (!shown) return
     val fields = remember { bridge.slots.toList() }
+    val save = remember { bridge.saves.singleOrNull() }
     val original = remember { fields.map { it.read() } }
     val labels = fields.map { it.label }
     val context = LocalContext.current
@@ -184,7 +198,17 @@ internal fun FormBridgeButton(bridge: FormBridge) {
                 if (busy) LinearProgressIndicator()
                 if (!valid) Text("Formularz się zmienił. Otwórz panel ponownie.")
                 if (error.isNotBlank()) Text(error)
-                Text("Sprawdź wartości. Zapis wykonaj w edytorze dokumentu.")
+                Text("Sprawdź wartości. Wstawienie zmienia pola bez zapisu.")
+                if (save != null && changes.isNotEmpty()) {
+                    Button(enabled = valid && !busy, onClick = {
+                        if (bridge.saves.singleOrNull() === save && bridge.slots.toList() == fields &&
+                            fields.map { it.read() } == original) {
+                            changes.forEach { (index, value) -> fields[index].change(value) }
+                            save()
+                            shown = false
+                        }
+                    }) { Text("Wstaw i zapisz dokument") }
+                }
                 fields.forEachIndexed { i, field ->
                     Text("${i+1}. ${field.label}", style = MaterialTheme.typography.titleSmall)
                     Text(original[i].ifBlank { "—" })
