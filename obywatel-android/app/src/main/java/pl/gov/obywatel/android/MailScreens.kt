@@ -16,6 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun String.hasMailInputArtifacts(): Boolean =
+    isNotEmpty() && (first().isWhitespace() || last().isWhitespace() ||
+        any { it.isISOControl() || it.category == CharCategory.FORMAT ||
+            it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR })
+
 internal data class MailAccountConfig(
     val address: String = "",
     val login: String = "",
@@ -243,6 +248,20 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         CollapsibleGraphicSettingsSection("Uwierzytelnianie i synchronizacja") {
             CommunicationPasswordField(secret, { secret = it; incomingCheck = null; outgoingCheck = null; status = "" }, "Hasło lub hasło aplikacji",
                 modifier = Modifier.fillMaxWidth(), enabled = ready && !busy)
+            if (secret.hasMailInputArtifacts()) {
+                Text("Hasło zawiera niewidoczny znak lub odstęp na brzegu. Sprawdź wklejony tekst. Aplikacja zachowa wszystkie znaki.")
+                if (secret.trimEnd('\r', '\n').let { it.isNotEmpty() && it != secret }) {
+                    TextButton(enabled = ready && !busy, onClick = {
+                        secret = secret.trimEnd('\r', '\n')
+                        incomingCheck = null
+                        outgoingCheck = null
+                        status = ""
+                    }) { Text("Usuń końcowe znaki nowej linii") }
+                }
+            }
+            if (config.address.hasMailInputArtifacts() || config.login.hasMailInputArtifacts()) {
+                Text("Sprawdź niewidoczne znaki w adresie lub loginie przed połączeniem.")
+            }
             Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór korzysta z IMAP, a jeśli serwer IMAP jest pusty — z POP3. Wysyłanie wymaga skonfigurowanego SMTP. POP3 nie obsługuje zdalnych folderów.")
         }
         CollapsibleGraphicSettingsSection("Synchronizacja w tle i powiadomienia") {
@@ -268,6 +287,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             val snapshot = config
             val enteredSecret = secret
             busy = true
+            var checkAccount = snapshot
             status = "Sprawdzanie połączenia z pocztą przychodzącą…"
             scope.launch {
                 try {
@@ -277,9 +297,12 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                             val password = selectMailPasswordWithDiagnostics(snapshot, outgoing = false, entered = enteredSecret) { MailAccountStore.password(context, validated) }
                             password.takeIf { it.isNotEmpty() }?.let { validated to it }
                         } ?: return@withContext null
+                        if (prepared.first.imapHost.isNotBlank()) {
+                            checkAccount = snapshot.copy(imapPasswordMode = prepared.first.imapModeForCredentials(prepared.second))
+                        }
                         MailImapRepository.testIncomingConnection(prepared.first, prepared.second)
                     }
-                    incomingCheck = if (count != null) mailCheckSummary(snapshot, false, enteredSecret.isNotEmpty()) else null
+                    incomingCheck = if (count != null) mailCheckSummary(checkAccount, false, enteredSecret.isNotEmpty()) else null
                     status = if (count == null) "Wpisz hasło lub hasło aplikacji. Nie rozpoczęto połączenia."
                         else "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -290,7 +313,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                         else -> DiagnosticProtocol.IMAP_TLS
                     }
                     incomingCheck = if (diagnosticError(failure) == DiagnosticError.AUTHENTICATION)
-                        mailCheckSummary(snapshot, false, enteredSecret.isNotEmpty(), failure) else null
+                        mailCheckSummary(checkAccount, false, enteredSecret.isNotEmpty(), failure) else null
                     status = mailAuthenticationFailureMessage(protocol, failure)
                 }
                 finally { busy = false }
