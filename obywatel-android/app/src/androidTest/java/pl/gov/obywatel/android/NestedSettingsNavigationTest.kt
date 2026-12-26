@@ -64,6 +64,10 @@ class NestedSettingsNavigationTest {
         }
         composeRule.onNodeWithText("Tekst do przeczytania").performScrollTo().performTextInput("Próba")
         composeRule.onNodeWithText("Przygotuj tekst do czytania").performScrollTo().performClick()
+        // TtsReadingPlanner runs on Dispatchers.Default outside the Compose test clock.
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("Tekst po normalizacji").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Tekst po normalizacji").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("‹ Powrót do ustawień").assertDoesNotExist()
     }
