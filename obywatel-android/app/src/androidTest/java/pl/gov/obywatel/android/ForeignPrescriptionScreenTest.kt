@@ -165,6 +165,26 @@ class ForeignPrescriptionScreenTest {
                     try {
                         bitmap.eraseColor(Color.WHITE)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        // Detect full-width separators, excluding the header and stamp.
+                        val rules = (115 until 650).filter { y ->
+                            (30..564 step 8).count { x -> Color.red(bitmap.getPixel(x, y)) < 230 } >= 63
+                        }
+                        val starts = rules.filter { it - 1 !in rules }
+                        assertEquals("One separator per field", fields.size, starts.size)
+                        for (start in starts) {
+                            val end = rules.last { it in start..(start + 2) }
+                            for (y in listOf(start - 1, end + 1)) {
+                                val touchesText = (28..566).any { x ->
+                                    x !in 294..301 && Color.red(bitmap.getPixel(x, y)) < 160
+                                }
+                                assertTrue("Text touches separator at row $start", !touchesText)
+                            }
+                        }
+                        // Below the table only the prescriber's signature line remains on the left.
+                        val signatureLines = (rules.last() + 10 until 810).filter { y ->
+                            (32..219 step 6).all { x -> Color.red(bitmap.getPixel(x, y)) < 240 }
+                        }
+                        assertEquals(1, signatureLines.count { it - 1 !in signatureLines })
                         // The page number is centered below the content at a baseline of 826 pt.
                         val footerHasInk = (815 until 835).any { y ->
                             (page.width / 2 - 12 until page.width / 2 + 12).any { x ->

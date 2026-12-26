@@ -40,9 +40,9 @@ internal fun createBilingualMedicalCertificatePdf(
     val pageHeight = 842
     val compact = sideBySideFields && documentTitle == "FOREIGN PRESCRIPTION / RECEPTA ZAGRANICZNA"
     val margin = if (compact) 28f else 36f
-    val rowPadding = if (compact) 5f else 10f
-    val rowSpacing = if (compact) 2f else 5f
-    val lineHeight = if (compact) 10f else 11.5f
+    val rowPadding = if (compact) 6f else 10f
+    val rowSpacing = if (compact) 0f else 5f
+    val lineHeight = if (compact) 11f else 11.5f
     val contentWidth = pageWidth - margin * 2
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -160,9 +160,14 @@ internal fun createBilingualMedicalCertificatePdf(
             check(capacity > 0) { "PDF header leaves no space for document fields" }
             val count = minOf(capacity, total - offset)
             val rowHeight = count * lineHeight + rowPadding
-            canvas!!.drawLine(margin + columnWidth + gap / 2f, y - 7f, margin + columnWidth + gap / 2f, y + rowHeight - 4f, borderPaint)
+            // Compact rows use y as the upper edge, never as the first text baseline.
+            val rowTop = if (compact) y else y - 7f
+            val rowBottom = y + rowHeight - (if (compact) 0f else 3f)
+            val firstBaseline = if (compact) rowTop + 11.5f else y
+            val divider = margin + columnWidth + gap / 2f
+            canvas!!.drawLine(divider, rowTop, divider, if (compact) rowBottom else rowBottom - 1f, borderPaint)
             for (index in offset until offset + count) {
-                val lineY = y + (index - offset) * lineHeight
+                val lineY = firstBaseline + (index - offset) * lineHeight
                 left.getOrNull(index)?.let { line ->
                     canvas!!.drawText(line, margin, lineY, if (index < leftLabels.size) headingPaint else bodyPaint)
                 }
@@ -171,7 +176,7 @@ internal fun createBilingualMedicalCertificatePdf(
                 }
             }
             y += rowHeight
-            canvas!!.drawLine(margin, y - 3f, margin + contentWidth, y - 3f, borderPaint)
+            canvas!!.drawLine(margin, rowBottom, margin + contentWidth, rowBottom, borderPaint)
             y += rowSpacing
             offset += count
         }
@@ -201,7 +206,8 @@ internal fun createBilingualMedicalCertificatePdf(
         )
         val panelWidthForMeasure = contentWidth - 220f
         val panelHeight = maxOf(78f, 29f + stampLines.sumOf { wrapLines(it, mutedPaint, panelWidthForMeasure - 12f).size } * 9f)
-        if (y + panelHeight + 85f > pageHeight - margin) {
+        val signatureSpace = if (compact) 50f else 85f
+        if (y + panelHeight + signatureSpace > pageHeight - margin) {
             finishPage()
             startPage()
         }
@@ -225,12 +231,14 @@ internal fun createBilingualMedicalCertificatePdf(
         canvas!!.drawLine(margin, signatureY, margin + 195f, signatureY, bodyPaint)
         y = panelTop + panelHeight + 14f
         canvas!!.drawText(signatureCaption, margin, y, mutedPaint)
-        y += 23f
-        canvas!!.drawLine(margin, y, margin + 195f, y, bodyPaint)
-        canvas!!.drawLine(panelLeft, y, panelLeft + panelWidth, y, bodyPaint)
-        y += 12f
-        canvas!!.drawText(patientSignatureCaption, margin, y, mutedPaint)
-        canvas!!.drawText(dateAndPlaceCaption, panelLeft, y, mutedPaint)
+        if (!compact) {
+            y += 23f
+            canvas!!.drawLine(margin, y, margin + 195f, y, bodyPaint)
+            canvas!!.drawLine(panelLeft, y, panelLeft + panelWidth, y, bodyPaint)
+            y += 12f
+            canvas!!.drawText(patientSignatureCaption, margin, y, mutedPaint)
+            canvas!!.drawText(dateAndPlaceCaption, panelLeft, y, mutedPaint)
+        }
         finishPage()
         document.writeTo(output)
         return output.toByteArray()
