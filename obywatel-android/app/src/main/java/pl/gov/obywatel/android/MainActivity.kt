@@ -644,6 +644,7 @@ class MainActivity : ComponentActivity() {
         // Ten sam znak i tło są wyświetlane przez okno startowe oraz ekran powitalny.
         window.setBackgroundDrawableResource(R.drawable.splash_screen)
         ApplicationAppearanceStore.applyLauncherIcon(this, ApplicationAppearanceStore.load(this).launcherIcon)
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
         val appRecomposer = window.decorView.createLifecycleAwareWindowRecomposer(
             ApplicationMotionScale, lifecycle
         )
