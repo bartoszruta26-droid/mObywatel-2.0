@@ -2075,7 +2075,12 @@ internal fun UnifiedCredentialCard(
     var showInfo by remember(documentKey) { mutableStateOf(false) }
     var showIdentityDetails by remember(documentKey) { mutableStateOf(false) }
     var showShortcuts by remember(documentKey) { mutableStateOf(false) }
-    var animationRequested by remember(documentKey) { mutableStateOf(DEFAULT_PREVIEW_MOTION_REQUESTED) }
+    // Respect the in-app document motion choice on entry. The preview switch
+    // remains independent for the lifetime of the open document.
+    val motionOnEntry = LocalApplicationAppearance.current.documentTileMotionEnabled
+    var animationRequested by remember(documentKey, motionOnEntry) {
+        mutableStateOf(motionOnEntry && DEFAULT_PREVIEW_MOTION_REQUESTED)
+    }
     val motionEnvironment = rememberPreviewMotionEnvironment()
     val motionAllowed = motionEnvironment.allowed
     val animationEnabled = motionEnvironment.isActive(animationRequested)
