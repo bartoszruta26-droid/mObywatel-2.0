@@ -17,7 +17,7 @@ class AndroidIntegrationPlanNavigationTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test fun capabilityTileOpensPreparationScreenAndReturns() {
-        val section = AndroidIntegrationPlan.sections.first()
+        val section = AndroidIntegrationPlan.pending.first()
         val entry = section.capabilities.first()
         composeRule.setContent {
             MaterialTheme {
@@ -34,6 +34,7 @@ class AndroidIntegrationPlanNavigationTest {
         }
         composeRule.onNodeWithText("Integracja z Androidem — w przygotowaniu").performClick()
         composeRule.onNodeWithText(section.title).performScrollTo().performClick()
+        composeRule.onNodeWithTag("android-integration-share_single").assertDoesNotExist()
         composeRule.onNodeWithTag("android-integration-${entry.id}").performScrollTo().performClick()
         composeRule.onNodeWithTag("android-integration-preparation").assertIsDisplayed()
         composeRule.onNodeWithText(entry.title).assertIsDisplayed()
@@ -45,7 +46,7 @@ class AndroidIntegrationPlanNavigationTest {
     }
 
     @Test fun inlineCapabilityDetailsKeepCatalogAndSearchAvailable() {
-        val section = AndroidIntegrationPlan.sections.first()
+        val section = AndroidIntegrationPlan.pending.first()
         val entry = section.capabilities.first()
         composeRule.setContent {
             MaterialTheme {
@@ -56,10 +57,12 @@ class AndroidIntegrationPlanNavigationTest {
         }
         composeRule.onNodeWithText("Integracja z Androidem — w przygotowaniu").performClick()
         composeRule.onNodeWithText(section.title).performScrollTo().performClick()
+        composeRule.onNodeWithTag("android-integration-share_single").assertDoesNotExist()
         composeRule.onNodeWithTag("android-integration-${entry.id}").performScrollTo().performClick()
         composeRule.onNodeWithTag("android-integration-preparation").assertExists()
         composeRule.onNodeWithTag("android-integration-search").assertExists()
         composeRule.onNodeWithTag("android-integration-back").assertDoesNotExist()
+        composeRule.onNodeWithTag("android-integration-share_single").assertDoesNotExist()
         composeRule.onNodeWithTag("android-integration-${entry.id}").performScrollTo().performClick()
         composeRule.onNodeWithTag("android-integration-preparation").assertDoesNotExist()
     }

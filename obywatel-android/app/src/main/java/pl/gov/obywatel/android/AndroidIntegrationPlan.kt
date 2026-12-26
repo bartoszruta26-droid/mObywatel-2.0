@@ -155,6 +155,18 @@ internal object AndroidIntegrationPlan {
             AndroidIntegrationCapability("autopilot", "AutoPilot", "AND-18", "Istniejący backlog Bridge; bez dublowania")
         ))
     )
+    private val implemented = setOf(
+        "share_single", "file_provider", "saf", "create_document",
+        "open_document", "share_receipt", "pdf_sign", "pdf_verify",
+        "photo_picker", "camera_scan", "contacts", "vcard",
+        "keystore", "work_manager", "notifications", "nextcloud_contacts",
+        "nextcloud_tables", "chatgpt", "autopilot"
+    )
+    val pending = sections.mapNotNull { section ->
+        val remaining = section.capabilities.filterNot { it.id in implemented }
+        if (remaining.isEmpty()) null else section.copy(capabilities = remaining)
+    }
+
     val capabilities: List<AndroidIntegrationCapability> get() = sections.flatMap { it.capabilities }
     fun findCapability(id: String?): AndroidIntegrationCapability? = capabilities.firstOrNull { it.id == id }
 }
@@ -168,14 +180,14 @@ internal fun AndroidIntegrationPlanSection(inlineDetails: Boolean = false, onOpe
         OutlinedTextField(value = query, onValueChange = { query = it },
             label = { Text("Szukaj integracji") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("android-integration-search"))
-        val filtered = AndroidIntegrationPlan.sections.map { section ->
+        val filtered = AndroidIntegrationPlan.pending.map { section ->
             section.copy(capabilities = section.capabilities.filter {
                 query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) ||
                     it.technology.contains(query.trim(), ignoreCase = true) ||
                     it.id.contains(query.trim(), ignoreCase = true)
             })
         }.filter { it.capabilities.isNotEmpty() }
-        Text("Funkcje: ${filtered.sumOf { it.capabilities.size }} / ${AndroidIntegrationPlan.capabilities.size}",
+        Text("Funkcje: ${filtered.sumOf { it.capabilities.size }} / ${AndroidIntegrationPlan.pending.sumOf { it.capabilities.size }}",
             style = MaterialTheme.typography.bodySmall)
         if (filtered.isEmpty()) Text("Nie znaleziono funkcji.")
         filtered.forEach { section ->

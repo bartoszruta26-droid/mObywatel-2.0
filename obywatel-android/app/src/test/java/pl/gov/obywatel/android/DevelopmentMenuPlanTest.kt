@@ -26,7 +26,16 @@ class DevelopmentMenuPlanTest {
 
     @Test fun searchIsCaseInsensitiveAndDoesNotMutateSource() {
         val all = DevelopmentMenuPlan.sections.flatMap { it.entries }
-        assertEquals(all, DevelopmentMenuPlan.filtered("").flatMap { it.entries })
+        val pending = DevelopmentMenuPlan.filtered("").flatMap { it.entries }
+        assertEquals(all.size - 79, pending.size)
+        assertTrue(DevelopmentMenuPlan.filtered("MENU-09-01").isEmpty())
+        assertTrue(DevelopmentMenuPlan.filtered("MASTER-07").flatMap { it.entries }.none { it.id == "MENU-07-03" })
+        assertTrue(DevelopmentMenuPlan.pending.all { it.entries.isNotEmpty() })
+        assertTrue(AndroidIntegrationPlan.pending.all { it.capabilities.isNotEmpty() })
+        val android = AndroidIntegrationPlan.pending.flatMap { it.capabilities }
+        assertEquals(AndroidIntegrationPlan.capabilities.size - 19, android.size)
+        assertFalse(android.any { it.id == "pdf_sign" })
+        assertTrue(android.any { it.id == "share_multiple" })
         val result = DevelopmentMenuPlan.filtered("  imap  ").flatMap { it.entries }
         assertTrue(result.isNotEmpty())
         assertTrue(result.any { it.title.contains("IMAP") })

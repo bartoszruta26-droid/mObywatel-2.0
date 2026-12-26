@@ -34,7 +34,7 @@ internal fun DevelopmentMenuScreen(onBack: () -> Unit, embedded: Boolean = false
             trailingIcon = {
                 if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Wyczyść") }
             })
-        Text("Pozycje: ${visible.sumOf { it.entries.size }} / ${DevelopmentMenuPlan.sections.sumOf { it.entries.size }}",
+        Text("Pozycje: ${visible.sumOf { it.entries.size }} / ${DevelopmentMenuPlan.pending.sumOf { it.entries.size }}",
             style = MaterialTheme.typography.bodySmall)
         if (visible.isEmpty()) Text("Nie znaleziono funkcji.")
         visible.forEach { section ->
