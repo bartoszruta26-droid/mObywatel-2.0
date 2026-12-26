@@ -8,6 +8,16 @@ import org.junit.Test
 class AssistantFormBridgeTest {
     private val fields = listOf("Nazwa", "Uwagi")
     private val input = listOf("uwagi: czas 14:30", "nazwa: Próba")
+    @Test fun extraNamesCannotShadowNumbersOrLabels() {
+        assertTrue(validExtraName("Miejsce odbioru", fields))
+        for (name in listOf("", "UWAGI", "1", "A:B", "A\nB", "x".repeat(81)))
+            assertFalse(validExtraName(name,fields))
+    }
+    @Test fun attachmentKeepsPolishCharactersAndEmbeddedColons() {
+        val lines = attachmentLines("\uFEFF Nazwa: Łódź\r\n\n Uwagi: 12:45 ").lines()
+        assertEquals(mapOf(0 to "Łódź",1 to "12:45"), exactFormLines(fields,lines))
+        assertTrue(runCatching { attachmentLines("x".repeat(32001)) }.isFailure)
+    }
     @Test fun matchingCopiesOnlyOriginalValues() {
         val expected = mapOf(0 to "Próba", 1 to "czas 14:30")
         assertEquals(expected, matchFormLines(fields,input,"1=2\n2=1"))

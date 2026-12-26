@@ -53,8 +53,9 @@ internal fun AssistantDocumentPicker(initial: String, close: () -> Unit) {
     }
 }
 
-internal class FormSlot(val label: String, val read: () -> String, val change: (String) -> Unit)
+internal class FormSlot(val extra: Boolean, val label: String, val read: () -> String, val change: (String) -> Unit)
 internal class FormBridge {
+    var source by mutableStateOf<Pair<List<FormSlot>,String>?>(null)
     val slots = mutableStateListOf<FormSlot>()
     val saves = mutableStateListOf<() -> Unit>()
 }
@@ -78,7 +79,7 @@ internal fun RegisterFormField(key: String, label: String, value: String, write:
     val current = rememberUpdatedState(value)
     val update = rememberUpdatedState(write)
     DisposableEffect(bridge, key, label) {
-        val slot = FormSlot(label, { current.value }, { update.value(it) })
+        val slot = FormSlot(key.startsWith("extra:"),label, { current.value }, { update.value(it) })
         bridge.slots.add(slot)
         onDispose { bridge.slots.remove(slot) }
     }
@@ -117,6 +118,11 @@ internal fun FormBridgeButton(bridge: FormBridge) {
     TextButton(onClick = { shown = true }, modifier = Modifier.fillMaxWidth()) {
         Text("Wypełnij z AI · pola: " + bridge.slots.size)
     }
+    val source = bridge.source
+    LaunchedEffect(source) {
+        if (source != null && source.first == bridge.slots.toList()) shown = true
+        else bridge.source = null
+    }
     if (!shown) return
     val fields = remember { bridge.slots.toList() }
     val save = remember { bridge.saves.singleOrNull() }
@@ -125,7 +131,8 @@ internal fun FormBridgeButton(bridge: FormBridge) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Int?>(null) }
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(source?.takeIf { it.first == fields }?.second.orEmpty()) }
+    LaunchedEffect(Unit) { bridge.source = null }
     var changes by remember { mutableStateOf<Map<Int,String>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -135,7 +142,7 @@ internal fun FormBridgeButton(bridge: FormBridge) {
         title = { Text("Pola bieżącego formularza") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Wpisz po jednej parze w wierszu, np. 1: Anna. Nazwy lub numery dopasujemy lokalnie. Przy dopasowaniu AI otrzyma etykiety i wpisane pary. Redakcja uwzględni też treść wybranego pola.")
+                Text("Sprawdź odczyt i usuń zbędne wiersze. Wpisz po jednej parze w wierszu, np. 1: Anna. Nazwy lub numery dopasujemy lokalnie. Przy dopasowaniu AI otrzyma etykiety i wpisane pary. Redakcja uwzględni też treść wybranego pola.")
                 OutlinedTextField(input, { input = it; changes = emptyMap(); error = "" },
                     enabled = !busy, minLines = 3, maxLines = 6, label = { Text("Dane do wpisania") })
                 Button(enabled = !busy && input.isNotBlank() && valid, onClick = {
@@ -199,7 +206,8 @@ internal fun FormBridgeButton(bridge: FormBridge) {
                 if (!valid) Text("Formularz się zmienił. Otwórz panel ponownie.")
                 if (error.isNotBlank()) Text(error)
                 Text("Sprawdź wartości. Wstawienie zmienia pola bez zapisu.")
-                if (save != null && changes.isNotEmpty()) {
+                if (changes.keys.any { fields[it].extra }) Text("Po wstawieniu użyj przycisku Zapisz własne pola.")
+                if (save != null && changes.isNotEmpty() && changes.keys.none { fields[it].extra }) {
                     Button(enabled = valid && !busy, onClick = {
                         if (bridge.saves.singleOrNull() === save && bridge.slots.toList() == fields &&
                             fields.map { it.read() } == original) {
@@ -212,7 +220,7 @@ internal fun FormBridgeButton(bridge: FormBridge) {
                 fields.forEachIndexed { i, field ->
                     Text("${i+1}. ${field.label}", style = MaterialTheme.typography.titleSmall)
                     Text(original[i].ifBlank { "—" })
-                    if (Regex("treść|opis|uzasadnienie|uwagi|notatka|cel pisma", RegexOption.IGNORE_CASE).containsMatchIn(field.label)) {
+                    if (field.extra || Regex("treść|opis|uzasadnienie|uwagi|notatka|cel pisma", RegexOption.IGNORE_CASE).containsMatchIn(field.label)) {
                         TextButton(enabled = !busy, onClick = { selected = if (selected == i) null else i; changes = emptyMap() }) {
                             Text(if (selected == i) "Odznacz pole" else "Wybierz do redakcji")
                         }

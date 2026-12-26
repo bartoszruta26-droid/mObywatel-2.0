@@ -247,6 +247,15 @@ internal object OriginalAttachmentStore {
         return cipher.doFinal(bytes.copyOfRange(12, bytes.size))
     }
 
+    @Synchronized
+    fun readForForm(context: Context, documentId: String, item: OriginalAttachment): ByteArray {
+        require(item in list(context, documentId))
+        val file = File(context.noBackupFilesDir, "original-document-attachments/${item.id}.enc")
+        require(file.length() in 1L..(MAX_BYTES + 128L))
+        return crypt(file.readBytes(), false).also { validateOriginalAttachmentPayload(item.mime, it) }
+    }
+
+    @Synchronized
     fun list(context: Context, documentId: String, backend: OriginalAttachmentMetadataBackend = attachmentMetadataBackend(context)): List<OriginalAttachment> {
         require(documentId.matches(Regex("[A-Za-z0-9_.:-]{1,128}"))) {
             "Nieprawidłowy identyfikator dokumentu."
@@ -665,8 +674,10 @@ internal fun exportOriginalAttachmentArchive(context: Context): String = Origina
 
 internal fun importOriginalAttachmentArchive(context: Context, raw: String) = OriginalAttachmentStore.importArchive(context, raw)
 
-internal fun removeOriginalAttachmentDocumentScope(context: Context, documentId: String) =
+internal fun removeOriginalAttachmentDocumentScope(context: Context, documentId: String) {
     OriginalAttachmentStore.removeDocument(context, documentId)
+    forgetSupplements(context, documentId)
+}
 
 @Composable
 internal fun DocumentOriginalAttachments(
@@ -697,13 +708,14 @@ internal fun DocumentOriginalAttachments(
             .onFailure { status.value = it.localizedMessage ?: "Nie udało się zapisać zdjęcia." }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!readOnly) ExtraDocumentFields(documentId)
         CollapsibleGraphicSettingsSection("Oryginał dokumentu") {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Dołącz skan lub plik źródłowy. Załączniki są przypisane do tego dokumentu i szyfrowane lokalnie.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (!readOnly) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { filePicker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/*")) },
+                        OutlinedButton(onClick = { filePicker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/csv", "application/xml")) },
                             modifier = Modifier.weight(1f)) { Text("Wybierz plik") }
                         OutlinedButton(onClick = { camera.launch(null) }, modifier = Modifier.weight(1f)) { Text("Zrób zdjęcie") }
                     }
@@ -714,6 +726,7 @@ internal fun DocumentOriginalAttachments(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text(item.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                            if (!readOnly) androidx.compose.runtime.key(documentId, item.id) { AttachmentToForm(documentId, item) }
                             Text(item.mime, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         }
                         if (!readOnly) TextButton(onClick = {
