@@ -178,7 +178,11 @@ internal fun FormBridgeButton(bridge: FormBridge) {
                 }) { Text("Dopasuj przez lokalny LLM") }
                 selected?.let { index ->
                     Text("Wybrane pole: " + labels[index])
-                    TextButton(enabled = !busy && valid && input.isNotBlank(), onClick = {
+                    OutlinedButton(enabled = !busy && valid && input.isNotBlank() && input.length <= 32000,
+                        onClick = { changes = mapOf(index to input); error = "" }) {
+                        Text("Użyj całego tekstu bez zmian")
+                    }
+                    if (fields[index].extra || Regex("treść|opis|uzasadnienie|uwagi|notatka|cel pisma|findings|impression|technique",RegexOption.IGNORE_CASE).containsMatchIn(labels[index])) TextButton(enabled = !busy && valid && input.isNotBlank(), onClick = {
                         val pack = activeQwen(context)
                         val prompt = "Przygotuj tylko treść pola po polsku na podstawie polecenia. Nie dodawaj faktów. Pole: " +
                             labels[index] + "\nObecna treść: " + original[index] + "\nPolecenie: " + input
@@ -220,9 +224,9 @@ internal fun FormBridgeButton(bridge: FormBridge) {
                 fields.forEachIndexed { i, field ->
                     Text("${i+1}. ${field.label}", style = MaterialTheme.typography.titleSmall)
                     Text(original[i].ifBlank { "—" })
-                    if (field.extra || Regex("treść|opis|uzasadnienie|uwagi|notatka|cel pisma", RegexOption.IGNORE_CASE).containsMatchIn(field.label)) {
+                    if (field.extra || field.label.isNotBlank()) {
                         TextButton(enabled = !busy, onClick = { selected = if (selected == i) null else i; changes = emptyMap() }) {
-                            Text(if (selected == i) "Odznacz pole" else "Wybierz do redakcji")
+                            Text(if (selected == i) "Odznacz pole" else "Wybierz pole")
                         }
                     }
                     changes[i]?.let { Text("→ $it", color = MaterialTheme.colorScheme.primary) }

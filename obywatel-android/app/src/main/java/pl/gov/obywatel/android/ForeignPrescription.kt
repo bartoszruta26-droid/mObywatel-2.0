@@ -441,6 +441,9 @@ internal fun ForeignPrescriptionEditorScreen(onBack: () -> Unit) {
             foreignPrescriptionFields.forEach { (key, label, _) ->
                 val valueKey = "$targetLanguage|$key"
                 if (translations.containsKey(valueKey)) {
+                    RegisterFormField(valueKey, "Tłumaczenie ($targetLanguage) $label", translations[valueKey].orEmpty()) {
+                        translations[valueKey] = it
+                    }
                     OutlinedTextField(value = translations[valueKey].orEmpty(),
                         onValueChange = { translations[valueKey] = it }, label = {
                             Text(foreignPrescriptionLabel(key, targetLanguage) ?: label)

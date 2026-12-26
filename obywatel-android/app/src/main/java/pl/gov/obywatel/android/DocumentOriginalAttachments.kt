@@ -679,6 +679,8 @@ internal fun removeOriginalAttachmentDocumentScope(context: Context, documentId:
     forgetSupplements(context, documentId)
 }
 
+internal val LocalAttachmentHeader = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
 @Composable
 internal fun DocumentOriginalAttachments(
     documentId: String,
@@ -686,6 +688,7 @@ internal fun DocumentOriginalAttachments(
     onAttachmentIdsChanged: (List<String>) -> Unit = {}
 ) {
     val context = LocalContext.current
+    if (!readOnly && LocalAttachmentHeader.current == documentId) return
     val items = remember(documentId) { mutableStateListOf<OriginalAttachment>().apply {
         addAll(OriginalAttachmentStore.list(context, documentId))
     } }

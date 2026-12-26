@@ -228,6 +228,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                     }
                 }
                 if (sourceLanguage == "other") {
+                    RegisterFormField("otherLanguage", "Inny język", otherLanguage) { otherLanguage = it.take(35) }
                     OutlinedTextField(value = otherLanguage, onValueChange = { otherLanguage = it.take(35) },
                         label = { Text("Other source language") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
@@ -400,18 +401,28 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                         Text(modality.label, modifier = Modifier.clickable { imagingModality = modality })
                     }
                 }
+                RegisterFormField("imagingBodyRegion", "Body Region", imagingBodyRegion) { imagingBodyRegion = it }
                 OutlinedTextField(value = imagingBodyRegion, onValueChange = { imagingBodyRegion = it }, label = { Text("Body Region") }, modifier = Modifier.fillMaxWidth())
+                RegisterFormField("imagingDate", "Examination Date (YYYY-MM-DD)", imagingDate) { imagingDate = formatIsoDateInput(it) }
                 OutlinedTextField(value = imagingDate, onValueChange = { imagingDate = formatIsoDateInput(it) }, label = { Text("Examination Date (YYYY-MM-DD)") }, placeholder = { Text("RRRR-MM-DD") }, modifier = Modifier.fillMaxWidth(), isError = imagingDate.isNotBlank() && !isValidMedicalStudyDate(imagingDate))
                 if (imagingDate.isNotBlank() && !isValidMedicalStudyDate(imagingDate)) {
                     Text("Enter a real date in YYYY-MM-DD format.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
+                RegisterFormField("imagingFacility", "Imaging Facility", imagingFacility) { imagingFacility = it }
                 OutlinedTextField(value = imagingFacility, onValueChange = { imagingFacility = it }, label = { Text("Imaging Facility") }, modifier = Modifier.fillMaxWidth())
+                RegisterFormField("imagingIndication", "Clinical Indication", imagingIndication) { imagingIndication = it }
                 OutlinedTextField(value = imagingIndication, onValueChange = { imagingIndication = it }, label = { Text("Clinical Indication") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                RegisterFormField("imagingFindings", "Findings", imagingFindings) { imagingFindings = it }
                 OutlinedTextField(value = imagingFindings, onValueChange = { imagingFindings = it }, label = { Text("Findings") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                RegisterFormField("imagingImpression", "Impression", imagingImpression) { imagingImpression = it }
                 OutlinedTextField(value = imagingImpression, onValueChange = { imagingImpression = it }, label = { Text("Impression") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                RegisterFormField("imagingTechnique", "Technique", imagingTechnique) { imagingTechnique = it }
                 OutlinedTextField(value = imagingTechnique, onValueChange = { imagingTechnique = it }, label = { Text("Technique") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                RegisterFormField("imagingContrast", "Contrast", imagingContrast) { imagingContrast = it }
                 OutlinedTextField(value = imagingContrast, onValueChange = { imagingContrast = it }, label = { Text("Contrast") }, modifier = Modifier.fillMaxWidth())
+                RegisterFormField("imagingRadiologist", "Radiologist Name", imagingRadiologist) { imagingRadiologist = it }
                 OutlinedTextField(value = imagingRadiologist, onValueChange = { imagingRadiologist = it }, label = { Text("Radiologist Name") }, modifier = Modifier.fillMaxWidth())
+                RegisterFormField("imagingReportNumber", "Report Number", imagingReportNumber) { imagingReportNumber = it }
                 OutlinedTextField(value = imagingReportNumber, onValueChange = { imagingReportNumber = it }, label = { Text("Report Number") }, modifier = Modifier.fillMaxWidth())
                 Button(enabled = imagingDate.isBlank() || isValidMedicalStudyDate(imagingDate), onClick = {
                     imagingStudies.add(MedicalImagingStudy(
@@ -568,12 +579,18 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                             val translationKey = "$target|" + definition.key
                             val translatedLabelKey = "$target|label:" + definition.key
                             val translatedLabel = translationValues[translatedLabelKey].orEmpty()
+                            RegisterFormField(translatedLabelKey, "Etykieta ($target) ${definition.label}", translatedLabel) {
+                                translationValues[translatedLabelKey] = it
+                            }
                             OutlinedTextField(value = translatedLabel,
                                 onValueChange = { translationValues[translatedLabelKey] = it },
                                 label = { Text("Nazwa pola w tłumaczeniu") },
                                 placeholder = { Text("Etykieta nie została przetłumaczona — ponów tłumaczenie") },
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
                             val translatable = isMedicalCertificateTranslatableField(definition.key)
+                            if (translatable) RegisterFormField(translationKey, "Tłumaczenie ($target) ${definition.label}", translationValues[translationKey].orEmpty()) {
+                                translationValues[translationKey] = it
+                            }
                             OutlinedTextField(value = if (translatable) translationValues[translationKey].orEmpty() else values[fieldKey(definition.key)].orEmpty(),
                                 onValueChange = { if (translatable) translationValues[translationKey] = it },
                                 readOnly = !translatable,

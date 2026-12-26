@@ -5181,7 +5181,8 @@ private fun CredentialAppearanceEditorEntry(
             }
         } else null,
         body = {
-            CompositionLocalProvider(LocalDocumentOcrStageRendered provides showOcrStage) { content() }
+            CompositionLocalProvider(LocalDocumentOcrStageRendered provides showOcrStage,
+                LocalAttachmentHeader provides documentKey.takeIf { showOriginalAttachment }) { content() }
         },
         footer = if (showAppearanceAction) {
             {
