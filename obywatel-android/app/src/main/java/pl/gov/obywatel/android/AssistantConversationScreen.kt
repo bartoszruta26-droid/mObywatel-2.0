@@ -111,8 +111,9 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
             Surface(Modifier.fillMaxSize()) {
-                if (name == "Poczta") MailInboxScreen(syncOnOpen = true, onBack = { tool = null })
-                else if (name == "Recepta") ForeignPrescriptionEditorScreen { tool = null }
+                if (name == "Dokumenty") AssistantDocumentPicker(payload) { tool = null; payload = "" }
+                else if (name == "Poczta") MailInboxScreen(syncOnOpen = true, onBack = { tool = null })
+                else if (name == "Recepta") FormBridgeHost { ForeignPrescriptionEditorScreen { tool = null } }
                 else if (name == "Lekarze") MedicalDoctorDirectoryScreen { tool = null }
                 else if (name == "Zaświadczenia") {
                     val id = certificateId
@@ -121,7 +122,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                         onEdit = { certificateId = it },
                         initialSearch = payload
                     )
-                    else key(id) { InternationalMedicalCertificateEditorScreen(id) { certificateId = null } }
+                    else key(id) { FormBridgeHost { InternationalMedicalCertificateEditorScreen(id) { certificateId = null } } }
                 }
                 else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,9 +187,15 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         }
     }
 
+    val navigationAvailable = LocalTileAction.current != null
     fun submit() {
         val question = draft.trim()
         if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
+        documentQuery(question)?.let { query ->
+            if (navigationAvailable) { draft = ""; openTool("Dokumenty", query) }
+            else status = "Otwórz asystenta z ekranu głównego."
+            return
+        }
         val target = draftTarget
         if (target != null && !hasEngine) return
         val writing = task
@@ -449,6 +456,10 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 else if (task != null || draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
             }
             CollapsibleGraphicSettingsSection("Narzędzia asystenta") {
+                if (navigationAvailable) {
+                    OutlinedButton(enabled = !busy, onClick = { openTool("Dokumenty") }) { Text("Wszystkie dokumenty i kafelki") }
+                    Text("Wpisz /dokumenty lub /dokument i nazwę, np. /dokument paszport.")
+                }
                 Text("Dokumenty medyczne", fontWeight = FontWeight.SemiBold)
                 Text("/recepta otwiera formularz, /lekarze katalog, a /zaswiadczenia z numerem lub nazwiskiem wyszukuje dokument lokalnie.")
                 OutlinedButton(enabled = !busy, onClick = { openTool("Recepta") }) { Text("Recepta zagraniczna") }

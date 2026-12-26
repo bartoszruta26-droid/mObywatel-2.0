@@ -1416,6 +1416,21 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         }
     }
 
+    val formBridge = remember { FormBridge() }
+    val tileAction: (String, Boolean) -> Unit = { id, edit ->
+        if (documentDisplayOptions.any { it.first == id }) {
+            showAssistantPopup = false
+            activeService = null
+            showSettingsMenu = false
+            showDemoDocuments = false
+            showDocumentEditorCatalog = false
+            selectedMedicalCertificateRecordId = null
+            if (edit && id !in setOf(FOREIGN_PRESCRIPTION_ID, INTERNATIONAL_MEDICAL_CERTIFICATE_ID))
+                openSettingsDocumentEditor(id)
+            else openDocumentCard(id)
+        }
+    }
+    CompositionLocalProvider(LocalTileAction provides tileAction, LocalFormBridge provides formBridge) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -2072,6 +2087,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     }
                 }
             }
+            FormBridgeButton(formBridge)
             BottomNavigation(
                 selectedTab = selectedTab,
                 onSelect = {
@@ -2437,6 +2453,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                 dismissButton = { TextButton(enabled = !importBusy, onClick = { pendingImport = null; pendingRecoveryFolder = null }) { Text("Anuluj") } }
             )
         }
+    }
     }
 }
 
@@ -5694,6 +5711,9 @@ private fun DemoDataField(
     placeholder: String = "Wpisz dane",
     storageKey: String = key
 ) {
+    RegisterFormField(storageKey, label, fields[storageKey].orEmpty()) { updated ->
+        fields[storageKey] = if (isIsoDateField(key, label, placeholder)) formatIsoDateInput(updated) else updated
+    }
     val binding = LocalCredentialFieldVisibility.current
     val settings = binding?.settings?.value
     val selectableKeys = binding?.let { credentialFieldOptions(it.documentKey).map { option -> option.first }.toSet() }.orEmpty()

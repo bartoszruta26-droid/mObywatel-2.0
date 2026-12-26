@@ -356,9 +356,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
         definitions.filterNot { it.key == "sourceLanguage" || it.key == "targetLanguages" }
             .forEach { definition ->
                 val key = fieldKey(definition.key)
-                OutlinedTextField(
-                    value = values[key].orEmpty(),
-                    onValueChange = { updated ->
+                val writeSourceField: (String) -> Unit = { updated ->
                         val nextValue = if (isIsoDateField(definition.key, definition.label, definition.placeholder))
                             formatIsoDateInput(updated) else updated
                         if (values[key].orEmpty() != nextValue) {
@@ -366,7 +364,11 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                                 .forEach { translationValues.remove(it) }
                             values[key] = nextValue
                         }
-                    },
+                    }
+                RegisterFormField(key, definition.label, values[key].orEmpty(), writeSourceField)
+                OutlinedTextField(
+                    value = values[key].orEmpty(),
+                    onValueChange = writeSourceField,
                     label = { Text(if (sourceLanguage == "en") definition.label else translationValues["$sourceLanguage|label:${definition.key}"] ?: definition.label) },
                     placeholder = {
                         if (definition.placeholder.isNotBlank()) Text(

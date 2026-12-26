@@ -405,9 +405,11 @@ internal fun ForeignPrescriptionEditorScreen(onBack: () -> Unit) {
         }
         Text("Dane pacjenta, produktu leczniczego i wystawcy", fontWeight = FontWeight.SemiBold)
         foreignPrescriptionFields.forEach { (key, label, hint) ->
+            val writeSourceField: (String) -> Unit = { values["fpr_$key"] = if (key == "issueDate") formatIsoDateInput(it) else it; translations.remove("$targetLanguage|$key") }
+            RegisterFormField("fpr_$key", label, values["fpr_$key"].orEmpty(), writeSourceField)
             OutlinedTextField(
                 value = values["fpr_$key"].orEmpty(),
-                onValueChange = { values["fpr_$key"] = if (key == "issueDate") formatIsoDateInput(it) else it; translations.remove("$targetLanguage|$key") },
+                onValueChange = writeSourceField,
                 label = { Text(foreignPrescriptionLabel(key, sourceLanguage) ?: label) }, placeholder = { if (hint.isNotBlank() && sourceLanguage == "en") Text(hint) },
                 modifier = Modifier.fillMaxWidth(), minLines = if (key == "medicineDosage") 2 else 1
             )

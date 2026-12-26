@@ -3761,6 +3761,7 @@ internal fun DocumentFieldEditor(
     minLines: Int = 1,
     maxLines: Int = 1
 ) {
+    RegisterFormField("$documentKey:$fieldKey", label, value, onValueChange)
     val settings = settingsState.value
     val selectedSide = credentialFieldSide(
         fieldKey, settings.visibleFieldsConfigured, settings.visibleFields, settings.fieldSides
