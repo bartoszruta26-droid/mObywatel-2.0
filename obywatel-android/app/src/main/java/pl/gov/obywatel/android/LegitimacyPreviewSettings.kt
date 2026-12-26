@@ -2075,12 +2075,8 @@ internal fun UnifiedCredentialCard(
     var showInfo by remember(documentKey) { mutableStateOf(false) }
     var showIdentityDetails by remember(documentKey) { mutableStateOf(false) }
     var showShortcuts by remember(documentKey) { mutableStateOf(false) }
-    // Respect the in-app document motion choice on entry. The preview switch
-    // remains independent for the lifetime of the open document.
-    val motionOnEntry = LocalApplicationAppearance.current.documentTileMotionEnabled
-    var animationRequested by remember(documentKey, motionOnEntry) {
-        mutableStateOf(motionOnEntry && DEFAULT_PREVIEW_MOTION_REQUESTED)
-    }
+    // Dashboard tile preferences never start motion in a newly opened credential.
+    var animationRequested by remember(documentKey) { mutableStateOf(DEFAULT_PREVIEW_MOTION_REQUESTED) }
     val motionEnvironment = rememberPreviewMotionEnvironment()
     val motionAllowed = motionEnvironment.allowed
     val animationEnabled = motionEnvironment.isActive(animationRequested)
@@ -2305,261 +2301,146 @@ internal fun UnifiedCredentialCard(
         }.getOrNull()
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth().graphicsLayer {
-            // rotationVector łączy żyroskop, akcelerometr i magnetometr, jeśli są dostępne.
-            rotationY = if (animationEnabled) (sensorTilt.value.roll * 0.72f + animationRotation + (fallbackRotation?.value ?: 0f))
-                else if (motionAllowed && motionEnvironment.resumed) animationRotation else 0f
-            rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.72f else 0f
-            translationX = if (animationEnabled) sensorTilt.value.roll * 0.35f * density else 0f
-            translationY = if (animationEnabled) sensorTilt.value.pitch * 0.18f * density else 0f
-            cameraDistance = 28f * density
-        },
-        shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-    ) {
-     
-       /* Text(
-            text = DEFAULT_PREVIEW_TOP_CAPTION,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )*/
-        // Granica wzoru graficznego obejmuje kartę wraz z paskiem statusu ważności.
-        // Przycisk animacji i trzy okrągłe skróty pozostają poza tą powierzchnią.
-        BoxWithConstraints(
-            Modifier.fillMaxWidth()
-                .aspectRatio(sharedDocumentPreviewAspectRatio(settings.orientation))
-                .clip(cardShape)
+    Column(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth().graphicsLayer {
+                // rotationVector łączy żyroskop, akcelerometr i magnetometr, jeśli są dostępne.
+                rotationY = if (animationEnabled) (sensorTilt.value.roll * 0.72f + animationRotation + (fallbackRotation?.value ?: 0f))
+                    else 0f
+                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.72f else 0f
+                translationX = if (animationEnabled) sensorTilt.value.roll * 0.35f * density else 0f
+                translationY = if (animationEnabled) sensorTilt.value.pitch * 0.18f * density else 0f
+                cameraDistance = 28f * density
+            },
+            shape = cardShape,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
         ) {
-            val cardWidth = maxWidth
-            val cardHeight = maxHeight
-            val footerHeight = if (horizontal) cardHeight * 0.18f else cardHeight * 0.155f
-            val bodyHeight = cardHeight - footerHeight
-            val horizontalPadding = (cardWidth * 0.055f).coerceIn(9.dp, 22.dp)
-            val verticalPadding = (bodyHeight * 0.045f).coerceIn(8.dp, 18.dp)
-            val photoWidth = (cardWidth * if (horizontal) 0.32f else 0.34f).coerceAtLeast(54.dp)
-            val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.65f else 0.32f)
-            val fieldLabelSize = (cardWidth.value * 0.032f).coerceIn(9f, 13f).sp
-            val fieldValueSize = (cardWidth.value * 0.044f).coerceIn(12f, 17f).sp
-            val leftColumnWidth = if (horizontal) photoWidth + (cardWidth * 0.045f)
-                else maxOf(photoWidth + (cardWidth * 0.045f), 190.dp)
-            Box(Modifier.fillMaxSize()) {
-                // Awers: jasne, zabezpieczone tło i dwie wyraźne kolumny.
-                Box(
-                    Modifier.fillMaxWidth().height(bodyHeight)
-                ) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
-                    if (settings.showBackground && background != null) {
-                        Image(
-                            background.asImageBitmap(),
-                            contentDescription = "Tło dokumentu",
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                // Najgłębsza warstwa: porusza się najmniej i skaluje,
-                                // aby przy wychyleniu nie odsłaniać krawędzi karty.
-                                translationX = if (animationEnabled) -sensorTilt.value.roll * 0.20f * density else 0f
-                                translationY = if (animationEnabled) sensorTilt.value.pitch * 0.16f * density else 0f
-                                scaleX = if (animationEnabled) 1.045f else 1f
-                                scaleY = if (animationEnabled) 1.045f else 1f
-                            },
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            alpha = 0.88f,
-                            colorFilter = credentialImageColorFilter(settings.backgroundImageFilter)
-                        )
-                    }
-                    if (animationEnabled && settings.showBackground && background != null) {
-                        // Relief jest liczony z jasności rzeczywistego obrazu tła.
-                        CredentialBumpMapLayer(
-                            bitmap = bumpMapBitmap ?: background,
-                            strength = settings.bumpMapStrength,
-                            pitch = sensorTilt.value.pitch,
-                            roll = sensorTilt.value.roll,
-                            profile = settings.opticalProfileId,
-                                                bitDepth = settings.bumpMapBitDepth,
-                            columns = opticalGrid.first,
-                            rows = opticalGrid.second,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    if (animationEnabled) {
-                        // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
-                        CredentialWatermarkLayer(
-                            text = "WZÓR • ${title.uppercase()}",
-                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.18f,
-                            phaseOffset = 0.0f, speedFactor = 0.68f,
-                            opacity = 0.075f, textScale = 0.82f
-                        )
-                        CredentialWatermarkLayer(
-                            text = "OWD • ${documentKey.uppercase()}",
-                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.48f,
-                            phaseOffset = 0.37f, speedFactor = 1.0f,
-                            opacity = 0.095f, textScale = 1.0f
-                        )
-                        CredentialWatermarkLayer(
-                            text = "DOKUMENT • ${title.uppercase()}",
-                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.78f,
-                            phaseOffset = 0.71f, speedFactor = 1.32f,
-                            opacity = 0.055f, textScale = 1.18f
-                        )
-                        if (watermarkOpticalBitmap != null && settings.watermarkBumpStrength > 0f) {
+    
+           /* Text(
+                text = DEFAULT_PREVIEW_TOP_CAPTION,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )*/
+            // Granica wzoru graficznego obejmuje kartę wraz z paskiem statusu ważności.
+            // Przycisk animacji i trzy okrągłe skróty pozostają poza tą powierzchnią.
+            BoxWithConstraints(
+                Modifier.fillMaxWidth()
+                    .aspectRatio(sharedDocumentPreviewAspectRatio(settings.orientation))
+                    .clip(cardShape)
+            ) {
+                val cardWidth = maxWidth
+                val cardHeight = maxHeight
+                val footerHeight = if (horizontal) cardHeight * 0.18f else cardHeight * 0.155f
+                val bodyHeight = cardHeight - footerHeight
+                val horizontalPadding = (cardWidth * 0.055f).coerceIn(9.dp, 22.dp)
+                val verticalPadding = (bodyHeight * 0.045f).coerceIn(8.dp, 18.dp)
+                val photoWidth = (cardWidth * if (horizontal) 0.32f else 0.34f).coerceAtLeast(54.dp)
+                val photoHeight = (photoWidth * 1.36f).coerceAtMost(bodyHeight * if (horizontal) 0.65f else 0.32f)
+                val fieldLabelSize = (cardWidth.value * 0.032f).coerceIn(9f, 13f).sp
+                val fieldValueSize = (cardWidth.value * 0.044f).coerceIn(12f, 17f).sp
+                val leftColumnWidth = if (horizontal) photoWidth + (cardWidth * 0.045f)
+                    else maxOf(photoWidth + (cardWidth * 0.045f), 190.dp)
+                Box(Modifier.fillMaxSize()) {
+                    // Awers: jasne, zabezpieczone tło i dwie wyraźne kolumny.
+                    Box(
+                        Modifier.fillMaxWidth().height(bodyHeight)
+                    ) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
+                        if (settings.showBackground && background != null) {
+                            Image(
+                                background.asImageBitmap(),
+                                contentDescription = "Tło dokumentu",
+                                modifier = Modifier.fillMaxSize().graphicsLayer {
+                                    // Najgłębsza warstwa: porusza się najmniej i skaluje,
+                                    // aby przy wychyleniu nie odsłaniać krawędzi karty.
+                                    translationX = if (animationEnabled) -sensorTilt.value.roll * 0.20f * density else 0f
+                                    translationY = if (animationEnabled) sensorTilt.value.pitch * 0.16f * density else 0f
+                                    scaleX = if (animationEnabled) 1.045f else 1f
+                                    scaleY = if (animationEnabled) 1.045f else 1f
+                                },
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                alpha = 0.88f,
+                                colorFilter = credentialImageColorFilter(settings.backgroundImageFilter)
+                            )
+                        }
+                        if (animationEnabled && settings.showBackground && background != null) {
+                            // Relief jest liczony z jasności rzeczywistego obrazu tła.
                             CredentialBumpMapLayer(
-                                bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
-                                                raylight = false,
-                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
-                                columns = opticalGrid.first, rows = opticalGrid.second,
+                                bitmap = bumpMapBitmap ?: background,
+                                strength = settings.bumpMapStrength,
+                                pitch = sensorTilt.value.pitch,
+                                roll = sensorTilt.value.roll,
+                                profile = settings.opticalProfileId,
+                                                    bitDepth = settings.bumpMapBitDepth,
+                                columns = opticalGrid.first,
+                                rows = opticalGrid.second,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
-                    }
-                    if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
-                        // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
-                        CredentialCastShadowLayer(
-                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.92f,
-                            centerX = 0.82f, centerY = 0.78f,
-                            widthFraction = 0.25f, heightFraction = 0.13f
-                        )
-                    }
-                    if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
-                        Box(
-                            Modifier.align(Alignment.BottomEnd)
-                                .offset(x = settings.hologramOffsetX.dp, y = settings.hologramOffsetY.dp)
-                                .size((cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp))
-                                .graphicsLayer {
-                                    translationX = if (animationEnabled) sensorTilt.value.roll * 0.72f * density else 0f
-                                    translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.62f * density else 0f
-                                    scaleX = if (animationEnabled) 1.035f else 1f
-                                    scaleY = if (animationEnabled) 1.035f else 1f
-                                    alpha = settings.hologramAlpha.coerceIn(0f, 1f)
-                                }
-                        ) {
-                            AnimatedHologram(
-                                assetId = settings.hologramAssetId,
-                                modifier = Modifier.fillMaxSize(),
-                                play = animationEnabled,
-                                 imageFilter = settings.hologramImageFilter
+                        if (animationEnabled) {
+                            // Trzy półprzezroczyste znaki wodne pracują na odrębnych płaszczyznach.
+                            CredentialWatermarkLayer(
+                                text = "WZÓR • ${title.uppercase()}",
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.18f,
+                                phaseOffset = 0.0f, speedFactor = 0.68f,
+                                opacity = 0.075f, textScale = 0.82f
                             )
-                            if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
+                            CredentialWatermarkLayer(
+                                text = "OWD • ${documentKey.uppercase()}",
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.48f,
+                                phaseOffset = 0.37f, speedFactor = 1.0f,
+                                opacity = 0.095f, textScale = 1.0f
+                            )
+                            CredentialWatermarkLayer(
+                                text = "DOKUMENT • ${title.uppercase()}",
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.78f,
+                                phaseOffset = 0.71f, speedFactor = 1.32f,
+                                opacity = 0.055f, textScale = 1.18f
+                            )
+                            if (watermarkOpticalBitmap != null && settings.watermarkBumpStrength > 0f) {
                                 CredentialBumpMapLayer(
-                                    bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
-                                                raylight = false,
+                                    bitmap = watermarkOpticalBitmap, strength = settings.watermarkBumpStrength,
+                                                    raylight = false,
                                     pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                     columns = opticalGrid.first, rows = opticalGrid.second,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
                         }
-                    }
-                    if (animationEnabled) {
-                        // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
-                        CredentialCastShadowLayer(
-                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.70f,
-                            centerX = 0.25f, centerY = 0.43f,
-                            widthFraction = 0.24f, heightFraction = 0.34f
-                        )
-                        CredentialCastShadowLayer(
-                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.58f,
-                            centerX = 0.50f, centerY = 0.37f,
-                            widthFraction = 0.26f, heightFraction = 0.30f
-                        )
-                        CredentialCastShadowLayer(
-                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.82f,
-                            centerX = 0.88f, centerY = 0.20f,
-                            widthFraction = 0.12f, heightFraction = 0.14f
-                        )
-                    }
-                    Row(
-                        Modifier.fillMaxSize().graphicsLayer {
-                            // Warstwa zdjęcia, godła, logo i danych ma średnią głębię.
-                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.42f * density else 0f
-                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.36f * density else 0f
-                        }.padding(
-                            horizontal = horizontalPadding,
-                            vertical = verticalPadding
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy((cardWidth * 0.035f).coerceIn(7.dp, 13.dp)),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(
-                            Modifier.width(leftColumnWidth).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy((cardWidth * 0.05f).coerceIn(14.dp, 20.dp)),
-                            horizontalAlignment = Alignment.Start
-                        ) {
-                            if (settings.showPhoto) {
-                                val photoFrameShape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp)
-                                Box(
-                                    Modifier.width(photoWidth)
-                                        .height(photoHeight.coerceAtMost(bodyHeight * 0.65f))
-                                        .graphicsLayer {
-                                            // Fotografia jest osobną, lekko wypukłą płaszczyzną.
-                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.34f * density else 0f
-                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.30f * density else 0f
-                                            rotationY = if (animationEnabled) sensorTilt.value.roll * 0.10f else 0f
-                                            rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.10f else 0f
-                                            cameraDistance = 36f * density
-                                            scaleX = if (animationEnabled) 1.012f else 1f
-                                            scaleY = if (animationEnabled) 1.012f else 1f
-                                        }
-                                        .shadow(4.dp, photoFrameShape)
-                                        .clip(photoFrameShape)
-                                        .background(
-                                            androidx.compose.ui.graphics.Brush.linearGradient(
-                                                listOf(
-                                                    Color(0xFFFFFFFF),
-                                                    Color(0xFFE5E5E5),
-                                                    Color(0xFFB8B8B8),
-                                                    Color(0xFFF5F5F5),
-                                                    Color(0xFF9E9E9E)
-                                                )
-                                            )
-                                        )
-                                        .padding(3.dp)
-                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                                        .background(Color(0xFFE9E6E1)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (photo != null) {
-                                        Image(
-                                            photo.asImageBitmap(),
-                                            contentDescription = "Fotografia posiadacza",
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                            colorFilter = photoFilter
-                                        )
-                                        if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
-                                            CredentialBumpMapLayer(
-                                                bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
-                                                raylight = false,
-                                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
-                                                columns = opticalGrid.first, rows = opticalGrid.second,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        }
-                                    } else {
-                                        Text("FOTOGRAFIA", fontSize = fieldLabelSize, color = Color(0xFF59616A))
+                        if (animationEnabled && settings.showHologram && settings.hologramAssetId.isNotBlank()) {
+                            // Cień hologramu trafia na tło i porusza się niezależnie od samej grafiki.
+                            CredentialCastShadowLayer(
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.92f,
+                                centerX = 0.82f, centerY = 0.78f,
+                                widthFraction = 0.25f, heightFraction = 0.13f
+                            )
+                        }
+                        if (settings.showHologram && settings.hologramAssetId.isNotBlank()) {
+                            Box(
+                                Modifier.align(Alignment.BottomEnd)
+                                    .offset(x = settings.hologramOffsetX.dp, y = settings.hologramOffsetY.dp)
+                                    .size((cardWidth * 0.22f * settings.hologramScale).coerceIn(42.dp, 112.dp))
+                                    .graphicsLayer {
+                                        translationX = if (animationEnabled) sensorTilt.value.roll * 0.72f * density else 0f
+                                        translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.62f * density else 0f
+                                        scaleX = if (animationEnabled) 1.035f else 1f
+                                        scaleY = if (animationEnabled) 1.035f else 1f
+                                        alpha = settings.hologramAlpha.coerceIn(0f, 1f)
                                     }
-                                }
-                            }
-                            Box(Modifier.graphicsLayer {
-                                // Godło i flaga tworzą płaszczyznę pośrednią.
-                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.27f * density else 0f
-                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.24f * density else 0f
-                                rotationY = if (animationEnabled) sensorTilt.value.roll * 0.075f else 0f
-                                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.075f else 0f
-                                cameraDistance = 40f * density
-                            }) {
-                                LegitimacyHeraldry(
-                                    settings = settings,
-                                    documentKey = documentKey,
-                                    vertical = !horizontal,
-                                    assetRevision = assetRevision,
-                                    title = title
+                            ) {
+                                AnimatedHologram(
+                                    assetId = settings.hologramAssetId,
+                                    modifier = Modifier.fillMaxSize(),
+                                    play = animationEnabled,
+                                     imageFilter = settings.hologramImageFilter
                                 )
-                                if (animationEnabled && crestOpticalBitmap != null && settings.crestBumpStrength > 0f) {
+                                if (animationEnabled && hologramOpticalBitmap != null && settings.hologramBumpStrength > 0f) {
                                     CredentialBumpMapLayer(
-                                        bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
-                                                raylight = false,
+                                        bitmap = hologramOpticalBitmap, strength = settings.hologramBumpStrength,
+                                                    raylight = false,
                                         pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
                                         columns = opticalGrid.first, rows = opticalGrid.second,
                                         modifier = Modifier.fillMaxSize()
@@ -2567,153 +2448,259 @@ internal fun UnifiedCredentialCard(
                                 }
                             }
                         }
-
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy((cardWidth * 0.018f).coerceIn(4.dp, 8.dp))
+                        if (animationEnabled) {
+                            // Cienie kontaktowe osobnych płaszczyzn: fotografia, godło, logo i hologram.
+                            CredentialCastShadowLayer(
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.70f,
+                                centerX = 0.25f, centerY = 0.43f,
+                                widthFraction = 0.24f, heightFraction = 0.34f
+                            )
+                            CredentialCastShadowLayer(
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.58f,
+                                centerX = 0.50f, centerY = 0.37f,
+                                widthFraction = 0.26f, heightFraction = 0.30f
+                            )
+                            CredentialCastShadowLayer(
+                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, depth = 0.82f,
+                                centerX = 0.88f, centerY = 0.20f,
+                                widthFraction = 0.12f, heightFraction = 0.14f
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                // Warstwa zdjęcia, godła, logo i danych ma średnią głębię.
+                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.42f * density else 0f
+                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.36f * density else 0f
+                            }.padding(
+                                horizontal = horizontalPadding,
+                                vertical = verticalPadding
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy((cardWidth * 0.035f).coerceIn(7.dp, 13.dp)),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            if (settings.showLogo && logo != null) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)).graphicsLayer {
-                                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.48f * density else 0f
-                                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.40f * density else 0f
-                                                rotationY = if (animationEnabled) sensorTilt.value.roll * 0.12f else 0f
-                                                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.12f else 0f
-                                                cameraDistance = 32f * density
-                                    }) {
-                                        Image(
-                                            logo.asImageBitmap(),
-                                            contentDescription = "Logo wystawcy",
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                            colorFilter = credentialImageColorFilter(settings.logoImageFilter)
-                                        )
-                                        if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
-                                            CredentialBumpMapLayer(
-                                                bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
-                                                raylight = false,
-                                                pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
-                                                columns = opticalGrid.first, rows = opticalGrid.second,
-                                                modifier = Modifier.fillMaxSize()
+                            Column(
+                                Modifier.width(leftColumnWidth).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy((cardWidth * 0.05f).coerceIn(14.dp, 20.dp)),
+                                horizontalAlignment = Alignment.Start
+                            ) {
+                                if (settings.showPhoto) {
+                                    val photoFrameShape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp)
+                                    Box(
+                                        Modifier.width(photoWidth)
+                                            .height(photoHeight.coerceAtMost(bodyHeight * 0.65f))
+                                            .graphicsLayer {
+                                                // Fotografia jest osobną, lekko wypukłą płaszczyzną.
+                                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.34f * density else 0f
+                                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.30f * density else 0f
+                                                rotationY = if (animationEnabled) sensorTilt.value.roll * 0.10f else 0f
+                                                rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.10f else 0f
+                                                cameraDistance = 36f * density
+                                                scaleX = if (animationEnabled) 1.012f else 1f
+                                                scaleY = if (animationEnabled) 1.012f else 1f
+                                            }
+                                            .shadow(4.dp, photoFrameShape)
+                                            .clip(photoFrameShape)
+                                            .background(
+                                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                                    listOf(
+                                                        Color(0xFFFFFFFF),
+                                                        Color(0xFFE5E5E5),
+                                                        Color(0xFFB8B8B8),
+                                                        Color(0xFFF5F5F5),
+                                                        Color(0xFF9E9E9E)
+                                                    )
+                                                )
                                             )
+                                            .padding(3.dp)
+                                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                                            .background(Color(0xFFE9E6E1)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (photo != null) {
+                                            Image(
+                                                photo.asImageBitmap(),
+                                                contentDescription = "Fotografia posiadacza",
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                colorFilter = photoFilter
+                                            )
+                                            if (animationEnabled && photoOpticalBitmap != null && settings.photoBumpStrength > 0f) {
+                                                CredentialBumpMapLayer(
+                                                    bitmap = photoOpticalBitmap, strength = settings.photoBumpStrength,
+                                                    raylight = false,
+                                                    pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
+                                                    columns = opticalGrid.first, rows = opticalGrid.second,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+                                        } else {
+                                            Text("FOTOGRAFIA", fontSize = fieldLabelSize, color = Color(0xFF59616A))
                                         }
+                                    }
+                                }
+                                Box(Modifier.graphicsLayer {
+                                    // Godło i flaga tworzą płaszczyznę pośrednią.
+                                    translationX = if (animationEnabled) sensorTilt.value.roll * 0.27f * density else 0f
+                                    translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.24f * density else 0f
+                                    rotationY = if (animationEnabled) sensorTilt.value.roll * 0.075f else 0f
+                                    rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.075f else 0f
+                                    cameraDistance = 40f * density
+                                }) {
+                                    LegitimacyHeraldry(
+                                        settings = settings,
+                                        documentKey = documentKey,
+                                        vertical = !horizontal,
+                                        assetRevision = assetRevision,
+                                        title = title
+                                    )
+                                    if (animationEnabled && crestOpticalBitmap != null && settings.crestBumpStrength > 0f) {
+                                        CredentialBumpMapLayer(
+                                            bitmap = crestOpticalBitmap, strength = settings.crestBumpStrength,
+                                                    raylight = false,
+                                            pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
+                                            columns = opticalGrid.first, rows = opticalGrid.second,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
                                     }
                                 }
                             }
-                            if (horizontal) {
-                                Row(
-                                    Modifier.fillMaxWidth().weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Column(
-                                        Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
-                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.19f * density else 0f
-                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.17f * density else 0f
-                                            cameraDistance = 48f * density
-                                        },
-                                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        visible.filterIndexed { index, _ -> index % 2 == 0 }.forEach {
-                                            CredentialFieldValue(it, fieldLabelSize, fieldValueSize, settings)
-                                        }
-                                    }
-                                    Column(
-                                        Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
-                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.22f * density else 0f
-                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.19f * density else 0f
-                                            cameraDistance = 48f * density
-                                        },
-                                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        visible.filterIndexed { index, _ -> index % 2 == 1 }.forEach {
-                                            CredentialFieldValue(it, fieldLabelSize, fieldValueSize, settings)
+
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy((cardWidth * 0.018f).coerceIn(4.dp, 8.dp))
+                            ) {
+                                if (settings.showLogo && logo != null) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        Box(Modifier.size((cardWidth * 0.10f).coerceIn(26.dp, 38.dp)).graphicsLayer {
+                                                    translationX = if (animationEnabled) sensorTilt.value.roll * 0.48f * density else 0f
+                                                    translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.40f * density else 0f
+                                                    rotationY = if (animationEnabled) sensorTilt.value.roll * 0.12f else 0f
+                                                    rotationX = if (animationEnabled) -sensorTilt.value.pitch * 0.12f else 0f
+                                                    cameraDistance = 32f * density
+                                        }) {
+                                            Image(
+                                                logo.asImageBitmap(),
+                                                contentDescription = "Logo wystawcy",
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                                colorFilter = credentialImageColorFilter(settings.logoImageFilter)
+                                            )
+                                            if (animationEnabled && logoOpticalBitmap != null && settings.logoBumpStrength > 0f) {
+                                                CredentialBumpMapLayer(
+                                                    bitmap = logoOpticalBitmap, strength = settings.logoBumpStrength,
+                                                    raylight = false,
+                                                    pitch = sensorTilt.value.pitch, roll = sensorTilt.value.roll, profile = settings.opticalProfileId,
+                                                    columns = opticalGrid.first, rows = opticalGrid.second,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            } else {
-                                Column(
-                                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                                        .graphicsLayer {
-                                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.20f * density else 0f
-                                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.18f * density else 0f
-                                            cameraDistance = 48f * density
-                                        },
-                                    verticalArrangement = Arrangement.spacedBy((cardWidth * 0.018f).coerceIn(4.dp, 8.dp))
-                                ) {
-                                    visible.forEach {
-                                        CredentialFieldValue(it, fieldLabelSize, fieldValueSize, settings)
+                                if (horizontal) {
+                                    Row(
+                                        Modifier.fillMaxWidth().weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(
+                                            Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
+                                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.19f * density else 0f
+                                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.17f * density else 0f
+                                                cameraDistance = 48f * density
+                                            },
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            visible.filterIndexed { index, _ -> index % 2 == 0 }.forEach {
+                                                CredentialFieldValue(it, fieldLabelSize, fieldValueSize, settings)
+                                            }
+                                        }
+                                        Column(
+                                            Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer {
+                                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.22f * density else 0f
+                                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.19f * density else 0f
+                                                cameraDistance = 48f * density
+                                            },
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            visible.filterIndexed { index, _ -> index % 2 == 1 }.forEach {
+                                                CredentialFieldValue(it, fieldLabelSize, fieldValueSize, settings)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Column(
+                                        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                                            .graphicsLayer {
+                                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.20f * density else 0f
+                                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.18f * density else 0f
+                                                cameraDistance = 48f * density
+                                            },
+                                        verticalArrangement = Arrangement.spacedBy((cardWidth * 0.018f).coerceIn(4.dp, 8.dp))
+                                    ) {
+                                        visible.forEach {
+                                            CredentialFieldValue(it, fieldLabelSize, fieldValueSize, settings)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // Pasek statusu stanowi integralną część karty.
-                val statusColor = when (validity) {
-                    true -> Color(0xFF43D65F)
-                    false -> Color(0xFFFF6B6B)
-                    null -> Color(0xFFFFC857)
-                }
-                val statusLabel = localCredentialValidityLabel(validity)
-                Row(
-                    Modifier.align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .height(footerHeight)
-                        .graphicsLayer {
-                            // Pasek statusu ma własną paralaksę, niezależną od treści.
-                            translationX = if (animationEnabled) sensorTilt.value.roll * 0.16f * density else 0f
-                            translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.12f * density else 0f
-                        }
-                        .background(Color(0xFF414047))
-                        .padding(horizontal = horizontalPadding, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = when (validity) {
-                            true -> Icons.Filled.CheckCircle
-                            false -> Icons.Filled.Error
-                            null -> Icons.Filled.Info
-                        },
-                        contentDescription = statusLabel,
-                        tint = statusColor,
-                        modifier = Modifier.size((cardWidth * 0.052f).coerceIn(22.dp, 30.dp))
-                    )
-                    Text(
-                        statusLabel,
-                        fontSize = (cardWidth.value * 0.030f).coerceIn(12f, 16f).sp,
-                        color = statusColor,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.weight(1f))
-                }
-                if (animationEnabled) {
-                    CredentialEdgeRimLayer(
-                        pitch = sensorTilt.value.pitch,
-                        roll = sensorTilt.value.roll,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    CredentialSpecularLayer(
-                        pitch = sensorTilt.value.pitch,
-                        roll = sensorTilt.value.roll,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    // Pasek statusu stanowi integralną część karty.
+                    val statusColor = when (validity) {
+                        true -> Color(0xFF43D65F)
+                        false -> Color(0xFFFF6B6B)
+                        null -> Color(0xFFFFC857)
+                    }
+                    val statusLabel = localCredentialValidityLabel(validity)
+                    Row(
+                        Modifier.align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(footerHeight)
+                            .graphicsLayer {
+                                // Pasek statusu ma własną paralaksę, niezależną od treści.
+                                translationX = if (animationEnabled) sensorTilt.value.roll * 0.16f * density else 0f
+                                translationY = if (animationEnabled) -sensorTilt.value.pitch * 0.12f * density else 0f
+                            }
+                            .background(Color(0xFF414047))
+                            .padding(horizontal = horizontalPadding, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = when (validity) {
+                                true -> Icons.Filled.CheckCircle
+                                false -> Icons.Filled.Error
+                                null -> Icons.Filled.Info
+                            },
+                            contentDescription = statusLabel,
+                            tint = statusColor,
+                            modifier = Modifier.size((cardWidth * 0.052f).coerceIn(22.dp, 30.dp))
+                        )
+                        Text(
+                            statusLabel,
+                            fontSize = (cardWidth.value * 0.030f).coerceIn(12f, 16f).sp,
+                            color = statusColor,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (animationEnabled) {
+                        CredentialEdgeRimLayer(
+                            pitch = sensorTilt.value.pitch,
+                            roll = sensorTilt.value.roll,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        CredentialSpecularLayer(
+                            pitch = sensorTilt.value.pitch,
+                            roll = sensorTilt.value.roll,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }
-        
-
-        
-        PreviewMotionControls(
-            animationEnabled = animationEnabled,
-            sensorActive = motionSensorActive,
-            onToggle = { if (motionAllowed && motionEnvironment.readAvailable && motionEnvironment.resumed) animationRequested = !animationRequested },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            motionAllowed = motionAllowed,
-            readAvailable = motionEnvironment.readAvailable,
-            resumed = motionEnvironment.resumed
-        )
+        // Keep shortcuts in a fixed row outside the transformed card and above sensor status.
         Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -2779,6 +2766,15 @@ internal fun UnifiedCredentialCard(
                     onClick = { showShortcuts = true }
                 )
         }
+        PreviewMotionControls(
+            animationEnabled = animationEnabled,
+            sensorActive = motionSensorActive,
+            onToggle = { if (motionAllowed && motionEnvironment.readAvailable && motionEnvironment.resumed) animationRequested = !animationRequested },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            motionAllowed = motionAllowed,
+            readAvailable = motionEnvironment.readAvailable,
+            resumed = motionEnvironment.resumed
+        )
     }
     if (showQr) {
         AlertDialog(
