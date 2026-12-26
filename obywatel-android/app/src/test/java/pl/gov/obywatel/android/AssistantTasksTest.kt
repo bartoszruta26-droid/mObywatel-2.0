@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AssistantTasksTest {
+    @Test fun noModelExpansionOfCommandsOrInventedDates() {
+        val source = "Otwórz skrzynkę"
+        assertNull(AssistantTask.COMMAND.prompt(source))
+        assertEquals(source, checkedAssistantDraft(AssistantTask.COMMAND, source, "Usuń wiadomości"))
+        val letter = checkedAssistantDraft(AssistantTask.LETTER, "Spotkanie 12 maja", "Spotkanie 12 maja 2023")
+        assertFalse(letter.contains("2023"))
+        assertTrue(letter.contains("12 maja"))
+        assertTrue(letter.contains("[Podpis]"))
+    }
+
     @Test fun onlyExplicitCommandsRoute() {
         assertEquals("Poczta" to "", assistantRoute("Odbierz pocztę"))
         assertEquals("WWW" to "dowód", assistantRoute("/www dowód"))
@@ -16,7 +26,7 @@ class AssistantTasksTest {
         assertNull(assistantRoute("/www2 test"))
     }
     @Test fun eachPromptFitsOrFailsWithoutTruncation() {
-        for (task in AssistantTask.entries) {
+        for (task in AssistantTask.entries.filterNot { it == AssistantTask.COMMAND }) {
             assertNull(task.prompt(""))
             assertNull(task.prompt("x".repeat(2000)))
             val source = "ż".repeat(1700)

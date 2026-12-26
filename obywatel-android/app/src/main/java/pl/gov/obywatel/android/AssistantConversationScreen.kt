@@ -178,6 +178,10 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         val target = draftTarget
         if (target != null && !hasEngine) return
         val writing = task
+        if (writing == AssistantTask.COMMAND) {
+            openTool("Android", draft)
+            return
+        }
         if (target == null && writing == null) {
             assistantRoute(question)?.let { (name, value) ->
                 openTool(name, value)
@@ -204,11 +208,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             try {
                 generating = hasEngine
                 var completedMetrics: LocalReplyMetrics? = null
-                val reply = if (!hasEngine) localAssistantHelp(question) else {
+                val generated = if (!hasEngine) localAssistantHelp(question) else {
                     (if (downloaded != null) downloaded.reply(modelPrompt, if (target == null) localContext else emptyList(),
-                        { provisionalReply = it }, { completedMetrics = it })
+                        { if (writing == null) provisionalReply = it }, { completedMetrics = it })
                     else requireNotNull(management).generateLocalReply(modelPrompt, if (target == null) localContext else emptyList(), onPreview = { text ->
-                        provisionalReply = text
+                        if (writing == null) provisionalReply = text
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
                         profile = AssistantPreferences.replyProfile(context))) ?: run {
@@ -216,6 +220,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                         return@launch
                     }
                 }
+                val reply = checkedAssistantDraft(writing, question, generated)
                 generating = false
                 provisionalReply = ""
                 val next = withContext(Dispatchers.IO) {
@@ -326,9 +331,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                             ReadingAction("Odpowiedź asystenta", message.text, message.endedByLimit)
                             if (!message.endedByLimit && message.text.length <= 2000 && mode.local) {
                                 CollapsibleGraphicSettingsSection("Przekaż odpowiedź") {
-                                    for (destination in listOf("ChatGPT", "Android", "GitHub AutoPilot")) {
-                                        TextButton(enabled = !busy, onClick = { openTool(destination, message.text) }) { Text(destination) }
-                                    }
+                                    TextButton(enabled = !busy, onClick = { openTool("ChatGPT", message.text) }) { Text("ChatGPT") }
                                 }
                             }
                             if (hasEngine && mode.local && draftTarget == null && draft.isBlank()) {
@@ -419,7 +422,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                         }
                     }
                 }
-                if (task != null || draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
+                if (task == AssistantTask.COMMAND) Text("Przejrzyj własne polecenie przed przekazaniem. Model nie zmieni treści.")
+                else if (task != null || draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
             }
             CollapsibleGraphicSettingsSection("Narzędzia asystenta") {
                 Text("W rozmowie wpisz /poczta, /www hasło, /chatgpt polecenie lub /android polecenie. Przekazanie wymaga zatwierdzenia.")
@@ -449,7 +453,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     Text("Uwzględnij ostatnie dwie tury tej rozmowy (do 1000 znaków UTF-16)")
                 }
             }
-            Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (draftTarget == null && task == null) "Wyślij" else "Generuj szkic") }
+            Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (task == AssistantTask.COMMAND) "Przejrzyj polecenie" else if (draftTarget == null && task == null) "Wyślij" else "Generuj szkic") }
             if (generating) OutlinedButton(onClick = { generationJob?.cancel() },
                 modifier = Modifier.fillMaxWidth().testTag("assistant-stop-generation")) { Text("Zatrzymaj generowanie") }
             if (settingsMode) OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
