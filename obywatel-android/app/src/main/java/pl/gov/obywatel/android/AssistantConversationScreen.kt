@@ -94,6 +94,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var metricsChatId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
+    var editSource by remember(selectedId) { mutableStateOf<String?>(null) }
+    var beforeEdit by remember(selectedId) { mutableStateOf<Pair<String, String>?>(null) }
     var draftTarget by remember { mutableStateOf<ContentDraftTarget?>(null) }
     var targetMenu by remember { mutableStateOf(false) }
     var externalStatus by remember { mutableStateOf("") }
@@ -140,6 +142,15 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         val id = AssistantHistoryStore.newId()
         change({ it.addChat(id, project, System.currentTimeMillis()) }) { openChat(id) }
     }
+    if (!busy && mode.local && hasEngine) editSource?.let { source ->
+        PolishEditor(source, downloaded, management, dismiss = { editSource = null }) { replacement ->
+            beforeEdit = draft to replacement
+            draft = replacement
+            editSource = null
+            showDictation = false
+        }
+    }
+
     fun submit() {
         val question = draft.trim()
         if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
@@ -281,6 +292,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
                         if (!message.user) {
                             ReadingAction("Odpowiedź asystenta", message.text, message.endedByLimit)
+                            if (hasEngine && mode.local && draftTarget == null && draft.isBlank()) {
+                                TextButton(enabled = !busy, onClick = { editSource = message.text }) {
+                                    Text("Redaguj odpowiedź")
+                                }
+                            }
                         }
                         if (message.endedByLimit) {
                             Text("Osiągnięto limit generowania. Odpowiedź może być niepełna.",
@@ -362,6 +378,14 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text(if (draftTarget == null) "Wiadomość" else "Temat szkicu") },
                 enabled = !busy, minLines = 2, maxLines = 5)
             if (hasEngine && draftTarget == null) {
+                if (draft.isNotBlank()) {
+                    OutlinedButton(enabled = !busy, onClick = { editSource = draft }) { Text("Redaguj szkic po polsku") }
+                    beforeEdit?.takeIf { it.second == draft }?.let { previous ->
+                        TextButton(enabled = !busy, onClick = { draft = previous.first; beforeEdit = null }) {
+                            Text("Cofnij redakcję")
+                        }
+                    }
+                }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = includeLocalContext, onCheckedChange = { includeLocalContext = it },
                         enabled = !busy && selectedId != null, modifier = Modifier.testTag("assistant-local-context"))
