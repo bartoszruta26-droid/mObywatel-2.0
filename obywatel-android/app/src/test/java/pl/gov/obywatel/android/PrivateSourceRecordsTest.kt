@@ -6,8 +6,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PrivateSourceRecordsTest {
-    @Test fun ministryRecordIsOnDashboardWithAttributedDefaults() {
-        assertEquals("dashboard", defaultDocumentPlacements[MINISTRY_RECORD_ID])
+    @Test fun ministryRecordIsHiddenWithAttributedDefaults() {
+        assertEquals("hidden", defaultDocumentPlacements[MINISTRY_RECORD_ID])
         assertEquals("Służba kościelna", documentVisibilityGroup(MINISTRY_RECORD_ID))
         assertTrue(ministryRecord.title.contains("oświadczenie własne"))
         assertTrue(ministryRecord.defaults.getValue("f4").startsWith("Wyrażam przekonanie"))
