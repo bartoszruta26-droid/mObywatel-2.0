@@ -16,7 +16,7 @@ class AssistantFormBridgeTest {
     }
     @Test fun ambiguousOrGeneratedValuesFailClosed() {
         assertTrue(exactFormLines(listOf("X","X"),listOf("X: A")).isEmpty())
-        for (text in listOf("0=1","3=1","1=99","1=1\n2=1","1=1\n1=2","1=inne","1=1\nZapisz"))
+        for (text in listOf("1=1","0=1","3=1","1=99","1=1\n2=1","1=1\n1=2","1=inne","1=1\nZapisz"))
             assertTrue(matchFormLines(fields,input,text).isEmpty())
     }
     @Test fun commandsOnlySelectCatalogQuery() {

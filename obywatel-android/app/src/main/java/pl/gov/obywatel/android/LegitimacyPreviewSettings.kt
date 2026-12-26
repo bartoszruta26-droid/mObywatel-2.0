@@ -3761,7 +3761,10 @@ internal fun DocumentFieldEditor(
     minLines: Int = 1,
     maxLines: Int = 1
 ) {
-    RegisterFormField("$documentKey:$fieldKey", label, value, onValueChange)
+    val updateField: (String) -> Unit = { updated ->
+        onValueChange(if (isIsoDateField(fieldKey, label, placeholder)) formatIsoDateInput(updated) else updated)
+    }
+    RegisterFormField("$documentKey:$fieldKey", label, value, updateField)
     val settings = settingsState.value
     val selectedSide = credentialFieldSide(
         fieldKey, settings.visibleFieldsConfigured, settings.visibleFields, settings.fieldSides
@@ -3787,9 +3790,7 @@ internal fun DocumentFieldEditor(
     ) {
         OutlinedTextField(
             value = value,
-            onValueChange = { updated ->
-                onValueChange(if (isIsoDateField(fieldKey, label, placeholder)) formatIsoDateInput(updated) else updated)
-            },
+            onValueChange = updateField,
             label = { Text(label) },
             placeholder = { Text(if (isIsoDateField(fieldKey, label, placeholder)) isoDateInputPlaceholder(placeholder) else placeholder) },
             modifier = Modifier.weight(1f),

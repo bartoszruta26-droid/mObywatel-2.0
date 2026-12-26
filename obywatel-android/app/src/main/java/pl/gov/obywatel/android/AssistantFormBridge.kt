@@ -97,7 +97,7 @@ internal fun matchFormLines(labels: List<String>, lines: List<String>, response:
         if (value.isBlank()) return emptyMap()
         changes[field] = value
     }
-    return changes
+    return if (used.size == lines.size) changes else emptyMap()
 }
 
 internal fun exactFormLines(labels: List<String>, lines: List<String>): Map<Int,String> {
