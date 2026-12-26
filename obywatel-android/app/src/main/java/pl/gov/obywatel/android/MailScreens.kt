@@ -114,6 +114,8 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var imapNegotiation by remember(config) { mutableStateOf<String?>(null) }
     var smtpNegotiation by remember(config) { mutableStateOf<String?>(null) }
+    var incomingCheck by remember(config) { mutableStateOf<String?>(null) }
+    var outgoingCheck by remember(config) { mutableStateOf<String?>(null) }
     fun runNegotiation(outgoing: Boolean) {
         if (busy || !ready || !supportsMailNegotiationProbe(config, outgoing)) return
         val snapshot = config
@@ -163,6 +165,18 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 enabled = ready && !busy && supportsMailNegotiationProbe(config, true),
                 modifier = Modifier.fillMaxWidth()) { Text("SMTP: TCP, TLS i mechanizmy AUTH (bez logowania)") }
             smtpNegotiation?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            val safeReport = listOfNotNull(imapNegotiation, smtpNegotiation, incomingCheck, outgoingCheck).joinToString("\n")
+            if (safeReport.isNotEmpty()) {
+                incomingCheck?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                outgoingCheck?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                OutlinedButton(enabled = !busy, onClick = {
+                    val copied = runCatching {
+                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                        requireNotNull(clipboard).setPrimaryClip(android.content.ClipData.newPlainText("Diagnostyka poczty", safeReport))
+                    }.isSuccess
+                    status = if (copied) "Skopiowano raport bez danych konta." else "Schowek jest niedostępny."
+                }) { Text("Kopiuj raport diagnostyczny poczty") }
+            }
             Text("Ten test dotyczy bezpośredniego TLS na portach IMAP 993 i SMTP 465. STARTTLS oraz POP3 używają na razie dotychczasowych testów. Wynik dotyczy osobnego połączenia, nie potwierdza logowania.")
             Text("3. Porównaj oferowane mechanizmy z metodą w działającym kliencie poczty. LOGINDISABLED dotyczy komendy IMAP LOGIN, nie oznacza automatycznie braku SASL AUTH=LOGIN.")
             Text("4. Wpisz hasło i użyj przycisków sprawdzania logowania niżej. DEBUG pokazuje źródło loginu i hasła (wpisane, zapisane lub niedostępne), nigdy ich wartości. Odmowa nie dowodzi błędnego hasła. Nie powtarzaj wielokrotnie odrzuconych prób. Nie wyłączaj TLS.")
@@ -256,6 +270,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                         } ?: return@withContext null
                         MailImapRepository.testIncomingConnection(prepared.first, prepared.second)
                     }
+                    incomingCheck = if (count != null) mailCheckSummary(snapshot, false, enteredSecret.isNotEmpty()) else null
                     status = if (count == null) "Wpisz hasło lub hasło aplikacji. Nie rozpoczęto połączenia."
                         else "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -265,6 +280,8 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                         snapshot.imapPort.toIntOrNull() == 143 -> DiagnosticProtocol.IMAP_STARTTLS
                         else -> DiagnosticProtocol.IMAP_TLS
                     }
+                    incomingCheck = if (diagnosticError(failure) == DiagnosticError.AUTHENTICATION)
+                        mailCheckSummary(snapshot, false, enteredSecret.isNotEmpty(), failure) else null
                     status = mailAuthenticationFailureMessage(protocol, failure)
                 }
                 finally { busy = false }
@@ -292,11 +309,14 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                             true
                         }
                     }
+                    outgoingCheck = if (tested) mailCheckSummary(snapshot, true, enteredSecret.isNotEmpty()) else null
                     status = if (tested) "SMTP: połączenie i logowanie działają. Nie wysłano wiadomości."
                         else "SMTP: wpisz hasło aplikacji. Zapisane hasło jest używane tylko dla niezmienionego konta i serwera."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (failure: Exception) {
                     val protocol = if (snapshot.smtpStartTls) DiagnosticProtocol.SMTP_STARTTLS else DiagnosticProtocol.SMTP_TLS
+                    outgoingCheck = if (diagnosticError(failure) == DiagnosticError.AUTHENTICATION)
+                        mailCheckSummary(snapshot, true, enteredSecret.isNotEmpty(), failure) else null
                     status = "SMTP: " + mailAuthenticationFailureMessage(protocol, failure)
                 }
                 finally { busy = false }

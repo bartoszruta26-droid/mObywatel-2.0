@@ -28,4 +28,32 @@ class MailTransportCredentialsTest {
             assertEquals(account.address, login)
         }
     }
+
+    @Test fun plainUsesTlsProviderSettingsAndPreservesCredentials() {
+        val imap = imapConnectionProperties(993, ImapPasswordMode.PLAIN)
+        val smtp = smtpConnectionProperties(false, SmtpPasswordMode.PLAIN)
+        assertEquals("PLAIN", imap.getProperty("mail.imaps.auth.mechanisms"))
+        assertEquals("PLAIN", smtp.getProperty("mail.smtps.auth.mechanisms"))
+        val fixture = " Żółć + test "
+        withExactMailCredentials(account.copy(login = "", imapPasswordMode = ImapPasswordMode.PLAIN), fixture) { login, password ->
+            assertEquals(account.address, login)
+            assertSame(fixture, password)
+        }
+    }
+
+    @Test fun diagnosticSummaryExcludesAccountAndServerText() {
+        val failure = jakarta.mail.AuthenticationFailedException("535 sensitive-reply")
+        val report = mailCheckSummary(account.copy(smtpHost = "private.invalid"), true, false, failure)
+        assertTrue(report.contains("passwordSource=SAVED"))
+        assertTrue(report.contains("loginSource=EXPLICIT_LOGIN"))
+        assertTrue(report.contains("refusal=CREDENTIALS_REJECTED"))
+        for (privateText in listOf(account.address, account.login, "private.invalid", "sensitive-reply"))
+            assertFalse(report.contains(privateText))
+        val incoming = mailCheckSummary(account.copy(login = "", imapHost = "private.invalid"), false, true)
+        assertTrue(incoming.contains("loginSource=ACCOUNT_ADDRESS passwordSource=ENTERED"))
+        assertEquals(MailAuthRefusal.CREDENTIALS_REJECTED,
+            classifyMailAuthRefusal(DiagnosticProtocol.IMAP_TLS, "A1 NO Authentication failed."))
+        assertEquals(MailAuthRefusal.UNSPECIFIED,
+            classifyMailAuthRefusal(DiagnosticProtocol.IMAP_TLS, "A1 NO other error"))
+    }
 }

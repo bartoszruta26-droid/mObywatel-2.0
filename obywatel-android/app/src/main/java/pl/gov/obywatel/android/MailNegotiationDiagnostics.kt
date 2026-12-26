@@ -118,15 +118,16 @@ internal fun classifyMailAuthRefusal(protocol: DiagnosticProtocol, message: Stri
     val value = message.orEmpty().take(512).trimStart()
     return when (protocol) {
         DiagnosticProtocol.IMAP_TLS, DiagnosticProtocol.IMAP_STARTTLS -> {
-            val code = Regex("^(?:(?:[A-Z0-9][A-Z0-9._-]{0,31}[ \t]+)?(?:NO|BAD|BYE)[ \t]+)?\\[([A-Z]+)\\]", RegexOption.IGNORE_CASE)
+            val code = Regex("^(?:(?:[A-Z0-9][A-Z0-9._-]{0,31}[ \t]+)?(?:NO|BAD|BYE)[ \t]+)?\\[([A-Z-]+)\\]", RegexOption.IGNORE_CASE)
                 .find(value)?.groupValues?.get(1)?.uppercase(Locale.ROOT)
             when (code) {
-                "AUTHENTICATIONFAILED" -> MailAuthRefusal.CREDENTIALS_REJECTED
+                "AUTHENTICATIONFAILED", "AUTHENTICATION-FAILED" -> MailAuthRefusal.CREDENTIALS_REJECTED
                 "AUTHORIZATIONFAILED", "NOPERM" -> MailAuthRefusal.AUTHORIZATION_DENIED
                 "UNAVAILABLE", "INUSE", "LIMIT" -> MailAuthRefusal.TEMPORARY_FAILURE
                 "PRIVACYREQUIRED" -> MailAuthRefusal.ENCRYPTION_REQUIRED
                 "EXPIRED" -> MailAuthRefusal.EXPIRED
-                else -> MailAuthRefusal.UNSPECIFIED
+                else -> if (Regex("^(?:[A-Za-z0-9._-]+ +)?NO +(?:invalid credentials|authentication failed)[.!]?$", RegexOption.IGNORE_CASE).matches(value.trimEnd()))
+                    MailAuthRefusal.CREDENTIALS_REJECTED else MailAuthRefusal.UNSPECIFIED
             }
         }
         DiagnosticProtocol.SMTP_TLS, DiagnosticProtocol.SMTP_STARTTLS -> {
@@ -137,6 +138,7 @@ internal fun classifyMailAuthRefusal(protocol: DiagnosticProtocol, message: Stri
                 "5.7.9" -> MailAuthRefusal.MECHANISM_REJECTED
                 "5.7.11" -> MailAuthRefusal.ENCRYPTION_REQUIRED
                 else -> when (reply?.groupValues?.get(1)) {
+                    "535" -> MailAuthRefusal.CREDENTIALS_REJECTED
                     "454" -> MailAuthRefusal.TEMPORARY_FAILURE
                     "534" -> MailAuthRefusal.MECHANISM_REJECTED
                     "538" -> MailAuthRefusal.ENCRYPTION_REQUIRED
@@ -151,7 +153,7 @@ internal fun classifyMailAuthRefusal(protocol: DiagnosticProtocol, message: Stri
 internal fun mailAuthRefusalFromFailure(protocol: DiagnosticProtocol, failure: Throwable): MailAuthRefusal? {
     if (diagnosticError(failure) != DiagnosticError.AUTHENTICATION) return null
     return generateSequence(failure) { it.cause }.take(12)
-        .filterIsInstance<jakarta.mail.AuthenticationFailedException>()
+        .filter { it is jakarta.mail.MessagingException || it is com.sun.mail.iap.ProtocolException }
         .map { classifyMailAuthRefusal(protocol, it.message) }
         .firstOrNull { it != MailAuthRefusal.UNSPECIFIED } ?: MailAuthRefusal.UNSPECIFIED
 }
@@ -167,3 +169,17 @@ internal fun mailAuthenticationFailureMessage(protocol: DiagnosticProtocol, fail
         MailAuthRefusal.UNSPECIFIED -> "Logowanie odrzucone bez rozpoznanego szczegółowego kodu. Nie oznacza to automatycznie błędnego hasła. Sprawdź test TCP/TLS/CAPABILITY oraz źródło danych logowania; porównaj ustawienia z działającym klientem."
         null -> incomingMailFailureMessage(failure)
     }
+
+/** Only for completed connection checks or authentication failures after preflight. */
+internal fun mailCheckSummary(
+    account: MailAccountConfig, outgoing: Boolean, entered: Boolean, failure: Throwable? = null
+): String {
+    val (protocol, auth, port) = mailDiagnosticEndpoint(account, outgoing)
+    val selection = MailCredentialSelection(
+        if (account.login.isBlank()) MailLoginSource.ACCOUNT_ADDRESS else MailLoginSource.EXPLICIT_LOGIN,
+        if (entered) MailPasswordSource.ENTERED else MailPasswordSource.SAVED
+    )
+    val outcome = if (failure == null) "OK" else "ERROR refusal=" +
+        (mailAuthRefusalFromFailure(protocol, failure) ?: MailAuthRefusal.UNSPECIFIED)
+    return "$protocol port=$port auth=$auth " + selection.reportFields() + " " + outcome
+}
