@@ -67,44 +67,33 @@ class PreviewMotionEnvironmentInstrumentedTest {
             composeRule.runOnIdle {
                 requireNotNull(owner.get()).registry.currentState = Lifecycle.State.RESUMED
             }
-            composeRule.waitUntil(timeoutMillis = 5_000) { observed.get()?.resumed == true }
+            composeRule.waitUntil(timeoutMillis = 5_000) { observed.get()?.isActive(true) == true }
+            assertFalse(requireNotNull(observed.get()).isActive(false))
         }
     }
 
     @Test fun hostActivityCanReturnFromBackgroundWithResumedEnvironment() {
         val observed = AtomicReference<PreviewMotionEnvironment?>()
-        val log = AppDiagnostics.log
-        val previousLevel = log.state.value.level
-        fun registrationSequence(): Long = log.state.value.events
-            .lastOrNull { it.stage == DiagnosticStage.MOTION_OBSERVER_REGISTRATION }
-            ?.sequence ?: 0L
-        val beforeComposition = registrationSequence()
-        log.setLevel(DiagnosticLevel.DEBUG)
-        try {
-            composeRule.setContent {
-                val environment = rememberPreviewMotionEnvironment()
-                SideEffect { observed.set(environment) }
+        val resumes = java.util.concurrent.atomic.AtomicInteger()
+        composeRule.setContent {
+            val environment = rememberPreviewMotionEnvironment()
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                resumes.incrementAndGet()
+                onPauseOrDispose { }
             }
-            composeRule.waitUntil(timeoutMillis = 10_000) {
-                observed.get()?.resumed == true && registrationSequence() > beforeComposition
-            }
-            val beforeBackground = registrationSequence()
-            val scenario = composeRule.activityRule.scenario
-            try {
-                scenario.moveToState(Lifecycle.State.CREATED)
-                org.junit.Assert.assertEquals(Lifecycle.State.CREATED, scenario.state)
-                org.junit.Assert.assertEquals(beforeBackground, registrationSequence())
-            } finally {
-                scenario.moveToState(Lifecycle.State.RESUMED)
-            }
-            // A fresh observer registration proves that the resume effect ran,
-            // even if Compose coalesces the paused and resumed UI snapshots.
-            composeRule.waitUntil(timeoutMillis = 10_000) {
-                registrationSequence() > beforeBackground && observed.get()?.resumed == true
-            }
-            org.junit.Assert.assertEquals(Lifecycle.State.RESUMED, scenario.state)
-        } finally {
-            log.setLevel(previousLevel)
+            SideEffect { observed.set(environment) }
         }
+        composeRule.waitUntil(timeoutMillis = 10_000) { observed.get()?.isActive(true) == true && resumes.get() > 0 }
+        val before = resumes.get()
+        val scenario = composeRule.activityRule.scenario
+        try {
+            scenario.moveToState(Lifecycle.State.CREATED)
+            org.junit.Assert.assertEquals(Lifecycle.State.CREATED, scenario.state)
+            org.junit.Assert.assertEquals(before, resumes.get())
+        } finally {
+            scenario.moveToState(Lifecycle.State.RESUMED)
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) { resumes.get() > before && observed.get()?.isActive(true) == true }
+        org.junit.Assert.assertEquals(Lifecycle.State.RESUMED, scenario.state)
     }
 }

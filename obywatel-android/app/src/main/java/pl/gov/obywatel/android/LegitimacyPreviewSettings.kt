@@ -2079,11 +2079,6 @@ internal fun UnifiedCredentialCard(
     val motionEnvironment = rememberPreviewMotionEnvironment()
     val motionAllowed = motionEnvironment.allowed
     val animationEnabled = motionEnvironment.isActive(animationRequested)
-    LaunchedEffect(motionEnvironment) {
-        // Do not clear the default request before the system observer has resumed.
-        // Confirmed system reduced-motion still stops motion until explicitly requested again.
-        if (motionEnvironment.shouldClearRequest()) animationRequested = false
-    }
     val sensorTilt = remember(documentKey) { PreviewTiltState() }
     var motionSensorActive by remember(documentKey) { mutableStateOf(false) }
     val sensorManager = remember(context) {

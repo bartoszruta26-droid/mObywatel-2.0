@@ -6,10 +6,18 @@ import org.junit.Test
 
 class DocumentCatalogTest {
     @Test
-    fun onlyFourDocumentsAreVisibleByDefault() {
-        assertEquals(setOf("identity", MINISTRY_RECORD_ID, "payment_transactions", "receipts"),
+    fun onlyIdentityIsVisibleByDefault() {
+        assertEquals(setOf("identity"),
             defaultDocumentPlacements.filterValues { it == "dashboard" }.keys)
         assertTrue(defaultDocumentPlacements.values.none { it == "other" })
+    }
+
+    @Test fun migrateOldDefaultsAndKeepCustomChoices() {
+        val old = setOf("identity", MINISTRY_RECORD_ID, "payment_transactions", "receipts").associateWith { "dashboard" }
+        assertEquals(defaultDocumentPlacements, migrateDocumentPlacements(old))
+        val custom = old + ("identity" to "hidden") + ("receipts" to "other")
+        custom.forEach { (id, value) -> assertEquals(value, migrateDocumentPlacements(custom)[id]) }
+        assertEquals(1f, ApplicationMotionScale.scaleFactor, 0f)
     }
 
     @Test

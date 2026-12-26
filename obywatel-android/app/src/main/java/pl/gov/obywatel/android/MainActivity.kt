@@ -96,6 +96,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -643,7 +644,10 @@ class MainActivity : ComponentActivity() {
         // Ten sam znak i tło są wyświetlane przez okno startowe oraz ekran powitalny.
         window.setBackgroundDrawableResource(R.drawable.splash_screen)
         ApplicationAppearanceStore.applyLauncherIcon(this, ApplicationAppearanceStore.load(this).launcherIcon)
-        setContent {
+        val appRecomposer = window.decorView.createLifecycleAwareWindowRecomposer(
+            ApplicationMotionScale, lifecycle
+        )
+        setContent(parent = appRecomposer) {
             SideEffect { launchTiming.complete() }
             var appearance by remember { mutableStateOf(ApplicationAppearanceStore.load(this@MainActivity)) }
             ObywatelTheme(themeMode = appearance.theme) {
@@ -979,12 +983,8 @@ private val armedServiceDocumentIds = setOf(
     "historical_reenactment", "reenactment_qualification", "reenactment_event"
 )
 internal val defaultDocumentPlacements = documentDisplayOptions.associate { (id, _, _) ->
-    id to when {
-        id in setOf("identity", MINISTRY_RECORD_ID, "payment_transactions", "receipts") -> "dashboard"
-        else -> "hidden"
-    }
+    id to if (id == "identity") "dashboard" else "hidden"
 }
-private const val DOCUMENT_VISIBILITY_MIGRATION_KEY = "minimal_dashboard_visibility_v2"
 private const val DOCUMENT_CARD_STYLE_KEY = "document_card_style"
 private fun loadDocumentCardStyle(context: Context): String =
     context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE)
@@ -1067,32 +1067,40 @@ private fun resolveDocumentIconResource(
     return documentDisplayOptions.firstOrNull { it.first == documentId }?.third
         ?: R.drawable.lib_ic_document
 }
-private fun loadDocumentPlacements(context: Context): Map<String, String> {
-    val prefs = context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE)
-    if (!prefs.getBoolean(DOCUMENT_VISIBILITY_MIGRATION_KEY, false)) {
-        // One-time reset of visibility only; stored document data is untouched.
-        // Subsequent manual visibility choices are preserved.
-        val editor = prefs.edit()
-        defaultDocumentPlacements.forEach { (id, placement) ->
-            editor.putString(DOCUMENT_DISPLAY_KEY_PREFIX + id, placement)
-        }
-        editor.putBoolean(DOCUMENT_VISIBILITY_MIGRATION_KEY, true)
-        check(editor.commit()) { "Nie udało się zastosować domyślnej widoczności dokumentów." }
-    }
-    return documentDisplayOptions.associate { (id, _, _) ->
-        val savedPlacement = prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + id, null)
-            ?: if (id == "loyalty") prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + "loyalty_cards", null) else null
-        id to (savedPlacement ?: defaultDocumentPlacements[id] ?: "hidden")
-    }
+private val placementLock = Any()
+
+internal fun migrateDocumentPlacements(saved: Map<String, String>): Map<String, String> {
+    val oldDefaults = setOf("identity", MINISTRY_RECORD_ID, "payment_transactions", "receipts")
+    if (saved.isEmpty() || (saved.filterValues { it == "dashboard" }.keys == oldDefaults &&
+            "other" !in saved.values)) return defaultDocumentPlacements
+    return defaultDocumentPlacements.mapValues { (id, fallback) -> saved[id] ?: fallback }
 }
-private fun saveDocumentPlacements(context: Context, placements: Map<String, String>) {
-    val editor = context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE).edit()
-    documentDisplayOptions.forEach { (id, _, _) ->
-        val placement = placements[id] ?: "hidden"
-        require(placement in setOf("dashboard", "other", "hidden")) { "Nieprawidłowe miejsce wyświetlania dokumentu: $id" }
-        editor.putString(DOCUMENT_DISPLAY_KEY_PREFIX + id, placement)
+
+private fun loadDocumentPlacements(context: Context): Map<String, String> = synchronized(placementLock) {
+    val config = java.io.File(context.filesDir, "document_visibility.json")
+    val ids = defaultDocumentPlacements.keys
+    try {
+        return@synchronized readVisibleDocuments(config, ids)
+    } catch (_: java.io.FileNotFoundException) {
+        if (config.exists()) return@synchronized defaultDocumentPlacements
+    } catch (_: Exception) {
+        // Leave malformed configuration intact for recovery until the next explicit save.
+        return@synchronized defaultDocumentPlacements
     }
-    check(editor.commit()) { "Nie udało się zapisać ustawień widoczności dokumentów." }
+    val prefs = context.getSharedPreferences(DOCUMENT_DISPLAY_PREFS, Context.MODE_PRIVATE)
+    val saved = ids.mapNotNull { id ->
+        val value = prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + id, null)
+            ?: if (id == "loyalty") prefs.getString(DOCUMENT_DISPLAY_KEY_PREFIX + "loyalty_cards", null) else null
+        value?.takeIf { it in setOf("dashboard", "other", "hidden") }?.let { id to it }
+    }.toMap()
+    val initial = migrateDocumentPlacements(saved)
+    runCatching { writeVisibleDocuments(config, ids, initial) }
+    initial
+}
+
+private fun saveDocumentPlacements(context: Context, placements: Map<String, String>) = synchronized(placementLock) {
+    writeVisibleDocuments(java.io.File(context.filesDir, "document_visibility.json"),
+        defaultDocumentPlacements.keys, placements)
 }
 
 @Composable
