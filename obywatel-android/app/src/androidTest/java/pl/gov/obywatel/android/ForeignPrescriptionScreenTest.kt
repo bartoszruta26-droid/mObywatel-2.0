@@ -3,6 +3,10 @@
 package pl.gov.obywatel.android
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,7 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
 import org.junit.Before
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,11 +30,24 @@ class ForeignPrescriptionScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private lateinit var originalRecords: Map<String, String>
+
     @Before
-    fun resetDoctorDirectory() {
+    fun resetTestData() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("medical_doctor_directory", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        originalRecords = InternationalMedicalCertificateStore.loadStrict(context)
+        InternationalMedicalCertificateRecords.delete(context, "foreign-prescription-single")
+    }
+
+    @After
+    fun restorePrescriptionRecords() {
+        if (::originalRecords.isInitialized) {
+            InternationalMedicalCertificateStore.save(
+                ApplicationProvider.getApplicationContext<Context>(), originalRecords
+            )
+        }
     }
 
     @Test
@@ -42,6 +61,14 @@ class ForeignPrescriptionScreenTest {
         composeRule.onNodeWithText("Recepta zagraniczna").assertIsDisplayed()
         composeRule.onNodeWithText("Dane lekarza").assertIsDisplayed()
         composeRule.onNodeWithText("Dane pacjenta, produktu leczniczego i wystawcy").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Nome completo do paciente").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Endereço do paciente").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Język tłumaczenia: Polish").performScrollTo().performClick()
+        composeRule.onNodeWithText("English").performScrollTo().performClick()
+        composeRule.onNodeWithText("Język tłumaczenia: English").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Język oryginału: Portuguese").performScrollTo().performClick()
+        composeRule.onNodeWithText("Polish").performScrollTo().performClick()
+        composeRule.onNodeWithText("Język oryginału: Polish").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Pełne imię i nazwisko pacjenta").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Adres pacjenta").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Nazwa powszechnie stosowana (INN)").performScrollTo().assertIsDisplayed()
@@ -79,6 +106,80 @@ class ForeignPrescriptionScreenTest {
         )
         assertTrue(bytes.size > 500)
         assertTrue(String(bytes.copyOfRange(0, 5), Charsets.US_ASCII) == "%PDF-")
+    }
+
+    @Test
+    fun completeForeignPrescriptionFitsOneA4PageWithVisibleFooter() {
+        val fields = listOf(
+            Triple("patientName", "Maria Exemplo", "Maria Exemplo"),
+            Triple("patientAddress", "Rua Exemplo 12, São Paulo", "Rua Exemplo 12, São Paulo"),
+            Triple("medicineInn", "Substância A", "Substancja A"),
+            Triple("medicineBrand", "Exemplo", "Exemplo"),
+            Triple("medicineForm", "Comprimidos", "Tabletki"),
+            Triple("medicineStrength", "10 mg", "10 mg"),
+            Triple("medicineQuantity", "1 embalagem", "1 opakowanie"),
+            Triple("medicineDosage", "Conforme instruções do prescritor", "Zgodnie z instrukcją wystawcy"),
+            Triple("issueDate", "2026-12-25", "2026-12-25"),
+            Triple("prescriberName", "Dr Example", "Dr Example"),
+            Triple("prescriberQualifications", "Médico", "Lekarz"),
+            Triple("prescriberSpecialty", "Medicina de família", "Medycyna rodzinna"),
+            Triple("prescriberPractice", "Clínica Exemplo", "Klinika Przykład"),
+            Triple("prescriberContact", "doctor@example.test", "doctor@example.test"),
+            Triple("prescriberAddress", "Rua Exemplo 10, São Paulo", "Rua Exemplo 10, São Paulo"),
+            Triple("prescriberCountry", "Brasil", "Brazylia"),
+            Triple("prescriberRegister", "CRM-SP 101458", "CRM-SP 101458")
+        ).map { (key, original, translation) ->
+            MedicalCertificatePdfField(
+                requireNotNull(foreignPrescriptionLabel(key, "pt")), original,
+                requireNotNull(foreignPrescriptionLabel(key, "pl")), translation
+            )
+        }
+        val bytes = createBilingualMedicalCertificatePdf(
+            sourceLanguage = "pt",
+            targetLanguage = "pl",
+            fields = fields,
+            doctorName = "Dr Example",
+            doctorPractice = "Clínica Exemplo",
+            doctorAddress = "Rua Exemplo 10, São Paulo, Brasil",
+            doctorRegister = "CRM-SP 101458",
+            doctorContact = "doctor@example.test",
+            doctorQualifications = "Médico",
+            doctorSpecialty = "Medicina de família",
+            sideBySideFields = true,
+            documentTitle = "FOREIGN PRESCRIPTION / RECEPTA ZAGRANICZNA",
+            issuerHeading = "PRESCRIBER / WYSTAWCA RECEPTY",
+            signatureCaption = "Prescriber's handwritten signature (sign after printing)",
+            stampCaption = "Prescriber identification / stamp details"
+        )
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = java.io.File.createTempFile("prescription-a4-", ".pdf", context.cacheDir)
+        try {
+            file.writeBytes(bytes)
+            val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            PdfRenderer(descriptor).use { renderer ->
+                assertEquals("Complete prescription must fit on one page", 1, renderer.pageCount)
+                renderer.openPage(0).use { page ->
+                    assertEquals(595, page.width)
+                    assertEquals(842, page.height)
+                    val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                    try {
+                        bitmap.eraseColor(Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        // The page number is centered below the content at a baseline of 826 pt.
+                        val footerHasInk = (815 until 835).any { y ->
+                            (page.width / 2 - 12 until page.width / 2 + 12).any { x ->
+                                Color.red(bitmap.getPixel(x, y)) < 128
+                            }
+                        }
+                        assertTrue("Centered footer must be visibly rendered", footerHasInk)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+            }
+        } finally {
+            file.delete()
+        }
     }
 
     @Test
