@@ -18,11 +18,16 @@ internal enum class LlamaGenerationCheckResult {
     GENERATED_TEXT, NO_RESULT, TIMED_OUT, FAILED, BUSY
 }
 
+internal const val POLISH_CHECK = "Odpowiedz jednym słowem po polsku. Jakie miasto jest stolicą Polski?"
+
+internal fun passedPolishCheck(answer: String): Boolean =
+    answer.trim().trimEnd('.', '!').trimEnd().equals("Warszawa", ignoreCase = true)
+
 internal object LlamaGenerationCheck {
     private const val OUTPUT_TOKENS = 16
     private const val TIMEOUT_MS = 120_000L
 
-    suspend fun check(provider: LlmProvider, modelId: LlmModelId): LlamaGenerationCheckResult {
+    suspend fun check(provider: LlmProvider, modelId: LlmModelId, polishCheck: Boolean = false): LlamaGenerationCheckResult {
         return try {
             val result = try {
                 if (provider.capabilities.executionLocation != LlmExecutionLocation.LOCAL ||
@@ -33,7 +38,7 @@ internal object LlamaGenerationCheck {
                         val id = UUID.randomUUID().toString()
                         val request = LlmRequest(id, modelId,
                             listOf(LlmMessage(LlmMessageRole.USER,
-                                listOf(LlmContentPart.PlainText("Reply with the word OK.")))),
+                                listOf(LlmContentPart.PlainText(if (polishCheck) POLISH_CHECK else "Reply with the word OK.")))),
                             maxOutputTokens = OUTPUT_TOKENS, temperature = 0f,
                             executionMode = LlmExecutionMode.LOCAL_ONLY)
                         var started = false
@@ -67,6 +72,7 @@ internal object LlamaGenerationCheck {
                         }
                         when {
                             !completed || !isValidLocalLlmText(answer.toString()) -> LlamaGenerationCheckResult.FAILED
+                            polishCheck && !passedPolishCheck(answer.toString()) -> LlamaGenerationCheckResult.FAILED
                             answer.isNotBlank() && (outputTokens ?: 0) > 0 -> LlamaGenerationCheckResult.GENERATED_TEXT
                             else -> LlamaGenerationCheckResult.NO_RESULT
                         }

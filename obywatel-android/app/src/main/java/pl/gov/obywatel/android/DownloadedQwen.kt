@@ -52,7 +52,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     }
 
     suspend fun activate(): Boolean = LocalInferenceAdmission.shared.runOrBusy({ false }) {
-        val result = LlamaGenerationCheck.check(provider(1024, 2, true), id)
+        val result = LlamaGenerationCheck.check(provider(1024, 2, true), id, polishCheck = pack.repo == BIELIK_REPO)
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) false
         else withContext(Dispatchers.IO) {
             context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)

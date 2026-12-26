@@ -16,7 +16,10 @@ internal data class QwenPart(val name: String, val size: Long, val hash: String)
 internal data class QwenPack(val title: String, val repo: String, val revision: String, val parts: List<QwenPart>) {
     val key get() = "qwen-" + revision
 }
+internal const val BIELIK_REPO = "second-state/Bielik-4.5B-v3.0-Instruct-GGUF"
 internal val qwenPacks = listOf(
+    QwenPack("Bielik 4.5B v3.0 Instruct Q4_K_M • polski", BIELIK_REPO, "5ed9534f824c7c184c21320f4d339e75569d0987", listOf(
+        QwenPart("Bielik-4.5B-v3.0-Instruct-Q4_K_M.gguf",2878886912L,"39fb78db7c5e1582d3ef5bded109cd98606aabd5acbb5c98601155174b6763e1"))),
     QwenPack("Qwen3 0.6B Q8", "Qwen/Qwen3-0.6B-GGUF", "23749fefcc72300e3a2ad315e1317431b06b590a", listOf(
         QwenPart("Qwen3-0.6B-Q8_0.gguf",639446688L,"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"))),
     QwenPack("Qwen2.5 0.5B Instruct Q4", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
@@ -126,7 +129,7 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
 @Composable
 internal fun QwenDownloads(context: Context) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { open = !open }) { Text("Automatyczne pobieranie Qwen") }
+    OutlinedButton(onClick = { open = !open }) { Text("Automatyczne pobieranie modeli: Bielik i Qwen") }
     if (!open) return
     Text("Pobieranie w tle w sieci bez limitu danych. Wstrzymanie zachowuje części. Pliki prywatne po sprawdzeniu SHA-256 nie są automatycznie aktywowane w silniku.")
     val scope = rememberCoroutineScope()
@@ -174,6 +177,9 @@ internal fun QwenDownloads(context: Context) {
             } while (running != null)
         }
         Text(pack.title + " • " + bytes/1000000 + " / " + total/1000000 + " MB")
+        if (pack.repo == BIELIK_REPO) {
+            Text("SpeakLeash • kwantyzacja Second State. Test aktywacji wymaga poprawnej odpowiedzi na pytanie o stolicę Polski.")
+        }
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
@@ -192,8 +198,8 @@ internal fun QwenDownloads(context: Context) {
                         try {
                             if (DownloadedQwen(context.applicationContext, pack).activate()) {
                                 selected = pack
-                                notice = "Silnik wygenerował tekst. Model aktywny w nowych rozmowach."
-                            } else notice = "Nie aktywowano. Sprawdź wolną pamięć i zgodność modelu lub poczekaj na zakończenie generowania."
+                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie." else "Silnik wygenerował tekst. Model aktywny w nowych rozmowach."
+                            } else notice = "Nie aktywowano. Sprawdź pamięć i zgodność silnika. Dla Bielika wymagany jest również poprawny wynik testu językowego."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }
                         catch (_: LinkageError) { notice = "Brak natywnego silnika dla tego urządzenia." }

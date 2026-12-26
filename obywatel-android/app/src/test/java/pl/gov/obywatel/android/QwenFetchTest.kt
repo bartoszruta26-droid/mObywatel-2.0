@@ -6,8 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class QwenFetchTest {
+    @Test fun polishModelFitsTabletFilterAndRequiresExactAnswer() {
+        val pack = qwenPacks.single { it.repo == BIELIK_REPO }
+        assertTrue(pack.tabletCandidate(8_000_000_000L))
+        assertEquals(pack, selectablePack(pack.key))
+        assertTrue(pl.gov.obywatel.android.ai.assistant.data.passedPolishCheck(" Warszawa.\n"))
+        for (bad in listOf("", "Warsaw", "Kraków", "To nie jest Warszawa."))
+            assertFalse(pl.gov.obywatel.android.ai.assistant.data.passedPolishCheck(bad))
+    }
+
     @Test fun packsHaveUniquePinnedParts() {
-        assertEquals(4, qwenPacks.map { it.key }.distinct().size)
+        assertEquals(5, qwenPacks.map { it.key }.distinct().size)
         for (pack in qwenPacks) {
             assertTrue(pack.revision.matches(Regex("[a-f0-9]{40}")))
             assertEquals(pack.parts.size, pack.parts.map { it.name }.distinct().size)
