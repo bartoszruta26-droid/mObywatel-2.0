@@ -286,6 +286,7 @@ internal fun AiSettingsScreen(
                 style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Instalacja i aktywacja modeli") {
+            QwenDownloads(context)
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
                 androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
         }

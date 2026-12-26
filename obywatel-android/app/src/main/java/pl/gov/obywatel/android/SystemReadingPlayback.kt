@@ -35,6 +35,7 @@ private class ReadingPlaybackFailure(val userMessage: String) : Exception()
 internal suspend fun readWithAndroidTts(
     context: Context,
     text: String,
+    rate: Float = 1f,
     progress: (Int, Int) -> Unit
 ) = withContext(Dispatchers.Main.immediate) {
     val limit = minOf(TtsTextSegmenter.DEFAULT_MAX_CODE_POINTS, TextToSpeech.getMaxSpeechInputLength() / 2)
@@ -52,6 +53,8 @@ internal suspend fun readWithAndroidTts(
         if (engine.setVoice(voice) != TextToSpeech.SUCCESS) {
             throw ReadingPlaybackFailure("Nie udało się wybrać polskiego głosu.")
         }
+        if (engine.setSpeechRate(rate.coerceIn(0.65f, 1.6f)) != TextToSpeech.SUCCESS)
+            throw ReadingPlaybackFailure("Nie udało się ustawić tempa lektora.")
         for ((index, segment) in segments.withIndex()) {
             ensureActive()
             val active = engine.voice
@@ -91,8 +94,12 @@ internal suspend fun readWithAndroidTts(
 @Composable
 internal fun SystemReadingPlayback(text: String) {
     val context = LocalContext.current
+    var rate by remember { mutableStateOf(1f) }
+    Text("Tempo następnego odczytu: " + (rate * 100).toInt() + "%")
+    Slider(value = rate, onValueChange = { rate = it }, valueRange = 0.65f..1.6f)
+    TextButton(onClick = { rate = 1f }) { Text("Przywróć tempo 100%") }
     SystemReadingPlaybackControls(text) { input, progress ->
-        readWithAndroidTts(context, input, progress)
+        readWithAndroidTts(context, input, rate, progress)
     }
 }
 
