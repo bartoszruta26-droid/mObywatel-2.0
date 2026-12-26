@@ -3944,7 +3944,7 @@ private fun DashboardDocumentGrid(
                             .testTag("dashboard-document-$id"),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = if (isStack) Color.Transparent else MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = if (isStack) 0.dp else elevation),
+                        elevation = CardDefaults.cardElevation(defaultElevation = if (isStack) 0.dp else elevation.dp),
                         border = if (isStack) null else androidx.compose.foundation.BorderStroke(
                             if (dropTargetId == id) 2.dp else 1.dp,
                             if (dropTargetId == id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
