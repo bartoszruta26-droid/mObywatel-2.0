@@ -9,13 +9,22 @@ internal fun imapProtocol(port: Int): String = if (port == 143) "imap" else "ima
 
 internal enum class ImapPasswordMode(val label: String) {
     AUTO("Automatycznie (zwykłe hasło)"),
-    LOGIN_COMPATIBILITY("LOGIN — tryb zgodności"),
+    LOGIN_COMPATIBILITY("LOGIN — dla znaków spoza ASCII użyj PLAIN"),
     PLAIN("PLAIN — preferowany mechanizm");
 
     companion object {
         fun fromStored(value: String?): ImapPasswordMode =
             entries.firstOrNull { it.name == value } ?: AUTO
     }
+}
+
+// Jakarta Mail 2.0.1 falls back to the IMAP LOGIN command when AUTH=LOGIN
+// is absent. Its Argument.writeString narrows each UTF-16 unit to one byte.
+internal fun MailAccountConfig.imapModeForCredentials(password: String): ImapPasswordMode {
+    if (imapPasswordMode != ImapPasswordMode.LOGIN_COMPATIBILITY) return imapPasswordMode
+    val user = login.ifBlank { address }
+    return if (user.any { it.code > 127 } || password.any { it.code > 127 })
+        ImapPasswordMode.PLAIN else imapPasswordMode
 }
 
 internal fun imapConnectionProperties(port: Int, passwordMode: ImapPasswordMode = ImapPasswordMode.AUTO): Properties {

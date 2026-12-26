@@ -11,6 +11,7 @@ class MailSmtpConnectionPolicyTest {
             val protocol = smtpProtocol(startTls)
             assertEquals(if (startTls) "smtp" else "smtps", protocol)
             val properties = smtpConnectionProperties(startTls)
+            assertEquals("", properties.getProperty("mail.$protocol.sasl.authorizationid"))
             assertEquals("true", properties.getProperty("mail.$protocol.auth"))
             assertEquals("true", properties.getProperty("mail.$protocol.ssl.checkserveridentity"))
             assertEquals((!startTls).toString(), properties.getProperty("mail.$protocol.ssl.enable"))

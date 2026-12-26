@@ -20,6 +20,8 @@ internal fun smtpConnectionProperties(startTls: Boolean, passwordMode: SmtpPassw
     val protocol = smtpProtocol(startTls)
     return Properties().apply {
         setProperty("mail.$protocol.auth", "true")
+        // PLAIN: use the authenticated mailbox itself, without a proxy identity.
+        setProperty("mail.$protocol.sasl.authorizationid", "")
         setProperty("mail.$protocol.ssl.checkserveridentity", "true")
         setProperty("mail.$protocol.ssl.enable", (!startTls).toString())
         setProperty("mail.$protocol.starttls.enable", startTls.toString())

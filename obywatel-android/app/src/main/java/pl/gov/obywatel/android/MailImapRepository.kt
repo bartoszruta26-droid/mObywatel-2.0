@@ -61,11 +61,11 @@ internal object MailImapRepository {
         require(password.isNotEmpty()) { "Uzupełnij hasło aplikacji w ustawieniach poczty." }
         val port = account.imapPort.toInt()
         val protocol = imapProtocol(port)
-        val store = Session.getInstance(imapConnectionProperties(port, account.imapPasswordMode)).getStore(protocol)
+        val store = Session.getInstance(imapConnectionProperties(port, account.imapModeForCredentials(password))).getStore(protocol)
         return withMailConnection(account, outgoing = false, close = { store.close() }) {
             val diagnosticProtocol = if (protocol == "imap") DiagnosticProtocol.IMAP_STARTTLS else DiagnosticProtocol.IMAP_TLS
             diagnoseMailStage(diagnosticProtocol, DiagnosticStage.CONNECT_AND_AUTH,
-                imapDiagnosticAuth(account.imapPasswordMode), port) {
+                imapDiagnosticAuth(account.imapModeForCredentials(password)), port) {
                 withExactMailCredentials(account, password, diagnosticProtocol) { login, exact ->
                     store.connect(account.imapHost, port, login, exact)
                 }
@@ -83,7 +83,7 @@ internal object MailImapRepository {
         else connected(account, password) { store ->
             val port = account.imapPort.toInt()
             val protocol = if (imapProtocol(port) == "imap") DiagnosticProtocol.IMAP_STARTTLS else DiagnosticProtocol.IMAP_TLS
-            val auth = imapDiagnosticAuth(account.imapPasswordMode)
+            val auth = imapDiagnosticAuth(account.imapModeForCredentials(password))
             val inbox = diagnoseMailStage(protocol, DiagnosticStage.OPEN_INBOX, auth, port) {
                 store.getFolder("INBOX")
             }

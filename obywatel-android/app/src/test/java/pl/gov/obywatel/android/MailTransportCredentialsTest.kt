@@ -72,4 +72,12 @@ class MailTransportCredentialsTest {
         assertEquals(MailAuthRefusal.CREDENTIALS_REJECTED,
             classifyMailAuthRefusal(DiagnosticProtocol.IMAP_TLS, "Authentication failed."))
     }
+
+    @Test fun legacyLoginAvoidsLossyOctets() {
+        val legacy = account.copy(imapPasswordMode = ImapPasswordMode.LOGIN_COMPATIBILITY)
+        assertEquals(ImapPasswordMode.LOGIN_COMPATIBILITY, legacy.imapModeForCredentials("ascii"))
+        assertEquals(ImapPasswordMode.PLAIN, legacy.imapModeForCredentials("Żółć🔑"))
+        assertEquals(ImapPasswordMode.PLAIN, legacy.copy(login = "uż").imapModeForCredentials("ascii"))
+        assertEquals(ImapPasswordMode.AUTO, account.imapModeForCredentials("Żółć"))
+    }
 }
