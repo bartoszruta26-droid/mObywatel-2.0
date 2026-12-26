@@ -40,6 +40,8 @@ internal data class MailAccountConfig(
         smtpStartTls = false
     )
 
+    fun useAddressForLogin(): MailAccountConfig = copy(login = "")
+
     fun withEditedAddress(value: String): MailAccountConfig {
         // A login derived from the previous address must not survive an address change.
         val nextLogin = if (login.isBlank() || login.trim() == address.trim()) "" else login
@@ -183,8 +185,15 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             Text("5. Dopiero po udanych testach zapisz ustawienia. W razie błędu włącz DEBUG lub VERBOSE w rejestrze diagnostycznym i skopiuj raport. Raport nie zawiera odpowiedzi tekstowych serwera ani danych konta.")
         }
         CollapsibleGraphicSettingsSection("Konto pocztowe") {
-            OutlinedTextField(config.address, { config = config.withEditedAddress(it.take(254)) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
-            OutlinedTextField(config.login, { config = config.copy(login = it.take(254)) }, label = { Text("Login (pusty = adres e-mail)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = ready && !busy)
+            OutlinedTextField(config.address, { config = config.withEditedAddress(it) }, label = { Text("Adres e-mail") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Email), singleLine = true, enabled = ready && !busy)
+            OutlinedTextField(config.login, { config = config.copy(login = it) }, label = { Text("Login (pusty = adres e-mail)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Email), singleLine = true, enabled = ready && !busy)
+            if (config.login.isNotBlank() && config.login.trim() != config.address.trim()) {
+                Text("Poczta przychodząca i SMTP użyją osobnego loginu, który różni się od adresu skrzynki.")
+                OutlinedButton(enabled = ready && !busy && config.address.isNotBlank(), onClick = {
+                    config = config.useAddressForLogin()
+                    status = "Loginem obu usług będzie pełny adres skrzynki. Sprawdź połączenie przed zapisaniem."
+                }) { Text("Użyj adresu e-mail jako loginu") }
+            }
         }
         CollapsibleGraphicSettingsSection("Gotowe ustawienia — Poczta o2") {
             Text("Włącz dostęp IMAP lub POP w opcjach Poczty o2. Użyj pełnego adresu e-mail i hasła do programu pocztowego, jeśli masz logowanie dwustopniowe.")
@@ -232,7 +241,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             }
         }
         CollapsibleGraphicSettingsSection("Uwierzytelnianie i synchronizacja") {
-            CommunicationPasswordField(secret, { secret = it }, "Hasło lub hasło aplikacji",
+            CommunicationPasswordField(secret, { secret = it; incomingCheck = null; outgoingCheck = null; status = "" }, "Hasło lub hasło aplikacji",
                 modifier = Modifier.fillMaxWidth(), enabled = ready && !busy)
             Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór korzysta z IMAP, a jeśli serwer IMAP jest pusty — z POP3. Wysyłanie wymaga skonfigurowanego SMTP. POP3 nie obsługuje zdalnych folderów.")
         }

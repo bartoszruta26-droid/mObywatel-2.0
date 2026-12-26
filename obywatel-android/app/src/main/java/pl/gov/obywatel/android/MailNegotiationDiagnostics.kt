@@ -126,7 +126,7 @@ internal fun classifyMailAuthRefusal(protocol: DiagnosticProtocol, message: Stri
                 "UNAVAILABLE", "INUSE", "LIMIT" -> MailAuthRefusal.TEMPORARY_FAILURE
                 "PRIVACYREQUIRED" -> MailAuthRefusal.ENCRYPTION_REQUIRED
                 "EXPIRED" -> MailAuthRefusal.EXPIRED
-                else -> if (Regex("^(?:[A-Za-z0-9._-]+ +)?NO +(?:invalid credentials|authentication failed)[.!]?$", RegexOption.IGNORE_CASE).matches(value.trimEnd()))
+                else -> if (Regex("^(?:(?:[A-Za-z0-9._-]+ +)?NO +)?(?:invalid credentials|authentication failed)[.!]?$", RegexOption.IGNORE_CASE).matches(value.trimEnd()))
                     MailAuthRefusal.CREDENTIALS_REJECTED else MailAuthRefusal.UNSPECIFIED
             }
         }
@@ -181,5 +181,7 @@ internal fun mailCheckSummary(
     )
     val outcome = if (failure == null) "OK" else "ERROR refusal=" +
         (mailAuthRefusalFromFailure(protocol, failure) ?: MailAuthRefusal.UNSPECIFIED)
-    return "$protocol port=$port auth=$auth " + selection.reportFields() + " " + outcome
+    val same = account.login.isBlank() || account.login.trim() == account.address.trim()
+    return "$protocol port=$port auth=$auth " + selection.reportFields() + " " + outcome +
+        " loginMatchesAddress=$same"
 }

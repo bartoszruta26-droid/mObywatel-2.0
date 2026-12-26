@@ -56,4 +56,20 @@ class MailTransportCredentialsTest {
         assertEquals(MailAuthRefusal.UNSPECIFIED,
             classifyMailAuthRefusal(DiagnosticProtocol.IMAP_TLS, "A1 NO other error"))
     }
+
+    @Test fun explicitAddressSelectionReplacesStaleLoginWithoutChangingPassword() {
+        val edited = account.withEditedAddress("next@example.invalid")
+        assertTrue(mailCheckSummary(edited, false, true).contains("loginMatchesAddress=false"))
+        val selected = edited.useAddressForLogin().validated()
+        val secret = " synthetic Ż! "
+        withExactMailCredentials(selected, secret) { login, password ->
+            assertEquals("next@example.invalid", login)
+            assertSame(secret, password)
+        }
+        for (smtp in listOf(false, true)) {
+            assertTrue(mailCheckSummary(selected, smtp, true).contains("loginMatchesAddress=true"))
+        }
+        assertEquals(MailAuthRefusal.CREDENTIALS_REJECTED,
+            classifyMailAuthRefusal(DiagnosticProtocol.IMAP_TLS, "Authentication failed."))
+    }
 }
