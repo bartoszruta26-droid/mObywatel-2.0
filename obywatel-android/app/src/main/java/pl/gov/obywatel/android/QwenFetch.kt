@@ -196,10 +196,11 @@ internal fun QwenDownloads(context: Context) {
                     notice = "Sprawdzam SHA-256, pamięć i generowanie: " + pack.title
                     scope.launch {
                         try {
-                            if (DownloadedQwen(context.applicationContext, pack).activate()) {
+                            val reason = java.util.concurrent.atomic.AtomicReference<String?>(null)
+                            if (DownloadedQwen(context.applicationContext, pack).activate({ reason.compareAndSet(null, it) })) {
                                 selected = pack
                                 notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie." else "Silnik wygenerował tekst. Model aktywny w nowych rozmowach."
-                            } else notice = "Nie aktywowano. Sprawdź pamięć i zgodność silnika. Dla Bielika wymagany jest również poprawny wynik testu językowego."
+                            } else notice = reason.get() ?: "Nie aktywowano modelu."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }
                         catch (_: LinkageError) { notice = "Brak natywnego silnika dla tego urządzenia." }

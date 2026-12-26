@@ -50,4 +50,28 @@ class QwenFetchTest {
             assertTrue(runCatching { verifyQwenFile(file,p) }.isFailure)
         } finally { file.delete() }
     }
+    @Test fun bielikAcceptsAndroidRootAliasButRejectsLinkedFilesAndFolders() {
+        val temp = java.nio.file.Files.createTempDirectory("bielik")
+        val root = java.nio.file.Files.createDirectory(temp.resolve("data"))
+        val alias = java.nio.file.Files.createSymbolicLink(temp.resolve("alias"), root)
+        val pack = qwenPacks.single { it.repo == BIELIK_REPO }
+        val dir = java.nio.file.Files.createDirectory(root.resolve(pack.key))
+        val file = dir.resolve(pack.parts.single().name)
+        val external = java.nio.file.Files.createFile(temp.resolve("other"))
+        try {
+            java.nio.file.Files.createFile(file)
+            assertEquals(file.toFile(), downloadedModelFile(alias.toFile(), pack))
+            java.nio.file.Files.delete(file)
+            java.nio.file.Files.createSymbolicLink(file, external)
+            assertTrue(runCatching { downloadedModelFile(alias.toFile(), pack) }.isFailure)
+            java.nio.file.Files.delete(file)
+            java.nio.file.Files.delete(dir)
+            java.nio.file.Files.createSymbolicLink(dir, temp)
+            assertTrue(runCatching { downloadedModelFile(alias.toFile(), pack) }.isFailure)
+        } finally {
+            if (java.nio.file.Files.isSymbolicLink(dir)) java.nio.file.Files.deleteIfExists(dir)
+            java.nio.file.Files.deleteIfExists(alias)
+            temp.toFile().deleteRecursively()
+        }
+    }
 }

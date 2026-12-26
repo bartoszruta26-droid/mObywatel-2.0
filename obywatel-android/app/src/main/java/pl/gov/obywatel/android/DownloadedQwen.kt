@@ -16,8 +16,19 @@ internal fun selectablePack(key: String?): QwenPack? =
 internal fun activeQwen(context: Context): QwenPack? =
     selectablePack(context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).getString("checked", null))
 
+internal fun downloadedModelFile(root: File, pack: QwenPack): File {
+    require(selectablePack(pack.key) == pack)
+    // Only the Android-owned root may be an alias. Reject links below it.
+    val dir = File(root.canonicalFile, pack.key)
+    val file = File(dir, pack.parts.single().name)
+    require(dir.canonicalFile == dir && file.canonicalFile == file) { "Nieprawidłowa ścieżka pliku modelu." }
+    return file
+}
+
 internal suspend fun verifyQwenFile(file: File, part: QwenPart) {
-    require(file.isFile && file.length() == part.size && file.canonicalFile == file.absoluteFile)
+    require(file.isFile && file.canRead()) { "Brak dostępnego pliku GGUF. Sprawdź pobieranie." }
+    require(file.length() == part.size) { "Niepełny plik GGUF. Pobrano ${file.length()} z ${part.size} bajtów." }
+    require(file.canonicalFile == file.absoluteFile) { "Ścieżka modelu zmieniła się." }
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
         val buffer = ByteArray(262144)
@@ -28,35 +39,65 @@ internal suspend fun verifyQwenFile(file: File, part: QwenPart) {
             digest.update(buffer, 0, n)
         }
     }
-    require(digest.digest().joinToString("") { "%02x".format(it) } == part.hash)
+    require(digest.digest().joinToString("") { "%02x".format(it) } == part.hash) { "Błędna suma SHA-256. Pobierz model ponownie." }
 }
 
 internal class DownloadedQwen(private val context: Context, val pack: QwenPack) {
     private val id = LlmModelId(pack.key)
-    private fun provider(tokens: Int, threads: Int, testing: Boolean): LlamaCppProvider {
+    private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {}): LlamaCppProvider {
         require(selectablePack(pack.key) == pack)
         val part = pack.parts.single()
         return LlamaCppProvider(models = LlamaModelSource { requested ->
             require(requested == id)
-            val file = File(File(context.noBackupFilesDir, pack.key), part.name)
+            val file = try { downloadedModelFile(context.noBackupFilesDir, pack) } catch (e: Exception) {
+                report("Nie można bezpiecznie otworzyć ścieżki modelu.")
+                throw e
+            }
             val modified = file.lastModified()
-            verifyQwenFile(file, part)
+            try {
+                verifyQwenFile(file, part)
+            } catch (e: IllegalArgumentException) {
+                report(e.message ?: "Nie można zweryfikować modelu.")
+                throw e
+            } catch (e: java.io.IOException) {
+                report("Błąd odczytu pliku GGUF.")
+                throw e
+            }
             val memory = ActivityManager.MemoryInfo()
             requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(memory)
-            require(!memory.lowMemory && memory.availMem > part.size + memory.threshold + 768_000_000L)
+            val needed = part.size + memory.threshold + 768_000_000L
+            if (memory.lowMemory || memory.availMem <= needed) {
+                report("Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, wymagane ponad ${needed / 1000000} MB. Zamknij inne aplikacje.")
+                throw IllegalStateException("Insufficient model memory")
+            }
             LlamaModelFile(file) {
-                check(file.length() == part.size && file.lastModified() == modified)
+                check(file.length() == part.size && file.lastModified() == modified && file.canonicalFile == file) {
+                    report("Plik GGUF zmienił się w czasie weryfikacji.")
+                    "Model file changed"
+                }
                 check(testing || activeQwen(context) == pack)
             }
         }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
     }
 
-    suspend fun activate(): Boolean = LocalInferenceAdmission.shared.runOrBusy({ false }) {
-        val result = LlamaGenerationCheck.check(provider(1024, 2, true), id, polishCheck = pack.repo == BIELIK_REPO)
-        if (result != LlamaGenerationCheckResult.GENERATED_TEXT) false
+    suspend fun activate(report: (String) -> Unit = {}): Boolean = LocalInferenceAdmission.shared.runOrBusy({
+        report("Silnik jest zajęty. Zakończ poprzednie generowanie.")
+        false
+    }) {
+        val result = LlamaGenerationCheck.check(provider(1024, 2, true, report), id, polishCheck = pack.repo == BIELIK_REPO)
+        if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
+            report(when (result) {
+                LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."
+                LlamaGenerationCheckResult.NO_RESULT -> "Nie uzyskano poprawnej odpowiedzi kontrolnej."
+                else -> "Test silnika nie powiódł się. Sprawdź diagnostykę AI."
+            })
+            false
+        }
         else withContext(Dispatchers.IO) {
             context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
-                .edit().putString("checked", pack.key).commit()
+                .edit().putString("checked", pack.key).commit().also {
+                    if (!it) report("Nie udało się zapisać wyboru modelu.")
+                }
         }
     }
 
