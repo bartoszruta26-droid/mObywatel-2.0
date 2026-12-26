@@ -12,10 +12,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun AssistantHandoffPanel(recipient: String? = null) {
+internal fun AssistantHandoffPanel(recipient: String? = null, initialCommand: String = "") {
     val context = LocalContext.current
     val destination = AssistantHandoffRecipient.fromLabel(recipient)
-    var command by remember { mutableStateOf("") }
+    var command by remember(initialCommand) { mutableStateOf(initialCommand) }
     var pending by remember { mutableStateOf<AssistantHandoffRequest?>(null) }
     var response by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
@@ -117,6 +117,7 @@ internal fun AssistantHandoffPanel(recipient: String? = null) {
     if (answer.isNotBlank()) {
         Text("Odpowiedź zewnętrzna (niezweryfikowana)", style = MaterialTheme.typography.titleSmall)
         Text(answer)
+        ReadingAction("Odpowiedź zewnętrzna", answer)
     }
     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
 }

@@ -97,6 +97,27 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var editSource by remember(selectedId) { mutableStateOf<String?>(null) }
     var beforeEdit by remember(selectedId) { mutableStateOf<Pair<String, String>?>(null) }
     var draftTarget by remember { mutableStateOf<ContentDraftTarget?>(null) }
+    var task by remember(selectedId) { mutableStateOf<AssistantTask?>(null) }
+    var tool by remember { mutableStateOf<String?>(null) }
+    var payload by remember { mutableStateOf("") }
+    fun openTool(name: String, text: String = "") {
+        payload = text
+        tool = name
+    }
+    tool?.let { name ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { tool = null; payload = "" },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) {
+                if (name == "Poczta") MailInboxScreen(syncOnOpen = true, onBack = { tool = null })
+                else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { tool = null; payload = "" }) { Text("Wróć do rozmowy") }
+                    if (name == "WWW") AssistantBrowser(payload)
+                    else AssistantHandoffPanel(recipient = name, initialCommand = payload)
+                }
+            }
+        }
+    }
     var targetMenu by remember { mutableStateOf(false) }
     var externalStatus by remember { mutableStateOf("") }
     var showDictation by remember { mutableStateOf(false) }
@@ -156,10 +177,21 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
         val target = draftTarget
         if (target != null && !hasEngine) return
-        val modelPrompt = target?.let { ContentDraftRequest(it, question).prompt() } ?: question
+        val writing = task
+        if (target == null && writing == null) {
+            assistantRoute(question)?.let { (name, value) ->
+                openTool(name, value)
+                return
+            }
+        }
+        val modelPrompt = if (writing != null) writing.prompt(question) else target?.let { ContentDraftRequest(it, question).prompt() } ?: question
+        if (modelPrompt == null || modelPrompt.length > 2000) {
+            status = "Skróć temat. Łącznie z poleceniem może mieć do 2000 znaków."
+            return
+        }
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
-        val localContext = if (includeLocalContext && hasEngine && existingId != null) {
+        val localContext = if (writing == null && includeLocalContext && hasEngine && existingId != null) {
             LlamaLocalReply.boundedStoredHistory(
                 history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty())
         } else emptyList()
@@ -292,6 +324,13 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                         Text(message.text, style = MaterialTheme.typography.bodyMedium)
                         if (!message.user) {
                             ReadingAction("Odpowiedź asystenta", message.text, message.endedByLimit)
+                            if (!message.endedByLimit && message.text.length <= 2000 && mode.local) {
+                                CollapsibleGraphicSettingsSection("Przekaż odpowiedź") {
+                                    for (destination in listOf("ChatGPT", "Android", "GitHub AutoPilot")) {
+                                        TextButton(enabled = !busy, onClick = { openTool(destination, message.text) }) { Text(destination) }
+                                    }
+                                }
+                            }
                             if (hasEngine && mode.local && draftTarget == null && draft.isBlank()) {
                                 TextButton(enabled = !busy, onClick = { editSource = message.text }) {
                                     Text("Redaguj odpowiedź")
@@ -361,23 +400,41 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             if (hasEngine) {
                 Box {
                     OutlinedButton(onClick = { targetMenu = true }, enabled = !busy) {
-                        Text("Tryb: " + draftTargetLabel(draftTarget))
+                        Text("Tryb: " + (task?.title ?: draftTargetLabel(draftTarget)))
                     }
                     DropdownMenu(expanded = targetMenu, onDismissRequest = { targetMenu = false }) {
+                        listOf(AssistantTask.LETTER, AssistantTask.POST, AssistantTask.COMMAND).forEach { choice ->
+                            DropdownMenuItem(text = { Text(choice.title) }, onClick = {
+                                draftTarget = null
+                                task = choice
+                                targetMenu = false
+                            })
+                        }
                         (listOf<ContentDraftTarget?>(null) + ContentDraftTarget.entries).forEach { target ->
                             DropdownMenuItem(text = { Text(draftTargetLabel(target)) }, onClick = {
+                                task = null
                                 draftTarget = target
                                 targetMenu = false
                             })
                         }
                     }
                 }
-                if (draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
+                if (task != null || draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
+            }
+            CollapsibleGraphicSettingsSection("Narzędzia asystenta") {
+                Text("W rozmowie wpisz /poczta, /www hasło, /chatgpt polecenie lub /android polecenie. Przekazanie wymaga zatwierdzenia.")
+                OutlinedButton(enabled = !busy, onClick = { openTool("Poczta") }) { Text("Odbierz pocztę") }
+                OutlinedButton(enabled = !busy, onClick = { openTool("WWW") }) { Text("Przeglądarka usług WWW") }
+                for (destination in listOf("ChatGPT", "Android", "GitHub AutoPilot")) {
+                    TextButton(enabled = !busy, onClick = { openTool(destination, draft) }) {
+                        Text("Przejrzyj polecenie — " + destination)
+                    }
+                }
             }
             OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
-                modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text(if (draftTarget == null) "Wiadomość" else "Temat szkicu") },
+                modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text(if (draftTarget == null && task == null) "Wiadomość" else "Temat szkicu") },
                 enabled = !busy, minLines = 2, maxLines = 5)
-            if (hasEngine && draftTarget == null) {
+            if (hasEngine && draftTarget == null && task == null) {
                 if (draft.isNotBlank()) {
                     OutlinedButton(enabled = !busy, onClick = { editSource = draft }) { Text("Redaguj szkic po polsku") }
                     beforeEdit?.takeIf { it.second == draft }?.let { previous ->
@@ -392,7 +449,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     Text("Uwzględnij ostatnie dwie tury tej rozmowy (do 1000 znaków UTF-16)")
                 }
             }
-            Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (draftTarget == null) "Wyślij" else "Generuj szkic") }
+            Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (draftTarget == null && task == null) "Wyślij" else "Generuj szkic") }
             if (generating) OutlinedButton(onClick = { generationJob?.cancel() },
                 modifier = Modifier.fillMaxWidth().testTag("assistant-stop-generation")) { Text("Zatrzymaj generowanie") }
             if (settingsMode) OutlinedButton(onClick = { showDictation = !showDictation }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {

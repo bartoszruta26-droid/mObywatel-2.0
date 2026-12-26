@@ -54,7 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private data class PublicServiceLink(
+internal data class PublicServiceLink(
     val title: String,
     val description: String,
     val category: String,
@@ -63,7 +63,7 @@ private data class PublicServiceLink(
     val officialLabel: String = "Oficjalny serwis publiczny"
 )
 
-private val publicServiceLinks = listOf(
+internal val publicServiceLinks = listOf(
     PublicServiceLink("mObywatel w przeglądarce", "Dokumenty, Twoje sprawy, ePłatności i katalog usług mObywatela.", "mObywatel", "https://mobywatel.gov.pl/", listOf("mdowód", "dokumenty", "sprawy", "aplikacja")),
     PublicServiceLink("Katalog usług dla obywatela", "Wyszukiwarka spraw i usług administracji publicznej.", "Katalog usług", "https://www.gov.pl/web/gov/uslugi-dla-obywatela", listOf("gov", "urząd", "wniosek", "sprawa")),
     PublicServiceLink("Katalog usług mObywatela", "Oficjalny opis usług dostępnych w aplikacji mObywatel.", "mObywatel", "https://info.mobywatel.gov.pl/uslugi", listOf("usługi aplikacji", "funkcje")),

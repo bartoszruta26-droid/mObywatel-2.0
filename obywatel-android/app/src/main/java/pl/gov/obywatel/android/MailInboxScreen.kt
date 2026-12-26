@@ -29,7 +29,11 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-internal fun MailInboxScreen(onBack: () -> Unit) {
+internal fun MailInboxScreen(onBack: () -> Unit) = MailInboxScreen(false, onBack)
+
+@Composable
+internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
+    var refreshRequested by remember { mutableStateOf(syncOnOpen) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<MailAccountConfig?>(null) }
@@ -135,7 +139,10 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                 snapshot.updated > 0 -> "Pamięć lokalna: " + DateFormat.getDateTimeInstance().format(Date(snapshot.updated))
                 else -> "Brak lokalnej listy wiadomości."
             }
-            if (config != null && (config.imapHost.isNotBlank() || config.pop3Host.isNotBlank()) && snapshot.updated == 0L) synchronize(config, null)
+            if (config != null && (config.imapHost.isNotBlank() || config.pop3Host.isNotBlank()) && (refreshRequested || snapshot.updated == 0L)) {
+                refreshRequested = false
+                synchronize(config, null)
+            }
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { status = "Nie można odczytać lokalnej konfiguracji lub pamięci poczty." }
         finally { busy = false }
@@ -401,6 +408,10 @@ internal fun MailInboxScreen(onBack: () -> Unit) {
                         if (it.truncated) Text("Podgląd ograniczony — wiadomość może zawierać dalszą treść.", style = MaterialTheme.typography.labelMedium)
                         key(message) {
                             ReadingAction("Podgląd wiadomości", it.text, it.truncated)
+                            MaterialAssistant(it.text) { suggestion ->
+                                draft = mailReplyDraft(message, account?.address.orEmpty(), false).copy(text = suggestion)
+                                status = "Szkic AI. Sprawdź adresata i treść przed wysłaniem."
+                            }
                         }
                         Text(it.text, style = MaterialTheme.typography.bodyLarge)
                     }

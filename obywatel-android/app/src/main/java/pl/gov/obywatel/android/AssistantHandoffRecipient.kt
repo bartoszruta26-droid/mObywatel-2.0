@@ -9,6 +9,7 @@ internal enum class AssistantHandoffRecipient(
     val preferChatGptShare: Boolean
 ) {
     CHATGPT("ChatGPT", "Wybierz rozmowę w ChatGPT.", true),
+    ANDROID("Android", "Wybierz wtyczkę Android w ChatGPT i zatwierdź polecenie. Dostępność wtyczki nie jest potwierdzona.", true),
     AUTOPILOT("GitHub AutoPilot", "Wybierz GitHub AutoPilot w ChatGPT, jeżeli jest dostępny.", true),
     DOT("Julia (Dot)", "Wybierz Julię w ChatGPT, jeżeli jest dostępna. Samo udostępnienie nie wybiera Dot.", false),
     UNSPECIFIED("Asystent", "Wybierz właściwego odbiorcę samodzielnie.", false);
