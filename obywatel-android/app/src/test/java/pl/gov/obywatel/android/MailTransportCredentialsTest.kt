@@ -58,7 +58,8 @@ class MailTransportCredentialsTest {
     }
 
     @Test fun explicitAddressSelectionReplacesStaleLoginWithoutChangingPassword() {
-        val edited = account.withEditedAddress("next@example.invalid")
+        val edited = account.copy(imapHost = "imap.example.invalid", smtpHost = "smtp.example.invalid")
+            .withEditedAddress("next@example.invalid")
         assertTrue(mailCheckSummary(edited, false, true).contains("loginMatchesAddress=false"))
         val selected = edited.useAddressForLogin().validated()
         val secret = " synthetic Ż! "
