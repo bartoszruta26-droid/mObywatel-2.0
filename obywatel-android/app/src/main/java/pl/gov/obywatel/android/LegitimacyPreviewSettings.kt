@@ -47,7 +47,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.*
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -2949,7 +2949,7 @@ private fun CredentialWatermarkLayer(
     var phase by remember(text) { mutableFloatStateOf(0f) }
     LaunchedEffect(text) {
         while (true) {
-            withFrameNanos { frameTime ->
+            withInfiniteAnimationFrameNanos { frameTime ->
                 phase = ((frameTime / 1_000_000_000f + phaseOffset) % 8f) / 8f
             }
         }
@@ -3296,7 +3296,7 @@ private fun CredentialBumpMapLayer(
             else targetFrameNanos
         var adaptiveInterval = normalInterval
         while (true) {
-            withFrameNanos { frameTime ->
+            withInfiniteAnimationFrameNanos { frameTime ->
                 if (previousFrameNanos != 0L) {
                     val frameCost = frameTime - previousFrameNanos
                     if (frameCost > targetFrameNanos * 1.45f) {
@@ -3453,7 +3453,7 @@ private fun CredentialGpuOpticalLayer(
             else targetFrameNanos
         var adaptiveInterval = normalInterval
         while (true) {
-            withFrameNanos { frame ->
+            withInfiniteAnimationFrameNanos { frame ->
                 if (previousFrame != 0L) {
                     val frameCost = frame - previousFrame
                     if (frameCost > targetFrameNanos * 1.45f) {
@@ -3539,7 +3539,7 @@ private fun CredentialSpecularLayer(
         val normalInterval = maxOf(targetFrameNanos, 16_000_000L)
         var adaptiveInterval = normalInterval
         while (true) {
-            withFrameNanos { frameTime ->
+            withInfiniteAnimationFrameNanos { frameTime ->
                 if (previousFrameNanos != 0L) {
                     val frameCost = frameTime - previousFrameNanos
                     if (frameCost > targetFrameNanos * 1.45f) {
@@ -3684,7 +3684,7 @@ private fun AnimatedHologram(assetId: String, modifier: Modifier = Modifier, pla
     var frameNanos by remember(movie) { mutableLongStateOf(0L) }
     LaunchedEffect(movie, play) {
         frameNanos = 0L
-        if (play) while (true) withFrameNanos { frameNanos = it }
+        if (play) while (true) withInfiniteAnimationFrameNanos { frameNanos = it }
     }
     ComposeCanvas(modifier) {
         val duration = movie.duration().coerceAtLeast(1)
