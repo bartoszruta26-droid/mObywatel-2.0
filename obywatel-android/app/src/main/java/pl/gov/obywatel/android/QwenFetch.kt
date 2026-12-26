@@ -21,11 +21,17 @@ internal val qwenPacks = listOf(
         QwenPart("Qwen3-0.6B-Q8_0.gguf",639446688L,"9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"))),
     QwenPack("Qwen2.5 0.5B Instruct Q4", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
         QwenPart("qwen2.5-0.5b-instruct-q4_k_m.gguf",491400032L,"74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"))),
+    QwenPack("Qwen4 9B Preview • AGofficial", "AGofficial/Qwen4-9b-Preview", "d1dce3b186b28cff5f226a9dcd6fa0c3f3ee3f7a", listOf(
+        QwenPart("Qwen4-9B-Preview.gguf",3270983104L,"56f1e966d69d2a57fc72c82b6246a3e7f6630d195622f639340c00d67c1baf63"))),
     QwenPack("Qwen4 35B A3B Q4", "ggml-org/Qwen4-35B-A3B-GGUF", "3491e7cd686ae33d406931faf76db98fc6cb9c06", listOf(
         QwenPart("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",10948032L,"3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c"),
         QwenPart("Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",27989660224L,"5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634"),
         QwenPart("Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",4897230240L,"70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7")))
 )
+
+// Conservative initial filter only. File size cannot prove runtime support.
+internal fun QwenPack.tabletCandidate(ramBytes: Long): Boolean =
+    parts.sumOf { it.size } <= ramBytes / 2
 
 internal fun validQwenRange(header: String?, offset: Long, size: Long) =
     offset in 0 until size && header == "bytes $offset-${size-1}/$size"
@@ -124,7 +130,17 @@ internal fun QwenDownloads(context: Context) {
     if (!open) return
     Text("Pobieranie w tle w sieci bez limitu danych. Wstrzymanie zachowuje części. Pliki prywatne po sprawdzeniu SHA-256 nie są automatycznie aktywowane w silniku.")
     val wm = remember(context) { WorkManager.getInstance(context) }
-    for (pack in qwenPacks) key(pack.key) {
+    val memory = remember(context) {
+        android.app.ActivityManager.MemoryInfo().also {
+            context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
+        }
+    }
+    var all by remember { mutableStateOf(false) }
+    Text("RAM widoczny dla Androida: " + memory.totalMem / 1000000 + " MB. Filtr pokazuje pliki do połowy RAM. To nie gwarantuje uruchomienia.")
+    TextButton(onClick = { all = !all }) {
+        Text(if (all) "Włącz filtr RAM" else "Pokaż też duże modele i ich pobrania")
+    }
+    for (pack in qwenPacks.filter { all || it.tabletCandidate(memory.totalMem) }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
         val jobs by flow.collectAsState(initial = emptyList())
         val running = jobs.firstOrNull { !it.state.isFinished }
@@ -145,6 +161,10 @@ internal fun QwenDownloads(context: Context) {
             } while (running != null)
         }
         Text(pack.title + " • " + bytes/1000000 + " / " + total/1000000 + " MB")
+        if (pack.repo.startsWith("AGofficial/")) {
+            Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Tylko pobieranie.")
+        }
+        if (!pack.tabletCandidate(memory.totalMem)) Text("Duży model poza limitem profilu tabletu.")
         when {
             running != null -> {
                 Text(if (running.state == WorkInfo.State.RUNNING) "Pobieranie i weryfikacja" else "W kolejce")

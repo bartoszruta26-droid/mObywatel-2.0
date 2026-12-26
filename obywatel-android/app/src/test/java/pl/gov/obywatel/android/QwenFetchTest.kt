@@ -7,11 +7,17 @@ import org.junit.Test
 
 class QwenFetchTest {
     @Test fun packsHaveUniquePinnedParts() {
-        assertEquals(3, qwenPacks.map { it.key }.distinct().size)
+        assertEquals(4, qwenPacks.map { it.key }.distinct().size)
         for (pack in qwenPacks) {
             assertTrue(pack.revision.matches(Regex("[a-f0-9]{40}")))
             assertEquals(pack.parts.size, pack.parts.map { it.name }.distinct().size)
             assertTrue(pack.parts.all { it.size > 0 && it.hash.matches(Regex("[a-f0-9]{64}")) })
+        }
+    }
+    @Test fun tabletFilterExcludesOversizedShards() {
+        for (ram in listOf(8_000_000_000L, 16_000_000_000L)) {
+            val candidates = qwenPacks.filter { it.title.startsWith("Qwen4") && it.tabletCandidate(ram) }
+            assertEquals("Qwen4-9B-Preview.gguf", candidates.single().parts.single().name)
         }
     }
     @Test fun resumeChecksLongOffsetsAndTotal() {
