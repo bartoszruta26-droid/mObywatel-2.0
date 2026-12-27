@@ -16,7 +16,7 @@ internal data class QwenPart(val name: String, val size: Long, val hash: String,
 internal data class QwenPack(val title: String, val repo: String, val revision: String, val parts: List<QwenPart>, val compact: Boolean = false, val medical: Boolean = false) {
     val onnx get() = parts.first().name.endsWith(".onnx")
     val key get() = "qwen-" + revision + if (compact) "-" + parts.first().hash.take(16) else ""
-    val requiredRam get() = parts.first().size + if (onnx) 960_000_000L else 768_000_000L
+    val requiredRam get() = parts.sumOf { it.size } + if (onnx) 960_000_000L else 768_000_000L
     fun fitsAvailable(available: Long, threshold: Long) =
         (parts.size == 1 || onnx) && available - threshold > requiredRam
 }
@@ -164,8 +164,10 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
             }
             Result.success()
         } catch (e: CancellationException) { throw e }
-        catch (_: java.io.IOException) { if (runAttemptCount < 5) Result.retry() else Result.failure() }
-        catch (_: Exception) { Result.failure() }
+        catch (_: java.io.IOException) { if (runAttemptCount < 5) Result.retry() else Result.failure(workDataOf("error" to "Błąd połączenia lub zapisu pliku po ponowieniach")) }
+        catch (_: SecurityException) { Result.failure(workDataOf("error" to "Brak uprawnień do pliku modelu")) }
+        catch (_: IllegalArgumentException) { Result.failure(workDataOf("error" to "Nieprawidłowa odpowiedź serwera lub rozmiar pliku")) }
+        catch (_: Exception) { Result.failure(workDataOf("error" to "Błąd weryfikacji lub zapisu modelu")) }
     }
 
     private suspend fun fetch(pack: QwenPack, p: QwenPart, temp: File) {
