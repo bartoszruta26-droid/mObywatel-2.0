@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: CC0-1.0
+name: Android Vulkan APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-vulkan.yml"
+      - "obywatel-android/app/src/main/cpp/llama/**"
+permissions:
+  contents: read
+jobs:
+  vulkan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+
+      - name: Locate pinned Android native toolchain
+        id: native-toolchain
+        run: |
+          echo "ndk=${ANDROID_HOME:?}/ndk/29.0.13113456" >> "$GITHUB_OUTPUT"
+          echo "cmake=${ANDROID_HOME:?}/cmake/3.31.6" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pinned Android native toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.native-toolchain.outputs.ndk }}
+            ${{ steps.native-toolchain.outputs.cmake }}
+          key: android-native-${{ runner.os }}-${{ runner.arch }}-ndk29.0.13113456-cmake3.31.6-v1
+
+      - name: Install pinned Android native toolchain if missing
+        run: |
+          if [ ! -x "$ANDROID_HOME/ndk/29.0.13113456/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || [ ! -x "$ANDROID_HOME/cmake/3.31.6/bin/cmake" ]; then
+            sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+          fi
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' }}
+
+      - uses: actions/checkout@v4
+        with:
+          repository: KhronosGroup/SPIRV-Headers
+          ref: 01e0577914a75a2569c846778c2f93aa8e6feddd
+          path: .vk/spirv
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: KhronosGroup/Vulkan-Headers
+          ref: 19725e4d48082fe78e26622b15d3080ccd54112b
+          path: .vk/vulkan
+          persist-credentials: false
+      - name: Prepare Vulkan headers and host shader compiler
+        run: |
+          cmake -S .vk/spirv -B .vk/build -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/spirv" -DSPIRV_HEADERS_ENABLE_INSTALL=ON
+          cmake --install .vk/build
+          cfg=$(find "$RUNNER_TEMP/spirv" -name SPIRV-HeadersConfig.cmake -print -quit)
+          test -f "$cfg"
+          tool="$ANDROID_HOME/ndk/29.0.13113456/shader-tools/linux-x86_64/glslc"
+          if ! test -x "$tool"; then
+            sudo apt-get update
+            sudo apt-get install -y glslc
+            tool=$(command -v glslc)
+          fi
+          "$tool" --version
+          echo "VK_GLSLC=$tool" >> "$GITHUB_ENV"
+          echo "VK_SPIRV_CONFIG=$(dirname "$cfg")" >> "$GITHUB_ENV"
+          echo "VK_HEADERS=$GITHUB_WORKSPACE/.vk/vulkan/include" >> "$GITHUB_ENV"
+      - name: Build ARM64 Vulkan from checked out revision
+        working-directory: obywatel-android
+        run: gradle --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g -PobywatelVulkan=true -Pandroid.injected.build.abi=arm64-v8a --console=plain :app:assembleDebug
+      - name: Sign standalone APK without Gradle rebuild
+        if: github.event_name != 'pull_request'
+        id: standalone-sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          bash scripts/android_ci_sign_apk.sh "$GITHUB_WORKSPACE/obywatel-android/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/standalone-signed"
+          cp "$RUNNER_TEMP/standalone-signed/app-debug.apk" obywatel-android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Verify native Vulkan dependency and signature
+        run: |
+          apk=obywatel-android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$apk" lib/arm64-v8a/libobywatel_llama.so > "$RUNNER_TEMP/lib.so"
+          readelf -d "$RUNNER_TEMP/lib.so" | grep 'NEEDED.*libvulkan.so'
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          cp "$apk" mObywatelska-Vulkan.apk
+          sha256sum mObywatelska-Vulkan.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mObywatelska-Vulkan.apk
+          archive: false
+          path: mObywatelska-Vulkan.apk
+          if-no-files-found: error
+          retention-days: 7
