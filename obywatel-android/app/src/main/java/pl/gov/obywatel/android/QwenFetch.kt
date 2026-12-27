@@ -169,6 +169,8 @@ internal fun QwenDownloads(context: Context) {
     var paging by remember(prefs) { mutableStateOf(prefs.getBoolean(PAGED_GGUF, false)) }
     val is64 = android.os.Process.is64Bit()
     fun paged(pack: QwenPack) = paging && pack.canPage(memory.totalMem, is64)
+    var manual by remember(prefs) { mutableStateOf(prefs.getInt(GGUF_CONTEXT, 0)) }
+    var attempt by remember(prefs) { mutableStateOf(prefs.getBoolean(GGUF_TRY, false)) }
     var setting by remember(prefs) { mutableStateOf(prefs.getString(GGUF_PRESET, "AUTO")) }
     var swap by remember { mutableStateOf<SwapStats?>(null) }
     LaunchedEffect(memory, testing) {
@@ -194,7 +196,16 @@ internal fun QwenDownloads(context: Context) {
                 prefs.edit().putString(GGUF_PRESET, next).apply()
                 notice = "Zmieniono profil. Powtórz test modelu."
             }) { Text("Zmień profil • " + (current?.label ?: "Automatyczny")) }
-            Text("Profil określa limity dla wszystkich pojedynczych GGUF. W razie problemów z KV silnik może użyć FP16.")
+            Text("Profil steruje partią i pamięcią KV. Kontekst obejmuje pytanie, historię i odpowiedź.")
+            TextButton(enabled = !testing, onClick = {
+                manual = contextSizes[(contextSizes.indexOf(manual) + 1) % contextSizes.size]
+                prefs.edit().putInt(GGUF_CONTEXT, manual).apply()
+            }) { Text("Kontekst • " + if (manual == 0) "automatyczny" else "$manual tokenów") }
+            TextButton(enabled = !testing, onClick = {
+                attempt = !attempt
+                prefs.edit().putBoolean(GGUF_TRY, attempt).apply()
+            }) { Text("Próba ponad szacunek RAM • " + if (attempt) "włączona" else "wyłączona") }
+            Text("Próba może spowodować zamknięcie aplikacji. Pozostaje rezerwa systemu i silnika. Długie teksty i starsze wiadomości mogą zostać streszczone z utratą szczegółów.")
         }
     }
     Text("Wolne RAM: ${memory.availMem / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
@@ -213,7 +224,7 @@ internal fun QwenDownloads(context: Context) {
     if (distillOnly) Text("Distill 0.6B, 2B i 4B. Na początek wybierz 2B Q4_K_M. W razie problemu użyj ponownej weryfikacji pliku i testu CPU.")
     for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.isDistill38 }.filter {
         all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold) ||
-            (paged(it) && !memory.lowMemory && memory.availMem - memory.threshold > it.ramBudget(true))
+            (paged(it) && !memory.lowMemory && memory.availMem - memory.threshold > it.admissionBytes(true, attempt))
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
         val jobs by flow.collectAsState(initial = emptyList())
@@ -244,7 +255,7 @@ internal fun QwenDownloads(context: Context) {
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
-        if (paged(pack)) Text(pack.preset(setting).description + "\nPróg próby z mmap: ${(pack.ramBudget(true) + memory.threshold) / 1000000} MB wolnego RAM.")
+        if (paged(pack)) Text(pack.preset(setting).describe(manual) + "\nPróg próby z mmap: ${(pack.admissionBytes(true, attempt) + memory.threshold) / 1000000} MB wolnego RAM.")
         else if (!pack.fitsAvailable(memory.availMem, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
         if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
         when {

@@ -33,6 +33,7 @@ constexpr size_t kMaxPieceBytes = 16384;
 constexpr int64_t kMaxModelBytes = 20LL * 1024 * 1024 * 1024;
 
 struct Cancelled {};
+struct PromptFull {};
 struct PendingJavaException {};
 struct FileCloser {
     void operator()(FILE * file) const noexcept { if (file) std::fclose(file); }
@@ -41,7 +42,7 @@ struct FileCloser {
 void acquireBackend();
 void releaseBackend();
 
-int qwenContext(const llama_model * model, int requested, llama_context_params & params, int keyBits) {
+int qwenContext(const llama_model * model, int requested, llama_context_params & params, int keyBits, bool attempt) {
     char arch[32]{};
     const int length = llama_model_meta_val_str(model, "general.architecture", arch, sizeof arch);
     if (length <= 0 || length >= int(sizeof arch) || !qwen_budget::supported(arch)) return requested;
@@ -57,7 +58,8 @@ int qwenContext(const llama_model * model, int requested, llama_context_params &
         dimension("key_length"), dimension("value_length"));
     uint64_t available = 0;
     const bool measured = qwen_budget::availableBytes(available);
-    const int limit = qwen_budget::selectContext(requested, llama_model_n_ctx_train(model),
+    const int limit = attempt ? std::min(requested, static_cast<int>(llama_model_n_ctx_train(model))) :
+        qwen_budget::selectContext(requested, llama_model_n_ctx_train(model),
                                                  unit, measured, available);
     if (limit < 128) throw std::bad_alloc();
     // Budget at FP16 even when using smaller keys. Quantized V would require Flash Attention.
@@ -72,6 +74,7 @@ struct Session {
     bool useMap = true;
     int keyBits = 16;
     int pagedBatch = 0;
+    bool tryAllocation = false;
     int gpuLayers = 0;
     bool distill = false;
     bool forceChatML = false;
@@ -176,6 +179,9 @@ template<typename Result, typename Function>
 Result translated(JNIEnv * env, Result fallback, Function action) {
     try { return action(); }
     catch (const PendingJavaException &) { /* The JVM already owns the exception. */ }
+    catch (const PromptFull &) {
+        throwJava(env, "java/lang/IllegalArgumentException", "GGUF_CONTEXT_FULL");
+    }
     catch (const Cancelled &) {
         throwJava(env, "java/util/concurrent/CancellationException", "Local generation cancelled");
     } catch (const std::bad_alloc &) {
@@ -248,7 +254,8 @@ std::vector<llama_token> tokenize(const llama_vocab * vocab, const std::string &
                                   bool addSpecial, int maximum) {
     const int needed = llama_tokenize(vocab, text.data(), static_cast<int32_t>(text.size()),
                                       nullptr, 0, addSpecial, true);
-    if (needed == INT32_MIN || needed > 0 || -static_cast<int64_t>(needed) > maximum)
+    if (needed != INT32_MIN && -static_cast<int64_t>(needed) > maximum) throw PromptFull{};
+    if (needed == INT32_MIN || needed > 0)
         throw std::invalid_argument("Context limit exceeded");
     std::vector<llama_token> result(static_cast<size_t>(-needed));
     if (result.empty()) return result;
@@ -351,7 +358,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         if (llama_model_has_encoder(session->model) || !llama_model_has_decoder(session->model))
             throw std::invalid_argument("Unsupported model architecture");
         auto contextParameters = llama_context_default_params();
-        session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters, session->keyBits);
+        session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters, session->keyBits, session->tryAllocation);
         checkCancelled(*session);
         contextParameters.n_ctx = session->contextTokens;
         contextParameters.n_batch = std::min(session->contextTokens, 256);
@@ -374,8 +381,8 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         session->context = llama_init_from_model(session->model, contextParameters);
         checkCancelled(*session);
         // Retry only failed context allocations, never a partially generated reply.
-        if (!session->context && session->pagedBatch && session->contextTokens > 512) {
-            session->contextTokens = std::min(session->contextTokens / 2, 1024);
+        while (!session->context && session->pagedBatch && session->contextTokens > 512) {
+            session->contextTokens = std::max(session->contextTokens / 2, 512);
             contextParameters.n_ctx = session->contextTokens;
             contextParameters.n_batch = 64;
             contextParameters.n_ubatch = 32;
@@ -476,6 +483,9 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
         if (written != needed) throw std::runtime_error("Template formatting failed");
         if (qwen) formatted += session->inThought ? "<think>\n" : "<think>\n\n</think>\n\n";
         const auto tokens = tokenize(vocab, formatted, true, session->requestedTokens);
+        if (session->pagedBatch && session->adaptiveOutput &&
+                tokens.size() + static_cast<size_t>(std::min(96, int(maxOutputTokens))) > size_t(session->contextTokens))
+            throw PromptFull{};
         if (session->adaptiveOutput) {
             maxOutputTokens = qwen_budget::remainingOutput(tokens.size(), maxOutputTokens, session->contextTokens);
             if (maxOutputTokens < 32 && session->inThought)
@@ -663,7 +673,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_piece(JNIEnv * env
 
 extern "C" JNIEXPORT void JNICALL
 Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configurePaging(
-        JNIEnv * env, jobject, jlong handle, jint batch) {
+        JNIEnv * env, jobject, jlong handle, jint batch, jboolean attempt) {
     translated<int>(env, 0, [&] {
         const auto session = getSession(handle);
         std::lock_guard<std::mutex> guard(session->operation);
@@ -671,6 +681,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configurePaging(
                 (batch != 64 && batch != 128 && batch != 256))
             throw std::invalid_argument("Invalid paging profile");
         session->pagedBatch = batch;
+        session->tryAllocation = attempt == JNI_TRUE;
         return 0;
     });
 }

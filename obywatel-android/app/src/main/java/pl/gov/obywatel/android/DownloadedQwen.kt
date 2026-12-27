@@ -70,6 +70,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
         layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, preset: GgufPreset?): LlamaCppProvider {
         val paged = preset != null
+        val attempt = paged && prefs.getBoolean(GGUF_TRY, false)
         require(selectablePack(pack.key) == pack)
         val options = PadOptions.read(context)
         val part = pack.parts.first()
@@ -95,7 +96,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             }
             val memory = ActivityManager.MemoryInfo()
             requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(memory)
-            val needed = pack.ramBudget(paged) + memory.threshold
+            val needed = pack.admissionBytes(paged, attempt) + memory.threshold
             if (memory.lowMemory || memory.availMem <= needed) {
                 report("Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, wymagane ponad ${needed / 1000000} MB. Zamknij inne aplikacje.")
                 throw IllegalStateException("Insufficient model memory")
@@ -112,13 +113,14 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 paged || (!safe && options.mmap), if (safe) 16 else (preset?.bits ?: options.keyBits),
                 if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
                 onPrepared = if (testing && paged) ({ processLabel = processMemoryLabel() }) else null,
+                tryAllocation = attempt, reducePrompt = paged && !testing,
                 pagedBatch = if (safe && paged) 64 else (preset?.batch ?: 0),
                 adaptiveOutput = longReply || paged, qwenMode = when {
                     !supportsThinking -> 0
                     !testing && prefs.getBoolean("native_thinking", true) -> 2
                     else -> 1
                 })
-        }, contextTokens = minOf(tokens, preset?.tokens ?: tokens),
+        }, contextTokens = tokens,
             threads = LocalInferenceResources.threads(if (paged) minOf(4, threads) else threads))
     }
 
@@ -147,7 +149,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 id, polishCheck = pack.repo == BIELIK_REPO)
         }
         activationMode = when {
-            preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.description
+            preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.describe(prefs.getInt(GGUF_CONTEXT, 0))
             safe -> "Tryb zgodności • CPU, FP16, bez mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
@@ -187,8 +189,11 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 preset != null -> minOf(cap, preset.tokens)
                 else -> cap
             })
+            val window = if (preset == null) profile.contextTokens else ggufWindow(
+                prefs.getInt(GGUF_CONTEXT, 0), preset.tokens, cap, prefs.getBoolean(GGUF_TRY, false),
+                snapshot.low, snapshot.thermal)
             val threads = AssistantPreferences.effectiveInferenceThreads(context)
-            val engine = provider(profile.contextTokens, when {
+            val engine = provider(window, when {
                 (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
                 snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
                 else -> threads
@@ -197,9 +202,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                     it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
                 } ?: 0)
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
-                if (question.length > profile.questionChars && profile != requested)
+                if (!paged && question.length > profile.questionChars && profile != requested)
                     return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
-                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput)
+                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = paged)
             } else {
                 val input = try {
                     withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
@@ -214,10 +219,10 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 catch (_: Exception) {
                     return@runOrBusy "Nie udało się przetłumaczyć pytania. Sprawdź Wi-Fi lub wyłącz tłumaczenie ML Kit."
                 }
-                if (input.first.isBlank() || input.first.length > profile.questionChars)
+                if (input.first.isBlank() || input.first.length > (if (paged) 120_000 else profile.questionChars))
                     return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
                 val answer = LlamaLocalReply.generate(engine, id, input.first, input.second,
-                    onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput) ?: return@runOrBusy null
+                    onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = paged) ?: return@runOrBusy null
                 try {
                     withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
                         it.translate(answer).await().also { text -> require(text.isNotBlank()) }

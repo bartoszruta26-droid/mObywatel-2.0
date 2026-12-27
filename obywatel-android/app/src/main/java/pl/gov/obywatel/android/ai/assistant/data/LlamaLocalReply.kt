@@ -101,8 +101,9 @@ internal object LlamaLocalReply {
         onMetrics: (LocalReplyMetrics) -> Unit = {},
         memorySampler: () -> LocalReplyMemory? = LocalReplyMemory::sample,
         profile: LocalReplyProfile = LocalReplyProfile.STANDARD,
-        longReply: Boolean = false, selectedOutput: Int = 0): String? {
-        val budget = outputBudget(profile, longReply, selectedOutput)
+        longReply: Boolean = false, selectedOutput: Int = 0, flexible: Boolean = false): String? {
+        val window = if (flexible) provider.capabilities.maxContextTokens else profile.contextTokens
+        val budget = minOf(window - 1, outputBudget(profile, longReply, selectedOutput))
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -125,12 +126,13 @@ internal object LlamaLocalReply {
             catch (_: LinkageError) { null }
         return try {
             val result = try {
-                require(question.isNotBlank() && question.length <= profile.questionChars && isValidLocalLlmText(question))
+                require(question.isNotBlank() && question.length <= (if (flexible) 120_000 else profile.questionChars) && isValidLocalLlmText(question))
                 require(provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL &&
                     !provider.capabilities.supportsToolCallProposals)
-                require(provider.capabilities.maxContextTokens >= profile.contextTokens)
+                require(provider.capabilities.maxContextTokens >= window)
                 memoryBefore = sampleMemory()
-                withTimeoutOrNull(deadlineMs(profile, longReply, selectedOutput)) {
+                withTimeoutOrNull(deadlineMs(profile, longReply, selectedOutput) +
+                    if (flexible) minOf(3_600_000L, question.length * 150L) else 0L) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
                         boundedHistory(history, profile) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
@@ -168,8 +170,8 @@ internal object LlamaLocalReply {
                             }
                             is LlmEvent.Usage -> {
                                 check(started && tokens == null && event.outputTokens in 0..budget)
-                                val reserved = if (longReply) maxOf(1, event.outputTokens) else budget
-                                check(event.inputTokens in 1..(profile.contextTokens - reserved))
+                                val reserved = if (longReply || flexible) maxOf(1, event.outputTokens) else budget
+                                check(event.inputTokens in 1..(window - reserved))
                                 tokens = event.outputTokens
                                 inputTokens = event.inputTokens
                                 outputTokens = event.outputTokens

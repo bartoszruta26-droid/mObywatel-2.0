@@ -11,7 +11,8 @@ internal enum class GgufPreset(val label: String, val tokens: Int, val batch: In
     MEDIUM("4B", 2048, 128, 8),
     LARGE("8B", 1024, 64, 4);
 
-    val description get() = "$label • do $tokens tokenów • partia $batch/${batch / 2} • KV Q$bits"
+    val description get() = describe(0)
+    fun describe(manual: Int) = "$label • cel ${manual.takeIf { it > 0 } ?: tokens} tokenów • partia $batch/${batch / 2} • KV Q$bits"
 
     companion object {
         fun choose(setting: String?, filename: String, bytes: Long): GgufPreset {

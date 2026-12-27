@@ -132,7 +132,13 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
             " • stan termiczny Androida (0–6) " + (s.thermal?.toString() ?: "brak danych"))
         activeQwen(context)?.let { pack ->
             val limit = minOf(s.cap(options.mode, pack.requiredRam), if (pack.onnx) 2048 else 40960)
-            Text("${pack.title} • pliki ${mb(pack.parts.sumOf { it.size })} • kontekst do ${limitedProfile(requested, limit).contextTokens} tokenów")
+            val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
+            val paged = prefs.getBoolean(PAGED_GGUF, false) && pack.canPage(s.total, android.os.Process.is64Bit())
+            val window = if (paged) ggufWindow(prefs.getInt(GGUF_CONTEXT, 0),
+                pack.preset(prefs.getString(GGUF_PRESET, "AUTO")).tokens, s.cap(options.mode, pack.ramBudget(true)),
+                prefs.getBoolean(GGUF_TRY, false), s.low, s.thermal)
+                else limitedProfile(requested, limit).contextTokens
+            Text("${pack.title} • pliki ${mb(pack.parts.sumOf { it.size })} • kontekst do $window tokenów")
         }
     }
     var copied by remember { mutableStateOf(false) }
