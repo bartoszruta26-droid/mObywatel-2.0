@@ -39,4 +39,19 @@ class LocalMaterialModeTest {
         assertTrue(runCatching { nextMaterialIndex(listOf("a"), -1) }.isFailure)
         assertTrue(runCatching { nextMaterialIndex(listOf("a"), 2) }.isFailure)
     }
+
+    @Test fun exportPreservesNumbersAndMarksPartialSeries() {
+        val document = materialDocument(listOf(0 to "Łódź", 2 to "Treść 📚"), false)
+        assertTrue(document.startsWith("Niepełny"))
+        assertTrue(document.endsWith("Fragment 1\nŁódź\n\nFragment 3\nTreść 📚"))
+        assertFalse(materialDocument(listOf(0 to "Całość"), true).startsWith("Niepełny"))
+        assertTrue(runCatching { materialDocument(listOf(1 to "a", 1 to "b"), true) }.isFailure)
+    }
+
+    @Test fun ocrChecksOrderDecimalsAndMissingNumbers() {
+        assertFalse(ocrNumbersChanged("Kw0ta 12,50 zł", "Kwota 12,50 zł"))
+        assertTrue(ocrNumbersChanged("12,50", "1250"))
+        assertTrue(ocrNumbersChanged("1 i 2", "2 i 1"))
+        assertTrue(ocrNumbersChanged("2026-12-27", "2026-12"))
+    }
 }
