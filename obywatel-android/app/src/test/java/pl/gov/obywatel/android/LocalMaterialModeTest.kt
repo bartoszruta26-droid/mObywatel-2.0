@@ -49,7 +49,8 @@ class LocalMaterialModeTest {
     }
 
     @Test fun ocrChecksOrderDecimalsAndMissingNumbers() {
-        assertFalse(ocrNumbersChanged("Kw0ta 12,50 zł", "Kwota 12,50 zł"))
+        assertFalse(ocrNumbersChanged("Kwtoa 12,50 zł", "Kwota 12,50 zł"))
+        assertTrue(ocrNumbersChanged("Kw0ta 12,50 zł", "Kwota 12,50 zł"))
         assertTrue(ocrNumbersChanged("12,50", "1250"))
         assertTrue(ocrNumbersChanged("1 i 2", "2 i 1"))
         assertTrue(ocrNumbersChanged("2026-12-27", "2026-12"))
