@@ -21,6 +21,17 @@ internal data class QwenPack(val title: String, val repo: String, val revision: 
     fun fitsAvailable(available: Long, threshold: Long) =
         (parts.size == 1 || onnx) && available - threshold > requiredRam
 }
+internal const val PAGED_GGUF = "paged_gguf_v1"
+
+internal fun QwenPack.canPage(total: Long, is64Bit: Boolean) =
+    is64Bit && parts.size == 1 && parts.first().name.endsWith(".gguf", true) &&
+        parts.first().size in 1L..(total - reserveBytes)
+
+// Experimental working-set estimate, not a guarantee. Never count swap as physical RAM.
+internal fun QwenPack.ramBudget(paged: Boolean): Long =
+    if (paged) reserveBytes + maxOf(parts.first().size / 3, minOf(parts.first().size, 900_000_000L))
+    else requiredRam
+
 internal const val BIELIK_REPO = "second-state/Bielik-4.5B-v3.0-Instruct-GGUF"
 internal val QwenPack.isDistill38 get() = repo in setOf(
     "piskle/Qwen3.8-0.6B-GGUF", "empero-ai/Qwen3.8-2B-Distill-GGUF", "empero-ai/Qwen3.8-4B-Distill-GGUF"
@@ -154,6 +165,19 @@ internal fun QwenDownloads(context: Context) {
     }
     var memory by remember(context) { mutableStateOf(memoryNow()) }
     var all by remember { mutableStateOf(false) }
+    val prefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
+    var paging by remember(prefs) { mutableStateOf(prefs.getBoolean(PAGED_GGUF, false)) }
+    val is64 = android.os.Process.is64Bit()
+    fun paged(pack: QwenPack) = paging && pack.canPage(memory.totalMem, is64)
+    Text("RAM fizyczny widoczny dla Androida: ${memory.totalMem / 1000000} MB. Rozszerzeniem pamięci zarządza system.")
+    if (is64) {
+        TextButton(enabled = !testing, onClick = {
+            paging = !paging
+            prefs.edit().putBoolean(PAGED_GGUF, paging).apply()
+            memory = memoryNow()
+        }) { Text(if (paging) "Wyłącz oszczędzanie RAM dla GGUF" else "Włącz oszczędzanie RAM dla GGUF") }
+        if (paging) Text("Eksperymentalnie • CPU, mmap, do 2048 tokenów. Android może ponownie odczytywać wagi z pliku. Duży model może działać bardzo wolno lub spowodować zamknięcie aplikacji. Powtórz test po zmianie trybu.")
+    }
     Text("Wolne RAM: ${memory.availMem / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
     Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
     TextButton(onClick = { memory = memoryNow() }) { Text("Odśwież dostępny RAM") }
@@ -169,7 +193,8 @@ internal fun QwenDownloads(context: Context) {
     }
     if (distillOnly) Text("Distill 0.6B, 2B i 4B. Na początek wybierz 2B Q4_K_M. W razie problemu użyj ponownej weryfikacji pliku i testu CPU.")
     for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.isDistill38 }.filter {
-        all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold)
+        all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold) ||
+            (paged(it) && !memory.lowMemory && memory.availMem - memory.threshold > it.ramBudget(true))
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
         val jobs by flow.collectAsState(initial = emptyList())
@@ -200,7 +225,8 @@ internal fun QwenDownloads(context: Context) {
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
-        if (!pack.fitsAvailable(memory.availMem, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
+        if (paged(pack)) Text("Próg próby z mmap: ${(pack.ramBudget(true) + memory.threshold) / 1000000} MB wolnego RAM.")
+        else if (!pack.fitsAvailable(memory.availMem, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
         if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
         when {
             running != null -> {
