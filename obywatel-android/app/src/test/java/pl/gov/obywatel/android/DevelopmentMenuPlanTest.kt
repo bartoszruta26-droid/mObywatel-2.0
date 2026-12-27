@@ -33,7 +33,7 @@ class DevelopmentMenuPlanTest {
         assertTrue(DevelopmentMenuPlan.pending.all { it.entries.isNotEmpty() })
         assertTrue(AndroidIntegrationPlan.pending.all { it.capabilities.isNotEmpty() })
         val android = AndroidIntegrationPlan.pending.flatMap { it.capabilities }
-        assertEquals(AndroidIntegrationPlan.capabilities.size - 32, android.size)
+        assertEquals(AndroidIntegrationPlan.capabilities.size - 36, android.size)
         assertFalse(android.any { it.id == "pdf_sign" })
         assertFalse(android.any { it.id == "share_multiple" })
         val result = DevelopmentMenuPlan.filtered("  imap  ").flatMap { it.entries }

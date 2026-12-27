@@ -8,6 +8,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SharedPdfDeviceTest {
+    @Test fun directShareIsHiddenAndReadableThroughAndroid() {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        val original = "%PDF-test".toByteArray()
+        try {
+            val key = PdfWindow.publish(c,"test",original.copyOf(),false)
+            assertNull(PdfWindow.listedKey())
+            val view = pdfTarget(c,key,PdfDestination.VIEW)
+            val send = pdfTarget(c,key,PdfDestination.SEND)
+            assertEquals(android.content.Intent.ACTION_VIEW,view.action)
+            assertEquals(android.content.Intent.ACTION_SEND,send.action)
+            assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,send.flags)
+            assertEquals(view.data,send.clipData!!.getItemAt(0).uri)
+            val uri = requireNotNull(view.data)
+            assertArrayEquals(original,c.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
+            PdfWindow.revoke(c)
+            assertTrue(runCatching { c.contentResolver.openInputStream(uri)!!.close() }.isFailure)
+        } finally { PdfWindow.revoke(c) }
+    }
+
     @Test fun onlyCurrentGrantCanReadAndOnlyInReadMode() {
         val c = ApplicationProvider.getApplicationContext<Context>()
         val provider = SharedPdfProvider()
