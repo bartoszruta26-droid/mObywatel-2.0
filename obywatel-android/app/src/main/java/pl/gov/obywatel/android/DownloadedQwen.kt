@@ -4,6 +4,11 @@ package pl.gov.obywatel.android
 
 import android.content.Context
 import android.app.ActivityManager
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.*
+import kotlinx.coroutines.tasks.await
+import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
+import pl.gov.obywatel.android.ai.assistant.domain.LlmContentPart
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.*
@@ -14,7 +19,9 @@ internal fun selectablePack(key: String?): QwenPack? =
     qwenPacks.singleOrNull { it.key == key && (it.parts.size == 1 || it.onnx) }
 
 internal fun activeQwen(context: Context): QwenPack? =
-    selectablePack(context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).getString("checked", null))
+    ModelJson.load(context).let {
+        selectablePack(context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).getString("checked", null))
+    }
 
 internal fun downloadedModelFile(root: File, pack: QwenPack): File {
     require(selectablePack(pack.key) == pack)
@@ -44,8 +51,15 @@ internal suspend fun verifyQwenFile(file: File, part: QwenPart) {
 
 internal class DownloadedQwen(private val context: Context, val pack: QwenPack) {
     private val id = LlmModelId(pack.key)
-    private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {}): LlamaCppProvider {
+    private val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
+    var activationMode = ""
+        private set
+
+    private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
+        safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
+        layers: Int = 0, engineReport: (String) -> Unit = report): LlamaCppProvider {
         require(selectablePack(pack.key) == pack)
+        val options = PadOptions.read(context)
         val part = pack.parts.first()
         return LlamaCppProvider(models = LlamaModelSource { requested ->
             require(requested == id)
@@ -82,7 +96,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 check(testing || activeQwen(context) == pack)
             }
         }, bridgeFactory = {
-            if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else LlamaJniBridge
+            if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(
+                if (safe) false else options.mmap, if (safe) 16 else options.keyBits,
+                if (safe) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport)
         }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
     }
 
@@ -90,7 +106,28 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         report("Silnik jest zajęty. Zakończ poprzednie generowanie.")
         false
     }) {
-        val result = LlamaGenerationCheck.check(provider(1024, 2, true, report), id, polishCheck = pack.repo == BIELIK_REPO)
+        val options = PadOptions.read(context)
+        val layers = if (!pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
+        var safe = false
+        val preflightFailure = java.util.concurrent.atomic.AtomicBoolean(false)
+        val diagnostic: (String) -> Unit = { reason ->
+            preflightFailure.set(true)
+            report(reason)
+        }
+        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report),
+            id, polishCheck = pack.repo == BIELIK_REPO)
+        if (!preflightFailure.get() && !pack.onnx && (pack.isDistill38 || layers > 0) &&
+            (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
+            currentCoroutineContext().ensureActive()
+            safe = true
+            result = LlamaGenerationCheck.check(provider(1024, 2, true, report, true, 0),
+                id, polishCheck = pack.repo == BIELIK_REPO)
+        }
+        activationMode = when {
+            safe -> "Tryb zgodności • CPU, FP16, bez mmap" + if (pack.isDistill38) ", ChatML" else ""
+            layers > 0 -> "Vulkan • zlecone warstwy: $layers"
+            else -> "CPU"
+        }
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
             report(when (result) {
                 LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."
@@ -101,7 +138,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         }
         else withContext(Dispatchers.IO) {
             context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
-                .edit().putString("checked", pack.key).commit().also {
+                .edit().putString("checked", pack.key)
+                .putString("safe_pack", if (safe) pack.key else null)
+                .putInt("tested_layers", if (safe) 0 else layers).commit().also {
                     if (!it) report("Nie udało się zapisać wyboru modelu.")
                 }
         }
@@ -110,8 +149,61 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     suspend fun reply(question: String, history: List<pl.gov.obywatel.android.ai.assistant.domain.LlmMessage>, preview: (String) -> Unit, metrics: (LocalReplyMetrics) -> Unit): String? =
         LocalInferenceAdmission.shared.runOrBusy({ null }) {
             val requested = AssistantPreferences.replyProfile(context)
-            val profile = if (pack.onnx && requested.contextTokens > 2048) LocalReplyProfile.EXTENDED else requested
-            val engine = provider(profile.contextTokens, AssistantPreferences.effectiveInferenceThreads(context), false)
-            LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile)
+            val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+            val mode = PadOptions.read(context).mode
+            val cap = snapshot.cap(mode, pack.requiredRam)
+            val profile = limitedProfile(requested, if (pack.onnx) minOf(cap, 2048) else cap)
+            val threads = AssistantPreferences.effectiveInferenceThreads(context)
+            val engine = provider(profile.contextTokens, when {
+                (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
+                snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
+                else -> threads
+            }, false, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
+                else prefs.getInt("tested_layers", 0).takeIf {
+                    it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
+                } ?: 0)
+            if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
+                if (question.length > profile.questionChars && profile != requested)
+                    return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
+                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile)
+            } else {
+                val input = try {
+                    withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
+                        val prompt = client.translate(question).await()
+                        val turns = LlamaLocalReply.boundedHistory(history, profile).map { message ->
+                            val part = message.content.single() as LlmContentPart.PlainText
+                            LlmMessage(message.role, listOf(LlmContentPart.PlainText(client.translate(part.text).await())))
+                        }
+                        prompt to turns
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    return@runOrBusy "Nie udało się przetłumaczyć pytania. Sprawdź Wi-Fi lub wyłącz tłumaczenie ML Kit."
+                }
+                if (input.first.isBlank() || input.first.length > profile.questionChars)
+                    return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
+                val answer = LlamaLocalReply.generate(engine, id, input.first, input.second,
+                    onMetrics = metrics, profile = profile) ?: return@runOrBusy null
+                try {
+                    withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
+                        it.translate(answer).await().also { text -> require(text.isNotBlank()) }
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { "Nie udało się przetłumaczyć odpowiedzi. Oryginał:\n$answer" }
+            }
         }
+}
+
+internal fun QwenPack.isQwenFamily() =
+    repo.contains("qwen", ignoreCase = true) || parts.first().name.contains("qwen", ignoreCase = true)
+
+private suspend fun <T> withTranslator(from: String, to: String, block: suspend (Translator) -> T): T {
+    val client = Translation.getClient(TranslatorOptions.Builder()
+        .setSourceLanguage(from).setTargetLanguage(to).build())
+    try {
+        client.downloadModelIfNeeded(DownloadConditions.Builder().requireWifi().build()).await()
+        return block(client)
+    } finally {
+        client.close()
+    }
 }

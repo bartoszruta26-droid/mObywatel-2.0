@@ -18,11 +18,13 @@ class AssistantSettingsPolicyTest {
         AssistantWorkMode.entries.forEach { assertEquals(it, AssistantWorkMode.fromStored(it.name)) }
     }
 
-    @Test fun officialQwenDiscoveryEntriesAreUniqueAndSortedBySize() {
-        assertEquals(20, publicQwenVariants.size)
+    @Test fun qwenDiscoveryEntriesFollowCatalogOrderAndTrustedOwners() {
+        assertEquals(22, publicQwenVariants.size)
         assertEquals(publicQwenVariants.size, publicQwenVariants.map { it.id }.toSet().size)
-        assertEquals(publicQwenVariants.map { it.approxMb }.sorted(), publicQwenVariants.map { it.approxMb })
-        assertTrue(publicQwenVariants.all { it.download.startsWith("https://huggingface.co/Qwen/") && it.filename.endsWith(".gguf") })
+        val raw = requireNotNull(javaClass.getResourceAsStream("/llm-models.json")).bufferedReader().use { it.readText() }
+        val rows = org.json.JSONObject(raw).getJSONArray("links")
+        assertEquals(List(rows.length()) { rows.getJSONObject(it).getString("filename") }, publicQwenVariants.map { it.filename })
+        assertTrue(publicQwenVariants.all { it.owner in setOf("Qwen", "unsloth") && it.download.startsWith("https://huggingface.co/${it.owner}/") && it.filename.endsWith(".gguf") })
         assertTrue(publicQwenVariants.any { it.family.contains("0.5B") && it.quantization == "Q2_K" })
         assertTrue(publicQwenVariants.any { it.family.contains("0.6B") })
         assertTrue(publicQwenVariants.any { it.id == QwenMcpAgentProfile.DEFAULT_MODEL_ID })
@@ -36,7 +38,7 @@ class AssistantSettingsPolicyTest {
         assertTrue(variant.source.contains("/blob/$revision/"))
         assertTrue(variant.download.contains("/resolve/$revision/"))
         assertEquals("${variant.family}/${variant.filename}", variant.id)
-        assertTrue(publicQwenVariants.filter { it.id != variant.id }.all { it.sourceRevision == "main" })
+        assertTrue(publicQwenVariants.filter { it.id != variant.id }.all { it.sourceRevision == "main" || it.sourceRevision.matches(Regex("[a-f0-9]{40}")) })
         assertFalse(QwenMcpAgentProfile.inferenceAvailable)
     }
 }

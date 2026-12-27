@@ -20,6 +20,8 @@ internal interface LlamaBridge {
 /** Loaded lazily by the provider; unsupported ABIs fail without starting a network request. */
 internal object LlamaJniBridge : LlamaBridge {
     init { System.loadLibrary("obywatel_llama") }
+    external fun vulkanBuilt(): Boolean
+    external fun configureMemory(handle: Long, map: Boolean, bits: Int, layers: Int, distill: Boolean, chatML: Boolean)
     external fun vocabularyOnly(handle: Long)
     external fun inputIds(handle: Long): IntArray
     external fun piece(handle: Long, token: Int): ByteArray?
@@ -33,4 +35,31 @@ internal object LlamaJniBridge : LlamaBridge {
     override external fun next(handle: Long): ByteArray?
     override external fun cancel(handle: Long)
     override external fun close(handle: Long)
+}
+
+internal class ConfiguredGgufBridge(private val map: Boolean, private val bits: Int,
+    private val layers: Int, private val distill: Boolean, private val chatML: Boolean,
+    private val report: (String) -> Unit) :
+    LlamaBridge by LlamaJniBridge {
+    override fun load(handle: Long, path: ByteArray) {
+        try {
+            LlamaJniBridge.configureMemory(handle, map, bits, layers, distill, chatML)
+            LlamaJniBridge.load(handle, path)
+        } catch (e: java.util.concurrent.CancellationException) { throw e }
+        catch (e: Exception) {
+            report("Błąd ładowania wag lub tworzenia kontekstu GGUF. Sprawdź RAM i zgodność modelu.")
+            throw e
+        }
+    }
+
+    override fun prepare(handle: Long, roles: Array<String>, contents: Array<ByteArray>,
+        maxOutputTokens: Int, temperature: Float, topP: Float): Int {
+        try {
+            return LlamaJniBridge.prepare(handle, roles, contents, maxOutputTokens, temperature, topP)
+        } catch (e: java.util.concurrent.CancellationException) { throw e }
+        catch (e: Exception) {
+            report("Wagi załadowano. Błąd przygotowania rozmowy lub przetwarzania pytania.")
+            throw e
+        }
+    }
 }

@@ -40,36 +40,14 @@ internal enum class AssistantWorkMode(val label: String, val local: Boolean, val
 }
 
 internal data class PublicQwenVariant(val family: String, val filename: String, val quantization: String, val approxMb: Int,
-    val sourceRevision: String = "main") {
+    val sourceRevision: String = "main", val owner: String = "Qwen") {
     val id: String get() = "$family/$filename"
-    val source: String get() = "https://huggingface.co/Qwen/$family/blob/$sourceRevision/$filename"
-    val download: String get() = "https://huggingface.co/Qwen/$family/resolve/$sourceRevision/$filename?download=true"
+    val source: String get() = "https://huggingface.co/$owner/$family/blob/$sourceRevision/$filename"
+    val download: String get() = "https://huggingface.co/$owner/$family/resolve/$sourceRevision/$filename?download=true"
 }
 
 // Discovery only: these public links are not signed installation descriptors.
-internal val publicQwenVariants = listOf(
-    PublicQwenVariant(QwenMcpAgentProfile.DEFAULT_FAMILY, QwenMcpAgentProfile.DEFAULT_FILE, "Q4_K_M", 491,
-        QwenMcpAgentProfile.DEFAULT_SOURCE_REVISION),
-    PublicQwenVariant("Qwen2.5-Coder-1.5B-Instruct-GGUF", "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "Q4_K_M", 1120),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q2_k.gguf", "Q2_K", 415),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_0.gguf", "Q4_0", 429),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q3_k_m.gguf", "Q3_K_M", 432),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q5_0.gguf", "Q5_0", 490),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q4_k_m.gguf", "Q4_K_M", 491),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q5_k_m.gguf", "Q5_K_M", 522),
-    PublicQwenVariant("Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q8_0.gguf", "Q8_0", 639),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q6_k.gguf", "Q6_K", 650),
-    PublicQwenVariant("Qwen2.5-0.5B-Instruct-GGUF", "qwen2.5-0.5b-instruct-q8_0.gguf", "Q8_0", 676),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q2_k.gguf", "Q2_K", 753),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q3_k_m.gguf", "Q3_K_M", 924),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_0.gguf", "Q4_0", 1070),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q4_k_m.gguf", "Q4_K_M", 1120),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q5_0.gguf", "Q5_0", 1260),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q5_k_m.gguf", "Q5_K_M", 1290),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q6_k.gguf", "Q6_K", 1460),
-    PublicQwenVariant("Qwen3-1.7B-GGUF", "Qwen3-1.7B-Q8_0.gguf", "Q8_0", 1830),
-    PublicQwenVariant("Qwen2.5-1.5B-Instruct-GGUF", "qwen2.5-1.5b-instruct-q8_0.gguf", "Q8_0", 1890),
-).sortedBy { it.approxMb }
+internal val publicQwenVariants get() = ModelJson.data.links
 
 internal object AssistantPreferences {
     private fun prefs(context: Context) = context.getSharedPreferences("assistant_settings_v1", Context.MODE_PRIVATE)
@@ -84,7 +62,7 @@ internal object AssistantPreferences {
     fun preferredModel(context: Context): String? =
         QwenMcpAgentProfile.preferredModel(
             storedString(context, "preferred_model"),
-            publicQwenVariants.map { it.id }
+            ModelJson.load(context).links.map { it.id }
         )
     fun inferenceThreads(context: Context): Int = LocalInferenceResources.threads(
         try { prefs(context).getInt("inference_threads", LocalInferenceResources.DEFAULT_THREADS) }
@@ -119,7 +97,7 @@ internal object AssistantPreferences {
     }
 
     fun setPreferredModel(context: Context, id: String) {
-        require(publicQwenVariants.any { it.id == id })
+        require(ModelJson.load(context).links.any { it.id == id })
         check(prefs(context).edit().putString("preferred_model", id).commit())
     }
 }
@@ -131,6 +109,7 @@ internal fun AiSettingsScreen(
     maintenance: InstalledModelMaintenance? = null
 ) {
     val context = LocalContext.current
+    var catalog by remember { mutableStateOf(ModelJson.load(context)) }
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -140,7 +119,7 @@ internal fun AiSettingsScreen(
     var showInstalled by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var lightweightOnly by remember { mutableStateOf(true) }
+    var lightweightOnly by remember { mutableStateOf(false) }
     var checkingBackend by remember { mutableStateOf(false) }
     var checkingArtifact by remember { mutableStateOf(false) }
     var artifactResult by remember { mutableStateOf<ActiveModelPreflight?>(null) }
@@ -242,6 +221,7 @@ internal fun AiSettingsScreen(
             Text("Połączenie z ChatGPT, AutoPilot i Julia nie jest potwierdzone.", style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Wydajność lokalnego LLM") {
+            PadSettings(context, replyProfile)
             Text("Wątki CPU: $inferenceThreads", style = MaterialTheme.typography.titleMedium)
             Text("Oszczędzanie energii ogranicza nowe odpowiedzi do maksymalnie 2 wątków bez zmiany zapisanej preferencji.",
                 style = MaterialTheme.typography.bodySmall)
@@ -300,7 +280,11 @@ internal fun AiSettingsScreen(
                 style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Instalacja i aktywacja modeli") {
-            QwenDownloads(context)
+            CatalogControls(context) {
+                catalog = ModelJson.load(context)
+                selected = AssistantPreferences.preferredModel(context)
+            }
+            key(catalog) { QwenDownloads(context) }
             ProfileActionCard("Zainstalowane modele AI", "Rejestr i zweryfikowany katalog instalacji",
                 androidx.compose.material.icons.Icons.Filled.Description) { showInstalled = true }
         }
@@ -313,13 +297,13 @@ internal fun AiSettingsScreen(
         CollapsibleGraphicSettingsSection("Wyszukiwanie modeli") { TabletModelDiscoveryPanel() }
         HorizontalDivider()
         CollapsibleGraphicSettingsSection("Modele Qwen • GGUF") {
-        Text("Źródło: oficjalne repozytoria Qwen, licencja Apache-2.0. Rozmiary plików są przybliżone; wymagania RAM są wyższe od rozmiaru pliku. Wybór nie oznacza aktywacji.",
+        Text("Linki Qwen i Unsloth według szacowanej jakości PL lub EN. Sprawdź licencję u wydawcy. Rozmiary plików są przybliżone; wymagania RAM są wyższe od rozmiaru pliku. Wybór nie oznacza aktywacji.",
             style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = lightweightOnly, onCheckedChange = { lightweightOnly = it })
             Text("Tylko pliki do 1 GB")
         }
-        publicQwenVariants.filter { !lightweightOnly || it.approxMb <= 1000 }.forEach { variant ->
+        catalog.links.filter { !lightweightOnly || it.approxMb <= 1000 }.forEach { variant ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -352,6 +336,7 @@ internal fun AiSettingsScreen(
                         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
                     }
+                    TextButton(onClick = { runCatching { uriHandler.openUri(variant.download) }.onFailure { message = "Nie udało się otworzyć linku." } }) { Text("Pobierz w przeglądarce") }
                     TextButton(onClick = { runCatching { uriHandler.openUri(variant.source) }.onFailure { message = "Nie udało się otworzyć źródła." } }) { Text("Źródło i metadane") }
                 }
             }
