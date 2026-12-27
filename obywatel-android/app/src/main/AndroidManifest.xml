@@ -32,6 +32,20 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ocr_file_paths" />
         </provider>
         <activity android:name=".MainActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".QuickAccessActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+        <receiver android:name=".QuickAccessWidget" android:exported="false" android:label="mObywatel — skróty">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_access_widget" />
+        </receiver>
+        <service android:name=".QrAccessTile" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:label="Kody QR" android:icon="@drawable/quick_qr">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".ReaderAccessTile" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:label="Lektor" android:icon="@drawable/quick_reader">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <activity android:name=".PdfInboxActivity" android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:label="Archiwum PDF — mObywatel" android:excludeFromRecents="true">

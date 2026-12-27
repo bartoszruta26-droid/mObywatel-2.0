@@ -653,7 +653,8 @@ open class MainActivity : ComponentActivity() {
             SideEffect { launchTiming.complete() }
             var appearance by remember { mutableStateOf(ApplicationAppearanceStore.load(this@MainActivity)) }
             ObywatelTheme(themeMode = appearance.theme) {
-                CompositionLocalProvider(LocalApplicationAppearance provides appearance, LocalReaderInput provides readerInput, LocalPdfInbox provides pdfInbox) {
+                CompositionLocalProvider(LocalApplicationAppearance provides appearance, LocalReaderInput provides readerInput, LocalPdfInbox provides pdfInbox,
+                    LocalQuickDestination provides (this@MainActivity as? QuickAccessActivity)?.destination) {
                     ApplicationEntryFlow(onAppearanceChange = { updated ->
                         ApplicationAppearanceStore.save(this@MainActivity, updated)
                         appearance = updated
@@ -1207,12 +1208,17 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var documentCardStyle by remember(context) { mutableStateOf(loadDocumentCardStyle(context)) }
     var defaultDocumentIcon by remember(context) { mutableStateOf(loadDefaultDocumentIcon(context)) }
     var documentIconOverrides by remember(context) { mutableStateOf(loadDocumentIconOverrides(context)) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val quick = LocalQuickDestination.current
+    var selectedTab by remember { mutableIntStateOf(if (quick == QuickDestination.QR) 3 else 0) }
     val tabTiming = remember { DiagnosticUiTiming(DiagnosticStage.APP_TAB_COMPOSITION) }
     SideEffect { tabTiming.complete() }
     val initialReaderInput = LocalReaderInput.current
     var readerDraft by remember { mutableStateOf(initialReaderInput) }
-    var activeService by remember { mutableStateOf(if (initialReaderInput != null) AiToolEntry.READER.route else null) }
+    var activeService by remember { mutableStateOf(when {
+        initialReaderInput != null || quick == QuickDestination.READER -> AiToolEntry.READER.route
+        quick == QuickDestination.MAIL -> "Wiadomości"
+        else -> null
+    }) }
     LaunchedEffect(activeService) {
         if (activeService != AiToolEntry.READER.route) readerDraft = null
     }
@@ -1231,7 +1237,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var documentBrandTarget by remember { mutableStateOf<String?>(null) }
     var showRegistryEditor by remember { mutableStateOf(false) }
     val inbox = LocalPdfInbox.current
-    var settingsDocumentEditor by remember { mutableStateOf(if (inbox != null) "signed_pdf" else null) }
+    var settingsDocumentEditor by remember { mutableStateOf(if (inbox != null || quick == QuickDestination.PDF) "signed_pdf" else null) }
     var graphicEditorReturnTarget by remember { mutableStateOf("graphic_catalog") }
     var credentialAppearanceTarget by remember { mutableStateOf<String?>(null) }
     var selectedDocumentId by remember { mutableStateOf<String?>(null) }
@@ -1241,8 +1247,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var showIdentityDesigner by remember { mutableStateOf(false) }
     var showCredentialAppearanceEditor by remember { mutableStateOf(false) }
     var showImportedDocuments by remember { mutableStateOf(false) }
-    var showReceipts by remember { mutableStateOf(false) }
-    var showPaymentLedger by remember { mutableStateOf(false) }
+    var showReceipts by remember { mutableStateOf(quick == QuickDestination.RECEIPTS) }
+    var showPaymentLedger by remember { mutableStateOf(quick == QuickDestination.LEDGER) }
     var activeDonationLedgerId by remember { mutableStateOf<String?>(null) }
     var showBankAccounts by remember { mutableStateOf(false) }
     var showPublicServicesBrowser by remember { mutableStateOf(false) }
@@ -3189,6 +3195,7 @@ private fun SettingsMenuScreen(
         CollapsibleGraphicSettingsSection("Funkcje w przygotowaniu") {
             DevelopmentMenuScreen(onBack = {}, embedded = true)
         }
+        CollapsibleGraphicSettingsSection("Skróty Androida") { QuickAccessSettings() }
         AndroidIntegrationPlanSection(inlineDetails = true)
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
             LocalAccessSettings()

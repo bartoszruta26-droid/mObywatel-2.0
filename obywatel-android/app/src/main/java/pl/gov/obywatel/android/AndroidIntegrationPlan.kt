@@ -157,6 +157,7 @@ internal object AndroidIntegrationPlan {
     )
     private val implemented = setOf(
         "share_single", "file_provider", "saf", "create_document",
+        "widget_mail", "widget_transactions", "widget_receipt", "widgets", "quick_settings",
         "print_framework", "share_print",
         "open_document", "share_receipt", "pdf_sign", "pdf_verify",
         "photo_picker", "camera_scan", "contacts", "vcard",
