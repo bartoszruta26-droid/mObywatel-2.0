@@ -24,4 +24,19 @@ class LocalMaterialModeTest {
             assertTrue(prompt.length <= 2000)
         }
     }
+
+    @Test fun resumeSkipsBlankPartsAndStopsAtEnd() {
+        val parts = listOf(" ", "pierwszy", "\n", "drugi", "\t")
+        assertEquals(1, nextMaterialIndex(parts, 0))
+        assertEquals(3, nextMaterialIndex(parts, 2))
+        assertEquals(3, nextMaterialIndex(parts, 3))
+        assertEquals(parts.size, nextMaterialIndex(parts, 4))
+        assertEquals(parts.size, nextMaterialIndex(parts, parts.size))
+        assertEquals(0, nextMaterialIndex(emptyList(), 0))
+    }
+
+    @Test fun invalidResumePositionIsRejected() {
+        assertTrue(runCatching { nextMaterialIndex(listOf("a"), -1) }.isFailure)
+        assertTrue(runCatching { nextMaterialIndex(listOf("a"), 2) }.isFailure)
+    }
 }
