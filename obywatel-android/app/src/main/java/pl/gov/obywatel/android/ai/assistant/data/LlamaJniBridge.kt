@@ -21,7 +21,7 @@ internal interface LlamaBridge {
 internal object LlamaJniBridge : LlamaBridge {
     init { System.loadLibrary("obywatel_llama") }
     external fun vulkanBuilt(): Boolean
-    external fun configureMemory(handle: Long, map: Boolean, bits: Int, layers: Int, distill: Boolean, chatML: Boolean, qwenMode: Int)
+    external fun configureMemory(handle: Long, map: Boolean, bits: Int, layers: Int, distill: Boolean, chatML: Boolean, qwenMode: Int, adaptiveOutput: Boolean)
     external fun vocabularyOnly(handle: Long)
     external fun inputIds(handle: Long): IntArray
     external fun piece(handle: Long, token: Int): ByteArray?
@@ -39,11 +39,12 @@ internal object LlamaJniBridge : LlamaBridge {
 
 internal class ConfiguredGgufBridge(private val map: Boolean, private val bits: Int,
     private val layers: Int, private val distill: Boolean, private val chatML: Boolean,
-    private val report: (String) -> Unit, private val qwenMode: Int = 0) :
+    private val report: (String) -> Unit, private val qwenMode: Int = 0,
+    val adaptiveOutput: Boolean = false) :
     LlamaBridge by LlamaJniBridge {
     override fun load(handle: Long, path: ByteArray) {
         try {
-            LlamaJniBridge.configureMemory(handle, map, bits, layers, distill, chatML, qwenMode)
+            LlamaJniBridge.configureMemory(handle, map, bits, layers, distill, chatML, qwenMode, adaptiveOutput)
             LlamaJniBridge.load(handle, path)
         } catch (e: java.util.concurrent.CancellationException) { throw e }
         catch (e: Exception) {

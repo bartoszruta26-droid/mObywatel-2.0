@@ -50,6 +50,8 @@ internal suspend fun verifyQwenFile(file: File, part: QwenPart) {
 }
 
 internal class DownloadedQwen(private val context: Context, val pack: QwenPack) {
+    private val supportsThinking = !pack.onnx && (pack.isDistill38 ||
+        pack.repo.substringAfter('/').startsWith("Qwen3-", ignoreCase = true))
     private val id = LlmModelId(pack.key)
     private val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
     var activationMode = ""
@@ -57,7 +59,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
 
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
         safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
-        layers: Int = 0, engineReport: (String) -> Unit = report): LlamaCppProvider {
+        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false): LlamaCppProvider {
         require(selectablePack(pack.key) == pack)
         val options = PadOptions.read(context)
         val part = pack.parts.first()
@@ -99,9 +101,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(
                 if (safe) false else options.mmap, if (safe) 16 else options.keyBits,
                 if (safe) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
-                qwenMode = when {
-                    !pack.isDistill38 && !pack.repo.substringAfter('/').startsWith("Qwen3-", ignoreCase = true) -> 0
-                    !testing && prefs.getBoolean("native_thinking", false) -> 2
+                adaptiveOutput = longReply, qwenMode = when {
+                    !supportsThinking -> 0
+                    !testing && prefs.getBoolean("native_thinking", true) -> 2
                     else -> 1
                 })
         }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
@@ -157,20 +159,23 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
             val mode = PadOptions.read(context).mode
             val cap = snapshot.cap(mode, pack.requiredRam)
-            val profile = limitedProfile(requested, if (pack.onnx) minOf(cap, 2048) else cap)
+            val longReply = supportsThinking && prefs.getBoolean("long_qwen", true)
+            val target = if (longReply && requested == LocalReplyProfile.STANDARD &&
+                snapshot.cap(PadMode.PAD, pack.requiredRam) >= 4096) LocalReplyProfile.MAIL else requested
+            val profile = limitedProfile(target, if (pack.onnx) minOf(cap, 2048) else cap)
             val threads = AssistantPreferences.effectiveInferenceThreads(context)
             val engine = provider(profile.contextTokens, when {
                 (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
                 snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
                 else -> threads
-            }, false, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
+            }, false, longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
                 else prefs.getInt("tested_layers", 0).takeIf {
                     it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
                 } ?: 0)
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
                 if (question.length > profile.questionChars && profile != requested)
                     return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
-                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile)
+                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply)
             } else {
                 val input = try {
                     withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
@@ -188,7 +193,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 if (input.first.isBlank() || input.first.length > profile.questionChars)
                     return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
                 val answer = LlamaLocalReply.generate(engine, id, input.first, input.second,
-                    onMetrics = metrics, profile = profile) ?: return@runOrBusy null
+                    onMetrics = metrics, profile = profile, longReply = longReply) ?: return@runOrBusy null
                 try {
                     withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
                         it.translate(answer).await().also { text -> require(text.isNotBlank()) }

@@ -4,6 +4,11 @@
 #include <cassert>
 using namespace qwen_budget;
 int main() {
+    assert(remainingOutput(500, 2048, 4096) == 2048);
+    assert(remainingOutput(3000, 2048, 4096) == 1096);
+    assert(remainingOutput(4096, 2048, 4096) == 0);
+    assert(remainingOutput(SIZE_MAX, 2048, 4096) == 0);
+    assert(remainingOutput(0, 2048, 4096) == 0);
     assert(thoughtBudget(0, 512) == 0);
     assert(thoughtBudget(1, 512) == 0);
     assert(thoughtBudget(2, 31) == 0);

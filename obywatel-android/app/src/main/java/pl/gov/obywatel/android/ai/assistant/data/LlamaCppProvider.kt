@@ -138,7 +138,8 @@ internal class LlamaCppProvider(
                     }.toTypedArray(),
                     snapshot.maxOutputTokens, snapshot.temperature, snapshot.topP
                 )
-                    require(count > 0 && count <= effectiveContext - snapshot.maxOutputTokens)
+                    require(count in 1 until effectiveContext)
+                    if (bridge !is ConfiguredGgufBridge || !bridge.adaptiveOutput) require(count <= effectiveContext - snapshot.maxOutputTokens)
                     count
                 }
                 memoryProbe?.capture(LlamaMemoryPhase.AFTER_PROMPT, effectiveContext)
@@ -149,7 +150,8 @@ internal class LlamaCppProvider(
                 val text = LlamaStreamText(snapshot.stopSequences)
                 var outputTokens = 0
                 var reason = LlmFinishReason.LENGTH
-                while (outputTokens < snapshot.maxOutputTokens) {
+                val availableOutput = minOf(snapshot.maxOutputTokens, effectiveContext - inputTokens)
+                while (outputTokens < availableOutput) {
                     currentCoroutineContext().ensureActive()
                     operation.checkActive()
                     val piece = bridge.next(handle)

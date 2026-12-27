@@ -46,6 +46,13 @@ internal object LlamaLocalReply {
     const val MAX_REPLY_CHARS = 4096
     private const val TIMEOUT_MS = 120_000L
 
+    fun outputBudget(profile: LocalReplyProfile, longReply: Boolean): Int =
+        if (longReply) minOf(profile.contextTokens / 2, 5120) else profile.outputTokens
+
+    fun deadlineMs(profile: LocalReplyProfile, longReply: Boolean): Long =
+        if (longReply) maxOf(TIMEOUT_MS * profile.scale, 120_000L + outputBudget(profile, true) * 500L)
+        else TIMEOUT_MS * profile.scale
+
     const val MAX_HISTORY_CHARS = 1000
     const val MAX_HISTORY_TURNS = 2
 
@@ -88,7 +95,9 @@ internal object LlamaLocalReply {
         onPreview: (String) -> Unit = {},
         onMetrics: (LocalReplyMetrics) -> Unit = {},
         memorySampler: () -> LocalReplyMemory? = LocalReplyMemory::sample,
-        profile: LocalReplyProfile = LocalReplyProfile.STANDARD): String? {
+        profile: LocalReplyProfile = LocalReplyProfile.STANDARD,
+        longReply: Boolean = false): String? {
+        val budget = outputBudget(profile, longReply)
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -116,11 +125,11 @@ internal object LlamaLocalReply {
                     !provider.capabilities.supportsToolCallProposals)
                 require(provider.capabilities.maxContextTokens >= profile.contextTokens)
                 memoryBefore = sampleMemory()
-                withTimeoutOrNull(TIMEOUT_MS * profile.scale) {
+                withTimeoutOrNull(deadlineMs(profile, longReply)) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
                         boundedHistory(history, profile) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
-                        maxOutputTokens = profile.outputTokens, executionMode = LlmExecutionMode.LOCAL_ONLY)
+                        maxOutputTokens = budget, executionMode = LlmExecutionMode.LOCAL_ONLY)
                     val answer = StringBuilder()
                     var started = false
                     var terminal = false
@@ -133,7 +142,8 @@ internal object LlamaLocalReply {
                             is LlmEvent.Started -> { check(!started); started = true }
                             is LlmEvent.TextDelta -> {
                                 check(started && tokens == null)
-                                check(event.text.length <= MAX_REPLY_CHARS * profile.scale - answer.length)
+                                val charLimit = if (longReply) maxOf(MAX_REPLY_CHARS * profile.scale, budget * 12) else MAX_REPLY_CHARS * profile.scale
+                                check(event.text.length <= charLimit - answer.length)
                                 answer.append(event.text)
                                 // A provider delta can end halfway through a surrogate pair.
                                 // Defer only that final code unit; reject malformed internal text.
@@ -151,8 +161,9 @@ internal object LlamaLocalReply {
                                 }
                             }
                             is LlmEvent.Usage -> {
-                                check(started && tokens == null && event.outputTokens in 0..profile.outputTokens)
-                                check(event.inputTokens in 1..(profile.contextTokens - profile.outputTokens))
+                                check(started && tokens == null && event.outputTokens in 0..budget)
+                                val reserved = if (longReply) maxOf(1, event.outputTokens) else budget
+                                check(event.inputTokens in 1..(profile.contextTokens - reserved))
                                 tokens = event.outputTokens
                                 inputTokens = event.inputTokens
                                 outputTokens = event.outputTokens

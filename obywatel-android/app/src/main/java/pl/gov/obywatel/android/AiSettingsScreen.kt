@@ -272,13 +272,24 @@ internal fun AiSettingsScreen(
             Text("Tokeny kontekstu / odpowiedzi. Pamięć i model mogą ograniczyć kontekst. Przy błędzie wybierz mniejszy profil.")
             var passes by remember { mutableIntStateOf(AssistantPreferences.reviewPasses(context)) }
             val localPrefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
-            var thinking by remember { mutableStateOf(localPrefs.getBoolean("native_thinking", false)) }
+            var thinking by remember { mutableStateOf(localPrefs.getBoolean("native_thinking", true)) }
+            var longReply by remember { mutableStateOf(localPrefs.getBoolean("long_qwen", true)) }
+            Text("Długie odpowiedzi • Qwen3 i Qwen3.8 Distill (GGUF)")
+            Switch(checked = longReply, onCheckedChange = {
+                localPrefs.edit().putBoolean("long_qwen", it).apply()
+                longReply = it
+            })
+            if (longReply) {
+                val ceiling = if (replyProfile == LocalReplyProfile.STANDARD) LocalReplyProfile.MAIL else replyProfile
+                val output = pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply.outputBudget(ceiling, true)
+                Text("Do $output tokenów łącznie na analizę i wynik. Tryb zastępuje limit odpowiedzi z listy profili. Profil standardowy może rozszerzyć kontekst do 4096. Długa historia, pamięć i temperatura mogą obniżyć limit.")
+            }
             Text("Thinking • rozumowanie Qwen3 i Qwen3.8 Distill (GGUF)")
             Switch(checked = thinking, onCheckedChange = {
                 localPrefs.edit().putBoolean("native_thinking", it).apply()
                 thinking = it
             })
-            Text("Model może zakończyć analizę wcześniej. Na analizę przypada do połowy limitu odpowiedzi. Przy krótkim limicie wybierz profil Poczta lub dłuższy.")
+            Text("Model może zakończyć analizę wcześniej. Na analizę przypada do połowy limitu odpowiedzi. Pozostałe tokeny są dostępne na odpowiedź.")
             Text("Liczba przebiegów z korektą: $passes")
             Slider(value = passes.toFloat(), valueRange = 1f..32f, steps = 30,
                 onValueChange = { passes = (it + 0.5f).toInt().coerceIn(1, 32) },

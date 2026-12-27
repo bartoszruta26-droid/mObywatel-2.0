@@ -74,6 +74,7 @@ struct Session {
     int gpuLayers = 0;
     bool distill = false;
     bool forceChatML = false;
+    bool adaptiveOutput = false;
     int qwenMode = 0; // 0: model template, 1: direct, 2: bounded reasoning
     llama_token endThought = LLAMA_TOKEN_NULL;
     bool inThought = false;
@@ -446,6 +447,11 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
         if (written != needed) throw std::runtime_error("Template formatting failed");
         if (qwen) formatted += session->inThought ? "<think>\n" : "<think>\n\n</think>\n\n";
         const auto tokens = tokenize(vocab, formatted, true, session->requestedTokens);
+        if (session->adaptiveOutput) {
+            maxOutputTokens = qwen_budget::remainingOutput(tokens.size(), maxOutputTokens, session->contextTokens);
+            if (maxOutputTokens < 32 && session->inThought)
+                throw std::invalid_argument("Insufficient context for reasoning");
+        }
         if (!qwen_budget::fits(tokens.size(), maxOutputTokens, session->requestedTokens))
             throw std::invalid_argument("Context limit exceeded");
         if (!qwen_budget::fits(tokens.size(), maxOutputTokens, session->contextTokens))
@@ -557,7 +563,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_vulkanBuilt(JNIEnv
 
 extern "C" JNIEXPORT void JNICALL
 Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configureMemory(
-        JNIEnv * env, jobject, jlong handle, jboolean map, jint bits, jint layers, jboolean distill, jboolean chatML, jint qwenMode) {
+        JNIEnv * env, jobject, jlong handle, jboolean map, jint bits, jint layers, jboolean distill, jboolean chatML, jint qwenMode, jboolean adaptiveOutput) {
     translated<int>(env, 0, [&] {
         const auto session = getSession(handle);
         std::lock_guard<std::mutex> guard(session->operation);
@@ -570,6 +576,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configureMemory(
         session->gpuLayers = layers;
         session->distill = distill == JNI_TRUE;
         if (qwenMode < 0 || qwenMode > 2) throw std::invalid_argument("Invalid Qwen mode");
+        session->adaptiveOutput = adaptiveOutput == JNI_TRUE;
         session->qwenMode = qwenMode;
         session->forceChatML = chatML == JNI_TRUE;
         session->useMap = map == JNI_TRUE;
