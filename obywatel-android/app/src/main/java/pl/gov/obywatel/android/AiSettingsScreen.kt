@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheck
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
+import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
 import pl.gov.obywatel.android.ai.catalog.ActiveModelPreflight
@@ -274,16 +275,40 @@ internal fun AiSettingsScreen(
             val localPrefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
             var thinking by remember { mutableStateOf(localPrefs.getBoolean("native_thinking", true)) }
             var longReply by remember { mutableStateOf(localPrefs.getBoolean("long_qwen", true)) }
-            Text("Długie odpowiedzi • Qwen3 i Qwen3.8 Distill (GGUF)")
-            Switch(checked = longReply, onCheckedChange = {
-                localPrefs.edit().putBoolean("long_qwen", it).apply()
-                longReply = it
-            })
-            if (longReply) {
-                val ceiling = if (replyProfile == LocalReplyProfile.STANDARD) LocalReplyProfile.MAIL else replyProfile
-                val output = pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply.outputBudget(ceiling, true)
-                Text("Do $output tokenów łącznie na analizę i wynik. Tryb zastępuje limit odpowiedzi z listy profili. Profil standardowy może rozszerzyć kontekst do 4096. Długa historia, pamięć i temperatura mogą obniżyć limit.")
+            var selectedOutput by remember { mutableIntStateOf(localPrefs.getInt("qwen_max_output", 0)
+                .takeIf { it in LlamaLocalReply.outputChoices } ?: 0) }
+            var outputMenu by remember { mutableStateOf(false) }
+            fun outputLabel(value: Int) = when (value) {
+                -1 -> "Zgodnie z profilem"
+                0 -> "Automatycznie • długie odpowiedzi"
+                else -> "$value tokenów"
             }
+            Text("Limit generowania • Qwen3 i Qwen3.8 Distill (GGUF)")
+            Box {
+                OutlinedButton(onClick = { outputMenu = true },
+                    modifier = Modifier.fillMaxWidth().testTag("qwen-output-menu")) {
+                    Text(outputLabel(if (longReply) selectedOutput else -1) + "  ▾")
+                }
+                DropdownMenu(expanded = outputMenu, onDismissRequest = { outputMenu = false }) {
+                    (listOf(-1, 0) + LlamaLocalReply.outputChoices).forEach { value ->
+                        DropdownMenuItem(text = { Text(outputLabel(value)) },
+                            modifier = Modifier.testTag("qwen-output-$value"), onClick = {
+                                longReply = value != -1
+                                selectedOutput = value.coerceAtLeast(0)
+                                localPrefs.edit().putBoolean("long_qwen", longReply)
+                                    .putInt("qwen_max_output", selectedOutput).apply()
+                                outputMenu = false
+                            })
+                    }
+                }
+            }
+            val ceiling = if (longReply && replyProfile == LocalReplyProfile.STANDARD) LocalReplyProfile.MAIL else replyProfile
+            val output = LlamaLocalReply.outputBudget(ceiling, longReply, selectedOutput)
+            Text("Do $output tokenów na analizę i wynik. Historia i pytanie zajmują część kontekstu. Pamięć i temperatura mogą obniżyć limit.")
+            if (longReply && selectedOutput >= ceiling.contextTokens)
+                Text("Wybrany limit przekracza wolny kontekst. Wybierz większy profil generowania.")
+            if (longReply && replyProfile == LocalReplyProfile.STANDARD)
+                Text("Przy wystarczającej pamięci profil standardowy rozszerzy kontekst do 4096 tokenów.")
             Text("Thinking • rozumowanie Qwen3 i Qwen3.8 Distill (GGUF)")
             Switch(checked = thinking, onCheckedChange = {
                 localPrefs.edit().putBoolean("native_thinking", it).apply()

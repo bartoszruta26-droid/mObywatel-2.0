@@ -136,7 +136,8 @@ data class LlmRequest(
     val temperature: Float = 0.7f,
     val topP: Float = 0.95f,
     val stopSequences: List<String> = emptyList(),
-    val executionMode: LlmExecutionMode = LlmExecutionMode.LOCAL_ONLY
+    val executionMode: LlmExecutionMode = LlmExecutionMode.LOCAL_ONLY,
+    val extendedLocalOutput: Boolean = false
 ) {
     override fun toString(): String = "LlmRequest(mode=$executionMode, messages=${messages.size})"
     init {
@@ -147,8 +148,10 @@ data class LlmRequest(
         require(messages.any { it.role == LlmMessageRole.USER }) {
             "Żądanie LLM musi zawierać wiadomość użytkownika."
         }
-        require(maxOutputTokens in 1..MAX_OUTPUT_TOKENS) {
-            "Limit generowania musi mieścić się w zakresie 1..$MAX_OUTPUT_TOKENS."
+        require(!extendedLocalOutput || executionMode == LlmExecutionMode.LOCAL_ONLY)
+        val maximum = if (extendedLocalOutput) 16_384 else MAX_OUTPUT_TOKENS
+        require(maxOutputTokens in 1..maximum) {
+            "Limit generowania musi mieścić się w zakresie 1..$maximum."
         }
         require(temperature.isFinite() && temperature in 0.0f..2.0f) {
             "Temperatura musi być skończona i mieścić się w zakresie 0..2."

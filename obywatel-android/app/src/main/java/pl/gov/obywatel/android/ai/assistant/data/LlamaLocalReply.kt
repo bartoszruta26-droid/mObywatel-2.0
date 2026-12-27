@@ -46,11 +46,16 @@ internal object LlamaLocalReply {
     const val MAX_REPLY_CHARS = 4096
     private const val TIMEOUT_MS = 120_000L
 
-    fun outputBudget(profile: LocalReplyProfile, longReply: Boolean): Int =
-        if (longReply) minOf(profile.contextTokens / 2, 5120) else profile.outputTokens
+    val outputChoices = listOf(128, 256, 512, 768, 1024, 1536, 2048, 3072, 4096, 5120, 6144, 8192, 12288, 16384)
 
-    fun deadlineMs(profile: LocalReplyProfile, longReply: Boolean): Long =
-        if (longReply) maxOf(TIMEOUT_MS * profile.scale, 120_000L + outputBudget(profile, true) * 500L)
+    fun outputBudget(profile: LocalReplyProfile, longReply: Boolean, selected: Int = 0): Int = when {
+        !longReply -> profile.outputTokens
+        selected in outputChoices -> minOf(selected, profile.contextTokens - 1)
+        else -> minOf(profile.contextTokens / 2, 5120)
+    }
+
+    fun deadlineMs(profile: LocalReplyProfile, longReply: Boolean, selected: Int = 0): Long =
+        if (longReply) maxOf(TIMEOUT_MS * profile.scale, 120_000L + outputBudget(profile, true, selected) * 500L)
         else TIMEOUT_MS * profile.scale
 
     const val MAX_HISTORY_CHARS = 1000
@@ -96,8 +101,8 @@ internal object LlamaLocalReply {
         onMetrics: (LocalReplyMetrics) -> Unit = {},
         memorySampler: () -> LocalReplyMemory? = LocalReplyMemory::sample,
         profile: LocalReplyProfile = LocalReplyProfile.STANDARD,
-        longReply: Boolean = false): String? {
-        val budget = outputBudget(profile, longReply)
+        longReply: Boolean = false, selectedOutput: Int = 0): String? {
+        val budget = outputBudget(profile, longReply, selectedOutput)
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -125,11 +130,11 @@ internal object LlamaLocalReply {
                     !provider.capabilities.supportsToolCallProposals)
                 require(provider.capabilities.maxContextTokens >= profile.contextTokens)
                 memoryBefore = sampleMemory()
-                withTimeoutOrNull(deadlineMs(profile, longReply)) {
+                withTimeoutOrNull(deadlineMs(profile, longReply, selectedOutput)) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
                         boundedHistory(history, profile) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
-                        maxOutputTokens = budget, executionMode = LlmExecutionMode.LOCAL_ONLY)
+                        maxOutputTokens = budget, extendedLocalOutput = budget > LlmRequest.MAX_OUTPUT_TOKENS, executionMode = LlmExecutionMode.LOCAL_ONLY)
                     val answer = StringBuilder()
                     var started = false
                     var terminal = false
@@ -150,6 +155,7 @@ internal object LlamaLocalReply {
                                 val previewLength = if (answer.isNotEmpty() &&
                                     answer[answer.lastIndex].isHighSurrogate()) answer.length - 1
                                     else answer.length
+                                if (longReply && publishedLength > 0 && previewLength - publishedLength < 32) return@collect
                                 val preview = answer.substring(0, previewLength)
                                 check(isValidLocalLlmText(preview))
                                 if (firstTextMillis == null && preview.isNotBlank()) {

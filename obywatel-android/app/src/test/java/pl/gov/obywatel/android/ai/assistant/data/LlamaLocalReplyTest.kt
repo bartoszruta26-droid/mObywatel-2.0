@@ -42,6 +42,16 @@ class LlamaLocalReplyTest {
         override suspend fun release() { releases++; cleanup() }
     }
 
+    @Test fun selectedOutputIsBoundedByContext() {
+        assertEquals(16384, LlamaLocalReply.outputBudget(LocalReplyProfile.BOOK, true, 16384))
+        assertEquals(4095, LlamaLocalReply.outputBudget(LocalReplyProfile.MAIL, true, 8192))
+        assertEquals(512, LlamaLocalReply.outputBudget(LocalReplyProfile.MAIL, false, 8192))
+        assertEquals(2048, LlamaLocalReply.outputBudget(LocalReplyProfile.MAIL, true, -7))
+        for (limit in LlamaLocalReply.outputChoices) {
+            assertEquals(limit, LlamaLocalReply.outputBudget(LocalReplyProfile.BOOK, true, limit))
+        }
+    }
+
     @Test fun longGenerationReservesRoomForActualPrompt() = runBlocking {
         assertEquals(128, LlamaLocalReply.outputBudget(LocalReplyProfile.STANDARD, false))
         assertEquals(1024, LlamaLocalReply.outputBudget(LocalReplyProfile.STANDARD, true))

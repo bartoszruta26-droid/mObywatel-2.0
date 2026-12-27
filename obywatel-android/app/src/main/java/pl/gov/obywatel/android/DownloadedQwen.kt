@@ -160,6 +160,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             val mode = PadOptions.read(context).mode
             val cap = snapshot.cap(mode, pack.requiredRam)
             val longReply = supportsThinking && prefs.getBoolean("long_qwen", true)
+            val selectedOutput = prefs.getInt("qwen_max_output", 0)
             val target = if (longReply && requested == LocalReplyProfile.STANDARD &&
                 snapshot.cap(PadMode.PAD, pack.requiredRam) >= 4096) LocalReplyProfile.MAIL else requested
             val profile = limitedProfile(target, if (pack.onnx) minOf(cap, 2048) else cap)
@@ -175,7 +176,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
                 if (question.length > profile.questionChars && profile != requested)
                     return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
-                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply)
+                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput)
             } else {
                 val input = try {
                     withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
@@ -193,7 +194,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 if (input.first.isBlank() || input.first.length > profile.questionChars)
                     return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
                 val answer = LlamaLocalReply.generate(engine, id, input.first, input.second,
-                    onMetrics = metrics, profile = profile, longReply = longReply) ?: return@runOrBusy null
+                    onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput) ?: return@runOrBusy null
                 try {
                     withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
                         it.translate(answer).await().also { text -> require(text.isNotBlank()) }
