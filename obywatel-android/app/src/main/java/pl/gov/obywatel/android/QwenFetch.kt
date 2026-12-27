@@ -13,7 +13,7 @@ import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 
 internal data class QwenPart(val name: String, val size: Long, val hash: String, val source: String? = null)
-internal data class QwenPack(val title: String, val repo: String, val revision: String, val parts: List<QwenPart>, val compact: Boolean = false) {
+internal data class QwenPack(val title: String, val repo: String, val revision: String, val parts: List<QwenPart>, val compact: Boolean = false, val medical: Boolean = false) {
     val onnx get() = parts.first().name.endsWith(".onnx")
     val key get() = "qwen-" + revision + if (compact) "-" + parts.first().hash.take(16) else ""
     val requiredRam get() = parts.first().size + if (onnx) 960_000_000L else 768_000_000L
@@ -101,7 +101,13 @@ internal val qwenPacks = listOf(
     QwenPack("Qwen3.8 Distill 0.6B • Q6_K • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
         QwenPart("Qwen3.8-0.6B.Q6_K.gguf", 495107616L, "bd23ebf90bbe597d54922b4894782f47e6e7f0f6d25d2b7eaa0c5d325d6a93f5")), compact = true),
     QwenPack("Qwen3.8 Distill 0.6B • Q8_0 • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
-        QwenPart("Qwen3.8-0.6B.Q8_0.gguf", 639447584L, "772b7a8b01bb4cfd18dff931f8f1c083dc9dfb05262158cf0aeba68d05476c22")), compact = true)
+        QwenPart("Qwen3.8-0.6B.Q8_0.gguf", 639447584L, "772b7a8b01bb4cfd18dff931f8f1c083dc9dfb05262158cf0aeba68d05476c22")), compact = true),
+    QwenPack("BioXP 0.5B • MedMCQA • Q4_K_M", "mradermacher/BioXP-0.5B-MedMCQA-GGUF", "d7ab53858353cf1e70c6dd1c7ef5038a8b55f5ea", listOf(
+        QwenPart("BioXP-0.5B-MedMCQA.Q4_K_M.gguf", 397808640L, "91472e349cea8432b56006d51f28a870222e8efeb204f51ee620756fc52cc847")), compact = true, medical = true),
+    QwenPack("MedIntel AI 0.5B • MedQuAD • Q8_0", "gopichand55k/MedIntel-AI", "9407fd3da9ae2f8775739d5ffb96b427ceae7058", listOf(
+        QwenPart("medintel-qwen2.5-0.5b-q8_0.gguf", 531067872L, "e89a6cf346b636f2ca570612cb103e87742c3415bf7e73b335f1002512eef422")), compact = true, medical = true),
+    QwenPack("OpenMed Qwen3 0.6B • WSP Clinical • Q4_K_M", "OpenMed/Qwen3-0.6B-WSP-Clinical-GGUF", "ea131214e98eb356e0d05cd43d685162b267ebcc", listOf(
+        QwenPart("qwen3-0.6b-wsp-clinical-q4_k_m.gguf", 484220960L, "e31e614f7a0821c6e620c38881052400f81034214572072bfda3d0790169c13b")), compact = true, medical = true)
 )
 
 // Conservative initial filter only. File size cannot prove runtime support.
@@ -233,12 +239,17 @@ internal fun QwenDownloads(context: Context) {
     Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
     TextButton(onClick = { memory = memoryNow() }) { Text("Odśwież dostępny RAM") }
     TextButton(onClick = { all = !all }) { Text(if (all) "Filtruj według wolnego RAM" else "Pokaż wszystkie modele") }
+    var medicalOnly by remember { mutableStateOf(false) }
     var distillOnly by remember { mutableStateOf(false) }
-    TextButton(onClick = { distillOnly = !distillOnly }) {
+    TextButton(onClick = { medicalOnly = !medicalOnly; distillOnly = false }) {
+        Text(if (medicalOnly) "Wróć do wszystkich modeli" else "Medycyna • nauka i badania")
+    }
+    if (medicalOnly) Text("Modele tekstowe, głównie anglojęzyczne. Test aktywacji sprawdza generowanie, nie poprawność kliniczną.")
+    TextButton(onClick = { distillOnly = !distillOnly; medicalOnly = false }) {
         Text(if (distillOnly) "Wróć do pełnej listy" else "Tylko Qwen3.8 Distill")
     }
     if (distillOnly) Text("Eksperymentalna destylacja Qwen3 0.6B od piskle. Język treningu: angielski. Na początek wybierz Q4_K_M i profil Standardowy.")
-    for (pack in qwenPacks.filter { !distillOnly || it.repo == "piskle/Qwen3.8-0.6B-GGUF" }.sortedBy { it.requiredRam }.filter {
+    for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.repo == "piskle/Qwen3.8-0.6B-GGUF" }.sortedBy { it.requiredRam }.filter {
         all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold)
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
@@ -261,6 +272,7 @@ internal fun QwenDownloads(context: Context) {
             } while (running != null)
         }
         Text(pack.title + " • " + bytes/1000000 + " / " + total/1000000 + " MB")
+        if (pack.medical) Text("Wyłącznie edukacja i badania. Bez oceny obrazów, diagnozy i leczenia.")
         if (pack.repo == BIELIK_REPO) {
             Text("SpeakLeash • kwantyzacja Second State. Test aktywacji wymaga poprawnej odpowiedzi na pytanie o stolicę Polski.")
         }

@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class QwenFetchTest {
+    @Test fun medicalStudyUsesSmallTextModelsAndPreservesSource() {
+        val models = qwenPacks.filter { it.medical }
+        assertEquals(3, models.size)
+        assertTrue(models.all { it.fitsAvailable(2_000_000_000L, 400_000_000L) })
+        for (topic in MedicalStudy.entries) {
+            assertTrue(topic.prompt("Bez zmian 12 mm").endsWith("Bez zmian 12 mm"))
+        }
+    }
+
     @Test fun distillVariantsDoNotShareInstallationOrWorkKeys() {
         val variants = qwenPacks.filter { it.repo == "piskle/Qwen3.8-0.6B-GGUF" }
         assertEquals(8, variants.size)

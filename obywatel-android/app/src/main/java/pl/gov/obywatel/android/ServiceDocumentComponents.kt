@@ -25,6 +25,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,14 +68,35 @@ internal fun Header(
             Icon(painterResource(R.drawable.ic_header_mail), contentDescription = "Wiadomości",
                 tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(30.dp))
         }
+        val context = LocalContext.current.applicationContext
+        val version by AppNotificationInbox.changes.collectAsState()
+        val diagnostics by AppDiagnostics.log.state.collectAsState()
+        val unread by produceState(false, context, version) {
+            val entries = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppNotificationInbox.list(context) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { emptyList<InboxEntry>() }
+            val now = System.currentTimeMillis()
+            value = hasUnreadInbox(entries, now)
+            if (!value) {
+                val next = entries.filterNot { it.read }.mapNotNull { it.dueAt }.minOrNull()
+                if (next != null) {
+                    while (next > System.currentTimeMillis()) {
+                        kotlinx.coroutines.delay((next - System.currentTimeMillis()).coerceIn(1L, 60000L))
+                    }
+                    value = true
+                }
+            }
+        }
+        val showBadge = unread || unreadDiagnosticCount(diagnostics) > 0
         Box(
             modifier = Modifier.size(36.dp).clickable(onClick = onOpenNotifications),
             contentAlignment = Alignment.Center
         ) {
             Icon(painterResource(R.drawable.ic_header_bell), contentDescription = "Powiadomienia",
                 tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(29.dp))
-            Box(
-                modifier = Modifier.align(Alignment.TopEnd).size(10.dp)
+            if (showBadge) Box(
+                modifier = Modifier.testTag("unread-notification-dot").align(Alignment.TopEnd).size(10.dp)
                     .clip(CircleShape).background(Color(0xFFFF3028))
             )
         }

@@ -14,7 +14,12 @@ internal data class InboxEntry(
     val createdAt: Long, val dueAt: Long?, val read: Boolean
 )
 
+internal fun hasUnreadInbox(entries: List<InboxEntry>, now: Long): Boolean =
+    entries.any { !it.read && (it.dueAt == null || it.dueAt <= now) }
+
 internal object AppNotificationInbox {
+    private val version = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val changes: kotlinx.coroutines.flow.StateFlow<Long> get() = version
     private val store = EncryptedFieldMapStore("owd.notification.inbox.v1", "notification-inbox.enc")
     private const val LIMIT = 200
 
@@ -31,6 +36,15 @@ internal object AppNotificationInbox {
             put("created", e.createdAt.toString()); put("read", e.read.toString())
             e.dueAt?.let { put("due", it.toString()) }
         } })
+        version.value++
+    }
+
+    @Synchronized
+    fun markShownRead(context: Context, ids: Set<String>) {
+        val records = list(context)
+        save(context, records.map {
+            if (it.id in ids && it.dueAt == null) it.copy(read = true) else it
+        })
     }
 
     /** Local producers only. No unverified external event is accepted as a chatbot message. */

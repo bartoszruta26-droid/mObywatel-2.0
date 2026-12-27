@@ -82,6 +82,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     val downloaded = remember(context, management) {
         if (management == null) activeQwen(context)?.let { DownloadedQwen(context.applicationContext, it) } else null
     }
+    val educational = downloaded?.pack?.medical == true
+    var specialty by remember(downloaded) { mutableStateOf(MedicalStudy.GENERAL) }
     val hasEngine = management != null || downloaded != null
     val mode = remember(context) { AssistantPreferences.mode(context) }
     val preferredModel = remember(context) { AssistantPreferences.preferredModel(context) }
@@ -220,7 +222,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             status = "Wybierz tryb Rozmowa. Użyj /recepta lub /lekarze bez danych albo /zaswiadczenia z numerem lub nazwiskiem."
             return
         }
-        val modelPrompt = if (writing != null) writing.prompt(question) else target?.let { ContentDraftRequest(it, question).prompt() } ?: question
+        val modelPrompt = if (educational && writing == null && target == null) specialty.prompt(question)
+            else if (writing != null) writing.prompt(question) else target?.let { ContentDraftRequest(it, question).prompt() } ?: question
         if (modelPrompt == null || modelPrompt.length > profile.questionChars) {
             status = "Skróć temat. Łącznie z poleceniem może mieć do ${profile.questionChars} znaków."
             return
@@ -318,6 +321,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (!popupMode) Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+        if (educational) Text("Tryb edukacyjny • tylko tekst. Nie podawaj danych identyfikujących. Wyniki wymagają weryfikacji. Bez diagnozy i analizy obrazów.", style = MaterialTheme.typography.bodySmall)
         if (pass > 1) Text("Korekta • przebieg $pass")
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (saved == null) {
@@ -462,6 +466,14 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     ChatAction(Icons.Filled.Tune, "Tryb rozmowy", !busy) { targetMenu = true }
                     if (task != null || draftTarget != null) Text(task?.title ?: draftTargetLabel(draftTarget), Modifier.padding(start = 52.dp))
                     DropdownMenu(expanded = targetMenu, onDismissRequest = { targetMenu = false }) {
+                        if (educational) MedicalStudy.entries.forEach { topic ->
+                            DropdownMenuItem(text = { Text(topic.title) }, onClick = {
+                                specialty = topic
+                                task = null
+                                draftTarget = null
+                                targetMenu = false
+                            })
+                        }
                         if (!settingsMode) DropdownMenuItem(
                             text = { Text("Historia rozmowy • " + if (includeLocalContext) "włączona" else "wyłączona") },
                             onClick = { includeLocalContext = !includeLocalContext; targetMenu = false })
@@ -504,7 +516,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 }
             }
             OutlinedTextField(draft, { if (it.length <= profile.questionChars) draft = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(inputFocus).testTag("assistant-message"), label = { Text(if (draftTarget == null && task == null) "Wiadomość" else "Temat szkicu") },
+                modifier = Modifier.fillMaxWidth().focusRequester(inputFocus).testTag("assistant-message"), label = { Text(if (educational && draftTarget == null && task == null) specialty.title else if (draftTarget == null && task == null) "Wiadomość" else "Temat szkicu") },
                 enabled = !busy, minLines = 2, maxLines = 5)
             if (hasEngine && draftTarget == null && task == null) {
                 if (draft.isNotBlank()) {
@@ -547,4 +559,19 @@ private fun ChatAction(icon: ImageVector, label: String, enabled: Boolean = true
     IconButton(onClick = action, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(icon, contentDescription = label, modifier = Modifier.size(19.dp))
     }
+}
+
+internal enum class MedicalStudy(val title: String, val focus: String) {
+    GENERAL("Medycyna • nauka", "wyjaśnij pojęcia i ułóż pytania kontrolne"),
+    PHYSIO("Fizjoterapia", "uporządkuj informacje o funkcji, ruchu i ograniczeniach aktywności"),
+    INTERNAL("Interna", "uporządkuj wywiad według układów i osi czasu"),
+    CARDIO("Kardiologia", "oddziel objawy, pomiary, jednostki i okoliczności wystąpienia"),
+    ORTHO("Ortopedia", "zestaw mechanizm urazu, lokalizację, stronę i zakres ruchu"),
+    PEDIATRICS("Pediatria", "zestaw wiek, rozwój i obserwacje opiekuna"),
+    IMAGING("Opis RTG / TK / MRI", "objaśnij terminy z gotowego opisu radiologa. Nie oceniaj obrazów"),
+    RHEUM("Reumatologia", "uporządkuj lokalizację, czas sztywności i zgłoszone objawy"),
+    LUNGS("Pulmonologia", "uporządkuj opis oddychania, wysiłku i pomiarów");
+
+    fun prompt(text: String) = "Ćwiczenie edukacyjne. $title — $focus. Korzystaj tylko z materiału. " +
+        "Zachowaj liczby, jednostki i negacje. Zaznacz braki. Bez diagnozy, leczenia i dawek. Odpowiedz po polsku.\n\n$text"
 }
