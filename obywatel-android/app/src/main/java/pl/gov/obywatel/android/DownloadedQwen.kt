@@ -57,9 +57,16 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     var activationMode = ""
         private set
 
+    private fun pagingEnabled(): Boolean {
+        if (!prefs.getBoolean(PAGED_GGUF, false)) return false
+        val info = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
+        return pack.canPage(info.totalMem, android.os.Process.is64Bit())
+    }
+
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
         safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
-        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false): LlamaCppProvider {
+        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, paged: Boolean): LlamaCppProvider {
         require(selectablePack(pack.key) == pack)
         val options = PadOptions.read(context)
         val part = pack.parts.first()
@@ -85,7 +92,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             }
             val memory = ActivityManager.MemoryInfo()
             requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(memory)
-            val needed = pack.requiredRam + memory.threshold
+            val needed = pack.ramBudget(paged) + memory.threshold
             if (memory.lowMemory || memory.availMem <= needed) {
                 report("Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, wymagane ponad ${needed / 1000000} MB. Zamknij inne aplikacje.")
                 throw IllegalStateException("Insufficient model memory")
@@ -99,8 +106,8 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             }
         }, bridgeFactory = {
             if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(
-                if (safe) false else options.mmap, if (safe) 16 else options.keyBits,
-                if (safe) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
+                paged || (!safe && options.mmap), if (safe) 16 else options.keyBits,
+                if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
                 adaptiveOutput = longReply, qwenMode = when {
                     !supportsThinking -> 0
                     !testing && prefs.getBoolean("native_thinking", true) -> 2
@@ -114,23 +121,25 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         false
     }) {
         val options = PadOptions.read(context)
-        val layers = if (!pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
+        val paged = pagingEnabled()
+        val layers = if (!paged && !pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
         var safe = false
         val preflightFailure = java.util.concurrent.atomic.AtomicBoolean(false)
         val diagnostic: (String) -> Unit = { reason ->
             preflightFailure.set(true)
             report(reason)
         }
-        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report),
+        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, paged = paged),
             id, polishCheck = pack.repo == BIELIK_REPO)
         if (!preflightFailure.get() && !pack.onnx && (pack.isDistill38 || layers > 0) &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
             currentCoroutineContext().ensureActive()
             safe = true
-            result = LlamaGenerationCheck.check(provider(1024, 2, true, report, true, 0),
+            result = LlamaGenerationCheck.check(provider(1024, 2, true, report, true, 0, paged = paged),
                 id, polishCheck = pack.repo == BIELIK_REPO)
         }
         activationMode = when {
+            paged -> if (safe) "CPU • mmap • FP16" else "CPU • mmap • oszczędzanie RAM"
             safe -> "Tryb zgodności • CPU, FP16, bez mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
@@ -158,18 +167,19 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             val requested = AssistantPreferences.replyProfile(context)
             val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
             val mode = PadOptions.read(context).mode
-            val cap = snapshot.cap(mode, pack.requiredRam)
+            val paged = pagingEnabled()
+            val cap = snapshot.cap(mode, pack.ramBudget(paged))
             val longReply = supportsThinking && prefs.getBoolean("long_qwen", true)
             val selectedOutput = prefs.getInt("qwen_max_output", 0)
-            val target = if (longReply && requested == LocalReplyProfile.STANDARD &&
+            val target = if (!paged && longReply && requested == LocalReplyProfile.STANDARD &&
                 snapshot.cap(PadMode.PAD, pack.requiredRam) >= 4096) LocalReplyProfile.MAIL else requested
-            val profile = limitedProfile(target, if (pack.onnx) minOf(cap, 2048) else cap)
+            val profile = limitedProfile(target, if (pack.onnx || paged) minOf(cap, 2048) else cap)
             val threads = AssistantPreferences.effectiveInferenceThreads(context)
             val engine = provider(profile.contextTokens, when {
                 (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
                 snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
                 else -> threads
-            }, false, longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
+            }, false, paged = paged, longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
                 else prefs.getInt("tested_layers", 0).takeIf {
                     it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
                 } ?: 0)
