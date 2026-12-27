@@ -164,19 +164,29 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             val target = if (longReply && requested == LocalReplyProfile.STANDARD &&
                 snapshot.cap(PadMode.PAD, pack.requiredRam) >= 4096) LocalReplyProfile.MAIL else requested
             val profile = limitedProfile(target, if (pack.onnx) minOf(cap, 2048) else cap)
-            val threads = AssistantPreferences.effectiveInferenceThreads(context)
-            val engine = provider(profile.contextTokens, when {
-                (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
-                snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
-                else -> threads
-            }, false, longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
-                else prefs.getInt("tested_layers", 0).takeIf {
-                    it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
-                } ?: 0)
+            val resumes = prefs.getInt("generation_resumes", ReplyContinuation.DEFAULT)
+            suspend fun complete(prompt: String, turns: List<LlmMessage>, english: Boolean): String? {
+                val show: (String) -> Unit = if (english) { _ -> Unit } else preview
+                return ReplyContinuation.run(prompt, turns, profile, resumes, english, show, metrics) generate@{ input, prior, progress, record ->
+                    val memory = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+                    if (memory.low || activeQwen(context) != pack) return@generate null
+                    val threads = AssistantPreferences.effectiveInferenceThreads(context)
+                    val engine = provider(profile.contextTokens, when {
+                        (memory.thermal ?: 0) >= 3 || memory.low -> minOf(2, threads)
+                        memory.thermal == null || memory.thermal >= 2 -> minOf(4, threads)
+                        else -> threads
+                    }, false, longReply = longReply, layers = if (pack.onnx || (memory.thermal ?: 0) >= 3 || memory.low) 0
+                        else prefs.getInt("tested_layers", 0).takeIf {
+                            it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
+                        } ?: 0)
+                    LlamaLocalReply.generate(engine, id, input, prior, onPreview = progress,
+                        onMetrics = record, profile = profile, longReply = longReply, selectedOutput = selectedOutput)
+                }
+            }
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
                 if (question.length > profile.questionChars && profile != requested)
                     return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
-                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput)
+                complete(question, history, false)
             } else {
                 val input = try {
                     withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
@@ -193,8 +203,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 }
                 if (input.first.isBlank() || input.first.length > profile.questionChars)
                     return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
-                val answer = LlamaLocalReply.generate(engine, id, input.first, input.second,
-                    onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput) ?: return@runOrBusy null
+                val answer = complete(input.first, input.second, true) ?: return@runOrBusy null
                 try {
                     withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
                         it.translate(answer).await().also { text -> require(text.isNotBlank()) }
