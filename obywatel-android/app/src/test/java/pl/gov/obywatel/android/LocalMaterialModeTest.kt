@@ -54,4 +54,23 @@ class LocalMaterialModeTest {
         assertTrue(ocrNumbersChanged("1 i 2", "2 i 1"))
         assertTrue(ocrNumbersChanged("2026-12-27", "2026-12"))
     }
+
+    @Test fun savedSeriesMatchesExactSourceAndModel() {
+        val key = seriesKey(listOf("ab", "c"), "model")
+        assertEquals(64, key.length)
+        assertNotEquals(key, seriesKey(listOf("a", "bc"), "model"))
+        assertNotEquals(key, seriesKey(listOf("ab", "c"), "other"))
+    }
+
+    @Test fun restorePreservesCompletedPrefixAndSkipsWhitespace() {
+        val parts = listOf("A", " ", "B", "C")
+        val record = mapOf("mode" to "OCR", "0" to "Łódź", "2" to "B")
+        val (mode, rows) = restoredSeries(parts, record)
+        assertEquals(LocalMaterialMode.OCR, mode)
+        assertEquals(listOf(0 to "Łódź", 2 to "B"), rows)
+        assertEquals(3, nextMaterialIndex(parts, rows.last().first + 1))
+        assertTrue(runCatching { restoredSeries(parts, record - "0") }.isFailure)
+        assertTrue(runCatching { restoredSeries(parts, record + ("2" to " ")) }.isFailure)
+        assertTrue(runCatching { restoredSeries(parts, record + ("mode" to "UNKNOWN")) }.isFailure)
+    }
 }
