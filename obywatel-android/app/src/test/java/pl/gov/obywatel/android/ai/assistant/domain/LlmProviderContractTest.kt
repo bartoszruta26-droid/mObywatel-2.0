@@ -78,6 +78,16 @@ class LlmProviderContractTest {
     }
 
     @Test
+    fun extendedGenerationRequiresAnExplicitLocalRequest() {
+        val request = LlmRequest("extended", modelId, listOf(userMessage()),
+            maxOutputTokens = 16384, extendedLocalOutput = true)
+        assertThrows(IllegalArgumentException::class.java) { request.copy(maxOutputTokens = 16385) }
+        assertThrows(IllegalArgumentException::class.java) {
+            request.copy(executionMode = LlmExecutionMode.REMOTE_USER_APPROVED)
+        }
+    }
+
+    @Test
     fun boundsGenerationAndSamplingParameters() {
         assertThrows(IllegalArgumentException::class.java) {
             LlmRequest("r1", modelId, listOf(userMessage()), maxOutputTokens = 0)

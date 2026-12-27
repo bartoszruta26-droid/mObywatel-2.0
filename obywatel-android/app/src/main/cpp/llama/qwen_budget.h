@@ -74,6 +74,15 @@ inline int selectContext(int requested, int trained, uint64_t unit,
     if (!measured || !unit) return std::min({requested, trained, 4096});
     return plan(requested, trained, available, headroom, unit);
 }
+// Includes the closing marker and never spends the final half on analysis.
+inline int thoughtBudget(int mode, int output) {
+    return mode == 2 && output >= 32 ? output / 2 : 0;
+}
+// The prompt length is exact only after the model template has been tokenized.
+inline int remainingOutput(size_t input, int requested, int context) {
+    if (!input || requested < 1 || context < 2 || input >= size_t(context)) return 0;
+    return std::min(requested, context - int(input));
+}
 inline bool fits(size_t input, int output, int context) {
     return input && output > 0 && output < context && input <= size_t(context - output);
 }

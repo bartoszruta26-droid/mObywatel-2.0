@@ -42,6 +42,29 @@ class LlamaLocalReplyTest {
         override suspend fun release() { releases++; cleanup() }
     }
 
+    @Test fun selectedOutputIsBoundedByContext() {
+        assertEquals(16384, LlamaLocalReply.outputBudget(LocalReplyProfile.BOOK, true, 16384))
+        assertEquals(4095, LlamaLocalReply.outputBudget(LocalReplyProfile.MAIL, true, 8192))
+        assertEquals(512, LlamaLocalReply.outputBudget(LocalReplyProfile.MAIL, false, 8192))
+        assertEquals(2048, LlamaLocalReply.outputBudget(LocalReplyProfile.MAIL, true, -7))
+        for (limit in LlamaLocalReply.outputChoices) {
+            assertEquals(limit, LlamaLocalReply.outputBudget(LocalReplyProfile.BOOK, true, limit))
+        }
+    }
+
+    @Test fun longGenerationReservesRoomForActualPrompt() = runBlocking {
+        assertEquals(128, LlamaLocalReply.outputBudget(LocalReplyProfile.STANDARD, false))
+        assertEquals(1024, LlamaLocalReply.outputBudget(LocalReplyProfile.STANDARD, true))
+        assertEquals(5120, LlamaLocalReply.outputBudget(LocalReplyProfile.MAXIMUM, true))
+        assertEquals(1144000L, LlamaLocalReply.deadlineMs(LocalReplyProfile.MAIL, true))
+        val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Result"),
+            LlmEvent.Usage(id, 3000, 1096), LlmEvent.Completed(id, LlmFinishReason.LENGTH)) },
+            expectedOutput = 2048, contextLimit = 4096)
+        assertEquals("Result", LlamaLocalReply.generate(p, model, "Fixture question",
+            profile = LocalReplyProfile.MAIL, longReply = true))
+        assertEquals(1, p.releases)
+    }
+
     @Test fun returnsOnlyCompleteCorrelatedText() = runBlocking {
         val p = Fixture({ id -> listOf(LlmEvent.Started(id), LlmEvent.TextDelta(id, "Test"),
             LlmEvent.TextDelta(id, " reply"), LlmEvent.Usage(id, 12, 2),

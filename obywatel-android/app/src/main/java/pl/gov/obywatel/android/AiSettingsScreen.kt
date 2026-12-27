@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheck
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
+import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
 import pl.gov.obywatel.android.ai.catalog.ActiveModelPreflight
@@ -271,7 +272,50 @@ internal fun AiSettingsScreen(
             }
             Text("Tokeny kontekstu / odpowiedzi. Pamięć i model mogą ograniczyć kontekst. Przy błędzie wybierz mniejszy profil.")
             var passes by remember { mutableIntStateOf(AssistantPreferences.reviewPasses(context)) }
-            Text("Thinking • przebiegi rozmowy: $passes")
+            val localPrefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
+            var thinking by remember { mutableStateOf(localPrefs.getBoolean("native_thinking", true)) }
+            var longReply by remember { mutableStateOf(localPrefs.getBoolean("long_qwen", true)) }
+            var selectedOutput by remember { mutableIntStateOf(localPrefs.getInt("qwen_max_output", 0)
+                .takeIf { it in LlamaLocalReply.outputChoices } ?: 0) }
+            var outputMenu by remember { mutableStateOf(false) }
+            fun outputLabel(value: Int) = when (value) {
+                -1 -> "Zgodnie z profilem"
+                0 -> "Automatycznie • długie odpowiedzi"
+                else -> "$value tokenów"
+            }
+            Text("Limit generowania • Qwen3 i Qwen3.8 Distill (GGUF)")
+            Box {
+                OutlinedButton(onClick = { outputMenu = true },
+                    modifier = Modifier.fillMaxWidth().testTag("qwen-output-menu")) {
+                    Text(outputLabel(if (longReply) selectedOutput else -1) + "  ▾")
+                }
+                DropdownMenu(expanded = outputMenu, onDismissRequest = { outputMenu = false }) {
+                    (listOf(-1, 0) + LlamaLocalReply.outputChoices).forEach { value ->
+                        DropdownMenuItem(text = { Text(outputLabel(value)) },
+                            modifier = Modifier.testTag("qwen-output-$value"), onClick = {
+                                longReply = value != -1
+                                selectedOutput = value.coerceAtLeast(0)
+                                localPrefs.edit().putBoolean("long_qwen", longReply)
+                                    .putInt("qwen_max_output", selectedOutput).apply()
+                                outputMenu = false
+                            })
+                    }
+                }
+            }
+            val ceiling = if (longReply && replyProfile == LocalReplyProfile.STANDARD) LocalReplyProfile.MAIL else replyProfile
+            val output = LlamaLocalReply.outputBudget(ceiling, longReply, selectedOutput)
+            Text("Do $output tokenów na analizę i wynik. Historia i pytanie zajmują część kontekstu. Pamięć i temperatura mogą obniżyć limit.")
+            if (longReply && selectedOutput >= ceiling.contextTokens)
+                Text("Wybrany limit przekracza wolny kontekst. Wybierz większy profil generowania.")
+            if (longReply && replyProfile == LocalReplyProfile.STANDARD)
+                Text("Przy wystarczającej pamięci profil standardowy rozszerzy kontekst do 4096 tokenów.")
+            Text("Thinking • rozumowanie Qwen3 i Qwen3.8 Distill (GGUF)")
+            Switch(checked = thinking, onCheckedChange = {
+                localPrefs.edit().putBoolean("native_thinking", it).apply()
+                thinking = it
+            })
+            Text("Model może zakończyć analizę wcześniej. Na analizę przypada do połowy limitu odpowiedzi. Pozostałe tokeny są dostępne na odpowiedź.")
+            Text("Liczba przebiegów z korektą: $passes")
             Slider(value = passes.toFloat(), valueRange = 1f..32f, steps = 30,
                 onValueChange = { passes = (it + 0.5f).toInt().coerceIn(1, 32) },
                 onValueChangeFinished = { AssistantPreferences.setReviewPasses(context, passes) })
