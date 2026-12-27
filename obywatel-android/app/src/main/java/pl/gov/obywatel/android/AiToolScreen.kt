@@ -156,6 +156,7 @@ internal fun AiReadingPlanPreview(
             else "${source.length} / ${READING_INPUT_LIMIT_UTF16} jednostek UTF-16")
         },
         modifier = Modifier.fillMaxWidth(), minLines = 4)
+    MaterialAssistant(source)
     Box {
         OutlinedButton(onClick = { expanded = true }) { Text("Profil: ${readingProfileLabel(profile)}") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

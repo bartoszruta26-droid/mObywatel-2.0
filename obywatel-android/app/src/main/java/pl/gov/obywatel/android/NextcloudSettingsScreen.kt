@@ -172,7 +172,7 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                                                         }
                                                     }) { Text("Pobierz treść i otwórz podgląd") }
                                                     preview?.let { note ->
-                                                        ReadingPreview("Notatka Nextcloud", note.text, note.truncated) {
+                                                        ReadingPreview("Notatka Nextcloud", note.text, note.truncated, offerAi = true) {
                                                             preview = null
                                                         }
                                                     }
