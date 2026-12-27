@@ -67,7 +67,15 @@ internal fun MaterialAssistant(text: String, mailReply: ((String) -> Unit)? = nu
     if (text.isBlank()) return
     val parts = remember(text) { materialFragments(text) }
     var index by remember(text) { mutableIntStateOf(0) }
+    var batch by remember(text) { mutableStateOf(false) }
     if (parts.size > 1) {
+        TextButton(onClick = { batch = !batch }) {
+            Text(if (batch) "Zakończ serię i usuń wyniki" else "Przetwarzaj kolejne fragmenty")
+        }
+        if (batch) {
+            key(text) { MaterialBatch(parts, pack) }
+            return
+        }
         Text("AI analizuje tylko fragment ${index + 1} z ${parts.size}.")
         Row {
             TextButton(enabled = index > 0, onClick = { index-- }) { Text("Poprzedni") }
@@ -76,6 +84,87 @@ internal fun MaterialAssistant(text: String, mailReply: ((String) -> Unit)? = nu
         Text(parts[index].take(90).dropLastWhile { it.isHighSurrogate() } + "…")
     }
     key(text, index) { MaterialFragment(parts[index], pack, mailReply) }
+}
+
+internal fun nextMaterialIndex(parts: List<String>, start: Int): Int {
+    require(start in 0..parts.size)
+    var i = start
+    while (i < parts.size && parts[i].isBlank()) i++
+    return i
+}
+
+@Composable
+private fun MaterialBatch(parts: List<String>, pack: QwenPack) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var job by remember { mutableStateOf<Job?>(null) }
+    var selected by remember { mutableStateOf<LocalMaterialMode?>(null) }
+    var next by remember { mutableIntStateOf(nextMaterialIndex(parts, 0)) }
+    var failed by remember { mutableStateOf(false) }
+    val results = remember { mutableStateListOf<Pair<Int, String>>() }
+    var page by remember { mutableIntStateOf(0) }
+
+    fun runSeries(mode: LocalMaterialMode) {
+        if (job != null) return
+        selected = mode
+        failed = false
+        job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val model = DownloadedQwen(context, pack)
+                while (next < parts.size) {
+                    ensureActive()
+                    val index = next
+                    val prompt = requireNotNull(mode.prompt(parts[index]))
+                    var limited = false
+                    val answer = model.reply(prompt, emptyList(), {}, { limited = it.endedByLimit })
+                    ensureActive()
+                    if (answer.isNullOrBlank() || limited) {
+                        failed = true
+                        break
+                    }
+                    results.add(index to answer)
+                    next = nextMaterialIndex(parts, index + 1)
+                    yield()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            } finally {
+                job = null
+            }
+        }
+        job?.start()
+    }
+
+    Text("Każdy fragment otrzyma osobny szkic. Wyniki pozostają tylko na tym ekranie.")
+    val mode = selected
+    if (mode == null) {
+        LocalMaterialMode.entries.forEach { option ->
+            OutlinedButton(onClick = { runSeries(option) }) { Text(option.label) }
+        }
+    } else {
+        Text(mode.label)
+        if (next == parts.size) Text("Seria ukończona. Liczba wyników: ${results.size}")
+        else {
+            Text("Fragment ${next + 1} z ${parts.size} • gotowe wyniki: ${results.size}")
+            if (job != null) {
+                TextButton(onClick = { job?.cancel() }) { Text("Wstrzymaj serię") }
+            } else {
+                if (failed) Text("Brak pełnego wyniku. Sprawdź model lub skróć materiał.")
+                OutlinedButton(onClick = { runSeries(mode) }) { Text("Wznów od fragmentu ${next + 1}") }
+            }
+        }
+    }
+    results.getOrNull(page)?.let { (index, answer) ->
+        Text("Szkic AI do sprawdzenia • fragment ${index + 1}")
+        Row {
+            TextButton(enabled = page > 0, onClick = { page-- }) { Text("Poprzedni wynik") }
+            TextButton(enabled = page < results.lastIndex, onClick = { page++ }) { Text("Następny wynik") }
+        }
+        androidx.compose.foundation.text.selection.SelectionContainer { Text(answer) }
+        key(index) { ReadingAction("Fragment ${index + 1}", answer) }
+    }
 }
 
 @Composable
