@@ -20,6 +20,9 @@ internal interface LlamaBridge {
 /** Loaded lazily by the provider; unsupported ABIs fail without starting a network request. */
 internal object LlamaJniBridge : LlamaBridge {
     init { System.loadLibrary("obywatel_llama") }
+    external fun vocabularyOnly(handle: Long)
+    external fun inputIds(handle: Long): IntArray
+    external fun piece(handle: Long, token: Int): ByteArray?
     override external fun create(contextTokens: Int, threads: Int): Long
     override external fun load(handle: Long, path: ByteArray)
     override external fun activeContext(handle: Long, requested: Int): Int

@@ -18,11 +18,28 @@ internal object LocalInferenceResources {
 }
 
 /** Fixed local budgets. Persist stable names, not enum ordinals. */
-internal enum class LocalReplyProfile(val contextTokens: Int, val outputTokens: Int) {
-    SHORT(1024, 64),
-    STANDARD(2048, 128),
-    EXTENDED(2048, 256);
+internal enum class LocalReplyProfile(val contextTokens: Int, val outputTokens: Int, val label: String) {
+    SHORT(1024, 64, "Krótki"),
+    STANDARD(2048, 128, "Standardowy"),
+    EXTENDED(2048, 256, "Rozszerzony"),
+    CHAT(3072, 384, "Rozmowa"),
+    MAIL(4096, 512, "Poczta"),
+    NOTES(6144, 768, "Notatki"),
+    ARTICLE(8192, 1024, "Artykuł"),
+    SOURCE(10240, 512, "Długie źródła"),
+    LESSON(12288, 1536, "Lekcja"),
+    STUDY(16384, 2048, "Opracowanie"),
+    ARCHIVE(20480, 1024, "Archiwum"),
+    REPORT(24576, 3072, "Raport"),
+    CHAPTER(28672, 3584, "Rozdział"),
+    BOOK(32768, 4096, "Książka"),
+    LARGE(36864, 4608, "Duży kontekst"),
+    MAXIMUM(40960, 5120, "Maksymalny");
 
+    val scale get() = (contextTokens / 2048).coerceIn(1, 20)
+    val historyTurns get() = minOf(30, 2 * scale)
+    val historyChars get() = 1000 * scale
+    val questionChars get() = 2000 * scale
     companion object {
         fun fromStored(value: String?): LocalReplyProfile =
             entries.firstOrNull { it.name == value } ?: STANDARD

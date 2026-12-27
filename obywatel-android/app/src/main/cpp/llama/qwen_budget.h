@@ -22,7 +22,7 @@ inline int plan(int requested, int trained, uint64_t available, uint64_t reserve
                 uint64_t bytesPerToken) {
     if (!bytesPerToken || available <= reserve || requested < 128 || trained < 128) return 0;
     const auto affordable = (available - reserve) / bytesPerToken;
-    const int blocks = static_cast<int>(std::min<uint64_t>(4096, affordable) / 256);
+    const int blocks = static_cast<int>(std::min<uint64_t>(40960, affordable) / 256);
     return std::min({requested, trained, blocks * 256});
 }
 inline bool number(const char *& p, uint64_t & n) {
@@ -71,7 +71,7 @@ inline bool supported(const char * arch) {
 constexpr uint64_t headroom = 512ULL * 1024 * 1024;
 inline int selectContext(int requested, int trained, uint64_t unit,
                          bool measured, uint64_t available) {
-    if (!measured || !unit) return std::min(requested, trained);
+    if (!measured || !unit) return std::min({requested, trained, 4096});
     return plan(requested, trained, available, headroom, unit);
 }
 inline bool fits(size_t input, int output, int context) {

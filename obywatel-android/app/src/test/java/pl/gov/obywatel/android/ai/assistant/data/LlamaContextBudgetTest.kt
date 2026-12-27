@@ -62,7 +62,7 @@ class LlamaContextBudgetTest {
     @Test fun rejectsInvalidConfiguration() {
         assertThrows(IllegalArgumentException::class.java) { plan(1000, perToken = 0) }
         assertThrows(IllegalArgumentException::class.java) { plan(-1) }
-        assertThrows(IllegalArgumentException::class.java) { plan(1000, requested = 4097) }
+        assertThrows(IllegalArgumentException::class.java) { plan(1000, requested = 40961) }
         assertThrows(IllegalArgumentException::class.java) { plan(1000, requested = 128, output = 128) }
     }
 }

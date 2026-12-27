@@ -9,7 +9,7 @@ internal data class DiagnosticLlmMetrics(
     val firstTokenMillis: Long?
 ) {
     init {
-        require(outputTokens in 0..4096)
+        require(outputTokens in 0..5120)
         require(generationMillis >= 0)
         require((firstTokenMillis == null) == (outputTokens == 0))
         require(firstTokenMillis == null || firstTokenMillis in 0..generationMillis)

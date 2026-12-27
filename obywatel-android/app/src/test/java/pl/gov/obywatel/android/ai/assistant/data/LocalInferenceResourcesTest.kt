@@ -28,10 +28,13 @@ class LocalInferenceResourcesTest {
     }
 
     @Test fun profilesUseStableNamesAndSafeDefaults() {
+        assertEquals(16, LocalReplyProfile.entries.size)
+        assertEquals(40960, LocalReplyProfile.MAXIMUM.contextTokens)
+        assertEquals(5120, LocalReplyProfile.MAXIMUM.outputTokens)
         for (profile in LocalReplyProfile.entries) {
             assertEquals(profile, LocalReplyProfile.fromStored(profile.name))
-            assertTrue(profile.contextTokens in 1024..2048)
-            assertTrue(profile.outputTokens in 64..256)
+            assertTrue(profile.contextTokens in 1024..40960)
+            assertTrue(profile.outputTokens in 64..5120)
             assertTrue(profile.outputTokens < profile.contextTokens)
         }
         for (unknown in listOf(null, "", "0", "unknown", "extended")) {

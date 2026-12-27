@@ -246,13 +246,15 @@ internal fun RecentNotificationsScreen(
     var entries by remember { mutableStateOf<List<InboxEntry>?>(null) }
     var error by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    var marking by remember { mutableStateOf(false) }
     LaunchedEffect(refresh) {
         try {
             entries = withContext(Dispatchers.IO) {
                 val now = System.currentTimeMillis()
                 AppNotificationInbox.list(context).filter { it.dueAt?.let { due -> due <= now } == true }
                     .forEach { AppNotificationInbox.markDue(context, it.id, now) }
-                AppNotificationInbox.list(context).filter { it.dueAt == null }.take(10)
+                AppNotificationInbox.list(context).filter { it.dueAt == null }.sortedBy { it.read }.take(10)
             }
             error = false
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -271,10 +273,22 @@ internal fun RecentNotificationsScreen(
         else if (entries == null) Text("Odczytywanie…")
         else if (entries.orEmpty().isEmpty()) Text("Brak ostatnich powiadomień.")
         val formatter = remember { java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("pl", "PL")) }
+        val shown = entries.orEmpty().filterNot { it.read }.map { it.id }.toSet()
+        if (shown.isNotEmpty()) TextButton(enabled = !marking, onClick = {
+            marking = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { AppNotificationInbox.markShownRead(context, shown) }
+                    refresh++
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { error = true }
+                finally { marking = false }
+            }
+        }) { Text("Oznacz widoczne jako przeczytane (${shown.size})") }
         entries.orEmpty().forEach { entry ->
             MoreTileSurface {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(entry.title, fontWeight = FontWeight.SemiBold)
+                    Text((if (entry.read) "" else "Nowe • ") + entry.title, fontWeight = FontWeight.SemiBold)
                     Text(entry.category.label + " • " + formatter.format(java.util.Date(entry.createdAt)),
                         style = MaterialTheme.typography.bodySmall)
                     if (entry.body.isNotBlank()) Text(entry.body)

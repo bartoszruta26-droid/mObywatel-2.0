@@ -63,7 +63,7 @@ internal class LlamaCppProvider(
     private var released = false
 
     init {
-        require(contextTokens in 128..4_096)
+        require(contextTokens in 128..40_960)
         require(threads in 1..8)
     }
 

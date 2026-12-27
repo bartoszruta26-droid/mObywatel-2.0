@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -25,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 
@@ -56,9 +60,9 @@ internal fun AssistantConversationPopup(onDismiss: () -> Unit) {
             securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
         )
     ) {
-        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
             Surface(
-                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().fillMaxHeight(0.78f)
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().fillMaxHeight(0.9f)
                     .testTag("assistant-conversation-popup"),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -79,6 +83,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     val downloaded = remember(context, management) {
         if (management == null) activeQwen(context)?.let { DownloadedQwen(context.applicationContext, it) } else null
     }
+    val educational = downloaded?.pack?.medical == true
+    var specialty by remember(downloaded) { mutableStateOf(MedicalStudy.GENERAL) }
     val hasEngine = management != null || downloaded != null
     val mode = remember(context) { AssistantPreferences.mode(context) }
     val preferredModel = remember(context) { AssistantPreferences.preferredModel(context) }
@@ -90,8 +96,6 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var generating by remember { mutableStateOf(false) }
     var provisionalReply by remember { mutableStateOf("") }
-    var lastReplyMetrics by remember { mutableStateOf<LocalReplyMetrics?>(null) }
-    var metricsChatId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var editSource by remember(selectedId) { mutableStateOf<String?>(null) }
@@ -133,6 +137,15 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             }
         }
     }
+    val requestedProfile = remember(context) { AssistantPreferences.replyProfile(context) }
+    val profile = if (downloaded?.pack?.onnx == true && requestedProfile.contextTokens > 2048)
+        LocalReplyProfile.EXTENDED else requestedProfile
+    var sources by remember(selectedId) { mutableStateOf("") }
+    if (sources.isNotEmpty()) AlertDialog(onDismissRequest = { sources = "" },
+        title = { Text("Fragmenty przekazane modelowi") },
+        text = { Text(sources, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { sources = "" }) { Text("Zamknij") } })
+    var pass by remember { mutableIntStateOf(0) }
     var targetMenu by remember { mutableStateOf(false) }
     var externalStatus by remember { mutableStateOf("") }
     var showDictation by remember { mutableStateOf(false) }
@@ -142,7 +155,6 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     val bridgeStatus = remember(localBridge) { localBridge.status(android.os.SystemClock.elapsedRealtime()) }
 
     fun openChat(id: String?) {
-        if (selectedId != id) { lastReplyMetrics = null; metricsChatId = null }
         selectedId = id
         draft = ""
         draftTarget = null
@@ -190,7 +202,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     val navigationAvailable = LocalTileAction.current != null
     fun submit() {
         val question = draft.trim()
-        if (!mode.local || question.isBlank() || question.length > 2000 || busy || history == null) return
+        if (!mode.local || question.isBlank() || question.length > profile.questionChars || busy || history == null) return
         documentQuery(question)?.let { query ->
             if (navigationAvailable) { draft = ""; openTool("Dokumenty", query) }
             else status = "Otwórz asystenta z ekranu głównego."
@@ -218,36 +230,61 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             status = "Wybierz tryb Rozmowa. Użyj /recepta lub /lekarze bez danych albo /zaswiadczenia z numerem lub nazwiskiem."
             return
         }
-        val modelPrompt = if (writing != null) writing.prompt(question) else target?.let { ContentDraftRequest(it, question).prompt() } ?: question
-        if (modelPrompt == null || modelPrompt.length > 2000) {
-            status = "Skróć temat. Łącznie z poleceniem może mieć do 2000 znaków."
+        val modelPrompt = if (educational && writing == null && target == null) specialty.prompt(question)
+            else if (writing != null) writing.prompt(question) else target?.let { ContentDraftRequest(it, question).prompt() } ?: question
+        if (modelPrompt == null || modelPrompt.length > profile.questionChars) {
+            status = "Skróć temat. Łącznie z poleceniem może mieć do ${profile.questionChars} znaków."
             return
         }
         val existingId = selectedId
         val id = existingId ?: AssistantHistoryStore.newId()
         val localContext = if (writing == null && includeLocalContext && hasEngine && existingId != null) {
             LlamaLocalReply.boundedStoredHistory(
-                history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty())
+                history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty(), profile)
         } else emptyList()
         busy = true
         status = ""
         provisionalReply = ""
-        lastReplyMetrics = null
-        metricsChatId = null
         generationJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 generating = hasEngine
                 var completedMetrics: LocalReplyMetrics? = null
-                val generated = if (!hasEngine) localAssistantHelp(question) else {
-                    (if (downloaded != null) downloaded.reply(modelPrompt, if (target == null) localContext else emptyList(),
+                val plan = if (hasEngine && writing == null && target == null) withContext(Dispatchers.IO) {
+                    LegalContext.plan(profile, localContext, modelPrompt, question,
+                        legalInformationEntries.map { it.title to legalSourceText(context, it) })
+                } else LegalContext.Plan(if (target == null) localContext else emptyList(), "")
+                val legal = plan.sources
+                suspend fun infer(input: String): String? =
+                    (if (downloaded != null) downloaded.reply(input, plan.history,
                         { if (writing == null) provisionalReply = it }, { completedMetrics = it })
-                    else requireNotNull(management).generateLocalReply(modelPrompt, if (target == null) localContext else emptyList(), onPreview = { text ->
+                    else requireNotNull(management).generateLocalReply(input, plan.history, onPreview = { text ->
                         if (writing == null) provisionalReply = text
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
-                        profile = AssistantPreferences.replyProfile(context))) ?: run {
-                        status = "Nie uzyskano odpowiedzi LLM. Sprawdź aktywny model i zgodność urządzenia; wiadomość pozostaje w polu edycji."
-                        return@launch
+                        profile = profile))
+                var generated = if (!hasEngine) localAssistantHelp(question) else infer(legal + modelPrompt) ?: run {
+                    status = "Nie uzyskano odpowiedzi. Sprawdź model lub wybierz mniejszy profil."
+                    return@launch
+                }
+                if (hasEngine && writing == null && target == null) {
+                    val passes = AssistantPreferences.reviewPasses(context)
+                    for (round in 2..passes) {
+                        val input = "Sprawdź poprawność odpowiedzi na pytanie. Zwróć tylko poprawioną odpowiedź.\nPytanie: $question\nSzkic: $generated"
+                        if ((legal.isNotEmpty() && legal.toByteArray().size > LegalContext.budget(profile, plan.history, input)) ||
+                            input.length > profile.questionChars || completedMetrics?.endedByLimit == true) {
+                            status = "Zakończono przed kolejną korektą z powodu limitu profilu."
+                            break
+                        }
+                        pass = round
+                        val previous = completedMetrics
+                        val revised = infer(legal + input)
+                        if (revised.isNullOrBlank() || completedMetrics?.endedByLimit == true) {
+                            completedMetrics = previous
+                            status = "Zachowano ostatnią pełną odpowiedź."
+                            break
+                        }
+                        if (generated == revised) break
+                        generated = revised
                     }
                 }
                 val reply = checkedAssistantDraft(writing, question, generated)
@@ -257,13 +294,12 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     AssistantHistoryStore.update(context) { saved ->
                         val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
                         withChat.appendTurn(id, question, reply, System.currentTimeMillis(),
-                            endedByLimit = completedMetrics?.endedByLimit == true)
+                            endedByLimit = completedMetrics?.endedByLimit == true, legalSources = legal)
                     }
                 }
                 history = next
                 openChat(id)
-                lastReplyMetrics = completedMetrics
-                metricsChatId = id
+                if (plan.insufficient) status = "Znaleziono materiały prawne, ale zabrakło miejsca. Odpowiedź powstała bez nich. Skróć pytanie lub zwiększ kontekst."
                 try {
                     withContext(Dispatchers.IO) {
                         AppNotificationInbox.add(context, InboxCategory.CHATBOT, "Odpowiedź asystenta lokalnego", "Otwórz historię rozmów asystenta.")
@@ -275,7 +311,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 throw cancelled
             }
             catch (_: Exception) { status = "Nie uzyskano lub nie zapisano odpowiedzi lokalnej." }
-            finally { provisionalReply = ""; generating = false; generationJob = null; busy = false }
+            finally { pass = 0; provisionalReply = ""; generating = false; generationJob = null; busy = false }
         }
         generationJob?.start()
     }
@@ -288,11 +324,20 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (popupMode) "Zamknij rozmowę ×" else "‹  Powrót", color = MaterialTheme.colorScheme.primary,
+        if (popupMode) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Asystent AI", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(enabled = !busy, onClick = onBack, modifier = Modifier.testTag("assistant-close")) {
+                    Icon(Icons.Filled.Close, contentDescription = "Zamknij rozmowę")
+                }
+            }
+        } else Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.testTag("assistant-close").clickable(enabled = !busy) { if (settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
-        Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
+        if (!popupMode) Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+        if (educational) Text("Tryb edukacyjny • tylko tekst. Nie podawaj danych identyfikujących. Wyniki wymagają weryfikacji. Bez diagnozy i analizy obrazów.", style = MaterialTheme.typography.bodySmall)
+        if (pass > 1) Text("Korekta • przebieg $pass")
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (saved == null) {
             if (status.isBlank()) Text("Odczytywanie historii…")
@@ -313,7 +358,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             OutlinedButton(onClick = { managing = true }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-history")) { Text("Historia / projekty") }
             OutlinedButton(onClick = { newChat(chat?.projectId) }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-new-chat")) { Text("Nowa rozmowa") }
         }
-        if (chat != null) {
+        if (settingsMode && chat != null) {
             Text(chat.title, style = MaterialTheme.typography.titleLarge)
             if (settingsMode) Text(saved.projectPath(chat.projectId), style = MaterialTheme.typography.bodySmall)
             if (settingsMode) TextButton(enabled = !busy, onClick = {
@@ -321,7 +366,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             }) { Text(if (saved.defaultId == chat.id) "★ Rozmowa domyślna — odznacz" else "☆ Ustaw jako rozmowę domyślną") }
         }
         if (settingsMode) Text("Tryb: ${mode.label}", style = MaterialTheme.typography.bodySmall)
-        if (mode.local) {
+        if (settingsMode && mode.local) {
             Text(if (downloaded != null) "Model lokalny: ${downloaded.pack.title}" else if (!hasEngine) "Model LLM: brak skonfigurowanego zaufanego katalogu. Dostępna pomoc lokalna."
                 else "Model LLM: lokalna odpowiedź z aktywnego zweryfikowanego modelu. Gotowość potwierdza dopiero generowanie.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -342,7 +387,13 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         } }
         if (chat?.messages.isNullOrEmpty() && mode.local) Text("W czym mogę pomóc? Wpisz pytanie dotyczące aplikacji.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        (if (settingsMode) chat?.messages.orEmpty() else chat?.messages.orEmpty().takeLast(12)).forEach { message ->
+        val messages = chat?.messages.orEmpty()
+        val inputFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        messages.indices.toList().takeLast(if (settingsMode) messages.size else 12).forEach { i ->
+            val message = messages[i]
+            val prompt = if (message.user) message.text else messages.getOrNull(i - 1)?.takeIf { it.user }?.text
+            key(selectedId, i, message.text) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.user) Arrangement.End else Arrangement.Start) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(0.88f),
@@ -355,21 +406,58 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     contentColor = if (message.user) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(if (message.user) "Ty" else "Asystent lokalny", fontWeight = FontWeight.SemiBold)
-                        Text(message.text, style = MaterialTheme.typography.bodyMedium)
-                        if (!message.user) {
-                            ReadingAction("Odpowiedź asystenta", message.text, message.endedByLimit)
-                            if (!message.endedByLimit && message.text.length <= 2000 && mode.local) {
-                                CollapsibleGraphicSettingsSection("Przekaż odpowiedź") {
-                                    TextButton(enabled = !busy, onClick = { openTool("ChatGPT", message.text) }) { Text("ChatGPT") }
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(message.text, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        var read by remember { mutableStateOf(false) }
+                        var more by remember { mutableStateOf(false) }
+                        val canUse = !busy && mode.local && draft.isBlank()
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            ChatAction(Icons.Filled.VolumeUp, "Odczytaj") { read = true }
+                            ChatAction(Icons.Filled.ContentCopy, "Kopiuj") {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(message.text))
+                            }
+                            if (message.user) {
+                                ChatAction(Icons.Filled.Edit, "Edytuj pytanie", canUse && message.text.length <= profile.questionChars) {
+                                    task = null
+                                    draftTarget = null
+                                    draft = message.text
+                                    inputFocus.requestFocus()
+                                }
+                            } else if (prompt != null && hasEngine) {
+                                ChatAction(Icons.Filled.Refresh, "Wygeneruj ponownie", canUse && prompt.length <= profile.questionChars && !prompt.startsWith("/")) {
+                                    task = null
+                                    draftTarget = null
+                                    draft = prompt
+                                    submit()
                                 }
                             }
-                            if (hasEngine && mode.local && draftTarget == null && draft.isBlank()) {
-                                TextButton(enabled = !busy, onClick = { editSource = message.text }) {
-                                    Text("Redaguj odpowiedź")
+                            if (hasEngine) ChatAction(Icons.Filled.AutoFixHigh, "Redaguj", canUse) {
+                                task = null
+                                draftTarget = null
+                                editSource = message.text
+                            }
+                            Box {
+                                ChatAction(Icons.Filled.MoreHoriz, "Opcje") { more = true }
+                                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                    if (message.legalSources.isNotBlank()) DropdownMenuItem(
+                                        text = { Text("Materiały prawne") },
+                                        onClick = { more = false; sources = message.legalSources })
+                                    DropdownMenuItem(text = { Text("Edytuj jako nową wiadomość") },
+                                        enabled = canUse && message.text.length <= profile.questionChars, onClick = {
+                                            more = false
+                                            draft = message.text
+                                            task = null
+                                            draftTarget = null
+                                            inputFocus.requestFocus()
+                                        })
+                                    if (!message.endedByLimit && message.text.length <= 2000)
+                                        DropdownMenuItem(text = { Text("Przekaż do ChatGPT") }, enabled = !busy,
+                                            onClick = { more = false; openTool("ChatGPT", message.text) })
                                 }
                             }
                         }
+                        if (read) ReadingPreview("Wiadomość", message.text, message.endedByLimit) { read = false }
                         if (message.endedByLimit) {
                             Text("Osiągnięto limit generowania. Odpowiedź może być niepełna.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -379,45 +467,6 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 }
             }
         }
-        if (!busy && metricsChatId == selectedId) lastReplyMetrics?.let { metrics ->
-            Text("Ostatnia odpowiedź lokalna: ${metrics.elapsedMillis} ms · wejście: ${metrics.inputTokens} tokenów · wyjście: ${metrics.outputTokens} tokenów",
-                modifier = Modifier.testTag("assistant-local-reply-metrics"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            metrics.observedReplyTokensPerSecond()?.let { rate ->
-                val formatted = String.format(java.util.Locale.getDefault(), "%.1f", rate)
-                Text("Średnio: $formatted tokenów/s (cała operacja)",
-                    modifier = Modifier.testTag("assistant-local-reply-rate"),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            metrics.firstTextMillis?.let { latency ->
-                Text("Pierwszy tekst lokalny: $latency ms (łącznie z przygotowaniem)",
-                    modifier = Modifier.testTag("assistant-local-first-text-metrics"),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            val before = metrics.memoryBefore
-            val after = metrics.memoryAfterRelease
-            if (before != null && after != null) {
-                val mib = 1024L * 1024L
-                Text("Sterta JVM (przed / po): ${before.managedUsedBytes / mib} / ${after.managedUsedBytes / mib} MiB",
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-managed-memory"))
-                val managedDelta = String.format(java.util.Locale.getDefault(), "%+.1f", after.managedDeltaFrom(before).toDouble() / mib)
-                Text("Zmiana netto sterty JVM: $managedDelta MiB", style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.testTag("assistant-managed-memory-delta"))
-                val nativeBefore = before.nativeAllocatedBytes
-                val nativeAfter = after.nativeAllocatedBytes
-                if (nativeBefore != null && nativeAfter != null) {
-                    Text("Sterta natywna (przed / po): ${nativeBefore / mib} / ${nativeAfter / mib} MiB",
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("assistant-native-memory"))
-                    after.nativeDeltaFrom(before)?.let { delta ->
-                        val formatted = String.format(java.util.Locale.getDefault(), "%+.1f", delta.toDouble() / mib)
-                        Text("Zmiana netto sterty natywnej: $formatted MiB", style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.testTag("assistant-native-memory-delta"))
-                    }
-                }
-                Text("Próbki pamięci całego procesu, bez pomiaru szczytu i pamięci mapowanej modelu.",
-                    style = MaterialTheme.typography.bodySmall)
-            }
-
         }
         if (generating && provisionalReply.isNotEmpty()) {
             Surface(modifier = Modifier.fillMaxWidth().testTag("assistant-provisional-reply"),
@@ -432,10 +481,20 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (mode.local) {
             if (hasEngine) {
                 Box {
-                    OutlinedButton(onClick = { targetMenu = true }, enabled = !busy) {
-                        Text("Tryb: " + (task?.title ?: draftTargetLabel(draftTarget)))
-                    }
+                    ChatAction(Icons.Filled.Tune, "Tryb rozmowy", !busy) { targetMenu = true }
+                    if (task != null || draftTarget != null) Text(task?.title ?: draftTargetLabel(draftTarget), Modifier.padding(start = 52.dp))
                     DropdownMenu(expanded = targetMenu, onDismissRequest = { targetMenu = false }) {
+                        if (educational) MedicalStudy.entries.forEach { topic ->
+                            DropdownMenuItem(text = { Text(topic.title) }, onClick = {
+                                specialty = topic
+                                task = null
+                                draftTarget = null
+                                targetMenu = false
+                            })
+                        }
+                        if (!settingsMode) DropdownMenuItem(
+                            text = { Text("Historia rozmowy • " + if (includeLocalContext) "włączona" else "wyłączona") },
+                            onClick = { includeLocalContext = !includeLocalContext; targetMenu = false })
                         listOf(AssistantTask.LETTER, AssistantTask.POST, AssistantTask.COMMAND).forEach { choice ->
                             DropdownMenuItem(text = { Text(choice.title) }, onClick = {
                                 draftTarget = null
@@ -455,7 +514,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 if (task == AssistantTask.COMMAND) Text("Przejrzyj własne polecenie przed przekazaniem. Model nie zmieni treści.")
                 else if (task != null || draftTarget != null) Text("Powstanie lokalny szkic zapisany w historii. Bez publikacji i bez kontekstu poprzednich wiadomości.")
             }
-            CollapsibleGraphicSettingsSection("Narzędzia asystenta") {
+            if (settingsMode) CollapsibleGraphicSettingsSection("Narzędzia asystenta") {
                 if (navigationAvailable) {
                     OutlinedButton(enabled = !busy, onClick = { openTool("Dokumenty") }) { Text("Wszystkie dokumenty i kafelki") }
                     Text("Wpisz /dokumenty lub /dokument i nazwę, np. /dokument paszport.")
@@ -474,22 +533,20 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     }
                 }
             }
-            OutlinedTextField(draft, { if (it.length <= 2000) draft = it },
-                modifier = Modifier.fillMaxWidth().testTag("assistant-message"), label = { Text(if (draftTarget == null && task == null) "Wiadomość" else "Temat szkicu") },
+            OutlinedTextField(draft, { if (it.length <= profile.questionChars) draft = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(inputFocus).testTag("assistant-message"), label = { Text(if (educational && draftTarget == null && task == null) specialty.title else if (draftTarget == null && task == null) "Wiadomość" else "Temat szkicu") },
                 enabled = !busy, minLines = 2, maxLines = 5)
             if (hasEngine && draftTarget == null && task == null) {
                 if (draft.isNotBlank()) {
-                    OutlinedButton(enabled = !busy, onClick = { editSource = draft }) { Text("Redaguj szkic po polsku") }
+                    ChatAction(Icons.Filled.AutoFixHigh, "Redaguj szkic", !busy) { editSource = draft }
                     beforeEdit?.takeIf { it.second == draft }?.let { previous ->
-                        TextButton(enabled = !busy, onClick = { draft = previous.first; beforeEdit = null }) {
-                            Text("Cofnij redakcję")
-                        }
+                        ChatAction(Icons.Filled.Undo, "Cofnij redakcję", !busy) { draft = previous.first; beforeEdit = null }
                     }
                 }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (settingsMode) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = includeLocalContext, onCheckedChange = { includeLocalContext = it },
                         enabled = !busy && selectedId != null, modifier = Modifier.testTag("assistant-local-context"))
-                    Text("Uwzględnij ostatnie dwie tury tej rozmowy (do 1000 znaków UTF-16)")
+                    Text("Historia • do ${profile.historyTurns} tur i ${profile.historyChars} znaków")
                 }
             }
             Button(onClick = { submit() }, enabled = !busy && draft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (task == AssistantTask.COMMAND) "Przejrzyj polecenie" else if (draftTarget == null && task == null) "Wyślij" else "Generuj szkic") }
@@ -502,7 +559,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         } else {
             Text("AutoPilot nie jest połączony. Zarządzaj połączeniem w ustawieniach AI.", style = MaterialTheme.typography.bodyMedium)
         }
-        Text("Historia jest szyfrowana i przechowywana lokalnie. Wiadomości nie są automatycznie przekazywane do ChatGPT ani AutoPilota.",
+        if (settingsMode) Text("Historia jest szyfrowana i przechowywana lokalnie. Wiadomości nie są automatycznie przekazywane do ChatGPT ani AutoPilota.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -513,4 +570,26 @@ private fun draftTargetLabel(target: ContentDraftTarget?): String = when (target
     ContentDraftTarget.JOOMLA -> "Artykuł Joomla"
     ContentDraftTarget.MOODLE -> "Kurs Moodle"
     ContentDraftTarget.NEXTCLOUD -> "Dokument Nextcloud"
+}
+
+@Composable
+private fun ChatAction(icon: ImageVector, label: String, enabled: Boolean = true, action: () -> Unit) {
+    IconButton(onClick = action, enabled = enabled, modifier = Modifier.size(48.dp)) {
+        Icon(icon, contentDescription = label, modifier = Modifier.size(19.dp))
+    }
+}
+
+internal enum class MedicalStudy(val title: String, val focus: String) {
+    GENERAL("Medycyna • nauka", "wyjaśnij pojęcia i ułóż pytania kontrolne"),
+    PHYSIO("Fizjoterapia", "uporządkuj informacje o funkcji, ruchu i ograniczeniach aktywności"),
+    INTERNAL("Interna", "uporządkuj wywiad według układów i osi czasu"),
+    CARDIO("Kardiologia", "oddziel objawy, pomiary, jednostki i okoliczności wystąpienia"),
+    ORTHO("Ortopedia", "zestaw mechanizm urazu, lokalizację, stronę i zakres ruchu"),
+    PEDIATRICS("Pediatria", "zestaw wiek, rozwój i obserwacje opiekuna"),
+    IMAGING("Opis RTG / TK / MRI", "objaśnij terminy z gotowego opisu radiologa. Nie oceniaj obrazów"),
+    RHEUM("Reumatologia", "uporządkuj lokalizację, czas sztywności i zgłoszone objawy"),
+    LUNGS("Pulmonologia", "uporządkuj opis oddychania, wysiłku i pomiarów");
+
+    fun prompt(text: String) = "Ćwiczenie edukacyjne. $title — $focus. Korzystaj tylko z materiału. " +
+        "Zachowaj liczby, jednostki i negacje. Zaznacz braki. Bez diagnozy, leczenia i dawek. Odpowiedz po polsku.\n\n$text"
 }

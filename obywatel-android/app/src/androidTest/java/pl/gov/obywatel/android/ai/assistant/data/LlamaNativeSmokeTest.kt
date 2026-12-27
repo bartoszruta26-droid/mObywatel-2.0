@@ -81,7 +81,7 @@ class LlamaNativeSmokeTest {
 
     @Test(timeout = 15_000)
     fun rejectsContextAndThreadLimitsBeforeAllocatingAModel() {
-        for ((context, threads) in listOf(127 to 1, 4_097 to 1, 128 to 0, 128 to 9)) {
+        for ((context, threads) in listOf(127 to 1, 40_961 to 1, 128 to 0, 128 to 9)) {
             assertThrows(IllegalArgumentException::class.java) {
                 val unexpectedHandle = LlamaJniBridge.create(context, threads)
                 LlamaJniBridge.close(unexpectedHandle)

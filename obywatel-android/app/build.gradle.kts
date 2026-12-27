@@ -143,6 +143,7 @@ configurations.configureEach {
 }
 
 dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.0")
     implementation(project(":pades-android"))
     implementation(project(":ppocr-sdk"))

@@ -22,7 +22,7 @@ internal object LlamaContextBudget {
         bytesPerContextToken: Long,
         minimumInputTokens: Int = 1
     ): Decision {
-        require(requestedContextTokens in 128..4096)
+        require(requestedContextTokens in 128..40960)
         require(minimumContextTokens in 128..requestedContextTokens)
         require(outputTokens in 1 until requestedContextTokens)
         require(minimumInputTokens in 1..(requestedContextTokens - outputTokens))

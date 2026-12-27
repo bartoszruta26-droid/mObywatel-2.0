@@ -50,20 +50,20 @@ internal object LlamaLocalReply {
     const val MAX_HISTORY_TURNS = 2
 
     /** Convert a contiguous suffix of stored turns without dropping intervening messages. */
-    fun boundedStoredHistory(history: List<AssistantHistoryMessage>): List<LlmMessage> =
-        boundedHistory(history.takeLast(MAX_HISTORY_TURNS * 2)
+    fun boundedStoredHistory(history: List<AssistantHistoryMessage>, profile: LocalReplyProfile = LocalReplyProfile.STANDARD): List<LlmMessage> =
+        boundedHistory(history.takeLast(profile.historyTurns * 2)
             .takeLastWhile { it.text.isNotBlank() && isValidLocalLlmText(it.text) }
             .map { message ->
                 LlmMessage(if (message.user) LlmMessageRole.USER else LlmMessageRole.ASSISTANT,
                     listOf(LlmContentPart.PlainText(message.text)))
-            })
+            }, profile)
 
     /** Keep whole recent user/assistant pairs. Never include a different chat. */
-    fun boundedHistory(history: List<LlmMessage>): List<LlmMessage> {
+    fun boundedHistory(history: List<LlmMessage>, profile: LocalReplyProfile = LocalReplyProfile.STANDARD): List<LlmMessage> {
         val retained = mutableListOf<LlmMessage>()
-        var remaining = MAX_HISTORY_CHARS
+        var remaining = profile.historyChars
         var end = history.size
-        repeat(MAX_HISTORY_TURNS) {
+        repeat(profile.historyTurns) {
             if (end < 2) return retained.toList()
             val pair = history.subList(end - 2, end)
             if (pair[0].role != LlmMessageRole.USER || pair[1].role != LlmMessageRole.ASSISTANT)
@@ -111,15 +111,15 @@ internal object LlamaLocalReply {
             catch (_: LinkageError) { null }
         return try {
             val result = try {
-                require(question.isNotBlank() && question.length <= 2000 && isValidLocalLlmText(question))
+                require(question.isNotBlank() && question.length <= profile.questionChars && isValidLocalLlmText(question))
                 require(provider.capabilities.executionLocation == LlmExecutionLocation.LOCAL &&
                     !provider.capabilities.supportsToolCallProposals)
                 require(provider.capabilities.maxContextTokens >= profile.contextTokens)
                 memoryBefore = sampleMemory()
-                withTimeoutOrNull(TIMEOUT_MS) {
+                withTimeoutOrNull(TIMEOUT_MS * profile.scale) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
-                        boundedHistory(history) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
+                        boundedHistory(history, profile) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
                         maxOutputTokens = profile.outputTokens, executionMode = LlmExecutionMode.LOCAL_ONLY)
                     val answer = StringBuilder()
                     var started = false
@@ -133,7 +133,7 @@ internal object LlamaLocalReply {
                             is LlmEvent.Started -> { check(!started); started = true }
                             is LlmEvent.TextDelta -> {
                                 check(started && tokens == null)
-                                check(event.text.length <= MAX_REPLY_CHARS - answer.length)
+                                check(event.text.length <= MAX_REPLY_CHARS * profile.scale - answer.length)
                                 answer.append(event.text)
                                 // A provider delta can end halfway through a surrogate pair.
                                 // Defer only that final code unit; reject malformed internal text.
