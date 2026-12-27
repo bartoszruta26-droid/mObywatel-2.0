@@ -316,6 +316,7 @@ internal fun ReceiptDocumentsScreen(onBack:()->Unit) {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Filled.Description,null); Spacer(Modifier.width(8.dp)); Text(rec.name,Modifier.weight(1f),fontWeight=FontWeight.SemiBold) }
                 Text(java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",java.util.Locale("pl")).format(java.util.Date(rec.createdAt)),style=MaterialTheme.typography.bodySmall)
+                PrintPdfButton("Drukuj rachunek") { ReceiptStore.bytes(c,rec.id) }
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                     OutlinedButton(onClick={replaceId=rec.id;importPicker.launch(arrayOf("application/pdf"))}) { Text("Podmień PDF") }
                     TextButton(onClick={

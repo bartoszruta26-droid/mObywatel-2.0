@@ -158,6 +158,12 @@ private object SignedPdfStore {
         return fileName
     }
 
+    @Synchronized
+    fun printBytes(context: Context, id: String): ByteArray {
+        require(id.matches(Regex("[A-Za-z0-9_-]+")))
+        return decrypt(File(directory(context), "$id.pdf.enc").readBytes())
+    }
+
     fun decryptPdfToCache(context: Context, id: String): File {
         val encrypted = File(directory(context), "$id.pdf.enc")
         require(encrypted.exists()) { "Nie znaleziono pliku PDF." }
@@ -352,6 +358,8 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (!readOnly) {
+                PrintPdfButton("Drukuj kopię PDF") { SignedPdfStore.printBytes(context, document.id) }
+                Text("Wydruk nie przenosi podpisu elektronicznego.", style = MaterialTheme.typography.bodySmall)
                 CollapsibleGraphicSettingsSection("Oznaczenie podpisu a jego weryfikacja") {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Aplikacja przechowuje PDF i może dołączyć zewnętrzny plik podpisu (np. XML/XAdES). Samo pole podpisu w PDF, nazwa pliku ani deklaracja użytkownika nie potwierdzają ważności podpisu, tożsamości podpisującego ani kwalifikowanego statusu certyfikatu.",

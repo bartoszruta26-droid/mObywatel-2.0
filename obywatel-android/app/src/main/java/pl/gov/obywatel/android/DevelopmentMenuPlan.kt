@@ -29,7 +29,7 @@ internal object DevelopmentMenuPlan {
         "MENU-04-01", "MENU-04-07", "MENU-04-08", "MENU-04-09", "MENU-04-11",
         "MENU-04-12",
         "MENU-07-01", "MENU-07-03", "MENU-07-04", "MENU-07-05", "MENU-07-06",
-        "MENU-07-08", "MENU-07-12", "MENU-07-13", "MENU-07-14", "MENU-07-15",
+        "MENU-07-08", "MENU-07-11", "MENU-07-12", "MENU-07-13", "MENU-07-14", "MENU-07-15",
         "MENU-07-16", "MENU-07-19", "MENU-07-20", "MENU-07-22", "MENU-07-24",
         "MENU-07-26", "MENU-07-27", "MENU-07-28", "MENU-07-29",
         "MENU-08-02", "MENU-08-06", "MENU-08-07",
@@ -37,7 +37,7 @@ internal object DevelopmentMenuPlan {
         "MENU-09-09", "MENU-09-10", "MENU-09-11", "MENU-09-13", "MENU-09-14",
         "MENU-09-19", "MENU-09-21", "MENU-09-24", "MENU-09-28", "MENU-09-29",
         "MENU-09-30", "MENU-09-31", "MENU-09-32",
-        "MENU-10-05", "MENU-10-06", "MENU-10-07", "MENU-10-13",
+        "MENU-10-04", "MENU-10-05", "MENU-10-06", "MENU-10-07", "MENU-10-13",
         "MENU-11-06", "MENU-11-07", "MENU-11-08", "MENU-11-14", "MENU-11-15",
     )
     val pending = sections.mapNotNull { section ->

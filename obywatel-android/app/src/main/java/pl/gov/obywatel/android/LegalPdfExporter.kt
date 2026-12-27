@@ -101,5 +101,11 @@ internal fun LegalPdfExportButton(entry: LegalInformationEntry, displayedText: S
         onClick = { save.launch(entry.id + ".pdf") }, modifier = Modifier.fillMaxWidth()) {
         Text(if (busy) "Zapisywanie PDF…" else "Eksportuj to opracowanie do PDF")
     }
+    if (displayedText.isNotBlank()) PrintPdfButton("Drukuj opracowanie") {
+        java.io.ByteArrayOutputStream().use { out ->
+            LegalPdfExporter.write(entry.pageTitle, displayedText, out)
+            out.toByteArray()
+        }
+    }
     if (status.isNotBlank()) Text(status)
 }
