@@ -372,6 +372,7 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                 if (allowImport && inbox != null) {
                     PdfInboxPanel(inbox) { records = SignedPdfStore.list(context) }
                 }
+                if (allowImport) SharePickedPdfs { SignedPdfStore.queryName(context,it) }
                 if (allowImport) Button(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Importuj dokument PDF")
                 }
