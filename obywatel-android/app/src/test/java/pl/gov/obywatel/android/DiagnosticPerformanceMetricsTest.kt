@@ -6,6 +6,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DiagnosticPerformanceMetricsTest {
+    @Test fun largestLocalProfileFitsDiagnosticBudget() {
+        assertEquals(5120, DiagnosticLlmMetrics(5120, 1000, 1).outputTokens)
+        assertTrue(runCatching { DiagnosticLlmMetrics(5121, 1000, 1) }.isFailure)
+    }
+
     @Test fun rateUsesMeasuredDurationAndAvoidsDivisionByZero() {
         assertEquals(20.0, DiagnosticLlmMetrics(10, 500, 100).observedTokensPerSecond()!!, 0.0001)
         assertNull(DiagnosticLlmMetrics(1, 0, 0).observedTokensPerSecond())

@@ -38,7 +38,7 @@ internal object DiagnosticMetricJson {
     fun readLlm(value: JSONObject): DiagnosticLlmMetrics {
         require(value.keys().asSequence().toSet() == setOf("outputTokens", "generationMillis", "firstTokenMillis"))
         val tokens = integer(value, "outputTokens")
-        require(tokens in 0L..4096L)
+        require(tokens in 0L..5120L)
         return DiagnosticLlmMetrics(tokens.toInt(), integer(value, "generationMillis"),
             if (value.isNull("firstTokenMillis")) null else integer(value, "firstTokenMillis"))
     }

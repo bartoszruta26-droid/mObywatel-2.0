@@ -59,9 +59,9 @@ internal fun AssistantConversationPopup(onDismiss: () -> Unit) {
             securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
         )
     ) {
-        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
             Surface(
-                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().fillMaxHeight(0.78f)
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().fillMaxHeight(0.9f)
                     .testTag("assistant-conversation-popup"),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -313,9 +313,16 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (popupMode) "Zamknij rozmowę ×" else "‹  Powrót", color = MaterialTheme.colorScheme.primary,
+        if (popupMode) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Asystent AI", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(enabled = !busy, onClick = onBack, modifier = Modifier.testTag("assistant-close")) {
+                    Icon(Icons.Filled.Close, contentDescription = "Zamknij rozmowę")
+                }
+            }
+        } else Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.testTag("assistant-close").clickable(enabled = !busy) { if (settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
-        Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
+        if (!popupMode) Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
         if (pass > 1) Text("Korekta • przebieg $pass")
@@ -339,7 +346,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             OutlinedButton(onClick = { managing = true }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-history")) { Text("Historia / projekty") }
             OutlinedButton(onClick = { newChat(chat?.projectId) }, enabled = !busy, modifier = Modifier.weight(1f).testTag("assistant-new-chat")) { Text("Nowa rozmowa") }
         }
-        if (chat != null) {
+        if (settingsMode && chat != null) {
             Text(chat.title, style = MaterialTheme.typography.titleLarge)
             if (settingsMode) Text(saved.projectPath(chat.projectId), style = MaterialTheme.typography.bodySmall)
             if (settingsMode) TextButton(enabled = !busy, onClick = {
@@ -399,14 +406,14 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                                 clipboard.setText(androidx.compose.ui.text.AnnotatedString(message.text))
                             }
                             if (message.user) {
-                                ChatAction(Icons.Filled.Edit, "Edytuj pytanie", canUse) {
+                                ChatAction(Icons.Filled.Edit, "Edytuj pytanie", canUse && message.text.length <= profile.questionChars) {
                                     task = null
                                     draftTarget = null
                                     draft = message.text
                                     inputFocus.requestFocus()
                                 }
                             } else if (prompt != null && hasEngine) {
-                                ChatAction(Icons.Filled.Refresh, "Wygeneruj ponownie", canUse && !prompt.startsWith("/")) {
+                                ChatAction(Icons.Filled.Refresh, "Wygeneruj ponownie", canUse && prompt.length <= profile.questionChars && !prompt.startsWith("/")) {
                                     task = null
                                     draftTarget = null
                                     draft = prompt
