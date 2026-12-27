@@ -35,7 +35,7 @@ internal data class MailAccountConfig(
     val smtpPasswordMode: SmtpPasswordMode = SmtpPasswordMode.AUTO
 ) {
     fun withO2Profile(usePop3: Boolean = false): MailAccountConfig = copy(
-        login = login.ifBlank { address.trim() },
+        login = address.trim(),
         imapHost = if (usePop3) "" else "poczta.o2.pl",
         imapPort = "993",
         pop3Host = if (usePop3) "poczta.o2.pl" else "",
@@ -71,6 +71,17 @@ internal data class MailAccountConfig(
  */
 internal fun selectedMailPassword(entered: String, saved: () -> String?): String =
     selectedCommunicationPassword(entered, saved)
+
+internal fun MailAccountConfig.isO2Imap() =
+    imapHost.trim().equals("poczta.o2.pl", ignoreCase = true)
+
+internal fun MailAccountConfig.needsO2Check(saved: MailAccountConfig?, entered: Boolean): Boolean {
+    if (!isO2Imap()) return false
+    return entered || saved == null || !saved.isO2Imap() ||
+        login.trim().ifBlank { address.trim() } != saved.login.trim().ifBlank { saved.address.trim() } ||
+        address.trim() != saved.address.trim() || imapPort != saved.imapPort ||
+        imapPasswordMode != saved.imapPasswordMode
+}
 
 internal object MailAccountStore {
     private val store = EncryptedFieldMapStore("owd.mail.config.v1", "mail-config.enc")
@@ -121,6 +132,8 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var imapNegotiation by remember(config) { mutableStateOf<String?>(null) }
     var smtpNegotiation by remember(config) { mutableStateOf<String?>(null) }
+    var savedAccount by remember { mutableStateOf<MailAccountConfig?>(null) }
+    var checkedIncoming by remember(config, secret) { mutableStateOf<Boolean?>(null) }
     var incomingCheck by remember(config) { mutableStateOf<String?>(null) }
     var outgoingCheck by remember(config) { mutableStateOf<String?>(null) }
     fun runNegotiation(outgoing: Boolean) {
@@ -150,6 +163,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 val account = MailAccountStore.load(context)
                 account to (account?.let { MailBackgroundSettings.load(context, it) } ?: MailBackgroundPreferences())
             }
+            savedAccount = loaded.first
             config = loaded.first ?: MailAccountConfig()
             background = loaded.second
             ready = true
@@ -202,9 +216,9 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
         }
         CollapsibleGraphicSettingsSection("Gotowe ustawienia — Poczta o2") {
             Text("Włącz dostęp IMAP lub POP w opcjach Poczty o2. Użyj pełnego adresu e-mail i hasła do programu pocztowego, jeśli masz logowanie dwustopniowe.")
-            OutlinedButton(onClick = { config = config.withO2Profile(); status = "Ustawiono profil o2 IMAP. Sprawdź login i hasło, a następnie przetestuj połączenie." },
+            OutlinedButton(onClick = { config = config.withO2Profile(); status = "Ustawiono profil o2 IMAP i pełny adres jako login. Sprawdź login i hasło, a następnie przetestuj połączenie." },
                 enabled = ready && !busy, modifier = Modifier.fillMaxWidth()) { Text("o2 — IMAP 993 / SMTP 465") }
-            OutlinedButton(onClick = { config = config.withO2Profile(usePop3 = true); status = "Ustawiono profil o2 POP3. Sprawdź login i hasło, a następnie przetestuj połączenie." },
+            OutlinedButton(onClick = { config = config.withO2Profile(usePop3 = true); status = "Ustawiono profil o2 POP3 i pełny adres jako login. Sprawdź login i hasło, a następnie przetestuj połączenie." },
                 enabled = ready && !busy, modifier = Modifier.fillMaxWidth()) { Text("o2 — POP3 995 / SMTP 465") }
         }
         CollapsibleGraphicSettingsSection("Poczta przychodząca — IMAP") {
@@ -262,6 +276,9 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
             if (config.address.hasMailInputArtifacts() || config.login.hasMailInputArtifacts()) {
                 Text("Sprawdź niewidoczne znaki w adresie lub loginie przed połączeniem.")
             }
+            if (config.isO2Imap() && savedAccount == null) {
+                Text("Brak zapisanego konta. Po ponownej instalacji wpisz dane od nowa. Przy logowaniu dwustopniowym użyj hasła do programu pocztowego o2.")
+            }
             Text("Puste pole zachowuje zapisane hasło tego samego konta. Hasło jest szyfrowane w pamięci urządzenia. Odbiór korzysta z IMAP, a jeśli serwer IMAP jest pusty — z POP3. Wysyłanie wymaga skonfigurowanego SMTP. POP3 nie obsługuje zdalnych folderów.")
         }
         CollapsibleGraphicSettingsSection("Synchronizacja w tle i powiadomienia") {
@@ -302,6 +319,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                         }
                         MailImapRepository.testIncomingConnection(prepared.first, prepared.second)
                     }
+                    checkedIncoming = count != null
                     incomingCheck = if (count != null) mailCheckSummary(checkAccount, false, enteredSecret.isNotEmpty()) else null
                     status = if (count == null) "Wpisz hasło lub hasło aplikacji. Nie rozpoczęto połączenia."
                         else "Połączenie działa. Liczba wiadomości w INBOX: $count. Nie zmieniono wiadomości ani ustawień."
@@ -312,9 +330,13 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                         snapshot.imapPort.toIntOrNull() == 143 -> DiagnosticProtocol.IMAP_STARTTLS
                         else -> DiagnosticProtocol.IMAP_TLS
                     }
+                    checkedIncoming = false
                     incomingCheck = if (diagnosticError(failure) == DiagnosticError.AUTHENTICATION)
                         mailCheckSummary(checkAccount, false, enteredSecret.isNotEmpty(), failure) else null
                     status = mailAuthenticationFailureMessage(protocol, failure)
+                    if (snapshot.isO2Imap() && diagnosticError(failure) == DiagnosticError.AUTHENTICATION) {
+                        status += " Sprawdź pełny adres jako login i dostęp IMAP w opcjach o2. Przy logowaniu dwustopniowym wpisz hasło do programu pocztowego zamiast hasła do przeglądarki. Nie zapisano zmian."
+                    }
                 }
                 finally { busy = false }
             }
@@ -354,7 +376,10 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 finally { busy = false }
             }
         }) { Text("Sprawdź połączenie SMTP (bez wysyłania)") }
-        Button(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+        val needsTest = config.isO2Imap() && (checkedIncoming == false ||
+            (checkedIncoming != true && config.needsO2Check(savedAccount, secret.isNotEmpty())))
+        if (needsTest) Text("Przed zapisaniem konta o2 użyj „Sprawdź połączenie z pocztą”. Zapis będzie dostępny po udanym teście IMAP.")
+        Button(enabled = ready && !busy && !needsTest, modifier = Modifier.fillMaxWidth(), onClick = {
             val snapshot = config
             val prefs = background
             val enteredSecret = secret
@@ -366,6 +391,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                         MailAccountStore.save(context, validated, enteredSecret)
                         MailBackgroundSettings.save(context, validated, prefs)
                     }
+                    savedAccount = snapshot.validated()
                     secret = ""
                     status = "Zapisano szyfrowaną konfigurację konta."
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
