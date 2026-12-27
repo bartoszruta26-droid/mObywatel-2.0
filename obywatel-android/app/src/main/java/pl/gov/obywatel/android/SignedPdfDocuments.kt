@@ -358,8 +358,6 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (!readOnly) {
-                PrintPdfButton("Drukuj kopię PDF") { SignedPdfStore.printBytes(context, document.id) }
-                Text("Wydruk nie przenosi podpisu elektronicznego.", style = MaterialTheme.typography.bodySmall)
                 CollapsibleGraphicSettingsSection("Oznaczenie podpisu a jego weryfikacja") {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Aplikacja przechowuje PDF i może dołączyć zewnętrzny plik podpisu (np. XML/XAdES). Samo pole podpisu w PDF, nazwa pliku ani deklaracja użytkownika nie potwierdzają ważności podpisu, tożsamości podpisującego ani kwalifikowanego statusu certyfikatu.",
@@ -395,6 +393,8 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                                 OutlinedButton(onClick = { pendingRecord = record; showSignatureChoice = true },
                                     modifier = Modifier.weight(1f)) { Text("Oznacz rodzaj") }
                             }
+                            PrintPdfButton("Drukuj kopię PDF") { SignedPdfStore.printBytes(context, record.id) }
+                            Text("Wydruk nie przenosi podpisu elektronicznego.", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { deleteTarget = record; showDelete = true }) { Text("Usuń dokument") }
                         }
                     }

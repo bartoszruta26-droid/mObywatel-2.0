@@ -98,7 +98,8 @@ private class ReaderPrintAdapter(val context: Context, val bytes: ByteArray) : P
                         renderer().use { pdf ->
                             val pages = printSelection(pdf.pageCount, ranges.map { it.start..it.end })
                             require(pages.isNotEmpty())
-                            PrintedPdfDocument(context,settings).use { target ->
+                            val target = PrintedPdfDocument(context,settings)
+                            try {
                                 for (index in pages) {
                                     signal.throwIfCanceled()
                                     pdf.openPage(index).use { page ->
@@ -124,7 +125,7 @@ private class ReaderPrintAdapter(val context: Context, val bytes: ByteArray) : P
                                 }
                                 signal.throwIfCanceled()
                                 target.writeTo(output)
-                            }
+                            } finally { target.close() }
                             pages.map { PageRange(it,it) }.toTypedArray()
                         }
                     }
