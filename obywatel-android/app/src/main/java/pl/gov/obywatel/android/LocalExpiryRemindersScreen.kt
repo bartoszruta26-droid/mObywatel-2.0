@@ -116,6 +116,7 @@ internal fun LocalExpiryRemindersScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(entry.label, fontWeight = FontWeight.SemiBold)
                         Text(entry.date.format(formatter))
+                        CalendarDraftButton(entry.label, entry.date, null)
                         Text(when {
                             entry.daysRemaining < 0 -> "Data minęła"
                             entry.daysRemaining == 0L -> "Termin dzisiaj"
@@ -217,6 +218,7 @@ private fun NotificationInboxPanel() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(entry.category.label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                entry.dueAt?.let { CalendarDraftButton(entry.title, null, it) }
                 Text(if (entry.dueAt != null) "Zaplanowano: ${formatter.format(java.util.Date(entry.dueAt))}"
                     else "${formatter.format(java.util.Date(entry.createdAt))} • ${if (entry.read) "Przeczytane" else "Nowe"}",
                     style = MaterialTheme.typography.bodySmall)
