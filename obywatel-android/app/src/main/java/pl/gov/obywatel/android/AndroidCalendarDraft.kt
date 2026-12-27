@@ -13,12 +13,14 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-internal fun calendarWindow(date: LocalDate?, instant: Long?, advance: Int): Pair<Long,Long> {
+private val durationsMinutes = listOf(15, 30, 45, 60, 90, 120)
+
+internal fun calendarWindow(date: LocalDate?, instant: Long?, advance: Int, minutes: Int = 30): Pair<Long,Long> {
     require((date == null) != (instant == null))
     if (date == null) {
-        require(advance == 0)
+        require(advance == 0 && minutes in durationsMinutes)
         val start = requireNotNull(instant)
-        return start to Math.addExact(start, 30L * 60_000)
+        return start to Math.addExact(start, minutes * 60_000L)
     }
     require(advance in listOf(0,7,30))
     val day = date.minusDays(advance.toLong())
@@ -32,6 +34,7 @@ internal fun CalendarDraftButton(label: String, date: LocalDate?, instant: Long?
     var show by remember(label,date,instant) { mutableStateOf(false) }
     TextButton(onClick = { show = true }) { Text("Dodaj do kalendarza") }
     if (!show) return
+    var minutes by remember { mutableIntStateOf(30) }
     var advance by remember { mutableIntStateOf(0) }
     var title by remember { mutableStateOf(if (date == null) "Przypomnienie" else "Sprawdź ważność dokumentu") }
     var error by remember { mutableStateOf(false) }
@@ -54,8 +57,17 @@ internal fun CalendarDraftButton(label: String, date: LocalDate?, instant: Long?
                         }
                     }
                 } else {
-                    Text(java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",java.util.Locale("pl","PL"))
-                        .format(java.util.Date(requireNotNull(instant))) + " • 30 min")
+                    val start = requireNotNull(instant)
+                    val format = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm z", java.util.Locale("pl","PL"))
+                    Text("Początek • " + format.format(java.util.Date(start)))
+                    Text("Wybierz czas trwania")
+                    for (duration in durationsMinutes) {
+                        val end = runCatching { calendarWindow(null, start, 0, duration).second }.getOrNull()
+                        TextButton(enabled = end != null, onClick = { minutes = duration }) {
+                            Text((if (minutes == duration) "✓ " else "") + "$duration min • " +
+                                (end?.let { format.format(java.util.Date(it)) } ?: "Poza zakresem"))
+                        }
+                    }
                 }
                 if (error) Text("Nie można otworzyć kalendarza. Sprawdź dostępność aplikacji kalendarza.")
             }
@@ -63,7 +75,7 @@ internal fun CalendarDraftButton(label: String, date: LocalDate?, instant: Long?
         confirmButton = {
             TextButton(enabled = title.isNotBlank(), onClick = {
                 runCatching {
-                    val (start,end) = calendarWindow(date,instant,advance)
+                    val (start,end) = calendarWindow(date,instant,advance,minutes)
                     context.startActivity(Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
                         .putExtra(CalendarContract.Events.TITLE,title.trim())
                         .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY,date != null)
