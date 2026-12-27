@@ -27,4 +27,22 @@ class MailPhoneIntentTest {
         }
         assertTrue(runCatching { mailPhoneIntent("123?body=test", true) }.isFailure)
     }
+
+    @Test fun postalAddressesSkipEmptyAndDuplicateEntries() {
+        val line = "ADR;TYPE=WORK:;;Testowa 1;Łódź;;90-001;Polska\r\n"
+        val card = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Test\r\nN:Test;;;;\r\n" +
+            line + line + "ADR:;;;;;;\r\nEND:VCARD\r\n"
+        assertEquals(listOf("Testowa 1, 90-001, Łódź, Polska"), mailPostalAddresses(card))
+    }
+
+    @Test fun mapReceivesOnlyOneEncodedQuery() {
+        val address = "Łódź & A#2?z=4"
+        val intent = mailMapIntent(address)
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("geo:0,0?q=" + android.net.Uri.encode(address), intent.dataString)
+        assertNull(intent.data!!.fragment)
+        assertNull(intent.extras)
+        assertTrue(runCatching { mailMapIntent(" ") }.isFailure)
+        assertTrue(runCatching { mailMapIntent("a".repeat(513)) }.isFailure)
+    }
 }

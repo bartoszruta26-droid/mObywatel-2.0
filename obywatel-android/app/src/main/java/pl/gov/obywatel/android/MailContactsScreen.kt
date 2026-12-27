@@ -330,6 +330,15 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     selected?.let { contact ->
         AlertDialog(onDismissRequest = { selected = null }, title = { Text(contact.name) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val locations = remember(contact.vcard) { mailPostalAddresses(contact.vcard) }
+                locations.forEach { location ->
+                    Text(location)
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(mailMapIntent(location)) }
+                            .onFailure { status = "Nie można otworzyć aplikacji z mapami." }
+                        selected = null
+                    }) { Text("Pokaż adres na mapie") }
+                }
                 val numbers = remember(contact.vcard) { mailPhoneNumbers(contact.vcard) }
                 numbers.forEach { number ->
                     Text(number)
@@ -435,4 +444,19 @@ internal fun mailPhoneIntent(number: String, sms: Boolean): Intent {
         if (sms) Intent.ACTION_SENDTO else Intent.ACTION_DIAL,
         android.net.Uri.fromParts(if (sms) "smsto" else "tel", number, null)
     )
+}
+
+internal fun mailPostalAddresses(vcard: String): List<String> = runCatching {
+    ezvcard.Ezvcard.parse(vcard).first()?.addresses.orEmpty().mapNotNull { address ->
+        val parts = listOf(address.streetAddress, address.postalCode, address.locality,
+            address.region, address.country)
+        parts.filterNotNull().map { it.trim().replace(Regex("\\s+"), " ") }
+            .filter { it.isNotEmpty() }.joinToString(", ").takeIf { it.length in 1..512 }
+    }.distinct()
+}.getOrDefault(emptyList())
+
+internal fun mailMapIntent(address: String): Intent {
+    require(address.isNotBlank() && address.length <= 512)
+    val uri = android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(address))
+    return Intent(Intent.ACTION_VIEW, uri)
 }
