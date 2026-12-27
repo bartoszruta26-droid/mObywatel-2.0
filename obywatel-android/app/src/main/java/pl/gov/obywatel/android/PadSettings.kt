@@ -21,17 +21,18 @@ internal enum class PadMode(val label: String) {
     LARGE("Duże modele • eksperymentalny")
 }
 
-internal data class PadOptions(val mode: PadMode, val keyBits: Int, val mmap: Boolean) {
+internal data class PadOptions(val mode: PadMode, val keyBits: Int, val mmap: Boolean, val gpuLayers: Int = 0) {
     fun save(context: Context) {
         context.getSharedPreferences("pad_llm", Context.MODE_PRIVATE).edit()
-            .putString("mode", mode.name).putInt("bits", keyBits).putBoolean("map", mmap).apply()
+            .putString("mode", mode.name).putInt("bits", keyBits).putBoolean("map", mmap)
+            .putInt("gpuLayers", gpuLayers).apply()
     }
     companion object {
         fun read(context: Context): PadOptions {
             val p = context.getSharedPreferences("pad_llm", Context.MODE_PRIVATE)
             val mode = PadMode.entries.firstOrNull { it.name == p.getString("mode", null) } ?: PadMode.NORMAL
             return PadOptions(mode, p.getInt("bits", 16).takeIf { it == 4 || it == 8 } ?: 16,
-                p.getBoolean("map", true))
+                p.getBoolean("map", true), p.getInt("gpuLayers", 0).coerceIn(0, 8))
         }
     }
 }
@@ -103,6 +104,19 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
     Text("Na początek wybierz Qwen3 4B Q4_K_M i profil Poczta (4096). Dla 8B zacznij od 1024. Modele 14B i 32B mogą przekroczyć budżet.")
     Text("GGUF • mapowanie mmap bez blokowania stron")
     Switch(checked = options.mmap, onCheckedChange = { update(options.copy(mmap = it)) })
+    val gpuBuild = remember {
+        try { pl.gov.obywatel.android.ai.assistant.data.LlamaJniBridge.vulkanBuilt() }
+        catch (_: LinkageError) { false }
+    }
+    if (gpuBuild) {
+        Text("Vulkan • eksperymentalnie. Po zmianie ponownie testuj i aktywuj GGUF. GPU współdzieli RAM.")
+        listOf(0, 2, 4, 8).forEach { layers ->
+            TextButton(onClick = { update(options.copy(gpuLayers = layers)) }) {
+                Text((if (options.gpuLayers == layers) "✓ " else "") +
+                    (if (layers == 0) "CPU" else "Vulkan • warstwy: $layers"))
+            }
+        }
+    } else Text("Wersja CPU • Vulkan wymaga kompilacji z obsługą GPU.")
     Text("Pamięć kluczy K dla Qwen2/3 • wartości V pozostają FP16. Q8 i Q4 są eksperymentalne. W razie błędu wróć do FP16.")
     listOf(16, 8, 4).forEach { bits ->
         TextButton(onClick = { update(options.copy(keyBits = bits)) }) {
@@ -125,6 +139,7 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
     TextButton(onClick = {
         val config = org.json.JSONObject()
             .put("mode", options.mode.name).put("mmap", options.mmap)
+            .put("requestedGpuLayers", if (gpuBuild) options.gpuLayers else 0)
             .put("keyBits", options.keyBits).put("valueBits", 16)
             .put("contextTokens", requested.contextTokens)
             .put("threads", AssistantPreferences.inferenceThreads(context))

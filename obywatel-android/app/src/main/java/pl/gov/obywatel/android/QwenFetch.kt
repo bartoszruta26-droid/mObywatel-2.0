@@ -22,6 +22,9 @@ internal data class QwenPack(val title: String, val repo: String, val revision: 
         (parts.size == 1 || onnx) && available - threshold > requiredRam
 }
 internal const val BIELIK_REPO = "second-state/Bielik-4.5B-v3.0-Instruct-GGUF"
+internal val QwenPack.isDistill38 get() = repo in setOf(
+    "piskle/Qwen3.8-0.6B-GGUF", "empero-ai/Qwen3.8-2B-Distill-GGUF", "empero-ai/Qwen3.8-4B-Distill-GGUF"
+)
 internal val qwenPacks get() = ModelJson.data.models
 
 // Conservative initial filter only. File size cannot prove runtime support.
@@ -164,8 +167,8 @@ internal fun QwenDownloads(context: Context) {
     TextButton(onClick = { distillOnly = !distillOnly; medicalOnly = false }) {
         Text(if (distillOnly) "Wróć do pełnej listy" else "Tylko Qwen3.8 Distill")
     }
-    if (distillOnly) Text("Eksperymentalna destylacja Qwen3 0.6B od piskle. Język treningu: angielski. Na początek wybierz Q4_K_M i profil Standardowy.")
-    for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.repo == "piskle/Qwen3.8-0.6B-GGUF" }.filter {
+    if (distillOnly) Text("Distill 0.6B, 2B i 4B. Na początek wybierz 2B Q4_K_M. W razie problemu użyj ponownej weryfikacji pliku i testu CPU.")
+    for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.isDistill38 }.filter {
         all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold)
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
@@ -213,15 +216,17 @@ internal fun QwenDownloads(context: Context) {
                     wm.enqueueUniqueWork(pack.key, ExistingWorkPolicy.KEEP, request)
                 }) { Text("Ponownie sprawdź lub napraw pobranie") }
                 if (pack.parts.size != 1 && !pack.onnx) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
-                else Button(enabled = !testing && !memory.lowMemory && pack.fitsAvailable(memory.availMem, memory.threshold), onClick = {
+                else Button(enabled = !testing, onClick = {
+                    memory = memoryNow()
                     testing = true
                     notice = "Sprawdzam SHA-256, pamięć i generowanie: " + pack.title
                     scope.launch {
                         try {
                             val reason = java.util.concurrent.atomic.AtomicReference<String?>(null)
-                            if (DownloadedQwen(context.applicationContext, pack).activate({ reason.compareAndSet(null, it) })) {
+                            val model = DownloadedQwen(context.applicationContext, pack)
+                            if (model.activate({ reason.set(it) })) {
                                 selected = pack
-                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie." else "Silnik wygenerował tekst. Model aktywny w nowych rozmowach."
+                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie." else "Silnik wygenerował tekst. Model aktywny. " + model.activationMode
                             } else notice = reason.get() ?: "Nie aktywowano modelu."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }

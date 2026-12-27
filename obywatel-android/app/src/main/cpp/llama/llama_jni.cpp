@@ -71,6 +71,10 @@ struct Session {
     bool vocabularyOnly = false;
     bool useMap = true;
     int keyBits = 16;
+    int gpuLayers = 0;
+    bool distill = false;
+    bool forceChatML = false;
+    ggml_backend_dev_t devices[2]{};
     std::vector<llama_token> ids;
     const int requestedTokens;
     int contextTokens;
@@ -314,7 +318,20 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         session->modelFile.reset(opened);
         auto parameters = llama_model_default_params();
         parameters.vocab_only = session->vocabularyOnly;
+        parameters.devices = session->devices;
         parameters.n_gpu_layers = 0;
+#ifdef OBYWATEL_VULKAN
+        if (session->gpuLayers > 0) {
+            for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+                auto dev = ggml_backend_dev_get(i);
+                if (std::strncmp(ggml_backend_dev_name(dev), "Vulkan", 6) != 0) continue;
+                session->devices[0] = dev;
+                parameters.n_gpu_layers = session->gpuLayers;
+                break;
+            }
+            if (!session->devices[0]) throw std::runtime_error("Vulkan unavailable");
+        }
+#endif
         parameters.load_mode = session->useMap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
         parameters.progress_callback = continueLoading;
         parameters.progress_callback_user_data = session.get();
@@ -332,7 +349,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         contextParameters.n_ubatch = contextParameters.n_batch;
         contextParameters.n_threads = session->threads;
         contextParameters.n_threads_batch = session->threads;
-        contextParameters.offload_kqv = false;
+        contextParameters.offload_kqv = session->gpuLayers > 0;
         contextParameters.op_offload = false;
         contextParameters.abort_callback = abortRequested;
         contextParameters.abort_callback_data = session.get();
@@ -394,12 +411,17 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
         }
         if (!hasUser) throw std::invalid_argument("A user message is required");
         const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
+        if (session->distill && (session->forceChatML || !chatTemplate || !*chatTemplate)) chatTemplate = "chatml";
         if (!chatTemplate || !*chatTemplate || strnlen(chatTemplate, kMaxTemplateBytes + 1) > kMaxTemplateBytes)
             throw std::invalid_argument("Model template unavailable");
         std::vector<llama_chat_message> messages;
         messages.reserve(count);
         for (jsize i = 0; i < count; ++i) messages.push_back({roleNames[i].c_str(), texts[i].c_str()});
-        const int needed = llama_chat_apply_template(chatTemplate, messages.data(), messages.size(), true, nullptr, 0);
+        int needed = llama_chat_apply_template(chatTemplate, messages.data(), messages.size(), true, nullptr, 0);
+        if (needed <= 0 && session->distill) {
+            chatTemplate = "chatml";
+            needed = llama_chat_apply_template(chatTemplate, messages.data(), messages.size(), true, nullptr, 0);
+        }
         if (needed <= 0 || static_cast<size_t>(needed) > kMaxInputBytes + kMaxTemplateBytes)
             throw std::invalid_argument("Unsupported model template");
         std::string formatted(static_cast<size_t>(needed), '\0');
@@ -497,14 +519,30 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_close(JNIEnv * env
     });
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_vulkanBuilt(JNIEnv *, jobject) {
+#ifdef OBYWATEL_VULKAN
+    return JNI_TRUE;
+#else
+    return JNI_FALSE;
+#endif
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configureMemory(
-        JNIEnv * env, jobject, jlong handle, jboolean map, jint bits) {
+        JNIEnv * env, jobject, jlong handle, jboolean map, jint bits, jint layers, jboolean distill, jboolean chatML) {
     translated<int>(env, 0, [&] {
         const auto session = getSession(handle);
         std::lock_guard<std::mutex> guard(session->operation);
         if (session->model || (bits != 16 && bits != 8 && bits != 4))
             throw std::invalid_argument("Invalid memory configuration");
+        if (layers < 0 || layers > 8) throw std::invalid_argument("Invalid GPU layer count");
+#ifndef OBYWATEL_VULKAN
+        if (layers) throw std::runtime_error("Vulkan disabled");
+#endif
+        session->gpuLayers = layers;
+        session->distill = distill == JNI_TRUE;
+        session->forceChatML = chatML == JNI_TRUE;
         session->useMap = map == JNI_TRUE;
         session->keyBits = bits;
         return 0;

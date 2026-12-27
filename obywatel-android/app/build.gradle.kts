@@ -11,6 +11,7 @@ val buildEpochSeconds = providers.environmentVariable("OBYWATEL_BUILD_EPOCH")
     .map { value -> value.toLong().also { require(it in 700_000_001L..2_800_000_000L) } }
     .orElse(providers.provider { System.currentTimeMillis() / 1000L }).get()
 val monotonicVersionCode = (buildEpochSeconds - 700_000_000L).toInt()
+val enableVulkan = providers.gradleProperty("obywatelVulkan").orNull == "true"
 val nativeCompilerCacheEnabled = providers.environmentVariable("OBYWATEL_ENABLE_CCACHE").orNull == "1"
 
 val fullIdentityArtworkDir = layout.buildDirectory.dir("generated/res/fullIdentity")
@@ -42,6 +43,7 @@ android {
                 // Limit only the new inference build; retain other libraries' ABIs.
                 abiFilters += listOf("arm64-v8a", "x86_64")
                 targets += "obywatel_llama"
+                arguments += "-DOBYWATEL_VULKAN=" + (if (enableVulkan) "ON" else "OFF")
                 arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
                 arguments += "-DOBYWATEL_ENABLE_CCACHE=" + (if (nativeCompilerCacheEnabled) "ON" else "OFF")
             }

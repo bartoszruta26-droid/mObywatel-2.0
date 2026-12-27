@@ -12,7 +12,7 @@ class ModelJsonTest {
 
     @Test fun bundledListsPreserveOrderAndDefaults() {
         val catalog = ModelJson.parse(original().toString())
-        assertEquals(47, catalog.models.size)
+        assertEquals(55, catalog.models.size)
         assertEquals(22, catalog.links.size)
         assertFalse(catalog.translateQwen)
         assertEquals(BIELIK_REPO, catalog.models.first().repo)
@@ -47,6 +47,18 @@ class ModelJsonTest {
         assertEquals(4096L, procKiB("SwapFree:  4 kB", "SwapFree"))
         assertNull(procKiB("SwapFree: -1 kB", "SwapFree"))
         assertNull(procKiB("", "SwapFree"))
+    }
+
+    @Test fun distillFamiliesHaveUniqueInstallations() {
+        val packs = ModelJson.parse(original().toString()).models
+        val distill = packs.filter { it.isDistill38 }
+        assertEquals(16, distill.size)
+        assertEquals(16, distill.distinctBy { it.key }.size)
+        for (size in listOf("2B", "4B")) {
+            val variants = distill.filter { it.title.contains(" $size ") }
+            assertEquals(4, variants.size)
+            assertTrue(variants.all { it.parts.single().size > 1000000000L && it.isQwenFamily() })
+        }
     }
 
     @Test fun invalidPackagesAreRejected() {

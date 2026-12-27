@@ -51,7 +51,13 @@ internal suspend fun verifyQwenFile(file: File, part: QwenPart) {
 
 internal class DownloadedQwen(private val context: Context, val pack: QwenPack) {
     private val id = LlmModelId(pack.key)
-    private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {}): LlamaCppProvider {
+    private val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
+    var activationMode = ""
+        private set
+
+    private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
+        safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
+        layers: Int = 0, engineReport: (String) -> Unit = report): LlamaCppProvider {
         require(selectablePack(pack.key) == pack)
         val options = PadOptions.read(context)
         val part = pack.parts.first()
@@ -90,7 +96,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 check(testing || activeQwen(context) == pack)
             }
         }, bridgeFactory = {
-            if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(options.mmap, options.keyBits)
+            if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(
+                if (safe) false else options.mmap, if (safe) 16 else options.keyBits,
+                if (safe) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport)
         }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
     }
 
@@ -98,7 +106,28 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         report("Silnik jest zajęty. Zakończ poprzednie generowanie.")
         false
     }) {
-        val result = LlamaGenerationCheck.check(provider(1024, 2, true, report), id, polishCheck = pack.repo == BIELIK_REPO)
+        val options = PadOptions.read(context)
+        val layers = if (!pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
+        var safe = false
+        val preflightFailure = java.util.concurrent.atomic.AtomicBoolean(false)
+        val diagnostic: (String) -> Unit = { reason ->
+            preflightFailure.set(true)
+            report(reason)
+        }
+        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report),
+            id, polishCheck = pack.repo == BIELIK_REPO)
+        if (!preflightFailure.get() && !pack.onnx && (pack.isDistill38 || layers > 0) &&
+            (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
+            currentCoroutineContext().ensureActive()
+            safe = true
+            result = LlamaGenerationCheck.check(provider(1024, 2, true, report, true, 0),
+                id, polishCheck = pack.repo == BIELIK_REPO)
+        }
+        activationMode = when {
+            safe -> "Tryb zgodności • CPU, FP16, bez mmap" + if (pack.isDistill38) ", ChatML" else ""
+            layers > 0 -> "Vulkan • zlecone warstwy: $layers"
+            else -> "CPU"
+        }
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
             report(when (result) {
                 LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."
@@ -109,7 +138,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         }
         else withContext(Dispatchers.IO) {
             context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
-                .edit().putString("checked", pack.key).commit().also {
+                .edit().putString("checked", pack.key)
+                .putString("safe_pack", if (safe) pack.key else null)
+                .putInt("tested_layers", if (safe) 0 else layers).commit().also {
                     if (!it) report("Nie udało się zapisać wyboru modelu.")
                 }
         }
@@ -127,7 +158,10 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
                 snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
                 else -> threads
-            }, false)
+            }, false, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
+                else prefs.getInt("tested_layers", 0).takeIf {
+                    it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
+                } ?: 0)
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
                 if (question.length > profile.questionChars && profile != requested)
                     return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
