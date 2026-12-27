@@ -351,8 +351,8 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters, session->keyBits);
         checkCancelled(*session);
         contextParameters.n_ctx = session->contextTokens;
-        contextParameters.n_batch = std::min(session->contextTokens, 256);
-        contextParameters.n_ubatch = contextParameters.n_batch;
+        contextParameters.n_batch = std::min(session->contextTokens, 128);
+        contextParameters.n_ubatch = std::min<uint32_t>(contextParameters.n_batch, 64);
         contextParameters.n_threads = session->threads;
         contextParameters.n_threads_batch = session->threads;
         contextParameters.offload_kqv = session->gpuLayers > 0;

@@ -78,6 +78,19 @@ internal data class PadSnapshot(
     }
 }
 
+// Even the normal profile must respect OS pressure. Reserve weight memory before KV.
+internal fun modelContextCap(snapshot: PadSnapshot, mode: PadMode, required: Long, safe: Boolean): Int {
+    val margin = snapshot.available - snapshot.threshold - required
+    val ceiling = when {
+        safe || snapshot.low || margin < 256_000_000L || (snapshot.thermal ?: 0) >= 3 -> 1024
+        margin < 768_000_000L -> 2048
+        margin < 1_500_000_000L -> 4096
+        margin < 2_500_000_000L -> 8192
+        else -> 40960
+    }
+    return minOf(ceiling, snapshot.cap(mode, required))
+}
+
 internal fun limitedProfile(requested: LocalReplyProfile, cap: Int): LocalReplyProfile =
     if (requested.contextTokens <= cap) requested
     else LocalReplyProfile.entries.last { it.contextTokens <= cap }
@@ -127,11 +140,12 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
         fun mb(bytes: Long?) = bytes?.let { "${it / 1000000} MB" } ?: "brak danych"
         Text("RAM dostępny / całkowity • ${mb(s.available)} / ${mb(s.total)}")
         Text("Wymiana wolna / całkowita • ${mb(s.free)} / ${mb(s.swap)}")
-        Text("Proces PSS / RSS • ${mb(s.pss)} / ${mb(s.rss)}")
+        Text("Interfejs aplikacji PSS / RSS • ${mb(s.pss)} / ${mb(s.rss)}")
         Text("Presja RAM • " + (if (s.low) "wysoka" else "normalna") +
             " • stan termiczny Androida (0–6) " + (s.thermal?.toString() ?: "brak danych"))
         activeQwen(context)?.let { pack ->
-            val limit = minOf(s.cap(options.mode, pack.requiredRam), if (pack.onnx) 2048 else 40960)
+            val safe = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).getString("safe_pack", null) == pack.key
+            val limit = minOf(modelContextCap(s, options.mode, pack.requiredRam, safe), if (pack.onnx) 2048 else 40960)
             Text("${pack.title} • pliki ${mb(pack.parts.sumOf { it.size })} • kontekst do ${limitedProfile(requested, limit).contextTokens} tokenów")
         }
     }

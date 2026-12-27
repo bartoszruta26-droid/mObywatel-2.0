@@ -26,6 +26,8 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppLaunchTheme">
+        <service android:name=".ai.assistant.data.LocalModelService"
+            android:exported="false" android:process=":local_model" />
         <provider android:name=".SharedPdfProvider" android:authorities="${applicationId}.sharedpdf"
             android:exported="true" android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">

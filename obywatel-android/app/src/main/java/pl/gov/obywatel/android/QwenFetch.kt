@@ -218,6 +218,10 @@ internal fun QwenDownloads(context: Context) {
                 if (pack.parts.size != 1 && !pack.onnx) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
                 else Button(enabled = !testing, onClick = {
                     memory = memoryNow()
+                    if (memory.lowMemory || !pack.fitsAvailable(memory.availMem, memory.threshold)) {
+                        notice = "Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, potrzeba ponad ${(pack.requiredRam + memory.threshold) / 1000000} MB. Zamknij inne aplikacje lub wybierz mniejszy model."
+                        return@Button
+                    }
                     testing = true
                     notice = "Sprawdzam SHA-256, pamięć i generowanie: " + pack.title
                     scope.launch {
@@ -230,6 +234,7 @@ internal fun QwenDownloads(context: Context) {
                             } else notice = reason.get() ?: "Nie aktywowano modelu."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }
+                        catch (_: OutOfMemoryError) { notice = "Brak pamięci podczas aktywacji. Wybierz mniejszy model." }
                         catch (_: LinkageError) { notice = "Brak natywnego silnika dla tego urządzenia." }
                         finally { testing = false }
                     }

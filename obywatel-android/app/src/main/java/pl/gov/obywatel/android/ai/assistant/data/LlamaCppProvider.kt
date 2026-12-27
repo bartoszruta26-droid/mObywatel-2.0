@@ -139,7 +139,12 @@ internal class LlamaCppProvider(
                     snapshot.maxOutputTokens, snapshot.temperature, snapshot.topP
                 )
                     require(count in 1 until effectiveContext)
-                    if (bridge !is ConfiguredGgufBridge || !bridge.adaptiveOutput) require(count <= effectiveContext - snapshot.maxOutputTokens)
+                    val adaptive = when (bridge) {
+                        is ConfiguredGgufBridge -> bridge.adaptiveOutput
+                        is RemoteModelBridge -> bridge.adaptiveOutput
+                        else -> false
+                    }
+                    if (!adaptive) require(count <= effectiveContext - snapshot.maxOutputTokens)
                     count
                 }
                 memoryProbe?.capture(LlamaMemoryPhase.AFTER_PROMPT, effectiveContext)
