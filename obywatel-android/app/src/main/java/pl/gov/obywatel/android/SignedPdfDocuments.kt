@@ -297,6 +297,53 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
     var showDelete by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<SignedPdfRecord?>(null) }
 
+    val exportScope = rememberCoroutineScope()
+    var exportId by remember { mutableStateOf<String?>(null) }
+    var confirmExport by remember { mutableStateOf<SignedPdfRecord?>(null) }
+    var exportMessage by remember { mutableStateOf("") }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val id = exportId
+        if (uri == null || id == null) {
+            exportId = null
+            exportMessage = "Anulowano zapis kopii."
+        } else {
+            exportMessage = "Zapisywanie kopii…"
+            exportScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        require(uri.scheme == "content")
+                        val data = SignedPdfStore.printBytes(context,id)
+                        try {
+                            requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { out ->
+                                out.write(data)
+                                out.flush()
+                            }
+                        } finally { data.fill(0) }
+                    }
+                    exportMessage = "Zapisano kopię PDF."
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { exportMessage = "Błąd zapisu. Sprawdź, czy w wybranym folderze nie pozostał niepełny plik." }
+                finally { exportId = null }
+            }
+        }
+    }
+    confirmExport?.let { record ->
+        AlertDialog(onDismissRequest = { confirmExport = null },
+            title = { Text("Zapisz kopię PDF") },
+            text = { Text(record.name + "\nKopia poza archiwum nie będzie chroniona szyfrowaniem aplikacji. Zapis obejmuje oryginalny PDF bez osobnego pliku podpisu.") },
+            confirmButton = { TextButton(onClick = {
+                confirmExport = null
+                exportId = record.id
+                exportMessage = ""
+                runCatching { exportPicker.launch("dokument.pdf") }.onFailure {
+                    exportId = null
+                    exportMessage = "Nie można otworzyć wyboru miejsca zapisu."
+                }
+            }) { Text("Wybierz miejsce zapisu") } },
+            dismissButton = { TextButton(onClick = { confirmExport = null }) { Text("Anuluj") } }
+        )
+    }
+
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val startedAt = System.nanoTime()
@@ -372,6 +419,7 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                 if (allowImport && inbox != null) {
                     PdfInboxPanel(inbox) { records = SignedPdfStore.list(context) }
                 }
+                if (exportMessage.isNotBlank()) Text(exportMessage)
                 if (allowImport) SharePickedPdfs { SignedPdfStore.queryName(context,it) }
                 if (allowImport) Button(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Importuj dokument PDF")
@@ -402,6 +450,7 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                                 OutlinedButton(onClick = { pendingRecord = record; showSignatureChoice = true },
                                     modifier = Modifier.weight(1f)) { Text("Oznacz rodzaj") }
                             }
+                            OutlinedButton(enabled = exportId == null, onClick = { confirmExport = record }) { Text("Zapisz kopię PDF") }
                             PrintPdfButton("Drukuj kopię PDF") { SignedPdfStore.printBytes(context, record.id) }
                             Text("Wydruk nie przenosi podpisu elektronicznego.", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { deleteTarget = record; showDelete = true }) { Text("Usuń dokument") }
