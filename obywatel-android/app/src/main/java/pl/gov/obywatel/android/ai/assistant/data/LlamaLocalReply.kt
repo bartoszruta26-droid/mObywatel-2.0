@@ -72,10 +72,18 @@ internal object LlamaLocalReply {
 
     /** Keep whole recent user/assistant pairs. Never include a different chat. */
     fun boundedHistory(history: List<LlmMessage>, profile: LocalReplyProfile = LocalReplyProfile.STANDARD): List<LlmMessage> {
+        return recentPairs(history, profile.historyChars, profile.historyTurns)
+    }
+
+    fun contextHistory(history: List<LlmMessage>, questionLength: Int): List<LlmMessage> =
+        recentPairs(history, (130_900 - questionLength).coerceIn(0, 64_000),
+            minOf(30, (LlmRequest.MAX_MESSAGES - 1) / 2))
+
+    private fun recentPairs(history: List<LlmMessage>, chars: Int, turns: Int): List<LlmMessage> {
         val retained = mutableListOf<LlmMessage>()
-        var remaining = profile.historyChars
+        var remaining = chars
         var end = history.size
-        repeat(profile.historyTurns) {
+        repeat(turns) {
             if (end < 2) return retained.toList()
             val pair = history.subList(end - 2, end)
             if (pair[0].role != LlmMessageRole.USER || pair[1].role != LlmMessageRole.ASSISTANT)
@@ -103,7 +111,8 @@ internal object LlamaLocalReply {
         profile: LocalReplyProfile = LocalReplyProfile.STANDARD,
         longReply: Boolean = false, selectedOutput: Int = 0, flexible: Boolean = false): String? {
         val window = if (flexible) provider.capabilities.maxContextTokens else profile.contextTokens
-        val budget = minOf(window - 1, outputBudget(profile, longReply, selectedOutput))
+        val budget = minOf(window - 1, if (flexible && longReply && selectedOutput in outputChoices) selectedOutput
+            else outputBudget(profile, longReply, selectedOutput))
         val operation = DiagnosticOperationIds.next()
         val startedAt = System.nanoTime()
         fun record(level: DiagnosticLevel, outcome: DiagnosticOutcome, error: DiagnosticError? = null) {
@@ -132,10 +141,10 @@ internal object LlamaLocalReply {
                 require(provider.capabilities.maxContextTokens >= window)
                 memoryBefore = sampleMemory()
                 withTimeoutOrNull(deadlineMs(profile, longReply, selectedOutput) +
-                    if (flexible) minOf(3_600_000L, question.length * 150L) else 0L) {
+                    if (flexible) minOf(3_600_000L, question.length * 150L + budget * 500L) else 0L) {
                     val id = UUID.randomUUID().toString()
                     val request = LlmRequest(id, modelId,
-                        boundedHistory(history, profile) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
+                        (if (flexible) contextHistory(history, question.length) else boundedHistory(history, profile)) + LlmMessage(LlmMessageRole.USER, listOf(LlmContentPart.PlainText(question))),
                         maxOutputTokens = budget, extendedLocalOutput = budget > LlmRequest.MAX_OUTPUT_TOKENS, executionMode = LlmExecutionMode.LOCAL_ONLY)
                     val answer = StringBuilder()
                     var started = false

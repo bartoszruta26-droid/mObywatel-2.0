@@ -113,6 +113,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 paged || (!safe && options.mmap), if (safe) 16 else (preset?.bits ?: options.keyBits),
                 if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
                 onPrepared = if (testing && paged) ({ processLabel = processMemoryLabel() }) else null,
+                onWindow = if (paged && !testing) ({ actual: Int ->
+                    prefs.edit().putString("last_window_model", pack.key).putInt("last_window", actual).apply()
+                }) else null,
                 tryAllocation = attempt, reducePrompt = paged && !testing,
                 pagedBatch = if (safe && paged) 64 else (preset?.batch ?: 0),
                 adaptiveOutput = longReply || paged, qwenMode = when {
@@ -174,6 +177,8 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
 
     suspend fun reply(question: String, history: List<pl.gov.obywatel.android.ai.assistant.domain.LlmMessage>, preview: (String) -> Unit, metrics: (LocalReplyMetrics) -> Unit): String? =
         LocalInferenceAdmission.shared.runOrBusy({ null }) {
+            if (question.length > 120_000 && pagingPreset() != null)
+                return@runOrBusy "Tekst przekracza 120 000 znaków. Podziel go na mniejsze dokumenty."
             val requested = AssistantPreferences.replyProfile(context)
             val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
             val mode = PadOptions.read(context).mode
@@ -209,7 +214,8 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 val input = try {
                     withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
                         val prompt = client.translate(question).await()
-                        val turns = LlamaLocalReply.boundedHistory(history, profile).map { message ->
+                        val turns = (if (paged) LlamaLocalReply.contextHistory(history, prompt.length)
+                            else LlamaLocalReply.boundedHistory(history, profile)).map { message ->
                             val part = message.content.single() as LlmContentPart.PlainText
                             LlmMessage(message.role, listOf(LlmContentPart.PlainText(client.translate(part.text).await())))
                         }

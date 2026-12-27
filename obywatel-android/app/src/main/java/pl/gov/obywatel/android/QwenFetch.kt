@@ -169,6 +169,10 @@ internal fun QwenDownloads(context: Context) {
     var paging by remember(prefs) { mutableStateOf(prefs.getBoolean(PAGED_GGUF, false)) }
     val is64 = android.os.Process.is64Bit()
     fun paged(pack: QwenPack) = paging && pack.canPage(memory.totalMem, is64)
+    selected?.let { active ->
+        if (paging && prefs.getString("last_window_model", null) == active.key)
+            Text("Ostatni kontekst przydzielony w rozmowie: ${prefs.getInt("last_window", 0)} tokenów")
+    }
     var manual by remember(prefs) { mutableStateOf(prefs.getInt(GGUF_CONTEXT, 0)) }
     var attempt by remember(prefs) { mutableStateOf(prefs.getBoolean(GGUF_TRY, false)) }
     var setting by remember(prefs) { mutableStateOf(prefs.getString(GGUF_PRESET, "AUTO")) }
