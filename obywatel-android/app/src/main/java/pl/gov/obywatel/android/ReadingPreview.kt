@@ -21,7 +21,7 @@ internal fun ReadingAction(title: String, text: String, truncated: Boolean = fal
 }
 
 @Composable
-internal fun ReadingPreview(title: String, text: String, truncated: Boolean, close: () -> Unit) {
+internal fun ReadingPreview(title: String, text: String, truncated: Boolean, offerAi: Boolean = false, close: () -> Unit) {
     val input = remember(text) { limitReadingInput(text) }
     AlertDialog(
         onDismissRequest = close,
@@ -35,6 +35,7 @@ internal fun ReadingPreview(title: String, text: String, truncated: Boolean, clo
                 else {
                     LearningDestinations(input.text, truncated || input.truncated)
                     key(input.text) { SystemReadingPlayback(input.text) }
+                    if (offerAi) MaterialAssistant(input.text)
                     Text(input.text, style = MaterialTheme.typography.bodyMedium)
                 }
             }
