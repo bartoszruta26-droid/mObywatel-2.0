@@ -43,6 +43,12 @@ internal fun previewRecord(record: NdefRecord): TagPreview? {
     }
 }
 
+internal fun nfcShareIntent(item: TagPreview) = Intent(Intent.ACTION_SEND)
+    .setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.text)
+
+internal fun tagEntries(message: NdefMessage?): List<TagPreview> =
+    message?.records?.asSequence()?.mapNotNull(::previewRecord)?.distinct()?.take(10)?.toList().orEmpty()
+
 private tailrec fun Context.readerActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.readerActivity()
@@ -55,12 +61,13 @@ internal fun NfcReaderPanel(close: () -> Unit) {
     val activity = context.readerActivity()
     val adapter = remember(context) { runCatching { NfcAdapter.getDefaultAdapter(context) }.getOrNull() }
     var scanning by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<TagPreview?>(null) }
+    var entries by remember { mutableStateOf(emptyList<TagPreview>()) }
+    var selected by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("") }
     if (adapter == null || activity == null) {
         Text("Czytnik NFC jest niedostępny na tym urządzeniu.")
     } else {
-        Text("Odczyt pierwszego obsługiwanego wpisu NDEF. Aplikacja nie zapisuje danych na znaczniku.")
+        Text("Odczyt do 10 różnych wpisów NDEF. Aplikacja nie zapisuje danych na znaczniku.")
         if (scanning) {
             LifecycleResumeEffect(adapter,activity) {
                 val waiting = AtomicBoolean(true)
@@ -69,13 +76,14 @@ internal fun NfcReaderPanel(close: () -> Unit) {
                 runCatching {
                     adapter.enableReaderMode(activity,{ tag ->
                         val result = runCatching {
-                            Ndef.get(tag)?.cachedNdefMessage?.records?.firstNotNullOfOrNull(::previewRecord)
+                            tagEntries(Ndef.get(tag)?.cachedNdefMessage)
                         }.getOrNull()
                         activity.runOnUiThread {
                             if (waiting.compareAndSet(true,false) && scanning) {
-                                preview = result
+                                entries = result.orEmpty()
+                                selected = 0
                                 scanning = false
-                                status = if (result == null) "Brak tekstu lub obsługiwanego adresu HTTPS." else ""
+                                status = if (entries.isEmpty()) "Brak tekstu lub obsługiwanego adresu HTTPS." else ""
                             }
                         }
                     },flags,null)
@@ -90,7 +98,7 @@ internal fun NfcReaderPanel(close: () -> Unit) {
             TextButton(onClick = { scanning = false }) { Text("Zatrzymaj skanowanie") }
         } else {
             Button(onClick = {
-                preview = null
+                entries = emptyList()
                 status = ""
                 if (runCatching { adapter.isEnabled }.getOrDefault(false)) scanning = true
                 else {
@@ -100,7 +108,12 @@ internal fun NfcReaderPanel(close: () -> Unit) {
             }) { Text("Skanuj NFC") }
         }
         if (status.isNotEmpty()) Text(status)
-        preview?.let { item ->
+        entries.getOrNull(selected)?.let { item ->
+            if (entries.size > 1) {
+                Text("Wpis ${selected + 1} z ${entries.size}")
+                TextButton(enabled = selected > 0, onClick = { selected-- }) { Text("Poprzedni wpis") }
+                TextButton(enabled = selected < entries.lastIndex, onClick = { selected++ }) { Text("Następny wpis") }
+            }
             androidx.compose.foundation.text.selection.SelectionContainer { Text(item.text) }
             if (item.url) {
                 TextButton(onClick = {
@@ -113,7 +126,11 @@ internal fun NfcReaderPanel(close: () -> Unit) {
                         .putExtra(Intent.EXTRA_TEXT,item.text))
                 }) { Text("Przekaż do lektora") }
             }
-            TextButton(onClick = { preview = null }) { Text("Wyczyść odczyt") }
+            TextButton(onClick = {
+                runCatching { context.startActivity(Intent.createChooser(nfcShareIntent(item),"Udostępnij wybrany wpis NFC")) }
+                    .onFailure { status = "Nie można otworzyć udostępniania." }
+            }) { Text("Udostępnij wybrany wpis") }
+            TextButton(onClick = { entries = emptyList() }) { Text("Wyczyść odczyt") }
         }
     }
     TextButton(onClick = close) { Text("Zamknij czytnik") }
