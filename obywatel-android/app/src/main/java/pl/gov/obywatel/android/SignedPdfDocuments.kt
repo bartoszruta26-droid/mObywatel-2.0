@@ -178,6 +178,7 @@ private object SignedPdfStore {
 
     @Synchronized
     fun delete(context: Context, id: String) {
+        if (PdfWindow.current.value == id) PdfWindow.revoke(context)
         File(directory(context), "$id.pdf.enc").delete()
         File(directory(context), "$id.signature.enc").delete()
         File(context.cacheDir, "preview-$id.pdf").delete()
@@ -209,6 +210,7 @@ private object SignedPdfStore {
 
     @Synchronized
     fun importArchive(context: Context, raw: String) {
+        PdfWindow.revoke(context)
         val root = JSONObject(raw)
         require(root.optInt("version") == 1) { "Nieobsługiwana wersja archiwum PDF." }
         val items = root.optJSONArray("documents") ?: JSONArray()
@@ -298,6 +300,33 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
     var deleteTarget by remember { mutableStateOf<SignedPdfRecord?>(null) }
 
     val exportScope = rememberCoroutineScope()
+    var shareRecord by remember { mutableStateOf<SignedPdfRecord?>(null) }
+    var preparing by remember { mutableStateOf(false) }
+    var shareError by remember { mutableStateOf(false) }
+    shareRecord?.let { record ->
+        AlertDialog(onDismissRequest = { shareRecord = null },
+            title = { Text("Udostępnić PDF na 5 minut?") },
+            text = { Text(record.name + "\nW innej aplikacji wybierz załącznik → mObywatel • PDF → Dokument.pdf. Dostęp obejmuje odczyt również po opuszczeniu aplikacji. Poprzedni dostęp wygaśnie. Cofnięcie nie usuwa już pobranych kopii.") },
+            confirmButton = { TextButton(onClick = {
+                shareRecord = null
+                preparing = true
+                shareError = false
+                exportScope.launch {
+                    var bytes: ByteArray? = null
+                    try {
+                        withContext(Dispatchers.IO) { bytes = SignedPdfStore.printBytes(context,record.id) }
+                        if (records.any { it.id == record.id }) {
+                            PdfWindow.publish(context,record.id,requireNotNull(bytes))
+                            bytes = null
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { shareError = true }
+                    finally { bytes?.fill(0); preparing = false }
+                }
+            }) { Text("Udostępnij") } },
+            dismissButton = { TextButton(onClick = { shareRecord = null }) { Text("Anuluj") } }
+        )
+    }
     var exportId by remember { mutableStateOf<String?>(null) }
     var confirmExport by remember { mutableStateOf<SignedPdfRecord?>(null) }
     var exportMessage by remember { mutableStateOf("") }
@@ -419,6 +448,11 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                 if (allowImport && inbox != null) {
                     PdfInboxPanel(inbox) { records = SignedPdfStore.list(context) }
                 }
+                if (shareError) Text("Nie udało się przygotować PDF.")
+                if (PdfWindow.current.value != null) {
+                    Text("Aktywny dostęp do PDF przez systemowy wybór plików.")
+                    OutlinedButton(onClick = { PdfWindow.revoke(context) }) { Text("Cofnij dostęp do PDF") }
+                }
                 if (exportMessage.isNotBlank()) Text(exportMessage)
                 if (allowImport) SharePickedPdfs { SignedPdfStore.queryName(context,it) }
                 if (allowImport) Button(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
@@ -451,6 +485,10 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                                     modifier = Modifier.weight(1f)) { Text("Oznacz rodzaj") }
                             }
                             OutlinedButton(enabled = exportId == null, onClick = { confirmExport = record }) { Text("Zapisz kopię PDF") }
+                            if (PdfWindow.current.value == record.id) Text("Udostępniono w systemie Android")
+                            OutlinedButton(enabled = !preparing, onClick = { shareRecord = record }) {
+                                Text("Udostępnij w wyborze plików Androida")
+                            }
                             PrintPdfButton("Drukuj kopię PDF") { SignedPdfStore.printBytes(context, record.id) }
                             Text("Wydruk nie przenosi podpisu elektronicznego.", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { deleteTarget = record; showDelete = true }) { Text("Usuń dokument") }
