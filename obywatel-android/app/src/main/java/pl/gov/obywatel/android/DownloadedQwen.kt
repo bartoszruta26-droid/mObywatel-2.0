@@ -3,7 +3,6 @@
 package pl.gov.obywatel.android
 
 import android.content.Context
-import android.app.ActivityManager
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.*
 import kotlinx.coroutines.tasks.await
@@ -71,10 +70,15 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             }
             val modified = file.lastModified()
             val before = PadSnapshot.read(context)
-            if (before.low || !pack.fitsAvailable(before.available, before.threshold)) {
-                report("Niewystarczający RAM przed odczytem pliku. Zamknij inne aplikacje lub wybierz mniejszy model.")
-                throw IllegalStateException("Insufficient model memory")
+            fun checkMemory(sample: PadSnapshot, stage: String) {
+                val admission = pack.admission(sample, options)
+                if (admission == ModelAdmission.BLOCKED || (admission == ModelAdmission.MAPPED_CPU &&
+                        (!safe || tokens > 1024))) {
+                    report("$stage • " + pack.ramInfo(sample) + " Zwolnij pamięć lub ponów aktywację.")
+                    throw IllegalStateException("Insufficient model memory")
+                }
             }
+            checkMemory(before, "Przed kontrolą SHA-256")
             try {
                 verifyQwenFile(file, part)
                 if (pack.onnx) {
@@ -88,13 +92,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 report("Błąd odczytu pliku modelu.")
                 throw e
             }
-            val memory = ActivityManager.MemoryInfo()
-            requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(memory)
-            val needed = pack.requiredRam + memory.threshold
-            if (memory.lowMemory || memory.availMem <= needed) {
-                report("Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, wymagane ponad ${needed / 1000000} MB. Zamknij inne aplikacje.")
-                throw IllegalStateException("Insufficient model memory")
-            }
+            checkMemory(PadSnapshot.read(context), "Po kontroli SHA-256")
             LlamaModelFile(file) {
                 check(file.length() == part.size && file.lastModified() == modified && file.canonicalFile == file) {
                     report("Plik GGUF zmienił się w czasie weryfikacji.")
@@ -119,8 +117,14 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         false
     }) {
         val options = PadOptions.read(context)
-        val layers = if (!pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
-        var safe = false
+        val initial = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+        val admission = pack.admission(initial, options)
+        if (admission == ModelAdmission.BLOCKED) {
+            report("Przed uruchomieniem • " + pack.ramInfo(initial))
+            return@runOrBusy false
+        }
+        var safe = admission == ModelAdmission.MAPPED_CPU
+        val layers = if (!safe && !pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
         val preflightFailure = java.util.concurrent.atomic.AtomicBoolean(false)
         val diagnostic: (String) -> Unit = { reason ->
             preflightFailure.set(true)
@@ -128,23 +132,25 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         }
         var lastFailure: String? = null
         val engineError: (String) -> Unit = { lastFailure = it }
-        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, engineError),
-            id, polishCheck = pack.repo == BIELIK_REPO)
-        if (!preflightFailure.get() && !pack.onnx && (pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
+        val checkTimeout = if (pack.parts.first().size >= 1_000_000_000L) 300_000L else 120_000L
+        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, safe, layers, engineError),
+            id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = checkTimeout)
+        if (!safe && !preflightFailure.get() && !pack.onnx && (pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
             currentCoroutineContext().ensureActive()
             safe = true
             result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, engineError),
-                id, polishCheck = pack.repo == BIELIK_REPO)
+                id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = checkTimeout)
         }
         activationMode = when {
+            admission == ModelAdmission.MAPPED_CPU -> "Tryb oszczędny • CPU, mmap, 1024 tokeny. " + pack.ramInfo(initial)
             safe -> "Tryb zgodności • CPU, FP16, mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
         }
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
             if (!preflightFailure.get()) report(when (result) {
-                LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."
+                LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu (${checkTimeout / 1000} s)."
                 LlamaGenerationCheckResult.NO_RESULT -> "Nie uzyskano poprawnej odpowiedzi kontrolnej."
                 else -> lastFailure ?: "Test silnika nie powiódł się. Sprawdź diagnostykę AI."
             })
@@ -164,9 +170,10 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         LocalInferenceAdmission.shared.runOrBusy({ null }) {
             val requested = AssistantPreferences.replyProfile(context)
             val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
-            val mode = PadOptions.read(context).mode
-            val cap = modelContextCap(snapshot, mode, pack.requiredRam,
-                prefs.getString("safe_pack", null) == pack.key)
+            val options = PadOptions.read(context)
+            val useSafe = prefs.getString("safe_pack", null) == pack.key ||
+                pack.admission(snapshot, options) == ModelAdmission.MAPPED_CPU
+            val cap = modelContextCap(snapshot, options.mode, pack.requiredRam, useSafe)
             val longReply = supportsThinking && prefs.getBoolean("long_qwen", true)
             val selectedOutput = prefs.getInt("qwen_max_output", 0)
             val target = if (longReply && requested == LocalReplyProfile.STANDARD &&
@@ -179,12 +186,12 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 return ReplyContinuation.run(prompt, turns, profile, resumes, english, show, metrics) generate@{ input, prior, progress, record ->
                     val memory = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
                     if (memory.low || activeQwen(context) != pack) return@generate null
-                    val threads = if (prefs.getString("safe_pack", null) == pack.key) 2 else AssistantPreferences.effectiveInferenceThreads(context)
+                    val threads = if (useSafe) 2 else AssistantPreferences.effectiveInferenceThreads(context)
                     val engine = provider(profile.contextTokens, when {
                         (memory.thermal ?: 0) >= 3 || memory.low -> minOf(2, threads)
                         memory.thermal == null || memory.thermal >= 2 -> minOf(4, threads)
                         else -> threads
-                    }, false, report = { runtimeFailure = it }, engineReport = {
+                    }, false, safe = useSafe, report = { runtimeFailure = it }, engineReport = {
                         runtimeFailure = it
                         if (!pack.onnx && activeQwen(context) == pack) {
                             prefs.edit().putString("safe_pack", pack.key).putInt("tested_layers", 0).apply()

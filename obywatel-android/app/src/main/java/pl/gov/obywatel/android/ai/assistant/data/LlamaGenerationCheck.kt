@@ -27,14 +27,14 @@ internal object LlamaGenerationCheck {
     private const val OUTPUT_TOKENS = 16
     private const val TIMEOUT_MS = 120_000L
 
-    suspend fun check(provider: LlmProvider, modelId: LlmModelId, polishCheck: Boolean = false): LlamaGenerationCheckResult {
+    suspend fun check(provider: LlmProvider, modelId: LlmModelId, polishCheck: Boolean = false, timeoutMs: Long = TIMEOUT_MS): LlamaGenerationCheckResult {
         return try {
             val result = try {
                 if (provider.capabilities.executionLocation != LlmExecutionLocation.LOCAL ||
                     provider.capabilities.supportsToolCallProposals) {
                     LlamaGenerationCheckResult.FAILED
                 } else {
-                    withTimeoutOrNull(TIMEOUT_MS) {
+                    withTimeoutOrNull(timeoutMs.coerceIn(TIMEOUT_MS, 300_000L)) {
                         val id = UUID.randomUUID().toString()
                         val request = LlmRequest(id, modelId,
                             listOf(LlmMessage(LlmMessageRole.USER,

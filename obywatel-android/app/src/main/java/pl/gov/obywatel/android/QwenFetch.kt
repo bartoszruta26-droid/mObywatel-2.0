@@ -149,12 +149,11 @@ internal fun QwenDownloads(context: Context) {
     }
     if (notice.isNotBlank()) Text(notice)
     val wm = remember(context) { WorkManager.getInstance(context) }
-    fun memoryNow() = android.app.ActivityManager.MemoryInfo().also {
-        context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
-    }
+    fun memoryNow() = PadSnapshot.read(context)
+    val loadOptions = PadOptions.read(context)
     var memory by remember(context) { mutableStateOf(memoryNow()) }
     var all by remember { mutableStateOf(false) }
-    Text("Wolne RAM: ${memory.availMem / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
+    Text("Wolne RAM: ${memory.available / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
     Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
     TextButton(onClick = { memory = memoryNow() }) { Text("Odśwież dostępny RAM") }
     TextButton(onClick = { all = !all }) { Text(if (all) "Filtruj według wolnego RAM" else "Pokaż wszystkie modele") }
@@ -169,7 +168,7 @@ internal fun QwenDownloads(context: Context) {
     }
     if (distillOnly) Text("Distill 0.6B, 2B i 4B. Na początek wybierz 2B Q4_K_M. W razie problemu użyj ponownej weryfikacji pliku i testu CPU.")
     for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.isDistill38 }.filter {
-        all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold)
+        all || it == selected || it.admission(memory, loadOptions) != ModelAdmission.BLOCKED
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
         val jobs by flow.collectAsState(initial = emptyList())
@@ -192,7 +191,7 @@ internal fun QwenDownloads(context: Context) {
         }
         Text("${qwenPacks.indexOf(pack) + 1}. " + pack.title + " • " + bytes/1000000 + " / " + total/1000000 + " MB")
         if (pack.parts.first().name == "Qwen3-4B-Q4_K_M.gguf") Text("Xiaomi Pad 6 • zalecany do pierwszej próby")
-        if (pack.requiredRam >= memory.totalMem && memory.totalMem > 0) Text("Przekracza fizyczny RAM • nie zalecamy pobierania na tym urządzeniu.")
+        if (pack.requiredRam >= memory.total && memory.total > 0) Text("Przekracza fizyczny RAM • nie zalecamy pobierania na tym urządzeniu.")
         if (pack.medical) Text("Wyłącznie edukacja i badania. Bez oceny obrazów, diagnozy i leczenia.")
         if (pack.repo == BIELIK_REPO) {
             Text("SpeakLeash • kwantyzacja Second State. Test aktywacji wymaga poprawnej odpowiedzi na pytanie o stolicę Polski.")
@@ -200,7 +199,11 @@ internal fun QwenDownloads(context: Context) {
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
-        if (!pack.fitsAvailable(memory.availMem, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
+        when (pack.admission(memory, loadOptions)) {
+            ModelAdmission.BLOCKED -> Text("Poza budżetem RAM lub model wieloczęściowy. " + pack.ramInfo(memory))
+            ModelAdmission.MAPPED_CPU -> Text("Próba oszczędna • CPU, mmap, 1024 tokeny. " + pack.ramInfo(memory))
+            ModelAdmission.FULL -> Unit
+        }
         if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
         when {
             running != null -> {
@@ -218,8 +221,8 @@ internal fun QwenDownloads(context: Context) {
                 if (pack.parts.size != 1 && !pack.onnx) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
                 else Button(enabled = !testing, onClick = {
                     memory = memoryNow()
-                    if (memory.lowMemory || !pack.fitsAvailable(memory.availMem, memory.threshold)) {
-                        notice = "Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, potrzeba ponad ${(pack.requiredRam + memory.threshold) / 1000000} MB. Zamknij inne aplikacje lub wybierz mniejszy model."
+                    if (pack.admission(memory, PadOptions.read(context)) == ModelAdmission.BLOCKED) {
+                        notice = "Nie uruchomiono silnika. " + pack.ramInfo(memory)
                         return@Button
                     }
                     testing = true

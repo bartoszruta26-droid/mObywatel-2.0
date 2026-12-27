@@ -79,6 +79,29 @@ internal data class PadSnapshot(
 }
 
 // Even the normal profile must respect OS pressure. Reserve weight memory before KV.
+internal enum class ModelAdmission { FULL, MAPPED_CPU, BLOCKED }
+
+internal fun QwenPack.admission(memory: PadSnapshot, options: PadOptions): ModelAdmission {
+    if (memory.low || memory.available <= memory.threshold) return ModelAdmission.BLOCKED
+    if (fitsAvailable(memory.available, memory.threshold)) return ModelAdmission.FULL
+    if (options.mode !in setOf(PadMode.SWAP, PadMode.LARGE) || !options.mmap ||
+        memory.total < 6_000_000_000L || (memory.thermal ?: 0) >= 3 ||
+        (memory.swap != null && memory.swap > 0 && memory.free != null && memory.free < memory.swap / 8))
+        return ModelAdmission.BLOCKED
+    val part = parts.singleOrNull() ?: return ModelAdmission.BLOCKED
+    if (part.name !in setOf("Qwen3-1.7B-Q4_K_M.gguf", "Qwen3-4B-Q4_K_M.gguf") ||
+        part.size !in 1_000_000_000L..2_600_000_000L) return ModelAdmission.BLOCKED
+    // File-backed pages may be evicted. Keep the entire engine reserve and
+    // bound the nonresident fraction to 25% of weights, at most 512 MB.
+    val minimum = requiredRam - minOf(part.size / 4, 512_000_000L)
+    return if (memory.available - memory.threshold > minimum) ModelAdmission.MAPPED_CPU
+        else ModelAdmission.BLOCKED
+}
+
+internal fun QwenPack.ramInfo(memory: PadSnapshot): String =
+    "RAM dostępny ${memory.available / 1000000} MB, próg Androida ${memory.threshold / 1000000} MB, " +
+        "pliki ${parts.sumOf { it.size } / 1000000} MB, rezerwa silnika ${reserveBytes / 1000000} MB."
+
 internal fun modelContextCap(snapshot: PadSnapshot, mode: PadMode, required: Long, safe: Boolean): Int {
     val margin = snapshot.available - snapshot.threshold - required
     val ceiling = when {
@@ -114,6 +137,7 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
         }
     }
     Text("Profil 8 + 8 GB zmniejsza kontekst przy małej ilości wolnej wymiany. Android zarządza wymianą. Limit wag wynika wyłącznie z RAM.")
+    Text("Dla Qwen3 1.7B i 4B Q4_K_M przy niewielkim niedoborze RAM profile 8 + 8 i Duże modele mogą użyć mmap, CPU i 1024 tokenów. Może to spowolnić odpowiedzi.")
     Text("Na początek wybierz Qwen3 4B Q4_K_M i profil Poczta (4096). Dla 8B zacznij od 1024. Modele 14B i 32B mogą przekroczyć budżet.")
     Text("GGUF • mapowanie mmap bez blokowania stron")
     Switch(checked = options.mmap, onCheckedChange = { update(options.copy(mmap = it)) })

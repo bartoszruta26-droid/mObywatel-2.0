@@ -9,6 +9,26 @@ class ModelPressureTest {
     private val sample = PadSnapshot(8000000000L, 5000000000L, 500000000L,
         false, 8000000000L, 8000000000L, 0, null, null)
 
+    @Test fun mappedWeightsHaveBoundedAllowanceAndNeverCountSwapAsRam() {
+        val options = PadOptions(PadMode.SWAP, 16, true)
+        val one = qwenPacks.single { it.parts.first().name == "Qwen3-1.7B-Q4_K_M.gguf" }
+        val four = qwenPacks.single { it.parts.first().name == "Qwen3-4B-Q4_K_M.gguf" }
+        val small = sample.copy(available = 2200000000L)
+        val medium = sample.copy(available = 3400000000L)
+        assertEquals(ModelAdmission.FULL, four.admission(sample, options))
+        assertEquals(ModelAdmission.MAPPED_CPU, one.admission(small, options))
+        assertEquals(ModelAdmission.MAPPED_CPU, four.admission(medium, options))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(small, options))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(medium.copy(free = 0), options))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(medium.copy(low = true), options))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(medium.copy(thermal = 3), options))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(medium.copy(total = 4000000000L), options))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(medium, options.copy(mmap = false)))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(medium, options.copy(mode = PadMode.NORMAL)))
+        assertEquals(ModelAdmission.BLOCKED, four.admission(
+            medium.copy(available = four.requiredRam + medium.threshold - 512000000L), options))
+    }
+
     @Test fun normalProfileIncludesWeightsAndSystemReserve() {
         assertEquals(1024, modelContextCap(sample, PadMode.NORMAL, 4400000000L, false))
         assertEquals(2048, modelContextCap(sample, PadMode.NORMAL, 4000000000L, false))
