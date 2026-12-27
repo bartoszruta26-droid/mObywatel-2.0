@@ -27,7 +27,7 @@ class LlamaMemoryProbeTest {
     @Test fun invalidContextDoesNotInvokeSampler() {
         var calls = 0
         val probe = LlamaMemoryProbe({ calls++; 1L }, { fail("Unexpected sample") })
-        for (tokens in listOf(Int.MIN_VALUE, 0, 127, 4097, Int.MAX_VALUE)) {
+        for (tokens in listOf(Int.MIN_VALUE, 0, 127, 40961, Int.MAX_VALUE)) {
             probe.capture(LlamaMemoryPhase.BEFORE_NATIVE_ALLOCATION, tokens)
         }
         assertEquals(0, calls)

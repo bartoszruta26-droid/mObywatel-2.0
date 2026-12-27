@@ -24,7 +24,7 @@ internal class LlamaMemoryProbe(
     private val publish: (LlamaMemorySample) -> Unit
 ) {
     fun capture(phase: LlamaMemoryPhase, contextTokens: Int) {
-        if (contextTokens !in 128..4096) return
+        if (contextTokens !in 128..40960) return
         try {
             val kib = readProcessPssKiB()
             if (kib <= 0 || kib > Long.MAX_VALUE / 1024) return

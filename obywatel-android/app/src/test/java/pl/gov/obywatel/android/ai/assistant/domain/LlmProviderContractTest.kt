@@ -83,7 +83,7 @@ class LlmProviderContractTest {
             LlmRequest("r1", modelId, listOf(userMessage()), maxOutputTokens = 0)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            LlmRequest("r2", modelId, listOf(userMessage()), maxOutputTokens = 4_097)
+            LlmRequest("r2", modelId, listOf(userMessage()), maxOutputTokens = 5_121)
         }
         assertThrows(IllegalArgumentException::class.java) {
             LlmRequest("r3", modelId, listOf(userMessage()), temperature = Float.NaN)

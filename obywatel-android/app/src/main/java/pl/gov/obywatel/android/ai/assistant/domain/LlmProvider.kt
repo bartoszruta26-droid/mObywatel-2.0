@@ -162,7 +162,7 @@ data class LlmRequest(
 
     companion object {
         const val MAX_MESSAGES = 64
-        const val MAX_OUTPUT_TOKENS = 4_096
+        const val MAX_OUTPUT_TOKENS = 5_120
         const val MAX_STOP_SEQUENCES = 8
         const val MAX_STOP_SEQUENCE_LENGTH = 128
         private val REQUEST_ID_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")

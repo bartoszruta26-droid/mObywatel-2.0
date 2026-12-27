@@ -68,7 +68,7 @@ internal data class AssistantHistory(
     }
 
     fun appendTurn(id: String, question: String, answer: String, now: Long, endedByLimit: Boolean = false): AssistantHistory {
-        require(question.isNotBlank() && question.length <= 2000 && answer.isNotBlank() && answer.length <= 16000)
+        require(question.isNotBlank() && question.length <= 40000 && answer.isNotBlank() && answer.length <= 81920)
         val chat = chats.single { it.id == id }
         require(chat.messages.size <= 198) { "Limit 100 tur rozmowy. Utwórz nową rozmowę." }
         require(chats.sumOf { c -> c.messages.sumOf { it.text.length.toLong() } } +

@@ -27,6 +27,10 @@ int main() {
     assert(selectContext(2048, 4096, 64, true, headroom) == 0);
     assert(selectContext(2048, 4096, 64, false, 0) == 2048);
     assert(selectContext(2048, 4096, 64, true, headroom + 65536) == 1024);
+    assert(selectContext(40960, 65536, 64, true, headroom + 64ULL * 40960) == 40960);
+    assert(selectContext(40960, 8192, 64, true, UINT64_MAX) == 8192);
+    assert(fits(35840, 5120, 40960));
+    assert(!fits(35841, 5120, 40960));
     assert(fits(192, 64, 256));
     assert(!fits(193, 64, 256));
     assert(!fits(SIZE_MAX, 1, 256));

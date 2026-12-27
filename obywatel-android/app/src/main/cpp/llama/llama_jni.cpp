@@ -24,7 +24,7 @@
 #include <vector>
 
 namespace {
-constexpr int kMaxContext = 4096;
+constexpr int kMaxContext = 40960;
 constexpr int kMaxThreads = 8;
 constexpr int kMaxMessages = 64;
 constexpr size_t kMaxInputBytes = 524288;

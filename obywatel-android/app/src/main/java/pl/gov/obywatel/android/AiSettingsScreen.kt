@@ -109,6 +109,11 @@ internal object AssistantPreferences {
         storedString(context, "reply_profile")
     )
 
+    fun reviewPasses(context: Context) = (prefs(context).all["review_passes"] as? Int ?: 1).coerceIn(1, 32)
+    fun setReviewPasses(context: Context, passes: Int) {
+        prefs(context).edit().putInt("review_passes", passes.coerceIn(1, 32)).apply()
+    }
+
     fun setReplyProfile(context: Context, profile: LocalReplyProfile) {
         check(prefs(context).edit().putString("reply_profile", profile.name).commit())
     }
@@ -260,28 +265,37 @@ internal fun AiSettingsScreen(
             }
             HorizontalDivider()
             Text("Profil generowania", style = MaterialTheme.typography.titleMedium)
-            LocalReplyProfile.entries.forEach { option ->
-                val label = when (option) {
-                    LocalReplyProfile.SHORT -> "Krótki"
-                    LocalReplyProfile.STANDARD -> "Standardowy"
-                    LocalReplyProfile.EXTENDED -> "Rozszerzony"
+            var profilesOpen by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(enabled = !savingProfile, onClick = { profilesOpen = true },
+                    modifier = Modifier.fillMaxWidth().testTag("llm-profile-menu")) {
+                    Text("${replyProfile.label}  ·  ${replyProfile.contextTokens} / ${replyProfile.outputTokens}  ▾")
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = replyProfile == option, enabled = !savingProfile,
-                        onClick = {
-                            savingProfile = true
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { AssistantPreferences.setReplyProfile(context, option) }
-                                    replyProfile = option
-                                } catch (cancelled: CancellationException) { throw cancelled }
-                                catch (_: Exception) { message = "Nie zapisano profilu generowania." }
-                                finally { savingProfile = false }
-                            }
-                        }, modifier = Modifier.testTag("llm-reply-profile:${option.name}"))
-                    Text("$label: ${option.contextTokens} kontekstu / ${option.outputTokens} tokenów odpowiedzi")
+                DropdownMenu(expanded = profilesOpen, onDismissRequest = { profilesOpen = false }) {
+                    LocalReplyProfile.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text("${option.label}  ·  ${option.contextTokens} / ${option.outputTokens}") },
+                            modifier = Modifier.testTag("llm-reply-profile:${option.name}"), onClick = {
+                                profilesOpen = false
+                                savingProfile = true
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { AssistantPreferences.setReplyProfile(context, option) }
+                                        replyProfile = option
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (_: Exception) { message = "Nie zapisano profilu generowania." }
+                                    finally { savingProfile = false }
+                                }
+                            })
+                    }
                 }
             }
+            Text("Tokeny kontekstu / odpowiedzi. Pamięć i model mogą ograniczyć kontekst. Przy błędzie wybierz mniejszy profil.")
+            var passes by remember { mutableIntStateOf(AssistantPreferences.reviewPasses(context)) }
+            Text("Thinking • przebiegi rozmowy: $passes")
+            Slider(value = passes.toFloat(), valueRange = 1f..32f, steps = 30,
+                onValueChange = { passes = (it + 0.5f).toInt().coerceIn(1, 32) },
+                onValueChangeFinished = { AssistantPreferences.setReviewPasses(context, passes) })
+            Text("1 = jedna odpowiedź. Każdy kolejny przebieg prosi model o korektę. Więcej przebiegów wydłuża czas i zwiększa zużycie baterii.")
             Text("Zmiana dotyczy następnego lokalnego generowania. Nie oznacza potwierdzonego pomiaru temperatury ani pamięci RAM.",
                 style = MaterialTheme.typography.bodySmall)
         }
