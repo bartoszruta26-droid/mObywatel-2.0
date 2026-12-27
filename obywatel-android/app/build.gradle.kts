@@ -33,7 +33,7 @@ android {
 
     defaultConfig {
         applicationId = "pl.gov.obywatel.android.prototype"
-        minSdk = 26
+        minSdk = if (enableVulkan) 29 else 26
         targetSdk = 35
         versionCode = monotonicVersionCode
         versionName = "0.3.$buildEpochSeconds"
