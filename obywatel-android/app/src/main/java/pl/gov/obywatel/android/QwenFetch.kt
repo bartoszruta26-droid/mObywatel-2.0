@@ -271,7 +271,7 @@ internal fun QwenDownloads(context: Context) {
                             val model = DownloadedQwen(context.applicationContext, pack)
                             if (model.activate({ reason.set(it) })) {
                                 selected = pack
-                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie." else "Silnik wygenerował tekst. Model aktywny. " + model.activationMode
+                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie. " + model.activationMode else "Silnik wygenerował tekst. Model aktywny. " + model.activationMode
                             } else notice = reason.get() ?: "Nie aktywowano modelu."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }

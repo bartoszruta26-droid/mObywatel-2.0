@@ -373,6 +373,15 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         contextParameters.abort_callback_data = session.get();
         session->context = llama_init_from_model(session->model, contextParameters);
         checkCancelled(*session);
+        // Retry only failed context allocations, never a partially generated reply.
+        if (!session->context && session->pagedBatch && session->contextTokens > 512) {
+            session->contextTokens = std::min(session->contextTokens / 2, 1024);
+            contextParameters.n_ctx = session->contextTokens;
+            contextParameters.n_batch = 64;
+            contextParameters.n_ubatch = 32;
+            session->context = llama_init_from_model(session->model, contextParameters);
+            checkCancelled(*session);
+        }
         if (!session->context && session->pagedBatch && contextParameters.type_v != GGML_TYPE_F16) {
             // Fall back without re-reading the weights on backends lacking quantized V.
             contextParameters.type_v = GGML_TYPE_F16;

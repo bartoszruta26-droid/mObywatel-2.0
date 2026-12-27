@@ -52,3 +52,15 @@ internal data class SwapStats(val totalKiB: Long, val freeKiB: Long) {
           catch (_: SecurityException) { null }
     }
 }
+
+// Snapshot for the entire app process while the prompt and weights are still live.
+internal fun processMemoryLabel(): String = try {
+    File("/proc/self/status").useLines { lines ->
+        val fields = lines.filter { it.startsWith("VmRSS:") || it.startsWith("VmSwap:") }
+            .associate { it.substringBefore(':') to it.substringAfter(':').trim().substringBefore(' ').toLongOrNull() }
+        val rss = fields["VmRSS"] ?: return@useLines ""
+        val swap = fields["VmSwap"]?.let { ", wymiana procesu ${it / 1024} MiB" }.orEmpty()
+        " • proces aplikacji po pytaniu kontrolnym: RSS ${rss / 1024} MiB$swap"
+    }
+} catch (_: java.io.IOException) { "" }
+  catch (_: SecurityException) { "" }

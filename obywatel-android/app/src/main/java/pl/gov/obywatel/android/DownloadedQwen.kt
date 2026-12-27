@@ -54,6 +54,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         pack.repo.substringAfter('/').startsWith("Qwen3-", ignoreCase = true))
     private val id = LlmModelId(pack.key)
     private val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
+    @Volatile private var processLabel = ""
     var activationMode = ""
         private set
 
@@ -110,6 +111,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(
                 paged || (!safe && options.mmap), if (safe) 16 else (preset?.bits ?: options.keyBits),
                 if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
+                onPrepared = if (testing && paged) ({ processLabel = processMemoryLabel() }) else null,
                 pagedBatch = if (safe && paged) 64 else (preset?.batch ?: 0),
                 adaptiveOutput = longReply || paged, qwenMode = when {
                     !supportsThinking -> 0
@@ -134,6 +136,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             preflightFailure.set(true)
             report(reason)
         }
+        processLabel = ""
         var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
             id, polishCheck = pack.repo == BIELIK_REPO)
         if (!preflightFailure.get() && !pack.onnx && (paged || pack.isDistill38 || layers > 0) &&
@@ -148,7 +151,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             safe -> "Tryb zgodności • CPU, FP16, bez mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
-        }
+        } + processLabel
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
             if (!preflightFailure.get()) report(when (result) {
                 LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."

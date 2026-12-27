@@ -41,7 +41,8 @@ internal object LlamaJniBridge : LlamaBridge {
 internal class ConfiguredGgufBridge(private val map: Boolean, private val bits: Int,
     private val layers: Int, private val distill: Boolean, private val chatML: Boolean,
     private val report: (String) -> Unit, private val qwenMode: Int = 0,
-    val adaptiveOutput: Boolean = false, private val pagedBatch: Int = 0) :
+    val adaptiveOutput: Boolean = false, private val pagedBatch: Int = 0,
+    private val onPrepared: (() -> Unit)? = null) :
     LlamaBridge by LlamaJniBridge {
     override fun load(handle: Long, path: ByteArray) {
         try {
@@ -59,6 +60,7 @@ internal class ConfiguredGgufBridge(private val map: Boolean, private val bits: 
         maxOutputTokens: Int, temperature: Float, topP: Float): Int {
         try {
             return LlamaJniBridge.prepare(handle, roles, contents, maxOutputTokens, temperature, topP)
+                .also { onPrepared?.invoke() }
         } catch (e: java.util.concurrent.CancellationException) { throw e }
         catch (e: Exception) {
             report("Wagi załadowano. Błąd przygotowania rozmowy lub przetwarzania pytania.")
