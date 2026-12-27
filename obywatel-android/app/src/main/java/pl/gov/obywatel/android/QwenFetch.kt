@@ -288,7 +288,11 @@ internal fun QwenDownloads(context: Context) {
             }
             complete -> {
                 if (selected != pack) TextButton(enabled = !testing, onClick = {
-                    complete = false
+                    val request = OneTimeWorkRequestBuilder<QwenFetchWorker>()
+                        .setInputData(workDataOf("pack" to pack.key))
+                        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
+                            .setRequiresStorageNotLow(true).build()).build()
+                    wm.enqueueUniqueWork(pack.key, ExistingWorkPolicy.KEEP, request)
                 }) { Text("Ponownie sprawdź lub napraw pobranie") }
                 if (pack.parts.size != 1 && !pack.onnx) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
                 else Button(enabled = !testing, onClick = {
