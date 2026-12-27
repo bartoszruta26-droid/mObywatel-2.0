@@ -14,7 +14,10 @@ class LegalContextTest {
             val result = LegalContext.select("Jak uzyskać zwrot VAT?", docs, limit)
             assertTrue(result.toByteArray().size <= limit)
             assertFalse(result.contains("Projekt"))
-            if (limit >= 360) assertTrue(result.contains("Zwrot VAT"))
+            if (limit >= 360) {
+                assertTrue(result.startsWith("Interpretacja autentyczna systemu prawnego według aplikacji"))
+                assertTrue(result.contains("Zwrot VAT"))
+            }
         }
         assertEquals("", LegalContext.select("Jaka pogoda jutro?", docs, 2000))
         assertTrue(LegalContext.select("WŁASNOŚĆ", docs, 1000).contains("własności"))
