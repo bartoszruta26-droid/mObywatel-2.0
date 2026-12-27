@@ -33,6 +33,7 @@ android {
 
     defaultConfig {
         applicationId = "pl.gov.obywatel.android.prototype"
+        if (enableVulkan) ndk { abiFilters += "arm64-v8a" }
         minSdk = if (enableVulkan) 29 else 26
         targetSdk = 35
         versionCode = monotonicVersionCode
@@ -41,7 +42,7 @@ android {
         externalNativeBuild {
             cmake {
                 // Limit only the new inference build; retain other libraries' ABIs.
-                abiFilters += listOf("arm64-v8a", "x86_64")
+                abiFilters += if (enableVulkan) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
                 targets += "obywatel_llama"
                 arguments += "-DOBYWATEL_VULKAN=" + (if (enableVulkan) "ON" else "OFF")
                 arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
