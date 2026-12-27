@@ -46,4 +46,16 @@ class MailAccountConfigTest {
         assertTrue(runCatching { config.copy(smtpPort = "").validated() }.isFailure)
         assertTrue(runCatching { config.copy(pop3Host = "https://pop.example.org").validated() }.isFailure)
     }
+
+    @Test fun o2ProfileReplacesStaleLoginAndRequiresVerificationForNewSecrets() {
+        val account = MailAccountConfig(address = " user@o2.pl ", login = "old").withO2Profile()
+        assertEquals("user@o2.pl", account.login)
+        val saved = account.validated()
+        assertTrue(account.needsO2Check(null, false))
+        assertTrue(account.needsO2Check(saved, true))
+        assertFalse(account.needsO2Check(saved, false))
+        assertTrue(account.copy(login = "other").needsO2Check(saved, false))
+        assertTrue(account.copy(imapPasswordMode = ImapPasswordMode.PLAIN).needsO2Check(saved, false))
+        assertFalse(account.withO2Profile(usePop3 = true).needsO2Check(saved, true))
+    }
 }
