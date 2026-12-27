@@ -249,18 +249,19 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             try {
                 generating = hasEngine
                 var completedMetrics: LocalReplyMetrics? = null
+                val plan = if (hasEngine && writing == null && target == null) withContext(Dispatchers.IO) {
+                    LegalContext.plan(profile, localContext, modelPrompt, question,
+                        legalInformationEntries.map { it.title to legalSourceText(context, it) })
+                } else LegalContext.Plan(if (target == null) localContext else emptyList(), "")
+                val legal = plan.sources
                 suspend fun infer(input: String): String? =
-                    (if (downloaded != null) downloaded.reply(input, if (target == null) localContext else emptyList(),
+                    (if (downloaded != null) downloaded.reply(input, plan.history,
                         { if (writing == null) provisionalReply = it }, { completedMetrics = it })
-                    else requireNotNull(management).generateLocalReply(input, if (target == null) localContext else emptyList(), onPreview = { text ->
+                    else requireNotNull(management).generateLocalReply(input, plan.history, onPreview = { text ->
                         if (writing == null) provisionalReply = text
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
                         profile = profile))
-                val legal = if (hasEngine && writing == null && target == null) withContext(Dispatchers.IO) {
-                    LegalContext.select(question, legalInformationEntries.map { it.title to legalSourceText(context, it) },
-                        LegalContext.budget(profile, localContext, modelPrompt))
-                } else ""
                 var generated = if (!hasEngine) localAssistantHelp(question) else infer(legal + modelPrompt) ?: run {
                     status = "Nie uzyskano odpowiedzi. Sprawdź model lub wybierz mniejszy profil."
                     return@launch
@@ -269,7 +270,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     val passes = AssistantPreferences.reviewPasses(context)
                     for (round in 2..passes) {
                         val input = "Sprawdź poprawność odpowiedzi na pytanie. Zwróć tylko poprawioną odpowiedź.\nPytanie: $question\nSzkic: $generated"
-                        if ((legal.isNotEmpty() && legal.toByteArray().size > LegalContext.budget(profile, localContext, input)) ||
+                        if ((legal.isNotEmpty() && legal.toByteArray().size > LegalContext.budget(profile, plan.history, input)) ||
                             input.length > profile.questionChars || completedMetrics?.endedByLimit == true) {
                             status = "Zakończono przed kolejną korektą z powodu limitu profilu."
                             break
@@ -298,6 +299,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 }
                 history = next
                 openChat(id)
+                if (plan.insufficient) status = "Znaleziono materiały prawne, ale zabrakło miejsca. Odpowiedź powstała bez nich. Skróć pytanie lub zwiększ kontekst."
                 try {
                     withContext(Dispatchers.IO) {
                         AppNotificationInbox.add(context, InboxCategory.CHATBOT, "Odpowiedź asystenta lokalnego", "Otwórz historię rozmów asystenta.")

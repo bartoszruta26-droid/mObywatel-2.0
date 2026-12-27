@@ -27,9 +27,30 @@ internal object LegalContext {
 
     private data class Hit(val title: String, val body: String, val score: Int)
 
+    data class Plan(val history: List<LlmMessage>, val sources: String, val insufficient: Boolean = false)
+
+    fun plan(profile: LocalReplyProfile, history: List<LlmMessage>, input: String, question: String,
+        documents: List<Pair<String, String>>): Plan {
+        val query = terms(question)
+        val hits = rank(query, documents)
+        if (hits.isEmpty()) return Plan(history, "")
+        // History is a suffix of complete user/assistant pairs. Never alter stored turns.
+        var retained = history
+        while (true) {
+            val sources = pack(query, hits, budget(profile, retained, input))
+            if (sources.isNotEmpty()) return Plan(retained, sources)
+            if (retained.size < 2) return Plan(history, "", insufficient = true)
+            retained = retained.drop(2)
+        }
+    }
+
     fun select(question: String, documents: List<Pair<String, String>>, bytes: Int): String {
         val query = terms(question)
-        if (query.isEmpty() || bytes < 250) return ""
+        return pack(query, rank(query, documents), bytes)
+    }
+
+    private fun rank(query: Set<String>, documents: List<Pair<String, String>>): List<Hit> {
+        if (query.isEmpty()) return emptyList()
         val hits = mutableListOf<Hit>()
         for ((title, raw) in documents) {
             val heading = terms(title).intersect(query).size
@@ -53,15 +74,29 @@ internal object LegalContext {
                 if (body[start].isLowSurrogate()) start++
             }
         }
+        return hits.sortedByDescending { it.score }
+    }
+
+    private fun pack(query: Set<String>, hits: List<Hit>, bytes: Int): String {
+        if (bytes < 250) return ""
         var result = ""
         var count = 0
-        for (hit in hits.sortedByDescending { it.score }) {
+        for (hit in hits) {
             val prefix = (if (count == 0) guide else result) + "[${count + 1}] ${hit.title}\n"
             val room = bytes - prefix.toByteArray().size - 10
-            if (room < 90) break
-            var body = hit.body.take(room)
+            if (room < 90) continue
+            var source = hit.body
+            if (source.toByteArray().size > room) {
+                val match = Regex("\\S+").findAll(source).firstOrNull { word ->
+                    terms(word.value).any { it in query }
+                } ?: continue
+                // Keep the matching word even when it occurs near the end of a chunk.
+                val start = source.lastIndexOf(' ', match.range.first - room / 4)
+                if (start >= 0) source = "…" + source.substring(start + 1)
+            }
+            var body = source.take(room)
             while (body.toByteArray().size > room) body = body.dropLast(1)
-            if (body.length < hit.body.length) {
+            if (body.length < source.length) {
                 val cut = body.lastIndexOf(' ')
                 if (cut < 60) continue
                 body = body.take(cut) + "…"
