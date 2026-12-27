@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -327,7 +329,23 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
     }
     selected?.let { contact ->
         AlertDialog(onDismissRequest = { selected = null }, title = { Text(contact.name) }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val numbers = remember(contact.vcard) { mailPhoneNumbers(contact.vcard) }
+                numbers.forEach { number ->
+                    Text(number)
+                    Row {
+                        TextButton(onClick = {
+                            runCatching { context.startActivity(mailPhoneIntent(number, sms = false)) }
+                                .onFailure { status = "Nie można otworzyć aplikacji telefonu." }
+                            selected = null
+                        }) { Text("Wybierz numer") }
+                        TextButton(onClick = {
+                            runCatching { context.startActivity(mailPhoneIntent(number, sms = true)) }
+                                .onFailure { status = "Nie można otworzyć aplikacji SMS." }
+                            selected = null
+                        }) { Text("Napisz SMS") }
+                    }
+                }
                 contact.emails.forEach { address ->
                     Text(address)
                     Row {
@@ -359,6 +377,7 @@ internal fun MailContactsScreen(account: MailAccountConfig, onBack: () -> Unit,
                     val intent = Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE)
                         .putExtra(ContactsContract.Intents.Insert.NAME, contact.name)
                         .putExtra(ContactsContract.Intents.Insert.EMAIL, contact.emails.firstOrNull().orEmpty())
+                    numbers.firstOrNull()?.let { intent.putExtra(ContactsContract.Intents.Insert.PHONE, it) }
                     runCatching { editAndroid.launch(intent) }.onFailure { status = "Brak systemowego edytora kontaktów." }
                     selected = null
                 }) { Text("Zapisz w kontaktach Androida") }
@@ -398,4 +417,22 @@ internal fun MailContactListFeedback(snapshot: MailContactSnapshot, total: Int, 
         Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall)
     }
+}
+
+private val mailPhonePattern = Regex("[+]?[0-9]{3,15}")
+
+internal fun mailPhoneNumbers(vcard: String): List<String> = runCatching {
+    ezvcard.Ezvcard.parse(vcard).first()?.telephoneNumbers.orEmpty()
+        .mapNotNull { it.text ?: it.uri?.toString()?.removePrefix("tel:") }
+        .map { it.filterNot { c -> c in " ()-." } }
+        .filter { mailPhonePattern.matches(it) }
+        .distinct()
+}.getOrDefault(emptyList())
+
+internal fun mailPhoneIntent(number: String, sms: Boolean): Intent {
+    require(mailPhonePattern.matches(number))
+    return Intent(
+        if (sms) Intent.ACTION_SENDTO else Intent.ACTION_DIAL,
+        android.net.Uri.fromParts(if (sms) "smsto" else "tel", number, null)
+    )
 }
