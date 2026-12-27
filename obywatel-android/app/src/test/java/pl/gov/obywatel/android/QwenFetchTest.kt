@@ -6,6 +6,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class QwenFetchTest {
+    @Test fun smallModelsHaveIndependentKeysAndRealisticMemoryFilter() {
+        val small = qwenPacks.filter { it.compact }
+        assertTrue(small.size >= 15)
+        assertEquals(2, small.count { it.onnx })
+        for (pack in small) {
+            assertEquals(pack, selectablePack(pack.key))
+            assertTrue(pack.fitsAvailable(2_000_000_000L, 200_000_000L))
+            assertFalse(pack.fitsAvailable(pack.requiredRam, 1))
+            assertTrue(pack.parts.all { '/' !in it.name && it.name == it.name.trim() })
+        }
+    }
+
     @Test fun polishModelFitsTabletFilterAndRequiresExactAnswer() {
         val pack = qwenPacks.single { it.repo == BIELIK_REPO }
         assertTrue(pack.tabletCandidate(8_000_000_000L))
@@ -16,7 +28,7 @@ class QwenFetchTest {
     }
 
     @Test fun packsHaveUniquePinnedParts() {
-        assertEquals(5, qwenPacks.map { it.key }.distinct().size)
+        assertEquals(qwenPacks.size, qwenPacks.map { it.key }.distinct().size)
         for (pack in qwenPacks) {
             assertTrue(pack.revision.matches(Regex("[a-f0-9]{40}")))
             assertEquals(pack.parts.size, pack.parts.map { it.name }.distinct().size)
@@ -37,7 +49,7 @@ class QwenFetchTest {
 
     @Test fun onlyPinnedSingleFilesCanBeSelected() {
         assertNull(selectablePack("unknown"))
-        assertNull(selectablePack(qwenPacks.single { it.parts.size > 1 }.key))
+        assertNull(selectablePack(qwenPacks.single { it.parts.size > 1 && !it.onnx }.key))
         for (pack in qwenPacks.filter { it.parts.size == 1 }) assertEquals(pack, selectablePack(pack.key))
     }
     @Test fun rejectsSameSizeCorruption() = kotlinx.coroutines.runBlocking {

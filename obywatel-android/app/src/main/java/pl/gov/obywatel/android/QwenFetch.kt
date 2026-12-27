@@ -12,9 +12,13 @@ import java.net.URL
 import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 
-internal data class QwenPart(val name: String, val size: Long, val hash: String)
-internal data class QwenPack(val title: String, val repo: String, val revision: String, val parts: List<QwenPart>) {
-    val key get() = "qwen-" + revision
+internal data class QwenPart(val name: String, val size: Long, val hash: String, val source: String? = null)
+internal data class QwenPack(val title: String, val repo: String, val revision: String, val parts: List<QwenPart>, val compact: Boolean = false) {
+    val onnx get() = parts.first().name.endsWith(".onnx")
+    val key get() = "qwen-" + revision + if (compact) "-" + parts.first().hash.take(16) else ""
+    val requiredRam get() = parts.first().size + if (onnx) 960_000_000L else 768_000_000L
+    fun fitsAvailable(available: Long, threshold: Long) =
+        (parts.size == 1 || onnx) && available - threshold > requiredRam
 }
 internal const val BIELIK_REPO = "second-state/Bielik-4.5B-v3.0-Instruct-GGUF"
 internal val qwenPacks = listOf(
@@ -29,7 +33,59 @@ internal val qwenPacks = listOf(
     QwenPack("Qwen4 35B A3B Q4", "ggml-org/Qwen4-35B-A3B-GGUF", "3491e7cd686ae33d406931faf76db98fc6cb9c06", listOf(
         QwenPart("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",10948032L,"3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c"),
         QwenPart("Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",27989660224L,"5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634"),
-        QwenPart("Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",4897230240L,"70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7")))
+        QwenPart("Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",4897230240L,"70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"))),
+    QwenPack("Qwen3 0.6B Q3_K_M • GGUF", "unsloth/Qwen3-0.6B-GGUF", "50968a4468ef4233ed78cd7c3de230dd1d61a56b", listOf(
+        QwenPart("Qwen3-0.6B-Q3_K_M.gguf", 347127488L, "30bb9f9222cf58c076277879881a24e7127a10be32076d76d8c70f8defc01f5d")), compact = true),
+    QwenPack("Qwen3 0.6B Q4_K_M • GGUF", "unsloth/Qwen3-0.6B-GGUF", "50968a4468ef4233ed78cd7c3de230dd1d61a56b", listOf(
+        QwenPart("Qwen3-0.6B-Q4_K_M.gguf", 396705472L, "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a")), compact = true),
+    QwenPack("Qwen3 0.6B Q5_K_M • GGUF", "unsloth/Qwen3-0.6B-GGUF", "50968a4468ef4233ed78cd7c3de230dd1d61a56b", listOf(
+        QwenPart("Qwen3-0.6B-Q5_K_M.gguf", 444415680L, "03c6e2127d155b89c21a512954010486b1e00e1a9eebdfad650d03b53ab4c74a")), compact = true),
+    QwenPack("Qwen3 0.6B Q6_K • GGUF", "unsloth/Qwen3-0.6B-GGUF", "50968a4468ef4233ed78cd7c3de230dd1d61a56b", listOf(
+        QwenPart("Qwen3-0.6B-Q6_K.gguf", 495107776L, "1c15a88244c9e852516e5ba0e394fc97f2182f1f2757413fb99fe6a9214c033b")), compact = true),
+    QwenPack("qwen2.5 0.5b instruct q2_k • GGUF", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
+        QwenPart("qwen2.5-0.5b-instruct-q2_k.gguf", 415182688L, "9ee36184e616dfc76df4f5dd66f908dbde6979524ae36e6cefb67f532f798cb8")), compact = true),
+    QwenPack("qwen2.5 0.5b instruct q3_k_m • GGUF", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
+        QwenPart("qwen2.5-0.5b-instruct-q3_k_m.gguf", 432041824L, "590d2479d401db206fe12a4562294d2de6211e06338a6e34fbad64b32f1469d0")), compact = true),
+    QwenPack("qwen2.5 0.5b instruct q4_0 • GGUF", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
+        QwenPart("qwen2.5-0.5b-instruct-q4_0.gguf", 428730208L, "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed")), compact = true),
+    QwenPack("qwen2.5 0.5b instruct q5_k_m • GGUF", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
+        QwenPart("qwen2.5-0.5b-instruct-q5_k_m.gguf", 522186592L, "041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55")), compact = true),
+    QwenPack("qwen2.5 0.5b instruct q6_k • GGUF", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
+        QwenPart("qwen2.5-0.5b-instruct-q6_k.gguf", 650379104L, "2f82233630c349ccf6b8daccf48f9a7865713d9f08a2eadfa456cebe9b97c7f5")), compact = true),
+    QwenPack("qwen2.5 0.5b instruct q8_0 • GGUF", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", listOf(
+        QwenPart("qwen2.5-0.5b-instruct-q8_0.gguf", 675710816L, "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e")), compact = true),
+    QwenPack("smollm2 360m instruct q8_0 • GGUF", "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF", "593b5a2e04c8f3e4ee880263f93e0bd2901ad47f", listOf(
+        QwenPart("smollm2-360m-instruct-q8_0.gguf", 386404992L, "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201")), compact = true),
+    QwenPack("SmolLM2 135M Instruct Q4_K_M • GGUF", "bartowski/SmolLM2-135M-Instruct-GGUF", "09816acd5d99df7be770d85ea30822623dab342c", listOf(
+        QwenPart("SmolLM2-135M-Instruct-Q4_K_M.gguf", 105454432L, "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d")), compact = true),
+    QwenPack("SmolLM2 135M Instruct Q8_0 • GGUF", "bartowski/SmolLM2-135M-Instruct-GGUF", "09816acd5d99df7be770d85ea30822623dab342c", listOf(
+        QwenPart("SmolLM2-135M-Instruct-Q8_0.gguf", 144811360L, "5a1395716f7913741cc51d98581b9b1228d80987a9f7d3664106742eb06bba83")), compact = true),
+    QwenPack("Qwen2.5 Coder 0.5B Instruct Q4_K_M • GGUF", "bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF", "69a2c192eed24297fb09a34d8ba948b8624cc3e2", listOf(
+        QwenPart("Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf", 397808288L, "0128e77564e43d40682f82d7ebe8a9abdf0c24c8f55fa85629f8cc156b1b6560")), compact = true),
+    QwenPack("Llama 3.2 1B Instruct Q4_K_M • GGUF", "bartowski/Llama-3.2-1B-Instruct-GGUF", "067b946cf014b7c697f3654f621d577a3e3afd1c", listOf(
+        QwenPart("Llama-3.2-1B-Instruct-Q4_K_M.gguf", 807694464L, "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83")), compact = true),
+    QwenPack("DeepSeek R1 Distill Qwen 1.5B Q2_K • GGUF", "bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF", "9cc28b17e86fa2415fcb070f8ee5ec27c965aa61", listOf(
+        QwenPart("DeepSeek-R1-Distill-Qwen-1.5B-Q2_K.gguf", 752880224L, "902a0f3910078db0fdb1cf58686d36160794b96e4698eae577fb18b35f2b0d87")), compact = true),
+    QwenPack("Qwen2.5 0.5B Instruct • ONNX INT8", "onnx-community/Qwen2.5-0.5B-Instruct", "516c8d04add8a80c5228f32102b57953b8d421a9", listOf(
+        QwenPart("model_int8.onnx", 512096557L, "41834041ab1b29eff9fc592f1a29a1844133aea35832ea9fa91682be13016100", "onnx-community/Qwen2.5-0.5B-Instruct/resolve/516c8d04add8a80c5228f32102b57953b8d421a9/onnx/model_int8.onnx"),
+        QwenPart("qwen2.5-0.5b-instruct-q2_k.gguf", 415182688L, "9ee36184e616dfc76df4f5dd66f908dbde6979524ae36e6cefb67f532f798cb8", "Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q2_k.gguf")), compact = true),
+    QwenPack("Qwen3 0.6B • ONNX INT8", "onnx-community/Qwen3-0.6B-ONNX", "558750086ed49d78cb701ed6fa85af33fd16453f", listOf(
+        QwenPart("model_int8.onnx", 617687478L, "d93222c672992a398eeea3a4a1ca025738efd9a18ba5f1691419ff8ae23a8e75", "onnx-community/Qwen3-0.6B-ONNX/resolve/558750086ed49d78cb701ed6fa85af33fd16453f/onnx/model_int8.onnx"),
+        QwenPart("Qwen3-0.6B-Q3_K_M.gguf", 347127488L, "30bb9f9222cf58c076277879881a24e7127a10be32076d76d8c70f8defc01f5d", "unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q3_K_M.gguf")), compact = true),
+    QwenPack("Qwen2 0.5B Instruct Q4_K_M • GGUF", "bartowski/Qwen2-0.5B-Instruct-GGUF", "a641934b5ba7a4b798fdc6aaf1138ce156ae7da1", listOf(
+        QwenPart("Qwen2-0.5B-Instruct-Q4_K_M.gguf", 397805248L, "ca7490f00135c413e0827cbc27333985f937188c19caa2321365644211a3ed4a")), compact = true),
+    QwenPack("SmolLM2 360M Instruct Q4_K_M • GGUF", "bartowski/SmolLM2-360M-Instruct-GGUF", "7be6f65f1db715fe5dc5a4634c0d459b4eed42ec", listOf(
+        QwenPart("SmolLM2-360M-Instruct-Q4_K_M.gguf", 270590880L, "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2")), compact = true),
+    QwenPack("Qwen2.5 1.5B Instruct Q2_K • GGUF", "bartowski/Qwen2.5-1.5B-Instruct-GGUF", "9eadc66189c7641e1ddd226b8267a9119b2ce2d4", listOf(
+        QwenPart("Qwen2.5-1.5B-Instruct-Q2_K.gguf", 676304992L, "a8880f0de2348db67d00519ef7f4b40326ef67012bf5f2e90bd1d47474e2355c")), compact = true),
+    QwenPack("LFM2 350M Q4_K_M • GGUF", "unsloth/LFM2-350M-GGUF", "d70a1c657baf5aff4a2258488fa8c5884b595bb6", listOf(
+        QwenPart("LFM2-350M-Q4_K_M.gguf", 229309152L, "15ded463c01b6b6f6fe6a5f8ea6b87902aef9f7191bcc9c110c5591fe2f69282")), compact = true),
+    QwenPack("LFM2 700M Q4_K_M • GGUF", "unsloth/LFM2-700M-GGUF", "f1cc67b22f34795733c55660690475889641d181", listOf(
+        QwenPart("LFM2-700M-Q4_K_M.gguf", 468624096L, "1f1672fa163d9d6784c87172e8f53ea0ca41bbaeb01391636bc4e40d18b8f1d9")), compact = true),
+    QwenPack("gemma 3 270m it Q4_K_M • GGUF", "unsloth/gemma-3-270m-it-GGUF", "c90975dbd40c0c7b275fefaae758c3415c906238", listOf(
+        QwenPart("gemma-3-270m-it-Q4_K_M.gguf", 253115424L, "b1baabd6b729e4041822220d3e648e00d99cac5df86b10dffb77bcccf0688e39")), compact = true),
+    QwenPack("gemma 3 1b it Q4_K_M • GGUF", "unsloth/gemma-3-1b-it-GGUF", "f0b45be0aac41bd6a100a4b5734cad5f67255bfb", listOf(
+        QwenPart("gemma-3-1b-it-Q4_K_M.gguf", 806058272L, "8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd")), compact = true)
 )
 
 // Conservative initial filter only. File size cannot prove runtime support.
@@ -58,7 +114,12 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
                     ensureActive()
                     val file = File(dir,p.name)
                     val temp = File(dir,p.name+".part")
-                    if (file.length() == p.size) continue
+                    if (file.length() == p.size) {
+                        try {
+                            verifyQwenFile(file.canonicalFile, p)
+                            continue
+                        } catch (_: IllegalArgumentException) { check(file.delete()) }
+                    }
                     if (temp.length() > p.size) temp.delete()
                     if (temp.length() < p.size) fetch(pack,p,temp)
                     if (temp.length() != p.size) throw java.io.IOException()
@@ -87,7 +148,8 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
 
     private suspend fun fetch(pack: QwenPack, p: QwenPart, temp: File) {
         val offset = temp.length()
-        var url = URL("https://huggingface.co/${pack.repo}/resolve/${pack.revision}/${p.name}?download=true")
+        val source = p.source ?: "${pack.repo}/resolve/${pack.revision}/${p.name}"
+        var url = URL("https://huggingface.co/$source?download=true")
         repeat(6) {
             require(url.protocol == "https" && (url.host == "huggingface.co" ||
                 url.host.endsWith(".huggingface.co") || url.host.endsWith(".hf.co")))
@@ -129,7 +191,7 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
 @Composable
 internal fun QwenDownloads(context: Context) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { open = !open }) { Text("Automatyczne pobieranie modeli: Bielik i Qwen") }
+    OutlinedButton(onClick = { open = !open }) { Text("Modele lokalne • GGUF i ONNX") }
     if (!open) return
     Text("Pobieranie w tle w sieci bez limitu danych. Wstrzymanie zachowuje części. Pliki prywatne po sprawdzeniu SHA-256 nie są automatycznie aktywowane w silniku.")
     val scope = rememberCoroutineScope()
@@ -146,17 +208,18 @@ internal fun QwenDownloads(context: Context) {
     }
     if (notice.isNotBlank()) Text(notice)
     val wm = remember(context) { WorkManager.getInstance(context) }
-    val memory = remember(context) {
-        android.app.ActivityManager.MemoryInfo().also {
-            context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
-        }
+    fun memoryNow() = android.app.ActivityManager.MemoryInfo().also {
+        context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
     }
+    var memory by remember(context) { mutableStateOf(memoryNow()) }
     var all by remember { mutableStateOf(false) }
-    Text("RAM widoczny dla Androida: " + memory.totalMem / 1000000 + " MB. Filtr pokazuje pliki do połowy RAM. To nie gwarantuje uruchomienia.")
-    TextButton(onClick = { all = !all }) {
-        Text(if (all) "Włącz filtr RAM" else "Pokaż też duże modele i ich pobrania")
-    }
-    for (pack in qwenPacks.filter { all || it.tabletCandidate(memory.totalMem) }) key(pack.key) {
+    Text("Wolne RAM: ${memory.availMem / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
+    Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
+    TextButton(onClick = { memory = memoryNow() }) { Text("Odśwież dostępny RAM") }
+    TextButton(onClick = { all = !all }) { Text(if (all) "Filtruj według wolnego RAM" else "Pokaż wszystkie modele") }
+    for (pack in qwenPacks.sortedBy { it.requiredRam }.filter {
+        all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold)
+    }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
         val jobs by flow.collectAsState(initial = emptyList())
         val running = jobs.firstOrNull { !it.state.isFinished }
@@ -183,14 +246,18 @@ internal fun QwenDownloads(context: Context) {
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
-        if (!pack.tabletCandidate(memory.totalMem)) Text("Duży model poza limitem profilu tabletu.")
+        if (!pack.fitsAvailable(memory.availMem, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
+        if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
         when {
             running != null -> {
                 Text(if (running.state == WorkInfo.State.RUNNING) "Pobieranie i weryfikacja" else "W kolejce")
                 TextButton(onClick = { wm.cancelUniqueWork(pack.key) }) { Text("Wstrzymaj") }
             }
             complete -> {
-                if (pack.parts.size != 1) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
+                if (selected != pack) TextButton(enabled = !testing, onClick = {
+                    complete = false
+                }) { Text("Ponownie sprawdź lub napraw pobranie") }
+                if (pack.parts.size != 1 && !pack.onnx) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
                 else Button(enabled = !testing, onClick = {
                     testing = true
                     notice = "Sprawdzam SHA-256, pamięć i generowanie: " + pack.title

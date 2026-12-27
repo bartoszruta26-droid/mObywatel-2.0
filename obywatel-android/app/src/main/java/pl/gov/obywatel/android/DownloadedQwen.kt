@@ -11,7 +11,7 @@ import pl.gov.obywatel.android.ai.assistant.data.*
 import pl.gov.obywatel.android.ai.assistant.domain.LlmModelId
 
 internal fun selectablePack(key: String?): QwenPack? =
-    qwenPacks.singleOrNull { it.key == key && it.parts.size == 1 }
+    qwenPacks.singleOrNull { it.key == key && (it.parts.size == 1 || it.onnx) }
 
 internal fun activeQwen(context: Context): QwenPack? =
     selectablePack(context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).getString("checked", null))
@@ -20,14 +20,14 @@ internal fun downloadedModelFile(root: File, pack: QwenPack): File {
     require(selectablePack(pack.key) == pack)
     // Only the Android-owned root may be an alias. Reject links below it.
     val dir = File(root.canonicalFile, pack.key)
-    val file = File(dir, pack.parts.single().name)
+    val file = File(dir, pack.parts.first().name)
     require(dir.canonicalFile == dir && file.canonicalFile == file) { "Nieprawidłowa ścieżka pliku modelu." }
     return file
 }
 
 internal suspend fun verifyQwenFile(file: File, part: QwenPart) {
-    require(file.isFile && file.canRead()) { "Brak dostępnego pliku GGUF. Sprawdź pobieranie." }
-    require(file.length() == part.size) { "Niepełny plik GGUF. Pobrano ${file.length()} z ${part.size} bajtów." }
+    require(file.isFile && file.canRead()) { "Brak dostępnego pliku modelu. Sprawdź pobieranie." }
+    require(file.length() == part.size) { "Niepełny plik modelu. Pobrano ${file.length()} z ${part.size} bajtów." }
     require(file.canonicalFile == file.absoluteFile) { "Ścieżka modelu zmieniła się." }
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
@@ -46,7 +46,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     private val id = LlmModelId(pack.key)
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {}): LlamaCppProvider {
         require(selectablePack(pack.key) == pack)
-        val part = pack.parts.single()
+        val part = pack.parts.first()
         return LlamaCppProvider(models = LlamaModelSource { requested ->
             require(requested == id)
             val file = try { downloadedModelFile(context.noBackupFilesDir, pack) } catch (e: Exception) {
@@ -56,16 +56,20 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             val modified = file.lastModified()
             try {
                 verifyQwenFile(file, part)
+                if (pack.onnx) {
+                    val vocabulary = pack.parts.last()
+                    verifyQwenFile(File(file.parentFile, vocabulary.name), vocabulary)
+                }
             } catch (e: IllegalArgumentException) {
                 report(e.message ?: "Nie można zweryfikować modelu.")
                 throw e
             } catch (e: java.io.IOException) {
-                report("Błąd odczytu pliku GGUF.")
+                report("Błąd odczytu pliku modelu.")
                 throw e
             }
             val memory = ActivityManager.MemoryInfo()
             requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(memory)
-            val needed = part.size + memory.threshold + 768_000_000L
+            val needed = pack.requiredRam + memory.threshold
             if (memory.lowMemory || memory.availMem <= needed) {
                 report("Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, wymagane ponad ${needed / 1000000} MB. Zamknij inne aplikacje.")
                 throw IllegalStateException("Insufficient model memory")
@@ -77,6 +81,8 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 }
                 check(testing || activeQwen(context) == pack)
             }
+        }, bridgeFactory = {
+            if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else LlamaJniBridge
         }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
     }
 
@@ -103,7 +109,8 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
 
     suspend fun reply(question: String, history: List<pl.gov.obywatel.android.ai.assistant.domain.LlmMessage>, preview: (String) -> Unit, metrics: (LocalReplyMetrics) -> Unit): String? =
         LocalInferenceAdmission.shared.runOrBusy({ null }) {
-            val profile = AssistantPreferences.replyProfile(context)
+            val requested = AssistantPreferences.replyProfile(context)
+            val profile = if (pack.onnx && requested.contextTokens > 2048) LocalReplyProfile.EXTENDED else requested
             val engine = provider(profile.contextTokens, AssistantPreferences.effectiveInferenceThreads(context), false)
             LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile)
         }
