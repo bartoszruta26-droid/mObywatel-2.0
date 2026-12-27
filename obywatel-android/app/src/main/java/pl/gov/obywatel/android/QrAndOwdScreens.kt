@@ -445,6 +445,9 @@ private fun OwdHubScreen() {
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Generatory kodów i Obywatelska Wymiana Danych", color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall)
+        InlineMenuEntry("Czytnik NFC", "Odczytaj tekst lub adres HTTPS ze znacznika.", "qr-nfc-reader") { collapse ->
+            NfcReaderPanel(collapse)
+        }
         InlineMenuEntry("Wizytówka kontaktowa vCard 4.0", "Dane osoby lub organizacji, zapis VCF i kod QR.", "qr-contact-card") { collapse ->
             ContactBusinessCardScreen(embedded = true, onBack = collapse)
         }

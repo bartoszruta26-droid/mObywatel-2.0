@@ -159,7 +159,7 @@ internal object AndroidIntegrationPlan {
         "documents_provider", "provider_root", "provider_attachment", "provider_revoke",
         "view_external", "share_mail", "share_cloud", "share_messenger",
         "share_single", "share_multiple", "file_provider", "saf", "create_document",
-        "widget_mail", "widget_transactions", "widget_receipt", "widgets", "quick_settings", "calendar",
+        "widget_mail", "widget_transactions", "widget_receipt", "widgets", "quick_settings", "calendar", "nfc",
         "print_framework", "share_print",
         "open_document", "share_receipt", "pdf_sign", "pdf_verify",
         "photo_picker", "camera_scan", "contacts", "vcard",
