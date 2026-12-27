@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class QwenFetchTest {
+    @Test fun distillVariantsDoNotShareInstallationOrWorkKeys() {
+        val variants = qwenPacks.filter { it.repo == "piskle/Qwen3.8-0.6B-GGUF" }
+        assertEquals(8, variants.size)
+        assertEquals(8, variants.map { it.key }.distinct().size)
+        assertTrue(variants.all { it.fitsAvailable(2_000_000_000L, 400_000_000L) })
+        assertFalse(variants.any { it.fitsAvailable(900_000_000L, 100_000_000L) })
+    }
+
     @Test fun smallModelsHaveIndependentKeysAndRealisticMemoryFilter() {
         val small = qwenPacks.filter { it.compact }
         assertTrue(small.size >= 15)

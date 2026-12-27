@@ -85,7 +85,23 @@ internal val qwenPacks = listOf(
     QwenPack("gemma 3 270m it Q4_K_M • GGUF", "unsloth/gemma-3-270m-it-GGUF", "c90975dbd40c0c7b275fefaae758c3415c906238", listOf(
         QwenPart("gemma-3-270m-it-Q4_K_M.gguf", 253115424L, "b1baabd6b729e4041822220d3e648e00d99cac5df86b10dffb77bcccf0688e39")), compact = true),
     QwenPack("gemma 3 1b it Q4_K_M • GGUF", "unsloth/gemma-3-1b-it-GGUF", "f0b45be0aac41bd6a100a4b5734cad5f67255bfb", listOf(
-        QwenPart("gemma-3-1b-it-Q4_K_M.gguf", 806058272L, "8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd")), compact = true)
+        QwenPart("gemma-3-1b-it-Q4_K_M.gguf", 806058272L, "8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q2_K_L • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q2_K_L.gguf", 333918752L, "58e3e2b98b29a5c5fc0acbe8efa0dc3b8e93606654b82e0aace108d677f62d79")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q3_K_M • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q3_K_M.gguf", 347127328L, "cd877195d4a13704f80397370e32b3c7b051bfd398a8a981c588a8b090a4032d")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q4_0 • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q4_0.gguf", 381566496L, "532ddf6792a67fddb515c4777f474071744347da304eeef47ac8468a845d3e5a")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q4_1 • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q4_1.gguf", 409091616L, "ca3345eec83aa0f2dafe2f54218a0bb3f0edcac393a2fd8f956d0e30e739f198")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q4_K_M • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q4_K_M.gguf", 396705312L, "9c1f8107f01ee0f59cb24d4c357ee62faa180543f842dfc170ffa208448073ca")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q5_K_M • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q5_K_M.gguf", 444415520L, "6e02d2efb14f7518271e0a1e18871c2ec9ca68efab0945f2906cb6069019f2db")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q6_K • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q6_K.gguf", 495107616L, "bd23ebf90bbe597d54922b4894782f47e6e7f0f6d25d2b7eaa0c5d325d6a93f5")), compact = true),
+    QwenPack("Qwen3.8 Distill 0.6B • Q8_0 • GGUF", "piskle/Qwen3.8-0.6B-GGUF", "387b0dd7f002377ea013eee98e54a512e48954e9", listOf(
+        QwenPart("Qwen3.8-0.6B.Q8_0.gguf", 639447584L, "772b7a8b01bb4cfd18dff931f8f1c083dc9dfb05262158cf0aeba68d05476c22")), compact = true)
 )
 
 // Conservative initial filter only. File size cannot prove runtime support.
@@ -217,7 +233,12 @@ internal fun QwenDownloads(context: Context) {
     Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
     TextButton(onClick = { memory = memoryNow() }) { Text("Odśwież dostępny RAM") }
     TextButton(onClick = { all = !all }) { Text(if (all) "Filtruj według wolnego RAM" else "Pokaż wszystkie modele") }
-    for (pack in qwenPacks.sortedBy { it.requiredRam }.filter {
+    var distillOnly by remember { mutableStateOf(false) }
+    TextButton(onClick = { distillOnly = !distillOnly }) {
+        Text(if (distillOnly) "Wróć do pełnej listy" else "Tylko Qwen3.8 Distill")
+    }
+    if (distillOnly) Text("Eksperymentalna destylacja Qwen3 0.6B od piskle. Język treningu: angielski. Na początek wybierz Q4_K_M i profil Standardowy.")
+    for (pack in qwenPacks.filter { !distillOnly || it.repo == "piskle/Qwen3.8-0.6B-GGUF" }.sortedBy { it.requiredRam }.filter {
         all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold)
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
