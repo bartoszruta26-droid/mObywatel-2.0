@@ -99,37 +99,7 @@ fun LegalInformationScreen(onBack: () -> Unit) {
                         }
                     }
                 } else {
-                    val rawText = when (selected.id) {
-                        "identity_evidence_guide" -> runCatching {
-                            context.assets.open("content/identity_evidence_guide.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        }.getOrDefault("Nie można odczytać opracowania o dowodach tożsamości.")
-                        "academic_professorship_guide" -> runCatching {
-                            context.assets.open("content/academic_professorship_guide.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        }.getOrDefault("Nie można odczytać opracowania o profesurze.")
-                        "vat" -> """VAT — EKSPORT, ODLICZENIE I ZWROT
-
-Stawka 0% przy eksporcie towarów
-Art. 2 pkt 8 i art. 41 ust. 4–9 i 11 ustawy o VAT oraz art. 146 ust. 1 lit. a–b dyrektywy 2006/112/WE: eksport bezpośredni lub pośredni wymaga spełnienia ustawowych przesłanek, w tym wywozu poza UE i odpowiedniego potwierdzenia celnego. Sam zamiar wywozu nie wystarcza. Art. 41 ust. 6–9 reguluje terminy uzyskania dowodu, rozliczenie i późniejszą korektę.
-
-Odliczenie i zwrot podatku
-Art. 86–87 ustawy o VAT oraz art. 168–169 dyrektywy: odliczenie podatku naliczonego zależy od statusu podatnika, związku zakupów z czynnościami dającymi prawo do odliczenia oraz pozostałych przesłanek i ograniczeń ustawowych. Eksport opodatkowany stawką 0% może zachować prawo do odliczenia. Nie istnieje odrębne automatyczne prawo do „odpisu 0%”. Zwrot nadwyżki podatku podlega odrębnym warunkom.
-
-Pomoc humanitarna
-Art. 146 ust. 1 lit. c i ust. 2 dyrektywy przewiduje szczególną regulację dostaw na rzecz uznanych organizacji wywożących towary poza UE w ramach działalności humanitarnej, dobroczynnej lub edukacyjnej. Należy sprawdzić krajowe przepisy wykonawcze i warunki uznania organizacji. Sam cel dobroczynny lub posiadanie dokumentu w aplikacji nie nadaje uprawnienia podatkowego.
-
-Osoby fizyczne
-Zakup prywatny lub zakup na rzecz potrzebujących nie daje automatycznie prawa do odliczenia VAT. Zwolnienie podmiotowe, stawka 0% i procedura TAX FREE to odrębne instytucje. Przy TAX FREE obowiązują szczególne warunki art. 126–130 ustawy.
-
-Źródła urzędowe do weryfikacji aktualnego brzmienia
-https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20040540535
-https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32006L0112
-https://www.podatki.gov.pl/vat/
-
-Informacja ogólna, nie decyzja podatkowa. Przed transakcją należy zweryfikować aktualne przepisy i dokumenty.""".trimIndent()
-                        else -> OfficialDocumentContentRepository.legalText(context, selected.id,
-                            if (selected.id == "legal_information") "Treść informacji prawnych nie jest dostępna."
-                            else "Treść opracowania nie jest dostępna.")
-                    }
+                    val rawText = legalSourceText(context, selected)
                     val displayedText = if (selected.id in setOf("mandate_statute", "pfc_legal_framework_summary", "detailed_pfc_model", "catholic_university_legal_framework"))
                         markdownToDisplayText(rawText) else rawText
                     LegalPdfExportButton(selected, displayedText)
@@ -175,3 +145,35 @@ private fun markdownToDisplayText(markdown: String): String =
         .joinToString("\n")
         .replace(Regex("\\n{3,}"), "\n\n")
         .trim()
+
+internal fun legalSourceText(context: android.content.Context, selected: LegalInformationEntry): String = when (selected.id) {
+    "identity_evidence_guide" -> runCatching {
+        context.assets.open("content/identity_evidence_guide.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }.getOrDefault("Nie można odczytać opracowania o dowodach tożsamości.")
+    "academic_professorship_guide" -> runCatching {
+        context.assets.open("content/academic_professorship_guide.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }.getOrDefault("Nie można odczytać opracowania o profesurze.")
+    "vat" -> """VAT — EKSPORT, ODLICZENIE I ZWROT
+
+Stawka 0% przy eksporcie towarów
+Art. 2 pkt 8 i art. 41 ust. 4–9 i 11 ustawy o VAT oraz art. 146 ust. 1 lit. a–b dyrektywy 2006/112/WE: eksport bezpośredni lub pośredni wymaga spełnienia ustawowych przesłanek, w tym wywozu poza UE i odpowiedniego potwierdzenia celnego. Sam zamiar wywozu nie wystarcza. Art. 41 ust. 6–9 reguluje terminy uzyskania dowodu, rozliczenie i późniejszą korektę.
+
+Odliczenie i zwrot podatku
+Art. 86–87 ustawy o VAT oraz art. 168–169 dyrektywy: odliczenie podatku naliczonego zależy od statusu podatnika, związku zakupów z czynnościami dającymi prawo do odliczenia oraz pozostałych przesłanek i ograniczeń ustawowych. Eksport opodatkowany stawką 0% może zachować prawo do odliczenia. Nie istnieje odrębne automatyczne prawo do „odpisu 0%”. Zwrot nadwyżki podatku podlega odrębnym warunkom.
+
+Pomoc humanitarna
+Art. 146 ust. 1 lit. c i ust. 2 dyrektywy przewiduje szczególną regulację dostaw na rzecz uznanych organizacji wywożących towary poza UE w ramach działalności humanitarnej, dobroczynnej lub edukacyjnej. Należy sprawdzić krajowe przepisy wykonawcze i warunki uznania organizacji. Sam cel dobroczynny lub posiadanie dokumentu w aplikacji nie nadaje uprawnienia podatkowego.
+
+Osoby fizyczne
+Zakup prywatny lub zakup na rzecz potrzebujących nie daje automatycznie prawa do odliczenia VAT. Zwolnienie podmiotowe, stawka 0% i procedura TAX FREE to odrębne instytucje. Przy TAX FREE obowiązują szczególne warunki art. 126–130 ustawy.
+
+Źródła urzędowe do weryfikacji aktualnego brzmienia
+https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20040540535
+https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32006L0112
+https://www.podatki.gov.pl/vat/
+
+Informacja ogólna, nie decyzja podatkowa. Przed transakcją należy zweryfikować aktualne przepisy i dokumenty.""".trimIndent()
+    else -> OfficialDocumentContentRepository.legalText(context, selected.id,
+        if (selected.id == "legal_information") "Treść informacji prawnych nie jest dostępna."
+        else "Treść opracowania nie jest dostępna.")
+}

@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import pl.gov.obywatel.android.ai.speech.dictation.LocalDictationPanel
 import pl.gov.obywatel.android.ai.catalog.VerifiedModelManagement
+import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyMetrics
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
 
@@ -136,7 +137,14 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             }
         }
     }
-    val profile = remember(context) { AssistantPreferences.replyProfile(context) }
+    val requestedProfile = remember(context) { AssistantPreferences.replyProfile(context) }
+    val profile = if (downloaded?.pack?.onnx == true && requestedProfile.contextTokens > 2048)
+        LocalReplyProfile.EXTENDED else requestedProfile
+    var sources by remember(selectedId) { mutableStateOf("") }
+    if (sources.isNotEmpty()) AlertDialog(onDismissRequest = { sources = "" },
+        title = { Text("Fragmenty przekazane modelowi") },
+        text = { Text(sources, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { sources = "" }) { Text("Zamknij") } })
     var pass by remember { mutableIntStateOf(0) }
     var targetMenu by remember { mutableStateOf(false) }
     var externalStatus by remember { mutableStateOf("") }
@@ -249,7 +257,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
                         profile = profile))
-                var generated = if (!hasEngine) localAssistantHelp(question) else infer(modelPrompt) ?: run {
+                val legal = if (hasEngine && writing == null && target == null) withContext(Dispatchers.IO) {
+                    LegalContext.select(question, legalInformationEntries.map { it.title to legalSourceText(context, it) },
+                        LegalContext.budget(profile, localContext, modelPrompt))
+                } else ""
+                var generated = if (!hasEngine) localAssistantHelp(question) else infer(legal + modelPrompt) ?: run {
                     status = "Nie uzyskano odpowiedzi. Sprawdź model lub wybierz mniejszy profil."
                     return@launch
                 }
@@ -257,13 +269,14 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     val passes = AssistantPreferences.reviewPasses(context)
                     for (round in 2..passes) {
                         val input = "Sprawdź poprawność odpowiedzi na pytanie. Zwróć tylko poprawioną odpowiedź.\nPytanie: $question\nSzkic: $generated"
-                        if (input.length > profile.questionChars || completedMetrics?.endedByLimit == true) {
+                        if ((legal.isNotEmpty() && legal.toByteArray().size > LegalContext.budget(profile, localContext, input)) ||
+                            input.length > profile.questionChars || completedMetrics?.endedByLimit == true) {
                             status = "Zakończono przed kolejną korektą z powodu limitu profilu."
                             break
                         }
                         pass = round
                         val previous = completedMetrics
-                        val revised = infer(input)
+                        val revised = infer(legal + input)
                         if (revised.isNullOrBlank() || completedMetrics?.endedByLimit == true) {
                             completedMetrics = previous
                             status = "Zachowano ostatnią pełną odpowiedź."
@@ -280,7 +293,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     AssistantHistoryStore.update(context) { saved ->
                         val withChat = if (existingId == null) saved.addChat(id, null, System.currentTimeMillis()) else saved
                         withChat.appendTurn(id, question, reply, System.currentTimeMillis(),
-                            endedByLimit = completedMetrics?.endedByLimit == true)
+                            endedByLimit = completedMetrics?.endedByLimit == true, legalSources = legal)
                     }
                 }
                 history = next
@@ -425,6 +438,9 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                             Box {
                                 ChatAction(Icons.Filled.MoreHoriz, "Opcje") { more = true }
                                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                    if (message.legalSources.isNotBlank()) DropdownMenuItem(
+                                        text = { Text("Materiały prawne") },
+                                        onClick = { more = false; sources = message.legalSources })
                                     DropdownMenuItem(text = { Text("Edytuj jako nową wiadomość") },
                                         enabled = canUse && message.text.length <= profile.questionChars, onClick = {
                                             more = false

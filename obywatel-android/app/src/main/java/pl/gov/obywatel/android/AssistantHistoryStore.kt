@@ -7,10 +7,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-internal data class AssistantHistoryMessage(val user: Boolean, val text: String, val endedByLimit: Boolean = false) {
+internal data class AssistantHistoryMessage(val user: Boolean, val text: String, val endedByLimit: Boolean = false,
+    val legalSources: String = "") {
     init { require(!user || !endedByLimit) }
 
     fun toJson(): JSONObject = JSONObject().put("user", user).put("text", text).apply {
+        if (legalSources.isNotBlank()) put("legalSources", legalSources)
         if (endedByLimit) put("endedByLimit", true)
     }
 
@@ -19,7 +21,8 @@ internal data class AssistantHistoryMessage(val user: Boolean, val text: String,
             val user = item.getBoolean("user")
             // Existing version-1 histories omit this optional flag.
             return AssistantHistoryMessage(user, item.getString("text"),
-                endedByLimit = !user && item.opt("endedByLimit") == true)
+                endedByLimit = !user && item.opt("endedByLimit") == true,
+                legalSources = if (user) "" else item.optString("legalSources", ""))
         }
     }
 }
@@ -67,7 +70,7 @@ internal data class AssistantHistory(
         return copy(chats = chats + AssistantConversation(id, "Nowa rozmowa", project, now), lastId = id)
     }
 
-    fun appendTurn(id: String, question: String, answer: String, now: Long, endedByLimit: Boolean = false): AssistantHistory {
+    fun appendTurn(id: String, question: String, answer: String, now: Long, endedByLimit: Boolean = false, legalSources: String = ""): AssistantHistory {
         require(question.isNotBlank() && question.length <= 40000 && answer.isNotBlank() && answer.length <= 81920)
         val chat = chats.single { it.id == id }
         require(chat.messages.size <= 198) { "Limit 100 tur rozmowy. Utwórz nową rozmowę." }
@@ -75,7 +78,7 @@ internal data class AssistantHistory(
             question.length + answer.length <= 4_000_000L) { "Limit historii. Usuń niepotrzebne rozmowy." }
         val changed = chat.copy(title = if (chat.messages.isEmpty() && chat.title == "Nowa rozmowa")
             question.replace(Regex("\\s+"), " ").take(80) else chat.title,
-            updatedAt = now, messages = chat.messages + listOf(AssistantHistoryMessage(true, question), AssistantHistoryMessage(false, answer, endedByLimit)))
+            updatedAt = now, messages = chat.messages + listOf(AssistantHistoryMessage(true, question), AssistantHistoryMessage(false, answer, endedByLimit, legalSources)))
         return copy(chats = chats.map { if (it.id == id) changed else it }, lastId = id)
     }
 
