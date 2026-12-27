@@ -29,7 +29,10 @@ class QwenFetchTest {
         assertEquals(2, small.count { it.onnx })
         for (pack in small) {
             assertEquals(pack, selectablePack(pack.key))
-            assertTrue(pack.fitsAvailable(2_000_000_000L, 200_000_000L))
+            val expected = pack.parts.sumOf { it.size } + if (pack.onnx) 960_000_000L else 768_000_000L
+            assertEquals(expected, pack.requiredRam)
+            assertEquals(expected < 1_800_000_000L, pack.fitsAvailable(2_000_000_000L, 200_000_000L))
+            assertTrue(pack.fitsAvailable(expected + 1, 0L))
             assertFalse(pack.fitsAvailable(pack.requiredRam, 1))
             assertTrue(pack.parts.all { '/' !in it.name && it.name == it.name.trim() })
         }

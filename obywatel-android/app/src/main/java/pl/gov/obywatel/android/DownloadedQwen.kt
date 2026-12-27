@@ -4,6 +4,11 @@ package pl.gov.obywatel.android
 
 import android.content.Context
 import android.app.ActivityManager
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.*
+import kotlinx.coroutines.tasks.await
+import pl.gov.obywatel.android.ai.assistant.domain.LlmMessage
+import pl.gov.obywatel.android.ai.assistant.domain.LlmContentPart
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.*
@@ -14,7 +19,9 @@ internal fun selectablePack(key: String?): QwenPack? =
     qwenPacks.singleOrNull { it.key == key && (it.parts.size == 1 || it.onnx) }
 
 internal fun activeQwen(context: Context): QwenPack? =
-    selectablePack(context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).getString("checked", null))
+    ModelJson.load(context).let {
+        selectablePack(context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).getString("checked", null))
+    }
 
 internal fun downloadedModelFile(root: File, pack: QwenPack): File {
     require(selectablePack(pack.key) == pack)
@@ -112,6 +119,46 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             val requested = AssistantPreferences.replyProfile(context)
             val profile = if (pack.onnx && requested.contextTokens > 2048) LocalReplyProfile.EXTENDED else requested
             val engine = provider(profile.contextTokens, AssistantPreferences.effectiveInferenceThreads(context), false)
-            LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile)
+            if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
+                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile)
+            } else {
+                val input = try {
+                    withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
+                        val prompt = client.translate(question).await()
+                        val turns = LlamaLocalReply.boundedHistory(history, profile).map { message ->
+                            val part = message.content.single() as LlmContentPart.PlainText
+                            LlmMessage(message.role, listOf(LlmContentPart.PlainText(client.translate(part.text).await())))
+                        }
+                        prompt to turns
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    return@runOrBusy "Nie udało się przetłumaczyć pytania. Sprawdź Wi-Fi lub wyłącz tłumaczenie ML Kit."
+                }
+                if (input.first.isBlank() || input.first.length > profile.questionChars)
+                    return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
+                val answer = LlamaLocalReply.generate(engine, id, input.first, input.second,
+                    onMetrics = metrics, profile = profile) ?: return@runOrBusy null
+                try {
+                    withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
+                        it.translate(answer).await().also { text -> require(text.isNotBlank()) }
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { "Nie udało się przetłumaczyć odpowiedzi. Oryginał:\n$answer" }
+            }
         }
+}
+
+internal fun QwenPack.isQwenFamily() =
+    repo.contains("qwen", ignoreCase = true) || parts.first().name.contains("qwen", ignoreCase = true)
+
+private suspend fun <T> withTranslator(from: String, to: String, block: suspend (Translator) -> T): T {
+    val client = Translation.getClient(TranslatorOptions.Builder()
+        .setSourceLanguage(from).setTargetLanguage(to).build())
+    try {
+        client.downloadModelIfNeeded(DownloadConditions.Builder().requireWifi().build()).await()
+        return block(client)
+    } finally {
+        client.close()
+    }
 }
