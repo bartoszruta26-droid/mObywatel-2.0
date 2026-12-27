@@ -59,7 +59,8 @@ internal object ModelJson {
         val links = root.rows("links").map {
             PublicQwenVariant(it.name("family"), it.name("filename").also { f -> require(f.endsWith(".gguf")) },
                 it.name("quantization"), it.getInt("approxMb").also { mb -> require(mb > 0) },
-                it.getString("revision").also { r -> require(r == "main" || revision.matches(r)) })
+                it.getString("revision").also { r -> require(r == "main" || revision.matches(r)) },
+                it.optString("owner", "Qwen").also { owner -> require(owner in setOf("Qwen", "unsloth")) })
         }
         require(links.distinctBy { it.id }.size == links.size)
         return LocalModelList(models, links, root.getBoolean("translateQwen"))

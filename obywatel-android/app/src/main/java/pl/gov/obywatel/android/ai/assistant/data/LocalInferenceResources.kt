@@ -5,7 +5,7 @@ package pl.gov.obywatel.android.ai.assistant.data
 /** Conservative local CPU budget. This does not claim measured thermal or RAM safety. */
 internal object LocalInferenceResources {
     const val DEFAULT_THREADS = 2
-    const val MAX_THREADS = 4
+    const val MAX_THREADS = 7
 
     fun maximum(processors: Int): Int = processors.coerceIn(1, MAX_THREADS)
 

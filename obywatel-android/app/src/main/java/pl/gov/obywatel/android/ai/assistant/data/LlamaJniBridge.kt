@@ -20,6 +20,7 @@ internal interface LlamaBridge {
 /** Loaded lazily by the provider; unsupported ABIs fail without starting a network request. */
 internal object LlamaJniBridge : LlamaBridge {
     init { System.loadLibrary("obywatel_llama") }
+    external fun configureMemory(handle: Long, map: Boolean, bits: Int)
     external fun vocabularyOnly(handle: Long)
     external fun inputIds(handle: Long): IntArray
     external fun piece(handle: Long, token: Int): ByteArray?
@@ -33,4 +34,12 @@ internal object LlamaJniBridge : LlamaBridge {
     override external fun next(handle: Long): ByteArray?
     override external fun cancel(handle: Long)
     override external fun close(handle: Long)
+}
+
+internal class ConfiguredGgufBridge(private val map: Boolean, private val bits: Int) :
+    LlamaBridge by LlamaJniBridge {
+    override fun load(handle: Long, path: ByteArray) {
+        LlamaJniBridge.configureMemory(handle, map, bits)
+        LlamaJniBridge.load(handle, path)
+    }
 }

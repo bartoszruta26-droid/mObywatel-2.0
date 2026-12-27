@@ -41,7 +41,7 @@ struct FileCloser {
 void acquireBackend();
 void releaseBackend();
 
-int qwenContext(const llama_model * model, int requested, llama_context_params & params) {
+int qwenContext(const llama_model * model, int requested, llama_context_params & params, int keyBits) {
     char arch[32]{};
     const int length = llama_model_meta_val_str(model, "general.architecture", arch, sizeof arch);
     if (length <= 0 || length >= int(sizeof arch) || !qwen_budget::supported(arch)) return requested;
@@ -60,13 +60,17 @@ int qwenContext(const llama_model * model, int requested, llama_context_params &
     const int limit = qwen_budget::selectContext(requested, llama_model_n_ctx_train(model),
                                                  unit, measured, available);
     if (limit < 128) throw std::bad_alloc();
-    params.type_k = params.type_v = GGML_TYPE_F16;
+    // Budget at FP16 even when using smaller keys. Quantized V would require Flash Attention.
+    params.type_v = GGML_TYPE_F16;
+    params.type_k = keyBits == 8 ? GGML_TYPE_Q8_0 : keyBits == 4 ? GGML_TYPE_Q4_0 : GGML_TYPE_F16;
     return limit;
 }
 
 struct Session {
     Session(int context, int workers) : requestedTokens(context), contextTokens(context), threads(workers) { acquireBackend(); }
     bool vocabularyOnly = false;
+    bool useMap = true;
+    int keyBits = 16;
     std::vector<llama_token> ids;
     const int requestedTokens;
     int contextTokens;
@@ -311,6 +315,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         auto parameters = llama_model_default_params();
         parameters.vocab_only = session->vocabularyOnly;
         parameters.n_gpu_layers = 0;
+        parameters.load_mode = session->useMap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
         parameters.progress_callback = continueLoading;
         parameters.progress_callback_user_data = session.get();
         session->model = llama_model_load_from_file_ptr(session->modelFile.get(), parameters);
@@ -320,7 +325,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         if (llama_model_has_encoder(session->model) || !llama_model_has_decoder(session->model))
             throw std::invalid_argument("Unsupported model architecture");
         auto contextParameters = llama_context_default_params();
-        session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters);
+        session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters, session->keyBits);
         checkCancelled(*session);
         contextParameters.n_ctx = session->contextTokens;
         contextParameters.n_batch = std::min(session->contextTokens, 256);
@@ -488,6 +493,20 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_close(JNIEnv * env
         }
         // In-flight JNI calls retain shared ownership until their abort/cleanup ends.
         // Do not wait on operation here: cancel/close must interrupt a running decode.
+        return 0;
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configureMemory(
+        JNIEnv * env, jobject, jlong handle, jboolean map, jint bits) {
+    translated<int>(env, 0, [&] {
+        const auto session = getSession(handle);
+        std::lock_guard<std::mutex> guard(session->operation);
+        if (session->model || (bits != 16 && bits != 8 && bits != 4))
+            throw std::invalid_argument("Invalid memory configuration");
+        session->useMap = map == JNI_TRUE;
+        session->keyBits = bits;
         return 0;
     });
 }

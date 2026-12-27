@@ -40,10 +40,10 @@ internal enum class AssistantWorkMode(val label: String, val local: Boolean, val
 }
 
 internal data class PublicQwenVariant(val family: String, val filename: String, val quantization: String, val approxMb: Int,
-    val sourceRevision: String = "main") {
+    val sourceRevision: String = "main", val owner: String = "Qwen") {
     val id: String get() = "$family/$filename"
-    val source: String get() = "https://huggingface.co/Qwen/$family/blob/$sourceRevision/$filename"
-    val download: String get() = "https://huggingface.co/Qwen/$family/resolve/$sourceRevision/$filename?download=true"
+    val source: String get() = "https://huggingface.co/$owner/$family/blob/$sourceRevision/$filename"
+    val download: String get() = "https://huggingface.co/$owner/$family/resolve/$sourceRevision/$filename?download=true"
 }
 
 // Discovery only: these public links are not signed installation descriptors.
@@ -119,7 +119,7 @@ internal fun AiSettingsScreen(
     var showInstalled by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var lightweightOnly by remember { mutableStateOf(true) }
+    var lightweightOnly by remember { mutableStateOf(false) }
     var checkingBackend by remember { mutableStateOf(false) }
     var checkingArtifact by remember { mutableStateOf(false) }
     var artifactResult by remember { mutableStateOf<ActiveModelPreflight?>(null) }
@@ -221,6 +221,7 @@ internal fun AiSettingsScreen(
             Text("Połączenie z ChatGPT, AutoPilot i Julia nie jest potwierdzone.", style = MaterialTheme.typography.bodySmall)
         }
         CollapsibleGraphicSettingsSection("Wydajność lokalnego LLM") {
+            PadSettings(context, replyProfile)
             Text("Wątki CPU: $inferenceThreads", style = MaterialTheme.typography.titleMedium)
             Text("Oszczędzanie energii ogranicza nowe odpowiedzi do maksymalnie 2 wątków bez zmiany zapisanej preferencji.",
                 style = MaterialTheme.typography.bodySmall)
@@ -296,7 +297,7 @@ internal fun AiSettingsScreen(
         CollapsibleGraphicSettingsSection("Wyszukiwanie modeli") { TabletModelDiscoveryPanel() }
         HorizontalDivider()
         CollapsibleGraphicSettingsSection("Modele Qwen • GGUF") {
-        Text("Linki Qwen według szacowanej jakości PL lub EN. Sprawdź licencję u wydawcy. Rozmiary plików są przybliżone; wymagania RAM są wyższe od rozmiaru pliku. Wybór nie oznacza aktywacji.",
+        Text("Linki Qwen i Unsloth według szacowanej jakości PL lub EN. Sprawdź licencję u wydawcy. Rozmiary plików są przybliżone; wymagania RAM są wyższe od rozmiaru pliku. Wybór nie oznacza aktywacji.",
             style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = lightweightOnly, onCheckedChange = { lightweightOnly = it })

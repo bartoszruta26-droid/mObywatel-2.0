@@ -188,6 +188,8 @@ internal fun QwenDownloads(context: Context) {
             } while (running != null)
         }
         Text("${qwenPacks.indexOf(pack) + 1}. " + pack.title + " • " + bytes/1000000 + " / " + total/1000000 + " MB")
+        if (pack.parts.first().name == "Qwen3-4B-Q4_K_M.gguf") Text("Xiaomi Pad 6 • zalecany do pierwszej próby")
+        if (pack.requiredRam >= memory.totalMem && memory.totalMem > 0) Text("Przekracza fizyczny RAM • nie zalecamy pobierania na tym urządzeniu.")
         if (pack.medical) Text("Wyłącznie edukacja i badania. Bez oceny obrazów, diagnozy i leczenia.")
         if (pack.repo == BIELIK_REPO) {
             Text("SpeakLeash • kwantyzacja Second State. Test aktywacji wymaga poprawnej odpowiedzi na pytanie o stolicę Polski.")
@@ -211,7 +213,7 @@ internal fun QwenDownloads(context: Context) {
                     wm.enqueueUniqueWork(pack.key, ExistingWorkPolicy.KEEP, request)
                 }) { Text("Ponownie sprawdź lub napraw pobranie") }
                 if (pack.parts.size != 1 && !pack.onnx) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
-                else Button(enabled = !testing, onClick = {
+                else Button(enabled = !testing && !memory.lowMemory && pack.fitsAvailable(memory.availMem, memory.threshold), onClick = {
                     testing = true
                     notice = "Sprawdzam SHA-256, pamięć i generowanie: " + pack.title
                     scope.launch {

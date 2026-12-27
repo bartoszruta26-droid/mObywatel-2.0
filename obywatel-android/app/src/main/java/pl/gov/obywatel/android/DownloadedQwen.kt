@@ -53,6 +53,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     private val id = LlmModelId(pack.key)
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {}): LlamaCppProvider {
         require(selectablePack(pack.key) == pack)
+        val options = PadOptions.read(context)
         val part = pack.parts.first()
         return LlamaCppProvider(models = LlamaModelSource { requested ->
             require(requested == id)
@@ -89,7 +90,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 check(testing || activeQwen(context) == pack)
             }
         }, bridgeFactory = {
-            if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else LlamaJniBridge
+            if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(options.mmap, options.keyBits)
         }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
     }
 
@@ -117,9 +118,19 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     suspend fun reply(question: String, history: List<pl.gov.obywatel.android.ai.assistant.domain.LlmMessage>, preview: (String) -> Unit, metrics: (LocalReplyMetrics) -> Unit): String? =
         LocalInferenceAdmission.shared.runOrBusy({ null }) {
             val requested = AssistantPreferences.replyProfile(context)
-            val profile = if (pack.onnx && requested.contextTokens > 2048) LocalReplyProfile.EXTENDED else requested
-            val engine = provider(profile.contextTokens, AssistantPreferences.effectiveInferenceThreads(context), false)
+            val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+            val mode = PadOptions.read(context).mode
+            val cap = snapshot.cap(mode, pack.requiredRam)
+            val profile = limitedProfile(requested, if (pack.onnx) minOf(cap, 2048) else cap)
+            val threads = AssistantPreferences.effectiveInferenceThreads(context)
+            val engine = provider(profile.contextTokens, when {
+                (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
+                snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
+                else -> threads
+            }, false)
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
+                if (question.length > profile.questionChars && profile != requested)
+                    return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
                 LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile)
             } else {
                 val input = try {

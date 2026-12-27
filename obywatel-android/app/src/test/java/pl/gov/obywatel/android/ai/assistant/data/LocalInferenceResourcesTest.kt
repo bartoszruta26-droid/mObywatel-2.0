@@ -13,7 +13,7 @@ class LocalInferenceResourcesTest {
 
     @Test fun boundsPreferenceByDeviceAndPolicy() {
         assertEquals(3, LocalInferenceResources.threads(8, 3))
-        assertEquals(4, LocalInferenceResources.threads(8, 16))
+        assertEquals(7, LocalInferenceResources.threads(8, 16))
         assertEquals(1, LocalInferenceResources.threads(0, 8))
     }
 

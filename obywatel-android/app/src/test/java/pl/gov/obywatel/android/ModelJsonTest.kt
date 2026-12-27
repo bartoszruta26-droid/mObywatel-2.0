@@ -12,8 +12,8 @@ class ModelJsonTest {
 
     @Test fun bundledListsPreserveOrderAndDefaults() {
         val catalog = ModelJson.parse(original().toString())
-        assertEquals(41, catalog.models.size)
-        assertEquals(20, catalog.links.size)
+        assertEquals(47, catalog.models.size)
+        assertEquals(22, catalog.links.size)
         assertFalse(catalog.translateQwen)
         assertEquals(BIELIK_REPO, catalog.models.first().repo)
         assertFalse(catalog.models.first().isQwenFamily())
@@ -30,6 +30,23 @@ class ModelJsonTest {
         assertTrue(parsed.translateQwen)
         assertEquals(BIELIK_REPO, parsed.models.last().repo)
         assertEquals(1500000000L, parsed.models.first().reserveBytes)
+    }
+
+    @Test fun padNeverAddsSwapToRam() {
+        val catalog = ModelJson.parse(original().toString())
+        val four = catalog.models.single { it.parts.first().name == "Qwen3-4B-Q4_K_M.gguf" }
+        val eight = catalog.models.single { it.parts.first().name == "Qwen3-8B-Q4_K_M.gguf" }
+        val s = PadSnapshot(8000000000L, 5000000000L, 500000000L, false,
+            8000000000L, 7000000000L, 0, null, null)
+        assertTrue(four.fitsAvailable(s.available, s.threshold))
+        assertFalse(eight.fitsAvailable(s.available, s.threshold))
+        assertEquals(4096, s.cap(PadMode.SWAP, four.requiredRam))
+        assertEquals(2048, s.copy(free = 1).cap(PadMode.SWAP, four.requiredRam))
+        assertEquals(1024, s.copy(thermal = 3).cap(PadMode.PAD, four.requiredRam))
+        assertEquals(1024, s.copy(low = true).cap(PadMode.LARGE, four.requiredRam))
+        assertEquals(4096L, procKiB("SwapFree:  4 kB", "SwapFree"))
+        assertNull(procKiB("SwapFree: -1 kB", "SwapFree"))
+        assertNull(procKiB("", "SwapFree"))
     }
 
     @Test fun invalidPackagesAreRejected() {
