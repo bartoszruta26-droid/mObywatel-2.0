@@ -98,7 +98,12 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         }, bridgeFactory = {
             if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(
                 if (safe) false else options.mmap, if (safe) 16 else options.keyBits,
-                if (safe) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport)
+                if (safe) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
+                qwenMode = when {
+                    !pack.isDistill38 && !pack.repo.substringAfter('/').startsWith("Qwen3-", ignoreCase = true) -> 0
+                    !testing && prefs.getBoolean("native_thinking", false) -> 2
+                    else -> 1
+                })
         }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
     }
 

@@ -271,7 +271,15 @@ internal fun AiSettingsScreen(
             }
             Text("Tokeny kontekstu / odpowiedzi. Pamięć i model mogą ograniczyć kontekst. Przy błędzie wybierz mniejszy profil.")
             var passes by remember { mutableIntStateOf(AssistantPreferences.reviewPasses(context)) }
-            Text("Thinking • przebiegi rozmowy: $passes")
+            val localPrefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
+            var thinking by remember { mutableStateOf(localPrefs.getBoolean("native_thinking", false)) }
+            Text("Thinking • rozumowanie Qwen3 i Qwen3.8 Distill (GGUF)")
+            Switch(checked = thinking, onCheckedChange = {
+                localPrefs.edit().putBoolean("native_thinking", it).apply()
+                thinking = it
+            })
+            Text("Model może zakończyć analizę wcześniej. Na analizę przypada do połowy limitu odpowiedzi. Przy krótkim limicie wybierz profil Poczta lub dłuższy.")
+            Text("Liczba przebiegów z korektą: $passes")
             Slider(value = passes.toFloat(), valueRange = 1f..32f, steps = 30,
                 onValueChange = { passes = (it + 0.5f).toInt().coerceIn(1, 32) },
                 onValueChangeFinished = { AssistantPreferences.setReviewPasses(context, passes) })

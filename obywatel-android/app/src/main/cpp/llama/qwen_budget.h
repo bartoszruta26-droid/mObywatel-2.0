@@ -74,6 +74,10 @@ inline int selectContext(int requested, int trained, uint64_t unit,
     if (!measured || !unit) return std::min({requested, trained, 4096});
     return plan(requested, trained, available, headroom, unit);
 }
+// Includes the closing marker and never spends the final half on analysis.
+inline int thoughtBudget(int mode, int output) {
+    return mode == 2 && output >= 32 ? output / 2 : 0;
+}
 inline bool fits(size_t input, int output, int context) {
     return input && output > 0 && output < context && input <= size_t(context - output);
 }

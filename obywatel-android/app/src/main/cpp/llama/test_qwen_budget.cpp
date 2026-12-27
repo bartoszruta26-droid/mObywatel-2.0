@@ -4,6 +4,14 @@
 #include <cassert>
 using namespace qwen_budget;
 int main() {
+    assert(thoughtBudget(0, 512) == 0);
+    assert(thoughtBudget(1, 512) == 0);
+    assert(thoughtBudget(2, 31) == 0);
+    assert(thoughtBudget(2, 512) == 256);
+    for (int output = 32; output <= 5120; ++output) {
+        const int budget = thoughtBudget(2, output);
+        assert(budget > 0 && output - budget >= budget);
+    }
     assert(cost(2, 2, 2, 8, 0, 0) == 64);
     assert(cost(28, 12, 2, 1536, 0, 0) == 28672);
     assert(cost(2, 4, 2, 16, 8, 4) == 96);

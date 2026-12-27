@@ -74,6 +74,9 @@ struct Session {
     int gpuLayers = 0;
     bool distill = false;
     bool forceChatML = false;
+    int qwenMode = 0; // 0: model template, 1: direct, 2: bounded reasoning
+    llama_token endThought = LLAMA_TOKEN_NULL;
+    bool inThought = false;
     ggml_backend_dev_t devices[2]{};
     std::vector<llama_token> ids;
     const int requestedTokens;
@@ -94,6 +97,8 @@ struct Session {
     bool finished = false;
 
     void clearRequest() {
+        inThought = false;
+        endThought = LLAMA_TOKEN_NULL;
         prepared = false;
         finished = false;
         inputTokens = 0;
@@ -410,7 +415,18 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
             rejectControlTokens(vocab, texts.back(), session->requestedTokens);
         }
         if (!hasUser) throw std::invalid_argument("A user message is required");
-        const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
+        // Only use the ChatML prefix if the model has both dedicated delimiters.
+        bool qwen = false;
+        if (session->qwenMode) {
+            const auto open = tokenize(vocab, "<think>", false, 32);
+            const auto close = tokenize(vocab, "</think>", false, 32);
+            qwen = open.size() == 1 && close.size() == 1 && open.front() != close.front();
+            if (qwen) {
+                session->endThought = close.front();
+                session->inThought = qwen_budget::thoughtBudget(session->qwenMode, maxOutputTokens) > 0;
+            }
+        }
+        const char * chatTemplate = qwen ? "chatml" : llama_model_chat_template(session->model, nullptr);
         if (session->distill && (session->forceChatML || !chatTemplate || !*chatTemplate)) chatTemplate = "chatml";
         if (!chatTemplate || !*chatTemplate || strnlen(chatTemplate, kMaxTemplateBytes + 1) > kMaxTemplateBytes)
             throw std::invalid_argument("Model template unavailable");
@@ -428,6 +444,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
         const int written = llama_chat_apply_template(chatTemplate, messages.data(), messages.size(), true,
                                                        formatted.data(), static_cast<int32_t>(formatted.size()));
         if (written != needed) throw std::runtime_error("Template formatting failed");
+        if (qwen) formatted += session->inThought ? "<think>\n" : "<think>\n\n</think>\n\n";
         const auto tokens = tokenize(vocab, formatted, true, session->requestedTokens);
         if (!qwen_budget::fits(tokens.size(), maxOutputTokens, session->requestedTokens))
             throw std::invalid_argument("Context limit exceeded");
@@ -440,6 +457,11 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
         session->batch = llama_batch_ext_init(session->context);
         session->sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
         if (!session->batch || !session->sampler) throw std::runtime_error("Generation setup failed");
+        if (qwen && maxOutputTokens >= 32) {
+            temperature = session->inThought ? 0.6f : 0.7f;
+            topP = session->inThought ? 0.95f : 0.8f;
+            llama_sampler_chain_add(session->sampler, llama_sampler_init_top_k(20));
+        }
         if (temperature == 0.0f) {
             llama_sampler_chain_add(session->sampler, llama_sampler_init_greedy());
         } else {
@@ -465,7 +487,11 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_next(JNIEnv * env,
         if (!session->prepared) throw std::runtime_error("Generation not prepared");
         if (session->finished || session->outputTokens >= session->maxOutputTokens) return nullptr;
         const auto * vocab = llama_model_get_vocab(session->model);
-        const auto token = llama_sampler_sample(session->sampler, session->context, -1);
+        const bool hidden = session->inThought;
+        const bool reserveAnswer = hidden && session->outputTokens + 1 >= qwen_budget::thoughtBudget(session->qwenMode, session->maxOutputTokens);
+        auto token = reserveAnswer ? session->endThought : llama_sampler_sample(session->sampler, session->context, -1);
+        if (hidden && llama_vocab_is_eog(vocab, token)) token = session->endThought;
+        if (hidden && token == session->endThought) session->inThought = false;
         if (llama_vocab_is_eog(vocab, token)) { session->finished = true; return nullptr; }
         char small[256];
         int length = llama_token_to_piece(vocab, token, small, sizeof(small), 0, false);
@@ -482,6 +508,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_next(JNIEnv * env,
         decode(*session, &token, 1, session->inputTokens + session->outputTokens);
         ++session->outputTokens;
         checkCancelled(*session);
+        if (hidden) return env->NewByteArray(0);
         jbyteArray result = env->NewByteArray(length);
         if (!result) throw PendingJavaException{};
         if (length) env->SetByteArrayRegion(result, 0, length, reinterpret_cast<const jbyte *>(data));
@@ -530,7 +557,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_vulkanBuilt(JNIEnv
 
 extern "C" JNIEXPORT void JNICALL
 Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configureMemory(
-        JNIEnv * env, jobject, jlong handle, jboolean map, jint bits, jint layers, jboolean distill, jboolean chatML) {
+        JNIEnv * env, jobject, jlong handle, jboolean map, jint bits, jint layers, jboolean distill, jboolean chatML, jint qwenMode) {
     translated<int>(env, 0, [&] {
         const auto session = getSession(handle);
         std::lock_guard<std::mutex> guard(session->operation);
@@ -542,6 +569,8 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configureMemory(
 #endif
         session->gpuLayers = layers;
         session->distill = distill == JNI_TRUE;
+        if (qwenMode < 0 || qwenMode > 2) throw std::invalid_argument("Invalid Qwen mode");
+        session->qwenMode = qwenMode;
         session->forceChatML = chatML == JNI_TRUE;
         session->useMap = map == JNI_TRUE;
         session->keyBits = bits;

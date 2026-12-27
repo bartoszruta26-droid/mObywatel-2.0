@@ -81,7 +81,7 @@ internal object ModelJson {
             .also { current = it }
     }
 
-    fun translating(context: Context) = prefs(context).getBoolean("translate", load(context).translateQwen)
+    fun translating(context: Context) = prefs(context).getBoolean("translate", false)
     fun toggle(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("translate", enabled).apply()
     }
@@ -95,7 +95,9 @@ internal object ModelJson {
         if (active != null && next.models.none { it.key == active.key && it.parts == active.parts }) {
             check(context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE).edit().remove("checked").commit())
         }
-        check(prefs(context).edit().putString("json", raw).remove("translate").commit())
+        check(prefs(context).edit().putString("json", raw).apply {
+            if (raw == null) remove("translate")
+        }.commit())
         current = next
     }
 }
@@ -143,11 +145,11 @@ internal fun CatalogControls(context: Context, changed: () -> Unit) {
             requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
         }
     }
-    Text("Katalog LLM • kolejność według szacowanej jakości odpowiedzi PL lub EN, bez pomiarów. Importuj tylko zaufane pliki. Import zastępuje listy i ustawienie tłumaczenia.")
+    Text("Katalog LLM • kolejność według szacowanej jakości odpowiedzi PL lub EN, bez pomiarów. Importuj tylko zaufane pliki. Import zmienia listy. Tłumaczenie włączasz osobno.")
     TextButton(enabled = !busy, onClick = { save.launch("llm-models.json") }) { Text("Eksportuj JSON") }
     TextButton(enabled = !busy, onClick = { open.launch(arrayOf("*/*")) }) { Text("Importuj JSON") }
     TextButton(enabled = !busy, onClick = { perform { ModelJson.replace(context, null) } }) { Text("Przywróć katalog aplikacji") }
-    Text("ML Kit • pytanie i kontekst PL → EN → lokalny Qwen → PL. Pierwsze użycie wymaga pobrania języków przez Wi-Fi. Tłumaczenie może zmienić sens.")
+    Text("ML Kit • domyślnie wyłączone • pytanie i kontekst PL → EN → lokalny Qwen → PL. Pierwsze użycie wymaga pobrania języków przez Wi-Fi. Tłumaczenie może zmienić sens.")
     Switch(checked = enabled, enabled = !busy, onCheckedChange = {
         ModelJson.toggle(context, it)
         enabled = it
