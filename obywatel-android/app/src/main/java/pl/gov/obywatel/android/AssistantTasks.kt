@@ -72,7 +72,7 @@ internal fun MaterialAssistant(text: String, mailReply: ((String) -> Unit)? = nu
     var batch by remember(text) { mutableStateOf(false) }
     if (parts.size > 1) {
         TextButton(onClick = { batch = !batch }) {
-            Text(if (batch) "Zakończ serię i usuń wyniki" else "Przetwarzaj kolejne fragmenty")
+            Text(if (batch) "Zamknij serię bez dodatkowego zapisu" else "Przetwarzaj kolejne fragmenty")
         }
         if (batch) {
             key(text) { MaterialBatch(parts, pack) }
@@ -151,6 +151,45 @@ private fun SaveMaterialDraft(document: String) {
     if (status.isNotBlank()) Text(status)
 }
 
+internal fun seriesKey(parts: List<String>, model: String): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    fun field(value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.size).array())
+        digest.update(bytes)
+    }
+    field(model)
+    parts.forEach { field(it) }
+    return digest.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+}
+
+internal fun restoredSeries(parts: List<String>, record: Map<String, String>): Pair<LocalMaterialMode, List<Pair<Int, String>>> {
+    val mode = LocalMaterialMode.valueOf(record.getValue("mode"))
+    require(record.size in 2..(parts.size + 1))
+    var index = nextMaterialIndex(parts, 0)
+    val rows = List(record.size - 1) {
+        require(index < parts.size)
+        val current = index
+        val answer = record.getValue(current.toString())
+        require(answer.isNotBlank())
+        index = nextMaterialIndex(parts, current + 1)
+        current to answer
+    }
+    return mode to rows
+}
+
+private object SeriesStorage {
+    private val store = EncryptedFieldMapStore("owd.ai.series.v1", "ai-series.enc")
+
+    @Synchronized fun read(context: android.content.Context, id: String) = store.loadStrict(context)[id]
+
+    @Synchronized fun write(context: android.content.Context, id: String, data: Map<String, String>?) {
+        val records = store.loadStrict(context).toMutableMap()
+        if (data == null) records.remove(id) else records[id] = data
+        store.save(context, records)
+    }
+}
+
 @Composable
 private fun MaterialBatch(parts: List<String>, pack: QwenPack) {
     val context = LocalContext.current.applicationContext
@@ -162,7 +201,28 @@ private fun MaterialBatch(parts: List<String>, pack: QwenPack) {
     val results = remember { mutableStateListOf<Pair<Int, String>>() }
     var page by remember { mutableIntStateOf(0) }
 
+    var saving by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") }
+    var saved by remember { mutableStateOf(false) }
+    val modelId = pack.repo + "@" + pack.revision
+    fun storage(block: suspend (String) -> Unit) {
+        if (saving || job != null) return
+        saving = true
+        notice = ""
+        scope.launch {
+            try {
+                block(withContext(Dispatchers.Default) { seriesKey(parts, modelId) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                notice = "Nie udało się odczytać lub zapisać serii."
+            } finally { saving = false }
+        }
+    }
+
     fun runSeries(mode: LocalMaterialMode) {
+        if (saving) return
+        notice = ""
         if (job != null) return
         selected = mode
         failed = false
@@ -197,6 +257,50 @@ private fun MaterialBatch(parts: List<String>, pack: QwenPack) {
 
     Text("Każdy fragment otrzyma osobny szkic. Przed wyjściem zapisz potrzebne wyniki.")
     val mode = selected
+    if (job == null) {
+        if (saving) Text("Obsługa zapisu…")
+        if (notice.isNotBlank()) Text(notice)
+        if (mode == null) {
+            Text("Przywracanie wymaga tego samego tekstu i wersji modelu.")
+            TextButton(enabled = !saving, onClick = {
+                storage { id ->
+                    val restored = withContext(Dispatchers.IO) {
+                        SeriesStorage.read(context, id)?.let { restoredSeries(parts, it) }
+                    }
+                    if (restored == null) notice = "Brak zapisu dla tego materiału."
+                    else {
+                        selected = restored.first
+                        results.addAll(restored.second)
+                        next = nextMaterialIndex(parts, restored.second.last().first + 1)
+                        page = results.lastIndex
+                        saved = true
+                        notice = "Przywrócono wyniki. Generowanie jest zatrzymane."
+                    }
+                }
+            }) { Text("Przywróć zapisaną serię") }
+        } else if (results.isNotEmpty()) {
+            Text("Zapis zastępuje wcześniejszą serię dla tego tekstu i modelu, także z innego trybu.")
+            TextButton(enabled = !saving, onClick = {
+                val rows = results.toList()
+                storage { id ->
+                    withContext(Dispatchers.IO) {
+                        val record = rows.associate { it.first.toString() to it.second } + ("mode" to mode.name)
+                        SeriesStorage.write(context, id, record)
+                    }
+                    saved = true
+                    notice = "Zapisano szyfrowaną kopię na urządzeniu."
+                }
+            }) { Text("Zapisz postęp na urządzeniu") }
+            if (saved) TextButton(enabled = !saving, onClick = {
+                storage { id ->
+                    withContext(Dispatchers.IO) { SeriesStorage.write(context, id, null) }
+                    saved = false
+                    notice = "Usunięto zapis z urządzenia."
+                }
+            }) { Text("Usuń zapisaną kopię") }
+        }
+    }
+    if (saving) return
     if (mode == null) {
         LocalMaterialMode.entries.forEach { option ->
             OutlinedButton(onClick = { runSeries(option) }) { Text(option.label) }
