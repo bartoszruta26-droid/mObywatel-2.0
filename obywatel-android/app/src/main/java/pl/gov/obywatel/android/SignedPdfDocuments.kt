@@ -42,6 +42,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +59,9 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -99,7 +104,6 @@ private object SignedPdfStore {
         }
     }.getOrDefault(emptyList())
 
-    @Synchronized
     fun importPdf(context: Context, uri: Uri): SignedPdfRecord {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val output = java.io.ByteArrayOutputStream()
@@ -125,7 +129,7 @@ private object SignedPdfStore {
         }
         File(directory(context), "$id.pdf.enc").writeBytes(encrypt(bytes))
         val record = SignedPdfRecord(id, name, System.currentTimeMillis(), "unknown", "", hasSignatureField)
-        save(context, list(context) + record)
+        synchronized(this) { save(context, list(context) + record) }
         return record
     }
 
@@ -246,7 +250,7 @@ private object SignedPdfStore {
         File(directory(context), META_FILE).writeBytes(encrypt(json.toString().toByteArray(Charsets.UTF_8)))
     }
 
-    private fun queryName(context: Context, uri: Uri): String = runCatching {
+    fun queryName(context: Context, uri: Uri): String = runCatching {
         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() else "" }.orEmpty()
     }.getOrDefault("")
@@ -363,6 +367,10 @@ internal fun SignedPdfDocumentsScreen(onBack: () -> Unit, allowImport: Boolean =
                         Text("Aplikacja przechowuje PDF i może dołączyć zewnętrzny plik podpisu (np. XML/XAdES). Samo pole podpisu w PDF, nazwa pliku ani deklaracja użytkownika nie potwierdzają ważności podpisu, tożsamości podpisującego ani kwalifikowanego statusu certyfikatu.",
                             color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                val inbox = LocalPdfInbox.current
+                if (allowImport && inbox != null) {
+                    PdfInboxPanel(inbox) { records = SignedPdfStore.list(context) }
                 }
                 if (allowImport) Button(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Importuj dokument PDF")
@@ -500,4 +508,42 @@ private fun PdfPagePreview(context: Context, id: String, pageIndex: Int, onPageC
         Text("Nie można wyświetlić PDF: ${result.exceptionOrNull()?.message ?: "nieznany błąd"}",
             color = MaterialTheme.colorScheme.error)
     }
+}
+
+@Composable
+private fun PdfInboxPanel(inbox: PdfInbox, refresh: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uri = inbox.items.firstOrNull()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    if (inbox.invalid) Text("Nieprawidłowe źródło. Udostępnij od 1 do 10 plików PDF.")
+    if (message.isNotBlank()) Text(message)
+    if (uri == null) return
+    val name by androidx.compose.runtime.key(uri) { produceState("",uri) {
+        value = withContext(Dispatchers.IO) {
+            SignedPdfStore.queryName(context,uri).take(180).filterNot { it.isISOControl() }
+        }
+    } }
+    Text("Do sprawdzenia: ${inbox.items.size} • ${name.ifBlank { "Dokument PDF" }}")
+    Text("Po zatwierdzeniu aplikacja zapisze lokalną szyfrowaną kopię. Limit 50 MB na plik.")
+    Button(enabled = !busy, onClick = {
+        busy = true
+        message = ""
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { SignedPdfStore.importPdf(context,uri) }
+                inbox.items.remove(uri)
+                refresh()
+                message = "Zapisano dokument w archiwum PDF."
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { message = "Nie udało się dodać pliku. Sprawdź dostęp, format PDF i limit 50 MB." }
+            finally { busy = false }
+        }
+    }) { Text(if (busy) "Importowanie…" else "Dodaj do archiwum PDF") }
+    TextButton(enabled = !busy, onClick = { inbox.items.remove(uri); message = "" }) { Text("Pomiń plik") }
+    if (inbox.items.size > 1) TextButton(enabled = !busy, onClick = {
+        inbox.items.clear()
+        message = "Pominięto pozostałe pliki."
+    }) { Text("Pomiń pozostałe") }
 }

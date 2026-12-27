@@ -623,7 +623,7 @@ private fun ApplicationEntryFlow(onAppearanceChange: (ApplicationAppearance) -> 
 }
 
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val launchTiming = DiagnosticUiTiming(DiagnosticStage.APP_ACTIVITY_COMPOSITION)
         launchTiming.begin()
@@ -644,7 +644,8 @@ class MainActivity : ComponentActivity() {
         window.setBackgroundDrawableResource(R.drawable.splash_screen)
         ApplicationAppearanceStore.applyLauncherIcon(this, ApplicationAppearanceStore.load(this).launcherIcon)
         lifecycleScope.launch(Dispatchers.IO) { registerReaderShortcut(applicationContext) }
-        val readerInput = if (intent.action == OPEN_READER) runCatching {
+        val pdfInbox = if (this is PdfInboxActivity) PdfInbox(this) else null
+        val readerInput = if (pdfInbox == null && intent.action == OPEN_READER) runCatching {
             intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.take(
                 pl.gov.obywatel.android.ai.tts.domain.READING_INPUT_LIMIT_UTF16 + 1)
         }.getOrNull() else null
@@ -652,7 +653,7 @@ class MainActivity : ComponentActivity() {
             SideEffect { launchTiming.complete() }
             var appearance by remember { mutableStateOf(ApplicationAppearanceStore.load(this@MainActivity)) }
             ObywatelTheme(themeMode = appearance.theme) {
-                CompositionLocalProvider(LocalApplicationAppearance provides appearance, LocalReaderInput provides readerInput) {
+                CompositionLocalProvider(LocalApplicationAppearance provides appearance, LocalReaderInput provides readerInput, LocalPdfInbox provides pdfInbox) {
                     ApplicationEntryFlow(onAppearanceChange = { updated ->
                         ApplicationAppearanceStore.save(this@MainActivity, updated)
                         appearance = updated
@@ -1229,7 +1230,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var showDocumentBrandAssets by remember { mutableStateOf(false) }
     var documentBrandTarget by remember { mutableStateOf<String?>(null) }
     var showRegistryEditor by remember { mutableStateOf(false) }
-    var settingsDocumentEditor by remember { mutableStateOf<String?>(null) }
+    val inbox = LocalPdfInbox.current
+    var settingsDocumentEditor by remember { mutableStateOf(if (inbox != null) "signed_pdf" else null) }
     var graphicEditorReturnTarget by remember { mutableStateOf("graphic_catalog") }
     var credentialAppearanceTarget by remember { mutableStateOf<String?>(null) }
     var selectedDocumentId by remember { mutableStateOf<String?>(null) }
