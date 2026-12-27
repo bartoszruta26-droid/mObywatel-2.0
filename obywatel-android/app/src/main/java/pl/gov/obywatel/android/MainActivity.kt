@@ -643,11 +643,16 @@ class MainActivity : ComponentActivity() {
         // Ten sam znak i tło są wyświetlane przez okno startowe oraz ekran powitalny.
         window.setBackgroundDrawableResource(R.drawable.splash_screen)
         ApplicationAppearanceStore.applyLauncherIcon(this, ApplicationAppearanceStore.load(this).launcherIcon)
+        lifecycleScope.launch(Dispatchers.IO) { registerReaderShortcut(applicationContext) }
+        val readerInput = if (intent.action == OPEN_READER) runCatching {
+            intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.take(
+                pl.gov.obywatel.android.ai.tts.domain.READING_INPUT_LIMIT_UTF16 + 1)
+        }.getOrNull() else null
         setContent {
             SideEffect { launchTiming.complete() }
             var appearance by remember { mutableStateOf(ApplicationAppearanceStore.load(this@MainActivity)) }
             ObywatelTheme(themeMode = appearance.theme) {
-                CompositionLocalProvider(LocalApplicationAppearance provides appearance) {
+                CompositionLocalProvider(LocalApplicationAppearance provides appearance, LocalReaderInput provides readerInput) {
                     ApplicationEntryFlow(onAppearanceChange = { updated ->
                         ApplicationAppearanceStore.save(this@MainActivity, updated)
                         appearance = updated
@@ -1204,7 +1209,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabTiming = remember { DiagnosticUiTiming(DiagnosticStage.APP_TAB_COMPOSITION) }
     SideEffect { tabTiming.complete() }
-    var activeService by remember { mutableStateOf<String?>(null) }
+    val initialReaderInput = LocalReaderInput.current
+    var readerDraft by remember { mutableStateOf(initialReaderInput) }
+    var activeService by remember { mutableStateOf(if (initialReaderInput != null) AiToolEntry.READER.route else null) }
+    LaunchedEffect(activeService) {
+        if (activeService != AiToolEntry.READER.route) readerDraft = null
+    }
     var showAssistantPopup by remember { mutableStateOf(false) }
     var showDemoDocuments by remember { mutableStateOf(false) }
     var showDocumentsEditor by remember { mutableStateOf(false) }
@@ -1785,7 +1795,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     )
                     activeService == "Asystent" -> AssistantConversationScreen(onBack = { activeService = null })
                     activeService == "Ustawienia AI" -> AiSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
-                    AiToolEntry.fromRoute(activeService) != null -> AiToolScreen(requireNotNull(AiToolEntry.fromRoute(activeService)), onBack = { activeService = null; showSettingsMenu = true })
+                    AiToolEntry.fromRoute(activeService) != null -> AiToolScreen(requireNotNull(AiToolEntry.fromRoute(activeService)), initialText = readerDraft.orEmpty(), onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Nextcloud" -> NextcloudSettingsScreen(onBack = { activeService = null; showSettingsMenu = true })
                     activeService == "Pomoc i informacje" -> AppHelpScreen(onBack = { activeService = null })
                     activeService == "Informacje prawne" -> LegalInformationScreen(

@@ -41,7 +41,7 @@ internal enum class AiToolEntry(val title: String, val description: String, val 
 }
 
 @Composable
-internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit, embedded: Boolean = false) {
+internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit, embedded: Boolean = false, initialText: String = "") {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     var status by remember(tool) { mutableStateOf("") }
@@ -52,7 +52,7 @@ internal fun AiToolScreen(tool: AiToolEntry, onBack: () -> Unit, embedded: Boole
         Text(tool.description, style = MaterialTheme.typography.bodyMedium)
         when (tool) {
             AiToolEntry.TTS, AiToolEntry.READER -> {
-                key(tool) { AiReadingPlanPreview { status = it } }
+                key(tool) { AiReadingPlanPreview(initialText = initialText) { status = it } }
             }
             AiToolEntry.ASR -> LocalDictationPanel()
             AiToolEntry.CHATGPT, AiToolEntry.DOT, AiToolEntry.AUTOPILOT -> {
@@ -98,13 +98,15 @@ private class ReadingPreviewRequest(val text: String, val profile: TtsProsodyPro
 
 @Composable
 internal fun AiReadingPlanPreview(
+    initialText: String = "",
     prepare: suspend (String, TtsProsodyProfile?) -> TtsReadingPlan = { text, selectedProfile ->
         withContext(Dispatchers.Default) { TtsReadingPlanner.plan(text, prosodyProfileOverride = selectedProfile) }
     },
     onStatus: (String) -> Unit
 ) {
-    var source by remember { mutableStateOf("") }
-    var inputTruncated by remember { mutableStateOf(false) }
+    val initial = remember { limitReadingInput(initialText) }
+    var source by remember { mutableStateOf(initial.text) }
+    var inputTruncated by remember { mutableStateOf(initial.truncated) }
     var profile by remember { mutableStateOf<TtsProsodyProfile?>(null) }
     var plan by remember { mutableStateOf<TtsReadingPlan?>(null) }
     var expanded by remember { mutableStateOf(false) }
