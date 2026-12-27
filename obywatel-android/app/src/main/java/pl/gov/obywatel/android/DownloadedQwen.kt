@@ -57,16 +57,18 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     var activationMode = ""
         private set
 
-    private fun pagingEnabled(): Boolean {
-        if (!prefs.getBoolean(PAGED_GGUF, false)) return false
+    private fun pagingPreset(): GgufPreset? {
+        if (!prefs.getBoolean(PAGED_GGUF, false)) return null
         val info = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
-        return pack.canPage(info.totalMem, android.os.Process.is64Bit())
+        if (!pack.canPage(info.totalMem, android.os.Process.is64Bit())) return null
+        return pack.preset(prefs.getString(GGUF_PRESET, "AUTO"))
     }
 
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
         safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
-        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, paged: Boolean): LlamaCppProvider {
+        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, preset: GgufPreset?): LlamaCppProvider {
+        val paged = preset != null
         require(selectablePack(pack.key) == pack)
         val options = PadOptions.read(context)
         val part = pack.parts.first()
@@ -106,14 +108,16 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             }
         }, bridgeFactory = {
             if (pack.onnx) OnnxQwenBridge(pack.parts.last().name) else ConfiguredGgufBridge(
-                paged || (!safe && options.mmap), if (safe) 16 else options.keyBits,
+                paged || (!safe && options.mmap), if (safe) 16 else (preset?.bits ?: options.keyBits),
                 if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
-                adaptiveOutput = longReply, qwenMode = when {
+                pagedBatch = if (safe && paged) 64 else (preset?.batch ?: 0),
+                adaptiveOutput = longReply || paged, qwenMode = when {
                     !supportsThinking -> 0
                     !testing && prefs.getBoolean("native_thinking", true) -> 2
                     else -> 1
                 })
-        }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
+        }, contextTokens = minOf(tokens, preset?.tokens ?: tokens),
+            threads = LocalInferenceResources.threads(if (paged) minOf(4, threads) else threads))
     }
 
     suspend fun activate(report: (String) -> Unit = {}): Boolean = LocalInferenceAdmission.shared.runOrBusy({
@@ -121,7 +125,8 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         false
     }) {
         val options = PadOptions.read(context)
-        val paged = pagingEnabled()
+        val preset = pagingPreset()
+        val paged = preset != null
         val layers = if (!paged && !pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
         var safe = false
         val preflightFailure = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -129,23 +134,23 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             preflightFailure.set(true)
             report(reason)
         }
-        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, paged = paged),
+        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
             id, polishCheck = pack.repo == BIELIK_REPO)
-        if (!preflightFailure.get() && !pack.onnx && (pack.isDistill38 || layers > 0) &&
+        if (!preflightFailure.get() && !pack.onnx && (paged || pack.isDistill38 || layers > 0) &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
             currentCoroutineContext().ensureActive()
             safe = true
-            result = LlamaGenerationCheck.check(provider(1024, 2, true, report, true, 0, paged = paged),
+            result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, preset = preset),
                 id, polishCheck = pack.repo == BIELIK_REPO)
         }
         activationMode = when {
-            paged -> if (safe) "CPU • mmap • FP16" else "CPU • mmap • oszczędzanie RAM"
+            preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.description
             safe -> "Tryb zgodności • CPU, FP16, bez mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
         }
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
-            report(when (result) {
+            if (!preflightFailure.get()) report(when (result) {
                 LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."
                 LlamaGenerationCheckResult.NO_RESULT -> "Nie uzyskano poprawnej odpowiedzi kontrolnej."
                 else -> "Test silnika nie powiódł się. Sprawdź diagnostykę AI."
@@ -167,19 +172,24 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             val requested = AssistantPreferences.replyProfile(context)
             val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
             val mode = PadOptions.read(context).mode
-            val paged = pagingEnabled()
+            val preset = pagingPreset()
+            val paged = preset != null
             val cap = snapshot.cap(mode, pack.ramBudget(paged))
             val longReply = supportsThinking && prefs.getBoolean("long_qwen", true)
             val selectedOutput = prefs.getInt("qwen_max_output", 0)
             val target = if (!paged && longReply && requested == LocalReplyProfile.STANDARD &&
                 snapshot.cap(PadMode.PAD, pack.requiredRam) >= 4096) LocalReplyProfile.MAIL else requested
-            val profile = limitedProfile(target, if (pack.onnx || paged) minOf(cap, 2048) else cap)
+            val profile = limitedProfile(target, when {
+                pack.onnx -> minOf(cap, 2048)
+                preset != null -> minOf(cap, preset.tokens)
+                else -> cap
+            })
             val threads = AssistantPreferences.effectiveInferenceThreads(context)
             val engine = provider(profile.contextTokens, when {
                 (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
                 snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
                 else -> threads
-            }, false, paged = paged, longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
+            }, false, preset = preset, longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
                 else prefs.getInt("tested_layers", 0).takeIf {
                     it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
                 } ?: 0)

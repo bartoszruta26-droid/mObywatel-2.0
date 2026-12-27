@@ -71,6 +71,7 @@ struct Session {
     bool vocabularyOnly = false;
     bool useMap = true;
     int keyBits = 16;
+    int pagedBatch = 0;
     int gpuLayers = 0;
     bool distill = false;
     bool forceChatML = false;
@@ -339,6 +340,8 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         }
 #endif
         parameters.load_mode = session->useMap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
+        // MMAP without MLOCK lets Android reclaim clean weight pages.
+        if (session->pagedBatch) parameters.use_extra_bufts = false;
         parameters.progress_callback = continueLoading;
         parameters.progress_callback_user_data = session.get();
         session->model = llama_model_load_from_file_ptr(session->modelFile.get(), parameters);
@@ -353,6 +356,15 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         contextParameters.n_ctx = session->contextTokens;
         contextParameters.n_batch = std::min(session->contextTokens, 256);
         contextParameters.n_ubatch = contextParameters.n_batch;
+        if (session->pagedBatch) {
+            contextParameters.n_batch = std::min(session->contextTokens, session->pagedBatch);
+            contextParameters.n_ubatch = std::min(contextParameters.n_batch,
+                static_cast<uint32_t>(session->pagedBatch / 2));
+            if (contextParameters.type_k == GGML_TYPE_Q8_0 || contextParameters.type_k == GGML_TYPE_Q4_0) {
+                contextParameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
+                contextParameters.type_v = contextParameters.type_k;
+            }
+        }
         contextParameters.n_threads = session->threads;
         contextParameters.n_threads_batch = session->threads;
         contextParameters.offload_kqv = session->gpuLayers > 0;
@@ -361,6 +373,14 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         contextParameters.abort_callback_data = session.get();
         session->context = llama_init_from_model(session->model, contextParameters);
         checkCancelled(*session);
+        if (!session->context && session->pagedBatch && contextParameters.type_v != GGML_TYPE_F16) {
+            // Fall back without re-reading the weights on backends lacking quantized V.
+            contextParameters.type_v = GGML_TYPE_F16;
+            contextParameters.n_batch = 64;
+            contextParameters.n_ubatch = 32;
+            session->context = llama_init_from_model(session->model, contextParameters);
+            checkCancelled(*session);
+        }
         if (!session->context) throw std::runtime_error("Context creation failed");
         return 0;
     });
@@ -629,5 +649,19 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_piece(JNIEnv * env
         if (!result) throw PendingJavaException{};
         if (n) env->SetByteArrayRegion(result, 0, n, reinterpret_cast<const jbyte *>(data));
         return result;
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configurePaging(
+        JNIEnv * env, jobject, jlong handle, jint batch) {
+    translated<int>(env, 0, [&] {
+        const auto session = getSession(handle);
+        std::lock_guard<std::mutex> guard(session->operation);
+        if (session->model || !session->useMap || session->gpuLayers ||
+                (batch != 64 && batch != 128 && batch != 256))
+            throw std::invalid_argument("Invalid paging profile");
+        session->pagedBatch = batch;
+        return 0;
     });
 }

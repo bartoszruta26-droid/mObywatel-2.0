@@ -169,6 +169,14 @@ internal fun QwenDownloads(context: Context) {
     var paging by remember(prefs) { mutableStateOf(prefs.getBoolean(PAGED_GGUF, false)) }
     val is64 = android.os.Process.is64Bit()
     fun paged(pack: QwenPack) = paging && pack.canPage(memory.totalMem, is64)
+    var setting by remember(prefs) { mutableStateOf(prefs.getString(GGUF_PRESET, "AUTO")) }
+    var swap by remember { mutableStateOf<SwapStats?>(null) }
+    LaunchedEffect(memory, testing) {
+        swap = withContext(Dispatchers.IO) { SwapStats.read() }
+    }
+    Text(swap?.let {
+        "Wymiana systemowa • wolne ${it.freeKiB / 1024} z ${it.totalKiB / 1024} MiB. To wartość dla całego systemu."
+    } ?: "Brak odczytu pamięci wymiany.")
     Text("RAM fizyczny widoczny dla Androida: ${memory.totalMem / 1000000} MB. Rozszerzeniem pamięci zarządza system.")
     if (is64) {
         TextButton(enabled = !testing, onClick = {
@@ -176,7 +184,18 @@ internal fun QwenDownloads(context: Context) {
             prefs.edit().putBoolean(PAGED_GGUF, paging).apply()
             memory = memoryNow()
         }) { Text(if (paging) "Wyłącz oszczędzanie RAM dla GGUF" else "Włącz oszczędzanie RAM dla GGUF") }
-        if (paging) Text("Eksperymentalnie • CPU, mmap, do 2048 tokenów. Android może ponownie odczytywać wagi z pliku. Duży model może działać bardzo wolno lub spowodować zamknięcie aplikacji. Powtórz test po zmianie trybu.")
+        if (paging) {
+            Text("CPU • mmap • do 4 wątków. Duży model może działać wolno lub spowodować zamknięcie aplikacji. Po zmianie powtórz test.")
+            val choices = listOf("AUTO") + GgufPreset.values().map { it.name }
+            val current = GgufPreset.values().firstOrNull { it.name == setting }
+            TextButton(enabled = !testing, onClick = {
+                val next = choices[(choices.indexOf(setting ?: "AUTO") + 1) % choices.size]
+                setting = next
+                prefs.edit().putString(GGUF_PRESET, next).apply()
+                notice = "Zmieniono profil. Powtórz test modelu."
+            }) { Text("Zmień profil • " + (current?.label ?: "Automatyczny")) }
+            Text("Profil określa limity dla wszystkich pojedynczych GGUF. W razie problemów z KV silnik może użyć FP16.")
+        }
     }
     Text("Wolne RAM: ${memory.availMem / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
     Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
@@ -225,7 +244,7 @@ internal fun QwenDownloads(context: Context) {
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
-        if (paged(pack)) Text("Próg próby z mmap: ${(pack.ramBudget(true) + memory.threshold) / 1000000} MB wolnego RAM.")
+        if (paged(pack)) Text(pack.preset(setting).description + "\nPróg próby z mmap: ${(pack.ramBudget(true) + memory.threshold) / 1000000} MB wolnego RAM.")
         else if (!pack.fitsAvailable(memory.availMem, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
         if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
         when {
@@ -257,7 +276,7 @@ internal fun QwenDownloads(context: Context) {
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }
                         catch (_: LinkageError) { notice = "Brak natywnego silnika dla tego urządzenia." }
-                        finally { testing = false }
+                        finally { testing = false; memory = memoryNow() }
                     }
                 }) { Text("Testuj i aktywuj") }
             }
