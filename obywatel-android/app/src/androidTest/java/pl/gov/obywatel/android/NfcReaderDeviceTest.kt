@@ -18,6 +18,29 @@ class NfcReaderDeviceTest {
         assertEquals("text/plain",intent.type)
     }
 
+    @Test fun exportOnlySelectedEntryAsUtf8() {
+        val entries = listOf(TagPreview("prywatny", false), TagPreview("Łódź\nŻółć", false))
+        val output = java.io.ByteArrayOutputStream()
+        writeNfcEntry(entries[1], output)
+        assertArrayEquals("Łódź\nŻółć".toByteArray(Charsets.UTF_8), output.toByteArray())
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun missingOutputIsAnExportFailure() {
+        writeNfcEntry(TagPreview("tekst", false), null)
+    }
+
+    @Test fun clipboardUsesSensitivePlainTextEvenForAnHttpsEntry() {
+        val link = "https://example.org/Łódź"
+        val clip = nfcClipboardEntry(TagPreview(link, true))
+        assertEquals(1, clip.itemCount)
+        assertEquals(link, clip.getItemAt(0).text.toString())
+        assertNull(clip.getItemAt(0).uri)
+        assertNull(clip.getItemAt(0).intent)
+        assertTrue(clip.description.hasMimeType("text/plain"))
+        assertTrue(clip.description.extras!!.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE))
+    }
+
     @Test fun onlyTypedHttpsLinksBecomeClickable() {
         val link = "https://example.org/test"
         assertEquals(TagPreview(link,true),previewRecord(NdefRecord.createUri(link)))
