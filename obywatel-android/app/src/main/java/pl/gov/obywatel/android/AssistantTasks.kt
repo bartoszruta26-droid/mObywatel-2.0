@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 package pl.gov.obywatel.android
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -83,7 +85,7 @@ internal fun MaterialAssistant(text: String, mailReply: ((String) -> Unit)? = nu
         }
         Text(parts[index].take(90).dropLastWhile { it.isHighSurrogate() } + "…")
     }
-    key(text, index) { MaterialFragment(parts[index], pack, mailReply) }
+    key(text, index) { MaterialFragment(parts[index], pack, mailReply, index) }
 }
 
 internal fun nextMaterialIndex(parts: List<String>, start: Int): Int {
@@ -91,6 +93,62 @@ internal fun nextMaterialIndex(parts: List<String>, start: Int): Int {
     var i = start
     while (i < parts.size && parts[i].isBlank()) i++
     return i
+}
+
+internal fun materialDocument(results: List<Pair<Int, String>>, complete: Boolean): String {
+    require(results.isNotEmpty())
+    require(results.all { it.first >= 0 && it.second.isNotBlank() })
+    require(results.zipWithNext().all { (a, b) -> a.first < b.first })
+    val label = if (complete) "Szkic AI do sprawdzenia" else "Niepełny szkic AI do sprawdzenia"
+    return label + "\n\n" + results.joinToString("\n\n") { (index, text) ->
+        "Fragment ${index + 1}\n$text"
+    }
+}
+
+internal fun ocrNumbersChanged(source: String, result: String): Boolean {
+    val numbers = Regex("""\p{Nd}+(?:[.,:/-]\p{Nd}+)*""")
+    fun values(text: String) = numbers.findAll(text).map { it.value }.toList()
+    return values(source) != values(result)
+}
+
+@Composable
+private fun SaveMaterialDraft(document: String) {
+    val resolver = LocalContext.current.applicationContext.contentResolver
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<String?>(null) }
+    var status by remember(document) { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val snapshot = pending
+        if (uri == null || snapshot == null) {
+            pending = null
+            status = "Nie zapisano szkicu."
+        } else {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        checkNotNull(resolver.openOutputStream(uri, "wt")).bufferedWriter(Charsets.UTF_8)
+                            .use { it.write(snapshot) }
+                    }
+                    status = "Zapisano szkic TXT."
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    status = "Błąd zapisu. Wybierz inne miejsce."
+                } finally {
+                    pending = null
+                }
+            }
+        }
+    }
+    OutlinedButton(enabled = pending == null, onClick = {
+        pending = document
+        status = "Zapisywanie…"
+        runCatching { picker.launch("szkic-AI.txt") }.onFailure {
+            pending = null
+            status = "Nie można otworzyć okna zapisu."
+        }
+    }) { Text("Zapisz szkic TXT") }
+    if (status.isNotBlank()) Text(status)
 }
 
 @Composable
@@ -137,7 +195,7 @@ private fun MaterialBatch(parts: List<String>, pack: QwenPack) {
         job?.start()
     }
 
-    Text("Każdy fragment otrzyma osobny szkic. Wyniki pozostają tylko na tym ekranie.")
+    Text("Każdy fragment otrzyma osobny szkic. Przed wyjściem zapisz potrzebne wyniki.")
     val mode = selected
     if (mode == null) {
         LocalMaterialMode.entries.forEach { option ->
@@ -156,7 +214,17 @@ private fun MaterialBatch(parts: List<String>, pack: QwenPack) {
             }
         }
     }
+    if (job == null && results.isNotEmpty()) {
+        val document = remember(results.size, next) { materialDocument(results, next == parts.size) }
+        Text(if (next == parts.size) "Wszystkie wyniki" else "Częściowy zapis gotowych wyników")
+        SaveMaterialDraft(document)
+        if (results.size > 1) ReadingAction("Zebrane szkice AI", document)
+    }
     results.getOrNull(page)?.let { (index, answer) ->
+        if (mode == LocalMaterialMode.OCR && ocrNumbersChanged(parts[index], answer)) {
+            Text("Zmieniono liczby lub ich zapis. Porównaj z oryginałem.")
+            Text(parts[index])
+        }
         Text("Szkic AI do sprawdzenia • fragment ${index + 1}")
         Row {
             TextButton(enabled = page > 0, onClick = { page-- }) { Text("Poprzedni wynik") }
@@ -168,7 +236,7 @@ private fun MaterialBatch(parts: List<String>, pack: QwenPack) {
 }
 
 @Composable
-private fun MaterialFragment(text: String, pack: QwenPack, mailReply: ((String) -> Unit)?) {
+private fun MaterialFragment(text: String, pack: QwenPack, mailReply: ((String) -> Unit)?, fragmentIndex: Int) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
@@ -211,6 +279,11 @@ private fun MaterialFragment(text: String, pack: QwenPack, mailReply: ((String) 
     if (answer.isNotBlank()) {
         Text("$title • propozycja AI do sprawdzenia")
         androidx.compose.foundation.text.selection.SelectionContainer { Text(answer) }
+        if (title == LocalMaterialMode.OCR.label && ocrNumbersChanged(text, answer)) {
+            Text("Zmieniono liczby lub ich zapis. Porównaj z oryginałem.")
+            Text(text)
+        }
+        SaveMaterialDraft(materialDocument(listOf(fragmentIndex to answer), !limited))
         ReadingAction("Propozycja AI", answer, limited)
         if (limited) Text("Osiągnięto limit generowania.")
         if (mailReply != null && reply && !limited)
