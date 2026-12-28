@@ -2170,6 +2170,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             var password by remember { mutableStateOf("") }
             var confirmation by remember { mutableStateOf("") }
             var includeAccounts by remember { mutableStateOf(true) }
+            var directDownloads by remember { mutableStateOf(android.os.Build.VERSION.SDK_INT >= 29) }
             var allowPlainVcard by remember { mutableStateOf(false) }
             val validPassword = password.length >= PortableArchiveIO.MIN_NEW_PASSWORD_LENGTH &&
                 password.any { !it.isWhitespace() } && password == confirmation
@@ -2186,6 +2187,12 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                 properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
                 text = {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = directDownloads, onCheckedChange = { directDownloads = it }, enabled = !exportBusy)
+                                Text("Zapisz w Pobranych po weryfikacji. Odznacz, aby samodzielnie wybrać folder.")
+                            }
+                        }
                         Text("Archiwum obejmuje dane osobowe, zdrowotne i dosłowną wartość PIN-u aplikacji. Domyślnie jest szyfrowane. Jawny vCard ujawnia te dane każdemu, kto odczyta plik.")
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = includeAccounts, onCheckedChange = { includeAccounts = it }, enabled = !exportBusy)
@@ -2199,7 +2206,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             val result = runCatching { VCardCodec.encodeArchive(exportSnapshot).toByteArray(Charsets.UTF_8) }
                             result.onSuccess { bytes ->
                                 exportSnapshot = emptyMap(); pendingExportPassword = false
-                                archiveExport.start(bytes, true)
+                                archiveExport.start(bytes, true, directDownloads)
                             }.onFailure { importStatus = "Nie przygotowano jawnego vCard." }
                         }) { Text("Zapisz jawny vCard z PIN-em") }
                         OutlinedTextField(
@@ -2249,7 +2256,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             result.onSuccess {
                                 exportSnapshot = emptyMap()
                                 pendingExportPassword = false
-                                archiveExport.start(it, false)
+                                archiveExport.start(it, false, directDownloads)
                             }.onFailure {
                                 importStatus = "Nie można zaszyfrować archiwum. Sprawdź rozmiar danych i spróbuj ponownie."
                             }

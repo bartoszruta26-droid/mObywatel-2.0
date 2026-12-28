@@ -30,4 +30,37 @@ class ArchiveWriteTest {
             ArchiveWrite.verified(byteArrayOf(), { error("Opened empty archive") }, { null })
         }
     }
+
+    @Test fun neverPublishEmptyOrUnverifiedFiles() {
+        for (prefix in listOf("OWDB", "BEGIN:VCARD")) {
+            val bytes = prefix.toByteArray()
+            for (empty in listOf(true, false)) {
+                val events = mutableListOf<String>()
+                val target = ByteArrayOutputStream()
+                val result = runCatching {
+                    ArchiveWrite.publishVerified(
+                        create = { target },
+                        write = { stream ->
+                            ArchiveWrite.verified(bytes, { stream }, {
+                                (if (empty) byteArrayOf() else stream.toByteArray()).inputStream()
+                            })
+                            events.add("verified")
+                        },
+                        publish = { events.add("published") },
+                        discard = { events.add("removed") }
+                    )
+                }
+                assertEquals(!empty, result.isSuccess)
+                assertEquals(if (empty) listOf("removed") else listOf("verified", "published"), events)
+            }
+        }
+    }
+
+    @Test fun removePendingItemWhenPublicationFails() {
+        var removed = false
+        assertThrows(IllegalStateException::class.java) {
+            ArchiveWrite.publishVerified({ "new" }, {}, { error("publish") }, { removed = true })
+        }
+        assertTrue(removed)
+    }
 }

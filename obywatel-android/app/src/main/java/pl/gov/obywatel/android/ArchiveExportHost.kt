@@ -17,6 +17,46 @@ import java.io.InputStream
 import java.io.OutputStream
 
 internal object ArchiveWrite {
+    // Roll back only entries created by this export, never a user-selected URI.
+    fun <T> publishVerified(create: () -> T, write: (T) -> Unit, publish: (T) -> Unit, discard: (T) -> Unit) {
+        val target = create()
+        var published = false
+        try {
+            write(target)
+            publish(target)
+            published = true
+        } finally {
+            if (!published) runCatching { discard(target) }
+        }
+    }
+
+    @androidx.annotation.RequiresApi(29)
+    fun downloads(context: Context, bytes: ByteArray, plain: Boolean): String {
+        require(bytes.isNotEmpty())
+        val resolver = context.contentResolver
+        val name = "obywatel-archiwum-${System.currentTimeMillis()}." + if (plain) "vcf" else "owdb"
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, if (plain) "text/vcard" else "application/octet-stream")
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/")
+            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        publishVerified(
+            create = { checkNotNull(resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)) },
+            write = { target ->
+                verified(bytes, { resolver.openOutputStream(target, it) }, { resolver.openInputStream(target) })
+            },
+            publish = { target ->
+                val ready = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                check(resolver.update(target, ready, null, null) == 1)
+            },
+            discard = { resolver.delete(it, null, null) }
+        )
+        return name
+    }
+
     fun verified(bytes: ByteArray, open: (String) -> OutputStream?, read: () -> InputStream?) {
         require(bytes.isNotEmpty())
         val stream = try { open("wt") }
@@ -72,6 +112,15 @@ internal class ArchiveExportState : ViewModel() {
         }
     }
 
+    fun direct(context: Context, bytes: ByteArray, vcard: Boolean) {
+        if (busy || pending != null || bytes.isEmpty()) {
+            bytes.fill(0)
+            status = "Nie można rozpocząć eksportu."
+            return
+        }
+        write(context, bytes, vcard, null)
+    }
+
     fun finish(context: Context, uri: Uri?) {
         val bytes = pending
         val vcard = plain
@@ -86,29 +135,42 @@ internal class ArchiveExportState : ViewModel() {
             android.widget.Toast.makeText(context, status, android.widget.Toast.LENGTH_LONG).show()
             return
         }
+        write(context, bytes, vcard, uri)
+    }
+
+    private fun write(context: Context, bytes: ByteArray, vcard: Boolean, uri: Uri?) {
         busy = true
         status = "Zapisywanie i weryfikacja kopii…"
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                val location = withContext(Dispatchers.IO) {
                     val resolver = context.contentResolver
-                    ArchiveWrite.verified(bytes, { resolver.openOutputStream(uri, it) },
-                        { resolver.openInputStream(uri) })
+                    val destination = if (uri == null) {
+                        check(android.os.Build.VERSION.SDK_INT >= 29)
+                        "Pobrane/" + ArchiveWrite.downloads(context, bytes, vcard)
+                    } else {
+                        ArchiveWrite.verified(bytes, { resolver.openOutputStream(uri, it) },
+                            { resolver.openInputStream(uri) })
+                        "Wybrany folder"
+                    }
                     runCatching {
                         ActivityHistoryStore.record(context, "Import i eksport",
                             if (vcard) "Zapisano jawne archiwum vCard" else "Zapisano szyfrowane archiwum",
                             details = "Rozmiar: ${bytes.size} bajtów")
                     }
+                    destination
                 }
-                status = "Zapisano i zweryfikowano kopię (${bytes.size} B)." +
+                status = "$location • Zapisano i zweryfikowano kopię (${bytes.size} B)." +
                     if (vcard) " Chroń plik vCard — zawiera dane i PIN." else ""
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                status = "Nie potwierdzono poprawnej kopii. Nie używaj pliku. Ponów zapis w pamięci wewnętrznej."
+                status = if (uri == null) "Nie zapisano kopii w Pobranych. Sprawdź wolne miejsce lub wybierz folder ręcznie."
+                    else "Nie potwierdzono poprawnej kopii. Nie używaj pliku. Ponów zapis w pamięci wewnętrznej."
             } finally {
                 bytes.fill(0)
                 busy = false
+                android.widget.Toast.makeText(context, status, android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -129,8 +191,9 @@ internal class ArchiveExportHost(private val activity: ComponentActivity) {
     private val plain = picker("backup.vcard.v1", "text/vcard")
     private val encrypted = picker("backup.owdb.v1", "application/octet-stream")
 
-    fun start(bytes: ByteArray, vcard: Boolean) = state.start(bytes, vcard) { name ->
-        (if (vcard) plain else encrypted).launch(name)
+    fun start(bytes: ByteArray, vcard: Boolean, downloads: Boolean = false) {
+        if (downloads && android.os.Build.VERSION.SDK_INT >= 29) state.direct(app, bytes, vcard)
+        else state.start(bytes, vcard) { name -> (if (vcard) plain else encrypted).launch(name) }
     }
 }
 
