@@ -466,9 +466,13 @@ private fun LoyaltyCardsEditor(
     context: Context,
     saveMessage: (String) -> Unit
 ) {
-    val existingCount = (1..25).lastOrNull { n -> fields.keys.any { it.startsWith("loyalty$n") && fields[it].orEmpty().isNotBlank() } } ?: 0
-    var cardCount by remember { mutableIntStateOf(maxOf(1, fields["loyaltyCardCount"]?.toIntOrNull() ?: existingCount)) }
-    var selectedCard by remember { mutableIntStateOf(1) }
+    var cardCount by remember { mutableIntStateOf(loyaltySize(fields)) }
+    var selectedCard by rememberSaveable { mutableIntStateOf(1) }
+    androidx.compose.runtime.LaunchedEffect(cardCount) { if (selectedCard > cardCount) selectedCard = cardCount }
+    var query by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var processing by remember { mutableStateOf(false) }
     val prefix = "loyalty$selectedCard"
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -476,38 +480,40 @@ private fun LoyaltyCardsEditor(
             processing = true
             // Obraz jest czytany bezpośrednio z URI dostawcy treści i przekazywany ML Kit.
             // Nie kopiujemy go do filesDir/cacheDir ani nie zapisujemy jego bajtów w ewidencji.
-            val image = runCatching { InputImage.fromFilePath(context, uri) }
-            image.onSuccess { input ->
-                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                val scanner = BarcodeScanning.getClient()
-                recognizer.process(input)
-                    .addOnSuccessListener { text ->
-                        val lines = text.textBlocks.flatMap { it.lines }.map { it.text.trim() }.filter { it.isNotBlank() }
-                        if (lines.isNotEmpty()) {
-                            if (fields["${prefix}Store"].isNullOrBlank()) fields["${prefix}Store"] = lines.first()
-                            val numberCandidate = lines.firstOrNull { it.filter(Char::isDigit).length >= 6 }
-                            if (numberCandidate != null && fields["${prefix}Number"].isNullOrBlank()) fields["${prefix}Number"] = numberCandidate.filter { it.isLetterOrDigit() }
-                            fields["${prefix}OcrText"] = text.text
+            scope.launch {
+                val image = withContext(Dispatchers.IO) { runCatching { InputImage.fromFilePath(context, uri) } }
+                image.onSuccess { input ->
+                    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    val scanner = BarcodeScanning.getClient()
+                    recognizer.process(input)
+                        .addOnSuccessListener { text ->
+                            val lines = text.textBlocks.flatMap { it.lines }.map { it.text.trim() }.filter { it.isNotBlank() }
+                            if (lines.isNotEmpty()) {
+                                if (fields["${prefix}Store"].isNullOrBlank()) fields["${prefix}Store"] = lines.first()
+                                val numberCandidate = lines.firstOrNull { it.filter(Char::isDigit).length >= 6 }
+                                if (numberCandidate != null && fields["${prefix}Number"].isNullOrBlank()) fields["${prefix}Number"] = numberCandidate.filter { it.isLetterOrDigit() }
+                                fields["${prefix}OcrText"] = text.text
+                            }
                         }
-                    }
-                    .addOnFailureListener { saveMessage("OCR nie odczytał tekstu: ${it.localizedMessage ?: "błąd"}") }
-                    .addOnCompleteListener {
-                        scanner.process(input)
-                            .addOnSuccessListener { codes ->
-                                codes.firstOrNull { it.format == Barcode.FORMAT_QR_CODE }?.rawValue?.let { fields["${prefix}Qr"] = it }
-                                codes.firstOrNull { it.format != Barcode.FORMAT_QR_CODE }?.rawValue?.let { fields["${prefix}Barcode"] = it }
-                            }
-                            .addOnFailureListener { saveMessage("Odczyt kodu nie powiódł się: ${it.localizedMessage ?: "błąd"}") }
-                            .addOnCompleteListener {
-                                recognizer.close()
-                                scanner.close()
-                                processing = false
-                                saveMessage("Zakończono odczyt zdjęcia. Sprawdź rozpoznane pola i zapisz dane.")
-                            }
-                    }
-            }.onFailure {
-                processing = false
-                saveMessage("Nie można otworzyć zdjęcia: ${it.localizedMessage ?: "błąd pliku"}")
+                        .addOnFailureListener { saveMessage("OCR nie odczytał tekstu: ${it.localizedMessage ?: "błąd"}") }
+                        .addOnCompleteListener {
+                            scanner.process(input)
+                                .addOnSuccessListener { codes ->
+                                    codes.firstOrNull { it.format == Barcode.FORMAT_QR_CODE }?.rawValue?.let { fields["${prefix}Qr"] = it }
+                                    codes.firstOrNull { it.format != Barcode.FORMAT_QR_CODE }?.rawValue?.let { fields["${prefix}Barcode"] = it }
+                                }
+                                .addOnFailureListener { saveMessage("Odczyt kodu nie powiódł się: ${it.localizedMessage ?: "błąd"}") }
+                                .addOnCompleteListener {
+                                    recognizer.close()
+                                    scanner.close()
+                                    processing = false
+                                    saveMessage("Zakończono odczyt zdjęcia. Sprawdź rozpoznane pola i zapisz dane.")
+                                }
+                        }
+                }.onFailure {
+                    processing = false
+                    saveMessage("Nie można otworzyć zdjęcia: ${it.localizedMessage ?: "błąd pliku"}")
+                }
             }
         }
     }
@@ -520,35 +526,65 @@ private fun LoyaltyCardsEditor(
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Karty lojalnościowe sklepów", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        fun title(n: Int) = fields["loyalty${n}Store"].orEmpty().ifBlank { fields["loyalty${n}Program"].orEmpty() }.ifBlank { "Karta" }
+        val barcode = fields["${prefix}Barcode"].orEmpty()
+        val qr = fields["${prefix}Qr"].orEmpty()
+        val number = fields["${prefix}Number"].orEmpty()
+        if (preview) AlertDialog(
+            onDismissRequest = { preview = false },
+            title = { Text(title(selectedCard), maxLines = 2) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    LoyaltyGeneratedCodes(barcode.ifBlank { if (qr.isBlank()) number else "" }, qr)
+                    if (number.isNotBlank()) Text(number)
+                }
+            },
+            confirmButton = { OutlinedButton(onClick = { preview = false }) { Text("Zamknij") } }
+        )
+        if (confirmDelete) AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Usunąć kartę $selectedCard — ${title(selectedCard)}?") },
+            confirmButton = { OutlinedButton(onClick = {
+                confirmDelete = false
+                cardCount = removeLoyaltyCard(fields, selectedCard, cardCount)
+                selectedCard = minOf(selectedCard, cardCount)
+                query = ""
+                saveMessage("Usunięto kartę. Zapisz zmiany.")
+            }) { Text("Usuń") } },
+            dismissButton = { OutlinedButton(onClick = { confirmDelete = false }) { Text("Anuluj") } }
+        )
+        if (cardCount > 1) OutlinedTextField(value = query, onValueChange = { query = it },
+            label = { Text("Szukaj sklepu, programu lub numeru") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        val matches = (1..cardCount).filter { n ->
+            query.isBlank() || listOf("Store", "Program", "Number").any {
+                fields["loyalty$n$it"].orEmpty().contains(query.trim(), ignoreCase = true)
+            }
+        }
+        if (matches.isEmpty()) Text("Brak pasujących kart")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            matches.forEach { n ->
+                androidx.compose.material3.FilterChip(selected = selectedCard == n, onClick = { selectedCard = n; query = "" },
+                    label = { Text("$n · ${title(n).take(24)}") })
+            }
+        }
+        if (query.isBlank()) {
+            OutlinedButton(onClick = { preview = true }, enabled = listOf(barcode, qr, number).any { it.isNotBlank() },
+                modifier = Modifier.fillMaxWidth()) { Text("Pokaż przy kasie · ${title(selectedCard)}") }
+        }
         Text("Można prowadzić maksymalnie 25 kart. Dane można ręcznie poprawiać. Zdjęcie jest przetwarzane bez zapisywania pliku w pamięci aplikacji; zapisujesz wyłącznie sprawdzone dane tekstowe.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 if (cardCount < 25) {
+                    query = ""
                     cardCount += 1
                     fields["loyaltyCardCount"] = cardCount.toString()
                     selectedCard = cardCount
                     saveMessage("Dodano miejsce na kartę nr $cardCount. Zapisz zmiany.")
                 } else saveMessage("Osiągnięto limit 25 kart.")
-            }, enabled = cardCount < 25, modifier = Modifier.weight(1f)) { Text("Dodaj kartę ($cardCount/25)") }
-            OutlinedButton(onClick = {
-                val hasData = fields.keys.any { it.startsWith(prefix) && fields[it].orEmpty().isNotBlank() }
-                if (hasData) {
-                    val keys = fields.keys.filter { it.startsWith(prefix) }
-                    keys.forEach { fields.remove(it) }
-                    if (selectedCard == cardCount && cardCount > 1) {
-                        cardCount -= 1
-                        fields["loyaltyCardCount"] = cardCount.toString()
-                        selectedCard = cardCount
-                    }
-                    saveMessage("Usunięto dane wybranej karty. Zapisz zmiany, aby zatwierdzić usunięcie.")
-                } else saveMessage("Wybrana karta jest już pusta.")
-            }, enabled = selectedCard <= cardCount, modifier = Modifier.weight(1f)) { Text("Usuń wybraną") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            (1..cardCount).forEach { n ->
-                androidx.compose.material3.FilterChip(selected = selectedCard == n, onClick = { selectedCard = n }, label = { Text(n.toString()) })
-            }
+            }, enabled = !processing && cardCount < 25, modifier = Modifier.weight(1f)) { Text("Dodaj kartę ($cardCount/25)") }
+            OutlinedButton(onClick = { confirmDelete = true }, enabled = !processing && query.isBlank(),
+                modifier = Modifier.weight(1f)) { Text("Usuń kartę $selectedCard") }
         }
         Text("Karta $selectedCard z $cardCount", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
         DemoDataField("${prefix}Store", "Sklep / marka", fields)
@@ -564,12 +600,12 @@ private fun LoyaltyCardsEditor(
         DemoDataField("${prefix}Qr", "Treść kodu QR", fields)
         DemoDataField("${prefix}Status", "Status karty", fields, "aktywna / nieaktywna")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("OCR ze zdjęcia") }
+            OutlinedButton(onClick = { photoPicker.launch("image/*") }, enabled = !processing, modifier = Modifier.weight(1f)) { Text("OCR ze zdjęcia") }
             OutlinedButton(onClick = {
                 val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
                     .setPrompt("Zeskanuj kod karty lojalnościowej").setBeepEnabled(false)
                 liveScanner.launch(options)
-            }, modifier = Modifier.weight(1f)) { Text("Skanuj kod") }
+            }, enabled = !processing, modifier = Modifier.weight(1f)) { Text("Skanuj kod") }
         }
         if (processing) Text("Odczytywanie obrazu…", color = MaterialTheme.colorScheme.primary)
         val barcodePayload = fields["${prefix}Barcode"].orEmpty().ifBlank { fields["${prefix}Number"].orEmpty() }
