@@ -785,7 +785,7 @@ internal val documentDisplayOptions = (listOf(
     Triple("large_family", "Karta Dużej Rodziny", R.drawable.family),
     Triple("blood_donor", "Legitymacja Honorowego Dawcy Krwi", R.drawable.lib_ic_medical_record),
     Triple("disability_card", "Legitymacja osoby z niepełnosprawnością", R.drawable.documents_medical_certificates),
-    Triple("international_medical_certificate", "International Medical Certificate", R.drawable.documents_medical_certificates),
+    Triple("international_medical_certificate", "Międzynarodowe zaświadczenie lekarskie · ZUS", R.drawable.documents_medical_certificates),
     Triple("foreign_prescription", "Recepta zagraniczna", R.drawable.documents_medical_certificates),
     Triple(INTERNATIONAL_DONATION_WORSHIP_ID, "Międzynarodowa darowizna na cele kultu religijnego", R.drawable.tile_ic_church_outline),
     Triple(INTERNATIONAL_DONATION_NGO_ID, "Międzynarodowa darowizna na rzecz organizacji pozarządowej", R.drawable.lib_ic_building),
@@ -3133,6 +3133,14 @@ private fun DocumentEditorCatalogScreen(
             fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 5.dp))
         Text("Edytuj dane dokumentów", style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        if (documentQuery.isBlank()) {
+            OutlinedButton(onClick = { onOpenDocument(INTERNATIONAL_MEDICAL_CERTIFICATE_ID) },
+                modifier = Modifier.fillMaxWidth().testTag("editor-zus-certificate")) {
+                Text("ZUS · Międzynarodowe zaświadczenie lekarskie o stanie zdrowia")
+            }
+            Text("Niezdolność do pracy i zasiłek chorobowy · własny wzór z tłumaczeniem ML Kit",
+                style = MaterialTheme.typography.bodySmall)
+        }
         Text("Dokumenty są uporządkowane według ich przeznaczenia. Każdy dokument ma przypisaną stałą grupę.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
@@ -3280,7 +3288,7 @@ private fun SettingsMenuScreen(
             InlineMenuEntry("Korespondencja urzędowa — ePUAP i e-Doręczenia", "Integracja IMAP i rejestr powiadomień", "settings-official-mail") { collapse ->
                 InlineMenuViewport { OfficialMailNotificationScreen(onBack = collapse, onOpenMailSettings = onManageMail) }
             }
-            InlineMenuEntry("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów", "settings-edit-all-documents") { collapse ->
+            InlineMenuEntry("Edytuj dane dokumentów", "Agent AI · zaświadczenie lekarskie ZUS · wszystkie formularze", "settings-edit-all-documents") { collapse ->
                 DocumentEditorCatalogScreen(onOpenDocument = onOpenSettingsDocument, embedded = true, onBack = collapse)
             }
             InlineMenuEntry("Baza dokumentów JSON", "Aktualizacja z GitHub, wersja i przywracanie", "settings-inline-json") { collapse ->
