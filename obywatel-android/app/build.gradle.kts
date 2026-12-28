@@ -32,6 +32,7 @@ android {
     ndkVersion = "29.0.13113456"
 
     defaultConfig {
+        buildConfigField("boolean", "QNN_INCLUDED", enableVulkan.toString())
         applicationId = "pl.gov.obywatel.android.prototype"
         if (enableVulkan) ndk { abiFilters += "arm64-v8a" }
         minSdk = if (enableVulkan) 29 else 26
@@ -97,6 +98,7 @@ android {
     // DSS/PDFBox dependencies contain duplicate informational Maven metadata.
     // DEPENDENCIES is not runtime code; exclude it from the APK merge.
     packaging {
+        if (enableVulkan) jniLibs.useLegacyPackaging = true
         jniLibs.pickFirsts += "lib/*/libc++_shared.so"
         resources {
             excludes += "META-INF/DEPENDENCIES"
@@ -153,7 +155,8 @@ dependencies {
     implementation("org.commonmark:commonmark:0.24.0")
     implementation("org.commonmark:commonmark-ext-gfm-tables:0.24.0")
     implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.24.0")
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")
+    implementation(if (enableVulkan) "com.microsoft.onnxruntime:onnxruntime-android-qnn:1.23.2"
+        else "com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.0")
     implementation(project(":pades-android"))
     implementation(project(":ppocr-sdk"))

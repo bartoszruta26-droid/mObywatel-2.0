@@ -3,19 +3,22 @@
 package pl.gov.obywatel.android.ai.assistant.data
 
 import ai.onnxruntime.*
+import pl.gov.obywatel.android.QnnHtp
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.LongBuffer
 import java.util.concurrent.CancellationException
 
-/** CPU decoder for the pinned Qwen INT8 exports. Only the matching GGUF
+/** ONNX decoder for the pinned Qwen INT8 exports. Only the matching GGUF
  * vocabulary and chat template are loaded by llama.cpp, never its weights. */
-internal class OnnxQwenBridge(private val vocabulary: String) : LlamaBridge {
+internal class OnnxQwenBridge(private val vocabulary: String, private val requestHtp: Boolean = false) : LlamaBridge {
     private val tokenizer = LlamaJniBridge
     private val env = OrtEnvironment.getEnvironment()
     private var session: OrtSession? = null
     private var cache: OrtSession.Result? = null
+    private var accelerated = false
+    private lateinit var cpuSession: () -> OrtSession
     private var threads = 1
     private var position = 0
     private var input = IntArray(0)
@@ -34,7 +37,8 @@ internal class OnnxQwenBridge(private val vocabulary: String) : LlamaBridge {
     override fun load(handle: Long, path: ByteArray) {
         val file = File(String(path, Charsets.UTF_8))
         tokenizer.load(handle, File(file.parentFile, vocabulary).absolutePath.toByteArray())
-        val model = OrtSession.SessionOptions().use { options ->
+        fun open(htp: Boolean) = OrtSession.SessionOptions().use { options ->
+            if (htp) QnnHtp.register(options)
             options.setIntraOpNumThreads(threads)
             options.setInterOpNumThreads(1)
             options.setMemoryPatternOptimization(false)
@@ -42,6 +46,15 @@ internal class OnnxQwenBridge(private val vocabulary: String) : LlamaBridge {
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
             env.createSession(file.absolutePath, options)
         }
+        val model = if (requestHtp && QnnHtp.available()) {
+            try {
+                open(true).also { accelerated = true }
+            } catch (e: Exception) {
+                if (!QnnHtp.retryable(e)) throw e
+                open(false)
+            }
+        } else open(false)
+        cpuSession = { open(false) }
         session = model
         cacheInputs = model.inputInfo.filterKeys { it.startsWith("past_key_values.") }.mapValues { (_, node) ->
             val info = node.info as TensorInfo
@@ -82,7 +95,18 @@ internal class OnnxQwenBridge(private val vocabulary: String) : LlamaBridge {
                     OnnxTensor.createTensor(env, empty, shape).also { owned.add(it) }
                 } else prior.get(name.replaceFirst("past_key_values.", "present.")).get() as OnnxTensor
             }
-            val result = model.run(inputs)
+            val result = try {
+                model.run(inputs)
+            } catch (e: OrtException) {
+                // A failed initial prompt can be retried without replaying emitted tokens.
+                if (!accelerated || prior != null || stopped) throw e
+                accelerated = false
+                session = null
+                model.close()
+                val cpu = cpuSession()
+                session = cpu
+                cpu.run(inputs)
+            }
             cache = result
             prior?.close()
             position += ids.size

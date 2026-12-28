@@ -269,7 +269,7 @@ internal fun QwenDownloads(context: Context) {
         if (paged(pack)) Text(pack.preset(setting).describe(manual) + "\nPróg próby z mmap: ${(pack.admissionBytes(true, attempt) + memory.threshold) / 1000000} MB wolnego RAM.")
         else if (mapped(pack)) Text("Automatycznie CPU i mmap • " + pack.ramInfo(memory))
         else if (!pack.fitsAvailable(memory.available, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
-        if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
+        if (pack.onnx) Text("Eksperymentalny ONNX • maksymalnie 2048 tokenów kontekstu.")
         if (running == null && complete && selected != pack) {
             jobs.firstOrNull { it.state == WorkInfo.State.FAILED }?.outputData?.getString("error")?.let { Text(it) }
         }

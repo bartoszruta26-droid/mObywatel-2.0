@@ -66,7 +66,7 @@ class LocalModelService : Service() {
             val vocabulary = data.readString()
             val engine = if (vocabulary != null) {
                 require(File(vocabulary).name == vocabulary && vocabulary.endsWith(".gguf"))
-                OnnxQwenBridge(vocabulary)
+                OnnxQwenBridge(vocabulary, data.readInt() != 0)
             } else ConfiguredGgufBridge(data.readInt() != 0, data.readInt(), data.readInt(),
                 data.readInt() != 0, data.readInt() != 0, {}, data.readInt(), data.readInt() != 0,
                 pagedBatch = data.readInt(), fixedWindow = data.readInt() != 0, reducePrompt = data.readInt() != 0)
@@ -189,7 +189,9 @@ internal class RemoteModelBridge(
                 it.writeInt(contextTokens)
                 it.writeInt(threads)
                 it.writeString(vocabulary)
-                if (vocabulary == null) {
+                if (vocabulary != null) {
+                    it.writeInt(if (context.getSharedPreferences("pad_llm", 0).getBoolean("qnnOnnx", false)) 1 else 0)
+                } else {
                     it.writeInt(if (map) 1 else 0)
                     it.writeInt(bits)
                     it.writeInt(layers)

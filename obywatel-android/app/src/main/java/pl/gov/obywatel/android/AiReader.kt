@@ -442,9 +442,11 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         }
         Text("Ekspresja Chatterbox • " + (style.emotion*100).toInt() + "%")
         Slider(value = style.emotion, onValueChange = { update(style.copy(emotion = it)) }, valueRange = 0.1f..1f)
-        ReaderChoice("Akceleracja", style.backend, mapOf("PAD" to "Xiaomi Pad 6 • automatycznie", "CPU" to "CPU", "NNAPI" to "NNAPI • eksperymentalna")) {
+        ReaderChoice("Akceleracja", style.backend, mapOf("PAD" to "Xiaomi Pad 6 • automatycznie", "CPU" to "CPU", "NNAPI" to "NNAPI • eksperymentalna") +
+            (if (BuildConfig.QNN_INCLUDED) mapOf("QNN" to "Qualcomm QNN • próba HTP") else emptyMap())) {
             update(style.copy(backend = it))
         }
+        if (style.backend == "QNN") Text("Próba QNN dla kodera i dekodera. W razie błędu kolejno NNAPI i CPU. Rejestracja QNN nie potwierdza pracy Hexagon.")
         Text("Tryb Pad 6 próbuje NNAPI dla kodera i dekodera przy dostępnym RAM i niskiej temperaturze. Sterownik wybiera układ. Po błędzie aplikacja wraca do CPU na 2 minuty.")
         ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
             update(style.copy(threads = it.toInt()))

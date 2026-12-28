@@ -197,6 +197,7 @@ internal object LocalPolishVoice {
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
             if (graph == "speech_encoder" || graph == "conditional_decoder") {
                 when (style.backend) {
+                    "QNN" -> QnnHtp.register(options)
                     "NNAPI" -> options.addNnapi()
                     "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
                 }
@@ -209,22 +210,28 @@ internal object LocalPolishVoice {
     private val retryAt = mutableMapOf<String, Long>()
     private suspend fun <T> voiceStage(c: Context, graph: String, style: ReaderStyle,
         trace: MutableList<String>, run: (OrtSession) -> T): T {
-        val key = style.backend + graph
         val label = if (graph == "speech_encoder") "wejście" else "wyjście"
-        val now = android.os.SystemClock.elapsedRealtime()
-        val accelerated = style.backend in listOf("PAD", "NNAPI")
-        if (accelerated && now >= (retryAt[key] ?: 0L)) {
+        val candidates = when (style.backend) {
+            "QNN" -> if (QnnHtp.available()) listOf("QNN", "PAD") else listOf("PAD")
+            "NNAPI", "PAD" -> listOf(style.backend)
+            else -> emptyList()
+        }
+        for (backend in candidates) {
+            val key = backend + graph
+            if (android.os.SystemClock.elapsedRealtime() < (retryAt[key] ?: 0L)) continue
+            currentCoroutineContext().ensureActive()
             try {
-                val result = open(c, graph, style).use(run)
-                trace.add("$label: żądanie NNAPI")
+                val result = open(c, graph, style.copy(backend = backend)).use(run)
+                val provider = if (backend == "QNN") "QNN HTP" else "NNAPI"
+                trace.add("$label: żądanie $provider")
                 return result
             } catch (e: Exception) {
-                if (e !is OrtException && e !is UnsupportedOperationException) throw e
+                if (!QnnHtp.retryable(e)) throw e
                 retryAt[key] = android.os.SystemClock.elapsedRealtime() + 120000L
             }
         }
         currentCoroutineContext().ensureActive()
-        trace.add("$label: CPU" + if (accelerated) " po błędzie NNAPI" else "")
+        trace.add("$label: CPU")
         return open(c, graph, style.copy(backend = "CPU")).use(run)
     }
 
@@ -294,12 +301,12 @@ internal object LocalPolishVoice {
             val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text, language)
             val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
             val trace = mutableListOf<String>()
-            val selected = if (style.backend == "PAD") {
+            val selected = if (style.backend == "PAD" || style.backend == "QNN") {
                 val state = PadSnapshot.read(c)
                 val minimum = if (graph == "language_model") 3500000000L else 1100000000L
                 val allow = !state.low && PadAcceleration.allowVoice(state.available, state.threshold,
                     minimum, state.thermal ?: -1)
-                style.copy(backend = if (allow) "PAD" else "CPU",
+                style.copy(backend = if (allow) style.backend else "CPU",
                     threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
             } else style
             val encoded = voiceStage(c, "speech_encoder", selected, trace) { encoder ->

@@ -192,6 +192,15 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
         try { pl.gov.obywatel.android.ai.assistant.data.LlamaJniBridge.vulkanBuilt() }
         catch (_: LinkageError) { false }
     }
+    if (BuildConfig.QNN_INCLUDED) {
+        val prefs = remember { context.getSharedPreferences("pad_llm", 0) }
+        var qnn by remember { mutableStateOf(prefs.getBoolean("qnnOnnx", false)) }
+        Text("Czat i agent • próbuj Qualcomm QNN HTP dla modeli ONNX. Po zmianie powtórz test modelu. Bielik GGUF używa Vulkan lub CPU.")
+        Switch(checked = qnn, onCheckedChange = {
+            qnn = it
+            prefs.edit().putBoolean("qnnOnnx", it).apply()
+        })
+    }
     if (gpuBuild) {
         Text("Vulkan • eksperymentalnie. Po zmianie ponownie testuj i aktywuj GGUF. GPU współdzieli RAM.")
         TextButton(onClick = { update(options.copy(autoGpu = true, gpuLayers = 0, mmap = true)) }) {
