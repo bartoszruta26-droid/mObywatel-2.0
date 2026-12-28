@@ -76,7 +76,7 @@ class PolishTtsService : TextToSpeechService() {
         SystemReader.begin(session)
         try {
             if (onIsLanguageAvailable(request.language, request.country, request.variant) < 0) {
-                callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
+                callback.error(TextToSpeech.ERROR_SYNTHESIS)
                 return
             }
             val text = request.charSequenceText.toString()
@@ -88,6 +88,7 @@ class PolishTtsService : TextToSpeechService() {
             val buffer = ByteArray(callback.maxBufferSize.coerceAtMost(8192) and -2)
             check(buffer.isNotEmpty())
             runBlocking(session) {
+                val graph = LocalPolishVoice.active(this@PolishTtsService)
                 for (part in speechParts(PolishSpeech.prepare(text), 110)) {
                     ensureActive()
                     if (part.isBlank()) continue
@@ -95,7 +96,7 @@ class PolishTtsService : TextToSpeechService() {
                     val wav = File.createTempFile("tts-", ".wav", cacheDir)
                     val pcm = File(wav.path + ".pcm")
                     try {
-                        LocalPolishVoice.render(this@PolishTtsService, part, wav)
+                        LocalPolishVoice.render(this@PolishTtsService, part, wav, graph = graph)
                         ensureActive()
                         val tempo = (request.speechRate / 100.0).coerceIn(0.5, 2.0)
                         val filter = (if (tempo == 1.0) "" else "atempo=$tempo,") +

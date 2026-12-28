@@ -102,14 +102,14 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     before: suspend (Int, Int, String) -> Unit) {
     val (lang, parts) = prepared ?: job.prepare()
     if (job.personalVoice) {
-        check(lang == "pl") { "Tryb własnego głosu obsługuje tylko język polski" }
+        val graph = LocalPolishVoice.active(this)
         parts.forEachIndexed { index, part ->
             if (index < start) return@forEachIndexed
             before(index, parts.size, lang)
             val file = if (folder == null) File.createTempFile("clone-", ".wav", cacheDir)
                 else File(folder, "$index.wav")
             try {
-                try { LocalPolishVoice.render(this, part, file) }
+                try { LocalPolishVoice.render(this, part, file, lang, graph) }
                 catch (e: LinkageError) { error("Brak lokalnego środowiska ONNX") }
                 catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
                 currentCoroutineContext().ensureActive()

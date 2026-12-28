@@ -17,22 +17,42 @@ import java.nio.*
 
 internal object LocalPolishVoice {
     private val lock = Mutex()
-    private val graphs = listOf("speech_encoder", "embed_tokens", "language_model_q4", "conditional_decoder")
+    val models = mapOf("language_model_q4" to "Q4 • 1,55 GB", "language_model" to "FP32 • 3,28 GB")
+    private val sizes = mapOf("tokenizer.json" to 71798L,
+        "language_model.onnx" to 171387L, "language_model.onnx_data" to 2080632832L,
+        "language_model_q4.onnx" to 227911L, "language_model_q4.onnx_data" to 353621248L,
+        "embed_tokens.onnx" to 13286L, "embed_tokens.onnx_data" to 68390912L,
+        "conditional_decoder.onnx" to 6350448L, "conditional_decoder.onnx_data" to 533970816L,
+        "speech_encoder.onnx" to 1184608L, "speech_encoder.onnx_data" to 591274880L)
+    fun active(c: Context) = c.getSharedPreferences("reader_voice", 0).getString("graph", null)
+        ?.takeIf { it in models } ?: "language_model_q4"
+    fun activate(c: Context, graph: String) {
+        check(installed(c, graph)) { "Najpierw pobierz komplet plików" }
+        c.getSharedPreferences("reader_voice", 0).edit().putString("graph", graph).apply()
+    }
     private fun root(c: Context) = File(c.noBackupFilesDir, "chatter-pl").apply { mkdirs() }
     private fun sample(c: Context) = File(root(c), "reference.f32")
-    private val assets = listOf("tokenizer.json") + graphs.flatMap { listOf("onnx/$it.onnx", "onnx/$it.onnx_data") }
+    private fun assets(graph: String) = listOf("tokenizer.json") +
+        listOf("speech_encoder", "embed_tokens", graph, "conditional_decoder").flatMap { listOf("onnx/$it.onnx", "onnx/$it.onnx_data") }
     private fun asset(c: Context, path: String) = File(root(c), path.substringAfterLast('/'))
 
-    fun ready(c: Context) = sample(c).isFile && assets.all { asset(c, it).isFile }
+    fun installed(c: Context, graph: String) = graph in models && assets(graph).all {
+        val file = asset(c, it)
+        file.length() == sizes.getValue(file.name)
+    }
+    fun ready(c: Context) = sample(c).isFile && installed(c, active(c))
 
-    suspend fun install(c: Context, progress: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun install(c: Context, graph: String, progress: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
         lock.withLock {
-            assets.forEachIndexed { i, path ->
+            require(graph in models)
+            assets(graph).forEachIndexed { i, path ->
                 val out = asset(c, path)
-                if (out.isFile) return@forEachIndexed
+                val expected = sizes.getValue(out.name)
+                if (out.length() == expected) return@forEachIndexed
+                check(root(c).usableSpace > expected + 64000000L) { "Brak miejsca na ${out.name}" }
                 withContext(Dispatchers.Main) { progress("Pobieranie ${i+1}/9 • ${out.name}") }
                 val temp = File(root(c), "download.tmp")
-                val url = URL("https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX/resolve/main/$path")
+                val url = URL("https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX/resolve/452d3f434aa592098f1eedac9099f33642ab2da5/$path")
                 val connection = url.openConnection().apply { connectTimeout = 20000; readTimeout = 60000 }
                 try {
                     connection.getInputStream().use { input ->
@@ -47,7 +67,7 @@ internal object LocalPolishVoice {
                         }
                     }
                     val size = connection.contentLengthLong
-                    check(temp.length() > 1024 && (size <= 0 || size == temp.length()))
+                    check(temp.length() == expected && (size <= 0 || size == temp.length()))
                     if (path == "tokenizer.json") JSONObject(temp.readText()).getJSONObject("model")
                     check(temp.renameTo(out))
                 } finally { temp.delete() }
@@ -92,7 +112,7 @@ internal object LocalPolishVoice {
         }
     }
 
-    private fun tokenize(json: JSONObject, text: String): LongArray {
+    private fun tokenize(json: JSONObject, text: String, language: String): LongArray {
         val model = json.getJSONObject("model")
         val vocab = model.getJSONObject("vocab")
         val merges = model.getJSONArray("merges")
@@ -108,7 +128,8 @@ internal object LocalPolishVoice {
         }
         val ids = mutableListOf<Long>()
         fun emit(token: String) { ids.add(vocab.getLong(token)) }
-        emit("[pl]")
+        require(language in listOf("pl", "en", "ru"))
+        emit("[$language]")
         text.trim().lowercase().split(Regex("\\s+")).forEachIndexed { i, word ->
             if (i > 0) emit("[SPACE]")
             val chars = word.map { it.toString() }.toMutableList()
@@ -153,13 +174,13 @@ internal object LocalPolishVoice {
         env.createSession(asset(c, "$graph.onnx").path, options)
     }
 
-    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray): LongArray {
+    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String): LongArray {
         val tokens = mutableListOf(6561L)
         var previous: OrtSession.Result? = null
         var length = 0
         try {
             open(c, "embed_tokens").use { embed ->
-                open(c, "language_model_q4").use { model ->
+                open(c, graph).use { model ->
                     floats(floatArrayOf(0.5f), 1).use { strength ->
                         floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
                             for (step in 0 until 500) {
@@ -208,14 +229,14 @@ internal object LocalPolishVoice {
         return tokens.drop(1).toLongArray()
     }
 
-    suspend fun render(c: Context, text: String, output: File) = withContext(Dispatchers.Default) {
+    suspend fun render(c: Context, text: String, output: File, language: String = "pl", graph: String = active(c)) = withContext(Dispatchers.Default) {
         lock.withLock {
-            check(assets.all { asset(c, it).isFile }) { "Najpierw pobierz modele Chatterbox" }
+            check(installed(c, graph)) { "Najpierw pobierz modele Chatterbox" }
             check(sample(c).isFile) { "Wybierz próbkę głosu" }
             val memory = android.app.ActivityManager.MemoryInfo()
             c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-            check(!memory.lowMemory && memory.availMem > 1100000000L) { "Za mało wolnej pamięci RAM. Zamknij inne aplikacje." }
-            val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text)
+            check(!memory.lowMemory && memory.availMem > (if (graph == "language_model") 3500000000L else 1100000000L)) { "Za mało wolnej pamięci RAM. Zamknij inne aplikacje." }
+            val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text, language)
             val pcm = ByteBuffer.wrap(sample(c).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
             val encoded = open(c, "speech_encoder").use { encoder ->
                 OnnxTensor.createTensor(env, pcm, longArrayOf(1, pcm.remaining().toLong())).use {
@@ -225,7 +246,7 @@ internal object LocalPolishVoice {
             encoded.use { ref ->
                 val prompt = ref.tensor(1).longBuffer
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
-                val generated = generate(c, ref, ids)
+                val generated = generate(c, ref, ids, graph)
                 ensureActive()
                 val wave = open(c, "conditional_decoder").use { decoder ->
                     longs(prefix + generated).use { speech ->
