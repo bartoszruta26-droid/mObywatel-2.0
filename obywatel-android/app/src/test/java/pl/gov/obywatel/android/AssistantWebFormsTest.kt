@@ -15,6 +15,13 @@ class AssistantWebFormsTest {
         assertEquals(listOf(listOf("Imię","Uwagi"),listOf("email")),page.forms)
         assertFalse(page.text.contains("private"))
     }
+    @Test fun certificateIsDiscoverableByPurposeAndLanguage() {
+        for (q in listOf("ZUS", "zasilek chorobowy", "niezdolność do pracy", "international medical", "ML Kit"))
+            assertTrue(documentSearchMatches(q, INTERNATIONAL_MEDICAL_CERTIFICATE_ID, "", ""))
+        assertFalse(documentSearchMatches("ZUS", "passport", "Paszport", ""))
+        assertEquals("Zdolność do pracy", medicalAgentLabel("workCapacity", "Work capacity"))
+        assertTrue(certificateMatches(mapOf("doc_international_medical_certificate_patientFamilyName" to "Testowy"), "testowy"))
+    }
     @Test fun assistantRoutesAndMapping() {
         assertEquals("karty\nSklep: A", documentQuery("/formularz karty\nSklep: A"))
         assertEquals("Nextcloud", documentQuery("/funkcje Nextcloud"))

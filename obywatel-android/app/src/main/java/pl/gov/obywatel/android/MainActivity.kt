@@ -785,7 +785,7 @@ internal val documentDisplayOptions = (listOf(
     Triple("large_family", "Karta Dużej Rodziny", R.drawable.family),
     Triple("blood_donor", "Legitymacja Honorowego Dawcy Krwi", R.drawable.lib_ic_medical_record),
     Triple("disability_card", "Legitymacja osoby z niepełnosprawnością", R.drawable.documents_medical_certificates),
-    Triple("international_medical_certificate", "International Medical Certificate", R.drawable.documents_medical_certificates),
+    Triple("international_medical_certificate", "Międzynarodowe zaświadczenie lekarskie o stanie zdrowia · ZUS", R.drawable.documents_medical_certificates),
     Triple("foreign_prescription", "Recepta zagraniczna", R.drawable.documents_medical_certificates),
     Triple(INTERNATIONAL_DONATION_WORSHIP_ID, "Międzynarodowa darowizna na cele kultu religijnego", R.drawable.tile_ic_church_outline),
     Triple(INTERNATIONAL_DONATION_NGO_ID, "Międzynarodowa darowizna na rzecz organizacji pozarządowej", R.drawable.lib_ic_building),
@@ -1266,6 +1266,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         selectedDocumentId = null
         activeService = null
         when {
+            documentId == INTERNATIONAL_MEDICAL_CERTIFICATE_ID -> {
+                settingsDocumentEditor = null
+                selectedMedicalCertificateRecordId = null
+                selectedDocumentId = documentId
+            }
             privateSourceRecord(documentId) != null -> settingsDocumentEditor = "private_source:$documentId"
             documentId == "contact_business_card" -> settingsDocumentEditor = "contact_business_card"
             documentId == "profile" -> { selectedEditorCategory = "profile"; showDocumentsEditor = true }
@@ -1381,6 +1386,10 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
     }
 
     fun openDocumentCard(documentId: String) {
+        if (documentId == INTERNATIONAL_MEDICAL_CERTIFICATE_ID) {
+            openSettingsDocumentEditor(documentId)
+            return
+        }
         if (documentId == "vat_group") { activeService = "Służba VAT"; return }
         ActivityHistoryStore.record(
             context = context,
@@ -1438,7 +1447,10 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             showDemoDocuments = false
             showDocumentEditorCatalog = false
             selectedMedicalCertificateRecordId = null
-            if (edit && id !in setOf(FOREIGN_PRESCRIPTION_ID, INTERNATIONAL_MEDICAL_CERTIFICATE_ID))
+            if (edit && id == INTERNATIONAL_MEDICAL_CERTIFICATE_ID && formBridge.pending != null) {
+                openSettingsDocumentEditor(id)
+                selectedMedicalCertificateRecordId = UUID.randomUUID().toString().replace("-", "")
+            } else if (edit && id !in setOf(FOREIGN_PRESCRIPTION_ID, INTERNATIONAL_MEDICAL_CERTIFICATE_ID))
                 openSettingsDocumentEditor(id)
             else openDocumentCard(id)
         }
@@ -1858,8 +1870,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         val query = serviceSearch.trim()
                         val matchingDocuments = if (query.isBlank()) emptyList() else
                             documentDisplayOptions.filter { (id, title, _) ->
-                                title.contains(query, ignoreCase = true) ||
-                                    id.contains(query, ignoreCase = true)
+                                documentSearchMatches(query, id, title, "")
                             }
                         val matchingServices = if (query.isBlank()) emptyList() else
                             services.filter { item ->
@@ -2657,7 +2668,9 @@ internal fun documentSearchMatches(query: String, id: String, title: String, gro
         value.lowercase(java.util.Locale.ROOT).replace('ł', 'l'),
         java.text.Normalizer.Form.NFD
     ).replace(Regex("\\p{M}+"), "")
-    val searchable = normalize("$title $group " + id.replace('_', ' '))
+    val aliases = if (id == INTERNATIONAL_MEDICAL_CERTIFICATE_ID)
+        "International Medical Certificate międzynarodowe zaświadczenie lekarskie o stanie zdrowia na potrzeby określenia niezdolności do pracy niezdolność zasiłku chorobowego zasiłek chorobowy ZUS zwolnienie lekarskie ML Kit" else ""
+    val searchable = normalize("$title $group $aliases " + id.replace('_', ' '))
     return normalize(query).trim().split(Regex("\\s+")).all { it in searchable }
 }
 
@@ -4671,6 +4684,7 @@ private fun DemoDocumentsScreen(
             fontWeight = FontWeight.Bold
         )
         if (categoryId != "all") {
+            InlineFormAssistant()
             GeneralDocumentOcrEditor(credentialKey, fields, context) { message ->
                 saveMessage = message
                 DemoIdentityStore.save(context, fields.toMap())

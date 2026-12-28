@@ -31,7 +31,7 @@ import java.util.UUID
 
 internal fun certificateMatches(values: Map<String, String>, query: String): Boolean {
     val term = query.trim()
-    return term.isEmpty() || listOf("documentNumber", "patientName").any {
+    return term.isEmpty() || listOf("documentNumber", "patientName", "patientGivenName", "patientFamilyName").any {
         values["doc_international_medical_certificate_" + it]?.contains(term, ignoreCase = true) == true
     }
 }
@@ -61,13 +61,13 @@ internal fun InternationalMedicalCertificateManagerScreen(
     ) {
         Text("‹  Powrót do dokumentów", color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp))
-        Text("International Medical Certificates", style = MaterialTheme.typography.headlineSmall,
+        Text("Międzynarodowe zaświadczenia lekarskie", style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold)
-        Text("Otwórz zapisane zaświadczenie, aby je wyświetlić lub edytować. Usunięcie wymaga potwierdzenia.",
+        Text("Stan zdrowia, zdolność do pracy i dokumentacja do spraw zasiłku chorobowego ZUS. Tłumaczenia ML Kit. To własny wzór, nie formularz urzędowy ZUS.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = { showDoctorDirectory = true }, modifier = Modifier.fillMaxWidth()) { Text("Katalog lekarzy") }
         Button(onClick = { onEdit(UUID.randomUUID().toString().replace("-", "")) },
-            modifier = Modifier.fillMaxWidth()) { Text("New certificate") }
+            modifier = Modifier.fillMaxWidth()) { Text("Nowe zaświadczenie") }
         if (records.isFailure) {
             Text(loadError.ifBlank { "Nie udało się odczytać zapisanych zaświadczeń." }, color = MaterialTheme.colorScheme.error)
         } else if (records.getOrThrow().isEmpty()) {
@@ -84,7 +84,8 @@ internal fun InternationalMedicalCertificateManagerScreen(
                     val title = values["doc_international_medical_certificate_documentNumber"]
                         ?.takeIf { it.isNotBlank() }
                         ?: values["doc_international_medical_certificate_patientName"]?.takeIf { it.isNotBlank() }
-                        ?: "Medical certificate"
+                        ?: listOf("patientGivenName", "patientFamilyName").mapNotNull { values["doc_international_medical_certificate_" + it] }
+                            .joinToString(" ").trim().ifBlank { "Zaświadczenie lekarskie" }
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(title, fontWeight = FontWeight.SemiBold)

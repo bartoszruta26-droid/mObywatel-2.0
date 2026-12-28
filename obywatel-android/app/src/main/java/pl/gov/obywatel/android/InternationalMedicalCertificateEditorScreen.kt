@@ -151,22 +151,31 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "‹  Back to documents",
+            text = "‹  Powrót do zaświadczeń",
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp)
         )
         Text(
-            text = "International Medical Certificate",
+            text = "Międzynarodowe zaświadczenie lekarskie o stanie zdrowia",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Complete the original certificate below. Original values are kept separately from any future translations.",
+            text = "Wybierz język oryginału i języki tłumaczenia ML Kit. Ocenę zdolności do pracy wpisz na podstawie dokumentacji.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        InlineFormAssistant()
+        if (sourceLanguage in setOf("pl", "en") && values[fieldKey("purpose")].isNullOrBlank()) {
+            OutlinedButton(onClick = {
+                values[fieldKey("purpose")] = if (sourceLanguage == "pl")
+                    "Opis stanu zdrowia na potrzeby oceny niezdolności do pracy i postępowania w sprawie zasiłku chorobowego (ZUS)."
+                else "Health status report for assessment of incapacity for work and sickness benefit proceedings (ZUS)."
+                translationValues.keys.filter { it.substringAfter("|") == "purpose" }.toList().forEach { translationValues.remove(it) }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Wpisz cel zaświadczenia · zasiłek chorobowy ZUS") }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Attending doctor (informational selection)", fontWeight = FontWeight.SemiBold)
@@ -366,7 +375,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                             values[key] = nextValue
                         }
                     }
-                RegisterFormField(key, definition.label, values[key].orEmpty(), writeSourceField)
+                RegisterFormField(key, medicalAgentLabel(definition.key, definition.label), values[key].orEmpty(), writeSourceField)
                 OutlinedTextField(
                     value = values[key].orEmpty(),
                     onValueChange = writeSourceField,
@@ -539,7 +548,7 @@ internal fun InternationalMedicalCertificateEditorScreen(recordId: String, onBac
                         translating = false
                         saveMessage = "Translation finished: $completed field(s) translated; $failed failed. Review and correct the translated text before use."
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text(if (translating) "Translating…" else "Translate selected languages") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (translating) "Translating…" else "Przetłumacz przez ML Kit") }
                 if (translating) Text("Downloading language model or translating fields…", color = MaterialTheme.colorScheme.primary)
             }
         }
@@ -834,4 +843,23 @@ internal fun isValidMedicalStudyDate(value: String): Boolean {
     val position = ParsePosition(0)
     val parsed = formatter.parse(value, position)
     return parsed != null && position.index == value.length
+}
+
+internal fun medicalAgentLabel(key: String, fallback: String): String = when (key) {
+    "purpose" -> "Cel zaświadczenia"
+    "workCapacity" -> "Zdolność do pracy"
+    "patientGivenName" -> "Imię pacjenta"
+    "patientFamilyName" -> "Nazwisko pacjenta"
+    "patientDateOfBirth" -> "Data urodzenia pacjenta"
+    "patientAddress" -> "Adres pacjenta"
+    "issueDate" -> "Data wystawienia"
+    "documentNumber" -> "Numer dokumentu"
+    "diagnosis" -> "Rozpoznanie"
+    "medicalHistory" -> "Wywiad"
+    "functionalLimitations" -> "Ograniczenia funkcjonalne"
+    "recommendations" -> "Zalecenia"
+    "prognosis" -> "Rokowanie"
+    "clinicianName" -> "Lekarz"
+    "facilityName" -> "Nazwa placówki"
+    else -> fallback
 }
