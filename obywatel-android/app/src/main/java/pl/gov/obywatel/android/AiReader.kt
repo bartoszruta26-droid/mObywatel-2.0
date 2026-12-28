@@ -37,6 +37,12 @@ private fun ReaderChoice(label: String, value: String, options: Map<String, Stri
 
 @Composable
 internal fun AiReaderPanel(text: String) {
+    var imported by remember(text) { mutableStateOf<String?>(null) }
+    ReaderBody(imported ?: text, imported != null) { imported = it }
+}
+
+@Composable
+private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
@@ -88,8 +94,12 @@ internal fun AiReaderPanel(text: String) {
             status = if (enable) "Silnik dostępny w ustawieniach Androida" else "Wyłączono głos systemowy"
         } catch (e: Exception) { status = e.message ?: "Nie udało się zmienić ustawień TTS" }
     }
-    val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && consent && !systemVoice) task("Próbka zapisana w telefonie") { LocalPolishVoice.reference(context, uri) }
+    var style by remember { mutableStateOf(context.readerStyle()) }
+    var clean by remember { mutableStateOf(true) }
+    val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty() && consent && !systemVoice) task("Profil głosu zapisany w telefonie") {
+            LocalPolishVoice.references(context, uris, clean)
+        }
     }
     var dictionary by remember { mutableStateOf(prefs.getString(Pronunciation.KEY, "").orEmpty()) }
     var draft by remember { mutableStateOf(dictionary) }
@@ -99,14 +109,25 @@ internal fun AiReaderPanel(text: String) {
     var preview by remember { mutableStateOf(false) }
     fun request() = if (cloneMode) {
         check(consent) { "Potwierdź zgodę na użycie głosu" }
-        ReadingJob(text, "", "", cloneLanguage, "", 1f, true, true, polish, dictionary)
-    } else ReadingJob(text, engine, voice, source, target, speed, studio, normalizePolish = polish, dictionary = dictionary)
+        ReadingJob(text, "", "", cloneLanguage, "", 1f, true, true, polish, dictionary, style)
+    } else ReadingJob(text, engine, voice, source, target, speed, studio, normalizePolish = polish, dictionary = dictionary, style = style)
     fun command(action: String) {
         if (action == "play" && cloneMode && !consent) { status = "Potwierdź zgodę na użycie głosu"; return }
         status = ""
         if (action == "play" && text.isBlank()) { status = "Wprowadź tekst"; return }
         runCatching { ReaderControl.send(context, action, if (action == "play") request() else null) }
             .onFailure { status = "Nie można uruchomić odczytu" }
+    }
+    val doc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) task("Dokument gotowy") { change(ReaderBooks.read(context, uri)) }
+    }
+    var bookJob by remember { mutableStateOf<ReadingJob?>(null) }
+    val book = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val snapshot = bookJob
+        bookJob = null
+        if (uri != null && snapshot != null) task("Zapisano audiobook") {
+            ReaderBooks.audiobook(context, uri, snapshot) { status = it }
+        }
     }
     val asr = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val action = readerCommand(it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull())
@@ -129,6 +150,10 @@ internal fun AiReaderPanel(text: String) {
     Column {
         OutlinedButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Lektor AI ▴" else "Lektor AI ▾") }
         if (expanded) {
+            ReaderTools(style, cloneMode, busy, imported, text, { style = it },
+                { doc.launch(arrayOf("application/pdf", "application/epub+zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/*")) },
+                { change(null) }, { address -> task("Strona gotowa") { change(ReaderBooks.web(address)) } })
+            if (busy) Text(status)
             if (!cloneMode) LaunchedEffect(engine, refresh) {
                 voices = emptyMap()
                 try {
@@ -173,10 +198,25 @@ internal fun AiReaderPanel(text: String) {
                 ReaderChoice("Język Chatterbox", cloneLanguage, languages.filterKeys { it in listOf("pl","en","ru") }) {
                     cloneLanguage = it
                 }
-                Text("2. Nagraj w dyktafonie 6–10 sekund spokojnej polskiej mowy bez muzyki. Wybierz nagranie jednej osoby. Aplikacja użyje pierwszych 10 sekund.")
+                Text("2. Wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy. Profil łączy równe odcinki do 10 sekund łącznie.")
+                if (!systemVoice && !busy) {
+                    val profiles = (0..7).associate { it.toString() to ("Głos " + (it+1) +
+                        if (LocalPolishVoice.hasVoice(context, it)) " • zapisany" else " • pusty") }
+                    ReaderChoice("Biblioteka", style.slot.toString(), profiles) {
+                        prefs.edit().putInt("slot", it.toInt()).apply()
+                        style = style.copy(slot = it.toInt(), dialogue = -1)
+                        consent = false
+                    }
+                    ReaderChoice("Kwestie po myślniku", style.dialogue.toString(), mapOf("-1" to "Narrator") +
+                        profiles.filterKeys { LocalPolishVoice.hasVoice(context, it.toInt()) }) {
+                        style = style.copy(dialogue = it.toInt())
+                        consent = false
+                    }
+                    Row { Checkbox(checked = clean, onCheckedChange = { clean = it }); Text("Odszumianie przy imporcie") }
+                }
                 Row {
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
-                    Text("To mój głos lub mam zgodę na jego klonowanie i odczyt.")
+                    Text("Mam zgodę na używanie wszystkich wybranych głosów do klonowania i odczytu.")
                 }
                 TextButton(enabled = consent && !busy && !systemVoice, onClick = { importVoice.launch(arrayOf("audio/*")) }) {
                     Text("Wybierz lub zastąp próbkę")
@@ -301,6 +341,9 @@ internal fun AiReaderPanel(text: String) {
             if (!cloneMode) Text("Tempo ${(speed * 100).toInt()}%")
             if (!cloneMode) Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f)
             Text(ReaderControl.status.value)
+            if (ReaderControl.sentence.value.isNotBlank()) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(ReaderControl.sentence.value, style = MaterialTheme.typography.titleMedium)
+            }
             Row {
                 TextButton(onClick = { command("play") }, enabled = text.isNotBlank()) { Text("Czytaj w tle") }
                 TextButton(onClick = { command("stop") }) { Text("Stop") }
@@ -326,8 +369,58 @@ internal fun AiReaderPanel(text: String) {
                 runCatching { save.launch("Lektor.${format.name.lowercase()}") }
                     .onFailure { pending = null; status = "Brak aplikacji zapisu" }
             }) { Text("Zapisz nagranie") }
+            OutlinedButton(enabled = !busy && !saving && text.isNotBlank() && (!cloneMode || consent), onClick = {
+                bookJob = request()
+                runCatching { book.launch("Audiobook.zip") }.onFailure { bookJob = null; status = "Brak aplikacji zapisu" }
+            }) { Text("Audiobook • rozdziały MP3 w ZIP") }
             if (saving) Text("Pozostań na tym ekranie do końca eksportu.")
             if (status.isNotBlank()) Text(status)
         }
     }
+}
+
+@Composable
+private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, imported: Boolean,
+    text: String, update: (ReaderStyle) -> Unit, pick: () -> Unit, clear: () -> Unit, web: (String) -> Unit) {
+    val context = LocalContext.current
+    var show by remember { mutableStateOf(false) }
+    var address by remember { mutableStateOf("") }
+    TextButton(onClick = { show = !show }) { Text("Dokumenty, brzmienie i odtwarzanie") }
+    if (imported) {
+        Text("Odczyt z importu • " + text.take(100))
+        TextButton(onClick = clear) { Text("Wróć do tekstu z aplikacji") }
+    }
+    if (!show) return
+    OutlinedButton(enabled = !busy, onClick = pick) { Text("PDF, DOCX, EPUB, HTML lub tekst") }
+    OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Adres HTTPS") })
+    TextButton(enabled = !busy && address.isNotBlank(), onClick = { web(address) }) { Text("Pobierz stronę przez internet") }
+    Text("SSML w tekście <speak> • break, sub, s, p, say-as characters. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
+    ReaderChoice("Wyłącznik", style.timer.toString(), listOf(0, 5, 15, 30, 45, 60).associate {
+        it.toString() to if (it == 0) "Wyłączony" else "$it min"
+    }) { update(style.copy(timer = it.toInt())) }
+    Row { Checkbox(checked = style.resume, onCheckedChange = { update(style.copy(resume = it)) }); Text("Wznów od zapamiętanego fragmentu") }
+    Row { Checkbox(checked = style.medicine, onCheckedChange = { update(style.copy(medicine = it)) }); Text("Terminologia medyczna i łacińska") }
+    if (clone) {
+        Text("Ekspresja Chatterbox • " + (style.emotion*100).toInt() + "%")
+        Slider(value = style.emotion, onValueChange = { update(style.copy(emotion = it)) }, valueRange = 0.1f..1f)
+        ReaderChoice("Akceleracja", style.backend, mapOf("CPU" to "CPU", "NNAPI" to "NNAPI • eksperymentalna")) {
+            update(style.copy(backend = it))
+        }
+        Text("Android wybiera dostępny procesor dla NNAPI. Przy problemach wybierz CPU.")
+        ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
+            update(style.copy(threads = it.toInt()))
+        }
+    }
+    Text("Efekty dla Chatterbox, odczytu 96 kHz i eksportu")
+    Text("Wysokość • " + style.pitch.toInt() + " półtonów")
+    Slider(value = style.pitch, onValueChange = { update(style.copy(pitch = it)) }, valueRange = -4f..4f, steps = 7)
+    Text("Barwa • od jasnej do ciepłej")
+    Slider(value = style.warmth, onValueChange = { update(style.copy(warmth = it)) }, valueRange = -4f..4f)
+    Text("Pauza między fragmentami • " + style.pause + " ms")
+    Slider(value = style.pause.toFloat(), onValueChange = { update(style.copy(pause = it.toInt())) }, valueRange = 0f..1200f)
+    Text("Dodatkowa przerwa na oddech po zdaniu • " + style.breath + " ms")
+    Slider(value = style.breath.toFloat(), onValueChange = { update(style.copy(breath = it.toInt())) }, valueRange = 0f..1600f)
+    Row { Checkbox(checked = style.neural, onCheckedChange = { update(style.copy(neural = it)) }); Text("Neuronowe odszumianie RNNoise") }
+    TextButton(onClick = { context.saveStyle(style); show = false }) { Text("Zapisz brzmienie także dla TTS Androida") }
+    TextButton(onClick = { update(ReaderStyle(slot = style.slot)) }) { Text("Przywróć ustawienia naturalne") }
 }

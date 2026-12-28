@@ -91,14 +91,16 @@ class PolishTtsService : TextToSpeechService() {
                 val graph = LocalPolishVoice.active(this@PolishTtsService)
                 val dictionary = Pronunciation.parse(getSharedPreferences("reader_voice", 0)
                     .getString(Pronunciation.KEY, "").orEmpty())
-                for (part in speechParts(PolishSpeech.prepare(dictionary.apply(text)), 110)) {
+                val style = readerStyle()
+                for (part in ReaderScript.chunks(ReaderScript.polish(dictionary.apply(text), style.medicine), 110)) {
                     ensureActive()
                     if (part.isBlank()) continue
                     check(SystemReader.enabled(this@PolishTtsService))
                     val wav = File.createTempFile("tts-", ".wav", cacheDir)
                     val pcm = File(wav.path + ".pcm")
                     try {
-                        LocalPolishVoice.render(this@PolishTtsService, part, wav, graph = graph)
+                        LocalPolishVoice.render(this@PolishTtsService, ReaderScript.plain(part), wav, graph = graph, style = style)
+                        shapeVoice(wav, style, part)
                         ensureActive()
                         val tempo = (request.speechRate / 100.0).coerceIn(0.5, 2.0)
                         val filter = (if (tempo == 1.0) "" else "atempo=$tempo,") +

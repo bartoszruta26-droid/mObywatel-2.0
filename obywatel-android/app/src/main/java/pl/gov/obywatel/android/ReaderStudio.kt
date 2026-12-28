@@ -1,0 +1,167 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.ReturnCode
+import kotlinx.coroutines.*
+import java.io.File
+import kotlin.math.pow
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
+
+internal data class ReaderStyle(
+    val emotion: Float = 0.5f, val pitch: Float = 0f, val warmth: Float = 0f,
+    val pause: Int = 0, val breath: Int = 0, val neural: Boolean = false,
+    val dialogue: Int = -1, val timer: Int = 0, val resume: Boolean = false,
+    val medicine: Boolean = false, val backend: String = "CPU", val threads: Int = 2,
+    val slot: Int = 0
+)
+
+internal fun Context.readerStyle(): ReaderStyle {
+    val p = getSharedPreferences("reader_voice", 0)
+    return ReaderStyle(emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
+        warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
+        neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
+        backend = p.getString("backend", "CPU").orEmpty(), threads = p.getInt("threads", 2),
+        slot = p.getInt("slot", 0))
+}
+
+internal fun Context.saveStyle(s: ReaderStyle) {
+    getSharedPreferences("reader_voice", 0).edit().putFloat("emotion", s.emotion)
+        .putFloat("pitch", s.pitch).putFloat("warmth", s.warmth).putInt("pause", s.pause)
+        .putInt("breath", s.breath).putBoolean("neural", s.neural).putBoolean("medicine", s.medicine)
+        .putString("backend", s.backend).putInt("threads", s.threads).apply()
+}
+
+internal object ReaderScript {
+    private val medical = mapOf(
+        "MRI" to "em er i", "TK" to "te ka", "RTG" to "er te gie", "EMG" to "e em gie",
+        "EEG" to "e e gie", "CRP" to "ce er pe", "TSH" to "te es ha", "mmHg" to "milimetrów słupa rtęci",
+        "ROM" to "zakres ruchu", "MRC" to "em er ce", "VAS" to "fał a es",
+        "ACL" to "więzadło krzyżowe przednie", "PCL" to "więzadło krzyżowe tylne",
+        "m. biceps brachii" to "mięsień dwugłowy ramienia", "m. deltoideus" to "mięsień naramienny",
+        "musculus" to "muskulus", "articulatio" to "artikulacjo", "cervicalis" to "cerwikalis",
+        "vertebra" to "wertebra", "thoracica" to "toracika", "femur" to "femur",
+        "SpO2" to "es pe o dwa", "HbA1c" to "ha be a jeden ce"
+    )
+    private val terms = Pronunciation.parse(medical.entries.joinToString("\n") { it.key + "=" + it.value })
+    private val dose = Regex("""\b(przez|po|od|do|około|przed)\s+([1-5])\s+(min|s|dni|godz)(?!\p{L})""")
+    fun polish(input: String, medicine: Boolean): String {
+        val text = if (medicine) terms.apply(input) else input
+        return PolishSpeech.prepare(dose.replace(text) { match ->
+            val (prep, quantity, unit) = match.destructured
+            val n = quantity.toInt()
+            val forms = when (unit) {
+                "dni" -> "dzień dni dni dniu dniach dniem dniami dnia"
+                "min" -> "minutę minuty minut minucie minutach minutą minutami minuty"
+                "godz" -> "godzinę godziny godzin godzinie godzinach godziną godzinami godziny"
+                else -> "sekundę sekundy sekund sekundzie sekundach sekundą sekundami sekundy"
+            }.split(" ")
+            val female = unit != "dni"
+            val words = when (prep) {
+                "przez" -> (if (female) "_ jedną dwie trzy cztery pięć" else "_ jeden dwa trzy cztery pięć")
+                "przed" -> (if (female) "_ jedną dwiema trzema czterema pięcioma" else "_ jednym dwoma trzema czterema pięcioma")
+                else -> if (female) "_ jednej dwóch trzech czterech pięciu" else
+                    if (prep == "po") "_ jednym dwóch trzech czterech pięciu" else "_ jednego dwóch trzech czterech pięciu"
+            }.split(" ")
+            val k = when (prep) {
+                "przez" -> if (n == 1) 0 else if (n == 5) 2 else 1
+                "po" -> if (n == 1) 3 else 4
+                "przed" -> if (n == 1) 5 else 6
+                else -> if (n == 1) 7 else 2
+            }
+            prep + " " + words[n] + " " + forms[k]
+        })
+    }
+
+    private val pauseCode = Regex("""\uE000(\d{1,4})\uE001""")
+    fun pauseMs(part: String) = pauseCode.find(part)?.groupValues?.get(1)?.toInt() ?: 0
+    fun plain(part: String) = pauseCode.replace(part, "").trimStart('—','–',' ').trim()
+    fun decode(raw: String): String {
+        val input = raw.replace("\uE000","").replace("\uE001","")
+        if (!input.trimStart().startsWith("<speak")) return input
+        val doc = Jsoup.parse(input, "", Parser.xmlParser())
+        doc.select("sub[alias]").forEach { it.text(it.attr("alias")) }
+        doc.select("say-as[interpret-as=characters]").forEach { it.text(it.text().toList().joinToString(" ")) }
+        doc.select("break").forEach {
+            val t = it.attr("time")
+            val ms = if (t.endsWith("ms")) t.dropLast(2).toIntOrNull()
+                else t.removeSuffix("s").toDoubleOrNull()?.times(1000)?.toInt()
+            it.before(org.jsoup.nodes.TextNode("\uE000" + (ms ?: 350).coerceIn(0,5000) + "\uE001"))
+            it.remove()
+        }
+        doc.select("s,p").forEach { it.after(org.jsoup.nodes.TextNode("\n")) }
+        return doc.wholeText()
+    }
+
+    fun chunks(text: String, limit: Int): List<String> {
+        val output = mutableListOf<String>()
+        for (line in text.lines()) {
+            var offset = 0
+            fun addPiece(piece: String) {
+                val value = piece.trim()
+                val dialogue = value.startsWith("—") || value.startsWith("– ")
+                val start = output.size
+                val iterator = java.text.BreakIterator.getSentenceInstance(LocaleHolder.polish)
+                iterator.setText(value)
+                var a = iterator.first()
+                var b = iterator.next()
+                while (b != java.text.BreakIterator.DONE) {
+                    speechParts(value.substring(a,b), limit).filter { it.isNotBlank() }.forEach {
+                        if (plain(it).isNotBlank()) output.add(if (dialogue && output.size > start) "— " + it.trim() else it.trim())
+                    }
+                    a = b
+                    b = iterator.next()
+                }
+            }
+            for (hit in pauseCode.findAll(line)) {
+                addPiece(line.substring(offset, hit.range.first))
+                if (output.isNotEmpty()) output[output.lastIndex] += hit.value
+                offset = hit.range.last + 1
+            }
+            addPiece(line.substring(offset))
+        }
+        check(output.isNotEmpty()) { "Brak tekstu do odczytu" }
+        return output
+    }
+    private object LocaleHolder { val polish = java.util.Locale.forLanguageTag("pl") }
+}
+
+internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String) = withContext(Dispatchers.IO) {
+    val filters = mutableListOf<String>()
+    if (style.neural) {
+        // GregorR/rnnoise-models, beguiling-drafter-2018-08-30/bd.rnnn
+        val model = File(filesDir, "reader-bd.rnnn")
+        if (!model.exists()) assets.open("reader-bd.rnnn").use { input ->
+            model.outputStream().use { input.copyTo(it) }
+        }
+        filters.add("aresample=48000:resampler=soxr:precision=28")
+        filters.add("arnndn=m="+model.path+":mix=0.65")
+    }
+    if (style.pitch != 0f) {
+        val ratio = 2.0.pow(style.pitch / 12.0)
+        filters.add("aresample=24000:resampler=soxr:precision=28")
+        filters.add("asetrate="+(24000*ratio).toInt())
+        filters.add("atempo="+(1.0/ratio))
+    }
+    if (style.warmth != 0f) {
+        filters.add("bass=g="+style.warmth)
+        filters.add("treble=g="+(-style.warmth/2))
+    }
+    val pause = ReaderScript.pauseMs(part) + style.pause +
+        if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) style.breath else 0
+    if (pause > 0) filters.add("apad=pad_dur="+pause/1000.0)
+    if (filters.isNotEmpty()) {
+        val out = File(file.path + ".fx.wav")
+        try {
+            val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",file.path,
+                "-af",filters.joinToString(",")+",aresample=24000:resampler=soxr:precision=28",
+                "-ac","1","-c:a","pcm_s16le",out.path))
+            check(ReturnCode.isSuccess(result.returnCode) && out.length() > 44 && out.renameTo(file)) {
+                "Błąd filtrów lektora. Wyłącz filtr neuronowy i ponów próbę."
+            }
+        } finally { out.delete() }
+    }
+}

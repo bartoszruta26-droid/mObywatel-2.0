@@ -7,6 +7,8 @@ import android.content.*
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +16,7 @@ import kotlinx.coroutines.*
 
 internal object ReaderControl {
     var pending: ReadingJob? = null
+    val sentence = mutableStateOf("")
     val status = mutableStateOf("")
     fun send(context: Context, action: String, data: ReadingJob? = null) {
         val intent = Intent(context, ReaderPlaybackService::class.java).setAction(action)
@@ -27,6 +30,13 @@ internal object ReaderControl {
 
 class ReaderPlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var sleepTimer: Job? = null
+    private var bookmark = ""
+    private val positions by lazy { getSharedPreferences("reader_positions", 0) }
+    private lateinit var media: MediaSession
+    private fun mediaCommand(action: String) {
+        if (request != null) ReaderControl.send(this, action)
+    }
     private var running: Job? = null
     private var request: ReadingJob? = null
     private var prepared: Pair<String, List<String>>? = null
@@ -44,6 +54,15 @@ class ReaderPlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        media = MediaSession(this, "Chatterbox").apply {
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() = mediaCommand("resume")
+                override fun onPause() = mediaCommand("pause")
+                override fun onSkipToNext() = mediaCommand("next")
+                override fun onSkipToPrevious() = mediaCommand("previous")
+                override fun onStop() = mediaCommand("stop")
+            })
+        }
         ContextCompat.registerReceiver(this, noisyReceiver,
             IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
@@ -86,6 +105,12 @@ class ReaderPlaybackService : Service() {
     override fun onBind(intent: Intent?) = null
 
     private fun show(label: String) {
+        media.setPlaybackState(PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+                PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP)
+            .setState(if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,
+                PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (paused) 0f else 1f).build())
+        media.isActive = true
         ReaderControl.status.value = label
         fun button(action: String) = PendingIntent.getService(this, 0,
             Intent(this, ReaderPlaybackService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
@@ -106,7 +131,16 @@ class ReaderPlaybackService : Service() {
                 ReaderControl.pending = null
                 request = next
                 prepared = null
-                index = 0
+                ReaderControl.sentence.value = ""
+                bookmark = java.util.UUID.nameUUIDFromBytes((next.source + "|" + next.target + "|" +
+                    next.personalVoice + "|" + next.text).toByteArray()).toString()
+                index = if (next.style.resume) positions.getInt(bookmark, 0) else 0
+                sleepTimer?.cancel()
+                if (next.style.timer > 0) sleepTimer = scope.launch {
+                    delay(next.style.timer * 60000L)
+                    pauseReading("Pauza • wyłącznik czasowy")
+                    media.isActive = false
+                }
             }
             "pause" -> {
                 pauseReading("Pauza")
@@ -132,6 +166,7 @@ class ReaderPlaybackService : Service() {
                 val parts = prepared ?: data.prepare()
                 ensureActive()
                 prepared = parts
+                index = index.coerceIn(0, parts.second.lastIndex)
                 renderSpeech(data, prepared = parts, start = index) { i, total, lang ->
                     ensureActive()
                     index = i
@@ -139,9 +174,12 @@ class ReaderPlaybackService : Service() {
                         pauseReading("Pauza • dźwięk niedostępny")
                         throw CancellationException("Audio focus denied")
                     }
+                    positions.edit().putInt(bookmark, i).apply()
+                    ReaderControl.sentence.value = ReaderScript.plain(parts.second[i])
                     wake.acquire(600000L)
                     show("Odczyt $lang • ${i+1}/$total")
                 }
+                positions.edit().remove(bookmark).apply()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 android.widget.Toast.makeText(this@ReaderPlaybackService,
@@ -153,6 +191,8 @@ class ReaderPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        media.release()
+        ReaderControl.sentence.value = ""
         unregisterReceiver(noisyReceiver)
         scope.cancel()
         releaseAudio()

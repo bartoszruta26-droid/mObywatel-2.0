@@ -32,7 +32,9 @@ internal object LocalPolishVoice {
         c.getSharedPreferences("reader_voice", 0).edit().putString("graph", graph).apply()
     }
     private fun root(c: Context) = File(c.noBackupFilesDir, "chatter-pl").apply { mkdirs() }
-    private fun sample(c: Context) = File(root(c), "reference.f32")
+    private fun sample(c: Context, slot: Int = c.readerStyle().slot) =
+        File(root(c), if (slot == 0) "reference.f32" else "voice-$slot.f32")
+    fun hasVoice(c: Context, slot: Int) = sample(c, slot).isFile
     private fun assets(graph: String) = listOf("tokenizer.json") +
         listOf("speech_encoder", "embed_tokens", graph, "conditional_decoder").flatMap { listOf("onnx/$it.onnx", "onnx/$it.onnx_data") }
     private fun asset(c: Context, path: String) = File(root(c), path.substringAfterLast('/'))
@@ -76,12 +78,19 @@ internal object LocalPolishVoice {
         }
     }
 
-    suspend fun reference(c: Context, uri: Uri?) = withContext(Dispatchers.IO) {
+    suspend fun reference(c: Context, uri: Uri?) = references(c, listOfNotNull(uri), true)
+
+    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean) = withContext(Dispatchers.IO) {
         lock.withLock {
-            if (uri == null) {
-                check(!sample(c).exists() || sample(c).delete())
+            check(!SystemReader.enabled(c)) { "Wyłącz udostępnianie głosu przed zmianą" }
+            val slot = c.readerStyle().slot
+            if (uris.isEmpty()) {
+                check(!sample(c, slot).exists() || sample(c, slot).delete())
                 return@withLock
             }
+            require(uris.size <= 3) { "Wybierz do trzech próbek tej samej osoby" }
+            val combined = java.io.ByteArrayOutputStream()
+            for (uri in uris) {
             val raw = File.createTempFile("source", ".audio", c.cacheDir)
             val pcm = File(root(c), "stage.f32")
             try {
@@ -98,7 +107,9 @@ internal object LocalPolishVoice {
                     }
                 }
                 val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
-                    "-i",raw.path,"-vn","-t","10","-ac","1","-af","aresample=24000:resampler=soxr:precision=28",
+                    "-i",raw.path,"-vn","-t", (10 / uris.size).toString(), "-ac","1","-af",
+                    (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40," else "") +
+                    "aresample=24000:resampler=soxr:precision=28,afade=t=in:d=0.01",
                     "-f","f32le",pcm.path))
                 check(ReturnCode.isSuccess(result.returnCode) && pcm.length() in 288000L..960000L) {
                     "Potrzeba 3–10 sekund mowy"
@@ -108,8 +119,16 @@ internal object LocalPolishVoice {
                 val values = FloatArray(buffer.remaining())
                 buffer.get(values)
                 checkVoiceLevel(values)
-                check(pcm.renameTo(sample(c)))
+                combined.write(pcm.readBytes())
             } finally { raw.delete(); pcm.delete() }
+            }
+            ensureActive()
+            check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
+            val stage = File(root(c), "joined.f32")
+            try {
+                stage.writeBytes(combined.toByteArray())
+                check(stage.renameTo(sample(c, slot)))
+            } finally { stage.delete() }
         }
     }
 
@@ -169,20 +188,29 @@ internal object LocalPolishVoice {
         val buffer = floatBuffer
         return FloatArray(buffer.remaining()).also { buffer.get(it) }
     }
-    private fun open(c: Context, graph: String) = OrtSession.SessionOptions().use { options ->
-        options.setIntraOpNumThreads(2)
-        options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
-        env.createSession(asset(c, "$graph.onnx").path, options)
+    private fun open(c: Context, graph: String, style: ReaderStyle): OrtSession {
+        fun session(accelerate: Boolean) = OrtSession.SessionOptions().use { options ->
+            options.setIntraOpNumThreads(style.threads.coerceIn(1, 4))
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+            if (accelerate) options.addNnapi()
+            env.createSession(asset(c, "$graph.onnx").path, options)
+        }
+        if (style.backend == "NNAPI" && graph in listOf("speech_encoder", "conditional_decoder")) {
+            try { return session(true) }
+            catch (_: OrtException) { /* unsupported driver, fall back to CPU */ }
+            catch (_: UnsupportedOperationException) { }
+        }
+        return session(false)
     }
 
-    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String): LongArray {
+    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String, style: ReaderStyle): LongArray {
         val tokens = mutableListOf(6561L)
         var previous: OrtSession.Result? = null
         var length = 0
         try {
-            open(c, "embed_tokens").use { embed ->
-                open(c, graph).use { model ->
-                    floats(floatArrayOf(0.5f), 1).use { strength ->
+            open(c, "embed_tokens", style).use { embed ->
+                open(c, graph, style).use { model ->
+                    floats(floatArrayOf(style.emotion), 1).use { strength ->
                         floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
                             for (step in 0 until 500) {
                                 currentCoroutineContext().ensureActive()
@@ -230,17 +258,17 @@ internal object LocalPolishVoice {
         return tokens.drop(1).toLongArray()
     }
 
-    suspend fun render(c: Context, text: String, output: File, language: String = "pl", graph: String = active(c)) = withContext(Dispatchers.Default) {
+    suspend fun render(c: Context, text: String, output: File, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle()) = withContext(Dispatchers.Default) {
         lock.withLock {
             val started = android.os.SystemClock.elapsedRealtime()
             check(installed(c, graph)) { "Najpierw pobierz modele Chatterbox" }
-            check(sample(c).isFile) { "Wybierz próbkę głosu" }
+            check(sample(c, style.slot).isFile) { "Wybierz próbkę głosu" }
             val memory = android.app.ActivityManager.MemoryInfo()
             c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
             check(!memory.lowMemory && memory.availMem > (if (graph == "language_model") 3500000000L else 1100000000L)) { "Za mało wolnej pamięci RAM. Zamknij inne aplikacje." }
             val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text, language)
-            val pcm = ByteBuffer.wrap(sample(c).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-            val encoded = open(c, "speech_encoder").use { encoder ->
+            val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            val encoded = open(c, "speech_encoder", style).use { encoder ->
                 OnnxTensor.createTensor(env, pcm, longArrayOf(1, pcm.remaining().toLong())).use {
                     encoder.run(mapOf("audio_values" to it))
                 }
@@ -248,9 +276,9 @@ internal object LocalPolishVoice {
             encoded.use { ref ->
                 val prompt = ref.tensor(1).longBuffer
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
-                val generated = generate(c, ref, ids, graph)
+                val generated = generate(c, ref, ids, graph, style)
                 ensureActive()
-                val wave = open(c, "conditional_decoder").use { decoder ->
+                val wave = open(c, "conditional_decoder", style).use { decoder ->
                     longs(prefix + generated).use { speech ->
                         decoder.run(mapOf("speech_tokens" to speech, "speaker_embeddings" to ref.tensor(2),
                             "speaker_features" to ref.tensor(3))).use { it.tensor(0).samples() }

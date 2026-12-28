@@ -19,7 +19,7 @@ import java.util.UUID
 
 internal data class ReadingJob(val text: String, val engine: String, val voice: String,
     val source: String, val target: String, val speed: Float, val highQuality: Boolean = true,
-    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "")
+    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "", val style: ReaderStyle = ReaderStyle())
 
 internal enum class AudioExport(val codec: String, val mime: String) {
     WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
@@ -62,8 +62,8 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        val spoken = if (normalizePolish && language == "pl") PolishSpeech.prepare(Pronunciation.parse(dictionary).apply(value)) else value
-        speechParts(spoken, if (personalVoice) 110 else 450).filter { it.isNotBlank() }
+        val spoken = if (normalizePolish && language == "pl") ReaderScript.polish(Pronunciation.parse(dictionary).apply(ReaderScript.decode(value)), style.medicine) else ReaderScript.decode(value)
+        ReaderScript.chunks(spoken, if (personalVoice) 110 else 450)
     }
     check(text.isNotBlank()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target) {
@@ -103,19 +103,33 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     val (lang, parts) = prepared ?: job.prepare()
     if (job.personalVoice) {
         val graph = LocalPolishVoice.active(this)
-        parts.forEachIndexed { index, part ->
-            if (index < start) return@forEachIndexed
-            before(index, parts.size, lang)
-            val file = if (folder == null) File.createTempFile("clone-", ".wav", cacheDir)
-                else File(folder, "$index.wav")
-            try {
-                try { LocalPolishVoice.render(this, part, file, lang, graph) }
-                catch (e: LinkageError) { error("Brak lokalnego środowiska ONNX") }
-                catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
-                currentCoroutineContext().ensureActive()
-                if (folder == null) playStudio(file)
-            } finally { if (folder == null) file.delete() }
-        }
+        val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
+        try {
+            coroutineScope {
+                fun prepareOne(i: Int) = async(Dispatchers.Default) {
+                    val part = parts[i]
+                    val file = File(folder ?: scratch!!, "$i.wav")
+                    val selected = if (job.style.dialogue >= 0 && (part.startsWith("—") || part.startsWith("– ")))
+                        job.style.copy(slot = job.style.dialogue) else job.style
+                    try {
+                        LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, lang, graph, selected)
+                        shapeVoice(file, selected, part)
+                    } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
+                    catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
+                    file
+                }
+                var queued: Deferred<File>? = null
+                for (i in start until parts.size) {
+                    before(i, parts.size, lang)
+                    val current = (queued ?: prepareOne(i)).await()
+                    if (folder == null) {
+                        queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
+                        playStudio(current)
+                        current.delete()
+                    }
+                }
+            }
+        } finally { scratch?.deleteRecursively() }
         return
     }
     withSpeech(job.engine) { speech ->
@@ -142,11 +156,12 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
             val preview = folder == null && job.highQuality
             val file = if (preview) File(cacheDir, "reader-$id.wav") else File(folder, "$index.wav")
             try {
-                val result = if (folder == null && !preview) speech.speak(part, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
-                    else speech.synthesizeToFile(part, Bundle(), file, id)
+                val result = if (folder == null && !preview) speech.speak(ReaderScript.plain(part), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+                    else speech.synthesizeToFile(ReaderScript.plain(part), Bundle(), file, id)
                 check(result == TextToSpeech.SUCCESS && withTimeoutOrNull(180000) { done.await() } == true) {
                     "Silnik przerwał syntezę"
                 }
+                if (preview || folder != null) shapeVoice(file, job.style, part)
                 if (preview) playStudio(file)
             } finally {
                 if (preview) file.delete()
