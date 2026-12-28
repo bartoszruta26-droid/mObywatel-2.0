@@ -3133,6 +3133,14 @@ private fun DocumentEditorCatalogScreen(
             fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 5.dp))
         Text("Edytuj dane dokumentów", style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        if (documentQuery.isBlank()) {
+            OutlinedButton(onClick = { onOpenDocument(INTERNATIONAL_MEDICAL_CERTIFICATE_ID) },
+                modifier = Modifier.fillMaxWidth().testTag("editor-zus-certificate")) {
+                Text("ZUS · Międzynarodowe zaświadczenie lekarskie o stanie zdrowia")
+            }
+            Text("Niezdolność do pracy i zasiłek chorobowy · własny wzór z tłumaczeniem ML Kit",
+                style = MaterialTheme.typography.bodySmall)
+        }
         Text("Dokumenty są uporządkowane według ich przeznaczenia. Każdy dokument ma przypisaną stałą grupę.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
@@ -3280,7 +3288,7 @@ private fun SettingsMenuScreen(
             InlineMenuEntry("Korespondencja urzędowa — ePUAP i e-Doręczenia", "Integracja IMAP i rejestr powiadomień", "settings-official-mail") { collapse ->
                 InlineMenuViewport { OfficialMailNotificationScreen(onBack = collapse, onOpenMailSettings = onManageMail) }
             }
-            InlineMenuEntry("Edytuj dane dokumentów", "Wszystkie grupy i formularze dokumentów", "settings-edit-all-documents") { collapse ->
+            InlineMenuEntry("Edytuj dane dokumentów", "Agent AI · zaświadczenie lekarskie ZUS · wszystkie formularze", "settings-edit-all-documents") { collapse ->
                 DocumentEditorCatalogScreen(onOpenDocument = onOpenSettingsDocument, embedded = true, onBack = collapse)
             }
             InlineMenuEntry("Baza dokumentów JSON", "Aktualizacja z GitHub, wersja i przywracanie", "settings-inline-json") { collapse ->

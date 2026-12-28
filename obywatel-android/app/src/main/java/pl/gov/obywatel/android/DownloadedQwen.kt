@@ -49,7 +49,7 @@ internal suspend fun verifyQwenFile(file: File, part: QwenPart) {
     require(digest.digest().joinToString("") { "%02x".format(it) } == part.hash) { "Błędna suma SHA-256. Pobierz model ponownie." }
 }
 
-internal class DownloadedQwen(private val context: Context, val pack: QwenPack) {
+internal class DownloadedQwen(private val context: Context, val pack: QwenPack, private val extractOnly: Boolean = false) {
     private val supportsThinking = !pack.onnx && (pack.isDistill38 ||
         pack.repo.substringAfter('/').startsWith("Qwen3-", ignoreCase = true))
     private val id = LlmModelId(pack.key)
@@ -205,7 +205,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 lastFailure = "Android zgłasza brak pamięci lub przegrzanie. Zachowano okno $window tokenów."
                 return@runOrBusy null
             }
-            val resumes = prefs.getInt("generation_resumes", ReplyContinuation.DEFAULT)
+            val resumes = if (extractOnly) 0 else prefs.getInt("generation_resumes", ReplyContinuation.DEFAULT)
             suspend fun complete(prompt: String, turns: List<LlmMessage>, english: Boolean): String? {
                 val show: (String) -> Unit = if (english) { _ -> Unit } else preview
                 return ReplyContinuation.run(prompt, turns, profile, resumes, english, show, metrics) generate@{ input, prior, progress, record ->
@@ -225,7 +225,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                         profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx)
                 }
             }
-            if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
+            if (extractOnly || !pack.isQwenFamily() || !ModelJson.translating(context)) {
                 complete(question, history, false)
             } else {
                 val input = try {
