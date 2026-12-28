@@ -14,8 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -46,7 +44,7 @@ internal fun hubChunks(text: String, limit: Int): List<String> {
 }
 
 @Composable
-internal fun AndroidHub(close: () -> Unit) {
+internal fun AndroidHub() {
     val context = LocalContext.current
     val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
     if (activity == null) { Text("Otwórz narzędzia w aplikacji."); return }
@@ -181,10 +179,8 @@ internal fun AndroidHub(close: () -> Unit) {
             .onFailure { status = "Usługa drukowania jest niedostępna." }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+    Column(Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = close) { Text("‹ Wróć") }
-        Text("Centrum integracji Android", style = MaterialTheme.typography.titleLarge)
         Text("Skaner • do 30 stron, kadrowanie, filtry i OCR. Zapisz wynik przed zamknięciem.")
         Button(enabled = !busy, onClick = {
             runTask {
