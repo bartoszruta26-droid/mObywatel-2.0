@@ -463,6 +463,9 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                                             draftTarget = null
                                             inputFocus.requestFocus()
                                         })
+                                    if (navigationAvailable && !message.endedByLimit && message.text.length in 1..32000)
+                                        DropdownMenuItem(text = { Text("Wstaw do formularza…") }, enabled = !busy,
+                                            onClick = { more = false; openTool("Dokumenty", "\n" + message.text) })
                                     if (!message.endedByLimit && message.text.length <= 2000)
                                         DropdownMenuItem(text = { Text("Przekaż do ChatGPT") }, enabled = !busy,
                                             onClick = { more = false; openTool("ChatGPT", message.text) })

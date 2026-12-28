@@ -223,6 +223,13 @@ internal fun FormBridgeButton(bridge: FormBridge) {
                 if (busy) LinearProgressIndicator()
                 if (!valid) Text("Formularz się zmienił. Otwórz panel ponownie.")
                 if (error.isNotBlank()) Text(error)
+                if (changes.keys.any { original[it].isNotBlank() }) {
+                    Text("Propozycja zastąpi zawartość już uzupełnionych pól.")
+                    TextButton(enabled = !busy, onClick = {
+                        changes = changes.filterKeys { original[it].isBlank() }
+                        if (changes.isEmpty()) error = "Wszystkie dopasowane pola są już wypełnione."
+                    }) { Text("Zachowaj wpisane dane") }
+                }
                 Text("Sprawdź wartości. Wstawienie zmienia pola bez zapisu.")
                 if (changes.keys.any { fields[it].extra }) Text("Po wstawieniu użyj przycisku Zapisz własne pola.")
                 if (save != null && changes.isNotEmpty() && changes.keys.none { fields[it].extra }) {
