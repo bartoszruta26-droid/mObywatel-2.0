@@ -123,4 +123,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Integrated main build: verified OWDB and vCard export #1193.
+# Integrated main build: dashboard, Bielik and backup restore #1194–#1196.
