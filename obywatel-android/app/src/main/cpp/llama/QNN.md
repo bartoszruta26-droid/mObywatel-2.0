@@ -22,3 +22,19 @@ W wariancie Vulkan sprawdź zależności przez
 `gradle -PobywatelVulkan=true :app:dependencies --configuration debugRuntimeClasspath`.
 Tylko pakiet onnxruntime-android-qnn może dostarczać klasy ai.onnxruntime.
 Zwykły onnxruntime-android dołączany tranzytywnie powoduje konflikt manifestów.
+
+## Porównanie wydajności po scaleniu modułów Androida
+
+Na Xiaomi Pad 6 sprawdź kolejno CPU i 2, 4, 8 warstw Vulkan. Przy każdym
+wariancie ponownie aktywuj ten sam plik GGUF. Utrzymaj te same wątki,
+kontekst, długość odpowiedzi i treść pytania w nowej rozmowie.
+Najpierw wykonaj jedno rozgrzewkowe wywołanie. Porównaj mediany czasu
+pierwszego tokenu i szybkości generowania oraz wynik po 10 minutach.
+Wynik testu aktywacji oznacza poprawną odpowiedź, nie przewagę nad CPU.
+Dla najlepszego ustawienia powtórz serię z trybem wydajności HyperOS,
+zaczynając od porównywalnej temperatury i bez ładowania tabletu.
+Osobno sprawdź rozmowę z włączonym odczytem Chatterbox.
+
+Weryfikacja pakietu po scaleniu z main: zadanie Android Vulkan APK
+musi zakończyć się sprawdzeniem podpisu i zależności libvulkan.so.
+Wybierz artefakt z tego samego SHA, z którego wykonano testy.
