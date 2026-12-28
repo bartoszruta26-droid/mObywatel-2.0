@@ -21,6 +21,7 @@ import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheck
 import pl.gov.obywatel.android.ai.assistant.data.LocalInferenceResources
 import pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile
 import pl.gov.obywatel.android.ai.assistant.data.LlamaLocalReply
+import pl.gov.obywatel.android.ai.assistant.data.ReplyContinuation
 import pl.gov.obywatel.android.ai.assistant.data.LlamaBackendCheckResult
 import pl.gov.obywatel.android.ai.catalog.AiModelCatalogScreen
 import pl.gov.obywatel.android.ai.catalog.ActiveModelPreflight
@@ -313,6 +314,27 @@ internal fun AiSettingsScreen(
                 thinking = it
             })
             Text("Model może zakończyć analizę wcześniej. Na analizę przypada do połowy limitu odpowiedzi. Pozostałe tokeny są dostępne na odpowiedź.")
+            var resumes by remember { mutableIntStateOf(localPrefs.getInt("generation_resumes", ReplyContinuation.DEFAULT)
+                .coerceIn(0, ReplyContinuation.MAX)) }
+            var resumeMenu by remember { mutableStateOf(false) }
+            Text("Automatyczne wznowienia po wyczerpaniu limitu tokenów")
+            Box {
+                OutlinedButton(onClick = { resumeMenu = true },
+                    modifier = Modifier.fillMaxWidth().testTag("llm-resume-menu")) {
+                    Text(if (resumes == 0) "Wyłączone  ▾" else "Maksymalnie $resumes  ▾")
+                }
+                DropdownMenu(expanded = resumeMenu, onDismissRequest = { resumeMenu = false }) {
+                    (0..ReplyContinuation.MAX).forEach { count ->
+                        DropdownMenuItem(text = { Text(if (count == 0) "Wyłączone" else "$count") },
+                            modifier = Modifier.testTag("llm-resume-$count"), onClick = {
+                                localPrefs.edit().putInt("generation_resumes", count).apply()
+                                resumes = count
+                                resumeMenu = false
+                            })
+                    }
+                }
+            }
+            Text("Każde wznowienie dostaje nowy limit. Aplikacja łączy fragmenty i zatrzymuje się po wykryciu powtórki. Limit wznowień dotyczy każdego przebiegu, także korekt.")
             Text("Liczba przebiegów z korektą: $passes")
             Slider(value = passes.toFloat(), valueRange = 1f..32f, steps = 30,
                 onValueChange = { passes = (it + 0.5f).toInt().coerceIn(1, 32) },

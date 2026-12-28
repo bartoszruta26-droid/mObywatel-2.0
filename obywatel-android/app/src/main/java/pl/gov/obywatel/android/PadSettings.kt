@@ -37,6 +37,28 @@ internal data class PadOptions(val mode: PadMode, val keyBits: Int, val mmap: Bo
     }
 }
 
+internal fun systemSwap(mem: String, fallback: () -> String): Pair<Long?, Long?> {
+    val total = procKiB(mem, "SwapTotal")
+    val free = procKiB(mem, "SwapFree")
+    if (total != null && free != null && free in 0L..total) return total to free
+    return runCatching {
+        val lines = fallback().trim().lines()
+        require(lines.first().startsWith("Filename"))
+        var size = 0L
+        var used = 0L
+        for (line in lines.drop(1)) {
+            val fields = line.trim().split(Regex("\\s+"))
+            require(fields.size >= 5)
+            val capacity = fields[fields.size - 3].toLong()
+            val occupied = fields[fields.size - 2].toLong()
+            require(occupied in 0L..capacity && capacity <= Long.MAX_VALUE / 1024 - size)
+            size += capacity
+            used += occupied
+        }
+        size * 1024 to (size - used) * 1024
+    }.getOrNull() ?: (total to null)
+}
+
 internal fun procKiB(text: String, key: String): Long? {
     val fields = text.lineSequence().firstOrNull { it.startsWith("$key:") }
         ?.substringAfter(':')?.trim()?.split(Regex("\\s+")) ?: return null
@@ -66,16 +88,55 @@ internal data class PadSnapshot(
             requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(info)
             fun proc(path: String) = runCatching { File(path).bufferedReader().use { it.readText() } }.getOrDefault("")
             val mem = proc("/proc/meminfo")
+            val exchange = systemSwap(mem) { proc("/proc/swaps") }
             val heat = if (Build.VERSION.SDK_INT >= 29) runCatching {
                 context.getSystemService(PowerManager::class.java)?.currentThermalStatus
             }.getOrNull() else null
             return PadSnapshot(procKiB(mem, "MemTotal") ?: info.totalMem,
                 minOf(info.availMem, procKiB(mem, "MemAvailable") ?: info.availMem),
-                info.threshold, info.lowMemory, procKiB(mem, "SwapTotal"), procKiB(mem, "SwapFree"), heat,
+                info.threshold, info.lowMemory, exchange.first, exchange.second, heat,
                 if (process) runCatching { Debug.getPss() * 1024L }.getOrNull() else null,
                 if (process) procKiB(proc("/proc/self/status"), "VmRSS") else null)
         }
     }
+}
+
+// Even the normal profile must respect OS pressure. Reserve weight memory before KV.
+internal enum class ModelAdmission { FULL, MAPPED_CPU, BLOCKED }
+
+internal fun QwenPack.admission(memory: PadSnapshot, options: PadOptions): ModelAdmission {
+    if (memory.low || memory.available <= memory.threshold) return ModelAdmission.BLOCKED
+    if (fitsAvailable(memory.available, memory.threshold)) return ModelAdmission.FULL
+    if (options.mode !in setOf(PadMode.SWAP, PadMode.LARGE) || !options.mmap ||
+        memory.total < 6_000_000_000L || (memory.thermal ?: 0) >= 3 ||
+        (memory.swap != null && memory.swap > 0 && memory.free != null && memory.free < memory.swap / 8))
+        return ModelAdmission.BLOCKED
+    val part = parts.singleOrNull() ?: return ModelAdmission.BLOCKED
+    if (repo.substringAfter('/') !in setOf("Qwen3-1.7B-GGUF", "Qwen3-4B-GGUF", "Qwen3-8B-GGUF") ||
+        part.size !in 1_000_000_000L..5_200_000_000L) return ModelAdmission.BLOCKED
+    val large = part.size > 2_600_000_000L
+    if (large && (memory.total < 7_000_000_000L || (memory.free ?: 0L) < 1_000_000_000L))
+        return ModelAdmission.BLOCKED
+    // File-backed pages are reclaimable. Never add swap to physical RAM.
+    val minimum = requiredRam - minOf(part.size / 4, if (large) 1_200_000_000L else 512_000_000L)
+    return if (memory.available - memory.threshold > minimum) ModelAdmission.MAPPED_CPU
+        else ModelAdmission.BLOCKED
+}
+
+internal fun QwenPack.ramInfo(memory: PadSnapshot): String =
+    "RAM dostępny ${memory.available / 1000000} MB, próg Androida ${memory.threshold / 1000000} MB, " +
+        "pliki ${parts.sumOf { it.size } / 1000000} MB, rezerwa silnika ${reserveBytes / 1000000} MB."
+
+internal fun modelContextCap(snapshot: PadSnapshot, mode: PadMode, required: Long, safe: Boolean): Int {
+    val margin = snapshot.available - snapshot.threshold - required
+    val ceiling = when {
+        safe || snapshot.low || margin < 256_000_000L || (snapshot.thermal ?: 0) >= 3 -> 1024
+        margin < 768_000_000L -> 2048
+        margin < 1_500_000_000L -> 4096
+        margin < 2_500_000_000L -> 8192
+        else -> 40960
+    }
+    return minOf(ceiling, snapshot.cap(mode, required))
 }
 
 internal fun limitedProfile(requested: LocalReplyProfile, cap: Int): LocalReplyProfile =
@@ -150,7 +211,7 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
         fun mb(bytes: Long?) = bytes?.let { "${it / 1000000} MB" } ?: "brak danych"
         Text("RAM dostępny / całkowity • ${mb(s.available)} / ${mb(s.total)}")
         Text("Wymiana wolna / całkowita • ${mb(s.free)} / ${mb(s.swap)}")
-        Text("Proces PSS / RSS • ${mb(s.pss)} / ${mb(s.rss)}")
+        Text("Interfejs aplikacji PSS / RSS • ${mb(s.pss)} / ${mb(s.rss)}")
         Text("Presja RAM • " + (if (s.low) "wysoka" else "normalna") +
             " • stan termiczny Androida (0–6) " + (s.thermal?.toString() ?: "brak danych"))
         activeQwen(context)?.let { pack ->

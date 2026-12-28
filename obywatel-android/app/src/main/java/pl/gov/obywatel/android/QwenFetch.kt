@@ -160,15 +160,13 @@ internal fun QwenDownloads(context: Context) {
     }
     if (notice.isNotBlank()) Text(notice)
     val wm = remember(context) { WorkManager.getInstance(context) }
-    fun memoryNow() = android.app.ActivityManager.MemoryInfo().also {
-        context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
-    }
+    fun memoryNow() = PadSnapshot.read(context)
     var memory by remember(context) { mutableStateOf(memoryNow()) }
     var all by remember { mutableStateOf(false) }
     val prefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
     var paging by remember(prefs) { mutableStateOf(prefs.getBoolean(PAGED_GGUF, false)) }
     val is64 = android.os.Process.is64Bit()
-    fun paged(pack: QwenPack) = paging && pack.canPage(memory.totalMem, is64)
+    fun paged(pack: QwenPack) = paging && pack.canPage(memory.total, is64)
     selected?.let { active ->
         if (prefs.getString("last_window_model", null) == active.key)
             Text("Ostatni kontekst przydzielony w rozmowie: ${prefs.getInt("last_window", 0)} tokenów")
@@ -176,14 +174,13 @@ internal fun QwenDownloads(context: Context) {
     val manual = ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), AssistantPreferences.replyProfile(context).contextTokens)
     var attempt by remember(prefs) { mutableStateOf(prefs.getBoolean(GGUF_TRY, false)) }
     var setting by remember(prefs) { mutableStateOf(prefs.getString(GGUF_PRESET, "AUTO")) }
-    var swap by remember { mutableStateOf<SwapStats?>(null) }
-    LaunchedEffect(memory, testing) {
-        swap = withContext(Dispatchers.IO) { SwapStats.read() }
-    }
-    Text(swap?.let {
-        "Wymiana systemowa • wolne ${it.freeKiB / 1024} z ${it.totalKiB / 1024} MiB. To wartość dla całego systemu."
-    } ?: "Brak odczytu pamięci wymiany.")
-    Text("RAM fizyczny widoczny dla Androida: ${memory.totalMem / 1000000} MB. Rozszerzeniem pamięci zarządza system.")
+    val options = PadOptions.read(context)
+    val auto = is64 && !prefs.contains(PAGED_GGUF)
+    fun mapped(pack: QwenPack) = auto && pack.admission(memory, options) == ModelAdmission.MAPPED_CPU
+    Text(if (memory.swap != null && memory.free != null)
+        "Wymiana systemowa • wolne ${(memory.free ?: 0L) / 1048576} z ${(memory.swap ?: 0L) / 1048576} MiB."
+        else "Android nie udostępnia danych o wymianie.")
+    Text("RAM fizyczny widoczny dla Androida: ${memory.total / 1000000} MB. Rozszerzeniem pamięci zarządza system.")
     if (is64) {
         TextButton(enabled = !testing, onClick = {
             paging = !paging
@@ -209,7 +206,7 @@ internal fun QwenDownloads(context: Context) {
             Text("Próba może spowodować zamknięcie aplikacji. Pozostaje rezerwa systemu i silnika. Długie teksty i starsze wiadomości mogą zostać streszczone z utratą szczegółów.")
         }
     }
-    Text("Wolne RAM: ${memory.availMem / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
+    Text("Wolne RAM: ${memory.available / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
     Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
     TextButton(onClick = { memory = memoryNow() }) { Text("Odśwież dostępny RAM") }
     TextButton(onClick = { all = !all }) { Text(if (all) "Filtruj według wolnego RAM" else "Pokaż wszystkie modele") }
@@ -224,8 +221,8 @@ internal fun QwenDownloads(context: Context) {
     }
     if (distillOnly) Text("Distill 0.6B, 2B i 4B. Na początek wybierz 2B Q4_K_M. W razie problemu użyj ponownej weryfikacji pliku i testu CPU.")
     for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.isDistill38 }.filter {
-        all || it == selected || it.fitsAvailable(memory.availMem, memory.threshold) ||
-            (paged(it) && !memory.lowMemory && memory.availMem - memory.threshold > it.admissionBytes(true, attempt))
+        all || it == selected || mapped(it) || it.fitsAvailable(memory.available, memory.threshold) ||
+            (paged(it) && !memory.low && memory.available - memory.threshold > it.admissionBytes(true, attempt))
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
         val jobs by flow.collectAsState(initial = emptyList())
@@ -248,7 +245,7 @@ internal fun QwenDownloads(context: Context) {
         }
         Text("${qwenPacks.indexOf(pack) + 1}. " + pack.title + " • " + bytes/1000000 + " / " + total/1000000 + " MB")
         if (pack.parts.first().name == "Qwen3-4B-Q4_K_M.gguf") Text("Xiaomi Pad 6 • zalecany do pierwszej próby")
-        if (pack.requiredRam >= memory.totalMem && memory.totalMem > 0) Text("Przekracza fizyczny RAM • nie zalecamy pobierania na tym urządzeniu.")
+        if (pack.requiredRam >= memory.total && memory.total > 0) Text("Przekracza fizyczny RAM • nie zalecamy pobierania na tym urządzeniu.")
         if (pack.medical) Text("Wyłącznie edukacja i badania. Bez oceny obrazów, diagnozy i leczenia.")
         if (pack.repo == BIELIK_REPO) {
             Text("SpeakLeash • kwantyzacja Second State. Test aktywacji wymaga poprawnej odpowiedzi na pytanie o stolicę Polski.")
@@ -257,7 +254,8 @@ internal fun QwenDownloads(context: Context) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
         if (paged(pack)) Text(pack.preset(setting).describe(manual) + "\nPróg próby z mmap: ${(pack.admissionBytes(true, attempt) + memory.threshold) / 1000000} MB wolnego RAM.")
-        else if (!pack.fitsAvailable(memory.availMem, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
+        else if (mapped(pack)) Text("Automatycznie CPU i mmap • " + pack.ramInfo(memory))
+        else if (!pack.fitsAvailable(memory.available, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
         if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
         when {
             running != null -> {
