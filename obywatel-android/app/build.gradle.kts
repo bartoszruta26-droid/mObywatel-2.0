@@ -97,6 +97,7 @@ android {
     // DSS/PDFBox dependencies contain duplicate informational Maven metadata.
     // DEPENDENCIES is not runtime code; exclude it from the APK merge.
     packaging {
+        jniLibs.pickFirsts += "lib/*/libc++_shared.so"
         resources {
             excludes += "META-INF/DEPENDENCIES"
             // Preserve and concatenate third-party license texts instead of dropping them.
@@ -146,6 +147,8 @@ configurations.configureEach {
 }
 
 dependencies {
+    // Prefer the newer C++ runtime over the one bundled with OpenCV 4.5.3.
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.7")
     implementation("org.jsoup:jsoup:1.18.3")
     implementation("org.commonmark:commonmark:0.24.0")
     implementation("org.commonmark:commonmark-ext-gfm-tables:0.24.0")
@@ -185,7 +188,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("com.google.mlkit:language-id:17.0.6")
-    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.7")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     testImplementation("junit:junit:4.13.2")
