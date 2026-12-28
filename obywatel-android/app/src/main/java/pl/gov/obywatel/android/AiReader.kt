@@ -91,12 +91,16 @@ internal fun AiReaderPanel(text: String) {
     val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && consent && !systemVoice) task("Próbka zapisana w telefonie") { LocalPolishVoice.reference(context, uri) }
     }
+    var dictionary by remember { mutableStateOf(prefs.getString(Pronunciation.KEY, "").orEmpty()) }
+    var draft by remember { mutableStateOf(dictionary) }
+    var editing by remember { mutableStateOf(false) }
     var polish by remember { mutableStateOf(true) }
+    var comparison by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf(false) }
     fun request() = if (cloneMode) {
         check(consent) { "Potwierdź zgodę na użycie głosu" }
-        ReadingJob(text, "", "", cloneLanguage, "", 1f, true, true, polish)
-    } else ReadingJob(text, engine, voice, source, target, speed, studio, normalizePolish = polish)
+        ReadingJob(text, "", "", cloneLanguage, "", 1f, true, true, polish, dictionary)
+    } else ReadingJob(text, engine, voice, source, target, speed, studio, normalizePolish = polish, dictionary = dictionary)
     fun command(action: String) {
         if (action == "play" && cloneMode && !consent) { status = "Potwierdź zgodę na użycie głosu"; return }
         status = ""
@@ -145,6 +149,11 @@ internal fun AiReaderPanel(text: String) {
                 Text(" Chatterbox • własny głos lokalnie (eksperymentalne)")
             }
             if (cloneMode) {
+                val lastReport by LocalPolishVoice.diagnostic.collectAsState()
+                if (lastReport.isNotBlank()) {
+                    Text("Ostatni fragment Chatterbox • $lastReport")
+                    Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
+                }
                 Text("1. Modele Chatterbox Multilingual z Hugging Face. Pobieraj przez Wi-Fi i zostaw ekran otwarty. Warianty współdzielą część plików.")
                 Text("Aktywny wariant: ${LocalPolishVoice.models[activeGraph]}")
                 if (!busy) ReaderChoice("Wariant", graph, LocalPolishVoice.models) { graph = it }
@@ -246,20 +255,38 @@ internal fun AiReaderPanel(text: String) {
                 Switch(checked = polish, onCheckedChange = { polish = it })
                 Text(" Polska wymowa liczb, dat i skrótów")
             }
+            TextButton(onClick = { editing = !editing }) { Text("Własny słownik polskiej wymowy") }
+            if (editing) {
+                Text("Jedno hasło w wierszu, np. MRI=em er i. Wielkość liter ma znaczenie. Słownik działa także w systemowym głosie Chatterbox. Nie wpisuj danych pacjentów.")
+                OutlinedTextField(value = draft, onValueChange = { draft = it }, minLines = 2,
+                    maxLines = 6, label = { Text("Hasło=wymowa") })
+                TextButton(onClick = {
+                    runCatching { Pronunciation.parse(draft) }
+                        .onSuccess {
+                            dictionary = draft
+                            prefs.edit().putString(Pronunciation.KEY, draft).apply()
+                            status = "Zapisano słownik na urządzeniu"
+                            editing = false
+                        }.onFailure { status = it.message.orEmpty() }
+                }) { Text("Sprawdź i zapisz słownik") }
+            }
             if (polish && text.isNotBlank() && (if (cloneMode) cloneLanguage == "pl" else target.ifBlank { source } in listOf("", "pl"))) {
                 TextButton(onClick = { preview = !preview }) { Text("Podgląd polskiej wymowy oryginału") }
-                if (preview) Text(PolishSpeech.prepare(text.take(500)))
+                if (preview) Text(PolishSpeech.prepare(Pronunciation.parse(dictionary).apply(text.take(500))))
             }
+            OutlinedTextField(value = comparison, onValueChange = { comparison = it.take(100) },
+                label = { Text("Własna próbka porównawcza (do 100 znaków)") },
+                placeholder = { Text("Puste pole używa przykładu w wybranym języku") }, maxLines = 3)
             TextButton(enabled = !cloneMode || (consent && !busy), onClick = {
                 val language = if (cloneMode) cloneLanguage else target.ifBlank { source.ifBlank { "pl" } }
-                val sentence = when (language) {
+                val sentence = if (comparison.isNotBlank()) comparison else when (language) {
                     "pl" -> "Dzień dobry! Czy słyszysz różnicę? Spotkajmy się o 08:05. Weź 2 kg jabłek."
                     "en" -> "Good morning! Can you hear the difference? Let's meet at eight."
                     "ru" -> "Доброе утро! Вы слышите разницу? Встретимся в восемь."
                     "cs" -> "Dobré ráno! Slyšíte rozdíl?"
                     "sk" -> "Dobré ráno! Počujete rozdiel?"
                     "uk" -> "Доброго ранку! Ви чуєте різницю?"
-                    else -> text.take(100)
+                    else -> ""
                 }
                 if (sentence.isBlank()) { status = "Wpisz tekst do odsłuchu"; return@TextButton }
                 val sample = request().copy(text = sentence, source = language, target = "")

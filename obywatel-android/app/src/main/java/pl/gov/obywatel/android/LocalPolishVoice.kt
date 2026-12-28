@@ -17,6 +17,7 @@ import java.nio.*
 
 internal object LocalPolishVoice {
     private val lock = Mutex()
+    val diagnostic = kotlinx.coroutines.flow.MutableStateFlow("")
     val models = mapOf("language_model_q4" to "Q4 • 1,55 GB", "language_model" to "FP32 • 3,28 GB")
     private val sizes = mapOf("tokenizer.json" to 71798L,
         "language_model.onnx" to 171387L, "language_model.onnx_data" to 2080632832L,
@@ -231,6 +232,7 @@ internal object LocalPolishVoice {
 
     suspend fun render(c: Context, text: String, output: File, language: String = "pl", graph: String = active(c)) = withContext(Dispatchers.Default) {
         lock.withLock {
+            val started = android.os.SystemClock.elapsedRealtime()
             check(installed(c, graph)) { "Najpierw pobierz modele Chatterbox" }
             check(sample(c).isFile) { "Wybierz próbkę głosu" }
             val memory = android.app.ActivityManager.MemoryInfo()
@@ -261,6 +263,8 @@ internal object LocalPolishVoice {
                     .put("data".toByteArray()).putInt(wave.size * 2)
                 wave.forEach { bytes.putShort((it.coerceIn(-1f, 1f) * 32767).toInt().toShort()) }
                 output.writeBytes(bytes.array())
+                diagnostic.value = models.getValue(graph).substringBefore(" •") + " • " + language +
+                    " • " + synthesisReport(android.os.SystemClock.elapsedRealtime() - started, wave.size)
             }
         }
     }

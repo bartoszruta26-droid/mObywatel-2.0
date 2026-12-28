@@ -19,7 +19,7 @@ import java.util.UUID
 
 internal data class ReadingJob(val text: String, val engine: String, val voice: String,
     val source: String, val target: String, val speed: Float, val highQuality: Boolean = true,
-    val personalVoice: Boolean = false, val normalizePolish: Boolean = true)
+    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "")
 
 internal enum class AudioExport(val codec: String, val mime: String) {
     WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
@@ -62,7 +62,7 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        val spoken = if (normalizePolish && language == "pl") PolishSpeech.prepare(value) else value
+        val spoken = if (normalizePolish && language == "pl") PolishSpeech.prepare(Pronunciation.parse(dictionary).apply(value)) else value
         speechParts(spoken, if (personalVoice) 110 else 450).filter { it.isNotBlank() }
     }
     check(text.isNotBlank()) { "Brak tekstu" }

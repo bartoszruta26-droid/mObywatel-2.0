@@ -89,7 +89,9 @@ class PolishTtsService : TextToSpeechService() {
             check(buffer.isNotEmpty())
             runBlocking(session) {
                 val graph = LocalPolishVoice.active(this@PolishTtsService)
-                for (part in speechParts(PolishSpeech.prepare(text), 110)) {
+                val dictionary = Pronunciation.parse(getSharedPreferences("reader_voice", 0)
+                    .getString(Pronunciation.KEY, "").orEmpty())
+                for (part in speechParts(PolishSpeech.prepare(dictionary.apply(text)), 110)) {
                     ensureActive()
                     if (part.isBlank()) continue
                     check(SystemReader.enabled(this@PolishTtsService))
