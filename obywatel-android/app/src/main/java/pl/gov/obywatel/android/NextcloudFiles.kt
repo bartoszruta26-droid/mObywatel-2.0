@@ -12,8 +12,6 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 import okio.source
 import org.json.JSONObject
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
 
 internal data class CloudEntry(val name: String, val folder: Boolean)
 internal class GuestUrl(val id: Long, val url: HttpUrl, val expires: Long, val direct: Boolean)
@@ -36,24 +34,40 @@ internal fun childName(folder: HttpUrl, href: String): String? {
 
 internal fun cloudEntries(folder: HttpUrl, xml: String): List<CloudEntry> {
     require(!xml.contains("<!DOCTYPE", true))
-    val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
-    parser.setInput(xml.reader())
+    val parser = javax.xml.parsers.SAXParserFactory.newInstance().apply {
+        isNamespaceAware = true
+    }.newSAXParser()
     val entries = mutableListOf<CloudEntry>()
-    var name: String? = null
-    var directory = false
     var dav = false
-    while (parser.next() != XmlPullParser.END_DOCUMENT) {
-        if (parser.namespace != "DAV:") continue
-        if (parser.eventType == XmlPullParser.START_TAG) when (parser.name) {
-            "multistatus" -> dav = parser.depth == 1
-            "response" -> { name = null; directory = false }
-            "href" -> if (parser.depth == 3) name = childName(folder, parser.nextText())
-            "collection" -> directory = true
+    parser.parse(org.xml.sax.InputSource(xml.reader()), object : org.xml.sax.helpers.DefaultHandler() {
+        var name: String? = null
+        var directory = false
+        var depth = 0
+        var href: StringBuilder? = null
+        override fun startElement(uri: String, local: String, q: String, attrs: org.xml.sax.Attributes) {
+            depth++
+            if (uri != "DAV:") return
+            when (local) {
+                "multistatus" -> dav = depth == 1
+                "response" -> { name = null; directory = false }
+                "href" -> if (depth == 3) href = StringBuilder()
+                "collection" -> directory = true
+            }
         }
-        if (parser.eventType == XmlPullParser.END_TAG && parser.name == "response") {
-            name?.let { entries.add(CloudEntry(it, directory)) }
+        override fun characters(chars: CharArray, start: Int, length: Int) {
+            href?.append(chars, start, length)
         }
-    }
+        override fun endElement(uri: String, local: String, q: String) {
+            if (uri == "DAV:" && local == "href" && depth == 3) {
+                name = href?.let { childName(folder, it.toString()) }
+                href = null
+            }
+            if (uri == "DAV:" && local == "response" && depth == 2) {
+                name?.let { entries.add(CloudEntry(it, directory)) }
+            }
+            depth--
+        }
+    })
     check(dav)
     return entries.distinctBy { it.name }.sortedWith(compareBy({ !it.folder }, { it.name.lowercase() }))
 }
