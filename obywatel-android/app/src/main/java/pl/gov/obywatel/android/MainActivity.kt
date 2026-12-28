@@ -1470,7 +1470,15 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             openService(title)
         }
     }
-    CompositionLocalProvider(LocalTileAction provides tileAction, LocalFormBridge provides formBridge,
+    val tileIcons = remember(documentIconOverrides, defaultDocumentIcon, documentPlacements) {
+        val vat = documentDisplayOptions.firstOrNull {
+            it.first.startsWith("vat_") && documentPlacements[it.first] in setOf("dashboard", "other") &&
+                it.first in documentIconOverrides
+        }
+        TileIcons(defaultDocumentIcon, if (vat == null) documentIconOverrides else
+            documentIconOverrides + ("vat_group" to documentIconOverrides.getValue(vat.first)))
+    }
+    CompositionLocalProvider(LocalTileIcons provides tileIcons, LocalTileAction provides tileAction, LocalFormBridge provides formBridge,
         LocalAssistantServices provides serviceAction, LocalDashboardRevision provides dashboardRevision) {
     LaunchedEffect(formBridge.pending) {
         val pending = formBridge.pending ?: return@LaunchedEffect
@@ -1861,7 +1869,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     activeService == "Służba VAT" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         TextButton(onClick = { activeService = null }) { Text("Wstecz") }
                         Text("Służba VAT", style = MaterialTheme.typography.headlineSmall)
-                        DashboardDocumentGrid(documentDisplayOptions.distinctBy { it.first }.filter { it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden" }, documentCardStyle, ::openDocumentCard)
+                        DashboardDocumentGrid(documentDisplayOptions.distinctBy { it.first }.filter { it.first.startsWith("vat_") && matchesPlacement(documentPlacements[it.first], "visible") }, documentCardStyle, ::openDocumentCard)
                     }
                     activeService != null -> ServiceDetailScreen(
                         title = activeService!!,
@@ -1984,11 +1992,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             ) {
                                 Spacer(Modifier.height(18.dp))
                                 if (selectedTab == 0) {
-                                    val dashboardDocuments = documentDisplayOptions.filter {
-                                        !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "dashboard"
-                                    } + listOfNotNull(documentDisplayOptions.firstOrNull {
-                                        it.first.startsWith("vat_") && documentPlacements[it.first] != "hidden"
-                                    }?.let { Triple("vat_group", "Służba VAT", it.third) })
+                        val dashboardDocuments = homeDocumentTiles(documentDisplayOptions, documentPlacements, "dashboard")
+
+
+
+
                                     if (dashboardDocuments.isNotEmpty() || documentPlacements["identity"] == "dashboard") {
                                         Text("Dokumenty", color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
@@ -1999,9 +2007,9 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         }
                                         if (dashboardDocuments.isNotEmpty()) DashboardDocumentGrid(dashboardDocuments, documentCardStyle, ::openDocumentCard)
                                     }
-                                    val otherDashboardDocuments = documentDisplayOptions.filter {
-                                        !it.first.startsWith("vat_") && it.first != "identity" && documentPlacements[it.first] == "other"
-                                    }
+                        val otherDashboardDocuments = homeDocumentTiles(documentDisplayOptions, documentPlacements, "other")
+
+
                                     if (otherDashboardDocuments.isNotEmpty() || documentPlacements["identity"] == "other") {
                                         Text("Inne dokumenty", color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
@@ -2729,11 +2737,12 @@ private fun DocumentVisibilitySettingsScreen(
     onBack: () -> Unit
 ) {
     BackHandler(enabled = embedded, onBack = onBack)
+    var placementFilter by rememberSaveable { mutableStateOf("all") }
     var defaultIconMenu by remember { mutableStateOf(false) }
     var expandedDocumentIcon by remember { mutableStateOf<String?>(null) }
     var documentQuery by rememberSaveable { mutableStateOf("") }
-    var expandedVisibilityGroups by remember(documentQuery) {
-        mutableStateOf(if (documentQuery.isNotBlank()) documentVisibilityGroupOrder.toSet() else emptySet())
+    var expandedVisibilityGroups by remember(documentQuery, placementFilter) {
+        mutableStateOf(if (documentQuery.isNotBlank() || placementFilter != "all") documentVisibilityGroupOrder.toSet() else emptySet())
     }
     Column(
         modifier = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -2754,6 +2763,20 @@ private fun DocumentVisibilitySettingsScreen(
                 if (documentQuery.isNotEmpty()) TextButton(onClick = { documentQuery = "" }) { Text("Wyczyść") }
             }
         )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("all" to "Wszystkie", "visible" to "Widoczne", "dashboard" to "Dokument",
+                "other" to "Inny dokument", "hidden" to "Ukryte").forEach { (value, label) ->
+                androidx.compose.material3.FilterChip(selected = placementFilter == value,
+                    onClick = { placementFilter = value; expandedDocumentIcon = null },
+                    label = { Text(label) }, modifier = Modifier.testTag("visibility-filter-$value"))
+            }
+        }
+        if (documentPlacements.any { (id, value) -> id.startsWith("vat_") && matchesPlacement(value, "visible") }) {
+            OutlinedButton(onClick = {
+                onDocumentPlacementsChange(hideVatDocuments(documentPlacements))
+            }, modifier = Modifier.testTag("visibility-hide-vat")) { Text("Ukryj całą grupę Służba VAT") }
+        }
         CollapsibleGraphicSettingsSection("Wygląd kafelków w oknie Dokumenty") {
         Text("Wybierz sposób prezentacji dokumentów.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text("Domyślna ikona dokumentów", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
@@ -2790,7 +2813,7 @@ private fun DocumentVisibilitySettingsScreen(
         }
         val groupedVisibilityDocuments = documentDisplayOptions
             .distinctBy { it.first }
-            .filter { (id, title, _) -> documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
+            .filter { (id, title, _) -> matchesPlacement(documentPlacements[id], placementFilter) && documentSearchMatches(documentQuery, id, title, documentVisibilityGroup(id)) }
             .groupBy { (id, _, _) -> documentVisibilityGroup(id) }
         if (groupedVisibilityDocuments.isEmpty()) {
             Text("Nie znaleziono dokumentów. Zmień wyszukiwaną frazę.",
@@ -3726,7 +3749,7 @@ private fun VatDocumentGroupTile(
     onOpen: (String) -> Unit
 ) {
     val entries = documentDisplayOptions.distinctBy { it.first }
-        .filter { it.first.startsWith("vat_") && placements[it.first] != "hidden" }
+        .filter { it.first.startsWith("vat_") && matchesPlacement(placements[it.first], "visible") }
     if (entries.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
     Card(
@@ -3743,7 +3766,9 @@ private fun VatDocumentGroupTile(
                     Modifier.fillMaxSize().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Payments, contentDescription = null, tint = Color.White)
+                    val vatIcon = chosenTileIcon(LocalContext.current, "vat_group")
+                    if (vatIcon != null) Icon(painterResource(vatIcon), null, tint = Color.White)
+                    else Icon(Icons.Filled.Payments, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(12.dp))
                     Text("Służba VAT", modifier = Modifier.weight(1f), color = Color.White,
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -3765,6 +3790,8 @@ private fun VatDocumentGroupTile(
 
 @Composable
 private fun DashboardIdentityPlacementCard(documentCardStyle: String, onOpen: () -> Unit) {
+    val chosen = chosenTileIcon(LocalContext.current, "identity")
+    Box(Modifier.fillMaxWidth()) {
         if (documentCardStyle == "small") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IdentityDashboardCard(
@@ -3781,6 +3808,10 @@ private fun DashboardIdentityPlacementCard(documentCardStyle: String, onOpen: ()
                 tileStyle = documentCardStyle
             )
         }
+        if (chosen != null) Image(painterResource(chosen), "Ikona mDowodu",
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(8.dp).size(28.dp),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+    }
 
 }
 
@@ -4244,7 +4275,20 @@ private fun DashboardDocumentGrid(
     }
 
 }
+private data class TileIcons(val default: String, val overrides: Map<String, String>)
+private val LocalTileIcons = androidx.compose.runtime.compositionLocalOf { TileIcons("automatic", emptyMap()) }
+
+@Composable
+private fun chosenTileIcon(context: Context, id: String): Int? {
+    val icons = LocalTileIcons.current
+    val name = icons.overrides[id] ?: icons.default
+    return if (name == "automatic") null
+        else context.resources.getIdentifier(name, "drawable", context.packageName).takeIf { it != 0 }
+}
+
+@Composable
 private fun documentTileIconResource(context: Context, documentKey: String, fallback: Int): Int {
+    chosenTileIcon(context, documentKey)?.let { return it }
     val selected = context.getSharedPreferences("legitimacy_preview_preferences", Context.MODE_PRIVATE)
         .getString("${documentKey}_tile_icon", "").orEmpty()
     if (selected.isNotBlank()) context.resources.getIdentifier(selected, "drawable", context.packageName)
