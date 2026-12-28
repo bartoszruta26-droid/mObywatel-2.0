@@ -4,7 +4,11 @@ package pl.gov.obywatel.android
 
 import android.app.*
 import android.content.*
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.PowerManager
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.*
 
@@ -28,6 +32,53 @@ class ReaderPlaybackService : Service() {
     private var prepared: Pair<String, List<String>>? = null
     private var index = 0
     private var paused = false
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private var focus: AudioFocusRequest? = null
+    private val noisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && !paused && request != null) {
+                pauseReading("Pauza • odłączono słuchawki lub urządzenie audio")
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        ContextCompat.registerReceiver(this, noisyReceiver,
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private fun acquireFocus(): Boolean {
+        if (focus != null) return true
+        lateinit var candidate: AudioFocusRequest
+        candidate = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener { change ->
+                // Ignore delayed callbacks from a previous reading.
+                if (focus === candidate && change < 0) pauseReading("Pauza • przerwa w odtwarzaniu")
+            }.build()
+        if (audio.requestAudioFocus(candidate) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        focus = candidate
+        return true
+    }
+
+    private fun releaseAudio() {
+        val previous = focus
+        focus = null
+        if (previous != null) audio.abandonAudioFocusRequest(previous)
+        if (wake.isHeld) wake.release()
+    }
+
+    private fun pauseReading(label: String) {
+        paused = true
+        running?.cancel()
+        releaseAudio()
+        if (request != null) show(label) else stopSelf()
+    }
+
     private val wake by lazy {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
             "obywatel:reader").apply { setReferenceCounted(false) }
@@ -58,29 +109,36 @@ class ReaderPlaybackService : Service() {
                 index = 0
             }
             "pause" -> {
-                running?.cancel()
-                paused = true
-                if (wake.isHeld) wake.release()
-                if (request != null) show("Pauza") else stopSelf()
+                pauseReading("Pauza")
                 return START_NOT_STICKY
             }
             "next" -> index = minOf(index + 1, prepared?.second?.lastIndex ?: 0)
             "previous" -> index = maxOf(0, index - 1)
             "resume" -> if (!paused && request != null) return START_NOT_STICKY
-            else -> { running?.cancel(); stopSelf(); return START_NOT_STICKY }
+            else -> { running?.cancel(); request = null; releaseAudio(); stopSelf(); return START_NOT_STICKY }
         }
         val data = request ?: run { stopSelf(); return START_NOT_STICKY }
+        if (paused && intent?.action in listOf("next", "previous")) {
+            show("Pauza • fragment ${index + 1}")
+            return START_NOT_STICKY
+        }
         running?.cancel()
+        releaseAudio()
         paused = false
         show("Przygotowanie odczytu")
         wake.acquire(600000L)
-        running = scope.launch {
+        running = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val parts = prepared ?: data.prepare()
                 ensureActive()
                 prepared = parts
                 renderSpeech(data, prepared = parts, start = index) { i, total, lang ->
+                    ensureActive()
                     index = i
+                    if (!acquireFocus()) {
+                        pauseReading("Pauza • dźwięk niedostępny")
+                        throw CancellationException("Audio focus denied")
+                    }
                     wake.acquire(600000L)
                     show("Odczyt $lang • ${i+1}/$total")
                 }
@@ -88,14 +146,16 @@ class ReaderPlaybackService : Service() {
             catch (e: Exception) {
                 android.widget.Toast.makeText(this@ReaderPlaybackService,
                     e.message ?: "Błąd odczytu", android.widget.Toast.LENGTH_LONG).show()
-            } finally { if (isActive) stopSelf() }
+            } finally { if (isActive && !paused) { releaseAudio(); stopSelf() } }
         }
+        running?.start()
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        unregisterReceiver(noisyReceiver)
         scope.cancel()
-        if (wake.isHeld) wake.release()
+        releaseAudio()
         ReaderControl.status.value = ""
         super.onDestroy()
     }
