@@ -70,6 +70,7 @@ target_link_libraries(obywatel_llama PRIVATE llama)
 if(OBYWATEL_VULKAN)
     target_compile_definitions(obywatel_llama PRIVATE OBYWATEL_VULKAN=1)
     target_link_libraries(obywatel_llama PRIVATE ggml-vulkan)
+    target_compile_options(ggml-vulkan PRIVATE $<$<CONFIG:Debug>:-O2>)
 endif()
 # The distributed APK is a Debug build. Optimize only this inference component;
 # retain the toolchain's -g and upstream Debug assertions for diagnostics.

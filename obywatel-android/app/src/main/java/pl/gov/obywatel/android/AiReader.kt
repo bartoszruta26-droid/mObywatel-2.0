@@ -424,10 +424,10 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         }
         Text("Ekspresja Chatterbox • " + (style.emotion*100).toInt() + "%")
         Slider(value = style.emotion, onValueChange = { update(style.copy(emotion = it)) }, valueRange = 0.1f..1f)
-        ReaderChoice("Akceleracja", style.backend, mapOf("CPU" to "CPU", "NNAPI" to "NNAPI • eksperymentalna")) {
+        ReaderChoice("Akceleracja", style.backend, mapOf("PAD" to "Xiaomi Pad 6 • automatycznie", "CPU" to "CPU", "NNAPI" to "NNAPI • eksperymentalna")) {
             update(style.copy(backend = it))
         }
-        Text("Android wybiera dostępny procesor dla NNAPI. Przy problemach wybierz CPU.")
+        Text("Tryb Pad 6 próbuje NNAPI dla kodera i dekodera przy dostępnym RAM i niskiej temperaturze. Sterownik wybiera układ. Po błędzie aplikacja wraca do CPU na 2 minuty.")
         ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
             update(style.copy(threads = it.toInt()))
         }

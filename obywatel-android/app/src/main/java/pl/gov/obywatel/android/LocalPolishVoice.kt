@@ -192,18 +192,40 @@ internal object LocalPolishVoice {
         return FloatArray(buffer.remaining()).also { buffer.get(it) }
     }
     private fun open(c: Context, graph: String, style: ReaderStyle): OrtSession {
-        fun session(accelerate: Boolean) = OrtSession.SessionOptions().use { options ->
+        return OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(style.threads.coerceIn(1, 4))
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
-            if (accelerate) options.addNnapi()
+            if (graph == "speech_encoder" || graph == "conditional_decoder") {
+                when (style.backend) {
+                    "NNAPI" -> options.addNnapi()
+                    "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
+                }
+            }
             env.createSession(asset(c, "$graph.onnx").path, options)
         }
-        if (style.backend == "NNAPI" && graph in listOf("speech_encoder", "conditional_decoder")) {
-            try { return session(true) }
-            catch (_: OrtException) { /* unsupported driver, fall back to CPU */ }
-            catch (_: UnsupportedOperationException) { }
+    }
+
+    // Access only under lock. A failing graph does not disable the other one.
+    private val retryAt = mutableMapOf<String, Long>()
+    private suspend fun <T> voiceStage(c: Context, graph: String, style: ReaderStyle,
+        trace: MutableList<String>, run: (OrtSession) -> T): T {
+        val key = style.backend + graph
+        val label = if (graph == "speech_encoder") "wejście" else "wyjście"
+        val now = android.os.SystemClock.elapsedRealtime()
+        val accelerated = style.backend in listOf("PAD", "NNAPI")
+        if (accelerated && now >= (retryAt[key] ?: 0L)) {
+            try {
+                val result = open(c, graph, style).use(run)
+                trace.add("$label: żądanie NNAPI")
+                return result
+            } catch (e: Exception) {
+                if (e !is OrtException && e !is UnsupportedOperationException) throw e
+                retryAt[key] = android.os.SystemClock.elapsedRealtime() + 120000L
+            }
         }
-        return session(false)
+        currentCoroutineContext().ensureActive()
+        trace.add("$label: CPU" + if (accelerated) " po błędzie NNAPI" else "")
+        return open(c, graph, style.copy(backend = "CPU")).use(run)
     }
 
     private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String, style: ReaderStyle): LongArray {
@@ -271,7 +293,16 @@ internal object LocalPolishVoice {
             check(!memory.lowMemory && memory.availMem > (if (graph == "language_model") 3500000000L else 1100000000L)) { "Za mało wolnej pamięci RAM. Zamknij inne aplikacje." }
             val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text, language)
             val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-            val encoded = open(c, "speech_encoder", style).use { encoder ->
+            val trace = mutableListOf<String>()
+            val selected = if (style.backend == "PAD") {
+                val state = PadSnapshot.read(c)
+                val minimum = if (graph == "language_model") 3500000000L else 1100000000L
+                val allow = !state.low && PadAcceleration.allowVoice(state.available, state.threshold,
+                    minimum, state.thermal ?: -1)
+                style.copy(backend = if (allow) "PAD" else "CPU",
+                    threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
+            } else style
+            val encoded = voiceStage(c, "speech_encoder", selected, trace) { encoder ->
                 OnnxTensor.createTensor(env, pcm, longArrayOf(1, pcm.remaining().toLong())).use {
                     encoder.run(mapOf("audio_values" to it))
                 }
@@ -279,9 +310,9 @@ internal object LocalPolishVoice {
             encoded.use { ref ->
                 val prompt = ref.tensor(1).longBuffer
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
-                val generated = generate(c, ref, ids, graph, style)
+                val generated = generate(c, ref, ids, graph, selected)
                 ensureActive()
-                val wave = open(c, "conditional_decoder", style).use { decoder ->
+                val wave = voiceStage(c, "conditional_decoder", selected, trace) { decoder ->
                     longs(prefix + generated).use { speech ->
                         decoder.run(mapOf("speech_tokens" to speech, "speaker_embeddings" to ref.tensor(2),
                             "speaker_features" to ref.tensor(3))).use { it.tensor(0).samples() }
@@ -295,7 +326,7 @@ internal object LocalPolishVoice {
                 wave.forEach { bytes.putShort((it.coerceIn(-1f, 1f) * 32767).toInt().toShort()) }
                 output.writeBytes(bytes.array())
                 diagnostic.value = models.getValue(graph).substringBefore(" •") + " • " + language +
-                    " • " + synthesisReport(android.os.SystemClock.elapsedRealtime() - started, wave.size)
+                    " • " + trace.joinToString(", ") + " • " + synthesisReport(android.os.SystemClock.elapsedRealtime() - started, wave.size)
             }
         }
     }
