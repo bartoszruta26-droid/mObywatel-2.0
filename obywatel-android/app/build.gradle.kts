@@ -148,6 +148,13 @@ configurations.configureEach {
     exclude(group = "org.bouncycastle", module = "bcutil-jdk15to18")
 }
 
+// The QNN AAR already contains the full ai.onnxruntime namespace and JNI.
+if (enableVulkan) {
+    configurations.configureEach {
+        exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
+    }
+}
+
 dependencies {
     // Prefer the newer C++ runtime over the one bundled with OpenCV 4.5.3.
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.7")

@@ -17,3 +17,8 @@ Rejestracja dostawcy nie potwierdza wykonania operatorów na DSP.
 Dla konkretnej wersji systemu i modelu porównaj na tym samym wejściu
 czas pierwszego tokenu, tokeny/s oraz RTF trzech powtórzeń syntezy.
 Potwierdzenie użycia HTP wymaga profilu wykonania na urządzeniu.
+
+W wariancie Vulkan sprawdź zależności przez
+`gradle -PobywatelVulkan=true :app:dependencies --configuration debugRuntimeClasspath`.
+Tylko pakiet onnxruntime-android-qnn może dostarczać klasy ai.onnxruntime.
+Zwykły onnxruntime-android dołączany tranzytywnie powoduje konflikt manifestów.
