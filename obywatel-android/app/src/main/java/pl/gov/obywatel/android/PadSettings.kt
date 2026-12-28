@@ -37,6 +37,28 @@ internal data class PadOptions(val mode: PadMode, val keyBits: Int, val mmap: Bo
     }
 }
 
+internal fun systemSwap(mem: String, fallback: () -> String): Pair<Long?, Long?> {
+    val total = procKiB(mem, "SwapTotal")
+    val free = procKiB(mem, "SwapFree")
+    if (total != null && free != null && free in 0L..total) return total to free
+    return runCatching {
+        val lines = fallback().trim().lines()
+        require(lines.first().startsWith("Filename"))
+        var size = 0L
+        var used = 0L
+        for (line in lines.drop(1)) {
+            val fields = line.trim().split(Regex("\\s+"))
+            require(fields.size >= 5)
+            val capacity = fields[fields.size - 3].toLong()
+            val occupied = fields[fields.size - 2].toLong()
+            require(occupied in 0L..capacity && capacity <= Long.MAX_VALUE / 1024 - size)
+            size += capacity
+            used += occupied
+        }
+        size * 1024 to (size - used) * 1024
+    }.getOrNull() ?: (total to null)
+}
+
 internal fun procKiB(text: String, key: String): Long? {
     val fields = text.lineSequence().firstOrNull { it.startsWith("$key:") }
         ?.substringAfter(':')?.trim()?.split(Regex("\\s+")) ?: return null
@@ -66,12 +88,13 @@ internal data class PadSnapshot(
             requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(info)
             fun proc(path: String) = runCatching { File(path).bufferedReader().use { it.readText() } }.getOrDefault("")
             val mem = proc("/proc/meminfo")
+            val exchange = systemSwap(mem) { proc("/proc/swaps") }
             val heat = if (Build.VERSION.SDK_INT >= 29) runCatching {
                 context.getSystemService(PowerManager::class.java)?.currentThermalStatus
             }.getOrNull() else null
             return PadSnapshot(procKiB(mem, "MemTotal") ?: info.totalMem,
                 minOf(info.availMem, procKiB(mem, "MemAvailable") ?: info.availMem),
-                info.threshold, info.lowMemory, procKiB(mem, "SwapTotal"), procKiB(mem, "SwapFree"), heat,
+                info.threshold, info.lowMemory, exchange.first, exchange.second, heat,
                 if (process) runCatching { Debug.getPss() * 1024L }.getOrNull() else null,
                 if (process) procKiB(proc("/proc/self/status"), "VmRSS") else null)
         }
@@ -89,11 +112,13 @@ internal fun QwenPack.admission(memory: PadSnapshot, options: PadOptions): Model
         (memory.swap != null && memory.swap > 0 && memory.free != null && memory.free < memory.swap / 8))
         return ModelAdmission.BLOCKED
     val part = parts.singleOrNull() ?: return ModelAdmission.BLOCKED
-    if (part.name !in setOf("Qwen3-1.7B-Q4_K_M.gguf", "Qwen3-4B-Q4_K_M.gguf") ||
-        part.size !in 1_000_000_000L..2_600_000_000L) return ModelAdmission.BLOCKED
-    // File-backed pages may be evicted. Keep the entire engine reserve and
-    // bound the nonresident fraction to 25% of weights, at most 512 MB.
-    val minimum = requiredRam - minOf(part.size / 4, 512_000_000L)
+    if (repo.substringAfter('/') !in setOf("Qwen3-1.7B-GGUF", "Qwen3-4B-GGUF", "Qwen3-8B-GGUF") ||
+        part.size !in 1_000_000_000L..5_200_000_000L) return ModelAdmission.BLOCKED
+    val large = part.size > 2_600_000_000L
+    if (large && (memory.total < 7_000_000_000L || (memory.free ?: 0L) < 1_000_000_000L))
+        return ModelAdmission.BLOCKED
+    // File-backed pages are reclaimable. Never add swap to physical RAM.
+    val minimum = requiredRam - minOf(part.size / 4, if (large) 1_200_000_000L else 512_000_000L)
     return if (memory.available - memory.threshold > minimum) ModelAdmission.MAPPED_CPU
         else ModelAdmission.BLOCKED
 }
@@ -137,7 +162,7 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
         }
     }
     Text("Profil 8 + 8 GB zmniejsza kontekst przy małej ilości wolnej wymiany. Android zarządza wymianą. Limit wag wynika wyłącznie z RAM.")
-    Text("Dla Qwen3 1.7B i 4B Q4_K_M przy niewielkim niedoborze RAM profile 8 + 8 i Duże modele mogą użyć mmap, CPU i 1024 tokenów. Może to spowolnić odpowiedzi.")
+    Text("Dla Qwen3 1.7B, 4B i 8B przy niewielkim niedoborze RAM profile 8 + 8 i Duże modele mogą użyć mmap, CPU i 1024 tokenów. Może to spowolnić odpowiedzi.")
     Text("Na początek wybierz Qwen3 4B Q4_K_M i profil Poczta (4096). Dla 8B zacznij od 1024. Modele 14B i 32B mogą przekroczyć budżet.")
     Text("GGUF • mapowanie mmap bez blokowania stron")
     Switch(checked = options.mmap, onCheckedChange = { update(options.copy(mmap = it)) })

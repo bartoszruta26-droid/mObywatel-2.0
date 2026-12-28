@@ -45,4 +45,17 @@ class ModelPressureTest {
         }
         assertEquals(2048, modelContextCap(sample.copy(free = 1L), PadMode.SWAP, 1L, false))
     }
+
+    @Test fun swapFallbackAndLargeMappedModels() {
+        assertEquals(3072L to 2048L, systemSwap("") { "Filename Type Size Used Priority\nzram0 partition 3 1 -1" })
+        assertEquals(null to null, systemSwap("") { "" })
+        val options = PadOptions(PadMode.SWAP, 16, true)
+        val packs = qwenPacks.filter { it.repo.endsWith("/Qwen3-8B-GGUF") && it.parts.singleOrNull()?.size in listOf(4124161856L, 5027783488L) }
+        assertEquals(2, packs.size)
+        for (pack in packs) {
+            val mem = sample.copy(available = pack.requiredRam + sample.threshold - 900000000L)
+            assertEquals(ModelAdmission.MAPPED_CPU, pack.admission(mem, options))
+            assertEquals(ModelAdmission.BLOCKED, pack.admission(mem.copy(free = null), options))
+        }
+    }
 }
