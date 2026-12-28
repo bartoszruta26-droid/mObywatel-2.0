@@ -25,14 +25,26 @@ internal enum class AudioExport(val codec: String, val mime: String) {
     FLAC("flac", "audio/flac"), AAC("aac", "audio/aac"), OGG("libvorbis", "audio/ogg")
 }
 
+private val readerAbbreviations = setOf("np", "prof", "dr", "mgr", "ul", "nr", "godz", "ok", "tj", "itd", "m.in")
+
+private fun String.readerBoundary(i: Int): Boolean {
+    if (this[i] == '\n') return true
+    if (this[i] !in ".!?…" || getOrNull(i + 1)?.isWhitespace() == false) return false
+    if (this[i] != '.') return true
+    val token = substring(maxOf(0, i - 6), i).takeLastWhile { it.isLetter() || it == '.' }
+    return token.length != 1 && token.lowercase() !in readerAbbreviations
+}
+
 internal fun speechParts(input: String): List<String> {
     val result = mutableListOf<String>()
     var start = 0
     while (start < input.length) {
         var end = minOf(start + 450, input.length)
         if (end < input.length) {
-            val split = (end - 1 downTo start + 180).firstOrNull { input[it] in ".!?\n" }
-                ?: (end - 1 downTo start + 180).firstOrNull { input[it].isWhitespace() }
+            val candidates = end - 1 downTo start + 180
+            val split = candidates.firstOrNull { input.readerBoundary(it) }
+                ?: candidates.firstOrNull { input[it] in ",;:—" && input[it + 1].isWhitespace() }
+                ?: candidates.firstOrNull { input[it].isWhitespace() }
             if (split != null) end = split + 1
             else if (input[end - 1].isHighSurrogate()) end--
         }

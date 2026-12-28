@@ -21,6 +21,15 @@ class AiReaderTest {
         assertNull(readerCommand(null))
     }
 
+    @Test fun sentenceBreaksAvoidPolishAbbreviationsAndNumbers() {
+        val sentence = "Słowo ".repeat(35) + "Koniec zdania."
+        val text = sentence + " Spotkanie np. o godz. 12.30 na ul. Lipowej " + "dalej ".repeat(70)
+        assertEquals(sentence, speechParts(text).first())
+        assertEquals(text, speechParts(text).joinToString(""))
+        val clause = "Słowo ".repeat(40) + ","
+        assertEquals(clause, speechParts(clause + " dalej".repeat(50)).first())
+    }
+
     @Test fun studioUsesSoxrVhqAndExplicitRates() {
         for (format in AudioExport.entries) {
             val args = readerEncoding(format).toList()

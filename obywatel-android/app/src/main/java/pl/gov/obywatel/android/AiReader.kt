@@ -50,7 +50,7 @@ internal fun AiReaderPanel(text: String) {
     var voices by remember { mutableStateOf(emptyMap<String, String>()) }
     var source by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
-    var speed by remember { mutableStateOf(1f) }
+    var speed by remember { mutableStateOf(prefs.getFloat("speed", 1f)) }
     var format by remember { mutableStateOf(AudioExport.WAV) }
     var status by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
@@ -104,7 +104,7 @@ internal fun AiReaderPanel(text: String) {
                         android.net.Uri.parse("https://github.com/HayaiApp/HayaiTTS/releases/latest"))) }
                         .onFailure { status = "Otwórz github.com/HayaiApp/HayaiTTS/releases w przeglądarce" }
                 }) { Text("Wydania HayaiTTS na GitHubie") }
-                Text("2. Otwórz HayaiTTS. W katalogu Browse znajdź Polish lub pl_PL, pobierz model Piper i odsłuchaj go w silniku. Ustaw go jako aktywny głos.")
+                Text("2. Otwórz HayaiTTS. W katalogu Browse znajdź pl-PL, np. Gosia lub Darkman (ok. 67 MB). Pobierz model Piper i odsłuchaj go w silniku. Ustaw go jako aktywny głos.")
                 Text("3. W ustawieniach Androida wyszukaj Synteza mowy. Sprawdź dostępność silnika. Po powrocie odśwież listę i wybierz poniżej silnik oraz polski głos lokalny.")
                 TextButton(onClick = {
                     runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
@@ -134,8 +134,8 @@ internal fun AiReaderPanel(text: String) {
             }) { Text("Odsłuchaj polską próbkę") }
             TextButton(onClick = {
                 prefs.edit().putString("engine", engine).putString("voice", voice)
-                    .putBoolean("studio", studio).apply()
-                status = "Zapisano silnik, głos i tryb odczytu"
+                    .putBoolean("studio", studio).putFloat("speed", speed).apply()
+                status = "Zapisano silnik, głos, tempo i tryb odczytu"
             }) { Text("Zapisz wybór głosu i trybu") }
             Text("Tempo ${(speed * 100).toInt()}%")
             Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f)
