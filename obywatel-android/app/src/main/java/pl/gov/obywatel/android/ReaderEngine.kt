@@ -62,7 +62,7 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        ReaderScene.plan(value, language, if (personalVoice) 110 else 450, style, normalizePolish, dictionary)
+        ReaderScene.plan(value, language, if (personalVoice) 110 else 450, style, normalizePolish, dictionary, multilingual = personalVoice)
     }
     check(text.isNotBlank()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target) {
@@ -103,6 +103,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     if (job.personalVoice) {
         val graph = LocalPolishVoice.active(this)
         val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
+        val session = LocalPolishVoice.Session()
         try {
             supervisorScope {
                 fun prepareOne(i: Int) = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
@@ -112,7 +113,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         job.style.copy(slot = job.style.dialogue) else job.style
                     val selected = narrator.forPhrase(part)
                     try {
-                        LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, lang, graph, selected)
+                        LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
                         shapeVoice(file, selected, part)
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
@@ -120,18 +121,21 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 }
                 var queued: Deferred<File>? = null
                 for (i in start until parts.size) {
-                    before(i, parts.size, lang)
+                    val language = ReaderScene.language(parts[i], lang)
+                    if (folder != null) before(i, parts.size, language)
                     val current = (queued ?: prepareOne(i)).await()
                     if (folder == null) {
                         queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
                         // Defer a failed lookahead until its turn, so the current WAV finishes.
                         queued?.start()
-                        playStudio(current)
+                        playStudio(current) { before(i, parts.size, language) }
                         current.delete()
                     }
                 }
             }
-        } finally { scratch?.deleteRecursively() }
+        } finally {
+            try { session.close() } finally { scratch?.deleteRecursively() }
+        }
         return
     }
     withSpeech(job.engine) { speech ->
@@ -146,7 +150,6 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         speech.setSpeechRate(job.speed)
         parts.forEachIndexed { index, part ->
             if (index < start) return@forEachIndexed
-            before(index, parts.size, lang)
             val id = UUID.randomUUID().toString()
             val done = CompletableDeferred<Boolean>()
             speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -157,6 +160,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
             })
             val phrasing = job.style.forPhrase(part)
             val preview = folder == null && (job.highQuality || phrasing.rate != 1f || phrasing.gain != 0 || phrasing.pitch != job.style.pitch)
+            if (!preview) before(index, parts.size, lang)
             val file = if (preview) File(cacheDir, "reader-$id.wav") else File(folder, "$index.wav")
             try {
                 val result = if (folder == null && !preview) speech.speak(ReaderScript.plain(part), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
@@ -167,7 +171,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
                 if (preview || folder != null) shapeVoice(file, phrasing, part)
-                if (preview) playStudio(file)
+                if (preview) playStudio(file) { before(index, parts.size, lang) }
             } finally {
                 if (preview) file.delete()
             }
@@ -189,7 +193,7 @@ internal fun readerEncoding(format: AudioExport): Array<String> {
         "-c:a", format.codec, *extras)
 }
 
-private suspend fun playStudio(input: File) {
+private suspend fun playStudio(input: File, ready: suspend () -> Unit = {}) {
     val output = File(input.parentFile, input.nameWithoutExtension + "-96.wav")
     try {
         withContext(Dispatchers.IO) {
@@ -206,13 +210,19 @@ private suspend fun playStudio(input: File) {
                 .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
             player.setOnCompletionListener { done.complete(Unit) }
+            val prepared = CompletableDeferred<Boolean>()
             player.setOnErrorListener { _, _, _ ->
+                prepared.complete(false)
                 done.completeExceptionally(IllegalStateException("Wyłącz tryb 96 kHz na tym urządzeniu"))
                 true
             }
-            player.setOnPreparedListener { it.start() }
+            player.setOnPreparedListener { prepared.complete(true) }
             player.setDataSource(output.path)
             player.prepareAsync()
+            check(withTimeoutOrNull(15000L) { prepared.await() } == true) { "Nie udało się przygotować odtwarzacza audio" }
+            ready()
+            currentCoroutineContext().ensureActive()
+            player.start()
             check(withTimeoutOrNull(300000L) { done.await() } != null) { "Przekroczono czas odtwarzania" }
         } finally { player.release() }
     } catch (e: LinkageError) {

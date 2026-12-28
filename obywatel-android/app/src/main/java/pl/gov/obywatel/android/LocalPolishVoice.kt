@@ -17,6 +17,15 @@ import java.nio.*
 
 internal object LocalPolishVoice {
     private val lock = Mutex()
+    private val revisions = LongArray(8)
+    class Session : AutoCloseable {
+        val speakers = SpeakerCache<OrtSession.Result>()
+        var tokenizer: JSONObject? = null
+        override fun close() {
+            tokenizer = null
+            speakers.close()
+        }
+    }
     val diagnostic = kotlinx.coroutines.flow.MutableStateFlow("")
     val models = mapOf("language_model_q4" to "Q4 • 1,55 GB", "language_model" to "FP32 • 3,28 GB")
     private val sizes = mapOf("tokenizer.json" to 71798L,
@@ -86,6 +95,7 @@ internal object LocalPolishVoice {
             val slot = c.readerStyle().slot
             if (uris.isEmpty()) {
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
+                revisions[slot]++
                 return@withLock
             }
             require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
@@ -131,6 +141,7 @@ internal object LocalPolishVoice {
                 bytes.asFloatBuffer().put(joined)
                 stage.writeBytes(bytes.array())
                 check(stage.renameTo(sample(c, slot)))
+                revisions[slot]++
             } finally { stage.delete() }
         }
     }
@@ -341,7 +352,7 @@ internal object LocalPolishVoice {
         return tokens.drop(1).toLongArray()
     }
 
-    suspend fun render(c: Context, text: String, output: File, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle()) = withContext(Dispatchers.Default) {
+    suspend fun render(c: Context, text: String, output: File, session: Session, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle()) = withContext(Dispatchers.Default) {
         lock.withLock {
             val started = android.os.SystemClock.elapsedRealtime()
             check(installed(c, graph)) { "Najpierw pobierz modele Chatterbox" }
@@ -349,8 +360,8 @@ internal object LocalPolishVoice {
             val memory = android.app.ActivityManager.MemoryInfo()
             c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
             check(!memory.lowMemory && memory.availMem > (if (graph == "language_model") 3500000000L else 1100000000L)) { "Za mało wolnej pamięci RAM. Zamknij inne aplikacje." }
-            val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text, language)
-            val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            val tokenizer = session.tokenizer ?: JSONObject(asset(c, "tokenizer.json").readText()).also { session.tokenizer = it }
+            val ids = tokenize(tokenizer, text, language)
             val trace = mutableListOf<String>()
             val selected = if (style.backend in QnnHtp.backends || style.backend in listOf("PAD", "AUTO")) {
                 val state = PadSnapshot.read(c)
@@ -360,12 +371,16 @@ internal object LocalPolishVoice {
                 style.copy(backend = if (allow) style.backend else "CPU",
                     threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
             } else style
-            val encoded = voiceStage(c, "speech_encoder", selected, trace) { encoder ->
-                OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
-                    encoder.run(mapOf("audio_values" to it))
+            val ref = session.speakers.acquire(style.slot, revisions[style.slot]) {
+                val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                voiceStage(c, "speech_encoder", selected, trace) { encoder ->
+                    OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
+                        encoder.run(mapOf("audio_values" to it))
+                    }
                 }
             }
-            encoded.use { ref ->
+            if (trace.isEmpty()) trace.add("wejście: profil z pamięci")
+            run {
                 val prompt = ref.tensor(1).longBuffer
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
                 val generated = generate(c, ref, ids, graph, selected)

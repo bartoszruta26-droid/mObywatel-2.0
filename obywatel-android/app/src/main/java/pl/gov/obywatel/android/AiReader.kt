@@ -332,7 +332,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     val excerpt = text.take(1500)
                     val summary = remember(excerpt, style, cloneMode, dictionary) {
                         runCatching {
-                            ReaderScene.plan(excerpt, "pl", if (cloneMode) 110 else 450, style, true, dictionary)
+                            ReaderScene.plan(excerpt, "pl", if (cloneMode) 110 else 450, style, true, dictionary, multilingual = cloneMode)
                                 .take(8).joinToString("\n") { line ->
                                     val phrase = style.forPhrase(line)
                                     val pause = ReaderScript.pauseMs(line)
@@ -424,7 +424,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     OutlinedButton(enabled = !busy, onClick = pick) { Text("PDF, DOCX, EPUB, HTML lub tekst") }
     OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Adres HTTPS") })
     TextButton(enabled = !busy && address.isNotBlank(), onClick = { web(address) }) { Text("Pobierz stronę przez internet") }
-    Text("SSML w tekście <speak> • voice, prosody (rate, pitch, volume), break, sub, emphasis, s, p, say-as characters/digits/date/telephone. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
+    Text("SSML w tekście <speak> • voice, lang (xml:lang dla pl, en, ru w Chatterbox), prosody (rate, pitch, volume), break, sub, emphasis, s, p, say-as characters/digits/date/telephone. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
     ReaderChoice("Wyłącznik", style.timer.toString(), listOf(0, 5, 15, 30, 45, 60).associate {
         it.toString() to if (it == 0) "Wyłączony" else "$it min"
     }) { update(style.copy(timer = it.toInt())) }
@@ -482,7 +482,7 @@ private fun CastControls(style: ReaderStyle, change: (ReaderStyle) -> Unit, curr
     var expanded by remember { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) { Text("Obsada dialogu • " + style.cast.size) }
     if (!expanded) return
-    Text("Zaznacz zapisane głosy w kolejności rozmowy. Wiersze z myślnikiem będą czytane na zmianę. Dla zapisu „Anna: Dzień dobry!” użyj profilu Anna. W SSML działa też <voice name=\"Anna\">.")
+    Text("Zaznacz zapisane głosy w kolejności rozmowy. Wiersze z myślnikiem będą czytane na zmianę. Profil Anna obsłuży „Anna: Dzień dobry!” oraz „— Dzień dobry! — powiedziała Anna.”. Dopowiedzenie czyta narrator. W SSML działa też <voice name=\"Anna\">.")
     for (slot in 0..7) {
         if (!LocalPolishVoice.hasVoice(context, slot)) continue
         val title = (if (slot == style.slot) currentName else prefs.getString("voiceName-$slot", "").orEmpty())

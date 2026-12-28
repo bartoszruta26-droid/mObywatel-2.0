@@ -72,6 +72,7 @@ class PolishTtsService : TextToSpeechService() {
     override fun onStop() = SystemReader.stop()
 
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
+        val voices = LocalPolishVoice.Session()
         val session = Job()
         SystemReader.begin(session)
         try {
@@ -98,7 +99,7 @@ class PolishTtsService : TextToSpeechService() {
                     val pcm = File(wav.path + ".pcm")
                     try {
                         val phrasing = style.forPhrase(part)
-                        LocalPolishVoice.render(this@PolishTtsService, ReaderScript.plain(part), wav, graph = graph, style = phrasing)
+                        LocalPolishVoice.render(this@PolishTtsService, ReaderScript.plain(part), wav, voices, graph = graph, style = phrasing)
                         shapeVoice(wav, phrasing, part)
                         ensureActive()
                         val tempo = (request.speechRate / 100.0).coerceIn(0.5, 2.0)
@@ -127,7 +128,7 @@ class PolishTtsService : TextToSpeechService() {
         } finally {
             SystemReader.finish(session)
             session.cancel()
-            callback.done()
+            try { voices.close() } finally { callback.done() }
         }
     }
 }
