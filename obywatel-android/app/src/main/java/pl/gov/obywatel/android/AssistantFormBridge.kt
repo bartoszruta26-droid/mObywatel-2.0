@@ -53,7 +53,7 @@ internal fun AssistantDocumentPicker(initial: String, close: () -> Unit) {
                 TextButton(onClick = { close(); services?.open?.invoke(name) }) { Text("Otwórz · $name") }
             }
             items(results, key = { it.first }) { (id,title,_) ->
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(documentSearchTitle(id, title), style = MaterialTheme.typography.titleMedium)
                 Row {
                     TextButton(onClick = { close(); open(id, false) }) { Text("Otwórz kafelek") }
                     TextButton(onClick = { if (data.isNotEmpty() && bridge != null) bridge.pending = bridge.slots.toList() to data

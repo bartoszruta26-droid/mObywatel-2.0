@@ -785,7 +785,7 @@ internal val documentDisplayOptions = (listOf(
     Triple("large_family", "Karta Dużej Rodziny", R.drawable.family),
     Triple("blood_donor", "Legitymacja Honorowego Dawcy Krwi", R.drawable.lib_ic_medical_record),
     Triple("disability_card", "Legitymacja osoby z niepełnosprawnością", R.drawable.documents_medical_certificates),
-    Triple("international_medical_certificate", "Międzynarodowe zaświadczenie lekarskie o stanie zdrowia · ZUS", R.drawable.documents_medical_certificates),
+    Triple("international_medical_certificate", "International Medical Certificate", R.drawable.documents_medical_certificates),
     Triple("foreign_prescription", "Recepta zagraniczna", R.drawable.documents_medical_certificates),
     Triple(INTERNATIONAL_DONATION_WORSHIP_ID, "Międzynarodowa darowizna na cele kultu religijnego", R.drawable.tile_ic_church_outline),
     Triple(INTERNATIONAL_DONATION_NGO_ID, "Międzynarodowa darowizna na rzecz organizacji pozarządowej", R.drawable.lib_ic_building),
@@ -1921,7 +1921,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Image(painter = painterResource(documentTileIconResource(context, id, iconRes)), contentDescription = null,
                                                 modifier = Modifier.size(38.dp), contentScale = ContentScale.Fit)
-                                            Text(title, modifier = Modifier.weight(1f).padding(start = 12.dp),
+                                            Text(documentSearchTitle(id, title), modifier = Modifier.weight(1f).padding(start = 12.dp),
                                                 color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                             Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
@@ -2663,6 +2663,9 @@ internal fun BrandMark() {
 
 
 
+internal fun documentSearchTitle(id: String, title: String): String =
+    if (id == INTERNATIONAL_MEDICAL_CERTIFICATE_ID) "Międzynarodowe zaświadczenie lekarskie o stanie zdrowia · ZUS" else title
+
 internal fun documentSearchMatches(query: String, id: String, title: String, group: String): Boolean {
     fun normalize(value: String): String = java.text.Normalizer.normalize(
         value.lowercase(java.util.Locale.ROOT).replace('ł', 'l'),
@@ -2769,7 +2772,7 @@ private fun DocumentVisibilitySettingsScreen(
                     groupDocuments.forEach { (id, title, _) ->
                         MoreTileSurface(Modifier.testTag("visibility-document-$id")) {
                             val context = LocalContext.current
-                            MoreTileHeading(title, "Widoczność i ikona", leading = {
+                            MoreTileHeading(documentSearchTitle(id, title), "Widoczność i ikona", leading = {
                                 Image(
                                     painter = painterResource(resolveDocumentIconResource(context, id, defaultDocumentIcon, documentIconOverrides)),
                                     contentDescription = "Ikona: $title",
@@ -3151,10 +3154,10 @@ private fun DocumentEditorCatalogScreen(
                     if (expanded) "Zwiń  ⌃" else "Rozwiń  ⌄") {
                     expandedGroups = if (expanded) expandedGroups - group else expandedGroups + group
                 }
-                if (expanded) {
+                if (expanded || (documentQuery.isNotBlank() && documents.size == 1 && documents.first().first == INTERNATIONAL_MEDICAL_CERTIFICATE_ID)) {
                     Column(Modifier.fillMaxWidth().padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         entries.forEach { (id, title, iconRes) ->
-                            MoreResourceTile(title, "Dane i dokument", iconRes, "Edytuj  ›",
+                            MoreResourceTile(documentSearchTitle(id, title), "Dane i dokument", iconRes, "Edytuj  ›",
                                 modifier = Modifier.testTag("settings-document-$id")) { onOpenDocument(id) }
                         }
                     }
