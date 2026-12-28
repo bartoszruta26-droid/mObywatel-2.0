@@ -50,6 +50,15 @@ internal object PolishSpeech {
         return root + (if ((n == 2 && ending != "a") || n == 3) "i" else "") + ending
     }
     private val units = mapOf(
+        "µg" to "mikrogram mikrogramy mikrogramów mikrograma",
+        "μg" to "mikrogram mikrogramy mikrogramów mikrograma",
+        "mmol" to "milimol milimole milimoli milimola",
+        "µmol" to "mikromol mikromole mikromoli mikromola",
+        "μmol" to "mikromol mikromole mikromoli mikromola",
+        "kPa" to "kilopaskal kilopaskale kilopaskali kilopaskala",
+        "h" to "godzina godziny godzin godziny",
+        "ms" to "milisekunda milisekundy milisekund milisekundy",
+        "°" to "stopień stopnie stopni stopnia",
         "kg" to "kilogram kilogramy kilogramów kilograma",
         "g" to "gram gramy gramów grama", "mg" to "miligram miligramy miligramów miligrama",
         "ml" to "mililitr mililitry mililitrów mililitra", "l" to "litr litry litrów litra",
@@ -66,7 +75,7 @@ internal object PolishSpeech {
         "NFZ" to "en ef zet", "EKG" to "e ka gie", "USG" to "u es gie", "RTG" to "er te gie")
     private val date = Regex("""(\d{1,2})\.(\d{1,2})\.(19\d\d|20\d\d)(?:[ \t]+r\.)?""")
     private val time = Regex("""(o[ \t]+)?(?:godz\.[ \t]*)?([01]?\d|2[0-3]):([0-5]\d)""")
-    private val amount = Regex("""(-?)(\d{1,9})(?:,(\d+))?(?:[ \t]*(%|${units.keys.joinToString("|")}))?""")
+    private val amount = Regex("""(-?)(\d{1,9})(?:,(\d+))?(?:[ \t]*(%|${units.keys.sortedByDescending { it.length }.joinToString("|")}))?""")
     private val pattern = Regex("""(?<![\p{L}\d_])(?:https?://\S+|\S{1,160}@\S+|${date.pattern}|${time.pattern}|\d+(?:\.\d+)+|${amount.pattern}|${abbreviations.keys.joinToString("|") { Regex.escape(it) }})(?![\p{L}\d_])""")
 
     private fun digits(s: String) = s.map { small[it - '0'] }.joinToString(" ")
@@ -98,7 +107,7 @@ internal object PolishSpeech {
                     if (gr == 0) "" else " i " + number(gr) + " " + units.getValue("gr")[form(gr)]
             }
             val integer = if (whole.length > 1 && whole.startsWith("0")) digits(whole)
-                else number(n, fraction.isEmpty() && unit in listOf("min","s"))
+                else number(n, fraction.isEmpty() && unit in listOf("min","s","ms","h"))
             val decimal = if (fraction.isEmpty()) "" else " przecinek " + digits(fraction)
             val suffix = when (unit) {
                 "" -> ""
