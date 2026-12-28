@@ -10,6 +10,19 @@ import jakarta.mail.*
 import jakarta.mail.internet.ContentType
 import jakarta.mail.internet.MimeUtility
 
+internal fun decodedMailSubject(value: String?): String {
+    var text = value.orEmpty().take(8192)
+    if ("=?" in text) {
+        text = MimeUtility.unfold(text)
+        repeat(2) {
+            if ("=?" in text) text = try {
+                MimeUtility.decodeText(text)
+            } catch (_: Exception) { text }
+        }
+    }
+    return text.replace('\r', ' ').replace('\n', ' ').take(1000)
+}
+
 internal object MailImapRepository {
     private fun <T> withMailFolder(account: MailAccountConfig, folder: Folder, block: () -> T): T =
         MailFolderScope.run({ block() }, {
@@ -22,7 +35,7 @@ internal object MailImapRepository {
     private const val WINDOW = 150
     private const val MAX_BODY = 128 * 1024
 
-    @Synchronized
+    // MailIndexStore serializes database access. Do not block offline reads on network I/O.
     fun load(context: Context, account: MailAccountConfig): MailSnapshot {
         val rows = observeMailData(account, DiagnosticStage.MAIL_INDEX_READ) { MailIndexStore.load(context, account.cacheIdentity()) }
         val meta = rows["meta"] ?: return MailSnapshot()
@@ -32,7 +45,7 @@ internal object MailImapRepository {
         }.sortedWith(compareBy<MailFolderEntry> { roleOrder(it.role) }.thenBy { it.path.lowercase(Locale.ROOT) })
         val headers = rows.values.filter { it["type"] == "header" }.map {
             MailHeader(it.getValue("folder"), it.getValue("validity").toLong(), it.getValue("uid").toLong(),
-                it.getValue("subject"), it.getValue("sender"), it.getValue("recipient"),
+                decodedMailSubject(it.getValue("subject")), it.getValue("sender"), it.getValue("recipient"),
                 it.getValue("date").toLong(), it.getValue("seen").toBoolean(), it["popUid"].orEmpty(), it["messageId"].orEmpty(), it["replyTo"].orEmpty(), it["cc"].orEmpty())
         }.sortedByDescending { it.date }
         return MailSnapshot(folders, headers, meta["updated"]?.toLongOrNull() ?: 0)
@@ -113,14 +126,17 @@ internal object MailImapRepository {
     @Synchronized
     fun sync(context: Context, account: MailAccountConfig, password: String, selected: String?,
         allFolders: Boolean = false, older: Boolean = false, fullHistory: Boolean = false,
-        checkCancelled: () -> Unit = {}): MailSnapshot {
+        onFolder: (Int, Int, String) -> Unit = { _, _, _ -> }, checkCancelled: () -> Unit = {}): MailSnapshot {
         val previous = load(context, account)
         checkCancelled()
         if (account.imapHost.isBlank()) return syncPop(context, account, password, previous, older, fullHistory, checkCancelled)
         return connected(account, password) { store ->
             checkCancelled()
             val previousByPath = previous.folders.associateBy { it.path }
-            val discovered = observeMailData(account, DiagnosticStage.MAIL_FOLDER_LIST) {
+            // Single-folder refresh does not need a full LIST on every switch.
+            val reuse = !allFolders && selected != null && selected in previousByPath &&
+                System.currentTimeMillis() - previous.updated in 0L..300_000L
+            val discovered = if (reuse) previous.folders else observeMailData(account, DiagnosticStage.MAIL_FOLDER_LIST) {
                 store.defaultFolder.list("*").asSequence()
                 .onEach { checkCancelled() }
                 .filter { it.type and Folder.HOLDS_MESSAGES != 0 }
@@ -144,8 +160,9 @@ internal object MailImapRepository {
             val validPaths = paths.toSet()
             var next = MailSnapshot(folders, previous.headers.filter { it.folder in validPaths }, previous.updated)
             // Do not replace the offline index until a folder has been opened and validated.
-            var persisted: MailSnapshot? = null
-            for (currentTarget in targets) {
+            var persisted: MailSnapshot? = previous.takeIf { it.folders.isNotEmpty() }
+            for ((position, currentTarget) in targets.withIndex()) {
+                onFolder(position + 1, targets.size, currentTarget)
                 checkCancelled()
                 val folder = store.getFolder(currentTarget) as IMAPFolder
                 withMailFolder(account, folder) {
@@ -182,13 +199,16 @@ internal object MailImapRepository {
                         val missing = messages.filterIndexed { index, _ -> uids[index] !in known }.toTypedArray()
                         checkCancelled()
                         if (missing.isNotEmpty()) observeMailData(account, DiagnosticStage.MAIL_ENVELOPE) {
-                            folder.fetch(missing, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) })
+                            folder.fetch(missing, FetchProfile().apply {
+                                add(FetchProfile.Item.ENVELOPE)
+                                add("Message-ID")
+                            })
                         }
                         for ((index, msg) in messages.withIndex()) {
                             checkCancelled()
                             val uid = uids[index]
                             known[uid] = known[uid]?.copy(seen = msg.isSet(Flags.Flag.SEEN)) ?: MailHeader(
-                                currentTarget, validity, uid, msg.subject.orEmpty().take(1000),
+                                currentTarget, validity, uid, decodedMailSubject(msg.subject),
                                 msg.from.orEmpty().joinToString(", ").take(1500),
                                 msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
                                 (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, msg.isSet(Flags.Flag.SEEN),
@@ -329,7 +349,7 @@ internal object MailImapRepository {
                 for ((index, msg) in messages.withIndex()) {
                     checkCancelled()
                     val uid = ids[index]
-                    if (uid !in known) known[uid] = MailHeader("INBOX", 0L, 0L, msg.subject.orEmpty().take(1000),
+                    if (uid !in known) known[uid] = MailHeader("INBOX", 0L, 0L, decodedMailSubject(msg.subject),
                         msg.from.orEmpty().joinToString(", ").take(1500),
                         msg.getRecipients(Message.RecipientType.TO).orEmpty().joinToString(", ").take(1500),
                         (msg.receivedDate ?: msg.sentDate)?.time ?: 0L, false, uid,

@@ -119,7 +119,7 @@ internal class ArchiveExportState : ViewModel() {
     }
 }
 
-internal class ArchiveExportHost(activity: ComponentActivity) {
+internal class ArchiveExportHost(private val activity: ComponentActivity) {
     val state = ViewModelProvider(activity)[ArchiveExportState::class.java]
     private val app = activity.applicationContext
     private fun picker(key: String, mime: String) = activity.activityResultRegistry.register(
