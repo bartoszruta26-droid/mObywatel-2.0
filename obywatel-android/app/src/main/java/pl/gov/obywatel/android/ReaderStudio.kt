@@ -113,6 +113,8 @@ internal object ReaderScript {
         nervus ischiadicus=nerw kulszowy
     """.trimIndent())
     private val pressure = Regex("""(?<![\d/])(\d{2,3})\s*/\s*(\d{2,3})\s*mmHg\b""")
+    private val range = Regex("""(?i)\b(od)\s+([1-9]\d?)\s+do\s+([1-9]\d?)\s*(kg|mg|g|ml|mm|cm|km|m|l|min|s|dni|godz)\b""")
+    private val iso = Regex("""(?<![\p{L}\d_/-])(19\d\d|20\d\d)-(\d\d)-(\d\d)(?![\p{L}\d_/-])""")
     private val measure = Regex("""(?i)\b(od|do|około|poniżej|powyżej|bez|przed|z|po|o)\s+([1-9]\d?)\s*(kg|mg|g|ml|mm|cm|km|m|l|godzin(?:y|ę)?|sekund(?:y|ę)?|minut(?:y|ę)?|dniach|dnia|dniu|dzien|dzień)\b""")
     private val endings = mapOf(
         "kg" to "kilograma kilogramów kilogramem kilogramami kilogramie kilogramach",
@@ -157,7 +159,15 @@ internal object ReaderScript {
             val readings = pressure.replace(input) { it.groupValues[1] + " na " + it.groupValues[2] + " milimetrów słupa rtęci" }
             terms.apply(extraTerms.apply(readings))
         } else input
-        val text = inflect(expanded)
+        val dates = iso.replace(expanded) {
+            val (y,m,d) = it.destructured
+            if (runCatching { java.time.LocalDate.parse(it.value) }.isSuccess) "$d.$m.$y" else it.value
+        }
+        val text = inflect(range.replace(dates) {
+            val (prep, first, last, unit) = it.destructured
+            val start = durationNumber(first.toInt(), "od", unit.lowercase() in listOf("min","s","godz"))
+            "$prep $start do $last $unit"
+        })
         return PolishSpeech.prepare(dose.replace(text) { match ->
             val (original, quantity, unit) = match.destructured
             val prep = original.lowercase()
