@@ -139,10 +139,15 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             threads = LocalInferenceResources.threads(if (paged) minOf(4, threads) else threads))
     }
 
-    suspend fun activate(report: (String) -> Unit = {}): Boolean = LocalInferenceAdmission.shared.runOrBusy({
+    suspend fun activate(report: (String) -> Unit = {}): Boolean = activateInternal(false, report)
+
+    suspend fun activateIfEmpty(report: (String) -> Unit): Boolean = activateInternal(true, report)
+
+    private suspend fun activateInternal(onlyIfEmpty: Boolean, report: (String) -> Unit): Boolean = LocalInferenceAdmission.shared.runOrBusy({
         report("Silnik jest zajęty. Zakończ poprzednie generowanie.")
         false
     }) {
+        if (onlyIfEmpty && activeQwen(context) != null) return@runOrBusy false
         val options = PadOptions.read(context)
         val preset = pagingPreset()
         val paged = preset != null
@@ -179,6 +184,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             false
         }
         else withContext(Dispatchers.IO) {
+            if (onlyIfEmpty && (activeQwen(context) != null || selectablePack(pack.key) != pack)) return@withContext false
             context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
                 .edit().putString("checked", pack.key)
                 .putString("safe_pack", if (safe) pack.key else null)

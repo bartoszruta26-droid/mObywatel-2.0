@@ -102,7 +102,12 @@ internal object ProtectedAccounts {
                 MailAccountStore.save(context, config, requireNotNull(password))
                 check(MailAccountStore.load(context) == config && MailAccountStore.password(context, config) == password)
             }
-            next?.let { NextcloudAccountStore.save(context, it) }
+            next?.let {
+                NextcloudAccountStore.save(context, it)
+                val restored = requireNotNull(NextcloudAccountStore.load(context))
+                check(restored.login == it.login && restored.appPassword == it.appPassword &&
+                    NextcloudUrls.base(restored.server) == NextcloudUrls.base(it.server))
+            }
             services.forEach { CommunicationApiCredentialStore.device.save(context, it) }
             studia?.let {
                 val secret = it.getString("password").toCharArray()

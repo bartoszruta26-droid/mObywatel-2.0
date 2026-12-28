@@ -2198,7 +2198,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         Text("Archiwum obejmuje dane osobowe, zdrowotne i dosłowną wartość PIN-u aplikacji. Domyślnie jest szyfrowane. Jawny vCard ujawnia te dane każdemu, kto odczyta plik.")
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = includeAccounts, onCheckedChange = { includeAccounts = it }, enabled = !exportBusy)
-                            Text("Dołącz do szyfrowanej kopii .owdb konta, loginy, hasła, tokeny i ustawienia Tor. Jawny vCard ich nie zawiera.")
+                            Text("Dołącz do OWDB pocztę z hasłem, Nextcloud z hasłem aplikacji, token API Joomla, pozostałe konta i ustawienia Tor. Jawny vCard ich nie zawiera.")
                         }
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = allowPlainVcard, onCheckedChange = { allowPlainVcard = it }, enabled = !exportBusy)
@@ -2344,6 +2344,10 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         pendingImport?.let { incoming ->
             val accountPayload = incoming[ProtectedAccounts.FIELD]?.takeIf { pendingRecoveryFolder == null }
             var restoreAccounts by remember(incoming) { mutableStateOf(false) }
+            val modelToRestore = remember(incoming) {
+                BackupModel.match(incoming[BackupModel.FIELD], ModelJson.load(context).models, activeQwen(context))
+            }
+            var restoreModel by remember(incoming) { mutableStateOf(modelToRestore != null) }
             var restoreLayout by remember(incoming) { mutableStateOf(DashboardLayout.FIELD in incoming) }
             AlertDialog(
                 onDismissRequest = { if (!importBusy) { pendingImport = null; pendingRecoveryFolder = null } },
@@ -2351,11 +2355,20 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                 text = {
                     val current = remember { DemoIdentityStore.load(context) }
                     val supportedProfileKeys = current.keys + documentEditorImportableFieldKeys()
-                    val supportedArchiveKeys = documentArchiveImportKeys() + DashboardLayout.FIELD
+                    val supportedArchiveKeys = documentArchiveImportKeys() + DashboardLayout.FIELD + BackupModel.FIELD
                     val recognizedIncoming = incoming.keys.count { it in supportedProfileKeys || it in supportedArchiveKeys || it.startsWith("cs_") || it.startsWith("dp_") || isSupportedDynamicDocumentField(it) }
                     val overwritten = incoming.keys.count { it in supportedProfileKeys && current.containsKey(it) }
                     val added = recognizedIncoming - overwritten
                     Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (modelToRestore != null) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = restoreModel, enabled = !importBusy, onCheckedChange = { restoreModel = it })
+                            Text("Pobierz i aktywuj ${modelToRestore.title} (ok. ${modelToRestore.parts.sumOf { it.size } / 1000000} MB) w sieci bez limitu danych, jeśli nie ma aktywnego modelu.")
+                        }
+                    } else if (BackupModel.FIELD in incoming) {
+                        Text(if (activeQwen(context) != null) "Zachowano wybór aktywnego modelu."
+                            else "Brak zgodnego modelu w katalogu. Dodaj go w ustawieniach AI.")
+                    }
                     if (DashboardLayout.FIELD in incoming) {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Checkbox(checked = restoreLayout, enabled = !importBusy, onCheckedChange = { restoreLayout = it })
@@ -2365,7 +2378,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                         if (accountPayload != null) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = restoreAccounts, enabled = !importBusy, onCheckedChange = { restoreAccounts = it })
-                            Text("Przywróć i zastąp konta, serwery, loginy, hasła, tokeny oraz ustawienia Tor. Wybierz tylko dla własnej zaufanej kopii.")
+                            Text("Przywróć i zastąp zapisane konta poczty, Nextcloud, token API Joomla, pozostałe konta i ustawienia Tor. Wybierz tylko dla własnej zaufanej kopii.")
                         }
                     }
                     Text(
@@ -2406,7 +2419,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 // Nieznane lub wycofane nazwy pól ze starszych archiwów vCard
                                 // są pomijane — nie tworzymy przez nie osieroconych wpisów.
                                 (it in current.keys || it in documentEditorImportableFieldKeys() || isSupportedDynamicDocumentField(it)) &&
-                                    !it.startsWith("cs_") && !it.startsWith("dp_") && it != ProtectedAccounts.FIELD && it != DashboardLayout.FIELD
+                                    !it.startsWith("cs_") && !it.startsWith("dp_") && it != ProtectedAccounts.FIELD && it != DashboardLayout.FIELD && it != BackupModel.FIELD
                             }
                             // Validate catalog and placements against the prospective configuration
                             // before any profile, group or auxiliary store is modified.
@@ -2510,6 +2523,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             accountRestore?.invoke(context)
                                     importedLayout?.restore(context)
                             RestoreProgressJournal.complete(context)
+                            val modelStatus = if (restoreModel && modelToRestore != null) {
+                                runCatching { BackupModel.enqueue(context, modelToRestore) }
+                                    .getOrDefault("Nie zaplanowano pobierania modelu. Wybierz go w ustawieniach AI. ")
+                            } else ""
+                            modelStatus +
                             (if (importedLayout != null) "Przywrócono kolejność kart i stosy. " else "") +
                                     (if (accountRestore != null) "Przywrócono konta i ustawienia Tor. " else "") +
                             "Potwierdzono ${profileValues.size} pól profilu oraz ${importedPlacements.size} ustawień widoczności. " +
@@ -5895,7 +5913,7 @@ internal fun collectAutomaticRecoveryFields(context: Context): Map<String, Strin
         "Brak danych do eksportu. Najpierw uzupełnij i zapisz dane w ustawieniach."
     }
     val pin = requireNotNull(LocalAccessCredentialStore.archivePin(context)) { "Potwierdź aktualny PIN w aplikacji (1–8 cyfr)." }
-    return snapshot + mapOf(
+    return snapshot + BackupModel.snapshot(activeQwen(context)) + mapOf(
         LocalAccessCredentialStore.ARCHIVE_PIN to pin,
         "recoveryProfileArchive" to org.json.JSONObject(profile).toString(),
         "privateSourceRecordArchive" to PrivateSourceRecordStore.exportArchive(context),

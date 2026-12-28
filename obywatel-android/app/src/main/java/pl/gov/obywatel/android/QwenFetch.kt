@@ -49,6 +49,9 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val pack = ModelJson.load(applicationContext).models.singleOrNull { it.key == inputData.getString("pack") }
             ?: return@withContext Result.failure()
+        val backup = inputData.getString("backup")
+        if (backup != null && (activeQwen(applicationContext) != null ||
+            BackupModel.match(backup, listOf(pack), null) == null)) return@withContext Result.success()
         val dir = File(applicationContext.noBackupFilesDir, pack.key)
         dir.mkdirs()
         try {
@@ -145,10 +148,18 @@ internal fun QwenDownloads(context: Context) {
     var open by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { open = !open }) { Text("Modele lokalne • GGUF i ONNX") }
     if (!open) return
-    Text("Pobieranie w tle w sieci bez limitu danych. Wstrzymanie zachowuje części. Pliki prywatne po sprawdzeniu SHA-256 nie są automatycznie aktywowane w silniku.")
+    Text("Pobieranie w tle w sieci bez limitu danych. Wstrzymanie zachowuje części. Przywracanie z kopii obejmuje automatyczny test i aktywację po weryfikacji SHA-256.")
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(activeQwen(context)) }
+    DisposableEffect(context) {
+        val store = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "checked") selected = activeQwen(context)
+        }
+        store.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     var notice by remember { mutableStateOf("") }
     selected?.let { active ->
         Text("Aktywny w rozmowie lokalnej: " + active.title)
@@ -257,6 +268,9 @@ internal fun QwenDownloads(context: Context) {
         else if (mapped(pack)) Text("Automatycznie CPU i mmap • " + pack.ramInfo(memory))
         else if (!pack.fitsAvailable(memory.available, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
         if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
+        if (running == null && complete && selected != pack) {
+            jobs.firstOrNull { it.state == WorkInfo.State.FAILED }?.outputData?.getString("error")?.let { Text(it) }
+        }
         when {
             running != null -> {
                 Text(if (running.state == WorkInfo.State.RUNNING) "Pobieranie i weryfikacja" else "W kolejce")
