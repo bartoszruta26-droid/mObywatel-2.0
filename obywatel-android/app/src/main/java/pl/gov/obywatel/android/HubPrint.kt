@@ -12,13 +12,17 @@ import android.print.pdf.PrintedPdfDocument
 import android.text.StaticLayout
 import android.text.TextPaint
 import kotlinx.coroutines.*
-import java.io.FileOutputStream
+
 
 internal class HubPrint(private val context: Context, private val pdf: Uri?, private val text: String) :
     PrintDocumentAdapter() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var settings: PrintAttributes? = null
     private var count = 0
+
+    private inline fun <T> PrintedPdfDocument.withDocument(block: (PrintedPdfDocument) -> T): T {
+        try { return block(this) } finally { close() }
+    }
 
     private fun renderer() = PdfRenderer(requireNotNull(context.contentResolver.openFileDescriptor(requireNotNull(pdf), "r")))
     private fun layout(width: Int) = StaticLayout.Builder.obtain(text, 0, text.length,
@@ -30,7 +34,7 @@ internal class HubPrint(private val context: Context, private val pdf: Uri?, pri
             try {
                 count = withContext(Dispatchers.IO) {
                     if (pdf != null) renderer().use { it.pageCount }
-                    else PrintedPdfDocument(context, attributes).use {
+                    else PrintedPdfDocument(context, attributes).withDocument {
                         val area = it.pageContentRect
                         val block = layout(area.width())
                         val step = linesPerPage(block, area.height())
@@ -57,7 +61,7 @@ internal class HubPrint(private val context: Context, private val pdf: Uri?, pri
             try {
                 withContext(Dispatchers.IO) {
                     ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
-                        PrintedPdfDocument(context, requireNotNull(settings)).use { doc ->
+                        PrintedPdfDocument(context, requireNotNull(settings)).withDocument { doc ->
                             val area = doc.pageContentRect
                             val w = area.width()
                             val h = area.height()

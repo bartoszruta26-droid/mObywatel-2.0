@@ -94,6 +94,40 @@ internal fun AndroidHub(close: () -> Unit) {
             status = "Zakończono OCR. Sprawdź odczyt przed użyciem."
         } finally { recognizer.close() }
     }
+    fun recognizePdf(source: Uri) = runTask {
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            withContext(Dispatchers.IO) {
+                val fd = requireNotNull(resolver.openFileDescriptor(source, "r"))
+                fd.use {
+                    android.graphics.pdf.PdfRenderer(fd).use { renderer ->
+                        require(renderer.pageCount in 1..100) { "Podziel dokument na części do 100 stron." }
+                        for (index in 0 until renderer.pageCount) {
+                            ensureActive()
+                            withContext(Dispatchers.Main) { status = "OCR PDF • ${index + 1} / ${renderer.pageCount}" }
+                            val bitmap = renderer.openPage(index).use { page ->
+                                val scale = 2000f / maxOf(page.width, page.height)
+                                android.graphics.Bitmap.createBitmap(maxOf(1, (page.width * scale).toInt()),
+                                    maxOf(1, (page.height * scale).toInt()), android.graphics.Bitmap.Config.ARGB_8888).apply {
+                                    eraseColor(android.graphics.Color.WHITE)
+                                    page.render(this, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                }
+                            }
+                            val result = try {
+                                recognizer.process(InputImage.fromBitmap(bitmap, 0)).await().text
+                            } finally { bitmap.recycle() }
+                            val full = withContext(Dispatchers.Main) {
+                                append("— Strona ${index + 1} —\n" + result.ifBlank { "[Brak rozpoznanego tekstu]" })
+                                status.startsWith("Przekroczono")
+                            }
+                            if (full) return@withContext
+                        }
+                    }
+                }
+            }
+            if (!status.startsWith("Przekroczono")) status = "Zakończono OCR PDF."
+        } finally { recognizer.close() }
+    }
     val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val scan = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
@@ -167,8 +201,9 @@ internal fun AndroidHub(close: () -> Unit) {
             }
         }) { Text("Skanuj dokument do PDF i tekstu") }
         OutlinedButton(enabled = !busy, onClick = { images.launch(arrayOf("image/*")) }) { Text("OCR zdjęć z plików") }
-        OutlinedButton(enabled = !busy, onClick = { openPdf.launch(arrayOf("application/pdf")) }) { Text("Wybierz PDF do wydruku") }
+        OutlinedButton(enabled = !busy, onClick = { openPdf.launch(arrayOf("application/pdf")) }) { Text("Wybierz PDF do OCR lub wydruku") }
         pdf?.let { source ->
+            OutlinedButton(enabled = !busy, onClick = { recognizePdf(source) }) { Text("OCR z PDF • do 100 stron") }
             Button(enabled = !busy, onClick = { printDocument(source) }) { Text("Drukuj PDF") }
             OutlinedButton(enabled = !busy, onClick = { savePdf.launch("Dokument.pdf") }) { Text("Zapisz kopię PDF") }
         }
