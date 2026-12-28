@@ -300,12 +300,35 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
         .addInterceptor(IntegrationDiagnosticInterceptor(DiagnosticComponent.NEXTCLOUD,
             credentialScope = CommunicationAuthScope.APP_MANAGED_PASSWORD)).build()
 
-    private fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false, json: String? = null): String {
+    private fun authenticated(url: HttpUrl): Request.Builder {
         require(url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
             url.encodedPath.startsWith(base.encodedPath))
-        val builder = Request.Builder().url(url)
+        return Request.Builder().url(url)
             .header("Authorization", Credentials.basic(account.login, verifyCommunicationPassword(DiagnosticComponent.NEXTCLOUD,
                 DiagnosticProtocol.HTTPS, account.appPassword), Charsets.UTF_8))
+    }
+
+    internal fun transfer(url: HttpUrl, upload: okhttp3.RequestBody?, output: (() -> java.io.OutputStream)? = null) {
+        val request = authenticated(url).header("Cache-Control", "no-store")
+        if (upload != null) request.header("If-None-Match", "*").put(upload)
+        http.newBuilder().callTimeout(30, TimeUnit.MINUTES).writeTimeout(60, TimeUnit.SECONDS)
+            .build().newCall(request.build()).execute().use { response ->
+                if (upload != null) {
+                    if (response.code == 412) throw java.nio.file.FileAlreadyExistsException("WebDAV")
+                    check(response.code == 201)
+                } else {
+                    check(response.code == 200)
+                    val body = requireNotNull(response.body)
+                    requireNotNull(output).invoke().use { stream ->
+                        val count = body.byteStream().copyTo(stream)
+                        check(body.contentLength() < 0 || count == body.contentLength())
+                    }
+                }
+            }
+    }
+
+    internal fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false, json: String? = null): String {
+        val builder = authenticated(url)
             .header("Accept", if (xml == null) "application/json" else "application/xml")
             .header("Cache-Control", "no-store")
         if (ocs) builder.header("OCS-APIRequest", "true")
