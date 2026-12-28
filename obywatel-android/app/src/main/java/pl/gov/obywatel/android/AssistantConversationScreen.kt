@@ -529,7 +529,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             if (settingsMode) CollapsibleGraphicSettingsSection("Narzędzia asystenta") {
                 if (navigationAvailable) {
                     OutlinedButton(enabled = !busy, onClick = { openTool("Dokumenty") }) { Text("Wszystkie dokumenty i kafelki") }
-                    Text("Wpisz /dokumenty lub /dokument i nazwę, np. /dokument paszport.")
+                    Text("Wpisz /funkcje Nextcloud lub /formularz i nazwę dokumentu. W kolejnych wierszach podaj dane, np. Sklep / marka: Sklep A.")
                 }
                 Text("Dokumenty medyczne", fontWeight = FontWeight.SemiBold)
                 Text("/recepta otwiera formularz, /lekarze katalog, a /zaswiadczenia z numerem lub nazwiskiem wyszukuje dokument lokalnie.")

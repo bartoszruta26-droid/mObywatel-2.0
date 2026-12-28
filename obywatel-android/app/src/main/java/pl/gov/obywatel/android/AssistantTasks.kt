@@ -395,7 +395,7 @@ private fun MaterialFragment(text: String, pack: QwenPack, mailReply: ((String) 
     }
 }
 
-private suspend fun readServicePage(link: PublicServiceLink): String = withContext(Dispatchers.IO) {
+private suspend fun readServicePage(link: PublicServiceLink): AssistantPage = withContext(Dispatchers.IO) {
     require(link in publicServiceLinks && link.url.startsWith("https://"))
     val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .callTimeout(20, TimeUnit.SECONDS).build()
@@ -404,9 +404,7 @@ private suspend fun readServicePage(link: PublicServiceLink): String = withConte
         val body = requireNotNull(response.body)
         require(body.contentType()?.subtype == "html")
         val page = body.source().readUtf8Bounded()
-        val clean = page.replace(Regex("(?is)<(script|style|head|nav|footer)\\b[^>]*>.*?</\\1>"), " ")
-        android.text.Html.fromHtml(clean, android.text.Html.FROM_HTML_MODE_COMPACT).toString()
-            .replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{3,}"), "\n\n").trim().take(24000)
+        assistantPage(page)
     }
 }
 
@@ -433,13 +431,14 @@ internal fun AssistantBrowser(initial: String) {
     } else {
         TextButton(onClick = { selected = null }) { Text("Wróć do wyników") }
         Text(link.url)
-        var page by remember(link) { mutableStateOf<String?>(null) }
+        var page by remember(link) { mutableStateOf<AssistantPage?>(null) }
         LaunchedEffect(link) {
             page = try { readServicePage(link) }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { "" }
+            catch (_: Exception) { AssistantPage("", emptyList()) }
         }
-        val content = page
+        page?.let { AssistantWebForms(it.forms) }
+        val content = page?.text
         if (content == null) LinearProgressIndicator()
         else if (content.isBlank()) Text("Strona jest niedostępna w trybie tekstowym lub wymaga przekierowania.")
         else {
@@ -464,6 +463,9 @@ internal fun assistantRoute(input: String): Pair<String, String>? {
     }
     if (text.substringBefore(' ').lowercase() in setOf("/zaswiadczenia", "/zaświadczenia"))
         return "Zaświadczenia" to text.substringAfter(' ', "").trim()
+    for (prefix in listOf("otwórz przeglądarkę", "otwórz www", "wyszukaj w usługach")) {
+        if (text.equals(prefix, true) || text.startsWith("$prefix ", true)) return "WWW" to text.drop(prefix.length).trim()
+    }
     if (text.equals("odbierz pocztę", true) || text == "/poczta") return "Poczta" to ""
     val dest = when (text.substringBefore(' ').lowercase()) {
         "/www" -> "WWW"

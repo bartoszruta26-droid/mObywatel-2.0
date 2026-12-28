@@ -1443,7 +1443,29 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             else openDocumentCard(id)
         }
     }
-    CompositionLocalProvider(LocalTileAction provides tileAction, LocalFormBridge provides formBridge) {
+    val serviceNames = remember { (services.map { it.title } + listOf(
+        "Wiadomości", "Nextcloud", "Ustawienia poczty", "Ustawienia AI", "Historia działań",
+        "Baza dokumentów JSON", "Informacje prawne", "Korespondencja urzędowa", "Powiadomienia",
+        "Pomoc i informacje", "Ustawienia powiadomień", "Ostatnie powiadomienia"
+    )).distinct().sorted() }
+    val serviceAction = AssistantServices(serviceNames) { title ->
+        if (title in serviceNames) {
+            showAssistantPopup = false
+            activeService = null
+            showSettingsMenu = false
+            openService(title)
+        }
+    }
+    CompositionLocalProvider(LocalTileAction provides tileAction, LocalFormBridge provides formBridge,
+        LocalAssistantServices provides serviceAction) {
+    LaunchedEffect(formBridge.pending) {
+        val pending = formBridge.pending ?: return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        val slots = formBridge.slots.toList()
+        if (slots.isNotEmpty() && slots.none { it in pending.first }) formBridge.source = slots to pending.second
+        else android.widget.Toast.makeText(context, "Brak dostępnych pól. Otwórz edytor i wybierz Wypełnij z AI.", android.widget.Toast.LENGTH_LONG).show()
+        formBridge.pending = null
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
