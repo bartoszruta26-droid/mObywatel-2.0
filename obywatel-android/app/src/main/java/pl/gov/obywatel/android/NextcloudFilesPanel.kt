@@ -30,19 +30,21 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
     val context = LocalContext.current
     val resolver = context.contentResolver
     val browser = remember(account) { CloudBrowser(account) }
-    val scope = rememberCoroutineScope()
-    var path by remember { mutableStateOf(emptyList<String>()) }
-    var entries by remember { mutableStateOf(emptyList<CloudEntry>()) }
+    val session = backgroundTasks().cloudSession(account)
+    val scope = session.scope
+    val screen = rememberCoroutineScope()
+    var path by session.path
+    var entries by session.entries
     var selected by remember { mutableStateOf<CloudEntry?>(null) }
     var pending by remember { mutableStateOf<List<String>?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
+    var busy by session.fileBusy
+    var status by session.fileStatus
     var limit by remember { mutableIntStateOf(30) }
     var password by remember { mutableStateOf("") }
     var days by remember { mutableIntStateOf(1) }
-    var link by remember { mutableStateOf<GuestUrl?>(null) }
+    var link by session.link
     var showLink by remember { mutableStateOf(false) }
-    var linkName by remember { mutableStateOf("") }
+    var linkName by session.linkName
 
     fun perform(failure: String, action: suspend () -> Unit) {
         if (busy) return
@@ -60,13 +62,14 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
 
     suspend fun refresh(next: List<String>) {
         entries = withContext(Dispatchers.IO) { browser.list(next) }
+        session.loaded = true
         path = next
         selected = null
         password = ""
         limit = 30
     }
     fun navigate(next: List<String>) = perform("Nie udało się odczytać folderu.") { refresh(next) }
-    LaunchedEffect(browser) { navigate(emptyList()) }
+    LaunchedEffect(browser) { if (!session.loaded && !busy) navigate(emptyList()) }
 
     val upload = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val destination = pending
@@ -98,6 +101,7 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
             catch (e: Exception) { dir.deleteRecursively(); throw e }
             copy
         }
+        if (!screen.isActive) return@perform
         val uri = FileProvider.getUriForFile(context, context.packageName + ".nextcloudfiles", file)
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
         val intent = if (send) Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
@@ -137,7 +141,7 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
 
     Column {
         Text("Folder /" + path.joinToString("/"))
-        if (busy) LinearProgressIndicator()
+        if (busy) { LinearProgressIndicator(); Text("Praca w tle • możesz opuścić ekran") }
         if (status.isNotEmpty()) Text(status)
         if (path.isNotEmpty()) OutlinedButton(enabled = !busy, onClick = { navigate(path.dropLast(1)) }) { Text("Folder wyżej") }
         OutlinedButton(enabled = !busy, onClick = { navigate(path) }) { Text("Odśwież") }

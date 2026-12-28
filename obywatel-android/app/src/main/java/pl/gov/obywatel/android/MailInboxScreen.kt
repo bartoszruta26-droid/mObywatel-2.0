@@ -80,46 +80,25 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
         }
     }
 
-    var historyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val work = backgroundTasks()
+    val historyJob = work.mailJob
     var historyMenu by remember { mutableStateOf(false) }
 
-    suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false, older: Boolean = false, fullHistory: Boolean = false) {
-        val syncJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
-        historyJob = syncJob
-        busy = true
-        status = if (fullHistory) "Pobieranie pełnej historii nagłówków — zapis po każdej partii…" else if (everyFolder) "Synchronizacja wszystkich folderów…" else "Synchronizacja nagłówków…"
-        try {
-            val result = withContext(Dispatchers.IO) {
-                val syncContext = kotlinx.coroutines.currentCoroutineContext()
-                val password = MailAccountStore.password(context, config).orEmpty()
-                MailImapRepository.sync(context, config, password, target, everyFolder, older, fullHistory,
-                    onFolder = { index, total, path ->
-                        scope.launch(Dispatchers.Main.immediate) {
-                            if (historyJob === syncJob) status = "Folder $index/$total • $path"
-                        }
-                    }) {
-                    syncContext.ensureActive()
-                }
+    fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false, older: Boolean = false, fullHistory: Boolean = false) {
+        work.syncMail(context, config, target, everyFolder, older, fullHistory)
+    }
+
+    LaunchedEffect(work.mailRevision, account, settings) {
+        val config = account ?: return@LaunchedEffect
+        if (!settings && work.mailRevision > 0 && work.mailAccount == config.cacheIdentity()) {
+            val current = withContext(Dispatchers.IO) {
+                runCatching { MailImapRepository.load(context, config) }.getOrNull()
+            } ?: return@LaunchedEffect
+            snapshot = current
+            if (current.folders.none { it.path == folder }) {
+                folder = current.folders.firstOrNull { it.role == "inbox" }?.path ?: current.folders.firstOrNull()?.path
             }
-            snapshot = result
-            folder = target?.takeIf { id -> result.folders.any { it.path == id } }
-                ?: result.folders.firstOrNull { it.role == "inbox" }?.path ?: result.folders.firstOrNull()?.path
-            status = "Zsynchronizowano: " + DateFormat.getDateTimeInstance().format(Date(result.updated))
-        } catch (cancelled: CancellationException) {
-            if (fullHistory || everyFolder) {
-                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                    runCatching { MailImapRepository.load(context, config) }.getOrNull()
-                }?.let { snapshot = it }
-                status = "Przerwano pobieranie. Zapisane partie pozostają w archiwum."
-            }
-            else status = "Przerwano synchronizację."
-            throw cancelled
         }
-        catch (failure: Exception) {
-            withContext(Dispatchers.IO) { runCatching { MailImapRepository.load(context, config) }.getOrNull() }?.let { snapshot = it }
-            status = incomingMailFailureMessage(failure) + " Zachowano zapisaną listę."
-        }
-        finally { historyJob = null; busy = false }
     }
 
     LaunchedEffect(settings) {
@@ -280,7 +259,8 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (historyJob != null) OutlinedButton(onClick = { historyJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Przerwij synchronizację") }
+        if (work.mailStatus.isNotBlank() && work.mailAccount == account?.cacheIdentity()) Text(work.mailStatus)
+        if (historyJob != null) OutlinedButton(onClick = { historyJob.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Przerwij synchronizację") }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message == null && recoveryNotice.isNotBlank()) Text(recoveryNotice, style = MaterialTheme.typography.bodySmall)
         if (message != null) {
@@ -501,13 +481,13 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
             }
         }
         OutlinedButton(onClick = { account?.let { config -> scope.launch { synchronize(config, folder, everyFolder = true) } } },
-            enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            enabled = historyJob == null && !busy, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Sync, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Synchronizuj wszystkie foldery")
         }
         Box {
-            OutlinedButton(onClick = { historyMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { historyMenu = true }, enabled = historyJob == null && !busy, modifier = Modifier.fillMaxWidth()) {
                 Text("Pobierz pełną historię nagłówków")
             }
             DropdownMenu(expanded = historyMenu, onDismissRequest = { historyMenu = false }) {

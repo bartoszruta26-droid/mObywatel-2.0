@@ -26,13 +26,13 @@ import kotlinx.coroutines.withContext
 internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val work = backgroundTasks()
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<NextcloudAccount?>(null) }
     var server by remember { mutableStateOf("") }
     var login by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
     var module by remember { mutableStateOf<NextcloudModule?>(null) }
-    var items by remember { mutableStateOf<List<NextcloudItem>>(emptyList()) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
@@ -58,13 +58,12 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
         finally { loaded = true }
     }
     fun back() {
-        if (busy) return
-        if (module != null) { module = null; items = emptyList(); status = "" } else onBack()
+        if (module != null) { module = null; status = "" } else onBack()
     }
     BackHandler(enabled = !embedded) { back() }
     Column(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!embedded) TextButton(onClick = { back() }, enabled = !busy) { Text("‹ Powrót") }
+        if (!embedded) TextButton(onClick = { back() }) { Text("‹ Powrót") }
         Text("Ustawienia serwera Nextcloud", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         NextcloudOperationStatus(status)
@@ -89,6 +88,7 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                                     NextcloudClient(candidate).test()
                                     NextcloudAccountStore.save(context, candidate)
                                 }
+                                work.resetCloud()
                                 account = candidate
                                 status = "Połączenie zweryfikowane i zapisane."
                             }
@@ -104,6 +104,7 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                         TextButton(enabled = !busy, onClick = {
                             operation {
                                 withContext(Dispatchers.IO) { NextcloudAccountStore.clear(context) }
+                                work.resetCloud()
                                 account = null; secret = ""; login = ""; server = ""
                                 status = "Usunięto konfigurację lokalną. Unieważnij hasło aplikacyjne także na serwerze."
                             }
@@ -119,7 +120,6 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                         expandedState = module == selected, enabled = !busy,
                         onExpandedChange = { expanded ->
                             module = if (expanded) selected else null
-                            items = emptyList()
                             status = ""
                         }) {
                         Column(Modifier.fillMaxWidth().testTag("nextcloud-detail-${selected.name}"),
@@ -137,10 +137,16 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                                 } else if (selected == NextcloudModule.TABLES) {
                                     NextcloudTablesPanel(saved)
                                 } else if (selected != NextcloudModule.PASSWORDS) {
-                                    Button(enabled = !busy, onClick = {
-                                        items = emptyList()
-                                        operation {
-                                            items = withContext(Dispatchers.IO) {
+                                    val session = work.cloudSession(saved)
+                                    val listing = session.modules.getValue(selected)
+                                    val items = listing.items
+                                    if (listing.status.isNotBlank()) Text(listing.status)
+                                    Button(enabled = !busy && !listing.busy, onClick = {
+                                        listing.busy = true
+                                        listing.status = "Synchronizacja w tle…"
+                                        session.scope.launch {
+                                            try {
+                                            listing.items = withContext(Dispatchers.IO) {
                                                 val client = NextcloudClient(saved)
                                                 when (selected) {
                                                     NextcloudModule.FILES -> client.files()
@@ -149,7 +155,10 @@ internal fun NextcloudSettingsScreen(embedded: Boolean = false, onBack: () -> Un
                                                     else -> emptyList()
                                                 }
                                             }
-                                            status = "Odczytano ${items.size} pozycji (maksymalnie 200)."
+                                            listing.status = "Odczytano ${listing.items.size} pozycji (maksymalnie 200)."
+                                            } catch (e: CancellationException) { throw e }
+                                            catch (_: Exception) { listing.status = "Nie udało się odświeżyć listy." }
+                                            finally { listing.busy = false }
                                         }
                                     }, modifier = Modifier.fillMaxWidth()) {
                                         Text(if (selected == NextcloudModule.CALENDAR || selected == NextcloudModule.TASKS)

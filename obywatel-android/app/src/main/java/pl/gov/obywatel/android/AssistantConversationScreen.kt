@@ -92,11 +92,13 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
     var history by remember { mutableStateOf<AssistantHistory?>(null) }
     var selectedId by remember { mutableStateOf<String?>(null) }
     var managing by remember { mutableStateOf(settingsMode) }
-    var busy by remember { mutableStateOf(false) }
-    var generationJob by remember { mutableStateOf<Job?>(null) }
-    var generating by remember { mutableStateOf(false) }
-    var provisionalReply by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
+    val work = backgroundTasks()
+    var changing by remember { mutableStateOf(false) }
+    var generationJob by work.generation
+    val busy = changing || generationJob != null
+    var generating by work.generating
+    var provisionalReply by work.preview
+    var status by work.assistantStatus
     var draft by remember { mutableStateOf("") }
     var editSource by remember(selectedId) { mutableStateOf<String?>(null) }
     var beforeEdit by remember(selectedId) { mutableStateOf<Pair<String, String>?>(null) }
@@ -145,7 +147,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         title = { Text("Fragmenty przekazane modelowi") },
         text = { Text(sources, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = { sources = "" }) { Text("Zamknij") } })
-    var pass by remember { mutableIntStateOf(0) }
+    var pass by work.pass
     var targetMenu by remember { mutableStateOf(false) }
     var externalStatus by remember { mutableStateOf("") }
     var showDictation by remember { mutableStateOf(false) }
@@ -164,7 +166,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
 
     fun change(transform: (AssistantHistory) -> AssistantHistory, after: (AssistantHistory) -> Unit = {}) {
         if (busy || history == null) return
-        busy = true
+        changing = true
         status = ""
         scope.launch {
             try {
@@ -173,15 +175,16 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 after(next)
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (_: Exception) { status = "Nie zapisano zmiany. Sprawdź limit historii lub hierarchię projektów." }
-            finally { busy = false }
+            finally { changing = false }
         }
     }
 
-    LaunchedEffect(Unit) {
+    val initialRevision = remember { work.historyRevision }
+    LaunchedEffect(work.historyRevision) {
         try {
             val saved = withContext(Dispatchers.IO) { AssistantHistoryStore.load(context) }
             history = saved
-            selectedId = saved.openingChat()
+            selectedId = if (work.historyRevision != initialRevision) work.completedChat ?: saved.openingChat() else saved.openingChat()
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { status = "Nie można odczytać zaszyfrowanej historii. Nie zastąpiono jej pustymi danymi." }
     }
@@ -242,10 +245,9 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
             LlamaLocalReply.boundedStoredHistory(
                 history?.chats?.singleOrNull { it.id == existingId }?.messages.orEmpty(), profile)
         } else emptyList()
-        busy = true
         status = ""
         provisionalReply = ""
-        generationJob = scope.launch(start = CoroutineStart.LAZY) {
+        generationJob = work.scope.launch(start = CoroutineStart.LAZY) {
             try {
                 generating = hasEngine
                 var completedMetrics: LocalReplyMetrics? = null
@@ -260,13 +262,13 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 suspend fun infer(raw: String): String? {
                     val input = if (writing == null && target == null) markdownPrompt(raw,
                         if (downloaded?.pack?.onnx == false) 120_000 else profile.questionChars) else raw
-                    return (if (downloaded != null) downloaded.reply(input, plan.history,
+                    return withContext(Dispatchers.Default) { (if (downloaded != null) downloaded.reply(input, plan.history,
                         { if (writing == null) provisionalReply = it }, { completedMetrics = it })
                     else requireNotNull(management).generateLocalReply(input, plan.history, onPreview = { text ->
                         if (writing == null) provisionalReply = text
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
-                        profile = profile))
+                        profile = profile)) }
                 }
                 var generated = if (!hasEngine) localAssistantHelp(question) else infer(legal + modelPrompt) ?: run {
                     status = downloaded?.lastFailure ?: "Nie uzyskano odpowiedzi. Sprawdź model lub wybierz mniejszy profil."
@@ -304,6 +306,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     }
                 }
                 history = next
+                work.completedChat = id
+                work.historyRevision++
                 openChat(id)
                 if (plan.insufficient) status = "Znaleziono materiały prawne, ale zabrakło miejsca. Odpowiedź powstała bez nich. Skróć pytanie lub zwiększ kontekst."
                 try {
@@ -317,13 +321,13 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 throw cancelled
             }
             catch (_: Exception) { status = "Nie uzyskano lub nie zapisano odpowiedzi lokalnej." }
-            finally { pass = 0; provisionalReply = ""; generating = false; generationJob = null; busy = false }
+            finally { pass = 0; provisionalReply = ""; generating = false; generationJob = null }
         }
         generationJob?.start()
     }
 
-    androidx.activity.compose.BackHandler(enabled = busy || (settingsMode && !managing)) {
-        if (!busy) managing = true
+    androidx.activity.compose.BackHandler(enabled = generating || (settingsMode && !managing)) {
+        if (generating) onBack() else if (!changing) managing = true
     }
     val saved = history
     val chat = saved?.chats?.firstOrNull { it.id == selectedId }
@@ -333,17 +337,18 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
         if (popupMode) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Asystent AI", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(enabled = !busy, onClick = onBack, modifier = Modifier.testTag("assistant-close")) {
+                IconButton(enabled = !changing, onClick = onBack, modifier = Modifier.testTag("assistant-close")) {
                     Icon(Icons.Filled.Close, contentDescription = "Zamknij rozmowę")
                 }
             }
         } else Text("‹  Powrót", color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.testTag("assistant-close").clickable(enabled = !busy) { if (settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
+            modifier = Modifier.testTag("assistant-close").clickable(enabled = !changing) { if (!generating && settingsMode && !managing) managing = true else onBack() }.padding(vertical = 8.dp))
         if (!popupMode) Text(if (managing) "Historia rozmów i projekty" else "Asystent AI",
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
         if (educational) Text("Tryb edukacyjny • tylko tekst. Nie podawaj danych identyfikujących. Wyniki wymagają weryfikacji. Bez diagnozy i analizy obrazów.", style = MaterialTheme.typography.bodySmall)
         if (pass > 1) Text("Korekta • przebieg $pass")
+        if (generating) Text("Możesz zamknąć okno. Odpowiedź zapisze się w historii rozmowy.")
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (saved == null) {
             if (status.isBlank()) Text("Odczytywanie historii…")

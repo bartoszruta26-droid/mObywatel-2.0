@@ -297,7 +297,7 @@ internal fun MailSettingsScreen(onBack: () -> Unit) {
                 label = { Text("Powiadomienia od osób lub domen") },
                 placeholder = { Text("anna@example.org, @example.org") },
                 minLines = 2, modifier = Modifier.fillMaxWidth(), enabled = ready && !busy)
-            Text("Oddziel adresy przecinkiem lub nową linią. Domeny wpisuj z @. Puste pole = brak powiadomień. Android może opóźniać synchronizację (interwał 15 min). Powiadomienia wymagają zgody systemowej.",
+            Text("Oddziel adresy przecinkiem lub nową linią. Domeny wpisuj z @. Puste pole = brak powiadomień. Synchronizacja obejmuje wszystkie foldery i podfoldery IMAP. Android może opóźniać synchronizację (interwał 15 min). Powiadomienia wymagają zgody systemowej.",
                 style = MaterialTheme.typography.bodySmall)
         }
         OutlinedButton(enabled = ready && !busy, modifier = Modifier.fillMaxWidth(), onClick = {

@@ -89,7 +89,7 @@ class MailBackgroundWorker(context: Context, params: WorkerParameters) : Corouti
             val before = MailImapRepository.load(applicationContext, account)
             val inbox = before.folders.firstOrNull { it.role == "inbox" }
             val coroutine = currentCoroutineContext()
-            val after = MailImapRepository.sync(applicationContext, account, password, inbox?.path) {
+            val after = MailImapRepository.sync(applicationContext, account, password, inbox?.path, allFolders = true) {
                 coroutine.ensureActive()
             }
             val latestPrefs = MailBackgroundSettings.load(applicationContext, account)

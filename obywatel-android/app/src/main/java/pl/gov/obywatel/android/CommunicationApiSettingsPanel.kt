@@ -25,6 +25,7 @@ internal fun CommunicationApiSettingsPanel(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val work = backgroundTasks()
     var endpoint by remember(service) { mutableStateOf("") }
     // Never use rememberSaveable for credential input.
     var secret by remember(service) { mutableStateOf("") }
@@ -84,6 +85,7 @@ internal fun CommunicationApiSettingsPanel(
                         }
                         endpoint = savedEndpoint.orEmpty()
                         secret = ""
+                        work.catalogs.remove(service.name)?.job?.cancel()
                         status = "Zapisano i sprawdzono integralność lokalnej konfiguracji."
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -98,6 +100,10 @@ internal fun CommunicationApiSettingsPanel(
             OutlinedButton(enabled = ready && !busy && canCheckSavedCommunicationApi(service, savedEndpoint, endpoint, secret.isNotEmpty()),
                 modifier = Modifier.fillMaxWidth().testTag("$tag-probe"),
                 onClick = { confirmProbe = true }) { Text("Sprawdź zapisany token w API") }
+            savedEndpoint?.let { saved ->
+                CatalogSyncPanel(service, store, saved, ready && !busy &&
+                    canCheckSavedCommunicationApi(service, saved, endpoint, secret.isNotEmpty()))
+            }
         }
         OutlinedButton(enabled = ready && !busy && savedEndpoint != null,
             modifier = Modifier.fillMaxWidth().testTag("$tag-delete"),
@@ -146,6 +152,7 @@ internal fun CommunicationApiSettingsPanel(
                     scope.launch {
                         try {
                             withContext(Dispatchers.IO) { store.clear(context, service) }
+                            work.catalogs.remove(service.name)?.job?.cancel()
                             savedEndpoint = null
                             endpoint = ""
                             secret = ""

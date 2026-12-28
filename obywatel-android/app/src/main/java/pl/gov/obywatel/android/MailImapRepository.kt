@@ -246,7 +246,7 @@ internal object MailImapRepository {
         }
     }
 
-    @Synchronized
+    // Reading a message uses its own connection and the independently locked body index.
     fun read(context: Context, account: MailAccountConfig, password: String, header: MailHeader): MailBody {
         val bodyAccount = "body:" + account.cacheIdentity()
         observeMailData(account, DiagnosticStage.MAIL_CACHE_READ) { MailIndexStore.readRecord(context, bodyAccount, header.key) }?.let {

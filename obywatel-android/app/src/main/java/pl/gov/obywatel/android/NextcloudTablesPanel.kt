@@ -24,20 +24,21 @@ import androidx.compose.foundation.verticalScroll
 /** Native Tables browser; no rows are persisted or forwarded to other services. */
 @Composable
 internal fun NextcloudTablesPanel(account: NextcloudAccount) {
-    val scope = rememberCoroutineScope()
-    var tables by remember(account) { mutableStateOf<List<NextcloudTable>>(emptyList()) }
-    var table by remember(account) { mutableStateOf<NextcloudTable?>(null) }
-    var columns by remember(account) { mutableStateOf<List<NextcloudTableColumn>>(emptyList()) }
-    var rows by remember(account) { mutableStateOf<List<NextcloudTableRow>>(emptyList()) }
-    var offset by remember(account) { mutableIntStateOf(0) }
-    var busy by remember(account) { mutableStateOf(false) }
-    var status by remember(account) { mutableStateOf("") }
-    var loaded by remember(account) { mutableStateOf(false) }
+    val session = backgroundTasks().cloudSession(account)
+    val scope = session.scope
+    var tables by session.tables
+    var table by session.table
+    var columns by session.columns
+    var rows by session.rows
+    var offset by session.offset
+    var busy by session.tableBusy
+    var status by session.tableStatus
+    var loaded by session.tableLoaded
     var editing by remember(account) { mutableStateOf(false) }
     var editRow by remember(account) { mutableStateOf<NextcloudTableRow?>(null) }
     var deleteRow by remember(account) { mutableStateOf<NextcloudTableRow?>(null) }
     var draft by remember(account) { mutableStateOf<Map<Long, String>>(emptyMap()) }
-    var refreshRequired by remember(account) { mutableStateOf(false) }
+    var refreshRequired by session.refreshRequired
     var tableQuery by remember(account) { mutableStateOf("") }
     var rowQuery by remember(account) { mutableStateOf("") }
     var sortColumn by remember(account) { mutableStateOf<Long?>(null) }
