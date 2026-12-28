@@ -28,7 +28,7 @@ import pl.gov.obywatel.android.ai.tts.domain.TtsProsodyProfile
 
 internal enum class AiToolEntry(val title: String, val description: String, val icon: Int) {
     TTS("Synteza mowy — TTS", "Przygotowanie tekstu, głosy i silnik mowy", R.drawable.lib_ic_music),
-    READER("Lektor", "Normalizacja tekstu i plan czytania", R.drawable.lib_ic_document),
+    READER("Lektor AI", "Głosy, tłumaczenie i eksport nagrań", R.drawable.lib_ic_document),
     ASR("Dyktowanie — ASR", "Lokalne rozpoznawanie mowy", R.drawable.lib_ic_support),
     CHATGPT("ChatGPT", "Rozmowa i ręczne przekazywanie poleceń", R.drawable.lib_ic_cloud),
     DOT("Julia (Dot)", "Przekazanie polecenia i odbiór odpowiedzi", R.drawable.lib_ic_account),
@@ -142,7 +142,7 @@ internal fun AiReadingPlanPreview(
         }
     }
 
-    Text("Przygotowanie tekstu działa lokalnie. Lektor korzysta z polskich głosów aktywnego silnika Androida.",
+    Text("Przygotowanie tekstu działa lokalnie. Plan wymowy obsługuje język polski. Lektor AI obsługuje też inne języki.",
         style = MaterialTheme.typography.bodySmall)
     OutlinedTextField(source, {
         val bounded = limitReadingInput(it)
@@ -156,6 +156,7 @@ internal fun AiReadingPlanPreview(
             else "${source.length} / ${READING_INPUT_LIMIT_UTF16} jednostek UTF-16")
         },
         modifier = Modifier.fillMaxWidth(), minLines = 4)
+    AiReaderPanel(source)
     MaterialAssistant(source)
     Box {
         OutlinedButton(onClick = { expanded = true }) { Text("Profil: ${readingProfileLabel(profile)}") }

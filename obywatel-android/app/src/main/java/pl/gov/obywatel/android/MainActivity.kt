@@ -3342,7 +3342,7 @@ private fun SettingsMenuScreen(
             }
         }
         CollapsibleGraphicSettingsSection("Narzędzia") {
-            AiToolEntry.entries.forEach { tool ->
+            AiToolEntry.entries.filterNot { it == AiToolEntry.TTS }.forEach { tool ->
                 androidx.compose.runtime.key(tool.name) {
                     InlineMenuEntry(tool.title, tool.description, "settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}") { collapse ->
                         AiToolScreen(tool, onBack = collapse, embedded = true)

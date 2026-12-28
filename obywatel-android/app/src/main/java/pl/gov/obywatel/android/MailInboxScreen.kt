@@ -396,6 +396,7 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
                         if (it.truncated) Text("Podgląd ograniczony — wiadomość może zawierać dalszą treść.", style = MaterialTheme.typography.labelMedium)
                         key(message) {
                             ReadingAction("Podgląd wiadomości", it.text, it.truncated)
+                            AiReaderPanel(it.text)
                             MaterialAssistant(it.text) { suggestion ->
                                 draft = mailReplyDraft(message, account?.address.orEmpty(), false).copy(text = suggestion)
                                 status = "Szkic AI. Sprawdź adresata i treść przed wysłaniem."
