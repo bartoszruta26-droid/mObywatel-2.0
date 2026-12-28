@@ -1842,5 +1842,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <provider android:name=".NextcloudFileProvider" android:authorities="${applicationId}.nextcloudfiles"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/nextcloud_file_paths" />
+        </provider>
     </application>
 </manifest>
