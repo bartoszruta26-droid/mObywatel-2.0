@@ -9,6 +9,17 @@ import org.junit.Test
 class NextcloudFilesTest {
     private val folder = "https://cloud.example/nc/remote.php/dav/files/me/".toHttpUrl()
 
+    @Test fun guestLinkUsesNativeReadOnlyShareAndCalendarDate() {
+        val tomorrow = java.time.LocalDate.of(2026, 12, 31).plusDays(1)
+        val request = guestRequest(listOf("Zdjęcia", "a #1.jpg"), tomorrow, "")
+        assertEquals("/Zdjęcia/a #1.jpg", request.getString("path"))
+        assertEquals(3, request.getInt("shareType"))
+        assertEquals(1, request.getInt("permissions"))
+        assertEquals("2027-01-01", request.getString("expireDate"))
+        assertFalse(request.has("password"))
+        assertEquals("test", guestRequest(listOf("folder"), tomorrow, "test").getString("password"))
+    }
+
     @Test fun onlyDirectChildren() {
         assertEquals("Łódź 1", childName(folder, "%C5%81%C3%B3d%C5%BA%201/"))
         assertEquals("a#b", childName(folder, "a%23b"))

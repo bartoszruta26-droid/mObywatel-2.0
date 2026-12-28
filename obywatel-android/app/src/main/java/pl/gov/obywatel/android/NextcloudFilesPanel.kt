@@ -34,7 +34,7 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
     var status by remember { mutableStateOf("") }
     var limit by remember { mutableIntStateOf(30) }
     var password by remember { mutableStateOf("") }
-    var seconds by remember { mutableIntStateOf(7200) }
+    var days by remember { mutableIntStateOf(1) }
     var link by remember { mutableStateOf<GuestUrl?>(null) }
     var linkName by remember { mutableStateOf("") }
 
@@ -114,7 +114,7 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
         Button(enabled = !busy, onClick = { pending = path; upload.launch(arrayOf("*/*")) }) { Text("Wyślij plik do tego folderu") }
 
         link?.let { guest ->
-            Text("Link do „$linkName” ważny do " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(guest.expires * 1000)))
+            Text("Link do „$linkName” ważny do " + guest.expires + " (czas Nextcloud)")
             SelectionContainer { Text(guest.url.toString()) }
             Button(enabled = !busy, onClick = { sendUrl(guest.url.toString()) }) { Text("Wyślij link") }
             if (guest.direct) OutlinedButton(enabled = !busy, onClick = {
@@ -146,14 +146,15 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
                 }
                 Text("Publiczny link do odczytu • bez hasła każdy z linkiem ma dostęp" +
                     if (item.folder) " do całej zawartości folderu." else " do pliku.")
-                listOf(1800 to "30 minut", 7200 to "2 godziny", 86400 to "24 godziny").forEach { (duration, title) ->
-                    TextButton(enabled = !busy, onClick = { seconds = duration }) { Text(if (seconds == duration) "✓ $title" else title) }
+                Text("Data wygaśnięcia według Nextcloud. Dokładną godzinę poda serwer.")
+                listOf(0 to "Dzisiaj", 1 to "Za 1 dzień", 3 to "Za 3 dni", 7 to "Za 7 dni").forEach { (duration, title) ->
+                    TextButton(enabled = !busy, onClick = { days = duration }) { Text(if (days == duration) "✓ $title" else title) }
                 }
                 OutlinedTextField(value = password, onValueChange = { password = it }, enabled = !busy,
                     singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Hasło gościa (opcjonalne)") })
                 Button(enabled = !busy, onClick = {
-                    perform("Sprawdź moduł guestlinks, zasady udostępniania i hasła. Przed ponowieniem sprawdź linki na serwerze.") {
-                        link = withContext(Dispatchers.IO) { browser.create(path + item.name, seconds, password, item.folder) }
+                    perform("Sprawdź obsługę linków publicznych, datę wygaśnięcia i zasady hasła. Przed ponowieniem sprawdź linki na serwerze.") {
+                        link = withContext(Dispatchers.IO) { browser.create(path + item.name, java.time.LocalDate.now().plusDays(days.toLong()), password, item.folder) }
                         linkName = item.name
                         password = ""
                         selected = null

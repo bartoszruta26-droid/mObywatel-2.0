@@ -14,7 +14,7 @@ import okio.source
 import org.json.JSONObject
 
 internal data class CloudEntry(val name: String, val folder: Boolean)
-internal class GuestUrl(val id: Long, val url: HttpUrl, val expires: Long, val direct: Boolean)
+internal class GuestUrl(val id: Long, val url: HttpUrl, val expires: String, val direct: Boolean)
 
 internal fun cloudName(name: String): String {
     require(name.isNotBlank() && name != "." && name != ".." &&
@@ -72,6 +72,13 @@ internal fun cloudEntries(folder: HttpUrl, xml: String): List<CloudEntry> {
     return entries.distinctBy { it.name }.sortedWith(compareBy({ !it.folder }, { it.name.lowercase() }))
 }
 
+internal fun guestRequest(path: List<String>, day: java.time.LocalDate, password: String): JSONObject {
+    require(path.isNotEmpty())
+    return JSONObject().put("path", "/" + path.map(::cloudName).joinToString("/"))
+        .put("shareType", 3).put("permissions", 1).put("expireDate", day.toString())
+        .apply { if (password.isNotEmpty()) put("password", password) }
+}
+
 internal class CloudBrowser(account: NextcloudAccount) {
     private val base = NextcloudUrls.base(account.server)
     private val client = NextcloudClient(account)
@@ -110,15 +117,24 @@ internal class CloudBrowser(account: NextcloudAccount) {
     private fun api(vararg segments: String) = NextcloudUrls.endpoint(base, "ocs", "v2.php", "apps", *segments)
         .newBuilder().addQueryParameter("format", "json").build()
 
-    fun create(path: List<String>, seconds: Int, password: String, folder: Boolean): GuestUrl {
-        val body = JSONObject().put("path", path.joinToString("/")).put("seconds", seconds)
-            .put("password", password)
-        val data = JSONObject(client.get(api("guestlinks", "api", "v1", "links"), "POST",
-            ocs = true, json = body.toString())).getJSONObject("ocs").getJSONObject("data")
-        val link = data.getString("url").toHttpUrl()
-        check(link.isHttps && link.host == base.host && link.port == base.port &&
-            link.username.isEmpty() && link.password.isEmpty())
-        return GuestUrl(data.getLong("id"), link, data.getLong("expiresAt"), !folder && password.isEmpty())
+    fun create(path: List<String>, day: java.time.LocalDate, password: String, folder: Boolean): GuestUrl {
+        val body = guestRequest(path, day, password)
+        val result = JSONObject(client.get(api("files_sharing", "api", "v1", "shares"), "POST",
+            ocs = true, json = body.toString())).getJSONObject("ocs")
+        check(result.getJSONObject("meta").getString("status") == "ok")
+        val data = result.getJSONObject("data")
+        val id = data.getLong("id")
+        try {
+            val link = data.getString("url").toHttpUrl()
+            val expiration = data.getString("expiration")
+            check(expiration.substringBefore(' ') == day.toString() && data.getInt("permissions") == 1 &&
+                data.getInt("share_type") == 3 && link.isHttps && link.host == base.host &&
+                link.port == base.port && link.username.isEmpty() && link.password.isEmpty())
+            return GuestUrl(id, link, expiration, !folder && password.isEmpty())
+        } catch (error: Exception) {
+            revoke(id)
+            throw error
+        }
     }
 
     fun revoke(id: Long) {
