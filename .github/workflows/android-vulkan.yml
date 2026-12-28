@@ -123,4 +123,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Integrated main build: Qwen #1190, Nextcloud #1191 and document assistant #1192.
+# Integrated main build: verified OWDB and vCard export #1193.
