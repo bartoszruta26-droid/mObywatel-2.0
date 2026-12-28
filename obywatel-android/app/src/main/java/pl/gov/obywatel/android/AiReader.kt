@@ -58,8 +58,29 @@ internal fun AiReaderPanel(text: String) {
     val languages = remember { mapOf("pl" to "Polski", "en" to "Angielski", "de" to "Niemiecki",
         "fr" to "Francuski", "es" to "Hiszpański", "uk" to "Ukraiński", "it" to "Włoski",
         "cs" to "Czeski", "pt" to "Portugalski", "ru" to "Rosyjski") }
-    fun request() = ReadingJob(text, engine, voice, source, target, speed, studio)
+    var cloneMode by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    fun task(success: String, work: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try { work(); status = success }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { status = e.message ?: "Błąd przygotowania głosu" }
+            catch (e: LinkageError) { status = "Brak biblioteki audio" }
+            finally { busy = false }
+        }
+    }
+    val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && consent) task("Próbka zapisana w telefonie") { LocalPolishVoice.reference(context, uri) }
+    }
+    fun request() = if (cloneMode) {
+        check(consent) { "Potwierdź zgodę na użycie głosu" }
+        ReadingJob(text, "", "", "pl", "", 1f, true, true)
+    } else ReadingJob(text, engine, voice, source, target, speed, studio)
     fun command(action: String) {
+        if (action == "play" && cloneMode && !consent) { status = "Potwierdź zgodę na użycie głosu"; return }
         status = ""
         if (action == "play" && text.isBlank()) { status = "Wprowadź tekst"; return }
         runCatching { ReaderControl.send(context, action, if (action == "play") request() else null) }
@@ -86,7 +107,7 @@ internal fun AiReaderPanel(text: String) {
     Column {
         OutlinedButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Lektor AI ▴" else "Lektor AI ▾") }
         if (expanded) {
-            LaunchedEffect(engine, refresh) {
+            if (!cloneMode) LaunchedEffect(engine, refresh) {
                 voices = emptyMap()
                 try {
                     context.withSpeech(engine) { speech ->
@@ -96,6 +117,35 @@ internal fun AiReaderPanel(text: String) {
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { status = "Sprawdź silnik TTS w ustawieniach Androida" }
             }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Switch(checked = cloneMode, onCheckedChange = {
+                    cloneMode = it
+                    consent = false
+                })
+                Text(" Własny głos PL • lokalnie (eksperymentalne)")
+            }
+            if (cloneMode) {
+                Text("1. Pobierz przez Wi-Fi Chatterbox Multilingual ONNX Q4 z Hugging Face (ok. 1,55 GB). Zostaw ekran otwarty. Ponowienie pomija gotowe pliki.")
+                OutlinedButton(enabled = !busy, onClick = {
+                    task("Pliki pobrane. Sprawdź model na próbce.") {
+                        LocalPolishVoice.install(context) { status = it }
+                    }
+                }) { Text("Pobierz modele na telefon") }
+                Text("2. Nagraj w dyktafonie 6–10 sekund spokojnej polskiej mowy bez muzyki. Wybierz nagranie jednej osoby. Aplikacja użyje pierwszych 10 sekund.")
+                Row {
+                    Checkbox(checked = consent, onCheckedChange = { consent = it })
+                    Text("To mój głos lub mam zgodę na jego klonowanie i odczyt.")
+                }
+                TextButton(enabled = consent && !busy, onClick = { importVoice.launch(arrayOf("audio/*")) }) {
+                    Text("Wybierz lub zastąp próbkę")
+                }
+                TextButton(enabled = !busy, onClick = {
+                    consent = false
+                    command("stop")
+                    task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
+                }) { Text("Usuń próbkę z aplikacji") }
+                Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. Język polski, tempo modelu, odczyt 96 kHz.")
+            } else {
             OutlinedButton(onClick = { guide = !guide }) { Text("Jak zainstalować głos neuronowy Piper?") }
             if (guide) {
                 Text("1. Jeśli masz już silnik z polskim głosem Piper, przejdź do kroku 3. W przeciwnym razie otwórz wydania HayaiTTS. Sprawdź zgodność z telefonem i zainstaluj APK z oficjalnego wydania stabilnego.")
@@ -126,19 +176,20 @@ internal fun AiReaderPanel(text: String) {
             ReaderChoice("Tłumaczenie", target, mapOf("" to "Wyłączone") + languages) { target = it; voice = "" }
             if (target.isNotEmpty()) Text("ML Kit może pobrać model językowy. Tłumaczenie obejmie też eksport.")
             ReaderChoice("Głos", voice, mapOf("" to "Dobierz do języka") + voices) { voice = it }
-            TextButton(onClick = {
+            }
+            TextButton(enabled = !cloneMode || (consent && !busy), onClick = {
                 val sample = request().copy(text = "Dzień dobry! Czy słyszysz różnicę? Weź spokojny wdech, a potem powoli wypuść powietrze.",
                     source = "pl", target = "")
                 runCatching { ReaderControl.send(context, "play", sample) }
                     .onFailure { status = "Nie udało się uruchomić próbki" }
             }) { Text("Odsłuchaj polską próbkę") }
-            TextButton(onClick = {
+            if (!cloneMode) TextButton(onClick = {
                 prefs.edit().putString("engine", engine).putString("voice", voice)
                     .putBoolean("studio", studio).putFloat("speed", speed).apply()
                 status = "Zapisano silnik, głos, tempo i tryb odczytu"
             }) { Text("Zapisz wybór głosu i trybu") }
-            Text("Tempo ${(speed * 100).toInt()}%")
-            Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f)
+            if (!cloneMode) Text("Tempo ${(speed * 100).toInt()}%")
+            if (!cloneMode) Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f)
             Text(ReaderControl.status.value)
             Row {
                 TextButton(onClick = { command("play") }, enabled = text.isNotBlank()) { Text("Czytaj w tle") }
@@ -160,7 +211,7 @@ internal fun AiReaderPanel(text: String) {
             ReaderChoice("Format", format.name, AudioExport.entries.associate { it.name to it.name }) {
                 format = AudioExport.valueOf(it)
             }
-            OutlinedButton(enabled = !saving && text.isNotBlank(), onClick = {
+            OutlinedButton(enabled = !saving && text.isNotBlank() && (!cloneMode || (consent && !busy)), onClick = {
                 pending = request() to format
                 runCatching { save.launch("Lektor.${format.name.lowercase()}") }
                     .onFailure { pending = null; status = "Brak aplikacji zapisu" }

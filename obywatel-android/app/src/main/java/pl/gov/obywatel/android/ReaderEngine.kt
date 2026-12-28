@@ -18,7 +18,8 @@ import java.util.Locale
 import java.util.UUID
 
 internal data class ReadingJob(val text: String, val engine: String, val voice: String,
-    val source: String, val target: String, val speed: Float, val highQuality: Boolean = true)
+    val source: String, val target: String, val speed: Float, val highQuality: Boolean = true,
+    val personalVoice: Boolean = false)
 
 internal enum class AudioExport(val codec: String, val mime: String) {
     WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
@@ -35,13 +36,13 @@ private fun String.readerBoundary(i: Int): Boolean {
     return token.length != 1 && token.lowercase() !in readerAbbreviations
 }
 
-internal fun speechParts(input: String): List<String> {
+internal fun speechParts(input: String, limit: Int = 450): List<String> {
     val result = mutableListOf<String>()
     var start = 0
     while (start < input.length) {
-        var end = minOf(start + 450, input.length)
+        var end = minOf(start + limit, input.length)
         if (end < input.length) {
-            val candidates = end - 1 downTo start + 180
+            val candidates = end - 1 downTo start + (limit * 2 / 5)
             val split = candidates.firstOrNull { input.readerBoundary(it) }
                 ?: candidates.firstOrNull { input[it] in ",;:—" && input[it + 1].isWhitespace() }
                 ?: candidates.firstOrNull { input[it].isWhitespace() }
@@ -60,7 +61,7 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         try { identifier.identifyLanguage(text.take(1000)).await() }
         finally { identifier.close() }
     }
-    val parts = speechParts(text).filter { it.isNotBlank() }
+    val parts = speechParts(text, if (personalVoice) 110 else 450).filter { it.isNotBlank() }
     check(parts.isNotEmpty()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target)
         return (if (detected == "und") "pl" else detected) to parts
@@ -94,6 +95,23 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     prepared: Pair<String, List<String>>? = null, start: Int = 0,
     before: suspend (Int, Int, String) -> Unit) {
     val (lang, parts) = prepared ?: job.prepare()
+    if (job.personalVoice) {
+        check(lang == "pl") { "Tryb własnego głosu obsługuje tylko język polski" }
+        parts.forEachIndexed { index, part ->
+            if (index < start) return@forEachIndexed
+            before(index, parts.size, lang)
+            val file = if (folder == null) File.createTempFile("clone-", ".wav", cacheDir)
+                else File(folder, "$index.wav")
+            try {
+                try { LocalPolishVoice.render(this, part, file) }
+                catch (e: LinkageError) { error("Brak lokalnego środowiska ONNX") }
+                catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
+                currentCoroutineContext().ensureActive()
+                if (folder == null) playStudio(file)
+            } finally { if (folder == null) file.delete() }
+        }
+        return
+    }
     withSpeech(job.engine) { speech ->
         val locale = Locale.forLanguageTag(lang)
         val options = speech.localVoices().filter { it.locale.language == locale.language }

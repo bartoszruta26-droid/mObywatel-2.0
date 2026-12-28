@@ -30,6 +30,13 @@ class AiReaderTest {
         assertEquals(clause, speechParts(clause + " dalej".repeat(50)).first())
     }
 
+    @Test fun personalVoiceHasShortUnicodeSafeChunks() {
+        val text = "ą".repeat(109) + "😀" + " Jeszcze jedno zdanie.".repeat(80)
+        val chunks = speechParts(text, 110)
+        assertEquals(text, chunks.joinToString(""))
+        assertTrue(chunks.all { it.length <= 110 && !it.last().isHighSurrogate() })
+    }
+
     @Test fun studioUsesSoxrVhqAndExplicitRates() {
         for (format in AudioExport.entries) {
             val args = readerEncoding(format).toList()
