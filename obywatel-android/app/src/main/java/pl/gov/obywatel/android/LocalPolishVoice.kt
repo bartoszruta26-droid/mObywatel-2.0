@@ -81,6 +81,10 @@ internal object LocalPolishVoice {
                     "Potrzeba 3–10 sekund mowy"
                 }
                 ensureActive()
+                val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                val values = FloatArray(buffer.remaining())
+                buffer.get(values)
+                checkVoiceLevel(values)
                 check(pcm.renameTo(sample(c)))
             } finally { raw.delete(); pcm.delete() }
         }
@@ -121,7 +125,11 @@ internal object LocalPolishVoice {
             ids.clear()
             for (i in 0 until processor.length()) {
                 val special = processor.getJSONObject(i).optJSONObject("SpecialToken")
-                if (special == null) ids.addAll(sequence) else emit(special.getString("id"))
+                if (special == null) ids.addAll(sequence) else {
+                    val mapped = json.getJSONObject("post_processor").getJSONObject("special_tokens")
+                        .getJSONObject(special.getString("id")).getJSONArray("ids")
+                    for (j in 0 until mapped.length()) ids.add(mapped.getLong(j))
+                }
             }
         }
         return ids.toLongArray()

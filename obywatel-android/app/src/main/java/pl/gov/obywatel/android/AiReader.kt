@@ -75,10 +75,12 @@ internal fun AiReaderPanel(text: String) {
     val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && consent) task("Próbka zapisana w telefonie") { LocalPolishVoice.reference(context, uri) }
     }
+    var polish by remember { mutableStateOf(true) }
+    var preview by remember { mutableStateOf(false) }
     fun request() = if (cloneMode) {
         check(consent) { "Potwierdź zgodę na użycie głosu" }
-        ReadingJob(text, "", "", "pl", "", 1f, true, true)
-    } else ReadingJob(text, engine, voice, source, target, speed, studio)
+        ReadingJob(text, "", "", "pl", "", 1f, true, true, polish)
+    } else ReadingJob(text, engine, voice, source, target, speed, studio, normalizePolish = polish)
     fun command(action: String) {
         if (action == "play" && cloneMode && !consent) { status = "Potwierdź zgodę na użycie głosu"; return }
         status = ""
@@ -177,8 +179,16 @@ internal fun AiReaderPanel(text: String) {
             if (target.isNotEmpty()) Text("ML Kit może pobrać model językowy. Tłumaczenie obejmie też eksport.")
             ReaderChoice("Głos", voice, mapOf("" to "Dobierz do języka") + voices) { voice = it }
             }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Switch(checked = polish, onCheckedChange = { polish = it })
+                Text(" Polska wymowa liczb, dat i skrótów")
+            }
+            if (polish && text.isNotBlank() && (cloneMode || target == "pl" || (target == "" && source in listOf("", "pl")))) {
+                TextButton(onClick = { preview = !preview }) { Text("Podgląd polskiej wymowy oryginału") }
+                if (preview) Text(PolishSpeech.prepare(text.take(500)))
+            }
             TextButton(enabled = !cloneMode || (consent && !busy), onClick = {
-                val sample = request().copy(text = "Dzień dobry! Czy słyszysz różnicę? Weź spokojny wdech, a potem powoli wypuść powietrze.",
+                val sample = request().copy(text = "Dzień dobry! Czy słyszysz różnicę? Spotkajmy się o 08:05. Weź 2 kg jabłek.",
                     source = "pl", target = "")
                 runCatching { ReaderControl.send(context, "play", sample) }
                     .onFailure { status = "Nie udało się uruchomić próbki" }

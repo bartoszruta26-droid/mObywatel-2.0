@@ -19,7 +19,7 @@ import java.util.UUID
 
 internal data class ReadingJob(val text: String, val engine: String, val voice: String,
     val source: String, val target: String, val speed: Float, val highQuality: Boolean = true,
-    val personalVoice: Boolean = false)
+    val personalVoice: Boolean = false, val normalizePolish: Boolean = true)
 
 internal enum class AudioExport(val codec: String, val mime: String) {
     WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
@@ -61,16 +61,22 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         try { identifier.identifyLanguage(text.take(1000)).await() }
         finally { identifier.close() }
     }
-    val parts = speechParts(text, if (personalVoice) 110 else 450).filter { it.isNotBlank() }
-    check(parts.isNotEmpty()) { "Brak tekstu" }
-    if (target.isEmpty() || detected == target)
-        return (if (detected == "und") "pl" else detected) to parts
+    suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
+        val spoken = if (normalizePolish && language == "pl") PolishSpeech.prepare(value) else value
+        speechParts(spoken, if (personalVoice) 110 else 450).filter { it.isNotBlank() }
+    }
+    check(text.isNotBlank()) { "Brak tekstu" }
+    if (target.isEmpty() || detected == target) {
+        val language = if (detected == "und") "pl" else detected
+        return language to partsFor(text, language)
+    }
+    val parts = speechParts(text).filter { it.isNotBlank() }
     val from = TranslateLanguage.fromLanguageTag(detected) ?: error("Wybierz język źródłowy")
     val client = Translation.getClient(TranslatorOptions.Builder()
         .setSourceLanguage(from).setTargetLanguage(target).build())
     try {
         client.downloadModelIfNeeded().await()
-        return target to parts.flatMap { speechParts(client.translate(it).await()) }
+        return target to parts.flatMap { partsFor(client.translate(it).await(), target) }
             .filter { it.isNotBlank() }.also { check(it.isNotEmpty()) }
     } finally { client.close() }
 }
