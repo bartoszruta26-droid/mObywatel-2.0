@@ -785,7 +785,7 @@ internal val documentDisplayOptions = (listOf(
     Triple("large_family", "Karta Dużej Rodziny", R.drawable.family),
     Triple("blood_donor", "Legitymacja Honorowego Dawcy Krwi", R.drawable.lib_ic_medical_record),
     Triple("disability_card", "Legitymacja osoby z niepełnosprawnością", R.drawable.documents_medical_certificates),
-    Triple("international_medical_certificate", "Międzynarodowe zaświadczenie lekarskie · ZUS", R.drawable.documents_medical_certificates),
+    Triple("international_medical_certificate", "International Medical Certificate", R.drawable.documents_medical_certificates),
     Triple("foreign_prescription", "Recepta zagraniczna", R.drawable.documents_medical_certificates),
     Triple(INTERNATIONAL_DONATION_WORSHIP_ID, "Międzynarodowa darowizna na cele kultu religijnego", R.drawable.tile_ic_church_outline),
     Triple(INTERNATIONAL_DONATION_NGO_ID, "Międzynarodowa darowizna na rzecz organizacji pozarządowej", R.drawable.lib_ic_building),
