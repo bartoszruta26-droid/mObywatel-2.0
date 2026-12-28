@@ -33,6 +33,8 @@ internal fun QwenPack.ramBudget(paged: Boolean): Long =
     else requiredRam
 
 internal const val BIELIK_REPO = "second-state/Bielik-4.5B-v3.0-Instruct-GGUF"
+internal val QwenPack.isBielik get() = repo == BIELIK_REPO ||
+    (repo.substringBefore('/') in setOf("second-state", "speakleash") && repo.substringAfter('/').startsWith("Bielik-"))
 internal val QwenPack.isDistill38 get() = repo in setOf(
     "piskle/Qwen3.8-0.6B-GGUF", "empero-ai/Qwen3.8-2B-Distill-GGUF", "empero-ai/Qwen3.8-4B-Distill-GGUF"
 )
@@ -247,8 +249,8 @@ internal fun QwenDownloads(context: Context) {
         if (pack.parts.first().name == "Qwen3-4B-Q4_K_M.gguf") Text("Xiaomi Pad 6 • zalecany do pierwszej próby")
         if (pack.requiredRam >= memory.total && memory.total > 0) Text("Przekracza fizyczny RAM • nie zalecamy pobierania na tym urządzeniu.")
         if (pack.medical) Text("Wyłącznie edukacja i badania. Bez oceny obrazów, diagnozy i leczenia.")
-        if (pack.repo == BIELIK_REPO) {
-            Text("SpeakLeash • kwantyzacja Second State. Test aktywacji wymaga poprawnej odpowiedzi na pytanie o stolicę Polski.")
+        if (pack.isBielik) {
+            Text("Bielik • ${pack.repo.substringBefore('/')}. Test aktywacji wymaga poprawnej odpowiedzi na pytanie o stolicę Polski.")
         }
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
@@ -281,7 +283,7 @@ internal fun QwenDownloads(context: Context) {
                             val model = DownloadedQwen(context.applicationContext, pack)
                             if (model.activate({ reason.set(it) })) {
                                 selected = pack
-                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie. " + model.activationMode else "Silnik wygenerował tekst. Model aktywny. " + model.activationMode
+                                notice = if (pack.isBielik) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie. " + model.activationMode else "Silnik wygenerował tekst. Model aktywny. " + model.activationMode
                             } else notice = reason.get() ?: "Nie aktywowano modelu."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }
