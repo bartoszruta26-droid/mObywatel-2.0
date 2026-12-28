@@ -79,6 +79,30 @@ internal fun guestRequest(path: List<String>, day: java.time.LocalDate, password
         .apply { if (password.isNotEmpty()) put("password", password) }
 }
 
+internal class GuestShareError(val hint: String) : Exception(hint)
+
+internal fun guestForm(body: JSONObject): okhttp3.FormBody =
+    okhttp3.FormBody.Builder().apply {
+        body.keys().forEach { key -> add(key, body.get(key).toString()) }
+    }.build()
+
+internal fun guestResponse(base: HttpUrl, data: JSONObject, day: java.time.LocalDate,
+                           passwordRequired: Boolean, folder: Boolean): GuestUrl {
+    val id = data.getLong("id")
+    require(id > 0 && data.getInt("permissions") == 1 && data.getInt("share_type") == 3)
+    val expires = data.getString("expiration")
+    require(expires.substringBefore(' ').substringBefore('T') == day.toString())
+    val url = data.optString("url", "").trim()
+    val link = if (url.isNotEmpty() && url != "null") requireNotNull(base.resolve(url))
+        else NextcloudUrls.endpoint(base, "index.php", "s", cloudName(data.getString("token")))
+    require(link.isHttps && link.host == base.host && link.port == base.port &&
+        link.username.isEmpty() && link.password.isEmpty() && link.fragment == null &&
+        link.encodedPath.startsWith(base.encodedPath) && link.pathSegments.last().isNotBlank())
+    val hasPassword = !data.isNull("password") && data.optString("password").isNotEmpty()
+    require(hasPassword == passwordRequired)
+    return GuestUrl(id, link, expires, !folder && !hasPassword && data.optInt("hide_download", 0) == 0)
+}
+
 internal class CloudBrowser(account: NextcloudAccount) {
     private val base = NextcloudUrls.base(account.server)
     private val client = NextcloudClient(account)
@@ -120,20 +144,17 @@ internal class CloudBrowser(account: NextcloudAccount) {
     fun create(path: List<String>, day: java.time.LocalDate, password: String, folder: Boolean): GuestUrl {
         val body = guestRequest(path, day, password)
         val result = JSONObject(client.get(api("files_sharing", "api", "v1", "shares"), "POST",
-            ocs = true, json = body.toString())).getJSONObject("ocs")
+            ocs = true, form = guestForm(body))).getJSONObject("ocs")
         check(result.getJSONObject("meta").getString("status") == "ok")
         val data = result.getJSONObject("data")
         val id = data.getLong("id")
         try {
-            val link = data.getString("url").toHttpUrl()
-            val expiration = data.getString("expiration")
-            check(expiration.substringBefore(' ') == day.toString() && data.getInt("permissions") == 1 &&
-                data.getInt("share_type") == 3 && link.isHttps && link.host == base.host &&
-                link.port == base.port && link.username.isEmpty() && link.password.isEmpty())
-            return GuestUrl(id, link, expiration, !folder && password.isEmpty())
+            return guestResponse(base, data, day, password.isNotEmpty(), folder)
         } catch (error: Exception) {
-            revoke(id)
-            throw error
+            if (id > 0) runCatching { revoke(id) }.getOrElse {
+                throw GuestShareError("Nie potwierdzono zasad dostępu ani cofnięcia linku. Sprawdź udostępnienia w Nextcloud.")
+            }
+            throw GuestShareError("Odpowiedź nie potwierdziła adresu, daty, hasła lub dostępu tylko do odczytu. Link cofnięto.")
         }
     }
 

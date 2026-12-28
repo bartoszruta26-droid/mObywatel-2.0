@@ -257,14 +257,17 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                     }
                 } else LegalContext.Plan(if (target == null) localContext else emptyList(), "")
                 val legal = plan.sources
-                suspend fun infer(input: String): String? =
-                    (if (downloaded != null) downloaded.reply(input, plan.history,
+                suspend fun infer(raw: String): String? {
+                    val input = if (writing == null && target == null) markdownPrompt(raw,
+                        if (downloaded?.pack?.onnx == false) 120_000 else profile.questionChars) else raw
+                    return (if (downloaded != null) downloaded.reply(input, plan.history,
                         { if (writing == null) provisionalReply = it }, { completedMetrics = it })
                     else requireNotNull(management).generateLocalReply(input, plan.history, onPreview = { text ->
                         if (writing == null) provisionalReply = text
                     }, onMetrics = { completedMetrics = it },
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
                         profile = profile))
+                }
                 var generated = if (!hasEngine) localAssistantHelp(question) else infer(legal + modelPrompt) ?: run {
                     status = downloaded?.lastFailure ?: "Nie uzyskano odpowiedzi. Sprawdź model lub wybierz mniejszy profil."
                     return@launch
@@ -410,7 +413,8 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(message.text, style = MaterialTheme.typography.bodyLarge)
+                            if (message.user) Text(message.text, style = MaterialTheme.typography.bodyLarge)
+                            else AssistantMarkdown(message.text)
                         }
                         var read by remember { mutableStateOf(false) }
                         var more by remember { mutableStateOf(false) }
@@ -477,7 +481,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Odpowiedź w trakcie generowania", style = MaterialTheme.typography.labelMedium)
-                    Text(provisionalReply, style = MaterialTheme.typography.bodyMedium)
+                    AssistantMarkdown(provisionalReply)
                 }
             }
         }

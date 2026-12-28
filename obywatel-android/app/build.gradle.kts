@@ -146,6 +146,9 @@ configurations.configureEach {
 }
 
 dependencies {
+    implementation("org.commonmark:commonmark:0.24.0")
+    implementation("org.commonmark:commonmark-ext-gfm-tables:0.24.0")
+    implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.24.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.0")
     implementation(project(":pades-android"))

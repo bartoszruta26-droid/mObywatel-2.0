@@ -327,16 +327,23 @@ internal class NextcloudClient(private val account: NextcloudAccount) : Nextclou
             }
     }
 
-    internal fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false, json: String? = null): String {
+    internal fun get(url: HttpUrl, method: String = "GET", xml: String? = null, ocs: Boolean = false, json: String? = null, form: okhttp3.FormBody? = null): String {
         val builder = authenticated(url)
             .header("Accept", if (xml == null) "application/json" else "application/xml")
             .header("Cache-Control", "no-store")
         if (ocs) builder.header("OCS-APIRequest", "true")
         if (xml != null) builder.header("Depth", "1")
-        require(xml == null || json == null)
-        builder.method(method, json?.toRequestBody("application/json; charset=utf-8".toMediaType())
+        require(listOfNotNull(xml, json, form).size <= 1)
+        builder.method(method, form ?: json?.toRequestBody("application/json; charset=utf-8".toMediaType())
             ?: xml?.toRequestBody("application/xml; charset=utf-8".toMediaType()))
         http.newCall(builder.build()).execute().use { response ->
+            if (form != null && !response.isSuccessful) throw GuestShareError(when (response.code) {
+                401 -> "Nextcloud odrzucił logowanie. Sprawdź konto i hasło aplikacji."
+                403 -> "Brak uprawnienia do publicznego udostępniania. Sprawdź też wymóg hasła."
+                404 -> "Nie znaleziono pliku lub usługi udostępniania. Odśwież folder."
+                400, 422 -> "Nextcloud odrzucił ustawienia linku. Sprawdź datę i wymagania hasła."
+                else -> "Błąd Nextcloud HTTP ${response.code}. Sprawdź udostępnienia przed ponowieniem."
+            })
             check(response.isSuccessful) { "Serwer odpowiedział HTTP ${response.code}. Sprawdź adres, uprawnienia i dostępność modułu." }
             val body = requireNotNull(response.body)
             val maximum = 2 * 1024 * 1024

@@ -8,6 +8,11 @@ import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,6 +41,7 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
     var password by remember { mutableStateOf("") }
     var days by remember { mutableIntStateOf(1) }
     var link by remember { mutableStateOf<GuestUrl?>(null) }
+    var showLink by remember { mutableStateOf(false) }
     var linkName by remember { mutableStateOf("") }
 
     fun perform(failure: String, action: suspend () -> Unit) {
@@ -46,6 +52,7 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
             try { action() }
             catch (e: CancellationException) { throw e }
             catch (_: java.nio.file.FileAlreadyExistsException) { status = "Plik już istnieje. Zmień nazwę przed wysłaniem." }
+            catch (e: GuestShareError) { status = e.hint }
             catch (_: Exception) { status = failure }
             finally { busy = false }
         }
@@ -100,6 +107,29 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
         context.startActivity(Intent.createChooser(intent, name))
     }
 
+    fun copyUrl(url: String) {
+        status = try {
+            val clip = ClipData.newPlainText("Nextcloud", url)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
+            }
+            requireNotNull(context.getSystemService(android.content.ClipboardManager::class.java))
+                .setPrimaryClip(clip)
+            "Skopiowano link do schowka."
+        } catch (_: Exception) { "Nie udało się skopiować. Zaznacz adres ręcznie." }
+        android.widget.Toast.makeText(context, status, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    @Composable
+    fun address(url: String, label: String) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SelectionContainer(Modifier.weight(1f)) { Text(url) }
+            IconButton(onClick = { copyUrl(url) }) { Icon(Icons.Filled.ContentCopy, label) }
+        }
+    }
+
     fun sendUrl(url: String) = perform("Brak aplikacji do udostępniania.") {
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, url), "Wyślij link"))
@@ -115,7 +145,24 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
 
         link?.let { guest ->
             Text("Link do „$linkName” ważny do " + guest.expires + " (czas Nextcloud)")
-            SelectionContainer { Text(guest.url.toString()) }
+            address(guest.url.toString(), "Kopiuj link publiczny")
+            if (showLink) AlertDialog(
+                onDismissRequest = { showLink = false },
+                title = { Text("Link do „$linkName”") },
+                text = {
+                    Column {
+                        Text("Wygasa: ${guest.expires} (Nextcloud)")
+                        address(guest.url.toString(), "Kopiuj adres linku")
+                        if (guest.direct) {
+                            Text("Bezpośrednie pobieranie")
+                            address(guest.url.newBuilder().addPathSegment("download").build().toString(), "Kopiuj URL pobrania")
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { sendUrl(guest.url.toString()) }) { Text("Wyślij link") } },
+                dismissButton = { TextButton(onClick = { showLink = false }) { Text("Zamknij") } }
+            )
+            TextButton(onClick = { showLink = true }) { Text("Pokaż adresy do skopiowania") }
             Button(enabled = !busy, onClick = { sendUrl(guest.url.toString()) }) { Text("Wyślij link") }
             if (guest.direct) OutlinedButton(enabled = !busy, onClick = {
                 sendUrl(guest.url.newBuilder().addPathSegment("download").build().toString())
@@ -146,9 +193,9 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
                 }
                 Text("Publiczny link do odczytu • bez hasła każdy z linkiem ma dostęp" +
                     if (item.folder) " do całej zawartości folderu." else " do pliku.")
-                Text("Data wygaśnięcia według Nextcloud. Dokładną godzinę poda serwer.")
-                listOf(0 to "Dzisiaj", 1 to "Za 1 dzień", 3 to "Za 3 dni", 7 to "Za 7 dni").forEach { (duration, title) ->
-                    TextButton(enabled = !busy, onClick = { days = duration }) { Text(if (days == duration) "✓ $title" else title) }
+                Text("Wygaśnięcie o północy według czasu Nextcloud")
+                listOf(1 to "Jutro", 2 to "Pojutrze").forEach { (duration, title) ->
+                    TextButton(enabled = !busy, onClick = { days = duration }) { Text((if (days == duration) "✓ " else "") + "$title • ${java.time.LocalDate.now().plusDays(duration.toLong())} 00:00") }
                 }
                 OutlinedTextField(value = password, onValueChange = { password = it }, enabled = !busy,
                     singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Hasło gościa (opcjonalne)") })
@@ -156,9 +203,10 @@ internal fun NextcloudFilesPanel(account: NextcloudAccount) {
                     perform("Sprawdź obsługę linków publicznych, datę wygaśnięcia i zasady hasła. Przed ponowieniem sprawdź linki na serwerze.") {
                         link = withContext(Dispatchers.IO) { browser.create(path + item.name, java.time.LocalDate.now().plusDays(days.toLong()), password, item.folder) }
                         linkName = item.name
+                        showLink = true
                         password = ""
                         selected = null
-                        status = "Link gotowy u góry listy. Wcześniejsze linki możesz cofnąć również w Nextcloud."
+                        status = "Link gotowy. Skopiuj go ikoną obok adresu. Wcześniejsze linki możesz cofnąć również w Nextcloud."
                     }
                 }) { Text("Utwórz publiczny link do „${item.name}”") }
             }
