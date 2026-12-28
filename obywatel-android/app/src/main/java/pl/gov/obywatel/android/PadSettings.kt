@@ -21,18 +21,18 @@ internal enum class PadMode(val label: String) {
     LARGE("Duże modele • eksperymentalny")
 }
 
-internal data class PadOptions(val mode: PadMode, val keyBits: Int, val mmap: Boolean, val gpuLayers: Int = 0) {
+internal data class PadOptions(val mode: PadMode, val keyBits: Int, val mmap: Boolean, val gpuLayers: Int = 0, val autoGpu: Boolean = false) {
     fun save(context: Context) {
         context.getSharedPreferences("pad_llm", Context.MODE_PRIVATE).edit()
             .putString("mode", mode.name).putInt("bits", keyBits).putBoolean("map", mmap)
-            .putInt("gpuLayers", gpuLayers).apply()
+            .putBoolean("autoGpu", autoGpu).putInt("gpuLayers", gpuLayers).apply()
     }
     companion object {
         fun read(context: Context): PadOptions {
             val p = context.getSharedPreferences("pad_llm", Context.MODE_PRIVATE)
             val mode = PadMode.entries.firstOrNull { it.name == p.getString("mode", null) } ?: PadMode.NORMAL
             return PadOptions(mode, p.getInt("bits", 16).takeIf { it == 4 || it == 8 } ?: 16,
-                p.getBoolean("map", true), p.getInt("gpuLayers", 0).coerceIn(0, 8))
+                p.getBoolean("map", true), p.getInt("gpuLayers", 0).coerceIn(0, 8), p.getBoolean("autoGpu", false))
         }
     }
 }
@@ -194,9 +194,13 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
     }
     if (gpuBuild) {
         Text("Vulkan • eksperymentalnie. Po zmianie ponownie testuj i aktywuj GGUF. GPU współdzieli RAM.")
+        TextButton(onClick = { update(options.copy(autoGpu = true, gpuLayers = 0, mmap = true)) }) {
+            Text((if (options.autoGpu) "✓ " else "") + "Xiaomi Pad 6 • automatycznie 0–8 warstw")
+        }
+        Text("Automat uwzględnia rozmiar GGUF, wolny RAM i temperaturę. Przy spadku zapasu wraca do CPU.")
         listOf(0, 2, 4, 8).forEach { layers ->
-            TextButton(onClick = { update(options.copy(gpuLayers = layers)) }) {
-                Text((if (options.gpuLayers == layers) "✓ " else "") +
+            TextButton(onClick = { update(options.copy(gpuLayers = layers, autoGpu = false)) }) {
+                Text((if (!options.autoGpu && options.gpuLayers == layers) "✓ " else "") +
                     (if (layers == 0) "CPU" else "Vulkan • warstwy: $layers"))
             }
         }
@@ -224,6 +228,8 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
     TextButton(onClick = {
         val config = org.json.JSONObject()
             .put("mode", options.mode.name).put("mmap", options.mmap)
+            .put("autoVulkan", gpuBuild && options.autoGpu)
+            .put("testedLayers", context.getSharedPreferences("local_qwen_v1", 0).getInt("tested_layers", 0))
             .put("requestedGpuLayers", if (gpuBuild) options.gpuLayers else 0)
             .put("keyBits", options.keyBits).put("valueBits", 16)
             .put("contextTokens", requested.contextTokens)

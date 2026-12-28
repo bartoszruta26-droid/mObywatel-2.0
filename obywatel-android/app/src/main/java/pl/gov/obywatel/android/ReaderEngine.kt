@@ -1,0 +1,246 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.ReturnCode
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.translate.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.tasks.await
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+
+internal data class ReadingJob(val text: String, val engine: String, val voice: String,
+    val source: String, val target: String, val speed: Float, val highQuality: Boolean = true,
+    val personalVoice: Boolean = false, val normalizePolish: Boolean = true, val dictionary: String = "", val style: ReaderStyle = ReaderStyle())
+
+internal enum class AudioExport(val codec: String, val mime: String) {
+    WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
+    FLAC("flac", "audio/flac"), AAC("aac", "audio/aac"), OGG("libvorbis", "audio/ogg")
+}
+
+private val readerAbbreviations = setOf("np", "prof", "dr", "mgr", "ul", "nr", "godz", "ok", "tj", "itd", "m.in")
+
+private fun String.readerBoundary(i: Int): Boolean {
+    if (this[i] == '\n') return true
+    if (this[i] !in ".!?…" || getOrNull(i + 1)?.isWhitespace() == false) return false
+    if (this[i] != '.') return true
+    val token = substring(maxOf(0, i - 6), i).takeLastWhile { it.isLetter() || it == '.' }
+    return token.length != 1 && token.lowercase() !in readerAbbreviations
+}
+
+internal fun speechParts(input: String, limit: Int = 450): List<String> {
+    val result = mutableListOf<String>()
+    var start = 0
+    while (start < input.length) {
+        var end = minOf(start + limit, input.length)
+        if (end < input.length) {
+            val candidates = end - 1 downTo start + (limit * 2 / 5)
+            val split = candidates.firstOrNull { input.readerBoundary(it) }
+                ?: candidates.firstOrNull { input[it] in ",;:—" && input[it + 1].isWhitespace() }
+                ?: candidates.firstOrNull { input[it].isWhitespace() }
+            if (split != null) end = split + 1
+            else if (input[end - 1].isHighSurrogate()) end--
+        }
+        result.add(input.substring(start, end))
+        start = end
+    }
+    return result
+}
+
+internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
+    val detected = source.ifEmpty {
+        val identifier = LanguageIdentification.getClient()
+        try { identifier.identifyLanguage(text.take(1000)).await() }
+        finally { identifier.close() }
+    }
+    suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
+        ReaderScene.plan(value, language, if (personalVoice) 110 else 450, style, normalizePolish, dictionary)
+    }
+    check(text.isNotBlank()) { "Brak tekstu" }
+    if (target.isEmpty() || detected == target) {
+        val language = if (detected == "und") "pl" else detected
+        return language to partsFor(text, language)
+    }
+    val parts = speechParts(text).filter { it.isNotBlank() }
+    val from = TranslateLanguage.fromLanguageTag(detected) ?: error("Wybierz język źródłowy")
+    val client = Translation.getClient(TranslatorOptions.Builder()
+        .setSourceLanguage(from).setTargetLanguage(target).build())
+    try {
+        client.downloadModelIfNeeded().await()
+        return target to parts.flatMap { partsFor(client.translate(it).await(), target) }
+            .filter { it.isNotBlank() }.also { check(it.isNotEmpty()) }
+    } finally { client.close() }
+}
+
+internal suspend fun <T> Context.withSpeech(pkg: String, block: suspend (TextToSpeech) -> T): T {
+    val ready = CompletableDeferred<Int>()
+    val speech = TextToSpeech(applicationContext, { ready.complete(it) }, pkg.ifBlank { null })
+    try {
+        check(withTimeoutOrNull(20000) { ready.await() } == TextToSpeech.SUCCESS) {
+            "Nie można uruchomić silnika mowy"
+        }
+        check(pkg.isBlank() || speech.engines.any { it.name == pkg }) { "Brak wybranego silnika" }
+        return block(speech)
+    } finally { speech.stop(); speech.shutdown() }
+}
+
+internal fun TextToSpeech.localVoices() = voices.orEmpty().filter {
+    !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty()
+}.sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.name })
+
+internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
+    prepared: Pair<String, List<String>>? = null, start: Int = 0,
+    before: suspend (Int, Int, String) -> Unit) {
+    val (lang, parts) = prepared ?: job.prepare()
+    if (job.personalVoice) {
+        val graph = LocalPolishVoice.active(this)
+        val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
+        try {
+            supervisorScope {
+                fun prepareOne(i: Int) = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
+                    val part = parts[i]
+                    val file = File(folder ?: scratch!!, "$i.wav")
+                    val narrator = if (job.style.dialogue >= 0 && (part.startsWith("—") || part.startsWith("– ")))
+                        job.style.copy(slot = job.style.dialogue) else job.style
+                    val selected = narrator.forPhrase(part)
+                    try {
+                        LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, lang, graph, selected)
+                        shapeVoice(file, selected, part)
+                    } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
+                    catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
+                    file
+                }
+                var queued: Deferred<File>? = null
+                for (i in start until parts.size) {
+                    before(i, parts.size, lang)
+                    val current = (queued ?: prepareOne(i)).await()
+                    if (folder == null) {
+                        queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
+                        // Defer a failed lookahead until its turn, so the current WAV finishes.
+                        queued?.start()
+                        playStudio(current)
+                        current.delete()
+                    }
+                }
+            }
+        } finally { scratch?.deleteRecursively() }
+        return
+    }
+    withSpeech(job.engine) { speech ->
+        val locale = Locale.forLanguageTag(lang)
+        val options = speech.localVoices().filter { it.locale.language == locale.language }
+        val selected = if (job.voice.isEmpty()) options.firstOrNull { it.locale == locale }
+            ?: options.firstOrNull() else options.find { it.name == job.voice }
+        check(selected != null && speech.setVoice(selected) == TextToSpeech.SUCCESS) {
+            "Brak lokalnego głosu dla $lang. Zmień głos lub silnik."
+        }
+        check(selected.locale.language == locale.language) { "Wybierz głos dla języka $lang" }
+        speech.setSpeechRate(job.speed)
+        parts.forEachIndexed { index, part ->
+            if (index < start) return@forEachIndexed
+            before(index, parts.size, lang)
+            val id = UUID.randomUUID().toString()
+            val done = CompletableDeferred<Boolean>()
+            speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(key: String?) {}
+                override fun onDone(key: String?) { if (key == id) done.complete(true) }
+                override fun onError(key: String?) { if (key == id) done.complete(false) }
+                override fun onStop(key: String?, interrupted: Boolean) = onError(key)
+            })
+            val phrasing = job.style.forPhrase(part)
+            val preview = folder == null && (job.highQuality || phrasing.rate != 1f || phrasing.gain != 0 || phrasing.pitch != job.style.pitch)
+            val file = if (preview) File(cacheDir, "reader-$id.wav") else File(folder, "$index.wav")
+            try {
+                val result = if (folder == null && !preview) speech.speak(ReaderScript.plain(part), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+                    else speech.synthesizeToFile(ReaderScript.plain(part), Bundle(), file, id)
+                check(result == TextToSpeech.SUCCESS && withTimeoutOrNull(180000) { done.await() } == true) {
+                    "Silnik przerwał syntezę"
+                }
+                if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
+                    if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
+                if (preview || folder != null) shapeVoice(file, phrasing, part)
+                if (preview) playStudio(file)
+            } finally {
+                if (preview) file.delete()
+            }
+        }
+    }
+}
+
+internal fun readerEncoding(format: AudioExport): Array<String> {
+    val rate = when (format) {
+        AudioExport.MP3, AudioExport.AAC, AudioExport.OGG -> 48000
+        else -> 96000
+    }
+    val extras = when (format) {
+        AudioExport.FLAC -> arrayOf("-sample_fmt", "s32", "-bits_per_raw_sample", "24")
+        AudioExport.MP3 -> arrayOf("-b:a", "320k")
+        else -> emptyArray<String>()
+    }
+    return arrayOf("-af", "aresample=$rate:resampler=soxr:precision=28", "-ar", rate.toString(),
+        "-c:a", format.codec, *extras)
+}
+
+private suspend fun playStudio(input: File) {
+    val output = File(input.parentFile, input.nameWithoutExtension + "-96.wav")
+    try {
+        withContext(Dispatchers.IO) {
+            val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-i", input.path,
+                "-vn", *readerEncoding(AudioExport.WAV), output.path))
+            check(ReturnCode.isSuccess(session.returnCode) && output.length() > 44) {
+                "Błąd SoXR 96 kHz. Wyłącz tryb 96 kHz i spróbuj ponownie."
+            }
+        }
+        val player = android.media.MediaPlayer()
+        try {
+            val done = CompletableDeferred<Unit>()
+            player.setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            player.setOnCompletionListener { done.complete(Unit) }
+            player.setOnErrorListener { _, _, _ ->
+                done.completeExceptionally(IllegalStateException("Wyłącz tryb 96 kHz na tym urządzeniu"))
+                true
+            }
+            player.setOnPreparedListener { it.start() }
+            player.setDataSource(output.path)
+            player.prepareAsync()
+            check(withTimeoutOrNull(300000L) { done.await() } != null) { "Przekroczono czas odtwarzania" }
+        } finally { player.release() }
+    } catch (e: LinkageError) {
+        throw IllegalStateException("Brak biblioteki SoXR. Wyłącz tryb 96 kHz.", e)
+    } finally { output.delete() }
+}
+
+internal suspend fun Context.exportSpeech(job: ReadingJob, format: AudioExport, uri: Uri,
+    status: (String) -> Unit) {
+    val dir = File(cacheDir, "reader-" + UUID.randomUUID())
+    check(dir.mkdir())
+    try {
+        val list = StringBuilder()
+        renderSpeech(job, dir) { i, total, lang ->
+            status("Synteza $lang • ${i+1}/$total")
+            list.append("file '$i.wav'\n")
+        }
+        status("Kodowanie $format")
+        withContext(Dispatchers.IO) {
+            val manifest = File(dir, "parts.txt").apply { writeText(list.toString()) }
+            val output = File(dir, "reader.${format.name.lowercase()}")
+            val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-f", "concat",
+                "-i", manifest.absolutePath, "-vn", *readerEncoding(format), output.absolutePath))
+            check(ReturnCode.isSuccess(session.returnCode) && output.length() > 0) { "Błąd kodowania $format" }
+            ensureActive()
+            checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { stream ->
+                output.inputStream().use { check(it.copyTo(stream) == output.length()) }
+            }
+        }
+    } finally { withContext(NonCancellable + Dispatchers.IO) { dir.deleteRecursively() } }
+}

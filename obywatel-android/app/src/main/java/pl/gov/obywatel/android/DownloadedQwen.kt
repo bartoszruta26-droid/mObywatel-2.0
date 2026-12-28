@@ -139,6 +139,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             threads = LocalInferenceResources.threads(if (paged) minOf(4, threads) else threads))
     }
 
+    private fun autoLayers(state: PadSnapshot) = PadAcceleration.layers(
+        state.available, state.threshold, pack.parts.first().size, state.thermal ?: -1, state.low)
+
     suspend fun activate(report: (String) -> Unit = {}): Boolean = activateInternal(false, report)
 
     suspend fun activateIfEmpty(report: (String) -> Unit): Boolean = activateInternal(true, report)
@@ -151,7 +154,12 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
         val options = PadOptions.read(context)
         val preset = pagingPreset()
         val paged = preset != null
-        val layers = if (!paged && !pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
+        var layers = if (paged || pack.onnx || (!options.autoGpu && options.gpuLayers == 0) ||
+            !LlamaJniBridge.vulkanBuilt()) 0 else if (options.autoGpu) {
+            val state = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+            autoLayers(state)
+        } else options.gpuLayers
+        if (options.autoGpu && layers > 0) report("Test Vulkan • $layers warstw")
         var safe = false
         val preflightFailure = java.util.concurrent.atomic.AtomicBoolean(false)
         val diagnostic: (String) -> Unit = { reason ->
@@ -162,6 +170,17 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
         val timeout = if (pack.parts.first().size >= 1_000_000_000L) 300_000L else 120_000L
         var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
             id, polishCheck = pack.isBielik, timeoutMs = timeout)
+        if (options.autoGpu && layers > 2 && !preflightFailure.get() &&
+            result in listOf(LlamaGenerationCheckResult.FAILED, LlamaGenerationCheckResult.NO_RESULT)) {
+            currentCoroutineContext().ensureActive()
+            val state = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+            if (autoLayers(state) >= 2) {
+                layers = 2
+                report("Ponowny test Vulkan • 2 warstwy")
+                result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
+                    id, polishCheck = pack.isBielik, timeoutMs = timeout)
+            }
+        }
         if (!preflightFailure.get() && !pack.onnx && (paged || pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
             currentCoroutineContext().ensureActive()
@@ -188,6 +207,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
                 .edit().putString("checked", pack.key)
                 .putString("safe_pack", if (safe) pack.key else null)
+                .putBoolean("tested_auto", options.autoGpu)
                 .putInt("tested_layers", if (safe) 0 else layers).commit().also {
                     if (!it) report("Nie udało się zapisać wyboru modelu.")
                 }
@@ -218,15 +238,18 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
                     val now = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
                     if (now.low || (now.thermal ?: 0) >= 4 || activeQwen(context) != pack) return@generate null
                     val threads = AssistantPreferences.effectiveInferenceThreads(context)
+                    val config = PadOptions.read(context)
+                    val tested = prefs.getInt("tested_layers", 0)
+                    val useGpu = !pack.onnx && preset == null && (now.thermal ?: 0) < 3 &&
+                        tested in 1..8 && prefs.getBoolean("tested_auto", false) == config.autoGpu &&
+                        (if (config.autoGpu) tested <= autoLayers(now) else tested == config.gpuLayers) &&
+                        LlamaJniBridge.vulkanBuilt()
                     val engine = provider(window, when {
                         (now.thermal ?: 0) >= 3 || now.low -> minOf(2, threads)
                         now.thermal == null || now.thermal >= 2 -> minOf(4, threads)
                         else -> threads
                     }, false, preset = preset, engineReport = { lastFailure = it }, report = { lastFailure = "$it Wybrane okno: $window tokenów." },
-                        longReply = longReply, layers = if (pack.onnx || (now.thermal ?: 0) >= 3 || now.low) 0
-                        else prefs.getInt("tested_layers", 0).takeIf {
-                            it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
-                        } ?: 0)
+                        longReply = longReply, layers = if (useGpu) tested else 0)
                     LlamaLocalReply.generate(engine, id, input, prior, onPreview = progress, onMetrics = record,
                         profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx)
                 }

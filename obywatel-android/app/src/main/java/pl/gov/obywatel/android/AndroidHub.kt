@@ -10,7 +10,6 @@ import android.net.Uri
 import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,7 +28,6 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.*
 import kotlinx.coroutines.tasks.await
-import java.util.Locale
 
 internal fun hubSelection(text: String, start: Int, end: Int): String =
     text.substring(minOf(start, end).coerceIn(0, text.length), maxOf(start, end).coerceIn(0, text.length))
@@ -59,9 +57,6 @@ internal fun AndroidHub(close: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var command by remember { mutableStateOf("") }
-    var ready by remember { mutableStateOf(false) }
-    val tts = remember { TextToSpeech(context.applicationContext) { ready = it == TextToSpeech.SUCCESS } }
-    DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
     val selection = hubSelection(field.text, field.selection.start, field.selection.end)
     val text = selection.ifBlank { field.text }
     fun append(value: String) {
@@ -220,19 +215,8 @@ internal fun AndroidHub(close: () -> Unit) {
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
                 .onFailure { status = "Brak aplikacji rozpoznającej mowę." }
         }) { Text("Dyktuj po polsku") }
-        Row {
-            TextButton(enabled = ready && text.isNotBlank(), onClick = {
-                if (tts.setLanguage(Locale.forLanguageTag("pl-PL")) < 0) status = "Zainstaluj polski głos."
-                else {
-                    tts.stop()
-                    hubChunks(text, TextToSpeech.getMaxSpeechInputLength() - 1).forEachIndexed { index, chunk ->
-                        tts.speak(chunk, TextToSpeech.QUEUE_ADD, null, "hub-$index")
-                    }
-                }
-            }) { Text("Czytaj") }
-            TextButton(onClick = { tts.stop() }) { Text("Stop") }
-            TextButton(enabled = !busy, onClick = { field = TextFieldValue(); tts.stop() }) { Text("Wyczyść") }
-        }
+        AiReaderPanel(text)
+        TextButton(enabled = !busy, onClick = { field = TextFieldValue() }) { Text("Wyczyść") }
         if (text.isNotBlank()) {
             OutlinedButton(onClick = { printDocument(null) }) { Text("Drukuj tekst") }
             OutlinedButton(enabled = !busy, onClick = { saveText.launch("Odczyt.txt") }) { Text("Zapisz cały tekst TXT") }

@@ -1,0 +1,333 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import ai.onnxruntime.*
+import android.content.Context
+import android.net.Uri
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.ReturnCode
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+import java.io.File
+import java.net.URL
+import java.nio.*
+
+internal object LocalPolishVoice {
+    private val lock = Mutex()
+    val diagnostic = kotlinx.coroutines.flow.MutableStateFlow("")
+    val models = mapOf("language_model_q4" to "Q4 • 1,55 GB", "language_model" to "FP32 • 3,28 GB")
+    private val sizes = mapOf("tokenizer.json" to 71798L,
+        "language_model.onnx" to 171387L, "language_model.onnx_data" to 2080632832L,
+        "language_model_q4.onnx" to 227911L, "language_model_q4.onnx_data" to 353621248L,
+        "embed_tokens.onnx" to 13286L, "embed_tokens.onnx_data" to 68390912L,
+        "conditional_decoder.onnx" to 6350448L, "conditional_decoder.onnx_data" to 533970816L,
+        "speech_encoder.onnx" to 1184608L, "speech_encoder.onnx_data" to 591274880L)
+    fun active(c: Context) = c.getSharedPreferences("reader_voice", 0).getString("graph", null)
+        ?.takeIf { it in models } ?: "language_model_q4"
+    fun activate(c: Context, graph: String) {
+        check(installed(c, graph)) { "Najpierw pobierz komplet plików" }
+        c.getSharedPreferences("reader_voice", 0).edit().putString("graph", graph).apply()
+    }
+    private fun root(c: Context) = File(c.noBackupFilesDir, "chatter-pl").apply { mkdirs() }
+    private fun sample(c: Context, slot: Int = c.readerStyle().slot) =
+        File(root(c), if (slot == 0) "reference.f32" else "voice-$slot.f32")
+    fun hasVoice(c: Context, slot: Int) = sample(c, slot).isFile
+    private fun assets(graph: String) = listOf("tokenizer.json") +
+        listOf("speech_encoder", "embed_tokens", graph, "conditional_decoder").flatMap { listOf("onnx/$it.onnx", "onnx/$it.onnx_data") }
+    private fun asset(c: Context, path: String) = File(root(c), path.substringAfterLast('/'))
+
+    fun installed(c: Context, graph: String) = graph in models && assets(graph).all {
+        val file = asset(c, it)
+        file.length() == sizes.getValue(file.name)
+    }
+    fun ready(c: Context) = sample(c).isFile && installed(c, active(c))
+
+    suspend fun install(c: Context, graph: String, progress: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            require(graph in models)
+            assets(graph).forEachIndexed { i, path ->
+                val out = asset(c, path)
+                val expected = sizes.getValue(out.name)
+                if (out.length() == expected) return@forEachIndexed
+                check(root(c).usableSpace > expected + 64000000L) { "Brak miejsca na ${out.name}" }
+                withContext(Dispatchers.Main) { progress("Pobieranie ${i+1}/9 • ${out.name}") }
+                val temp = File(root(c), "download.tmp")
+                val url = URL("https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX/resolve/452d3f434aa592098f1eedac9099f33642ab2da5/$path")
+                val connection = url.openConnection().apply { connectTimeout = 20000; readTimeout = 60000 }
+                try {
+                    connection.getInputStream().use { input ->
+                        temp.outputStream().use { sink ->
+                            val buffer = ByteArray(65536)
+                            while (true) {
+                                ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                sink.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                    val size = connection.contentLengthLong
+                    check(temp.length() == expected && (size <= 0 || size == temp.length()))
+                    if (path == "tokenizer.json") JSONObject(temp.readText()).getJSONObject("model")
+                    check(temp.renameTo(out))
+                } finally { temp.delete() }
+            }
+        }
+    }
+
+    suspend fun reference(c: Context, uri: Uri?) = references(c, listOfNotNull(uri), true)
+
+    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            check(!SystemReader.enabled(c)) { "Wyłącz udostępnianie głosu przed zmianą" }
+            val slot = c.readerStyle().slot
+            if (uris.isEmpty()) {
+                check(!sample(c, slot).exists() || sample(c, slot).delete())
+                return@withLock
+            }
+            require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
+            require(uris.size <= 3) { "Wybierz do trzech próbek tej samej osoby" }
+            val clips = mutableListOf<FloatArray>()
+            for (uri in uris) {
+                val raw = File.createTempFile("source", ".audio", c.cacheDir)
+                val pcm = File(root(c), "stage.f32")
+                try {
+                    checkNotNull(c.contentResolver.openInputStream(uri)).use { input ->
+                        raw.outputStream().use { out ->
+                            val buffer = ByteArray(32768)
+                            while (true) {
+                                ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                check(raw.length() + n <= 32000000) { "Plik przekracza 32 MB" }
+                                out.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                    val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
+                        "-i",raw.path,"-vn","-t", "10", "-ac","1","-af",
+                        (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40:tn=1,silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB:start_silence=0.1," else "") +
+                        "aresample=24000:resampler=soxr:precision=28,afade=t=in:d=0.01",
+                        "-f","f32le",pcm.path))
+                    check(ReturnCode.isSuccess(result.returnCode) && pcm.length() in 288000L..960000L) {
+                        "Potrzeba 3–10 sekund mowy"
+                    }
+                    ensureActive()
+                    val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                    val values = FloatArray(buffer.remaining())
+                    buffer.get(values)
+                    clips.add(values)
+                } finally { raw.delete(); pcm.delete() }
+            }
+            ensureActive()
+            check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
+            val stage = File(root(c), "joined.f32")
+            try {
+                val joined = joinReferences(clips)
+                val bytes = ByteBuffer.allocate(joined.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+                bytes.asFloatBuffer().put(joined)
+                stage.writeBytes(bytes.array())
+                check(stage.renameTo(sample(c, slot)))
+            } finally { stage.delete() }
+        }
+    }
+
+    private fun tokenize(json: JSONObject, text: String, language: String): LongArray {
+        val model = json.getJSONObject("model")
+        val vocab = model.getJSONObject("vocab")
+        val merges = model.getJSONArray("merges")
+        val rank = HashMap<String, Int>()
+        for (i in 0 until merges.length()) {
+            val pair = merges.optJSONArray(i)
+            rank[if (pair == null) merges.getString(i) else pair.getString(0)+" "+pair.getString(1)] = i
+        }
+        val added = json.getJSONArray("added_tokens")
+        for (i in 0 until added.length()) {
+            val item = added.getJSONObject(i)
+            vocab.put(item.getString("content"), item.getInt("id"))
+        }
+        val ids = mutableListOf<Long>()
+        fun emit(token: String) { ids.add(vocab.getLong(token)) }
+        require(language in listOf("pl", "en", "ru"))
+        emit("[$language]")
+        text.trim().lowercase().split(Regex("\\s+")).forEachIndexed { i, word ->
+            if (i > 0) emit("[SPACE]")
+            val chars = word.map { it.toString() }.toMutableList()
+            while (chars.size > 1) {
+                val index = (0 until chars.lastIndex).minByOrNull {
+                    rank[chars[it]+" "+chars[it+1]] ?: Int.MAX_VALUE
+                } ?: break
+                if (chars[index]+" "+chars[index+1] !in rank) break
+                chars[index] = chars[index] + chars.removeAt(index+1)
+            }
+            chars.forEach { emit(if (vocab.has(it)) it else model.getString("unk_token")) }
+        }
+        val processor = json.optJSONObject("post_processor")?.optJSONArray("single")
+        if (processor != null) {
+            val sequence = ids.toList()
+            ids.clear()
+            for (i in 0 until processor.length()) {
+                val special = processor.getJSONObject(i).optJSONObject("SpecialToken")
+                if (special == null) ids.addAll(sequence) else {
+                    val mapped = json.getJSONObject("post_processor").getJSONObject("special_tokens")
+                        .getJSONObject(special.getString("id")).getJSONArray("ids")
+                    for (j in 0 until mapped.length()) ids.add(mapped.getLong(j))
+                }
+            }
+        }
+        return ids.toLongArray()
+    }
+
+    private val env by lazy { OrtEnvironment.getEnvironment() }
+    private fun longs(values: LongArray) = OnnxTensor.createTensor(env, LongBuffer.wrap(values),
+        longArrayOf(1, values.size.toLong()))
+    private fun floats(values: FloatArray, vararg dims: Long) =
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(values), dims)
+    private fun OrtSession.Result.tensor(i: Int) = get(i) as OnnxTensor
+    private fun OnnxTensor.samples(): FloatArray {
+        val buffer = floatBuffer
+        return FloatArray(buffer.remaining()).also { buffer.get(it) }
+    }
+    private fun open(c: Context, graph: String, style: ReaderStyle): OrtSession {
+        return OrtSession.SessionOptions().use { options ->
+            options.setIntraOpNumThreads(style.threads.coerceIn(1, 4))
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+            if (graph == "speech_encoder" || graph == "conditional_decoder") {
+                when (style.backend) {
+                    "NNAPI" -> options.addNnapi()
+                    "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
+                }
+            }
+            env.createSession(asset(c, "$graph.onnx").path, options)
+        }
+    }
+
+    // Access only under lock. A failing graph does not disable the other one.
+    private val retryAt = mutableMapOf<String, Long>()
+    private suspend fun <T> voiceStage(c: Context, graph: String, style: ReaderStyle,
+        trace: MutableList<String>, run: (OrtSession) -> T): T {
+        val key = style.backend + graph
+        val label = if (graph == "speech_encoder") "wejście" else "wyjście"
+        val now = android.os.SystemClock.elapsedRealtime()
+        val accelerated = style.backend in listOf("PAD", "NNAPI")
+        if (accelerated && now >= (retryAt[key] ?: 0L)) {
+            try {
+                val result = open(c, graph, style).use(run)
+                trace.add("$label: żądanie NNAPI")
+                return result
+            } catch (e: Exception) {
+                if (e !is OrtException && e !is UnsupportedOperationException) throw e
+                retryAt[key] = android.os.SystemClock.elapsedRealtime() + 120000L
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        trace.add("$label: CPU" + if (accelerated) " po błędzie NNAPI" else "")
+        return open(c, graph, style.copy(backend = "CPU")).use(run)
+    }
+
+    private suspend fun generate(c: Context, encoded: OrtSession.Result, text: LongArray, graph: String, style: ReaderStyle): LongArray {
+        val tokens = mutableListOf(6561L)
+        var previous: OrtSession.Result? = null
+        var length = 0
+        try {
+            open(c, "embed_tokens", style).use { embed ->
+                open(c, graph, style).use { model ->
+                    floats(floatArrayOf(style.emotion), 1).use { strength ->
+                        floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
+                            for (step in 0 until 500) {
+                                currentCoroutineContext().ensureActive()
+                                val input = if (step == 0) text else longArrayOf(tokens.last())
+                                val positions = if (step > 0) longArrayOf(step.toLong())
+                                    else LongArray(input.size) { if (input[it] >= 6561L) 0L else it - 1L }
+                                val vector = longs(input).use { ids -> longs(positions).use { pos ->
+                                    embed.run(mapOf("input_ids" to ids, "position_ids" to pos,
+                                        "exaggeration" to strength)).use { it.tensor(0).samples() }
+                                } }
+                                val values = if (step == 0) encoded.tensor(0).samples() + vector else vector
+                                val width = encoded.tensor(0).info.shape.last()
+                                val count = values.size / width.toInt()
+                                length += count
+                                val next = floats(values, 1, count.toLong(), width).use { embeddings ->
+                                    longs(LongArray(length) { 1L }).use { mask ->
+                                        val inputs = mutableMapOf("inputs_embeds" to embeddings, "attention_mask" to mask)
+                                        for (i in 0 until 60) {
+                                            val kind = if (i % 2 == 0) "key" else "value"
+                                            inputs["past_key_values.${i/2}.$kind"] = previous?.tensor(i+1) ?: empty
+                                        }
+                                        model.run(inputs)
+                                    }
+                                }
+                                previous?.close()
+                                previous = next
+                                val logits = next.tensor(0)
+                                val size = logits.info.shape.last().toInt()
+                                val scores = logits.floatBuffer
+                                val offset = scores.limit() - size
+                                val seen = tokens.toHashSet()
+                                val best = (0 until size).maxByOrNull {
+                                    val value = scores.get(offset + it)
+                                    if (it.toLong() !in seen) value else if (value < 0) value * 1.2f else value / 1.2f
+                                } ?: error("Brak wyników modelu")
+                                if (best == 6562) break
+                                tokens.add(best.toLong())
+                            }
+                        }
+                    }
+                }
+            }
+        } finally { previous?.close() }
+        check(tokens.size in 2..500) { "Podziel tekst na krótsze zdania" }
+        return tokens.drop(1).toLongArray()
+    }
+
+    suspend fun render(c: Context, text: String, output: File, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle()) = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val started = android.os.SystemClock.elapsedRealtime()
+            check(installed(c, graph)) { "Najpierw pobierz modele Chatterbox" }
+            check(sample(c, style.slot).isFile) { "Wybierz próbkę głosu" }
+            val memory = android.app.ActivityManager.MemoryInfo()
+            c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
+            check(!memory.lowMemory && memory.availMem > (if (graph == "language_model") 3500000000L else 1100000000L)) { "Za mało wolnej pamięci RAM. Zamknij inne aplikacje." }
+            val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text, language)
+            val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            val trace = mutableListOf<String>()
+            val selected = if (style.backend == "PAD") {
+                val state = PadSnapshot.read(c)
+                val minimum = if (graph == "language_model") 3500000000L else 1100000000L
+                val allow = !state.low && PadAcceleration.allowVoice(state.available, state.threshold,
+                    minimum, state.thermal ?: -1)
+                style.copy(backend = if (allow) "PAD" else "CPU",
+                    threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
+            } else style
+            val encoded = voiceStage(c, "speech_encoder", selected, trace) { encoder ->
+                OnnxTensor.createTensor(env, pcm, longArrayOf(1, pcm.remaining().toLong())).use {
+                    encoder.run(mapOf("audio_values" to it))
+                }
+            }
+            encoded.use { ref ->
+                val prompt = ref.tensor(1).longBuffer
+                val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
+                val generated = generate(c, ref, ids, graph, selected)
+                ensureActive()
+                val wave = voiceStage(c, "conditional_decoder", selected, trace) { decoder ->
+                    longs(prefix + generated).use { speech ->
+                        decoder.run(mapOf("speech_tokens" to speech, "speaker_embeddings" to ref.tensor(2),
+                            "speaker_features" to ref.tensor(3))).use { it.tensor(0).samples() }
+                    }
+                }
+                check(wave.isNotEmpty() && wave.all { it.isFinite() })
+                val bytes = ByteBuffer.allocate(44 + wave.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+                bytes.put("RIFF".toByteArray()).putInt(bytes.capacity()-8).put("WAVEfmt ".toByteArray())
+                    .putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)
+                    .put("data".toByteArray()).putInt(wave.size * 2)
+                wave.forEach { bytes.putShort((it.coerceIn(-1f, 1f) * 32767).toInt().toShort()) }
+                output.writeBytes(bytes.array())
+                diagnostic.value = models.getValue(graph).substringBefore(" •") + " • " + language +
+                    " • " + trace.joinToString(", ") + " • " + synthesisReport(android.os.SystemClock.elapsedRealtime() - started, wave.size)
+            }
+        }
+    }
+}
