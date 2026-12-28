@@ -31,4 +31,41 @@ class ReaderStudioTest {
         assertTrue(parts.takeLast(2).all { it.startsWith("—") })
         assertEquals("Jak się masz?", ReaderScript.plain(parts.last()))
     }
+
+    @Test fun durationCasesAndCapitalization() {
+        assertEquals("Przez dwadzieścia dwie minuty", ReaderScript.polish("Przez 22 min", false))
+        assertEquals("przez dwanaście sekund", ReaderScript.polish("przez 12 s", false))
+        assertEquals("po czterdziestu pięciu dniach", ReaderScript.polish("po 45 dni", false))
+        assertEquals("przed sześcioma godzinami", ReaderScript.polish("przed 6 godz", false))
+        assertEquals("do dziewięćdziesięciu dziewięciu minut", ReaderScript.polish("do 99 min", false))
+    }
+
+    @Test fun termsRespectModeAndBoundaries() {
+        assertEquals("SpO₂ vena", ReaderScript.polish("SpO₂ vena", false))
+        assertEquals("es pe o dwa wena XLDL", ReaderScript.polish("SpO₂ vena XLDL", true))
+    }
+
+    @Test fun phraseAccentHasLimitsAndCanBeDisabled() {
+        val style = ReaderStyle()
+        assertTrue(style.forPhrase("Tak?").emotion > style.emotion)
+        assertEquals(.5f, style.copy(intonation = false).forPhrase("Tak!").emotion, .001f)
+        assertEquals(1f, style.copy(emotion = .9f).forPhrase("\uE002Tak!").emotion, .001f)
+    }
+
+    @Test fun threeClipsShareTenSecondsAndFadeAtJoins() {
+        val result = joinReferences(listOf(.04f, .08f, .12f).map { level -> FloatArray(96000) { level } })
+        assertEquals(240000, result.size)
+        for (start in listOf(0, 80000, 160000)) {
+            assertEquals(0f, result[start], .001f)
+            assertEquals(.08f, result[start + 1000], .001f)
+            assertEquals(0f, result[start + 79999], .001f)
+        }
+    }
+
+    @Test fun invalidClipRejectsWholeProfile() {
+        val good = FloatArray(72000) { .1f }
+        for (bad in listOf(FloatArray(72000), FloatArray(71999), FloatArray(72000) { Float.NaN })) {
+            assertTrue(runCatching { joinReferences(listOf(good, bad)) }.isFailure)
+        }
+    }
 }

@@ -18,7 +18,7 @@ internal object PolishSpeech {
         n % 10 in 2..4 && n % 100 !in 12..14 -> 1
         else -> 2
     }
-    private fun number(n: Int, female: Boolean = false): String {
+    internal fun number(n: Int, female: Boolean = false): String {
         if (female && n == 1) return "jedna"
         if (female && n == 2) return "dwie"
         if (n < 20) return small[n]
@@ -125,4 +125,24 @@ internal fun checkVoiceLevel(samples: FloatArray) {
     }
     check(energy > samples.size * 0.00001) { "Próbka jest zbyt cicha. Nagraj głos bliżej mikrofonu." }
     check(clipped * 100 < samples.size) { "Próbka jest przesterowana. Odsuń mikrofon i nagraj ponownie." }
+}
+
+// 24 kHz mono. Equal contribution, bounded gain and short fades at every join.
+internal fun joinReferences(clips: List<FloatArray>): FloatArray {
+    require(clips.size in 1..3)
+    val length = minOf(240000 / clips.size, clips.minOf { it.size })
+    require(length >= 72000) { "Każde nagranie musi zawierać co najmniej 3 sekundy po obróbce" }
+    val result = FloatArray(length * clips.size)
+    clips.forEachIndexed { index, clip ->
+        val part = clip.copyOf(length)
+        checkVoiceLevel(part)
+        val rms = kotlin.math.sqrt(part.sumOf { it.toDouble() * it } / length)
+        val peak = part.maxOf { kotlin.math.abs(it) }
+        val gain = minOf((0.08 / rms).toFloat(), 3f, .95f / peak)
+        for (i in part.indices) {
+            val fade = minOf(i, length - 1 - i, 240) / 240f
+            result[index * length + i] = part[i] * gain * fade
+        }
+    }
+    return result
 }

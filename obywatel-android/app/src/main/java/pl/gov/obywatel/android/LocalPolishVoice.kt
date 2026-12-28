@@ -88,45 +88,48 @@ internal object LocalPolishVoice {
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
                 return@withLock
             }
+            require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
             require(uris.size <= 3) { "Wybierz do trzech próbek tej samej osoby" }
-            val combined = java.io.ByteArrayOutputStream()
+            val clips = mutableListOf<FloatArray>()
             for (uri in uris) {
-            val raw = File.createTempFile("source", ".audio", c.cacheDir)
-            val pcm = File(root(c), "stage.f32")
-            try {
-                checkNotNull(c.contentResolver.openInputStream(uri)).use { input ->
-                    raw.outputStream().use { out ->
-                        val buffer = ByteArray(32768)
-                        while (true) {
-                            ensureActive()
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            check(raw.length() + n <= 32000000) { "Plik przekracza 32 MB" }
-                            out.write(buffer, 0, n)
+                val raw = File.createTempFile("source", ".audio", c.cacheDir)
+                val pcm = File(root(c), "stage.f32")
+                try {
+                    checkNotNull(c.contentResolver.openInputStream(uri)).use { input ->
+                        raw.outputStream().use { out ->
+                            val buffer = ByteArray(32768)
+                            while (true) {
+                                ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                check(raw.length() + n <= 32000000) { "Plik przekracza 32 MB" }
+                                out.write(buffer, 0, n)
+                            }
                         }
                     }
-                }
-                val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
-                    "-i",raw.path,"-vn","-t", (10 / uris.size).toString(), "-ac","1","-af",
-                    (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40," else "") +
-                    "aresample=24000:resampler=soxr:precision=28,afade=t=in:d=0.01",
-                    "-f","f32le",pcm.path))
-                check(ReturnCode.isSuccess(result.returnCode) && pcm.length() in 288000L..960000L) {
-                    "Potrzeba 3–10 sekund mowy"
-                }
-                ensureActive()
-                val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                val values = FloatArray(buffer.remaining())
-                buffer.get(values)
-                checkVoiceLevel(values)
-                combined.write(pcm.readBytes())
-            } finally { raw.delete(); pcm.delete() }
+                    val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
+                        "-i",raw.path,"-vn","-t", "10", "-ac","1","-af",
+                        (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40:tn=1,silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB:start_silence=0.1," else "") +
+                        "aresample=24000:resampler=soxr:precision=28,afade=t=in:d=0.01",
+                        "-f","f32le",pcm.path))
+                    check(ReturnCode.isSuccess(result.returnCode) && pcm.length() in 288000L..960000L) {
+                        "Potrzeba 3–10 sekund mowy"
+                    }
+                    ensureActive()
+                    val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                    val values = FloatArray(buffer.remaining())
+                    buffer.get(values)
+                    clips.add(values)
+                } finally { raw.delete(); pcm.delete() }
             }
             ensureActive()
             check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
             val stage = File(root(c), "joined.f32")
             try {
-                stage.writeBytes(combined.toByteArray())
+                val joined = joinReferences(clips)
+                val bytes = ByteBuffer.allocate(joined.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+                bytes.asFloatBuffer().put(joined)
+                stage.writeBytes(bytes.array())
                 check(stage.renameTo(sample(c, slot)))
             } finally { stage.delete() }
         }

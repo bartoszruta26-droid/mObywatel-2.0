@@ -16,7 +16,7 @@ internal data class ReaderStyle(
     val pause: Int = 0, val breath: Int = 0, val neural: Boolean = false,
     val dialogue: Int = -1, val timer: Int = 0, val resume: Boolean = false,
     val medicine: Boolean = false, val backend: String = "CPU", val threads: Int = 2,
-    val slot: Int = 0
+    val slot: Int = 0, val intonation: Boolean = true
 )
 
 internal fun Context.readerStyle(): ReaderStyle {
@@ -25,18 +25,39 @@ internal fun Context.readerStyle(): ReaderStyle {
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
         backend = p.getString("backend", "CPU").orEmpty(), threads = p.getInt("threads", 2),
-        slot = p.getInt("slot", 0))
+        intonation = p.getBoolean("intonation", true), slot = p.getInt("slot", 0))
 }
 
 internal fun Context.saveStyle(s: ReaderStyle) {
     getSharedPreferences("reader_voice", 0).edit().putFloat("emotion", s.emotion)
         .putFloat("pitch", s.pitch).putFloat("warmth", s.warmth).putInt("pause", s.pause)
         .putInt("breath", s.breath).putBoolean("neural", s.neural).putBoolean("medicine", s.medicine)
-        .putString("backend", s.backend).putInt("threads", s.threads).apply()
+        .putBoolean("intonation", s.intonation).putString("backend", s.backend).putInt("threads", s.threads).apply()
+}
+
+internal fun ReaderStyle.forPhrase(part: String): ReaderStyle {
+    val stress = if ('\uE002' in part) .20f else 0f
+    val accent = if (!intonation) 0f else when (ReaderScript.plain(part).trimEnd('”', '»', '"').lastOrNull()) {
+        '!' -> .18f
+        '?' -> .10f
+        '…' -> -.12f
+        else -> 0f
+    }
+    return copy(emotion = (emotion + stress + accent).coerceIn(.1f, 1f))
 }
 
 internal object ReaderScript {
     private val medical = mapOf(
+        "ECG" to "e ce gie", "EKG" to "e ka gie", "USG" to "u es gie",
+        "ALT" to "a el te", "AST" to "a es te", "GGT" to "gie gie te",
+        "LDL" to "el de el", "HDL" to "ha de el", "eGFR" to "e gie ef er",
+        "POChP" to "pe o ce ha pe", "FEV1" to "ef e fał jeden", "FVC" to "ef fał ce",
+        "SpO₂" to "es pe o dwa", "CO₂" to "ce o dwa", "O₂" to "o dwa",
+        "costa" to "kosta", "vena" to "wena", "nervus" to "nerwus",
+        "cortex" to "korteks", "cor" to "kor", "vesica" to "wezika",
+        "clavicula" to "klawikula", "scapula" to "skapula", "cranium" to "kranium",
+        "columna vertebralis" to "kolumna wertebralis", "cavitas" to "kawitas",
+        "carcinoma" to "karcinoma", "cavum" to "kawum",
         "MRI" to "em er i", "TK" to "te ka", "RTG" to "er te gie", "EMG" to "e em gie",
         "EEG" to "e e gie", "CRP" to "ce er pe", "TSH" to "te es ha", "mmHg" to "milimetrów słupa rtęci",
         "ROM" to "zakres ruchu", "MRC" to "em er ce", "VAS" to "fał a es",
@@ -47,11 +68,12 @@ internal object ReaderScript {
         "SpO2" to "es pe o dwa", "HbA1c" to "ha be a jeden ce"
     )
     private val terms = Pronunciation.parse(medical.entries.joinToString("\n") { it.key + "=" + it.value })
-    private val dose = Regex("""\b(przez|po|od|do|około|przed)\s+([1-5])\s+(min|s|dni|godz)(?!\p{L})""")
+    private val dose = Regex("""\b(?i:(przez|po|od|do|około|przed))[ \t\u00a0]+([1-9]\d?)[ \t\u00a0]+(min|s|dni|godz)(?![\p{L}\d_])""")
     fun polish(input: String, medicine: Boolean): String {
         val text = if (medicine) terms.apply(input) else input
         return PolishSpeech.prepare(dose.replace(text) { match ->
-            val (prep, quantity, unit) = match.destructured
+            val (original, quantity, unit) = match.destructured
+            val prep = original.lowercase()
             val n = quantity.toInt()
             val forms = when (unit) {
                 "dni" -> "dzień dni dni dniu dniach dniem dniami dnia"
@@ -60,20 +82,39 @@ internal object ReaderScript {
                 else -> "sekundę sekundy sekund sekundzie sekundach sekundą sekundami sekundy"
             }.split(" ")
             val female = unit != "dni"
-            val words = when (prep) {
-                "przez" -> (if (female) "_ jedną dwie trzy cztery pięć" else "_ jeden dwa trzy cztery pięć")
-                "przed" -> (if (female) "_ jedną dwiema trzema czterema pięcioma" else "_ jednym dwoma trzema czterema pięcioma")
-                else -> if (female) "_ jednej dwóch trzech czterech pięciu" else
-                    if (prep == "po") "_ jednym dwóch trzech czterech pięciu" else "_ jednego dwóch trzech czterech pięciu"
-            }.split(" ")
+            val words = durationNumber(n, prep, female)
             val k = when (prep) {
-                "przez" -> if (n == 1) 0 else if (n == 5) 2 else 1
+                "przez" -> if (n == 1) 0 else if (n % 10 in 2..4 && n !in 12..14) 1 else 2
                 "po" -> if (n == 1) 3 else 4
                 "przed" -> if (n == 1) 5 else 6
                 else -> if (n == 1) 7 else 2
             }
-            prep + " " + words[n] + " " + forms[k]
+            original + " " + words + " " + forms[k]
         })
+    }
+
+    private val oblique = "_ _ dwóch trzech czterech pięciu sześciu siedmiu ośmiu dziewięciu dziesięciu jedenastu dwunastu trzynastu czternastu piętnastu szesnastu siedemnastu osiemnastu dziewiętnastu".split(" ")
+    private val decades = "_ _ dwudziestu trzydziestu czterdziestu pięćdziesięciu sześćdziesięciu siedemdziesięciu osiemdziesięciu dziewięćdziesięciu".split(" ")
+
+    private fun durationNumber(n: Int, prep: String, female: Boolean): String {
+        if (prep == "przez") return if (female && n == 1) "jedną" else PolishSpeech.number(n, female)
+        if (n == 1) return when (prep) {
+            "przed" -> if (female) "jedną" else "jednym"
+            "po" -> if (female) "jednej" else "jednym"
+            else -> if (female) "jednej" else "jednego"
+        }
+        fun decline(word: String) = if (prep == "przed") word.dropLast(1) + "oma" else word
+        fun single(v: Int) = when {
+            v == 1 -> "jeden"
+            prep != "przed" -> oblique[v]
+            v == 2 -> if (female) "dwiema" else "dwoma"
+            v == 3 -> "trzema"
+            v == 4 -> "czterema"
+            else -> decline(oblique[v])
+        }
+        if (n < 20) return single(n)
+        val head = decline(decades[n / 10])
+        return if (n % 10 == 0) head else head + " " + single(n % 10)
     }
 
     private val pauseCode = Regex("""\uE000([\uE100-\uF488])\uE001""")

@@ -95,7 +95,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
         } catch (e: Exception) { status = e.message ?: "Nie udało się zmienić ustawień TTS" }
     }
     var style by remember { mutableStateOf(context.readerStyle()) }
-    var clean by remember { mutableStateOf(true) }
+    var clean by remember { mutableStateOf(prefs.getBoolean("cleanImport", true)) }
     val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty() && consent && !systemVoice) task("Profil głosu zapisany w telefonie") {
             LocalPolishVoice.references(context, uris, clean)
@@ -198,21 +198,33 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 ReaderChoice("Język Chatterbox", cloneLanguage, languages.filterKeys { it in listOf("pl","en","ru") }) {
                     cloneLanguage = it
                 }
-                Text("2. Wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy. Profil łączy równe odcinki do 10 sekund łącznie.")
+                Text("2. Wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Profil łączy równe odcinki do 10 sekund łącznie.")
                 if (!systemVoice && !busy) {
-                    val profiles = (0..7).associate { it.toString() to ("Głos " + (it+1) +
+                    val nameKey = "voiceName-" + style.slot
+                    var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
+                    val profiles = (0..7).associate {
+                        val label = if (it == style.slot) name else prefs.getString("voiceName-$it", "").orEmpty()
+                        it.toString() to ("Głos " + (it+1) + (if (label.isBlank()) "" else " • $label") +
                         if (LocalPolishVoice.hasVoice(context, it)) " • zapisany" else " • pusty") }
                     ReaderChoice("Biblioteka", style.slot.toString(), profiles) {
                         prefs.edit().putInt("slot", it.toInt()).apply()
                         style = style.copy(slot = it.toInt(), dialogue = -1)
                         consent = false
                     }
+                    OutlinedTextField(value = name, singleLine = true, label = { Text("Nazwa profilu") },
+                        onValueChange = {
+                            name = it.take(40)
+                            prefs.edit().putString(nameKey, name).apply()
+                        })
                     ReaderChoice("Kwestie po myślniku", style.dialogue.toString(), mapOf("-1" to "Narrator") +
                         profiles.filterKeys { LocalPolishVoice.hasVoice(context, it.toInt()) }) {
                         style = style.copy(dialogue = it.toInt())
                         consent = false
                     }
-                    Row { Checkbox(checked = clean, onCheckedChange = { clean = it }); Text("Odszumianie przy imporcie") }
+                    Row { Checkbox(checked = clean, onCheckedChange = {
+                        clean = it
+                        prefs.edit().putBoolean("cleanImport", it).apply()
+                    }); Text("Automatyczne odszumianie i usuwanie ciszy na początku") }
                 }
                 Row {
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
@@ -401,6 +413,15 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     Row { Checkbox(checked = style.resume, onCheckedChange = { update(style.copy(resume = it)) }); Text("Wznów od zapamiętanego fragmentu") }
     Row { Checkbox(checked = style.medicine, onCheckedChange = { update(style.copy(medicine = it)) }); Text("Terminologia medyczna i łacińska") }
     if (clone) {
+        Row {
+            TextButton(onClick = { update(style.copy(emotion = .25f, pitch = -1f, warmth = 1f)) }) { Text("Spokojnie") }
+            TextButton(onClick = { update(style.copy(emotion = .5f, pitch = 0f, warmth = 0f)) }) { Text("Neutralnie") }
+            TextButton(onClick = { update(style.copy(emotion = .8f, pitch = 1f, warmth = 0f)) }) { Text("Żywo") }
+        }
+        Row {
+            Checkbox(checked = style.intonation, onCheckedChange = { update(style.copy(intonation = it)) })
+            Text("Dostosuj ekspresję do znaków ?, ! i …")
+        }
         Text("Ekspresja Chatterbox • " + (style.emotion*100).toInt() + "%")
         Slider(value = style.emotion, onValueChange = { update(style.copy(emotion = it)) }, valueRange = 0.1f..1f)
         ReaderChoice("Akceleracja", style.backend, mapOf("CPU" to "CPU", "NNAPI" to "NNAPI • eksperymentalna")) {

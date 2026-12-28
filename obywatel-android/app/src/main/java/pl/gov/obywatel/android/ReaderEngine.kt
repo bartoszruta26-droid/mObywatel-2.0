@@ -105,14 +105,13 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val graph = LocalPolishVoice.active(this)
         val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
         try {
-            coroutineScope {
-                fun prepareOne(i: Int) = async(Dispatchers.Default) {
+            supervisorScope {
+                fun prepareOne(i: Int) = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
                     val narrator = if (job.style.dialogue >= 0 && (part.startsWith("—") || part.startsWith("– ")))
                         job.style.copy(slot = job.style.dialogue) else job.style
-                    val selected = if (part.contains('\uE002'))
-                        narrator.copy(emotion = (narrator.emotion + .2f).coerceAtMost(1f)) else narrator
+                    val selected = narrator.forPhrase(part)
                     try {
                         LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, lang, graph, selected)
                         shapeVoice(file, selected, part)
@@ -126,6 +125,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     val current = (queued ?: prepareOne(i)).await()
                     if (folder == null) {
                         queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
+                        // Defer a failed lookahead until its turn, so the current WAV finishes.
+                        queued?.start()
                         playStudio(current)
                         current.delete()
                     }
