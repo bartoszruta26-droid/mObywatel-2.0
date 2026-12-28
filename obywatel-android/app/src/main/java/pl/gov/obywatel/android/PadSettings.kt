@@ -194,19 +194,23 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
     }
     if (BuildConfig.QNN_INCLUDED) {
         val prefs = remember { context.getSharedPreferences("pad_llm", 0) }
-        var qnn by remember { mutableStateOf(prefs.getBoolean("qnnOnnx", false)) }
-        Text("Czat i agent • próbuj Qualcomm QNN HTP dla modeli ONNX. Po zmianie powtórz test modelu. Bielik GGUF używa Vulkan lub CPU.")
-        Switch(checked = qnn, onCheckedChange = {
-            qnn = it
-            prefs.edit().putBoolean("qnnOnnx", it).apply()
-        })
+        var mode by remember { mutableStateOf(prefs.getString("onnxMode",
+            if (prefs.getBoolean("qnnOnnx", false)) "QNN" else "CPU")) }
+        Text("Czat i agent ONNX • wybierz tryb, potem Testuj i aktywuj. Automatyczny pomiar wykonuje po dwie próby i może potrwać kilka minut.")
+        (mapOf("AUTO" to "Porównaj CPU i QNN", "CPU" to "CPU") + QnnHtp.labels).forEach { (id, label) ->
+            TextButton(onClick = {
+                mode = id
+                prefs.edit().putString("onnxMode", id).apply()
+            }) { Text((if (mode == id) "✓ " else "") + label) }
+        }
+        Text("Bielik GGUF • tylko CPU i Vulkan. QNN wymaga zgodnego modelu ONNX.")
     }
     if (gpuBuild) {
         Text("Vulkan • eksperymentalnie. Po zmianie ponownie testuj i aktywuj GGUF. GPU współdzieli RAM.")
         TextButton(onClick = { update(options.copy(autoGpu = true, gpuLayers = 0, mmap = true)) }) {
-            Text((if (options.autoGpu) "✓ " else "") + "Xiaomi Pad 6 • automatycznie 0–8 warstw")
+            Text((if (options.autoGpu) "✓ " else "") + "Xiaomi Pad 6 • porównaj CPU i Vulkan (2, 4, 8 warstw)")
         }
-        Text("Automat uwzględnia rozmiar GGUF, wolny RAM i temperaturę. Przy spadku zapasu wraca do CPU.")
+        Text("Testuj i aktywuj porównuje dostępne warianty po dwa razy. Pomiar obejmuje uruchomienie i odpowiedź kontrolną. Przy spadku zapasu wraca do CPU.")
         listOf(0, 2, 4, 8).forEach { layers ->
             TextButton(onClick = { update(options.copy(gpuLayers = layers, autoGpu = false)) }) {
                 Text((if (!options.autoGpu && options.gpuLayers == layers) "✓ " else "") +

@@ -4,6 +4,7 @@ package pl.gov.obywatel.android.ai.assistant.data
 
 import ai.onnxruntime.*
 import pl.gov.obywatel.android.QnnHtp
+import pl.gov.obywatel.android.QnnProbe
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -12,11 +13,13 @@ import java.util.concurrent.CancellationException
 
 /** ONNX decoder for the pinned Qwen INT8 exports. Only the matching GGUF
  * vocabulary and chat template are loaded by llama.cpp, never its weights. */
-internal class OnnxQwenBridge(private val vocabulary: String, private val requestHtp: Boolean = false) : LlamaBridge {
+internal class OnnxQwenBridge(private val vocabulary: String, private val backend: String,
+    private val cacheDir: File, private val benchmark: Boolean) : LlamaBridge {
     private val tokenizer = LlamaJniBridge
     private val env = OrtEnvironment.getEnvironment()
     private var session: OrtSession? = null
     private var cache: OrtSession.Result? = null
+    private var probe: QnnProbe? = null
     private var accelerated = false
     private lateinit var cpuSession: () -> OrtSession
     private var threads = 1
@@ -38,7 +41,11 @@ internal class OnnxQwenBridge(private val vocabulary: String, private val reques
         val file = File(String(path, Charsets.UTF_8))
         tokenizer.load(handle, File(file.parentFile, vocabulary).absolutePath.toByteArray())
         fun open(htp: Boolean) = OrtSession.SessionOptions().use { options ->
-            if (htp) QnnHtp.register(options)
+            if (htp) {
+                QnnHtp.register(options, backend)
+                probe = QnnProbe(cacheDir)
+                probe?.start(options)
+            }
             options.setIntraOpNumThreads(threads)
             options.setInterOpNumThreads(1)
             options.setMemoryPatternOptimization(false)
@@ -46,11 +53,13 @@ internal class OnnxQwenBridge(private val vocabulary: String, private val reques
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
             env.createSession(file.absolutePath, options)
         }
-        val model = if (requestHtp && QnnHtp.available()) {
+        val model = if (backend in QnnHtp.backends) {
             try {
+                require(QnnHtp.available())
                 open(true).also { accelerated = true }
             } catch (e: Exception) {
-                if (!QnnHtp.retryable(e)) throw e
+                probe?.close(); probe = null
+                if (benchmark || !QnnHtp.retryable(e)) throw e
                 open(false)
             }
         } else open(false)
@@ -96,13 +105,24 @@ internal class OnnxQwenBridge(private val vocabulary: String, private val reques
                 } else prior.get(name.replaceFirst("past_key_values.", "present.")).get() as OnnxTensor
             }
             val result = try {
-                model.run(inputs)
-            } catch (e: OrtException) {
+                val evaluated = model.run(inputs)
+                try {
+                    probe?.verify(model)
+                    evaluated
+                } catch (e: Exception) {
+                    evaluated.close()
+                    throw e
+                } finally {
+                    probe?.close()
+                    probe = null
+                }
+            } catch (e: Exception) {
                 // A failed initial prompt can be retried without replaying emitted tokens.
-                if (!accelerated || prior != null || stopped) throw e
+                if (benchmark || !accelerated || prior != null || stopped || !QnnHtp.retryable(e)) throw e
                 accelerated = false
                 session = null
                 model.close()
+                probe?.close(); probe = null
                 val cpu = cpuSession()
                 session = cpu
                 cpu.run(inputs)
@@ -148,7 +168,7 @@ internal class OnnxQwenBridge(private val vocabulary: String, private val reques
 
     override fun close(handle: Long) {
         try { cache?.close() } finally {
-            try { session?.close() } finally { tokenizer.close(handle) }
+            try { session?.close() } finally { probe?.close(); tokenizer.close(handle) }
         }
     }
 }

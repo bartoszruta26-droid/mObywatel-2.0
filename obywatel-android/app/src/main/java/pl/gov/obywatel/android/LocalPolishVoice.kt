@@ -191,13 +191,16 @@ internal object LocalPolishVoice {
         val buffer = floatBuffer
         return FloatArray(buffer.remaining()).also { buffer.get(it) }
     }
-    private fun open(c: Context, graph: String, style: ReaderStyle): OrtSession {
+    private fun open(c: Context, graph: String, style: ReaderStyle, probe: QnnProbe? = null): OrtSession {
         return OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(style.threads.coerceIn(1, 4))
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
             if (graph == "speech_encoder" || graph == "conditional_decoder") {
                 when (style.backend) {
-                    "QNN" -> QnnHtp.register(options)
+                    in QnnHtp.backends -> {
+                        QnnHtp.register(options, style.backend)
+                        requireNotNull(probe).start(options)
+                    }
                     "NNAPI" -> options.addNnapi()
                     "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
                 }
@@ -211,9 +214,56 @@ internal object LocalPolishVoice {
     private suspend fun <T> voiceStage(c: Context, graph: String, style: ReaderStyle,
         trace: MutableList<String>, run: (OrtSession) -> T): T {
         val label = if (graph == "speech_encoder") "wejście" else "wyjście"
-        val candidates = when (style.backend) {
-            "QNN" -> if (QnnHtp.available()) listOf("QNN", "PAD") else listOf("PAD")
-            "NNAPI", "PAD" -> listOf(style.backend)
+        val prefs = c.getSharedPreferences("reader_voice", 0)
+        val cacheKey = "race-${BuildConfig.VERSION_CODE}-$graph-${style.slot}-${style.threads}"
+        fun execute(id: String): T {
+            val probe = if (id in QnnHtp.backends) QnnProbe(c.cacheDir) else null
+            try {
+                return open(c, graph, style.copy(backend = id), probe).use { session ->
+                    val result = run(session)
+                    try {
+                        probe?.verify(session)
+                        if (result is FloatArray) require(result.isNotEmpty() && result.all { it.isFinite() })
+                        result
+                    } catch (e: Exception) {
+                        (result as? AutoCloseable)?.close()
+                        throw e
+                    }
+                }
+            } finally { probe?.close() }
+        }
+        var mode = style.backend
+        if (mode == "AUTO") {
+            val cached = prefs.getString(cacheKey, null)
+            if (cached != null) mode = cached
+            else {
+                val race = BackendRace()
+                val variants = if (QnnHtp.available()) listOf("CPU") + QnnHtp.backends.keys else listOf("CPU")
+                val failed = mutableSetOf<String>()
+                for (id in variants + variants.reversed()) {
+                    currentCoroutineContext().ensureActive()
+                    if (id in failed) continue
+                    val snapshot = PadSnapshot.read(c)
+                    if (snapshot.low || (snapshot.thermal ?: 0) >= 3) break
+                    try {
+                        val start = System.nanoTime()
+                        val value = execute(id)
+                        (value as? AutoCloseable)?.close()
+                        race.record(id, System.nanoTime() - start)
+                    } catch (e: Exception) {
+                        if (!QnnHtp.retryable(e)) throw e
+                        failed.add(id)
+                    }
+                }
+                mode = race.winner() ?: "CPU"
+                if (race.winner() != null) prefs.edit().putString(cacheKey, mode).apply()
+                trace.add("$label • " + race.summary() +
+                    if (failed.isEmpty()) "" else " • pominięto " + failed.joinToString())
+            }
+        }
+        val candidates = when (mode) {
+            in QnnHtp.backends -> if (QnnHtp.available()) listOf(mode, "PAD") else listOf("PAD")
+            "NNAPI", "PAD" -> listOf(mode)
             else -> emptyList()
         }
         for (backend in candidates) {
@@ -221,12 +271,13 @@ internal object LocalPolishVoice {
             if (android.os.SystemClock.elapsedRealtime() < (retryAt[key] ?: 0L)) continue
             currentCoroutineContext().ensureActive()
             try {
-                val result = open(c, graph, style.copy(backend = backend)).use(run)
-                val provider = if (backend == "QNN") "QNN HTP" else "NNAPI"
-                trace.add("$label: żądanie $provider")
+                val result = execute(backend)
+                val provider = QnnHtp.labels[backend] ?: "żądanie NNAPI"
+                trace.add("$label: $provider")
                 return result
             } catch (e: Exception) {
                 if (!QnnHtp.retryable(e)) throw e
+                if (style.backend == "AUTO") prefs.edit().putString(cacheKey, "CPU").apply()
                 retryAt[key] = android.os.SystemClock.elapsedRealtime() + 120000L
             }
         }
@@ -301,7 +352,7 @@ internal object LocalPolishVoice {
             val ids = tokenize(JSONObject(asset(c, "tokenizer.json").readText()), text, language)
             val pcm = ByteBuffer.wrap(sample(c, style.slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
             val trace = mutableListOf<String>()
-            val selected = if (style.backend == "PAD" || style.backend == "QNN") {
+            val selected = if (style.backend in QnnHtp.backends || style.backend in listOf("PAD", "AUTO")) {
                 val state = PadSnapshot.read(c)
                 val minimum = if (graph == "language_model") 3500000000L else 1100000000L
                 val allow = !state.low && PadAcceleration.allowVoice(state.available, state.threshold,
@@ -310,7 +361,7 @@ internal object LocalPolishVoice {
                     threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
             } else style
             val encoded = voiceStage(c, "speech_encoder", selected, trace) { encoder ->
-                OnnxTensor.createTensor(env, pcm, longArrayOf(1, pcm.remaining().toLong())).use {
+                OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
                     encoder.run(mapOf("audio_values" to it))
                 }
             }

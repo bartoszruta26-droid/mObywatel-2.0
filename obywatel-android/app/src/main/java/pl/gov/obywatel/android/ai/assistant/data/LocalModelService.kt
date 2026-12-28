@@ -66,7 +66,7 @@ class LocalModelService : Service() {
             val vocabulary = data.readString()
             val engine = if (vocabulary != null) {
                 require(File(vocabulary).name == vocabulary && vocabulary.endsWith(".gguf"))
-                OnnxQwenBridge(vocabulary, data.readInt() != 0)
+                OnnxQwenBridge(vocabulary, data.readString() ?: "CPU", cacheDir, data.readInt() == 1)
             } else ConfiguredGgufBridge(data.readInt() != 0, data.readInt(), data.readInt(),
                 data.readInt() != 0, data.readInt() != 0, {}, data.readInt(), data.readInt() != 0,
                 pagedBatch = data.readInt(), fixedWindow = data.readInt() != 0, reducePrompt = data.readInt() != 0)
@@ -124,7 +124,8 @@ internal class RemoteModelBridge(
     private val distill: Boolean, private val chatML: Boolean, private val mode: Int,
     val adaptiveOutput: Boolean, private val report: (String) -> Unit,
     private val pagedBatch: Int, private val fixedWindow: Boolean,
-    private val onWindow: ((Int) -> Unit)?, private val onPrepared: ((String) -> Unit)?
+    private val onWindow: ((Int) -> Unit)?, private val onPrepared: ((String) -> Unit)?,
+    private val onnxBackend: String = "CPU", private val benchmark: Boolean = false
 ) : LlamaBridge {
     private val ready = CountDownLatch(1)
     @Volatile private var remote: IBinder? = null
@@ -190,7 +191,8 @@ internal class RemoteModelBridge(
                 it.writeInt(threads)
                 it.writeString(vocabulary)
                 if (vocabulary != null) {
-                    it.writeInt(if (context.getSharedPreferences("pad_llm", 0).getBoolean("qnnOnnx", false)) 1 else 0)
+                    it.writeString(onnxBackend)
+                    it.writeInt(if (benchmark) 1 else 0)
                 } else {
                     it.writeInt(if (map) 1 else 0)
                     it.writeInt(bits)

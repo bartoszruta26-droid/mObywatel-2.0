@@ -38,3 +38,22 @@ Osobno sprawdź rozmowę z włączonym odczytem Chatterbox.
 Weryfikacja pakietu po scaleniu z main: zadanie Android Vulkan APK
 musi zakończyć się sprawdzeniem podpisu i zależności libvulkan.so.
 Wybierz artefakt z tego samego SHA, z którego wykonano testy.
+
+## Automatyczny wybór
+
+Wybierz porównanie w ustawieniach, następnie „Testuj i aktywuj”. GGUF
+porównuje CPU i mieszane wykonanie Vulkan (2/4/8 warstw w granicach
+budżetu). Czat ONNX porównuje CPU oraz QNN GPU, DSP i HTP. Wynik to
+średnia z dwóch poprawnych prób w odwróconej kolejności, z kontrolą
+pliku i uruchomieniem. To pomiar aktywacji, a nie liczby tokenów na sekundę.
+
+Dla Chatterbox wybierz „Porównaj CPU i QNN”. Pierwszy odczyt wykonuje
+oddzielne pomiary etapów na tych samych wejściach. Wynik jest zapamiętany
+według wersji aplikacji, etapu, profilu i wątków. Po zmianie próbki użyj
+przycisku powtórzenia. Główny generator tokenów mowy pozostaje na CPU.
+
+Próby QNN wskazują odpowiednio libQnnGpu.so, libQnnDsp.so i libQnnHtp.so.
+Biblioteka DSP zawiera wariant V66 w tym APK. Możliwość jej użycia przez
+ONNX Runtime zależy od sterownika i grafu. Brak operatora QNN w profilu
+pierwszego wykonania wyklucza próbę. Profil nie potwierdza pełnego
+przeniesienia grafu ani konkretnej architektury sprzętu.

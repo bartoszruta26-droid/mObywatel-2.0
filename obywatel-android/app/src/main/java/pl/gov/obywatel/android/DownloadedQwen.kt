@@ -73,9 +73,15 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
         return pack.preset(prefs.getString(GGUF_PRESET, "AUTO"))
     }
 
+    private fun onnxMode(): String {
+        val p = context.getSharedPreferences("pad_llm", 0)
+        return p.getString("onnxMode", if (p.getBoolean("qnnOnnx", false)) "QNN" else "CPU") ?: "CPU"
+    }
+
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
         safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
-        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, preset: GgufPreset?): LlamaCppProvider {
+        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, preset: GgufPreset?,
+        backend: String = "CPU", benchmark: Boolean = false): LlamaCppProvider {
         val paged = preset != null
         val attempt = paged && prefs.getBoolean(GGUF_TRY, false)
         require(selectablePack(pack.key) == pack)
@@ -124,6 +130,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             RemoteModelBridge(context.applicationContext, if (pack.onnx) pack.parts.last().name else null,
                 safe || paged || options.mmap, if (safe) 16 else (preset?.bits ?: options.keyBits),
                 if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, report = engineReport,
+                onnxBackend = backend, benchmark = benchmark,
                 onPrepared = if (testing && paged) ({ label: String -> processLabel = label }) else null,
                 onWindow = if (!testing) ({ actual: Int ->
                     prefs.edit().putString("last_window_model", pack.key).putInt("last_window", actual).apply()
@@ -168,18 +175,52 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
         }
         processLabel = ""
         val timeout = if (pack.parts.first().size >= 1_000_000_000L) 300_000L else 120_000L
-        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
-            id, polishCheck = pack.isBielik, timeoutMs = timeout)
-        if (options.autoGpu && layers > 2 && !preflightFailure.get() &&
-            result in listOf(LlamaGenerationCheckResult.FAILED, LlamaGenerationCheckResult.NO_RESULT)) {
-            currentCoroutineContext().ensureActive()
-            val state = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
-            if (autoLayers(state) >= 2) {
-                layers = 2
-                report("Ponowny test Vulkan • 2 warstwy")
-                result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
-                    id, polishCheck = pack.isBielik, timeoutMs = timeout)
+        val mode = if (pack.onnx) onnxMode() else "CPU"
+        var backend = if (mode in QnnHtp.backends) mode else "CPU"
+        var scores = ""
+        val compare = if (pack.onnx) mode == "AUTO" else options.autoGpu && layers > 0
+        suspend fun checkCandidate(count: Int, name: String, strict: Boolean) =
+            LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, count, report,
+                preset = preset, backend = name, benchmark = strict),
+                id, polishCheck = pack.isBielik, timeoutMs = timeout)
+        var result = if (compare) {
+            val variants = if (pack.onnx) listOf("CPU") + QnnHtp.backends.keys
+                else listOf("CPU") + listOf(2, 4, 8).filter { it <= layers }.map { "VK$it" }
+            val race = BackendRace()
+            val failed = mutableSetOf<String>()
+            for (name in variants + variants.reversed()) {
+                currentCoroutineContext().ensureActive()
+                if (name in failed) continue
+                val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+                val count = name.removePrefix("VK").toIntOrNull() ?: 0
+                if (snapshot.low || (snapshot.thermal ?: 0) >= 3 || (count > 0 && count > autoLayers(snapshot))) {
+                    failed.add(name)
+                    continue
+                }
+                report("Pomiar • $name")
+                val started = System.nanoTime()
+                val trial = checkCandidate(count, if (pack.onnx) name else "CPU", true)
+                val elapsed = System.nanoTime() - started
+                if (preflightFailure.get()) return@runOrBusy false
+                if (trial == LlamaGenerationCheckResult.GENERATED_TEXT) race.record(name, elapsed)
+                else failed.add(name)
             }
+            val winner = race.winner()
+            if (winner == null) {
+                report("Brak dwóch poprawnych prób. Sprawdź pamięć i temperaturę.")
+                return@runOrBusy false
+            }
+            layers = winner.removePrefix("VK").toIntOrNull() ?: 0
+            backend = if (pack.onnx) winner else "CPU"
+            scores = " • średnio: " + race.summary() +
+                if (failed.isEmpty()) "" else " • pominięto: " + failed.joinToString()
+            LlamaGenerationCheckResult.GENERATED_TEXT
+        } else checkCandidate(layers, backend, backend != "CPU")
+        if (pack.onnx && backend != "CPU" && !preflightFailure.get() &&
+            result != LlamaGenerationCheckResult.GENERATED_TEXT) {
+            backend = "CPU"
+            scores = " • wybrany QNN niedostępny"
+            result = checkCandidate(0, backend, false)
         }
         if (!preflightFailure.get() && !pack.onnx && (paged || pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
@@ -189,11 +230,12 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
                 id, polishCheck = pack.isBielik, timeoutMs = timeout)
         }
         activationMode = when {
+            pack.onnx -> QnnHtp.labels[backend] ?: "CPU"
             preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.describe(ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), AssistantPreferences.replyProfile(context).contextTokens))
             safe -> "Tryb zgodności • CPU, FP16, mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
-        } + processLabel
+        } + processLabel + scores
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
             if (!preflightFailure.get()) report(when (result) {
                 LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."
@@ -207,6 +249,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
             context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
                 .edit().putString("checked", pack.key)
                 .putString("safe_pack", if (safe) pack.key else null)
+                .putString("tested_onnx", backend)
+                .putString("tested_mode", mode)
+                .putString("tested_hash", pack.parts.first().hash)
                 .putBoolean("tested_auto", options.autoGpu)
                 .putInt("tested_layers", if (safe) 0 else layers).commit().also {
                     if (!it) report("Nie udało się zapisać wyboru modelu.")
@@ -249,7 +294,11 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
                         now.thermal == null || now.thermal >= 2 -> minOf(4, threads)
                         else -> threads
                     }, false, preset = preset, engineReport = { lastFailure = it }, report = { lastFailure = "$it Wybrane okno: $window tokenów." },
-                        longReply = longReply, layers = if (useGpu) tested else 0)
+                        longReply = longReply, layers = if (useGpu) tested else 0,
+                        backend = if (pack.onnx && (now.thermal ?: 0) < 3 &&
+                            prefs.getString("tested_mode", null) == onnxMode() &&
+                            prefs.getString("tested_hash", null) == pack.parts.first().hash)
+                            prefs.getString("tested_onnx", "CPU") ?: "CPU" else "CPU")
                     LlamaLocalReply.generate(engine, id, input, prior, onPreview = progress, onMetrics = record,
                         profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx)
                 }
