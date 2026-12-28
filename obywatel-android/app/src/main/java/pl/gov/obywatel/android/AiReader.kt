@@ -40,8 +40,12 @@ internal fun AiReaderPanel(text: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
-    var engine by remember { mutableStateOf("") }
-    var voice by remember { mutableStateOf("") }
+    val prefs = remember { context.getSharedPreferences("reader_voice", 0) }
+    var guide by remember { mutableStateOf(false) }
+    var refresh by remember { mutableStateOf(0) }
+    var studio by remember { mutableStateOf(prefs.getBoolean("studio", true)) }
+    var engine by remember { mutableStateOf(prefs.getString("engine", "").orEmpty()) }
+    var voice by remember { mutableStateOf(prefs.getString("voice", "").orEmpty()) }
     var engines by remember { mutableStateOf(emptyMap<String, String>()) }
     var voices by remember { mutableStateOf(emptyMap<String, String>()) }
     var source by remember { mutableStateOf("") }
@@ -54,7 +58,7 @@ internal fun AiReaderPanel(text: String) {
     val languages = remember { mapOf("pl" to "Polski", "en" to "Angielski", "de" to "Niemiecki",
         "fr" to "Francuski", "es" to "Hiszpański", "uk" to "Ukraiński", "it" to "Włoski",
         "cs" to "Czeski", "pt" to "Portugalski", "ru" to "Rosyjski") }
-    fun request() = ReadingJob(text, engine, voice, source, target, speed)
+    fun request() = ReadingJob(text, engine, voice, source, target, speed, studio)
     fun command(action: String) {
         status = ""
         if (action == "play" && text.isBlank()) { status = "Wprowadź tekst"; return }
@@ -82,7 +86,7 @@ internal fun AiReaderPanel(text: String) {
     Column {
         OutlinedButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Lektor AI ▴" else "Lektor AI ▾") }
         if (expanded) {
-            LaunchedEffect(engine) {
+            LaunchedEffect(engine, refresh) {
                 voices = emptyMap()
                 try {
                     context.withSpeech(engine) { speech ->
@@ -92,12 +96,47 @@ internal fun AiReaderPanel(text: String) {
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { status = "Sprawdź silnik TTS w ustawieniach Androida" }
             }
-            Text("Piper wymaga zainstalowanego silnika Android TTS z głosem Piper. Lista obejmuje głosy lokalne.")
+            OutlinedButton(onClick = { guide = !guide }) { Text("Jak zainstalować głos neuronowy Piper?") }
+            if (guide) {
+                Text("1. Jeśli masz już silnik z polskim głosem Piper, przejdź do kroku 3. W przeciwnym razie otwórz wydania HayaiTTS. Sprawdź zgodność z telefonem i zainstaluj APK z oficjalnego wydania stabilnego.")
+                TextButton(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/HayaiApp/HayaiTTS/releases/latest"))) }
+                        .onFailure { status = "Otwórz github.com/HayaiApp/HayaiTTS/releases w przeglądarce" }
+                }) { Text("Wydania HayaiTTS na GitHubie") }
+                Text("2. Otwórz HayaiTTS. W katalogu Browse znajdź Polish lub pl_PL, pobierz model Piper i odsłuchaj go w silniku. Ustaw go jako aktywny głos.")
+                Text("3. W ustawieniach Androida wyszukaj Synteza mowy. Sprawdź dostępność silnika. Po powrocie odśwież listę i wybierz poniżej silnik oraz polski głos lokalny.")
+                TextButton(onClick = {
+                    runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                        .onFailure { status = "Otwórz ręcznie ustawienia telefonu i wyszukaj Synteza mowy" }
+                }) { Text("Ustawienia syntezy mowy") }
+                TextButton(onClick = {
+                    engine = ""; voice = ""; source = "pl"; target = ""; refresh++
+                    status = "Wybierz silnik i głos z odświeżonej listy"
+                }) { Text("Odśwież silniki i ustaw język polski") }
+                Text("4. Porównaj głosy na tej samej próbce. Próbka zastąpi trwający odczyt. Po wyborze zapisz ustawienia.")
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Switch(checked = studio, onCheckedChange = { studio = it })
+                Text(" Odczyt 96 kHz • SoXR VHQ")
+            }
+            Text("Model głosu nadaje intonację. Tryb 96 kHz przelicza gotową mowę i może wydłużyć przerwy. Android może zmienić częstotliwość na wyjściu.")
             ReaderChoice("Silnik", engine, mapOf("" to "Domyślny") + engines) { engine = it; voice = "" }
             ReaderChoice("Język", source, mapOf("" to "Wykryj automatycznie") + languages) { source = it; voice = "" }
             ReaderChoice("Tłumaczenie", target, mapOf("" to "Wyłączone") + languages) { target = it; voice = "" }
             if (target.isNotEmpty()) Text("ML Kit może pobrać model językowy. Tłumaczenie obejmie też eksport.")
             ReaderChoice("Głos", voice, mapOf("" to "Dobierz do języka") + voices) { voice = it }
+            TextButton(onClick = {
+                val sample = request().copy(text = "Dzień dobry! Czy słyszysz różnicę? Weź spokojny wdech, a potem powoli wypuść powietrze.",
+                    source = "pl", target = "")
+                runCatching { ReaderControl.send(context, "play", sample) }
+                    .onFailure { status = "Nie udało się uruchomić próbki" }
+            }) { Text("Odsłuchaj polską próbkę") }
+            TextButton(onClick = {
+                prefs.edit().putString("engine", engine).putString("voice", voice)
+                    .putBoolean("studio", studio).apply()
+                status = "Zapisano silnik, głos i tryb odczytu"
+            }) { Text("Zapisz wybór głosu i trybu") }
             Text("Tempo ${(speed * 100).toInt()}%")
             Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f)
             Text(ReaderControl.status.value)
@@ -117,6 +156,7 @@ internal fun AiReaderPanel(text: String) {
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
                     .onFailure { status = "Brak rozpoznawania mowy" }
             }) { Text("Polecenie głosowe") }
+            Text("WAV i FLAC • 96 kHz / 24 bity. MP3 • 48 kHz / 320 kb/s. AAC i OGG • 48 kHz. Eksport zawsze z SoXR VHQ.")
             ReaderChoice("Format", format.name, AudioExport.entries.associate { it.name to it.name }) {
                 format = AudioExport.valueOf(it)
             }

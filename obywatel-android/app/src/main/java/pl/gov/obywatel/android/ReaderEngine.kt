@@ -18,10 +18,10 @@ import java.util.Locale
 import java.util.UUID
 
 internal data class ReadingJob(val text: String, val engine: String, val voice: String,
-    val source: String, val target: String, val speed: Float)
+    val source: String, val target: String, val speed: Float, val highQuality: Boolean = true)
 
 internal enum class AudioExport(val codec: String, val mime: String) {
-    WAV("pcm_s16le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
+    WAV("pcm_s24le", "audio/wav"), MP3("libmp3lame", "audio/mpeg"),
     FLAC("flac", "audio/flac"), AAC("aac", "audio/aac"), OGG("libvorbis", "audio/ogg")
 }
 
@@ -76,7 +76,7 @@ internal suspend fun <T> Context.withSpeech(pkg: String, block: suspend (TextToS
 
 internal fun TextToSpeech.localVoices() = voices.orEmpty().filter {
     !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty()
-}.sortedBy { it.name }
+}.sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.name })
 
 internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     prepared: Pair<String, List<String>>? = null, start: Int = 0,
@@ -90,6 +90,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         check(selected != null && speech.setVoice(selected) == TextToSpeech.SUCCESS) {
             "Brak lokalnego głosu dla $lang. Zmień głos lub silnik."
         }
+        check(selected.locale.language == locale.language) { "Wybierz głos dla języka $lang" }
         speech.setSpeechRate(job.speed)
         parts.forEachIndexed { index, part ->
             if (index < start) return@forEachIndexed
@@ -102,13 +103,65 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 override fun onError(key: String?) { if (key == id) done.complete(false) }
                 override fun onStop(key: String?, interrupted: Boolean) = onError(key)
             })
-            val result = if (folder == null) speech.speak(part, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
-                else speech.synthesizeToFile(part, Bundle(), File(folder, "$index.wav"), id)
-            check(result == TextToSpeech.SUCCESS && withTimeoutOrNull(180000) { done.await() } == true) {
-                "Silnik przerwał syntezę"
+            val preview = folder == null && job.highQuality
+            val file = if (preview) File(cacheDir, "reader-$id.wav") else File(folder, "$index.wav")
+            try {
+                val result = if (folder == null && !preview) speech.speak(part, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+                    else speech.synthesizeToFile(part, Bundle(), file, id)
+                check(result == TextToSpeech.SUCCESS && withTimeoutOrNull(180000) { done.await() } == true) {
+                    "Silnik przerwał syntezę"
+                }
+                if (preview) playStudio(file)
+            } finally {
+                if (preview) file.delete()
             }
         }
     }
+}
+
+internal fun readerEncoding(format: AudioExport): Array<String> {
+    val rate = when (format) {
+        AudioExport.MP3, AudioExport.AAC, AudioExport.OGG -> 48000
+        else -> 96000
+    }
+    val extras = when (format) {
+        AudioExport.FLAC -> arrayOf("-sample_fmt", "s32", "-bits_per_raw_sample", "24")
+        AudioExport.MP3 -> arrayOf("-b:a", "320k")
+        else -> emptyArray<String>()
+    }
+    return arrayOf("-af", "aresample=$rate:resampler=soxr:precision=28", "-ar", rate.toString(),
+        "-c:a", format.codec, *extras)
+}
+
+private suspend fun playStudio(input: File) {
+    val output = File(input.parentFile, input.nameWithoutExtension + "-96.wav")
+    try {
+        withContext(Dispatchers.IO) {
+            val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-i", input.path,
+                "-vn", *readerEncoding(AudioExport.WAV), output.path))
+            check(ReturnCode.isSuccess(session.returnCode) && output.length() > 44) {
+                "Błąd SoXR 96 kHz. Wyłącz tryb 96 kHz i spróbuj ponownie."
+            }
+        }
+        val player = android.media.MediaPlayer()
+        try {
+            val done = CompletableDeferred<Unit>()
+            player.setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            player.setOnCompletionListener { done.complete(Unit) }
+            player.setOnErrorListener { _, _, _ ->
+                done.completeExceptionally(IllegalStateException("Wyłącz tryb 96 kHz na tym urządzeniu"))
+                true
+            }
+            player.setOnPreparedListener { it.start() }
+            player.setDataSource(output.path)
+            player.prepareAsync()
+            check(withTimeoutOrNull(300000L) { done.await() } != null) { "Przekroczono czas odtwarzania" }
+        } finally { player.release() }
+    } catch (e: LinkageError) {
+        throw IllegalStateException("Brak biblioteki SoXR. Wyłącz tryb 96 kHz.", e)
+    } finally { output.delete() }
 }
 
 internal suspend fun Context.exportSpeech(job: ReadingJob, format: AudioExport, uri: Uri,
@@ -126,7 +179,7 @@ internal suspend fun Context.exportSpeech(job: ReadingJob, format: AudioExport, 
             val manifest = File(dir, "parts.txt").apply { writeText(list.toString()) }
             val output = File(dir, "reader.${format.name.lowercase()}")
             val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-f", "concat",
-                "-i", manifest.absolutePath, "-vn", "-ar", "44100", "-c:a", format.codec, output.absolutePath))
+                "-i", manifest.absolutePath, "-vn", *readerEncoding(format), output.absolutePath))
             check(ReturnCode.isSuccess(session.returnCode) && output.length() > 0) { "Błąd kodowania $format" }
             ensureActive()
             checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { stream ->
