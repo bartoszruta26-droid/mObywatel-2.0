@@ -8,12 +8,20 @@ import pl.gov.obywatel.android.ai.assistant.data.prepareLongPrompt
 
 class ContextTest {
     @Test fun windowIsIndependentOfModel() {
-        assertEquals(8192, ggufWindow(8192, 1024, 1024, true, false, 1))
-        assertEquals(1024, ggufWindow(8192, 1024, 1024, false, false, 1))
-        assertEquals(1024, ggufWindow(32768, 4096, 4096, true, true, null))
-        assertEquals(1024, ggufWindow(32768, 4096, 4096, true, false, 3))
-        assertEquals(2048, ggufWindow(-1, 2048, 4096, true, false, null))
-        assertEquals(32768, ggufWindow(32768, 1024, 4096, true, false, 0))
+        for (manual in contextSizes.drop(1)) {
+            assertEquals(manual, ggufWindow(manual, 1024))
+            assertEquals(manual, ggufWindow(manual, 8192))
+        }
+        assertEquals(8192, ggufWindow(0, 8192))
+        assertEquals(4096, ggufWindow(-1, 4096))
+    }
+
+    @Test fun disabledLegalSourcesNeverReadDocuments() {
+        val plan = LegalContext.optionalPlan(false,
+            pl.gov.obywatel.android.ai.assistant.data.LocalReplyProfile.STANDARD,
+            emptyList(), "Prawo", "Prawo") { error("Disabled source was read") }
+        assertTrue(plan.sources.isEmpty())
+        assertFalse(plan.insufficient)
     }
 
     @Test fun splitKeepsEveryCharacter() {

@@ -42,7 +42,7 @@ struct FileCloser {
 void acquireBackend();
 void releaseBackend();
 
-int qwenContext(const llama_model * model, int requested, llama_context_params & params, int keyBits, bool attempt) {
+int qwenContext(const llama_model * model, int requested, llama_context_params & params, int keyBits, bool fixedWindow) {
     char arch[32]{};
     const int length = llama_model_meta_val_str(model, "general.architecture", arch, sizeof arch);
     if (length <= 0 || length >= int(sizeof arch) || !qwen_budget::supported(arch)) return requested;
@@ -58,7 +58,7 @@ int qwenContext(const llama_model * model, int requested, llama_context_params &
         dimension("key_length"), dimension("value_length"));
     uint64_t available = 0;
     const bool measured = qwen_budget::availableBytes(available);
-    const int limit = attempt ? std::min(requested, static_cast<int>(llama_model_n_ctx_train(model))) :
+    const int limit = fixedWindow ? std::min(requested, static_cast<int>(llama_model_n_ctx_train(model))) :
         qwen_budget::selectContext(requested, llama_model_n_ctx_train(model),
                                                  unit, measured, available);
     if (limit < 128) throw std::bad_alloc();
@@ -74,7 +74,7 @@ struct Session {
     bool useMap = true;
     int keyBits = 16;
     int pagedBatch = 0;
-    bool tryAllocation = false;
+    bool fixedWindow = false;
     int gpuLayers = 0;
     bool distill = false;
     bool forceChatML = false;
@@ -358,7 +358,9 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         if (llama_model_has_encoder(session->model) || !llama_model_has_decoder(session->model))
             throw std::invalid_argument("Unsupported model architecture");
         auto contextParameters = llama_context_default_params();
-        session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters, session->keyBits, session->tryAllocation);
+        if (session->fixedWindow && llama_model_n_ctx_train(session->model) < static_cast<uint32_t>(session->contextTokens))
+            throw std::invalid_argument("Requested window exceeds model context");
+        session->contextTokens = qwenContext(session->model, session->contextTokens, contextParameters, session->keyBits, session->fixedWindow);
         checkCancelled(*session);
         contextParameters.n_ctx = session->contextTokens;
         contextParameters.n_batch = std::min(session->contextTokens, 256);
@@ -380,15 +382,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_load(JNIEnv * env,
         contextParameters.abort_callback_data = session.get();
         session->context = llama_init_from_model(session->model, contextParameters);
         checkCancelled(*session);
-        // Retry only failed context allocations, never a partially generated reply.
-        while (!session->context && session->pagedBatch && session->contextTokens > 512) {
-            session->contextTokens = std::max(session->contextTokens / 2, 512);
-            contextParameters.n_ctx = session->contextTokens;
-            contextParameters.n_batch = 64;
-            contextParameters.n_ubatch = 32;
-            session->context = llama_init_from_model(session->model, contextParameters);
-            checkCancelled(*session);
-        }
+        // Retry only the cache format, preserving the selected context.
         if (!session->context && session->pagedBatch && contextParameters.type_v != GGML_TYPE_F16) {
             // Fall back without re-reading the weights on backends lacking quantized V.
             contextParameters.type_v = GGML_TYPE_F16;
@@ -483,7 +477,7 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_prepare(
         if (written != needed) throw std::runtime_error("Template formatting failed");
         if (qwen) formatted += session->inThought ? "<think>\n" : "<think>\n\n</think>\n\n";
         const auto tokens = tokenize(vocab, formatted, true, session->requestedTokens);
-        if (session->pagedBatch && session->adaptiveOutput &&
+        if ((session->fixedWindow || session->pagedBatch) && session->adaptiveOutput &&
                 tokens.size() + static_cast<size_t>(std::min(96, int(maxOutputTokens))) > size_t(session->contextTokens))
             throw PromptFull{};
         if (session->adaptiveOutput) {
@@ -673,15 +667,15 @@ Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_piece(JNIEnv * env
 
 extern "C" JNIEXPORT void JNICALL
 Java_pl_gov_obywatel_android_ai_assistant_data_LlamaJniBridge_configurePaging(
-        JNIEnv * env, jobject, jlong handle, jint batch, jboolean attempt) {
+        JNIEnv * env, jobject, jlong handle, jint batch, jboolean fixed) {
     translated<int>(env, 0, [&] {
         const auto session = getSession(handle);
         std::lock_guard<std::mutex> guard(session->operation);
-        if (session->model || !session->useMap || session->gpuLayers ||
-                (batch != 64 && batch != 128 && batch != 256))
+        if (session->model || (batch != 0 && (!session->useMap || session->gpuLayers ||
+                (batch != 64 && batch != 128 && batch != 256))))
             throw std::invalid_argument("Invalid paging profile");
         session->pagedBatch = batch;
-        session->tryAllocation = attempt == JNI_TRUE;
+        session->fixedWindow = fixed == JNI_TRUE;
         return 0;
     });
 }

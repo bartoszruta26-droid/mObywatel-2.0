@@ -55,6 +55,8 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
     private val id = LlmModelId(pack.key)
     private val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
     @Volatile private var processLabel = ""
+    @Volatile var lastFailure: String? = null
+        private set
     var activationMode = ""
         private set
 
@@ -113,12 +115,12 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 paged || (!safe && options.mmap), if (safe) 16 else (preset?.bits ?: options.keyBits),
                 if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, engineReport,
                 onPrepared = if (testing && paged) ({ processLabel = processMemoryLabel() }) else null,
-                onWindow = if (paged && !testing) ({ actual: Int ->
+                onWindow = if (!testing) ({ actual: Int ->
                     prefs.edit().putString("last_window_model", pack.key).putInt("last_window", actual).apply()
                 }) else null,
-                tryAllocation = attempt, reducePrompt = paged && !testing,
+                fixedWindow = !testing, reducePrompt = !testing,
                 pagedBatch = if (safe && paged) 64 else (preset?.batch ?: 0),
-                adaptiveOutput = longReply || paged, qwenMode = when {
+                adaptiveOutput = longReply || paged || !testing, qwenMode = when {
                     !supportsThinking -> 0
                     !testing && prefs.getBoolean("native_thinking", true) -> 2
                     else -> 1
@@ -152,7 +154,7 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 id, polishCheck = pack.repo == BIELIK_REPO)
         }
         activationMode = when {
-            preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.describe(prefs.getInt(GGUF_CONTEXT, 0))
+            preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.describe(ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), AssistantPreferences.replyProfile(context).contextTokens))
             safe -> "Tryb zgodności • CPU, FP16, bez mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
@@ -177,44 +179,38 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
 
     suspend fun reply(question: String, history: List<pl.gov.obywatel.android.ai.assistant.domain.LlmMessage>, preview: (String) -> Unit, metrics: (LocalReplyMetrics) -> Unit): String? =
         LocalInferenceAdmission.shared.runOrBusy({ null }) {
-            if (question.length > 120_000 && pagingPreset() != null)
+            lastFailure = null
+            if (question.length > 120_000 && !pack.onnx)
                 return@runOrBusy "Tekst przekracza 120 000 znaków. Podziel go na mniejsze dokumenty."
             val requested = AssistantPreferences.replyProfile(context)
             val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
-            val mode = PadOptions.read(context).mode
             val preset = pagingPreset()
-            val paged = preset != null
-            val cap = snapshot.cap(mode, pack.ramBudget(paged))
             val longReply = supportsThinking && prefs.getBoolean("long_qwen", true)
             val selectedOutput = prefs.getInt("qwen_max_output", 0)
-            val target = if (!paged && longReply && requested == LocalReplyProfile.STANDARD &&
-                snapshot.cap(PadMode.PAD, pack.requiredRam) >= 4096) LocalReplyProfile.MAIL else requested
-            val profile = limitedProfile(target, when {
-                pack.onnx -> minOf(cap, 2048)
-                preset != null -> minOf(cap, preset.tokens)
-                else -> cap
-            })
-            val window = if (preset == null) profile.contextTokens else ggufWindow(
-                prefs.getInt(GGUF_CONTEXT, 0), preset.tokens, cap, prefs.getBoolean(GGUF_TRY, false),
-                snapshot.low, snapshot.thermal)
+            val profile = if (pack.onnx) limitedProfile(requested, 2048) else requested
+            val window = if (pack.onnx) profile.contextTokens
+                else ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), profile.contextTokens)
+            if (!pack.onnx && (snapshot.low || (snapshot.thermal ?: 0) >= 4)) {
+                lastFailure = "Android zgłasza brak pamięci lub przegrzanie. Zachowano okno $window tokenów."
+                return@runOrBusy null
+            }
             val threads = AssistantPreferences.effectiveInferenceThreads(context)
             val engine = provider(window, when {
                 (snapshot.thermal ?: 0) >= 3 || snapshot.low -> minOf(2, threads)
                 snapshot.thermal == null || snapshot.thermal >= 2 -> minOf(4, threads)
                 else -> threads
-            }, false, preset = preset, longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
+            }, false, preset = preset, report = { lastFailure = "$it Wybrane okno: $window tokenów." },
+                longReply = longReply, layers = if (pack.onnx || (snapshot.thermal ?: 0) >= 3 || snapshot.low) 0
                 else prefs.getInt("tested_layers", 0).takeIf {
                     it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
                 } ?: 0)
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
-                if (!paged && question.length > profile.questionChars && profile != requested)
-                    return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
-                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = paged)
+                LlamaLocalReply.generate(engine, id, question, history, onPreview = preview, onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx)
             } else {
                 val input = try {
                     withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
                         val prompt = client.translate(question).await()
-                        val turns = (if (paged) LlamaLocalReply.contextHistory(history, prompt.length)
+                        val turns = (if (!pack.onnx) LlamaLocalReply.contextHistory(history, prompt.length)
                             else LlamaLocalReply.boundedHistory(history, profile)).map { message ->
                             val part = message.content.single() as LlmContentPart.PlainText
                             LlmMessage(message.role, listOf(LlmContentPart.PlainText(client.translate(part.text).await())))
@@ -225,10 +221,10 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 catch (_: Exception) {
                     return@runOrBusy "Nie udało się przetłumaczyć pytania. Sprawdź Wi-Fi lub wyłącz tłumaczenie ML Kit."
                 }
-                if (input.first.isBlank() || input.first.length > (if (paged) 120_000 else profile.questionChars))
+                if (input.first.isBlank() || input.first.length > (if (!pack.onnx) 120_000 else profile.questionChars))
                     return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
                 val answer = LlamaLocalReply.generate(engine, id, input.first, input.second,
-                    onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = paged) ?: return@runOrBusy null
+                    onMetrics = metrics, profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx) ?: return@runOrBusy null
                 try {
                     withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
                         it.translate(answer).await().also { text -> require(text.isNotBlank()) }

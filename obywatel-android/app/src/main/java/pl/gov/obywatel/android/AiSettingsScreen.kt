@@ -304,11 +304,9 @@ internal fun AiSettingsScreen(
             }
             val ceiling = if (longReply && replyProfile == LocalReplyProfile.STANDARD) LocalReplyProfile.MAIL else replyProfile
             val output = LlamaLocalReply.outputBudget(ceiling, longReply, selectedOutput)
-            Text("Do $output tokenów na analizę i wynik. Historia i pytanie zajmują część kontekstu. Pamięć i temperatura mogą obniżyć limit.")
+            Text("Do $output tokenów na analizę i wynik. Historia i pytanie zajmują część kontekstu. Dla pobranych GGUF obowiązuje ustawiony stały kontekst.")
             if (longReply && selectedOutput >= ceiling.contextTokens)
                 Text("Wybrany limit przekracza wolny kontekst. Wybierz większy profil generowania.")
-            if (longReply && replyProfile == LocalReplyProfile.STANDARD)
-                Text("Przy wystarczającej pamięci profil standardowy rozszerzy kontekst do 4096 tokenów.")
             Text("Thinking • rozumowanie Qwen3 i Qwen3.8 Distill (GGUF)")
             Switch(checked = thinking, onCheckedChange = {
                 localPrefs.edit().putBoolean("native_thinking", it).apply()

@@ -43,16 +43,19 @@ internal class ConfiguredGgufBridge(private val map: Boolean, private val bits: 
     private val report: (String) -> Unit, private val qwenMode: Int = 0,
     val adaptiveOutput: Boolean = false, private val pagedBatch: Int = 0,
     private val onWindow: ((Int) -> Unit)? = null,
-    private val tryAllocation: Boolean = false, private val reducePrompt: Boolean = false,
+    private val fixedWindow: Boolean = false, private val reducePrompt: Boolean = false,
     private val onPrepared: (() -> Unit)? = null) :
     LlamaBridge by LlamaJniBridge {
     override fun activeContext(handle: Long, requested: Int): Int =
-        LlamaJniBridge.activeContext(handle, requested).also { onWindow?.invoke(it) }
+        LlamaJniBridge.activeContext(handle, requested).also {
+            check(!fixedWindow || it == requested) { "Unexpected context change" }
+            onWindow?.invoke(it)
+        }
 
     override fun load(handle: Long, path: ByteArray) {
         try {
             LlamaJniBridge.configureMemory(handle, map, bits, layers, distill, chatML, qwenMode, adaptiveOutput)
-            if (pagedBatch > 0) LlamaJniBridge.configurePaging(handle, pagedBatch, tryAllocation)
+            if (pagedBatch > 0 || fixedWindow) LlamaJniBridge.configurePaging(handle, pagedBatch, fixedWindow)
             LlamaJniBridge.load(handle, path)
         } catch (e: java.util.concurrent.CancellationException) { throw e }
         catch (e: Exception) {

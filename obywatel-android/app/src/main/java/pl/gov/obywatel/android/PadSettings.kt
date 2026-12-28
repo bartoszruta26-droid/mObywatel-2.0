@@ -84,6 +84,29 @@ internal fun limitedProfile(requested: LocalReplyProfile, cap: Int): LocalReplyP
 
 @Composable
 internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
+    val prefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
+    var legal by remember(prefs) { mutableStateOf(prefs.getBoolean(LEGAL_CONTEXT_ENABLED, true)) }
+    Text("Korzystaj z Informacji prawnych w rozmowie lokalnej")
+    Switch(checked = legal, onCheckedChange = {
+        legal = it
+        prefs.edit().putBoolean(LEGAL_CONTEXT_ENABLED, it).apply()
+    })
+    Text("Zmiana dotyczy kolejnych pytań. Wcześniejsze odpowiedzi pozostają w historii.")
+    var manual by remember(prefs) { mutableIntStateOf(prefs.getInt(GGUF_CONTEXT, 0)) }
+    var openWindow by remember { mutableStateOf(false) }
+    TextButton(onClick = { openWindow = true }) {
+        Text("Stały kontekst GGUF • " + if (manual == 0) "z profilu odpowiedzi (${requested.contextTokens})" else "$manual tokenów")
+        DropdownMenu(expanded = openWindow, onDismissRequest = { openWindow = false }) {
+            contextSizes.forEach { size ->
+                DropdownMenuItem(text = { Text(if (size == 0) "Z profilu odpowiedzi" else "$size tokenów") }, onClick = {
+                    manual = size
+                    prefs.edit().putInt(GGUF_CONTEXT, size).apply()
+                    openWindow = false
+                })
+            }
+        }
+    }
+    Text("Jeśli zabraknie pamięci, generowanie zatrzyma się bez zmiany okna. Duże okna mogą spowodować zamknięcie aplikacji.")
     var options by remember { mutableStateOf(PadOptions.read(context)) }
     var sample by remember { mutableStateOf<PadSnapshot?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -100,7 +123,7 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
             Text((if (mode == options.mode) "✓ " else "") + mode.label)
         }
     }
-    Text("Profil 8 + 8 GB zmniejsza kontekst przy małej ilości wolnej wymiany. Android zarządza wymianą. Limit wag wynika wyłącznie z RAM.")
+    Text("Android zarządza pamięcią wymiany. Profil pamięci nie zmniejsza okna pobranych modeli GGUF.")
     Text("Na początek wybierz Qwen3 4B Q4_K_M i profil Poczta (4096). Dla 8B zacznij od 1024. Modele 14B i 32B mogą przekroczyć budżet.")
     Text("GGUF • mapowanie mmap bez blokowania stron")
     Switch(checked = options.mmap, onCheckedChange = { update(options.copy(mmap = it)) })
@@ -131,13 +154,8 @@ internal fun PadSettings(context: Context, requested: LocalReplyProfile) {
         Text("Presja RAM • " + (if (s.low) "wysoka" else "normalna") +
             " • stan termiczny Androida (0–6) " + (s.thermal?.toString() ?: "brak danych"))
         activeQwen(context)?.let { pack ->
-            val limit = minOf(s.cap(options.mode, pack.requiredRam), if (pack.onnx) 2048 else 40960)
-            val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
-            val paged = prefs.getBoolean(PAGED_GGUF, false) && pack.canPage(s.total, android.os.Process.is64Bit())
-            val window = if (paged) ggufWindow(prefs.getInt(GGUF_CONTEXT, 0),
-                pack.preset(prefs.getString(GGUF_PRESET, "AUTO")).tokens, s.cap(options.mode, pack.ramBudget(true)),
-                prefs.getBoolean(GGUF_TRY, false), s.low, s.thermal)
-                else limitedProfile(requested, limit).contextTokens
+            val window = if (pack.onnx) limitedProfile(requested, 2048).contextTokens
+                else ggufWindow(manual, requested.contextTokens)
             Text("${pack.title} • pliki ${mb(pack.parts.sumOf { it.size })} • kontekst do $window tokenów")
         }
     }

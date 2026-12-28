@@ -29,6 +29,10 @@ internal object LegalContext {
 
     data class Plan(val history: List<LlmMessage>, val sources: String, val insufficient: Boolean = false)
 
+    fun optionalPlan(enabled: Boolean, profile: LocalReplyProfile, history: List<LlmMessage>,
+                     input: String, question: String, documents: () -> List<Pair<String, String>>): Plan =
+        if (enabled) plan(profile, history, input, question, documents()) else Plan(history, "")
+
     fun plan(profile: LocalReplyProfile, history: List<LlmMessage>, input: String, question: String,
         documents: List<Pair<String, String>>): Plan {
         val query = terms(question)

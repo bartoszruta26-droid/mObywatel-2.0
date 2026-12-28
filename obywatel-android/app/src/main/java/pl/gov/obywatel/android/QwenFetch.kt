@@ -170,10 +170,10 @@ internal fun QwenDownloads(context: Context) {
     val is64 = android.os.Process.is64Bit()
     fun paged(pack: QwenPack) = paging && pack.canPage(memory.totalMem, is64)
     selected?.let { active ->
-        if (paging && prefs.getString("last_window_model", null) == active.key)
+        if (prefs.getString("last_window_model", null) == active.key)
             Text("Ostatni kontekst przydzielony w rozmowie: ${prefs.getInt("last_window", 0)} tokenów")
     }
-    var manual by remember(prefs) { mutableStateOf(prefs.getInt(GGUF_CONTEXT, 0)) }
+    val manual = ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), AssistantPreferences.replyProfile(context).contextTokens)
     var attempt by remember(prefs) { mutableStateOf(prefs.getBoolean(GGUF_TRY, false)) }
     var setting by remember(prefs) { mutableStateOf(prefs.getString(GGUF_PRESET, "AUTO")) }
     var swap by remember { mutableStateOf<SwapStats?>(null) }
@@ -201,10 +201,7 @@ internal fun QwenDownloads(context: Context) {
                 notice = "Zmieniono profil. Powtórz test modelu."
             }) { Text("Zmień profil • " + (current?.label ?: "Automatyczny")) }
             Text("Profil steruje partią i pamięcią KV. Kontekst obejmuje pytanie, historię i odpowiedź.")
-            TextButton(enabled = !testing, onClick = {
-                manual = contextSizes[(contextSizes.indexOf(manual) + 1) % contextSizes.size]
-                prefs.edit().putInt(GGUF_CONTEXT, manual).apply()
-            }) { Text("Kontekst • " + if (manual == 0) "automatyczny" else "$manual tokenów") }
+            Text("Kontekst: $manual tokenów. Zmień w sekcji Wydajność lokalnego LLM.")
             TextButton(enabled = !testing, onClick = {
                 attempt = !attempt
                 prefs.edit().putBoolean(GGUF_TRY, attempt).apply()
