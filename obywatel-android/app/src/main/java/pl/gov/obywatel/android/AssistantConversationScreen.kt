@@ -250,8 +250,11 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                 generating = hasEngine
                 var completedMetrics: LocalReplyMetrics? = null
                 val plan = if (hasEngine && writing == null && target == null) withContext(Dispatchers.IO) {
-                    LegalContext.plan(profile, localContext, modelPrompt, question,
-                        legalInformationEntries.map { it.title to legalSourceText(context, it) })
+                    val enabled = context.getSharedPreferences("local_qwen_v1", android.content.Context.MODE_PRIVATE)
+                        .getBoolean(LEGAL_CONTEXT_ENABLED, true)
+                    LegalContext.optionalPlan(enabled, profile, localContext, modelPrompt, question) {
+                        legalInformationEntries.map { it.title to legalSourceText(context, it) }
+                    }
                 } else LegalContext.Plan(if (target == null) localContext else emptyList(), "")
                 val legal = plan.sources
                 suspend fun infer(input: String): String? =
@@ -263,7 +266,7 @@ internal fun AssistantConversationScreen(onBack: () -> Unit, settingsMode: Boole
                         preferredThreads = AssistantPreferences.effectiveInferenceThreads(context),
                         profile = profile))
                 var generated = if (!hasEngine) localAssistantHelp(question) else infer(legal + modelPrompt) ?: run {
-                    status = "Nie uzyskano odpowiedzi. Sprawdź model lub wybierz mniejszy profil."
+                    status = downloaded?.lastFailure ?: "Nie uzyskano odpowiedzi. Sprawdź model lub wybierz mniejszy profil."
                     return@launch
                 }
                 if (hasEngine && writing == null && target == null) {

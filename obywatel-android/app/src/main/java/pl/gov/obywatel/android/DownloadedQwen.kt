@@ -3,6 +3,7 @@
 package pl.gov.obywatel.android
 
 import android.content.Context
+import android.app.ActivityManager
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.*
 import kotlinx.coroutines.tasks.await
@@ -53,12 +54,30 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         pack.repo.substringAfter('/').startsWith("Qwen3-", ignoreCase = true))
     private val id = LlmModelId(pack.key)
     private val prefs = context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE)
+    @Volatile private var processLabel = ""
+    @Volatile var lastFailure: String? = null
+        private set
     var activationMode = ""
         private set
 
+    private suspend fun pagingPreset(): GgufPreset? {
+        if (!prefs.getBoolean(PAGED_GGUF, false)) {
+            if (prefs.contains(PAGED_GGUF) || !android.os.Process.is64Bit()) return null
+            val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+            return if (pack.admission(snapshot, PadOptions.read(context)) == ModelAdmission.MAPPED_CPU)
+                pack.preset("AUTO") else null
+        }
+        val info = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
+        if (!pack.canPage(info.totalMem, android.os.Process.is64Bit())) return null
+        return pack.preset(prefs.getString(GGUF_PRESET, "AUTO"))
+    }
+
     private fun provider(tokens: Int, threads: Int, testing: Boolean, report: (String) -> Unit = {},
         safe: Boolean = !testing && prefs.getString("safe_pack", null) == pack.key,
-        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false): LlamaCppProvider {
+        layers: Int = 0, engineReport: (String) -> Unit = report, longReply: Boolean = false, preset: GgufPreset?): LlamaCppProvider {
+        val paged = preset != null
+        val attempt = paged && prefs.getBoolean(GGUF_TRY, false)
         require(selectablePack(pack.key) == pack)
         val options = PadOptions.read(context)
         val part = pack.parts.first()
@@ -69,16 +88,6 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 throw e
             }
             val modified = file.lastModified()
-            val before = PadSnapshot.read(context)
-            fun checkMemory(sample: PadSnapshot, stage: String) {
-                val admission = pack.admission(sample, options)
-                if (admission == ModelAdmission.BLOCKED || (admission == ModelAdmission.MAPPED_CPU &&
-                        (!safe || tokens > 1024))) {
-                    report("$stage • " + pack.ramInfo(sample) + " Zwolnij pamięć lub ponów aktywację.")
-                    throw IllegalStateException("Insufficient model memory")
-                }
-            }
-            checkMemory(before, "Przed kontrolą SHA-256")
             try {
                 verifyQwenFile(file, part)
                 if (pack.onnx) {
@@ -92,7 +101,18 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 report("Błąd odczytu pliku modelu.")
                 throw e
             }
-            checkMemory(PadSnapshot.read(context), "Po kontroli SHA-256")
+            val memory = ActivityManager.MemoryInfo()
+            requireNotNull(context.getSystemService(ActivityManager::class.java)).getMemoryInfo(memory)
+            val needed = pack.admissionBytes(paged, attempt) + memory.threshold
+            if (paged && !prefs.contains(PAGED_GGUF) &&
+                pack.admission(PadSnapshot.read(context), options) == ModelAdmission.BLOCKED) {
+                report("Zmieniła się dostępność pamięci. Odśwież RAM i ponów próbę.")
+                throw IllegalStateException("Memory pressure")
+            }
+            if (memory.lowMemory || memory.availMem <= needed) {
+                report("Za mało wolnego RAM. Dostępne ${memory.availMem / 1000000} MB, wymagane ponad ${needed / 1000000} MB. Zamknij inne aplikacje.")
+                throw IllegalStateException("Insufficient model memory")
+            }
             LlamaModelFile(file) {
                 check(file.length() == part.size && file.lastModified() == modified && file.canonicalFile == file) {
                     report("Plik GGUF zmienił się w czasie weryfikacji.")
@@ -102,14 +122,21 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
             }
         }, bridgeFactory = {
             RemoteModelBridge(context.applicationContext, if (pack.onnx) pack.parts.last().name else null,
-                safe || options.mmap, if (safe) 16 else options.keyBits,
-                if (safe) 0 else layers, pack.isDistill38, safe && pack.isDistill38,
-                mode = when {
+                safe || paged || options.mmap, if (safe) 16 else (preset?.bits ?: options.keyBits),
+                if (safe || paged) 0 else layers, pack.isDistill38, safe && pack.isDistill38, report = engineReport,
+                onPrepared = if (testing && paged) ({ label: String -> processLabel = label }) else null,
+                onWindow = if (!testing) ({ actual: Int ->
+                    prefs.edit().putString("last_window_model", pack.key).putInt("last_window", actual).apply()
+                }) else null,
+                fixedWindow = !testing,
+                pagedBatch = if (safe && paged) 64 else (preset?.batch ?: 0),
+                adaptiveOutput = longReply || paged || !testing, mode = when {
                     !supportsThinking -> 0
                     !testing && prefs.getBoolean("native_thinking", true) -> 2
                     else -> 1
-                }, adaptiveOutput = longReply, report = engineReport)
-        }, contextTokens = tokens, threads = LocalInferenceResources.threads(threads))
+                })
+        }, contextTokens = tokens,
+            threads = LocalInferenceResources.threads(if (paged) minOf(4, threads) else threads))
     }
 
     suspend fun activate(report: (String) -> Unit = {}): Boolean = LocalInferenceAdmission.shared.runOrBusy({
@@ -117,42 +144,37 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
         false
     }) {
         val options = PadOptions.read(context)
-        val initial = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
-        val admission = pack.admission(initial, options)
-        if (admission == ModelAdmission.BLOCKED) {
-            report("Przed uruchomieniem • " + pack.ramInfo(initial))
-            return@runOrBusy false
-        }
-        var safe = admission == ModelAdmission.MAPPED_CPU
-        val layers = if (!safe && !pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
+        val preset = pagingPreset()
+        val paged = preset != null
+        val layers = if (!paged && !pack.onnx && options.gpuLayers > 0 && LlamaJniBridge.vulkanBuilt()) options.gpuLayers else 0
+        var safe = false
         val preflightFailure = java.util.concurrent.atomic.AtomicBoolean(false)
         val diagnostic: (String) -> Unit = { reason ->
             preflightFailure.set(true)
             report(reason)
         }
-        var lastFailure: String? = null
-        val engineError: (String) -> Unit = { lastFailure = it }
-        val checkTimeout = if (pack.parts.first().size >= 1_000_000_000L) 300_000L else 120_000L
-        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, safe, layers, engineError),
-            id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = checkTimeout)
-        if (!safe && !preflightFailure.get() && !pack.onnx && (pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
+        processLabel = ""
+        val timeout = if (pack.parts.first().size >= 1_000_000_000L) 300_000L else 120_000L
+        var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
+            id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = timeout)
+        if (!preflightFailure.get() && !pack.onnx && (paged || pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
             currentCoroutineContext().ensureActive()
             safe = true
-            result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, engineError),
-                id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = checkTimeout)
+            result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, preset = preset),
+                id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = timeout)
         }
         activationMode = when {
-            admission == ModelAdmission.MAPPED_CPU -> "Tryb oszczędny • CPU, mmap, 1024 tokeny. " + pack.ramInfo(initial)
+            preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.describe(ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), AssistantPreferences.replyProfile(context).contextTokens))
             safe -> "Tryb zgodności • CPU, FP16, mmap" + if (pack.isDistill38) ", ChatML" else ""
             layers > 0 -> "Vulkan • zlecone warstwy: $layers"
             else -> "CPU"
-        }
+        } + processLabel
         if (result != LlamaGenerationCheckResult.GENERATED_TEXT) {
             if (!preflightFailure.get()) report(when (result) {
-                LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu (${checkTimeout / 1000} s)."
+                LlamaGenerationCheckResult.TIMED_OUT -> "Przekroczono czas testu generowania."
                 LlamaGenerationCheckResult.NO_RESULT -> "Nie uzyskano poprawnej odpowiedzi kontrolnej."
-                else -> lastFailure ?: "Test silnika nie powiódł się. Sprawdź diagnostykę AI."
+                else -> "Test silnika nie powiódł się. Sprawdź diagnostykę AI."
             })
             false
         }
@@ -168,51 +190,49 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
 
     suspend fun reply(question: String, history: List<pl.gov.obywatel.android.ai.assistant.domain.LlmMessage>, preview: (String) -> Unit, metrics: (LocalReplyMetrics) -> Unit): String? =
         LocalInferenceAdmission.shared.runOrBusy({ null }) {
+            lastFailure = null
+            if (question.length > 120_000 && !pack.onnx)
+                return@runOrBusy "Tekst przekracza 120 000 znaków. Podziel go na mniejsze dokumenty."
             val requested = AssistantPreferences.replyProfile(context)
             val snapshot = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
-            val options = PadOptions.read(context)
-            val useSafe = prefs.getString("safe_pack", null) == pack.key ||
-                pack.admission(snapshot, options) == ModelAdmission.MAPPED_CPU
-            val cap = modelContextCap(snapshot, options.mode, pack.requiredRam, useSafe)
+            val preset = pagingPreset()
             val longReply = supportsThinking && prefs.getBoolean("long_qwen", true)
             val selectedOutput = prefs.getInt("qwen_max_output", 0)
-            val target = if (longReply && requested == LocalReplyProfile.STANDARD &&
-                snapshot.cap(PadMode.PAD, pack.requiredRam) >= 4096) LocalReplyProfile.MAIL else requested
-            val profile = limitedProfile(target, if (pack.onnx) minOf(cap, 2048) else cap)
-            var runtimeFailure: String? = null
+            val profile = if (pack.onnx) limitedProfile(requested, 2048) else requested
+            val window = if (pack.onnx) profile.contextTokens
+                else ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), profile.contextTokens)
+            if (!pack.onnx && (snapshot.low || (snapshot.thermal ?: 0) >= 4)) {
+                lastFailure = "Android zgłasza brak pamięci lub przegrzanie. Zachowano okno $window tokenów."
+                return@runOrBusy null
+            }
             val resumes = prefs.getInt("generation_resumes", ReplyContinuation.DEFAULT)
             suspend fun complete(prompt: String, turns: List<LlmMessage>, english: Boolean): String? {
                 val show: (String) -> Unit = if (english) { _ -> Unit } else preview
                 return ReplyContinuation.run(prompt, turns, profile, resumes, english, show, metrics) generate@{ input, prior, progress, record ->
-                    val memory = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
-                    if (memory.low || activeQwen(context) != pack) return@generate null
-                    val threads = if (useSafe) 2 else AssistantPreferences.effectiveInferenceThreads(context)
-                    val engine = provider(profile.contextTokens, when {
-                        (memory.thermal ?: 0) >= 3 || memory.low -> minOf(2, threads)
-                        memory.thermal == null || memory.thermal >= 2 -> minOf(4, threads)
+                    val now = withContext(Dispatchers.IO) { PadSnapshot.read(context) }
+                    if (now.low || (now.thermal ?: 0) >= 4 || activeQwen(context) != pack) return@generate null
+                    val threads = AssistantPreferences.effectiveInferenceThreads(context)
+                    val engine = provider(window, when {
+                        (now.thermal ?: 0) >= 3 || now.low -> minOf(2, threads)
+                        now.thermal == null || now.thermal >= 2 -> minOf(4, threads)
                         else -> threads
-                    }, false, safe = useSafe, report = { runtimeFailure = it }, engineReport = {
-                        runtimeFailure = it
-                        if (!pack.onnx && activeQwen(context) == pack) {
-                            prefs.edit().putString("safe_pack", pack.key).putInt("tested_layers", 0).apply()
-                        }
-                    }, longReply = longReply, layers = if (pack.onnx || (memory.thermal ?: 0) >= 3 || memory.low) 0
+                    }, false, preset = preset, engineReport = { lastFailure = it }, report = { lastFailure = "$it Wybrane okno: $window tokenów." },
+                        longReply = longReply, layers = if (pack.onnx || (now.thermal ?: 0) >= 3 || now.low) 0
                         else prefs.getInt("tested_layers", 0).takeIf {
                             it in 1..8 && it == PadOptions.read(context).gpuLayers && LlamaJniBridge.vulkanBuilt()
                         } ?: 0)
-                    LlamaLocalReply.generate(engine, id, input, prior, onPreview = progress,
-                        onMetrics = record, profile = profile, longReply = longReply, selectedOutput = selectedOutput)
+                    LlamaLocalReply.generate(engine, id, input, prior, onPreview = progress, onMetrics = record,
+                        profile = profile, longReply = longReply, selectedOutput = selectedOutput, flexible = !pack.onnx)
                 }
             }
             if (!pack.isQwenFamily() || !ModelJson.translating(context)) {
-                if (question.length > profile.questionChars && profile != requested)
-                    return@runOrBusy "Zmniejszono kontekst do ${profile.contextTokens} tokenów. Skróć pytanie lub zwolnij RAM."
-                complete(question, history, false) ?: runtimeFailure
+                complete(question, history, false)
             } else {
                 val input = try {
                     withTranslator(TranslateLanguage.POLISH, TranslateLanguage.ENGLISH) { client ->
                         val prompt = client.translate(question).await()
-                        val turns = LlamaLocalReply.boundedHistory(history, profile).map { message ->
+                        val turns = (if (!pack.onnx) LlamaLocalReply.contextHistory(history, prompt.length)
+                            else LlamaLocalReply.boundedHistory(history, profile)).map { message ->
                             val part = message.content.single() as LlmContentPart.PlainText
                             LlmMessage(message.role, listOf(LlmContentPart.PlainText(client.translate(part.text).await())))
                         }
@@ -222,9 +242,9 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack) 
                 catch (_: Exception) {
                     return@runOrBusy "Nie udało się przetłumaczyć pytania. Sprawdź Wi-Fi lub wyłącz tłumaczenie ML Kit."
                 }
-                if (input.first.isBlank() || input.first.length > profile.questionChars)
+                if (input.first.isBlank() || input.first.length > (if (!pack.onnx) 120_000 else profile.questionChars))
                     return@runOrBusy "Po tłumaczeniu pytanie jest puste lub przekracza limit profilu."
-                val answer = complete(input.first, input.second, true) ?: return@runOrBusy runtimeFailure
+                val answer = complete(input.first, input.second, true) ?: return@runOrBusy null
                 try {
                     withTranslator(TranslateLanguage.ENGLISH, TranslateLanguage.POLISH) {
                         it.translate(answer).await().also { text -> require(text.isNotBlank()) }

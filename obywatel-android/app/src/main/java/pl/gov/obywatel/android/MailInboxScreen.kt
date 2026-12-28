@@ -84,13 +84,20 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
     var historyMenu by remember { mutableStateOf(false) }
 
     suspend fun synchronize(config: MailAccountConfig, target: String?, everyFolder: Boolean = false, older: Boolean = false, fullHistory: Boolean = false) {
+        val syncJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        historyJob = syncJob
         busy = true
         status = if (fullHistory) "Pobieranie pełnej historii nagłówków — zapis po każdej partii…" else if (everyFolder) "Synchronizacja wszystkich folderów…" else "Synchronizacja nagłówków…"
         try {
             val result = withContext(Dispatchers.IO) {
                 val syncContext = kotlinx.coroutines.currentCoroutineContext()
                 val password = MailAccountStore.password(context, config).orEmpty()
-                MailImapRepository.sync(context, config, password, target, everyFolder, older, fullHistory) {
+                MailImapRepository.sync(context, config, password, target, everyFolder, older, fullHistory,
+                    onFolder = { index, total, path ->
+                        scope.launch(Dispatchers.Main.immediate) {
+                            if (historyJob === syncJob) status = "Folder $index/$total • $path"
+                        }
+                    }) {
                     syncContext.ensureActive()
                 }
             }
@@ -99,19 +106,20 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
                 ?: result.folders.firstOrNull { it.role == "inbox" }?.path ?: result.folders.firstOrNull()?.path
             status = "Zsynchronizowano: " + DateFormat.getDateTimeInstance().format(Date(result.updated))
         } catch (cancelled: CancellationException) {
-            if (fullHistory) {
+            if (fullHistory || everyFolder) {
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
                     runCatching { MailImapRepository.load(context, config) }.getOrNull()
                 }?.let { snapshot = it }
                 status = "Przerwano pobieranie. Zapisane partie pozostają w archiwum."
             }
+            else status = "Przerwano synchronizację."
             throw cancelled
         }
         catch (failure: Exception) {
             withContext(Dispatchers.IO) { runCatching { MailImapRepository.load(context, config) }.getOrNull() }?.let { snapshot = it }
             status = incomingMailFailureMessage(failure) + " Zachowano zapisaną listę."
         }
-        finally { busy = false }
+        finally { historyJob = null; busy = false }
     }
 
     LaunchedEffect(settings) {
@@ -272,7 +280,7 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (historyJob?.isActive == true) OutlinedButton(onClick = { historyJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Przerwij pobieranie historii") }
+        if (historyJob != null) OutlinedButton(onClick = { historyJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Przerwij synchronizację") }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (message == null && recoveryNotice.isNotBlank()) Text(recoveryNotice, style = MaterialTheme.typography.bodySmall)
         if (message != null) {
@@ -507,7 +515,7 @@ internal fun MailInboxScreen(syncOnOpen: Boolean, onBack: () -> Unit) {
                     DropdownMenuItem(text = { Text(label) }, onClick = {
                         historyMenu = false
                         account?.let { config ->
-                            historyJob = scope.launch { synchronize(config, folder, everyFolder = every, fullHistory = true) }
+                            scope.launch { synchronize(config, folder, everyFolder = every, fullHistory = true) }
                         }
                     })
                 }

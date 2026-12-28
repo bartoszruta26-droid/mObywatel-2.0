@@ -21,6 +21,17 @@ internal data class QwenPack(val title: String, val repo: String, val revision: 
     fun fitsAvailable(available: Long, threshold: Long) =
         (parts.size == 1 || onnx) && available - threshold > requiredRam
 }
+internal const val PAGED_GGUF = "paged_gguf_v1"
+
+internal fun QwenPack.canPage(total: Long, is64Bit: Boolean) =
+    is64Bit && parts.size == 1 && parts.first().name.endsWith(".gguf", true) &&
+        parts.first().size in 1L..(total - reserveBytes)
+
+// Experimental working-set estimate, not a guarantee. Never count swap as physical RAM.
+internal fun QwenPack.ramBudget(paged: Boolean): Long =
+    if (paged) reserveBytes + maxOf(parts.first().size / 3, minOf(parts.first().size, 900_000_000L))
+    else requiredRam
+
 internal const val BIELIK_REPO = "second-state/Bielik-4.5B-v3.0-Instruct-GGUF"
 internal val QwenPack.isDistill38 get() = repo in setOf(
     "piskle/Qwen3.8-0.6B-GGUF", "empero-ai/Qwen3.8-2B-Distill-GGUF", "empero-ai/Qwen3.8-4B-Distill-GGUF"
@@ -150,9 +161,51 @@ internal fun QwenDownloads(context: Context) {
     if (notice.isNotBlank()) Text(notice)
     val wm = remember(context) { WorkManager.getInstance(context) }
     fun memoryNow() = PadSnapshot.read(context)
-    val loadOptions = PadOptions.read(context)
     var memory by remember(context) { mutableStateOf(memoryNow()) }
     var all by remember { mutableStateOf(false) }
+    val prefs = remember(context) { context.getSharedPreferences("local_qwen_v1", Context.MODE_PRIVATE) }
+    var paging by remember(prefs) { mutableStateOf(prefs.getBoolean(PAGED_GGUF, false)) }
+    val is64 = android.os.Process.is64Bit()
+    fun paged(pack: QwenPack) = paging && pack.canPage(memory.total, is64)
+    selected?.let { active ->
+        if (prefs.getString("last_window_model", null) == active.key)
+            Text("Ostatni kontekst przydzielony w rozmowie: ${prefs.getInt("last_window", 0)} tokenów")
+    }
+    val manual = ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), AssistantPreferences.replyProfile(context).contextTokens)
+    var attempt by remember(prefs) { mutableStateOf(prefs.getBoolean(GGUF_TRY, false)) }
+    var setting by remember(prefs) { mutableStateOf(prefs.getString(GGUF_PRESET, "AUTO")) }
+    val options = PadOptions.read(context)
+    val auto = is64 && !prefs.contains(PAGED_GGUF)
+    fun mapped(pack: QwenPack) = auto && pack.admission(memory, options) == ModelAdmission.MAPPED_CPU
+    Text(if (memory.swap != null && memory.free != null)
+        "Wymiana systemowa • wolne ${(memory.free ?: 0L) / 1048576} z ${(memory.swap ?: 0L) / 1048576} MiB."
+        else "Android nie udostępnia danych o wymianie.")
+    Text("RAM fizyczny widoczny dla Androida: ${memory.total / 1000000} MB. Rozszerzeniem pamięci zarządza system.")
+    if (is64) {
+        TextButton(enabled = !testing, onClick = {
+            paging = !paging
+            prefs.edit().putBoolean(PAGED_GGUF, paging).apply()
+            memory = memoryNow()
+        }) { Text(if (paging) "Wyłącz oszczędzanie RAM dla GGUF" else "Włącz oszczędzanie RAM dla GGUF") }
+        if (paging) {
+            Text("CPU • mmap • do 4 wątków. Duży model może działać wolno lub spowodować zamknięcie aplikacji. Po zmianie powtórz test.")
+            val choices = listOf("AUTO") + GgufPreset.values().map { it.name }
+            val current = GgufPreset.values().firstOrNull { it.name == setting }
+            TextButton(enabled = !testing, onClick = {
+                val next = choices[(choices.indexOf(setting ?: "AUTO") + 1) % choices.size]
+                setting = next
+                prefs.edit().putString(GGUF_PRESET, next).apply()
+                notice = "Zmieniono profil. Powtórz test modelu."
+            }) { Text("Zmień profil • " + (current?.label ?: "Automatyczny")) }
+            Text("Profil steruje partią i pamięcią KV. Kontekst obejmuje pytanie, historię i odpowiedź.")
+            Text("Kontekst: $manual tokenów. Zmień w sekcji Wydajność lokalnego LLM.")
+            TextButton(enabled = !testing, onClick = {
+                attempt = !attempt
+                prefs.edit().putBoolean(GGUF_TRY, attempt).apply()
+            }) { Text("Próba ponad szacunek RAM • " + if (attempt) "włączona" else "wyłączona") }
+            Text("Próba może spowodować zamknięcie aplikacji. Pozostaje rezerwa systemu i silnika. Długie teksty i starsze wiadomości mogą zostać streszczone z utratą szczegółów.")
+        }
+    }
     Text("Wolne RAM: ${memory.available / 1000000} MB. Filtr uwzględnia rezerwę systemu i silnika. Test na urządzeniu jest konieczny.")
     Text("Przy około 2 GB wolnego RAM zacznij od profilu Standardowego. ONNX używa dodatkowego pliku GGUF wyłącznie do tokenizacji.")
     TextButton(onClick = { memory = memoryNow() }) { Text("Odśwież dostępny RAM") }
@@ -168,7 +221,8 @@ internal fun QwenDownloads(context: Context) {
     }
     if (distillOnly) Text("Distill 0.6B, 2B i 4B. Na początek wybierz 2B Q4_K_M. W razie problemu użyj ponownej weryfikacji pliku i testu CPU.")
     for (pack in qwenPacks.filter { !medicalOnly || it.medical }.filter { !distillOnly || it.isDistill38 }.filter {
-        all || it == selected || it.admission(memory, loadOptions) != ModelAdmission.BLOCKED
+        all || it == selected || mapped(it) || it.fitsAvailable(memory.available, memory.threshold) ||
+            (paged(it) && !memory.low && memory.available - memory.threshold > it.admissionBytes(true, attempt))
     }) key(pack.key) {
         val flow = remember(wm,pack.key) { wm.getWorkInfosForUniqueWorkFlow(pack.key) }
         val jobs by flow.collectAsState(initial = emptyList())
@@ -199,11 +253,9 @@ internal fun QwenDownloads(context: Context) {
         if (pack.repo.startsWith("AGofficial/")) {
             Text("Nieoficjalny wariant eksperymentalny qwen4exp. Obsługa w silniku Androida niepotwierdzona. Przed aktywacją wymagany test generowania.")
         }
-        when (pack.admission(memory, loadOptions)) {
-            ModelAdmission.BLOCKED -> Text("Poza budżetem RAM lub model wieloczęściowy. " + pack.ramInfo(memory))
-            ModelAdmission.MAPPED_CPU -> Text("Próba oszczędna • CPU, mmap, 1024 tokeny. " + pack.ramInfo(memory))
-            ModelAdmission.FULL -> Unit
-        }
+        if (paged(pack)) Text(pack.preset(setting).describe(manual) + "\nPróg próby z mmap: ${(pack.admissionBytes(true, attempt) + memory.threshold) / 1000000} MB wolnego RAM.")
+        else if (mapped(pack)) Text("Automatycznie CPU i mmap • " + pack.ramInfo(memory))
+        else if (!pack.fitsAvailable(memory.available, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
         if (pack.onnx) Text("Eksperymentalny ONNX CPU • maksymalnie 2048 tokenów kontekstu.")
         when {
             running != null -> {
@@ -221,10 +273,6 @@ internal fun QwenDownloads(context: Context) {
                 if (pack.parts.size != 1 && !pack.onnx) Text("Pobrano części. Silnik wymaga pojedynczego pliku.")
                 else Button(enabled = !testing, onClick = {
                     memory = memoryNow()
-                    if (pack.admission(memory, PadOptions.read(context)) == ModelAdmission.BLOCKED) {
-                        notice = "Nie uruchomiono silnika. " + pack.ramInfo(memory)
-                        return@Button
-                    }
                     testing = true
                     notice = "Sprawdzam SHA-256, pamięć i generowanie: " + pack.title
                     scope.launch {
@@ -233,13 +281,12 @@ internal fun QwenDownloads(context: Context) {
                             val model = DownloadedQwen(context.applicationContext, pack)
                             if (model.activate({ reason.set(it) })) {
                                 selected = pack
-                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie." else "Silnik wygenerował tekst. Model aktywny. " + model.activationMode
+                                notice = if (pack.repo == BIELIK_REPO) "Bielik poprawnie odpowiedział na pytanie kontrolne. Aktywny w rozmowie. " + model.activationMode else "Silnik wygenerował tekst. Model aktywny. " + model.activationMode
                             } else notice = reason.get() ?: "Nie aktywowano modelu."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notice = "Błąd weryfikacji lub generowania." }
-                        catch (_: OutOfMemoryError) { notice = "Brak pamięci podczas aktywacji. Wybierz mniejszy model." }
                         catch (_: LinkageError) { notice = "Brak natywnego silnika dla tego urządzenia." }
-                        finally { testing = false }
+                        finally { testing = false; memory = memoryNow() }
                     }
                 }) { Text("Testuj i aktywuj") }
             }

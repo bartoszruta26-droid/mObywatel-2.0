@@ -68,7 +68,8 @@ class LocalModelService : Service() {
                 require(File(vocabulary).name == vocabulary && vocabulary.endsWith(".gguf"))
                 OnnxQwenBridge(vocabulary)
             } else ConfiguredGgufBridge(data.readInt() != 0, data.readInt(), data.readInt(),
-                data.readInt() != 0, data.readInt() != 0, {}, data.readInt(), data.readInt() != 0)
+                data.readInt() != 0, data.readInt() != 0, {}, data.readInt(), data.readInt() != 0,
+                pagedBatch = data.readInt(), fixedWindow = data.readInt() != 0, reducePrompt = data.readInt() != 0)
             val handle = engine.create(tokens, workers)
             session = Session(engine, handle)
             out.writeLong(handle)
@@ -88,6 +89,7 @@ class LocalModelService : Service() {
                 require(roles.size in 1..64)
                 val contents = Array(roles.size) { requireNotNull(data.createByteArray()) }
                 out.writeInt(engine.prepare(id, Array(roles.size) { requireNotNull(roles[it]) }, contents, data.readInt(), data.readFloat(), data.readFloat()))
+                out.writeString(pl.gov.obywatel.android.processMemoryLabel())
             }
             NEXT -> out.writeByteArray(engine.next(id))
             CLOSE -> {
@@ -120,7 +122,9 @@ internal class RemoteModelBridge(
     private val context: Context, private val vocabulary: String?,
     private val map: Boolean, private val bits: Int, private val layers: Int,
     private val distill: Boolean, private val chatML: Boolean, private val mode: Int,
-    val adaptiveOutput: Boolean, private val report: (String) -> Unit
+    val adaptiveOutput: Boolean, private val report: (String) -> Unit,
+    private val pagedBatch: Int, private val fixedWindow: Boolean,
+    private val onWindow: ((Int) -> Unit)?, private val onPrepared: ((String) -> Unit)?
 ) : LlamaBridge {
     private val ready = CountDownLatch(1)
     @Volatile private var remote: IBinder? = null
@@ -193,6 +197,9 @@ internal class RemoteModelBridge(
                     it.writeInt(if (chatML) 1 else 0)
                     it.writeInt(mode)
                     it.writeInt(if (adaptiveOutput) 1 else 0)
+                    it.writeInt(pagedBatch)
+                    it.writeInt(if (fixedWindow) 1 else 0)
+                    it.writeInt(if (fixedWindow) 1 else 0)
                 }
             }) { it.readLong().also { handle -> check(handle != 0L) } }
         } catch (e: Throwable) {
@@ -205,7 +212,7 @@ internal class RemoteModelBridge(
         call(LOAD, handle, { it.writeByteArray(path) }) { Unit }
 
     override fun activeContext(handle: Long, requested: Int) =
-        call(CONTEXT, handle, { it.writeInt(requested) }) { it.readInt() }
+        call(CONTEXT, handle, { it.writeInt(requested) }) { it.readInt().also { size -> onWindow?.invoke(size) } }
 
     override fun prepare(handle: Long, roles: Array<String>, contents: Array<ByteArray>,
         maxOutputTokens: Int, temperature: Float, topP: Float): Int =
@@ -216,7 +223,7 @@ internal class RemoteModelBridge(
             parcel.writeInt(maxOutputTokens)
             parcel.writeFloat(temperature)
             parcel.writeFloat(topP)
-        }) { it.readInt() }
+        }) { parcel -> parcel.readInt().also { onPrepared?.invoke(parcel.readString().orEmpty()) } }
 
     override fun next(handle: Long): ByteArray? = call(NEXT, handle) { it.createByteArray() }
 

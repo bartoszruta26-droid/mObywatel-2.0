@@ -34,6 +34,11 @@ object DownloadUserAgentSettings {
     fun customValue(context: Context): String =
         prefs(context).getString(KEY_CUSTOM, "").orEmpty()
 
+    internal fun restore(context: Context, profile: DownloadUserAgentProfile, custom: String) {
+        require(custom.length <= 512 && '\r' !in custom && '\n' !in custom)
+        check(prefs(context).edit().putString(KEY_PROFILE, profile.name).putString(KEY_CUSTOM, custom).commit())
+    }
+
     fun setProfile(context: Context, profile: DownloadUserAgentProfile) {
         prefs(context).edit().putString(KEY_PROFILE, profile.name).apply()
     }
