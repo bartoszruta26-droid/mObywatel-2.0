@@ -1107,6 +1107,7 @@ private fun resolveDocumentIconResource(
     return documentDisplayOptions.firstOrNull { it.first == documentId }?.third
         ?: R.drawable.lib_ic_document
 }
+private val LocalDashboardRevision = androidx.compose.runtime.compositionLocalOf { 0 }
 private val placementLock = Any()
 
 internal fun migrateDocumentPlacements(saved: Map<String, String>): Map<String, String> {
@@ -1199,6 +1200,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             importStatus = "Import anulowany — dane lokalne pozostają bez zmian."
         }
     }
+    var dashboardRevision by remember { mutableIntStateOf(0) }
     var documentPlacements by remember(context) { mutableStateOf(loadDocumentPlacements(context)) }
     var documentCardStyle by remember(context) { mutableStateOf(loadDocumentCardStyle(context)) }
     var defaultDocumentIcon by remember(context) { mutableStateOf(loadDefaultDocumentIcon(context)) }
@@ -1469,7 +1471,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         }
     }
     CompositionLocalProvider(LocalTileAction provides tileAction, LocalFormBridge provides formBridge,
-        LocalAssistantServices provides serviceAction) {
+        LocalAssistantServices provides serviceAction, LocalDashboardRevision provides dashboardRevision) {
     LaunchedEffect(formBridge.pending) {
         val pending = formBridge.pending ?: return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
@@ -2342,18 +2344,25 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
         pendingImport?.let { incoming ->
             val accountPayload = incoming[ProtectedAccounts.FIELD]?.takeIf { pendingRecoveryFolder == null }
             var restoreAccounts by remember(incoming) { mutableStateOf(false) }
+            var restoreLayout by remember(incoming) { mutableStateOf(DashboardLayout.FIELD in incoming) }
             AlertDialog(
                 onDismissRequest = { if (!importBusy) { pendingImport = null; pendingRecoveryFolder = null } },
                 title = { Text(if (pendingRecoveryFolder != null) "Potwierdzenie odzyskiwania danych" else "Potwierdzenie importu danych") },
                 text = {
                     val current = remember { DemoIdentityStore.load(context) }
                     val supportedProfileKeys = current.keys + documentEditorImportableFieldKeys()
-                    val supportedArchiveKeys = documentArchiveImportKeys()
+                    val supportedArchiveKeys = documentArchiveImportKeys() + DashboardLayout.FIELD
                     val recognizedIncoming = incoming.keys.count { it in supportedProfileKeys || it in supportedArchiveKeys || it.startsWith("cs_") || it.startsWith("dp_") || isSupportedDynamicDocumentField(it) }
                     val overwritten = incoming.keys.count { it in supportedProfileKeys && current.containsKey(it) }
                     val added = recognizedIncoming - overwritten
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (accountPayload != null) {
+                    if (DashboardLayout.FIELD in incoming) {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = restoreLayout, enabled = !importBusy, onCheckedChange = { restoreLayout = it })
+                                Text("Przywróć kolejność kart i stosy na ekranie głównym. Zastąpi to obecny układ.")
+                            }
+                        }
+                        if (accountPayload != null) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = restoreAccounts, enabled = !importBusy, onCheckedChange = { restoreAccounts = it })
                             Text("Przywróć i zastąp konta, serwery, loginy, hasła, tokeny oraz ustawienia Tor. Wybierz tylko dla własnej zaufanej kopii.")
@@ -2397,7 +2406,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 // Nieznane lub wycofane nazwy pól ze starszych archiwów vCard
                                 // są pomijane — nie tworzymy przez nie osieroconych wpisów.
                                 (it in current.keys || it in documentEditorImportableFieldKeys() || isSupportedDynamicDocumentField(it)) &&
-                                    !it.startsWith("cs_") && !it.startsWith("dp_") && it != ProtectedAccounts.FIELD
+                                    !it.startsWith("cs_") && !it.startsWith("dp_") && it != ProtectedAccounts.FIELD && it != DashboardLayout.FIELD
                             }
                             // Validate catalog and placements against the prospective configuration
                             // before any profile, group or auxiliary store is modified.
@@ -2424,7 +2433,8 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     }
                                 }
                             } ?: knownDocumentIds
-                            val importedPlacements = incoming.filterKeys {
+                            val importedLayout = if (restoreLayout) DashboardLayout.fromArchive(incoming, knownDocumentIds) else null
+                                    val importedPlacements = incoming.filterKeys {
                                 it.startsWith("dp_") &&
                                     it.removePrefix("dp_") in knownDocumentIds &&
                                     it.removePrefix("dp_") in importedCatalogIds
@@ -2498,8 +2508,10 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                             // Count only profile values and placements actually checked above.
                             incoming[LocalAccessCredentialStore.ARCHIVE_PIN]?.let { LocalAccessCredentialStore.restoreArchivePin(context, it) }
                             accountRestore?.invoke(context)
+                                    importedLayout?.restore(context)
                             RestoreProgressJournal.complete(context)
-                            (if (accountRestore != null) "Przywrócono konta i ustawienia Tor. " else "") +
+                            (if (importedLayout != null) "Przywrócono kolejność kart i stosy. " else "") +
+                                    (if (accountRestore != null) "Przywrócono konta i ustawienia Tor. " else "") +
                             "Potwierdzono ${profileValues.size} pól profilu oraz ${importedPlacements.size} ustawień widoczności. " +
                                 "Archiwum zawierało $auxiliaryCount pól pomocniczych; zakończono wywołania ich importu, ale nie wykonano pełnego niezależnego odczytu wszystkich magazynów. " +
                                 "Łącznie profil zawiera ${persisted.size} pól."
@@ -2510,6 +2522,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                 pendingRecoveryFolder?.let { recoveryRestored = it }
                                 pendingRecoveryFolder = null
                                 result.second?.let { documentPlacements = it }
+                                if (restoreLayout) dashboardRevision++
                                 importStatus = message
                             }.onFailure {
                                 importStatus = if (RestoreProgressJournal.warning(context) != null)
@@ -3769,7 +3782,8 @@ private fun DashboardDocumentGrid(
     val preferences = remember(context) {
         context.getSharedPreferences("dashboard_document_preferences", Context.MODE_PRIVATE)
     }
-    val orderedDocuments = remember(documents) {
+    val layoutRevision = LocalDashboardRevision.current
+    val orderedDocuments = remember(documents, layoutRevision) {
         val savedOrder = preferences.getString("document_order", "").orEmpty()
             .split("|").filter { it.isNotBlank() }
         val byId = documents.associateBy { it.first }
@@ -3794,7 +3808,7 @@ private fun DashboardDocumentGrid(
     var splitSize by remember { mutableStateOf(IntSize.Zero) }
     var splitPreview by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
     val availableDocumentIds = remember(documents) { documents.map { it.first }.toSet() }
-    val stacks = remember(preferences, availableDocumentIds) {
+    val stacks = remember(preferences, availableDocumentIds, layoutRevision) {
         mutableStateMapOf<String, List<String>>().apply {
             putAll(DocumentTileStackState.decode(
                 preferences.getString("document_stacks", "").orEmpty(),
@@ -5859,6 +5873,7 @@ internal fun collectAutomaticRecoveryFields(context: Context): Map<String, Strin
         allCatalogPlacements.mapKeys { "dp_${it.key}" } +
         mapOf(
             "documentCatalogManifest" to catalogManifest,
+            DashboardLayout.FIELD to DashboardLayout.read(context).encode(),
             "documentCatalogGroupOrder" to org.json.JSONArray(groupConfiguration.groups).toString(),
             "documentGroupConfiguration" to exportDocumentGroupConfiguration(context),
             "documentEditorSchemaVersion" to DOCUMENT_EDITOR_SCHEMA_VERSION,
