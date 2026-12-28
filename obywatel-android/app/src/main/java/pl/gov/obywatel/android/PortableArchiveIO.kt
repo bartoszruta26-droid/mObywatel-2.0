@@ -114,6 +114,6 @@ internal object PortableArchiveIO {
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
                 .decode(ByteBuffer.wrap(bytes)).toString()
         }.getOrElse { String(bytes, java.nio.charset.Charset.forName("windows-1250")) }
-        return VCardCodec.decodeForImport(raw, onProgress)
+        return VCardCodec.decodeForImport(raw, onProgress) - ProtectedAccounts.FIELD
     }
 }

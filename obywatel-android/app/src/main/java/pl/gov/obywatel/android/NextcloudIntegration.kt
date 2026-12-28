@@ -44,7 +44,7 @@ internal object NextcloudUrls {
         endpoint(base, "index.php", "apps", module.path)
 }
 
-// Redact secrets from implicit logging. No credentials in URLs or exported backups.
+// Redact secrets from implicit logging. Only the protected portable archive may include credentials.
 internal class NextcloudAccount(val server: String, val login: String, val appPassword: String) {
     override fun toString() = "NextcloudAccount(redacted)"
     init {

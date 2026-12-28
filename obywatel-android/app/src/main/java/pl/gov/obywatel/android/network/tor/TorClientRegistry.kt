@@ -108,6 +108,17 @@ object TorClientRegistry {
             .putString(KEY_CLIENTS, array.toString()).apply()
     }
 
+    internal fun restore(context: Context, clients: List<TorClientProfile>, active: String) {
+        clients.forEach { it.endpoint() }
+        save(context, clients)
+        // These are current profiles, not legacy defaults requiring port migration.
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ORBOT_MIGRATION, true).putBoolean(KEY_LISTENER_PROFILE_MIGRATION, true)
+            .putBoolean(KEY_ORBOT_PORT_MIGRATION, true).putBoolean(KEY_ORBOT_DEFAULT_PORT_MIGRATION, true)
+            .putString(KEY_ACTIVE, active).commit())
+        check(load(context) == clients && activeId(context) == active)
+    }
+
     fun activeId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val id = prefs.getString(KEY_ACTIVE, "guardian-embedded") ?: "guardian-embedded"
