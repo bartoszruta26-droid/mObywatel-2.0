@@ -3,6 +3,14 @@
 package pl.gov.obywatel.android
 
 import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -43,6 +51,17 @@ internal fun previewRecord(record: NdefRecord): TagPreview? {
     }
 }
 
+internal fun writeNfcEntry(item: TagPreview, output: java.io.OutputStream?) {
+    checkNotNull(output).use { it.write(item.text.toByteArray(Charsets.UTF_8)) }
+}
+
+internal fun nfcClipboardEntry(item: TagPreview): ClipData =
+    ClipData.newPlainText("Wpis NFC", item.text).apply {
+        description.extras = android.os.PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+    }
+
 internal fun nfcShareIntent(item: TagPreview) = Intent(Intent.ACTION_SEND)
     .setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.text)
 
@@ -64,6 +83,30 @@ internal fun NfcReaderPanel(close: () -> Unit) {
     var entries by remember { mutableStateOf(emptyList<TagPreview>()) }
     var selected by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<TagPreview?>(null) }
+    val saveEntry = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val snapshot = pending
+        if (uri == null || snapshot == null) {
+            pending = null
+            status = if (uri == null) "Anulowano zapis." else "Utracono odczyt. Zeskanuj znacznik ponownie."
+        } else {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        writeNfcEntry(snapshot, context.contentResolver.openOutputStream(uri, "wt"))
+                    }
+                    status = "Zapisano wpis NFC w pliku TXT."
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    status = "Nie udało się zapisać wpisu NFC. Wybierz inne miejsce."
+                } finally {
+                    pending = null
+                }
+            }
+        }
+    }
     if (adapter == null || activity == null) {
         Text("Czytnik NFC jest niedostępny na tym urządzeniu.")
     } else {
@@ -97,7 +140,7 @@ internal fun NfcReaderPanel(close: () -> Unit) {
             Text("Zbliż znacznik do czytnika NFC.")
             TextButton(onClick = { scanning = false }) { Text("Zatrzymaj skanowanie") }
         } else {
-            Button(onClick = {
+            Button(enabled = pending == null, onClick = {
                 entries = emptyList()
                 status = ""
                 if (runCatching { adapter.isEnabled }.getOrDefault(false)) scanning = true
@@ -111,8 +154,8 @@ internal fun NfcReaderPanel(close: () -> Unit) {
         entries.getOrNull(selected)?.let { item ->
             if (entries.size > 1) {
                 Text("Wpis ${selected + 1} z ${entries.size}")
-                TextButton(enabled = selected > 0, onClick = { selected-- }) { Text("Poprzedni wpis") }
-                TextButton(enabled = selected < entries.lastIndex, onClick = { selected++ }) { Text("Następny wpis") }
+                TextButton(enabled = pending == null && selected > 0, onClick = { selected--; status = "" }) { Text("Poprzedni wpis") }
+                TextButton(enabled = pending == null && selected < entries.lastIndex, onClick = { selected++; status = "" }) { Text("Następny wpis") }
             }
             androidx.compose.foundation.text.selection.SelectionContainer { Text(item.text) }
             if (item.url) {
@@ -127,10 +170,25 @@ internal fun NfcReaderPanel(close: () -> Unit) {
                 }) { Text("Przekaż do lektora") }
             }
             TextButton(onClick = {
+                status = runCatching {
+                    val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+                    clipboard.setPrimaryClip(nfcClipboardEntry(item))
+                    if (android.os.Build.VERSION.SDK_INT < 33) "Skopiowano wpis NFC." else ""
+                }.getOrElse { "Nie udało się skopiować wpisu NFC." }
+            }) { Text("Kopiuj wybrany wpis") }
+            TextButton(onClick = {
                 runCatching { context.startActivity(Intent.createChooser(nfcShareIntent(item),"Udostępnij wybrany wpis NFC")) }
                     .onFailure { status = "Nie można otworzyć udostępniania." }
             }) { Text("Udostępnij wybrany wpis") }
-            TextButton(onClick = { entries = emptyList() }) { Text("Wyczyść odczyt") }
+            TextButton(enabled = pending == null, onClick = {
+                pending = item
+                status = "Zapisywanie wpisu…"
+                runCatching { saveEntry.launch("NFC-${selected + 1}.txt") }.onFailure {
+                    pending = null
+                    status = "Nie można otworzyć okna zapisu."
+                }
+            }) { Text("Zapisz wybrany wpis jako TXT") }
+            TextButton(enabled = pending == null, onClick = { entries = emptyList(); status = "" }) { Text("Wyczyść odczyt") }
         }
     }
     TextButton(onClick = close) { Text("Zamknij czytnik") }
