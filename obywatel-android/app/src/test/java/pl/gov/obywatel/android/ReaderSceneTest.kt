@@ -36,11 +36,18 @@ class ReaderSceneTest {
     }
 
     @Test fun polishContextAndMeasurements() {
-        assertEquals("od dwóch do pięciu kilogramów", ReaderScript.polish("od dwóch do 5 kg", false))
+        assertEquals("od dwóch do pięciu kilogramów", ReaderScript.polish("od 2 do 5 kg", false))
         assertEquals("po dwudziestu dwóch minutach", ReaderScript.polish("po 22 min", false))
         assertEquals("z trzema mililitrami", ReaderScript.polish("z 3 ml", false))
         assertEquals("sto dwadzieścia na osiemdziesiąt milimetrów słupa rtęci", ReaderScript.polish("120/80 mmHg", true))
         assertEquals("nerw promieniowy", ReaderScript.polish("nervus radialis", true))
+    }
+
+    @Test fun calendarAndTelephone() {
+        val date = read("""<speak><say-as interpret-as="date" format="ymd">20260321</say-as></speak>""")
+        assertEquals("dwudziestego pierwszego marca dwa tysiące dwudziestego szóstego roku", ReaderScript.plain(date.single()))
+        assertEquals("plus cztery osiem zero dwa", ReaderScript.plain(read("""<speak><say-as interpret-as="telephone">+48 02</say-as></speak>""").single()))
+        assertEquals("od jednej do dwóch minut", ReaderScript.polish("od 1 do 2 min", false))
     }
 
     @Test fun emotionIsBoundedAndOptional() {

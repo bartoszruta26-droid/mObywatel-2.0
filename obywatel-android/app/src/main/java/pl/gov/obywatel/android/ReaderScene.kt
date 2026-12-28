@@ -13,8 +13,8 @@ internal object ReaderScene {
     private val controls = Regex("""[\uE000-\uF8FF]""")
     private val header = Regex("""^\uE010(-?\d+):(\d+):(-?\d+):(-?\d+)\uE011""")
     private val label = Regex("""^([\p{L}][\p{L} .'-]{0,39}):\s*(.+)$""")
-    private val subdued = Regex("""(?iu)\b(przykro mi|niestety|smutno|boję się|tęsknię|żałuję|spokojnie|szeptem|ciszej|bez pośpiechu)\b""")
-    private val lively = Regex("""(?iu)\b(brawo|wspaniale|fantastycznie|cieszę się|hurra|udało się|świetnie|uwaga|ratunku|szybko)\b""")
+    private val subdued = Regex("""(?iu)\b(przykro mi|niestety|smutno|boję się|tęsknię|żałuję|spokojnie|szeptem|ciszej|bez pośpiechu|whispered|sadly|unfortunately|quietly|к сожалению|тихо|шёпотом)\b""")
+    private val lively = Regex("""(?iu)\b(brawo|wspaniale|fantastycznie|cieszę się|hurra|udało się|świetnie|uwaga|ratunku|szybko|excellent|wonderful|hooray|fantastic|поздравляю|отлично|ура)\b""")
     private val negated = Regex("""(?iu)\b(nie|wcale nie)\s+(cieszę się|udało się|jest świetnie)\b""")
 
     fun emotion(text: String): Float = when {
@@ -64,7 +64,7 @@ internal object ReaderScene {
                 }
                 val spoken = if (normalize && language == "pl")
                     ReaderScript.polish(dict.apply(value), base.medicine) else value
-                if (spoken.isBlank()) continue
+                if (ReaderScript.plain(spoken).isBlank()) continue
                 for (chunk in ReaderScript.chunks(controls.replace(spoken, ""), limit)) {
                     output.add(selected.prefix() + (if (selected.stress) "\uE002" else "") + chunk)
                 }
@@ -82,6 +82,11 @@ internal object ReaderScene {
                     val text = node.text()
                     emit(when (node.attr("interpret-as")) {
                         "characters", "spell-out", "digits" -> text.toList().joinToString(" ")
+                        "date" -> if (node.attr("format") == "ymd" && text.matches(Regex("[0-9]{8}")))
+                            text.take(4)+"-"+text.substring(4,6)+"-"+text.takeLast(2) else text
+                        "telephone" -> text.filter { it.isDigit() || it == '+' }.map {
+                            if (it == '+') "plus" else it.toString()
+                        }.joinToString(" ")
                         else -> text
                     }, cue)
                     return
