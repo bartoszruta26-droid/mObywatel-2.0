@@ -208,17 +208,20 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         if (LocalPolishVoice.hasVoice(context, it)) " • zapisany" else " • pusty") }
                     ReaderChoice("Biblioteka", style.slot.toString(), profiles) {
                         prefs.edit().putInt("slot", it.toInt()).apply()
-                        style = style.copy(slot = it.toInt(), dialogue = -1)
+                        style = style.copy(slot = it.toInt(), dialogue = -1, cast = emptyMap())
                         consent = false
                     }
                     OutlinedTextField(value = name, singleLine = true, label = { Text("Nazwa profilu") },
                         onValueChange = {
                             name = it.take(40)
                             prefs.edit().putString(nameKey, name).apply()
+                            style = style.copy(cast = emptyMap())
+                            consent = false
                         })
+                    CastControls(style, { style = it; consent = false }, name)
                     ReaderChoice("Kwestie po myślniku", style.dialogue.toString(), mapOf("-1" to "Narrator") +
                         profiles.filterKeys { LocalPolishVoice.hasVoice(context, it.toInt()) }) {
-                        style = style.copy(dialogue = it.toInt())
+                        style = style.copy(dialogue = it.toInt(), cast = emptyMap())
                         consent = false
                     }
                     Row { Checkbox(checked = clean, onCheckedChange = {
@@ -235,6 +238,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }
                 TextButton(enabled = !busy, onClick = {
                     consent = false
+                    style = style.copy(cast = emptyMap(), dialogue = -1)
                     setSystemVoice(false)
                     command("stop")
                     task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
@@ -406,7 +410,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     OutlinedButton(enabled = !busy, onClick = pick) { Text("PDF, DOCX, EPUB, HTML lub tekst") }
     OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Adres HTTPS") })
     TextButton(enabled = !busy && address.isNotBlank(), onClick = { web(address) }) { Text("Pobierz stronę przez internet") }
-    Text("SSML w tekście <speak> • break, sub, emphasis, s, p, say-as characters. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
+    Text("SSML w tekście <speak> • voice, prosody (rate, pitch, volume), break, sub, emphasis, s, p, say-as characters/digits. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
     ReaderChoice("Wyłącznik", style.timer.toString(), listOf(0, 5, 15, 30, 45, 60).associate {
         it.toString() to if (it == 0) "Wyłączony" else "$it min"
     }) { update(style.copy(timer = it.toInt())) }
@@ -444,4 +448,28 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     Row { Checkbox(checked = style.neural, onCheckedChange = { update(style.copy(neural = it)) }); Text("Neuronowe odszumianie RNNoise") }
     TextButton(onClick = { context.saveStyle(style); show = false }) { Text("Zapisz brzmienie także dla TTS Androida") }
     TextButton(onClick = { update(ReaderStyle(slot = style.slot)) }) { Text("Przywróć ustawienia naturalne") }
+}
+
+@Composable
+private fun CastControls(style: ReaderStyle, change: (ReaderStyle) -> Unit, currentName: String) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("reader_voice", 0) }
+    var expanded by remember { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) { Text("Obsada dialogu • " + style.cast.size) }
+    if (!expanded) return
+    Text("Zaznacz zapisane głosy w kolejności rozmowy. Wiersze z myślnikiem będą czytane na zmianę. Dla zapisu „Anna: Dzień dobry!” użyj profilu Anna. W SSML działa też <voice name=\"Anna\">.")
+    for (slot in 0..7) {
+        if (!LocalPolishVoice.hasVoice(context, slot)) continue
+        val title = (if (slot == style.slot) currentName else prefs.getString("voiceName-$slot", "").orEmpty())
+            .trim().ifBlank { "Głos " + (slot + 1) }
+        val key = title.lowercase()
+        val checked = style.cast[key] == slot
+        Row {
+            Checkbox(checked = checked, enabled = checked || key !in style.cast, onCheckedChange = {
+                change(style.copy(dialogue = -1, cast = if (it) style.cast + (key to slot) else style.cast - key))
+            })
+            Text(title + if (checked) " • " + (style.cast.keys.indexOf(key)+1) else "")
+        }
+    }
+    Text("Obsada działa w aplikacji podczas tej sesji. Android korzysta wyłącznie z udostępnionego narratora.")
 }

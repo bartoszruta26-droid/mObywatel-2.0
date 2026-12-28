@@ -62,8 +62,7 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        val spoken = if (normalizePolish && language == "pl") ReaderScript.polish(Pronunciation.parse(dictionary).apply(ReaderScript.decode(value)), style.medicine) else ReaderScript.decode(value)
-        ReaderScript.chunks(spoken, if (personalVoice) 110 else 450)
+        ReaderScene.plan(value, language, if (personalVoice) 110 else 450, style, normalizePolish, dictionary)
     }
     check(text.isNotBlank()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target) {
@@ -156,7 +155,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 override fun onError(key: String?) { if (key == id) done.complete(false) }
                 override fun onStop(key: String?, interrupted: Boolean) = onError(key)
             })
-            val preview = folder == null && job.highQuality
+            val phrasing = job.style.forPhrase(part)
+            val preview = folder == null && (job.highQuality || phrasing.rate != 1f || phrasing.gain != 0 || phrasing.pitch != job.style.pitch)
             val file = if (preview) File(cacheDir, "reader-$id.wav") else File(folder, "$index.wav")
             try {
                 val result = if (folder == null && !preview) speech.speak(ReaderScript.plain(part), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
@@ -166,7 +166,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 }
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
-                if (preview || folder != null) shapeVoice(file, job.style, part)
+                if (preview || folder != null) shapeVoice(file, phrasing, part)
                 if (preview) playStudio(file)
             } finally {
                 if (preview) file.delete()
