@@ -3313,14 +3313,10 @@ private fun SettingsMenuScreen(
                 InlineMenuViewport { MedicalTranslationLanguagesSettingsScreen(onBack = collapse) }
             }
         }
-        CollapsibleGraphicSettingsSection("Funkcje w przygotowaniu") {
-            DevelopmentMenuScreen(onBack = {}, embedded = true)
-        }
         CollapsibleGraphicSettingsSection("Skróty Androida") { QuickAccessSettings() }
-        InlineMenuEntry("Centrum integracji Android", "Skaner i OCR, druk, dysk, NFC, głos i ChatGPT", "settings-android-hub") { collapse ->
-            InlineMenuViewport { AndroidHub(collapse) }
+        CollapsibleGraphicSettingsSection("Centrum integracji Android") {
+            AndroidHub()
         }
-        AndroidIntegrationPlanSection(inlineDetails = true)
         CollapsibleGraphicSettingsSection("Bezpieczeństwo") {
             LocalAccessSettings()
         }
