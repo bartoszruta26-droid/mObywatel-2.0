@@ -907,6 +907,96 @@
       ]
     }
   ],
+  "bielik": [
+    {
+      "title": "Bielik 11B v2.3 Instruct Q8_0 • polski",
+      "repo": "speakleash/Bielik-11B-v2.3-Instruct-GGUF",
+      "name": "Bielik-11B-v2.3-Instruct.Q8_0.gguf",
+      "approxMb": 11900,
+      "sha256": "c2f31809d31fe662e370675eda4d441720f3ee5d6f673a66aa9786f99862307e",
+      "url": "https://huggingface.co/speakleash/Bielik-11B-v2.3-Instruct-GGUF/resolve/main/Bielik-11B-v2.3-Instruct.Q8_0.gguf?download=true"
+    },
+    {
+      "title": "Bielik 11B v2.3 Instruct Q5_K_M • polski",
+      "repo": "speakleash/Bielik-11B-v2.3-Instruct-GGUF",
+      "name": "Bielik-11B-v2.3-Instruct.Q5_K_M.gguf",
+      "approxMb": 7910,
+      "sha256": "b008ecb1c1eebe0c8d518c9aee34b6898c43c503676c8ba9757523ff96b4e037",
+      "url": "https://huggingface.co/speakleash/Bielik-11B-v2.3-Instruct-GGUF/resolve/main/Bielik-11B-v2.3-Instruct.Q5_K_M.gguf?download=true"
+    },
+    {
+      "title": "Bielik 11B v2.3 Instruct Q4_K_M • polski",
+      "repo": "speakleash/Bielik-11B-v2.3-Instruct-GGUF",
+      "name": "Bielik-11B-v2.3-Instruct.Q4_K_M.gguf",
+      "approxMb": 6720,
+      "sha256": "ece698889c07d4a98a8fb7c9968ad7ad20961cf824c0b008895fe0506c87b834",
+      "url": "https://huggingface.co/speakleash/Bielik-11B-v2.3-Instruct-GGUF/resolve/main/Bielik-11B-v2.3-Instruct.Q4_K_M.gguf?download=true"
+    },
+    {
+      "title": "Bielik 4.5B v3.0 Instruct FP16 • polski",
+      "repo": "second-state/Bielik-4.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-4.5B-v3.0-Instruct-f16.gguf",
+      "approxMb": 9520,
+      "sha256": "c6006a5377a022b36926af59fdd303951def62e9baac4c14693511acb0f83acc",
+      "url": "https://huggingface.co/second-state/Bielik-4.5B-v3.0-Instruct-GGUF/resolve/main/Bielik-4.5B-v3.0-Instruct-f16.gguf?download=true"
+    },
+    {
+      "title": "Bielik 4.5B v3.0 Instruct Q8_0 • polski",
+      "repo": "second-state/Bielik-4.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-4.5B-v3.0-Instruct-Q8_0.gguf",
+      "approxMb": 5060,
+      "sha256": "eba97a6707abe252898d0788be8480e260d9aa4ca878145654fe02d17294be8f",
+      "url": "https://huggingface.co/second-state/Bielik-4.5B-v3.0-Instruct-GGUF/resolve/main/Bielik-4.5B-v3.0-Instruct-Q8_0.gguf?download=true"
+    },
+    {
+      "title": "Bielik 4.5B v3.0 Instruct Q6_K • polski",
+      "repo": "second-state/Bielik-4.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-4.5B-v3.0-Instruct-Q6_K.gguf",
+      "approxMb": 3910,
+      "sha256": "4bfc04bdfc0307a6d83c86f519d98de3d8957d84470ccdcb027ef7c5d5731300",
+      "url": "https://huggingface.co/second-state/Bielik-4.5B-v3.0-Instruct-GGUF/resolve/main/Bielik-4.5B-v3.0-Instruct-Q6_K.gguf?download=true"
+    },
+    {
+      "title": "Bielik 4.5B v3.0 Instruct Q5_K_M • polski",
+      "repo": "second-state/Bielik-4.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-4.5B-v3.0-Instruct-Q5_K_M.gguf",
+      "approxMb": 3380,
+      "sha256": "7635b12834ff15be6460e2d02fa197324c3a28f9a6b02bf53967a55c555fa305",
+      "url": "https://huggingface.co/second-state/Bielik-4.5B-v3.0-Instruct-GGUF/resolve/main/Bielik-4.5B-v3.0-Instruct-Q5_K_M.gguf?download=true"
+    },
+    {
+      "title": "Bielik 4.5B v3.0 Instruct Q3_K_M • polski",
+      "repo": "second-state/Bielik-4.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-4.5B-v3.0-Instruct-Q3_K_M.gguf",
+      "approxMb": 2300,
+      "sha256": "4ee11e2e18ffde575cd8b7ffde0d75b691036ed5800f47286bfa110839d19476",
+      "url": "https://huggingface.co/second-state/Bielik-4.5B-v3.0-Instruct-GGUF/resolve/main/Bielik-4.5B-v3.0-Instruct-Q3_K_M.gguf?download=true"
+    },
+    {
+      "title": "Bielik 1.5B v3.0 Instruct FP16 • polski",
+      "repo": "speakleash/Bielik-1.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-1.5B-v3.0-Instruct-fp16.gguf",
+      "approxMb": 3200,
+      "sha256": "7f9a6b5680cb275a83e9b4c262ae1b0dcf5bab3d42cdafcd503f32f6a74b024a",
+      "url": "https://huggingface.co/speakleash/Bielik-1.5B-v3.0-Instruct-GGUF/resolve/main/Bielik-1.5B-v3.0-Instruct-fp16.gguf?download=true"
+    },
+    {
+      "title": "Bielik 1.5B v3.0 Instruct Q8_0 • polski",
+      "repo": "speakleash/Bielik-1.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-1.5B-v3.0-Instruct.Q8_0.gguf",
+      "approxMb": 1700,
+      "sha256": "014fc8a22eb85c557e395476071bacd14dd8c8a69dedb96e5dd17e8bb7cee9c3",
+      "url": "https://huggingface.co/speakleash/Bielik-1.5B-v3.0-Instruct-GGUF/resolve/main/Bielik-1.5B-v3.0-Instruct.Q8_0.gguf?download=true"
+    },
+    {
+      "title": "Bielik 1.5B v3.0 Instruct Q4_K_M • polski",
+      "repo": "second-state/Bielik-1.5B-v3.0-Instruct-GGUF",
+      "name": "Bielik-1.5B-v3.0-Instruct-Q4_K_M.gguf",
+      "approxMb": 973,
+      "sha256": "ea9cc250a6c65718c290fd963d8e3237b924ccfc7632f20a6127bba5904a50d9",
+      "url": "https://huggingface.co/second-state/Bielik-1.5B-v3.0-Instruct-GGUF/resolve/6c316d2be07dee472901150c3f3e9d4f725a4706/Bielik-1.5B-v3.0-Instruct-Q4_K_M.gguf?download=true"
+    }
+  ],
   "links": [
     {
       "family": "Qwen3-14B-GGUF",

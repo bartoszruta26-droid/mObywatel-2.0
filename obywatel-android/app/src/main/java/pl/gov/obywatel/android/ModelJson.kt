@@ -13,7 +13,8 @@ import org.json.JSONObject
 internal data class LocalModelList(
     val models: List<QwenPack>,
     val links: List<PublicQwenVariant>,
-    val translateQwen: Boolean
+    val translateQwen: Boolean,
+    val bielik: List<BielikChoice> = emptyList()
 )
 
 internal object ModelJson {
@@ -63,7 +64,21 @@ internal object ModelJson {
                 it.optString("owner", "Qwen").also { owner -> require(owner in setOf("Qwen", "unsloth")) })
         }
         require(links.distinctBy { it.id }.size == links.size)
-        return LocalModelList(models, links, root.getBoolean("translateQwen"))
+        val choices = if (!root.has("bielik")) emptyList() else root.rows("bielik").map { item ->
+            val repo = item.getString("repo")
+            val name = item.name("name")
+            val hash = item.getString("sha256")
+            val url = item.getString("url")
+            require(repo.substringBefore('/') in setOf("second-state", "speakleash") &&
+                repo.substringAfter('/').startsWith("Bielik-") && segment.matches(repo.substringAfter('/')))
+            require(name.endsWith(".gguf") && hash.matches(Regex("[a-f0-9]{64}")))
+            val ref = url.substringAfter("/resolve/").substringBefore('/')
+            require((ref == "main" || revision.matches(ref)) &&
+                url == "https://huggingface.co/$repo/resolve/$ref/$name?download=true")
+            BielikChoice(item.getString("title"), repo, name, item.getInt("approxMb"), hash, url)
+        }
+        require(choices.distinctBy { it.hash }.size == choices.size)
+        return LocalModelList(models, links, root.getBoolean("translateQwen"), choices)
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("llm_catalog_v1", Context.MODE_PRIVATE)
@@ -88,6 +103,16 @@ internal object ModelJson {
     fun export(context: Context): String =
         JSONObject(prefs(context).getString("json", null) ?: bundled)
             .put("translateQwen", translating(context)).toString(2)
+
+    @Synchronized fun registerBielik(context: Context, item: BielikChoice, descriptor: JSONObject) {
+        val catalog = load(context)
+        check(item in catalog.bielik && catalog.models.none { it.parts.first().hash == item.hash })
+        val root = JSONObject(export(context))
+        val old = root.getJSONArray("models")
+        val models = org.json.JSONArray().put(descriptor)
+        for (i in 0 until old.length()) models.put(old.getJSONObject(i))
+        replace(context, root.put("models", models).toString())
+    }
 
     @Synchronized fun replace(context: Context, raw: String?) {
         val next = raw?.let { parse(it) } ?: defaults
@@ -143,6 +168,22 @@ internal fun CatalogControls(context: Context, changed: () -> Unit) {
         if (uri != null) perform {
             val bytes = ModelJson.export(context).toByteArray()
             requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+        }
+    }
+    var showBielik by remember { mutableStateOf(false) }
+    val choices = ModelJson.load(context).bielik
+    if (choices.isNotEmpty()) {
+        OutlinedButton(onClick = { showBielik = !showBielik }) {
+            Text("Bielik • dodatkowe wersje GGUF " + if (showBielik) "−" else "+")
+        }
+        if (showBielik) {
+            Text("Dodaj wariant do listy „Modele lokalne”. Pobranie wag uruchomisz osobno. Przy małej ilości RAM użyj „Pokaż wszystkie modele”.")
+            choices.forEach { item ->
+                val added = qwenPacks.any { it.parts.first().hash == item.hash }
+                TextButton(enabled = !busy && !added, onClick = {
+                    perform { ModelJson.registerBielik(context, item, item.resolve()) }
+                }) { Text((if (added) "Dodano • " else "Dodaj • ") + item.title + " • ok. " + item.mb + " MB") }
+            }
         }
     }
     Text("Katalog LLM • kolejność według szacowanej jakości odpowiedzi PL lub EN, bez pomiarów. Importuj tylko zaufane pliki. Import zmienia listy. Tłumaczenie włączasz osobno.")

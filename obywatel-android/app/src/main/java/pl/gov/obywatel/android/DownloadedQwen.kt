@@ -156,13 +156,13 @@ internal class DownloadedQwen(private val context: Context, val pack: QwenPack, 
         processLabel = ""
         val timeout = if (pack.parts.first().size >= 1_000_000_000L) 300_000L else 120_000L
         var result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, false, layers, report, preset = preset),
-            id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = timeout)
+            id, polishCheck = pack.isBielik, timeoutMs = timeout)
         if (!preflightFailure.get() && !pack.onnx && (paged || pack.isDistill38 || layers > 0 || !options.mmap || options.keyBits != 16) &&
             (result == LlamaGenerationCheckResult.FAILED || result == LlamaGenerationCheckResult.NO_RESULT)) {
             currentCoroutineContext().ensureActive()
             safe = true
             result = LlamaGenerationCheck.check(provider(1024, 2, true, diagnostic, true, 0, preset = preset),
-                id, polishCheck = pack.repo == BIELIK_REPO, timeoutMs = timeout)
+                id, polishCheck = pack.isBielik, timeoutMs = timeout)
         }
         activationMode = when {
             preset != null -> if (safe) "CPU • mmap • FP16 • 64/32" else "CPU • mmap • profil " + preset.describe(ggufWindow(prefs.getInt(GGUF_CONTEXT, 0), AssistantPreferences.replyProfile(context).contextTokens))
