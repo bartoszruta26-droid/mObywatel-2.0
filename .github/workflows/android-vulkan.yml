@@ -123,4 +123,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Integrated main build: dashboard, Bielik and backup restore #1194–#1196.
+# Integrated main build: Android integration hub #1197.
