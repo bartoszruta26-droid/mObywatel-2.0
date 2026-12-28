@@ -76,20 +76,24 @@ internal object ReaderScript {
         })
     }
 
-    private val pauseCode = Regex("""\uE000(\d{1,4})\uE001""")
-    fun pauseMs(part: String) = pauseCode.find(part)?.groupValues?.get(1)?.toInt() ?: 0
-    fun plain(part: String) = pauseCode.replace(part, "").trimStart('—','–',' ').trim()
+    private val pauseCode = Regex("""\uE000([\uE100-\uF488])\uE001""")
+    fun pauseMs(part: String) = pauseCode.findAll(part).sumOf { it.groupValues[1].first().code - 0xE100 }.coerceAtMost(5000)
+    fun plain(part: String) = pauseCode.replace(part, "").replace("\uE002", "").trimStart('—','–',' ').trim()
     fun decode(raw: String): String {
         val input = raw.replace("\uE000","").replace("\uE001","")
         if (!input.trimStart().startsWith("<speak")) return input
         val doc = Jsoup.parse(input, "", Parser.xmlParser())
+        doc.select("emphasis").forEach {
+            it.before(org.jsoup.nodes.TextNode("\n\uE002"))
+            it.after(org.jsoup.nodes.TextNode("\n"))
+        }
         doc.select("sub[alias]").forEach { it.text(it.attr("alias")) }
         doc.select("say-as[interpret-as=characters]").forEach { it.text(it.text().toList().joinToString(" ")) }
         doc.select("break").forEach {
             val t = it.attr("time")
             val ms = if (t.endsWith("ms")) t.dropLast(2).toIntOrNull()
                 else t.removeSuffix("s").toDoubleOrNull()?.times(1000)?.toInt()
-            it.before(org.jsoup.nodes.TextNode("\uE000" + (ms ?: 350).coerceIn(0,5000) + "\uE001"))
+            it.before(org.jsoup.nodes.TextNode("\uE000" + (0xE100 + (ms ?: 350).coerceIn(0,5000)).toChar() + "\uE001"))
             it.remove()
         }
         doc.select("s,p").forEach { it.after(org.jsoup.nodes.TextNode("\n")) }
@@ -131,11 +135,14 @@ internal object ReaderScript {
 
 internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String) = withContext(Dispatchers.IO) {
     val filters = mutableListOf<String>()
+    if (part.contains('\uE002')) filters.add("volume=1.15")
     if (style.neural) {
         // GregorR/rnnoise-models, beguiling-drafter-2018-08-30/bd.rnnn
         val model = File(filesDir, "reader-bd.rnnn")
-        if (!model.exists()) assets.open("reader-bd.rnnn").use { input ->
-            model.outputStream().use { input.copyTo(it) }
+        synchronized(ReaderScript) {
+            if (model.length() != 299693L) assets.open("reader-bd.rnnn").use { input ->
+                model.outputStream().use { input.copyTo(it) }
+            }
         }
         filters.add("aresample=48000:resampler=soxr:precision=28")
         filters.add("arnndn=m="+model.path+":mix=0.65")

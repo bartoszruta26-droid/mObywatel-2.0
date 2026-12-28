@@ -8,10 +8,15 @@ import org.junit.Test
 class ReaderStudioTest {
     @Test fun syntaxAndPauses() {
         val text = ReaderScript.decode("""<speak>Witaj.<break time="450ms"/><sub alias="doktor">dr</sub> Jan.</speak>""")
-        val parts = ReaderScript.chunks(text, 110)
+        val parts = ReaderScript.chunks(ReaderScript.polish(text, true), 110)
         assertEquals(450, ReaderScript.pauseMs(parts.first()))
         assertEquals("Witaj.", ReaderScript.plain(parts.first()))
         assertEquals("doktor Jan.", ReaderScript.plain(parts.last()))
+    }
+
+    @Test fun emphasisIsNotSpokenAsMarkup() {
+        val parts = ReaderScript.chunks(ReaderScript.decode("<speak>Ala <emphasis>ma</emphasis> kota.</speak>"), 110)
+        assertEquals(listOf("Ala", "ma", "kota."), parts.map(ReaderScript::plain))
     }
 
     @Test fun medicalAndInflection() {

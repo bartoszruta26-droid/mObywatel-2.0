@@ -109,8 +109,10 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 fun prepareOne(i: Int) = async(Dispatchers.Default) {
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
-                    val selected = if (job.style.dialogue >= 0 && (part.startsWith("—") || part.startsWith("– ")))
+                    val narrator = if (job.style.dialogue >= 0 && (part.startsWith("—") || part.startsWith("– ")))
                         job.style.copy(slot = job.style.dialogue) else job.style
+                    val selected = if (part.contains('\uE002'))
+                        narrator.copy(emotion = (narrator.emotion + .2f).coerceAtMost(1f)) else narrator
                     try {
                         LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, lang, graph, selected)
                         shapeVoice(file, selected, part)
@@ -161,6 +163,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 check(result == TextToSpeech.SUCCESS && withTimeoutOrNull(180000) { done.await() } == true) {
                     "Silnik przerwał syntezę"
                 }
+                if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
+                    if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
                 if (preview || folder != null) shapeVoice(file, job.style, part)
                 if (preview) playStudio(file)
             } finally {

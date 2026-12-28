@@ -312,7 +312,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             }
             if (polish && text.isNotBlank() && (if (cloneMode) cloneLanguage == "pl" else target.ifBlank { source } in listOf("", "pl"))) {
                 TextButton(onClick = { preview = !preview }) { Text("Podgląd polskiej wymowy oryginału") }
-                if (preview) Text(PolishSpeech.prepare(Pronunciation.parse(dictionary).apply(text.take(500))))
+                if (preview) Text(ReaderScript.plain(ReaderScript.polish(Pronunciation.parse(dictionary).apply(ReaderScript.decode(text.take(500))), style.medicine)))
             }
             OutlinedTextField(value = comparison, onValueChange = { comparison = it.take(100) },
                 label = { Text("Własna próbka porównawcza (do 100 znaków)") },
@@ -394,7 +394,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     OutlinedButton(enabled = !busy, onClick = pick) { Text("PDF, DOCX, EPUB, HTML lub tekst") }
     OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Adres HTTPS") })
     TextButton(enabled = !busy && address.isNotBlank(), onClick = { web(address) }) { Text("Pobierz stronę przez internet") }
-    Text("SSML w tekście <speak> • break, sub, s, p, say-as characters. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
+    Text("SSML w tekście <speak> • break, sub, emphasis, s, p, say-as characters. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
     ReaderChoice("Wyłącznik", style.timer.toString(), listOf(0, 5, 15, 30, 45, 60).associate {
         it.toString() to if (it == 0) "Wyłączony" else "$it min"
     }) { update(style.copy(timer = it.toInt())) }
