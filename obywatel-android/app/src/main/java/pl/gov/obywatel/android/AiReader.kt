@@ -72,8 +72,16 @@ internal fun AiReaderPanel(text: String) {
             finally { busy = false }
         }
     }
+    var systemVoice by remember { mutableStateOf(SystemReader.enabled(context)) }
+    fun setSystemVoice(enable: Boolean) {
+        try {
+            SystemReader.configure(context, enable)
+            systemVoice = enable
+            status = if (enable) "Silnik dostępny w ustawieniach Androida" else "Wyłączono głos systemowy"
+        } catch (e: Exception) { status = e.message ?: "Nie udało się zmienić ustawień TTS" }
+    }
     val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && consent) task("Próbka zapisana w telefonie") { LocalPolishVoice.reference(context, uri) }
+        if (uri != null && consent && !systemVoice) task("Próbka zapisana w telefonie") { LocalPolishVoice.reference(context, uri) }
     }
     var polish by remember { mutableStateOf(true) }
     var preview by remember { mutableStateOf(false) }
@@ -138,15 +146,29 @@ internal fun AiReaderPanel(text: String) {
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("To mój głos lub mam zgodę na jego klonowanie i odczyt.")
                 }
-                TextButton(enabled = consent && !busy, onClick = { importVoice.launch(arrayOf("audio/*")) }) {
+                TextButton(enabled = consent && !busy && !systemVoice, onClick = { importVoice.launch(arrayOf("audio/*")) }) {
                     Text("Wybierz lub zastąp próbkę")
                 }
                 TextButton(enabled = !busy, onClick = {
                     consent = false
+                    setSystemVoice(false)
                     command("stop")
                     task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
                 }) { Text("Usuń próbkę z aplikacji") }
                 Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. Język polski, tempo modelu, odczyt 96 kHz.")
+                Text("4. Po udanej próbie możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Switch(checked = systemVoice, enabled = systemVoice || (consent && !busy),
+                        onCheckedChange = { setSystemVoice(it) })
+                    Text(" Udostępnij mój głos aplikacjom Androida")
+                }
+                if (systemVoice) {
+                    Text("5. Wybierz preferowany silnik Lektor AI • Chatterbox PL, język polski i uruchom przykład. Przed wyłączeniem przywróć poprzedni silnik.")
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                            .onFailure { status = "W ustawieniach Androida wyszukaj Synteza mowy" }
+                    }) { Text("Wybierz silnik w Androidzie") }
+                }
             } else {
             OutlinedButton(onClick = { guide = !guide }) { Text("Jak zainstalować głos neuronowy Piper?") }
             if (guide) {

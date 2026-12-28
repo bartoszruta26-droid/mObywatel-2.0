@@ -29,6 +29,22 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppLaunchTheme">
+        <service android:name=".PolishTtsService" android:label="Lektor AI • Chatterbox PL"
+            android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.speech.tts" android:resource="@xml/polish_tts_engine" />
+        </service>
+        <activity android:name=".PolishTtsDataActivity" android:exported="true"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
+                <action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <service android:name=".ReaderPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".ai.assistant.data.LocalModelService"
             android:exported="false" android:process=":local_model" />

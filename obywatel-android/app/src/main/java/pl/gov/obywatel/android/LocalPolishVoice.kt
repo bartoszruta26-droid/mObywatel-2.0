@@ -23,6 +23,8 @@ internal object LocalPolishVoice {
     private val assets = listOf("tokenizer.json") + graphs.flatMap { listOf("onnx/$it.onnx", "onnx/$it.onnx_data") }
     private fun asset(c: Context, path: String) = File(root(c), path.substringAfterLast('/'))
 
+    fun ready(c: Context) = sample(c).isFile && assets.all { asset(c, it).isFile }
+
     suspend fun install(c: Context, progress: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
         lock.withLock {
             assets.forEachIndexed { i, path ->
