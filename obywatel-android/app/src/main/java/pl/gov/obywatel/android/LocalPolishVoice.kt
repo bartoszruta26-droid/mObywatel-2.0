@@ -353,7 +353,6 @@ internal object LocalPolishVoice {
                 val pcm = ByteBuffer.wrap(sample(c, slot).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
                 val wave = FloatArray(pcm.remaining())
                 pcm.get(wave)
-                trace.add("dekoder ${now() - decoderStart} ms")
                 check(wave.hasReaderSignal()) { "Zapisana próbka zawiera ciszę" }
                 writeVoiceWave(wave, file)
             }
@@ -493,6 +492,7 @@ internal object LocalPolishVoice {
                             "speaker_features" to ref.tensor(3)), options).use { it.tensor(0).samples() }
                     }
                 }
+                trace.add("dekoder ${now() - decoderStart} ms")
                 check(wave.hasReaderSignal()) { "Dekoder Chatterbox zwrócił ciszę lub błędny sygnał" }
                 writeVoiceWave(wave, output)
                 diagnostic.value = models.getValue(graph).substringBefore(" •") + " • " + language +
