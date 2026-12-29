@@ -7,6 +7,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8ToneTest {
+    @Test fun expressionAdjustsRhythmAndInvalidatesDryPreview() {
+        val neutral = ReaderStyle()
+        val vivid = neutral.copy(emotion=1f)
+        assertTrue(multi8Scales(vivid)[2] > multi8Scales(neutral)[2])
+        assertTrue(multi8PreviewKey(vivid) != multi8PreviewKey(neutral))
+        assertEquals(1.2f,multi8Scales(vivid.copy(piperNoise=1.2f))[0],0f)
+    }
+
     @Test fun levelIndependentAndRobust() {
         val x = FloatArray(24000) { (.4*sin(2*PI*125*it/24000)).toFloat() }
         val a = Multi8Tone.profile(x)

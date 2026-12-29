@@ -13,7 +13,7 @@ import java.io.File
 private val previewGate = Mutex()
 
 internal fun multi8PreviewKey(style: ReaderStyle) = listOf(style.slot, style.rate,
-    style.piperNoise, style.piperRhythm, style.piperBlend, style.backend, style.threads)
+    style.emotion, style.piperNoise, style.piperRhythm, style.piperBlend, style.backend, style.threads)
 
 @Composable
 internal fun Multi8Live(style: ReaderStyle, studio: Boolean, allowed: Boolean, revision: Int) {

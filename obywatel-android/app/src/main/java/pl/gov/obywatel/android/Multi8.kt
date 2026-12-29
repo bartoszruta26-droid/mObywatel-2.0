@@ -414,9 +414,9 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 }
 
 internal fun multi8Scales(style: ReaderStyle) = floatArrayOf(
-    style.piperNoise.coerceIn(0f, 1.2f),
+    (style.piperNoise * (1f + .3f * (style.emotion - .5f))).coerceIn(0f, 1.2f),
     1f / style.rate.coerceIn(0.5f, 2f),
-    style.piperRhythm.coerceIn(0f, 1.2f))
+    (style.piperRhythm * (1f + .6f * (style.emotion - .5f))).coerceIn(0f, 1.2f))
 
 internal fun multi8Strength(sid: Int, weights: DoubleArray?, strength: Float): DoubleArray? {
     if (weights == null || strength <= 0f) return null

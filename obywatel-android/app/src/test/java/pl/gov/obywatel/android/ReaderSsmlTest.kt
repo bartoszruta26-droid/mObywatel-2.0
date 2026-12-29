@@ -31,7 +31,8 @@ class ReaderSsmlTest {
         val parts = ReaderScene.plan(xml,"pl",160,style,false,"")
         assertEquals(3,parts.size)
         assertEquals(2.2f,style.forPhrase(parts[0]).pitch,.01f)
-        assertEquals(60,readerGap(style,parts[0]))
+        assertEquals(0,readerGap(style,parts[0]))
+        assertEquals(60,readerGap(style.copy(sentenceGap=60),parts[0]))
         assertEquals(-2,style.forPhrase(parts[1]).gain)
         assertTrue(style.forPhrase(parts[2]).rate < .9f)
     }
