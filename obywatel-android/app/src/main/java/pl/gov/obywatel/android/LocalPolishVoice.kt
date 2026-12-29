@@ -37,10 +37,15 @@ internal object LocalPolishVoice {
     private val revisions = LongArray(8)
     class Session(val allowBenchmark: Boolean = true) : AutoCloseable {
         val speakers = SpeakerCache<EncodedVoice>()
+        val embeddings = WarmGraph<OrtSession>()
+        val generator = WarmGraph<OrtSession>()
+        fun cool() {
+            try { generator.close() } finally { embeddings.close() }
+        }
         var tokenizer: JSONObject? = null
         override fun close() {
             tokenizer = null
-            speakers.close()
+            try { cool() } finally { speakers.close() }
         }
     }
     val diagnostic = kotlinx.coroutines.flow.MutableStateFlow("")
@@ -615,7 +620,7 @@ internal object LocalPolishVoice {
         }
     }
 
-    private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?, trace: MutableList<String>): LongArray {
+    private suspend fun generate(c: Context, session: Session, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?, trace: MutableList<String>): LongArray {
         val tokens = LongArray(501).apply { this[0] = 6561L }
         var tokenCount = 1
         val seen = java.util.BitSet().apply { set(6561) }
@@ -627,18 +632,20 @@ internal object LocalPolishVoice {
         }
         var previous: OrtSession.Result? = null
         var length = 0
-        var maskValues = LongArray(0)
+        var maskValues: LongBuffer? = null
         fun profilePrefix(name: String): String? = if (progress != null &&
             (probeSettings?.getBoolean("operator_profiling") ?: c.getSharedPreferences("reader_voice", 0).getBoolean("operator_profiling", true)))
             File(c.cacheDir, "ort-$name-" + java.util.UUID.randomUUID()).path else null
         val embedProfile = profilePrefix("embed")
         val modelProfile = profilePrefix(graph)
+        val reusable = progress == null && graph in setOf("language_model_q4", "language_model_q4f16")
+        val key = if (reusable) "$graph/${style.backend}/${style.threads}" else null
         try {
             progress?.invoke("Wczytywanie osadzeń tekstu")
-            open(c, "embed_tokens", style, profilePrefix = embedProfile).use { embed ->
+            session.embeddings.run(key, { open(c, "embed_tokens", style, profilePrefix = embedProfile) }) { embed ->
                 try {
                 progress?.invoke("Wczytywanie modelu językowego")
-                open(c, graph, style, profilePrefix = modelProfile).use { model ->
+                session.generator.run(key, { open(c, graph, style, profilePrefix = modelProfile) }) { model ->
                     try {
                     val inputInfo = model.inputInfo
                     fun inputType(name: String) = (inputInfo.getValue(name).info as TensorInfo).type
@@ -677,8 +684,17 @@ internal object LocalPolishVoice {
                                 fun infer(embeddings: OnnxTensor, count: Int): OrtSession.Result {
                                     require(count > 0 && length <= Int.MAX_VALUE - count) { "Nieprawidłowa długość kontekstu Chatterbox" }
                                     length += count
-                                    if (maskValues.size != length) maskValues = LongArray(length) { 1L }
-                                    return longs(maskValues).use { mask ->
+                                    // Grow only on prefill. Each later step adds one position.
+                                    val maskData = maskValues?.takeIf { it.capacity() >= length }
+                                        ?: ByteBuffer.allocateDirect(Math.multiplyExact(Math.addExact(length, 500), 8))
+                                            .order(ByteOrder.nativeOrder()).asLongBuffer().also { data ->
+                                                while (data.hasRemaining()) data.put(1L)
+                                                data.rewind()
+                                                maskValues = data
+                                            }
+                                    val view = maskData.duplicate()
+                                    view.limit(length)
+                                    return OnnxTensor.createTensor(env, view.slice(), longArrayOf(1L, length.toLong())).use { mask ->
                                         inputs["inputs_embeds"] = embeddings
                                         inputs["attention_mask"] = mask
                                         for (i in cacheNames.indices) {
@@ -768,6 +784,7 @@ internal object LocalPolishVoice {
             for (attempt in 0..8) {
                 manager.getMemoryInfo(memory)
                 if (!memory.lowMemory && memory.availMem > minimum) break
+                session.cool()
                 val detail = "RAM • dostępne ${memory.availMem / 1000000} MB • wymagane ponad ${minimum / 1000000} MB" +
                     if (memory.lowMemory) " • Android zgłasza niedobór pamięci" else ""
                 if (attempt == 8) error(detail + if (graph == "language_model") " • wybierz Q4" else " • zamknij inne aplikacje i spróbuj ponownie")
@@ -806,6 +823,7 @@ internal object LocalPolishVoice {
                     trace.add("profil z urządzenia")
                     cached
                 } else {
+                    session.cool()
                     progress?.invoke("Analiza próbki głosu")
                     val takes = VoiceTakes.unpack(source)
                     val worker = currentCoroutineContext()
@@ -873,7 +891,7 @@ internal object LocalPolishVoice {
                 trace.add("generacja: model $graph, wybrano $generationBackend")
                 val generated = if (generationBackend == "XNNPACK") {
                     try {
-                        generate(c, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress, trace).also {
+                        generate(c, session, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress, trace).also {
                             trace.add("generacja: żądanie XNNPACK (możliwy fallback operatorów CPU)")
                         }
                     } catch (e: ai.onnxruntime.OrtException) {
@@ -883,17 +901,21 @@ internal object LocalPolishVoice {
                         memoryCheckpoint("przed ponowieniem CPU")
                         trace.add("generacja: XNNPACK niedostępny, ponowienie CPU")
                         trace.add("generacja: przyczyna fallback ${e.javaClass.simpleName}")
-                        generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress, trace)
+                        generate(c, session, ref, ids, graph, selected.copy(backend = "CPU"), options, progress, trace)
                     }
                 } else {
                     trace.add("generacja: CPU")
-                    generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress, trace)
+                    generate(c, session, ref, ids, graph, selected.copy(backend = "CPU"), options, progress, trace)
                 }
                 ensureActive()
                 val decoderStart = now()
                 trace.add("generacja ${decoderStart - generationStart} ms")
                 trace.add("generacja: ${generated.size} tokenów, " +
                     String.format(java.util.Locale.ROOT, "%.2f tokenów/s", generated.size * 1000.0 / (decoderStart - generationStart).coerceAtLeast(1L)))
+                manager.getMemoryInfo(memory)
+                if (memory.lowMemory || memory.availMem - memory.threshold < minimum + 600000000L) {
+                    session.cool()
+                }
                 memoryCheckpoint("przed dekoderem")
                 progress?.invoke("Dekodowanie dźwięku • ${generated.size} tokenów")
                 val wave = voiceStage(c, "conditional_decoder", selected, trace, progress != null, session.allowBenchmark) { decoder ->
