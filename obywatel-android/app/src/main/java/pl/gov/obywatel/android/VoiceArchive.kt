@@ -65,7 +65,7 @@ internal object VoiceArchive {
             val plain = block(secret, Cipher.DECRYPT_MODE, index++, bytes, size)
             if (plain.isEmpty()) break
             total += plain.size
-            require(total <= 860000000L)
+            require(total <= 5600000000L)
             target.write(plain)
         }
         require(input.read() == -1)

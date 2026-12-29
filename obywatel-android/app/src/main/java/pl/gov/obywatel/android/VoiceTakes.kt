@@ -10,11 +10,22 @@ import kotlin.math.sqrt
 // carry a NaN magic and the frame counts so the encoder sees exact boundaries.
 internal object VoiceTakes {
     private const val MAGIC = 0x7fc05453
+    private const val EXTENDED = 0x7fc05454
+    const val LIMIT = 20
+    const val FRAMES = 480000
+    const val MAX_BYTES = LIMIT * FRAMES * 4 + 8 + LIMIT * 4
     fun pack(clips: List<FloatArray>): ByteArray {
-        require(clips.size in 1..3 && clips.all { it.size in 72000..240000 && it.hasReaderSignal() })
-        val data = ByteBuffer.allocate(clips.sumOf { it.size } * 4 + if (clips.size > 1) 16 else 0)
-            .order(ByteOrder.LITTLE_ENDIAN)
-        if (clips.size > 1) {
+        require(clips.size in 1..LIMIT && clips.all { it.size in 72000..FRAMES && it.hasReaderSignal() })
+        val header = when (clips.size) {
+            1 -> 0
+            2, 3 -> 16
+            else -> 8 + clips.size * 4
+        }
+        val data = ByteBuffer.allocate(clips.sumOf { it.size } * 4 + header).order(ByteOrder.LITTLE_ENDIAN)
+        if (clips.size > 3) {
+            data.putInt(EXTENDED).putInt(clips.size)
+            clips.forEach { data.putInt(it.size) }
+        } else if (clips.size > 1) {
             data.putInt(MAGIC)
             repeat(3) { data.putInt(clips.getOrNull(it)?.size ?: 0) }
         }
@@ -23,23 +34,49 @@ internal object VoiceTakes {
         return data.array()
     }
 
+    // Decode one take on demand instead of retaining a second 38 MB PCM copy.
     fun unpack(bytes: ByteArray): List<FloatArray> {
-        require(bytes.size in 288000..2880016 && bytes.size % 4 == 0)
+        require(bytes.size in 288000..MAX_BYTES && bytes.size % 4 == 0)
         val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val counts = if (data.getInt(0) == MAGIC) {
-            data.int
-            val sizes = listOf(data.int, data.int, data.int)
-            if (sizes.last() == 0) sizes.take(2) else sizes
-        } else listOf(bytes.size / 4)
-        require(counts.all { it in 72000..240000 } && counts.sum() * 4 == data.remaining())
+        val counts = when (data.getInt(0)) {
+            EXTENDED -> {
+                data.int
+                val count = data.int
+                require(count in 4..LIMIT)
+                List(count) { data.int }
+            }
+            MAGIC -> {
+                data.int
+                val sizes = listOf(data.int, data.int, data.int)
+                if (sizes.last() == 0) sizes.take(2) else sizes
+            }
+            else -> listOf(bytes.size / 4)
+        }
+        require(counts.all { it in 72000..FRAMES } && counts.sum() * 4 == data.remaining())
         val samples = data.asFloatBuffer()
-        return counts.map { size ->
-            FloatArray(size).also { samples.get(it); require(it.hasReaderSignal()) }
+        return object : AbstractList<FloatArray>() {
+            override val size = counts.size
+            override fun get(index: Int): FloatArray {
+                val clip = FloatArray(counts[index])
+                val cursor = samples.duplicate()
+                cursor.position(counts.take(index).sum())
+                cursor.get(clip)
+                require(clip.hasReaderSignal()) { "Nagranie ${index+1} zawiera ciszę" }
+                return clip
+            }
         }
     }
 
+    // Split overlong inputs in half so even a 10.1 s take has no tiny tail.
+    fun windows(clip: FloatArray): List<FloatArray> {
+        require(clip.size in 72000..FRAMES)
+        if (clip.size <= 240000) return listOf(clip)
+        val mid = clip.size / 2
+        return listOf(clip.copyOfRange(0, mid), clip.copyOfRange(mid, clip.size))
+    }
+
     fun average(vectors: List<FloatArray>): FloatArray {
-        require(vectors.size in 2..3)
+        require(vectors.size in 2..LIMIT)
         val result = FloatArray(vectors.first().size)
         fun norm(v: FloatArray) = sqrt(v.sumOf { it.toDouble() * it })
         var length = 0.0

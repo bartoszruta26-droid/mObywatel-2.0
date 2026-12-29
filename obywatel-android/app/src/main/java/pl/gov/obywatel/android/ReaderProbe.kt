@@ -89,7 +89,7 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
         fun reference(file: File): FloatArray {
             val (wav, offset) = header(file)
             require(wav.rate in 8000..192000)
-            val frames = minOf(wav.frames, wav.rate * 10L).toInt()
+            val frames = minOf(wav.frames, wav.rate * 20L).toInt()
             require(frames >= wav.rate * 3) { "WAV ma mniej niż 3 sekundy" }
             val raw = ByteArray(frames * wav.channels * (wav.bits / 8))
             RandomAccessFile(file, "r").use { it.seek(offset); it.readFully(raw) }
@@ -177,16 +177,26 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
             val delivery = style.forPhrase(sentence)
             val app = this
             var stage = "Start"
-            val completed = withTimeoutOrNull(360000L) {
-                LocalPolishVoice.exclusiveProbe {
-                    app.externalVoiceProbe(raw, sentence, language, graph, delivery.copy(backend = style.backend)) {
-                        stage = it
-                        progress(it)
+            coroutineScope {
+                var lastProgress = SystemClock.elapsedRealtime()
+                val monitor = launch {
+                    while (isActive) {
+                        delay(1000)
+                        check(SystemClock.elapsedRealtime() - lastProgress < 360000L) {
+                            "Brak postępu przez 6 min • $stage • sprawdź wariant Q4 i wolną pamięć"
+                        }
                     }
                 }
-                true
-            } ?: false
-            check(completed) { "Przekroczono 6 min • $stage • sprawdź wariant Q4 i wolną pamięć" }
+                try {
+                    LocalPolishVoice.exclusiveProbe {
+                        app.externalVoiceProbe(raw, sentence, language, graph, delivery.copy(backend = style.backend)) {
+                            if (it != stage) lastProgress = SystemClock.elapsedRealtime()
+                            stage = it
+                            progress(it)
+                        }
+                    }
+                } finally { monitor.cancel() }
+            }
             val elapsed = SystemClock.elapsedRealtime() - start
             val original = ReaderWave.read(raw)
             check(original.rate == 24000 && original.channels == 1)

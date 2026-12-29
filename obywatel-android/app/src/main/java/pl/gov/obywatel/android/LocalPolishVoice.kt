@@ -170,13 +170,13 @@ internal object LocalPolishVoice {
                         check(slots.isNotEmpty()) { "Brak zapisanych głosów" }
                         var recordings = 0
                         DataOutputStream(data.outputStream().buffered()).use { out ->
-                            out.writeInt(slots.size)
+                            out.writeInt(-slots.size) // Negative count denotes 20 recording fields per slot.
                             for (slot in slots) {
                                 ensureActive()
                                 out.writeInt(slot)
                                 out.writeUTF(prefs.getString("voiceName-$slot", "").orEmpty().take(40))
                                 val files = listOf(sample(c, slot), profile(c, slot)) +
-                                    (0..2).map { File(originals(c, slot), "recording-$it") }
+                                    (0 until VoiceTakes.LIMIT).map { File(originals(c, slot), "recording-$it") }
                                 for ((i, file) in files.withIndex()) {
                                     out.writeInt(file.length().toInt())
                                     if (file.isFile) {
@@ -198,7 +198,9 @@ internal object LocalPolishVoice {
                         val names = mutableMapOf<Int, String>()
                         val buffer = ByteArray(131072)
                         DataInputStream(data.inputStream().buffered()).use { input ->
-                            val count = input.readInt()
+                            val marker = input.readInt()
+                            val count = kotlin.math.abs(marker)
+                            val recordings = if (marker < 0) VoiceTakes.LIMIT else 3
                             require(count in 1..8)
                             repeat(count) {
                                 val slot = input.readInt()
@@ -206,10 +208,10 @@ internal object LocalPolishVoice {
                                 names[slot] = input.readUTF().take(40)
                                 val dir = File(temp, "slot-$slot")
                                 check(dir.mkdir())
-                                for (i in 0..4) {
+                                for (i in 0 until (2 + recordings)) {
                                     var left = input.readInt()
                                     when (i) {
-                                        0 -> require(left in 288000..2880016 && left % 4 == 0)
+                                        0 -> require(left in 288000..VoiceTakes.MAX_BYTES && left % 4 == 0)
                                         1 -> require(left in 0..8400000)
                                         else -> require(left in 0..32000000)
                                     }
@@ -235,7 +237,7 @@ internal object LocalPolishVoice {
                             val pcm = File(dir, "recording--2")
                             val encoded = File(dir, "recording--1")
                             val bytes = pcm.readBytes()
-                            VoiceTakes.unpack(bytes)
+                            VoiceTakes.unpack(bytes).forEach { ensureActive() }
                             VoiceProfileStore.erase(profile(c, slot))
                             if (encoded.exists()) {
                                 if (VoiceProfileStore.load(encoded, bytes) != null) check(encoded.renameTo(profile(c, slot)))
@@ -270,7 +272,7 @@ internal object LocalPolishVoice {
                 return@withLock false
             }
             require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
-            require(uris.size <= 3) { "Wybierz do trzech próbek tej samej osoby" }
+            require(uris.size <= VoiceTakes.LIMIT) { "Wybierz do 20 próbek tej samej osoby" }
             val clips = mutableListOf<FloatArray>()
             val pending = File(root(c), "new-recordings")
             check(pending.deleteRecursively() && pending.mkdir())
@@ -292,14 +294,14 @@ internal object LocalPolishVoice {
                             }
                         }
                         fun decode(resampler: String) = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
-                            "-i",raw.path,"-vn","-t", "10", "-ac","1","-af",
+                            "-i",raw.path,"-vn","-t", "20", "-ac","1","-af",
                             (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40:tn=1,silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB:start_silence=0.1," else "") +
                             "aresample=24000$resampler,afade=t=in:d=0.01",
                             "-f","f32le",pcm.path))
                         fun nativeClip(): FloatArray? {
                             val first = decode(":resampler=soxr:precision=28")
                             val result = if (ReturnCode.isSuccess(first.returnCode)) first else decode("")
-                            if (!ReturnCode.isSuccess(result.returnCode) || pcm.length() !in 288000L..960000L) return null
+                            if (!ReturnCode.isSuccess(result.returnCode) || pcm.length() !in 288000L..1920000L) return null
                             val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
                             return FloatArray(buffer.remaining()).also { buffer.get(it) }.takeIf { it.hasReaderSignal() }
                         }
@@ -556,18 +558,12 @@ internal object LocalPolishVoice {
     suspend fun playReference(c: Context, slot: Int) {
         val file = File.createTempFile("voice-preview-", ".wav", c.cacheDir)
         try {
-            withContext(Dispatchers.IO) {
-                val clips = VoiceTakes.unpack(sample(c, slot).readBytes())
-                val wave = FloatArray(clips.sumOf { it.size })
-                var offset = 0
-                for (clip in clips) {
-                    clip.copyInto(wave, offset)
-                    offset += clip.size
-                }
-                check(wave.hasReaderSignal()) { "Zapisana próbka zawiera ciszę" }
-                writeVoiceWave(wave, file)
+            val clips = withContext(Dispatchers.IO) { VoiceTakes.unpack(sample(c, slot).readBytes()) }
+            val player = StudioPlayback()
+            for (index in clips.indices) {
+                withContext(Dispatchers.IO) { writeVoiceWave(clips[index], file) }
+                player.playFile(file) {}
             }
-            StudioPlayback().playFile(file) {}
         } finally { file.delete() }
     }
 
@@ -812,7 +808,12 @@ internal object LocalPolishVoice {
                     progress?.invoke("Analiza próbki głosu")
                     val takes = VoiceTakes.unpack(source)
                     val worker = currentCoroutineContext()
-                    val voice = voiceStage(c, "speech_encoder", selected, trace, progress != null) { encoder ->
+                    val encoderStyle = if (selected.backend == "AUTO" && takes.size > 3) {
+                        val key = "race-v4-${BuildConfig.VERSION_CODE}-speech_encoder-${selected.slot}-${selected.threads}"
+                        val measured = probeSettings?.getString(key) ?: c.getSharedPreferences("reader_voice", 0).getString(key, null)
+                        selected.copy(backend = measured ?: "CPU")
+                    } else selected
+                    val voice = voiceStage(c, "speech_encoder", encoderStyle, trace, progress != null) { encoder ->
                         fun encode(clip: FloatArray): EncodedVoice {
                             worker.ensureActive()
                             val result = floats(clip, 1L, clip.size.toLong()).use {
@@ -821,22 +822,31 @@ internal object LocalPolishVoice {
                             return try { EncodedVoice(List(4) { result.tensor(it) }, result) }
                                 catch (e: Exception) { result.close(); throw e }
                         }
-                        if (takes.size == 1) encode(takes.first()) else {
+                        if (takes.size == 1 && source.size <= 960000) encode(takes.first()) else {
+                            var reference: List<VoiceBlock>? = null
                             val vectors = takes.mapIndexed { i, clip ->
-                                progress?.invoke("Analiza nagrania ${i+1}/${takes.size}")
-                                encode(clip).use { it.tensor(2).samples() }
+                                val windows = VoiceTakes.windows(clip)
+                                val parts = windows.mapIndexed { j, part ->
+                                    progress?.invoke("Nagranie ${i+1}/${takes.size} • część ${j+1}/${windows.size}")
+                                    worker.ensureActive()
+                                    if (!part.hasReaderSignal()) null else encode(part).use { voice ->
+                                        // Keep tokens and aligned features from one continuous prompt.
+                                        if (reference == null) reference = voice.blocks()
+                                        voice.tensor(2).samples()
+                                    }
+                                }.filterNotNull()
+                                require(parts.isNotEmpty()) { "Brak sygnału w nagraniu ${i+1}" }
+                                if (parts.size == 1) parts.single() else VoiceTakes.average(parts)
                             }
-                            // Preserve aligned prompt tokens and mel features as a pair.
-                            // Only the fixed-size speaker embedding is pooled across takes.
                             progress?.invoke("Łączenie cech głosu")
-                            val blocks = encode(joinReferences(takes)).use { it.blocks() }
-                            val mean = VoiceTakes.average(vectors)
+                            val blocks = checkNotNull(reference)
+                            val mean = if (vectors.size == 1) vectors.single() else VoiceTakes.average(vectors)
                             require(blocks[2].data.size == mean.size * 4)
                             ByteBuffer.wrap(blocks[2].data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().put(mean)
                             checkNotNull(restore(blocks)) { "Nie udało się połączyć cech głosu" }
                         }
                     }
-                    trace.add("nagrania: ${takes.size}, ${takes.sumOf { it.size } / 24} ms")
+                    trace.add("nagrania: ${takes.size}, ${source.size / 96} ms")
                     try {
                         VoiceProfileStore.save(saved, source, voice.blocks())
                         trace.add("zapisano analizę")

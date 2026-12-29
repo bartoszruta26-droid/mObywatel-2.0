@@ -175,10 +175,10 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
         when {
             slot != style.slot -> importReport = "Profil zmieniony. Wybierz nagrania ponownie."
             uris.isEmpty() -> importReport = "Anulowano wybór"
-            combined.size > 3 -> importReport = "Możesz dodać maksymalnie trzy nagrania"
+            combined.size > VoiceTakes.LIMIT -> importReport = "Możesz dodać maksymalnie 20 nagrań"
             else -> {
                 clips = ArrayList(combined)
-                importReport = "Wybrano ${clips.size} z 3. Dodaj kolejne lub zapisz profil."
+                importReport = "Wybrano ${clips.size} z 20. Dodaj kolejne lub zapisz profil."
             }
         }
     }
@@ -314,7 +314,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     cloneLanguage = it
                 }
                 Text("Model nie zawiera głosów. Obsada dotyczy tylko dialogów. Do czytania wystarczy jeden zapisany profil narratora.")
-                Text("2. Użyj głosu offline Androida lub wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Każde nagranie jest analizowane osobno do 10 sekund, łącznie do 30 sekund. Wspólny wzorzec prozodii ma do 10 sekund.")
+                Text("2. Użyj głosu offline Androida lub wybierz od 1 do 20 nagrań tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Analiza obejmuje do 20 sekund na plik (łącznie 6 min 40 s). Barwa pochodzi ze wszystkich nagrań. Pierwszy fragment z sygnałem wyznacza rytm i intonację (do 10 s). Zacznij od najczystszego nagrania.")
                 if (!systemVoice && !busy) {
                     val nameKey = "voiceName-" + style.slot
                     var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
@@ -394,14 +394,14 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Text("Mam zgodę na używanie wszystkich wybranych głosów do klonowania i odczytu.")
                 }
                 Text("Aplikacja przechowa oryginały w prywatnym profilu aż do zastąpienia lub usunięcia próbki.")
-                TextButton(enabled = consent && !busy && !systemVoice && clips.size < 3, onClick = {
+                TextButton(enabled = consent && !busy && !systemVoice && clips.size < VoiceTakes.LIMIT, onClick = {
                     pendingSlot = style.slot
                     importVoice.launch(arrayOf("audio/*", "application/octet-stream"))
                 }) {
-                    Text("Dodaj nagranie • ${clips.size}/3")
+                    Text("Dodaj nagranie • ${clips.size}/20")
                 }
                 if (clips.isNotEmpty() && !systemVoice && !busy) {
-                    Text("Dodaj do trzech różnych nagrań tej samej osoby. Zapis zastąpi poprzednią próbkę w profilu ${style.slot + 1}.")
+                    Text("Dodaj do 20 różnych nagrań tej samej osoby. Zapis zastąpi poprzednią próbkę w profilu ${style.slot + 1}.")
                     OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList()) }) {
                         Text("Zapisz profil • nagrania: ${clips.size}")
                     }
@@ -780,5 +780,5 @@ private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Bool
     }
     if (report.isNotBlank()) Text(report)
     if (studioReport.isNotBlank()) Text(studioReport)
-    Text("Test • jedno słowo w 24 kHz, maks. 48 kroków. Po 6 minutach aplikacja żąda przerwania syntezy. Przerwanie kończy osobny proces syntezy testowej. NNAPI i QNN dotyczą analizy nagrania i dekodowania. Generacja tokenów używa CPU lub XNNPACK. Osobny test SoXR działa bez dźwięku.")
+    Text("Test • jedno słowo w 24 kHz, maks. 48 kroków. Po 6 minutach bez postępu aplikacja żąda przerwania syntezy. Przerwanie kończy osobny proces syntezy testowej. NNAPI i QNN dotyczą analizy nagrania i dekodowania. Generacja tokenów używa CPU lub XNNPACK. Osobny test SoXR działa bez dźwięku.")
 }
