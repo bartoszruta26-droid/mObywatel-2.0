@@ -243,6 +243,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     command("stop")
                     task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
                 }) { Text("Usuń próbkę z aplikacji") }
+                VoiceProbe(style, consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
                 Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. W aplikacji używany jest wybrany język. Głos systemowy pozostaje polski.")
                 Text("4. Po udanej próbie możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -371,11 +372,12 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             if (!cloneMode) Text("Tempo ${(speed * 100).toInt()}%")
             if (!cloneMode) Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f)
             Text(ReaderControl.status.value)
+            if (ReaderControl.quality.value.isNotBlank()) Text(ReaderControl.quality.value)
             if (ReaderControl.sentence.value.isNotBlank()) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text(ReaderControl.sentence.value, style = MaterialTheme.typography.titleMedium)
             }
             Row {
-                TextButton(onClick = { command("play") }, enabled = text.isNotBlank()) { Text("Czytaj w tle") }
+                TextButton(onClick = { command("play") }, enabled = text.isNotBlank() && !busy && !saving) { Text("Czytaj w tle") }
                 TextButton(onClick = { command("stop") }) { Text("Stop") }
             }
             Row {
@@ -428,7 +430,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     ReaderChoice("Wyłącznik", style.timer.toString(), listOf(0, 5, 15, 30, 45, 60).associate {
         it.toString() to if (it == 0) "Wyłączony" else "$it min"
     }) { update(style.copy(timer = it.toInt())) }
-    Row { Checkbox(checked = style.resume, onCheckedChange = { update(style.copy(resume = it)) }); Text("Wznów od zapamiętanego fragmentu") }
+    Row { Checkbox(checked = style.resume, onCheckedChange = { context.getSharedPreferences("reader_voice", 0).edit().putBoolean("resume", it).apply(); update(style.copy(resume = it)) }); Text("Wznów od zapamiętanego fragmentu") }
     Row { Checkbox(checked = style.medicine, onCheckedChange = { update(style.copy(medicine = it)) }); Text("Terminologia medyczna i łacińska") }
     if (clone) {
         Row {
@@ -497,4 +499,26 @@ private fun CastControls(style: ReaderStyle, change: (ReaderStyle) -> Unit, curr
         }
     }
     Text("Obsada działa w aplikacji podczas tej sesji. Android korzysta wyłącznie z udostępnionego narratora.")
+}
+
+@Composable
+private fun VoiceProbe(style: ReaderStyle, enabled: Boolean, busy: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var probe by remember { mutableStateOf<Job?>(null) }
+    var report by remember { mutableStateOf("") }
+    if (probe == null) {
+        OutlinedButton(enabled = enabled, onClick = {
+            busy(true)
+            probe = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try { report = context.readerProbe(style) { report = it } }
+                catch (e: CancellationException) { report = "Test przerwany"; throw e }
+                catch (e: Exception) { report = e.message ?: "Błąd testu głosu" }
+                catch (e: LinkageError) { report = "Nie można uruchomić bibliotek audio lub ONNX" }
+                finally { busy(false); probe = null }
+            }.takeIf { it.isActive }
+        }) { Text("Test lokalny • głos i 96 kHz") }
+    } else TextButton(onClick = { probe?.cancel() }) { Text("Przerwij test") }
+    if (report.isNotBlank()) Text(report)
+    Text("Test tworzy dwa nagrania bez odtwarzania i usuwa je po pomiarze. Sprawdza format pliku. Android może zmienić częstotliwość na wyjściu.")
 }

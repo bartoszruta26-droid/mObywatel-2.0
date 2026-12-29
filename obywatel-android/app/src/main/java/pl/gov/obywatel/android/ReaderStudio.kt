@@ -22,7 +22,7 @@ internal data class ReaderStyle(
 
 internal fun Context.readerStyle(): ReaderStyle {
     val p = getSharedPreferences("reader_voice", 0)
-    return ReaderStyle(emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
+    return ReaderStyle(resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
         backend = p.getString("backend", "CPU").orEmpty(), threads = p.getInt("threads", 2),

@@ -100,6 +100,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     prepared: Pair<String, List<String>>? = null, start: Int = 0,
     before: suspend (Int, Int, String) -> Unit) {
     val (lang, parts) = prepared ?: job.prepare()
+    val playback = StudioPlayback()
     if (job.personalVoice) {
         val graph = LocalPolishVoice.active(this)
         val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
@@ -128,7 +129,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
                         // Defer a failed lookahead until its turn, so the current WAV finishes.
                         queued?.start()
-                        playStudio(current) { before(i, parts.size, language) }
+                        playback.play(current) { before(i, parts.size, language) }
                         current.delete()
                     }
                 }
@@ -171,7 +172,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
                 if (preview || folder != null) shapeVoice(file, phrasing, part)
-                if (preview) playStudio(file) { before(index, parts.size, lang) }
+                if (preview) playback.play(file) { before(index, parts.size, lang) }
             } finally {
                 if (preview) file.delete()
             }
@@ -193,16 +194,35 @@ internal fun readerEncoding(format: AudioExport): Array<String> {
         "-c:a", format.codec, *extras)
 }
 
-private suspend fun playStudio(input: File, ready: suspend () -> Unit = {}) {
-    val output = File(input.parentFile, input.nameWithoutExtension + "-96.wav")
-    try {
-        withContext(Dispatchers.IO) {
-            val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-i", input.path,
-                "-vn", *readerEncoding(AudioExport.WAV), output.path))
-            check(ReturnCode.isSuccess(session.returnCode) && output.length() > 44) {
-                "Błąd SoXR 96 kHz. Wyłącz tryb 96 kHz i spróbuj ponownie."
-            }
+private class StudioPlayback {
+    private var fallback = false
+    suspend fun play(input: File, ready: suspend () -> Unit) {
+        var started = false
+        if (!fallback) {
+            val output = File(input.parentFile, input.nameWithoutExtension + "-96.wav")
+            try {
+                convertStudio(input, output)
+                playFile(output) {
+                    ready()
+                    started = true
+                    ReaderControl.quality.value = "SoXR VHQ • 96 kHz"
+                }
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (started) throw e
+                fallback = true
+            } finally { output.delete() }
         }
+        currentCoroutineContext().ensureActive()
+        playFile(input) {
+            ready()
+            ReaderControl.quality.value = "Format źródłowy • odtwarzanie 96 kHz niedostępne"
+        }
+    }
+
+    private suspend fun playFile(input: File, ready: suspend () -> Unit) {
         val player = android.media.MediaPlayer()
         try {
             val done = CompletableDeferred<Unit>()
@@ -213,11 +233,11 @@ private suspend fun playStudio(input: File, ready: suspend () -> Unit = {}) {
             val prepared = CompletableDeferred<Boolean>()
             player.setOnErrorListener { _, _, _ ->
                 prepared.complete(false)
-                done.completeExceptionally(IllegalStateException("Wyłącz tryb 96 kHz na tym urządzeniu"))
+                done.completeExceptionally(IllegalStateException("Android przerwał odtwarzanie nagrania"))
                 true
             }
             player.setOnPreparedListener { prepared.complete(true) }
-            player.setDataSource(output.path)
+            player.setDataSource(input.path)
             player.prepareAsync()
             check(withTimeoutOrNull(15000L) { prepared.await() } == true) { "Nie udało się przygotować odtwarzacza audio" }
             ready()
@@ -225,9 +245,17 @@ private suspend fun playStudio(input: File, ready: suspend () -> Unit = {}) {
             player.start()
             check(withTimeoutOrNull(300000L) { done.await() } != null) { "Przekroczono czas odtwarzania" }
         } finally { player.release() }
+    }
+}
+
+internal suspend fun convertStudio(input: File, output: File) = withContext(Dispatchers.IO) {
+    try {
+        val encoding = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-i", input.path,
+            "-vn", *readerEncoding(AudioExport.WAV), output.path))
+        check(ReturnCode.isSuccess(encoding.returnCode) && output.length() > 44) { "Błąd SoXR 96 kHz" }
     } catch (e: LinkageError) {
-        throw IllegalStateException("Brak biblioteki SoXR. Wyłącz tryb 96 kHz.", e)
-    } finally { output.delete() }
+        throw IllegalStateException("Brak biblioteki SoXR", e)
+    }
 }
 
 internal suspend fun Context.exportSpeech(job: ReadingJob, format: AudioExport, uri: Uri,

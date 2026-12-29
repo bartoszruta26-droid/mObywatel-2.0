@@ -16,6 +16,7 @@ import kotlinx.coroutines.*
 
 internal object ReaderControl {
     var pending: ReadingJob? = null
+    val quality = mutableStateOf("")
     val sentence = mutableStateOf("")
     val status = mutableStateOf("")
     fun send(context: Context, action: String, data: ReadingJob? = null) {
@@ -132,6 +133,7 @@ class ReaderPlaybackService : Service() {
                 request = next
                 prepared = null
                 ReaderControl.sentence.value = ""
+                ReaderControl.quality.value = ""
                 bookmark = java.util.UUID.nameUUIDFromBytes((next.source + "|" + next.target + "|" +
                     next.personalVoice + "|" + next.text).toByteArray()).toString()
                 index = if (next.style.resume) positions.getInt(bookmark, 0) else 0
@@ -165,6 +167,10 @@ class ReaderPlaybackService : Service() {
             try {
                 val parts = prepared ?: data.prepare()
                 ensureActive()
+                if (prepared == null && data.style.resume) {
+                    val expected = positions.getString("$bookmark-anchor", null)
+                    index = withContext(Dispatchers.Default) { ReaderProgress.locate(parts.second, index, expected) }
+                }
                 prepared = parts
                 index = index.coerceIn(0, parts.second.lastIndex)
                 renderSpeech(data, prepared = parts, start = index) { i, total, lang ->
@@ -174,12 +180,13 @@ class ReaderPlaybackService : Service() {
                         pauseReading("Pauza • dźwięk niedostępny")
                         throw CancellationException("Audio focus denied")
                     }
-                    positions.edit().putInt(bookmark, i).apply()
+                    positions.edit().putInt(bookmark, i)
+                        .putString("$bookmark-anchor", ReaderProgress.anchor(parts.second[i])).apply()
                     ReaderControl.sentence.value = ReaderScript.plain(parts.second[i])
                     wake.acquire(600000L)
                     show("Odczyt $lang • ${i+1}/$total")
                 }
-                positions.edit().remove(bookmark).apply()
+                positions.edit().remove(bookmark).remove("$bookmark-anchor").apply()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 android.widget.Toast.makeText(this@ReaderPlaybackService,
@@ -191,6 +198,7 @@ class ReaderPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        ReaderControl.quality.value = ""
         media.release()
         ReaderControl.sentence.value = ""
         unregisterReceiver(noisyReceiver)
