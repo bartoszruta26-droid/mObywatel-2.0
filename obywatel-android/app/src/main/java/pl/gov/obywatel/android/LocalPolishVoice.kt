@@ -431,13 +431,16 @@ internal object LocalPolishVoice {
                                     embed.run(embedInputs, options).use { result ->
                                         val vector = result.tensor(0)
                                         val shape = vector.info.shape
-                                        if (step > 0 && shape.contentEquals(longArrayOf(1, 1, width)) &&
+                                        if (step > 0 && shape.size == 3 && shape[0] == 1L &&
+                                            shape[1] == 1L && shape[2] == width &&
                                             vector.info.type == ai.onnxruntime.OnnxJavaType.FLOAT) {
                                             // Keep the embedding result alive through synchronous inference.
                                             infer(vector, 1)
                                         } else {
                                             val samples = vector.samples()
                                             val values = if (step == 0) encoded.tensor(0).samples() + samples else samples
+                                            require(width > 0 && width <= Int.MAX_VALUE && values.isNotEmpty() &&
+                                                values.size % width.toInt() == 0) { "Nieprawidłowy wymiar osadzeń Chatterbox" }
                                             val count = values.size / width.toInt()
                                             floats(values, 1, count.toLong(), width).use { infer(it, count) }
                                         }
