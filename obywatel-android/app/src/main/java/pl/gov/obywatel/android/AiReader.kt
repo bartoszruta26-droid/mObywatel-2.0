@@ -101,6 +101,29 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             }
         }
     }
+    var backupPassword by remember { mutableStateOf("") }
+    var voiceCopyReport by remember { mutableStateOf("") }
+    fun transferVoices(uri: android.net.Uri?, restore: Boolean) {
+        if (uri == null || busy) return
+        val password = backupPassword
+        backupPassword = ""
+        if (password.length < 12) { voiceCopyReport = "Ponownie podaj hasło i wybierz plik"; return }
+        busy = true
+        voiceCopyReport = "Przetwarzanie kopii głosów…"
+        scope.launch {
+            try { voiceCopyReport = LocalPolishVoice.voiceBackup(context, uri, password, restore) }
+            catch (e: CancellationException) { throw e }
+            catch (e: java.security.GeneralSecurityException) { voiceCopyReport = "Nieprawidłowe hasło lub uszkodzona kopia" }
+            catch (e: Exception) { voiceCopyReport = "Błąd kopii • " + e.message.orEmpty().take(120) }
+            finally { busy = false }
+        }
+    }
+    val exportVoices = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        transferVoices(it, false)
+    }
+    val importVoices = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        transferVoices(it, true)
+    }
     var systemVoice by remember { mutableStateOf(SystemReader.enabled(context)) }
     fun setSystemVoice(enable: Boolean) {
         try {
@@ -246,6 +269,16 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     restoreModels = true
                     modelFolder.launch(null)
                 }) { Text("Przywróć Chatterbox z folderu") }
+                Text("Osobna szyfrowana kopia głosów • nazwy, próbki, dostępne klony oraz oryginały nagrań dodanych od tej wersji. Import pomija zajęte profile. Zachowaj hasło poza aplikacją.")
+                OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it },
+                    singleLine = true, enabled = !busy,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    label = { Text("Hasło kopii • min. 12 znaków") })
+                OutlinedButton(enabled = !busy && !saving && backupPassword.length >= 12,
+                    onClick = { exportVoices.launch("glosy.aria-voices") }) { Text("Zapisz kopię głosów") }
+                OutlinedButton(enabled = !busy && !saving && !systemVoice && backupPassword.length >= 12,
+                    onClick = { consent = false; importVoices.launch(arrayOf("*/*")) }) { Text("Przywróć głosy") }
+                if (voiceCopyReport.isNotBlank()) Text(voiceCopyReport)
                 Text("1. Modele Chatterbox Multilingual z Hugging Face. Pobieraj przez Wi-Fi i zostaw ekran otwarty. Warianty współdzielą część plików.")
                 LaunchedEffect(busy, autoPrecision) {
                     if (!busy) activeGraph = LocalPolishVoice.active(context)
@@ -359,6 +392,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("Mam zgodę na używanie wszystkich wybranych głosów do klonowania i odczytu.")
                 }
+                Text("Aplikacja przechowa oryginały w prywatnym profilu aż do zastąpienia lub usunięcia próbki.")
                 TextButton(enabled = consent && !busy && !systemVoice && clips.size < 3, onClick = {
                     pendingSlot = style.slot
                     importVoice.launch(arrayOf("audio/*", "application/octet-stream"))

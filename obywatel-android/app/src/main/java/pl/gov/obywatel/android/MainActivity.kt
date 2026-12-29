@@ -3338,6 +3338,9 @@ private fun SettingsMenuScreen(
             }
         }
         CollapsibleGraphicSettingsSection("Narzędzia") {
+            InlineMenuEntry("OCR PDF • konwersja seryjna", "PDF do DOC, RTF, Markdown i TXT", "settings-pdf-batch-ocr") { _ ->
+                BatchPdfOcr()
+            }
             AiToolEntry.entries.filterNot { it == AiToolEntry.TTS }.forEach { tool ->
                 androidx.compose.runtime.key(tool.name) {
                     InlineMenuEntry(tool.title, tool.description, "settings-ai-tool-${tool.name.lowercase(java.util.Locale.ROOT)}") { collapse ->

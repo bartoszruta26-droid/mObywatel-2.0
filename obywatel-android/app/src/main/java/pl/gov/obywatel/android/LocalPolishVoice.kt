@@ -12,6 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.File
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.net.URL
 import java.nio.*
 
@@ -141,6 +143,106 @@ internal object LocalPolishVoice {
         }
     }
 
+    private fun originals(c: Context, slot: Int) = File(root(c), "recordings-$slot")
+
+    suspend fun voiceBackup(c: Context, uri: Uri, password: String, restore: Boolean): String =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val prefs = c.getSharedPreferences("reader_voice", 0)
+                val temp = File(c.cacheDir, "voice-backup-work")
+                check(temp.deleteRecursively() && temp.mkdir())
+                val data = File(temp, "archive")
+                try {
+                    if (!restore) {
+                        val slots = (0..7).filter { hasVoice(c, it) }
+                        check(slots.isNotEmpty()) { "Brak zapisanych głosów" }
+                        var recordings = 0
+                        DataOutputStream(data.outputStream().buffered()).use { out ->
+                            out.writeInt(slots.size)
+                            for (slot in slots) {
+                                ensureActive()
+                                out.writeInt(slot)
+                                out.writeUTF(prefs.getString("voiceName-$slot", "").orEmpty().take(40))
+                                val files = listOf(sample(c, slot), profile(c, slot)) +
+                                    (0..2).map { File(originals(c, slot), "recording-$it") }
+                                for ((i, file) in files.withIndex()) {
+                                    out.writeInt(file.length().toInt())
+                                    if (file.isFile) {
+                                        if (i >= 2) recordings++
+                                        file.inputStream().use { it.copyTo(out, 131072) }
+                                    }
+                                }
+                            }
+                        }
+                        checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use { out ->
+                            data.inputStream().use { VoiceArchive.seal(it, out, password) }
+                        }
+                        "Zapisano profile: ${slots.size}, oryginalne nagrania: $recordings"
+                    } else {
+                        check(!SystemReader.enabled(c)) { "Wyłącz udostępnianie głosu Androidowi" }
+                        checkNotNull(c.contentResolver.openInputStream(uri)).use { input ->
+                            data.outputStream().use { VoiceArchive.open(input, it, password) }
+                        }
+                        val names = mutableMapOf<Int, String>()
+                        val buffer = ByteArray(131072)
+                        DataInputStream(data.inputStream().buffered()).use { input ->
+                            val count = input.readInt()
+                            require(count in 1..8)
+                            repeat(count) {
+                                val slot = input.readInt()
+                                require(slot in 0..7 && slot !in names)
+                                names[slot] = input.readUTF().take(40)
+                                val dir = File(temp, "slot-$slot")
+                                check(dir.mkdir())
+                                for (i in 0..4) {
+                                    var left = input.readInt()
+                                    when (i) {
+                                        0 -> require(left in 288000..960000 && left % 4 == 0)
+                                        1 -> require(left in 0..8400000)
+                                        else -> require(left in 0..32000000)
+                                    }
+                                    if (left == 0) continue
+                                    File(dir, "recording-${i-2}").outputStream().use { out ->
+                                        while (left > 0) {
+                                            ensureActive()
+                                            val n = minOf(left, buffer.size)
+                                            input.readFully(buffer, 0, n)
+                                            out.write(buffer, 0, n)
+                                            left -= n
+                                        }
+                                    }
+                                }
+                            }
+                            require(input.read() == -1)
+                        }
+                        var restored = 0
+                        for ((slot, name) in names) {
+                            if (hasVoice(c, slot)) continue
+                            check(!SystemReader.enabled(c))
+                            val dir = File(temp, "slot-$slot")
+                            val pcm = File(dir, "recording--2")
+                            val encoded = File(dir, "recording--1")
+                            val bytes = pcm.readBytes()
+                            val samples = FloatArray(bytes.size / 4)
+                            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(samples)
+                            require(samples.hasReaderSignal())
+                            VoiceProfileStore.erase(profile(c, slot))
+                            if (encoded.exists()) {
+                                if (VoiceProfileStore.load(encoded, bytes) != null) check(encoded.renameTo(profile(c, slot)))
+                                else encoded.delete()
+                            }
+                            check(originals(c, slot).deleteRecursively() && dir.renameTo(originals(c, slot)))
+                            check(File(originals(c, slot), pcm.name).renameTo(sample(c, slot)))
+                            revisions[slot]++
+                            prefs.edit().putString("voiceName-$slot", name).apply()
+                            restored++
+                        }
+                        "Przywrócono profile: $restored. Pominięto zajęte: ${names.size - restored}"
+                    }
+                } finally { temp.deleteRecursively() }
+            }
+        }
+
     suspend fun reference(c: Context, uri: Uri?) = references(c, listOfNotNull(uri), true)
 
     suspend fun references(c: Context, uris: List<Uri>, clean: Boolean, emptySlot: Int? = null, expectedSlot: Int? = null) = withContext(Dispatchers.IO) {
@@ -151,6 +253,7 @@ internal object LocalPolishVoice {
             var fallback = false
             if (emptySlot != null) check(slot == emptySlot && !hasVoice(c, slot)) { "Wybierz pusty profil" }
             if (uris.isEmpty()) {
+                check(originals(c, slot).deleteRecursively()) { "Nie udało się usunąć nagrań" }
                 VoiceProfileStore.erase(profile(c, slot))
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
                 revisions[slot]++
@@ -159,64 +262,71 @@ internal object LocalPolishVoice {
             require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
             require(uris.size <= 3) { "Wybierz do trzech próbek tej samej osoby" }
             val clips = mutableListOf<FloatArray>()
-            for (uri in uris) {
-                val raw = File.createTempFile("source", ".audio", c.cacheDir)
-                val pcm = File(root(c), "stage.f32")
-                try {
-                    checkNotNull(c.contentResolver.openInputStream(uri)) { "Brak dostępu do pliku WAV" }.use { input ->
-                        raw.outputStream().use { out ->
-                            val buffer = ByteArray(32768)
-                            while (true) {
-                                ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                check(raw.length() + n <= 32000000) { "Plik przekracza 32 MB" }
-                                out.write(buffer, 0, n)
+            val pending = File(root(c), "new-recordings")
+            check(pending.deleteRecursively() && pending.mkdir())
+            try {
+                for ((index, uri) in uris.withIndex()) {
+                    val raw = File(pending, "recording-$index")
+                    val pcm = File(root(c), "stage.f32")
+                    try {
+                        checkNotNull(c.contentResolver.openInputStream(uri)) { "Brak dostępu do pliku WAV" }.use { input ->
+                            raw.outputStream().use { out ->
+                                val buffer = ByteArray(32768)
+                                while (true) {
+                                    ensureActive()
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    check(raw.length() + n <= 32000000) { "Plik przekracza 32 MB" }
+                                    out.write(buffer, 0, n)
+                                }
                             }
                         }
+                        fun decode(resampler: String) = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
+                            "-i",raw.path,"-vn","-t", "10", "-ac","1","-af",
+                            (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40:tn=1,silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB:start_silence=0.1," else "") +
+                            "aresample=24000$resampler,afade=t=in:d=0.01",
+                            "-f","f32le",pcm.path))
+                        fun nativeClip(): FloatArray? {
+                            val first = decode(":resampler=soxr:precision=28")
+                            val result = if (ReturnCode.isSuccess(first.returnCode)) first else decode("")
+                            if (!ReturnCode.isSuccess(result.returnCode) || pcm.length() !in 288000L..960000L) return null
+                            val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                            return FloatArray(buffer.remaining()).also { buffer.get(it) }.takeIf { it.hasReaderSignal() }
+                        }
+                        val decoded = try { nativeClip() }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: LinkageError) { null }
+                        catch (_: Exception) { null }
+                        ensureActive()
+                        val values = decoded ?: try {
+                            fallback = true
+                            ReaderWave.reference(raw)
+                        } catch (e: IllegalArgumentException) {
+                            error("Nie udało się odczytać próbki. Wybierz WAV PCM 16, 24 lub 32 bity, minimum 3 sekundy. " +
+                                (e.message?.takeUnless { it == "Failed requirement." } ?: ""))
+                        }
+                        check(values.hasReaderSignal()) {
+                            "Próbka zawiera ciszę lub nieprawidłowy sygnał"
+                        }
+                        clips.add(values)
+                    } finally { pcm.delete() }
+                }
+                ensureActive()
+                check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
+                val stage = File(root(c), "joined.f32")
+                try {
+                    val joined = joinReferences(clips)
+                    val bytes = ByteBuffer.allocate(joined.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+                    bytes.asFloatBuffer().put(joined)
+                    stage.writeBytes(bytes.array())
+                    VoiceProfileStore.erase(profile(c, slot))
+                    check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
+                    revisions[slot]++
+                    check(originals(c, slot).deleteRecursively() && pending.renameTo(originals(c, slot))) {
+                        "Zapisano próbkę, ale zabrakło miejsca na nagrania"
                     }
-                    fun decode(resampler: String) = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
-                        "-i",raw.path,"-vn","-t", "10", "-ac","1","-af",
-                        (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40:tn=1,silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB:start_silence=0.1," else "") +
-                        "aresample=24000$resampler,afade=t=in:d=0.01",
-                        "-f","f32le",pcm.path))
-                    fun nativeClip(): FloatArray? {
-                        val first = decode(":resampler=soxr:precision=28")
-                        val result = if (ReturnCode.isSuccess(first.returnCode)) first else decode("")
-                        if (!ReturnCode.isSuccess(result.returnCode) || pcm.length() !in 288000L..960000L) return null
-                        val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                        return FloatArray(buffer.remaining()).also { buffer.get(it) }.takeIf { it.hasReaderSignal() }
-                    }
-                    val decoded = try { nativeClip() }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: LinkageError) { null }
-                    catch (_: Exception) { null }
-                    ensureActive()
-                    val values = decoded ?: try {
-                        fallback = true
-                        ReaderWave.reference(raw)
-                    } catch (e: IllegalArgumentException) {
-                        error("Nie udało się odczytać próbki. Wybierz WAV PCM 16, 24 lub 32 bity, minimum 3 sekundy. " +
-                            (e.message?.takeUnless { it == "Failed requirement." } ?: ""))
-                    }
-                    check(values.hasReaderSignal()) {
-                        "Próbka zawiera ciszę lub nieprawidłowy sygnał"
-                    }
-                    clips.add(values)
-                } finally { raw.delete(); pcm.delete() }
-            }
-            ensureActive()
-            check(!SystemReader.enabled(c) && c.readerStyle().slot == slot)
-            val stage = File(root(c), "joined.f32")
-            try {
-                val joined = joinReferences(clips)
-                val bytes = ByteBuffer.allocate(joined.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-                bytes.asFloatBuffer().put(joined)
-                stage.writeBytes(bytes.array())
-                VoiceProfileStore.erase(profile(c, slot))
-                check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
-                revisions[slot]++
-            } finally { stage.delete() }
+                } finally { stage.delete() }
+            } finally { pending.deleteRecursively() }
             fallback
         }
     }
