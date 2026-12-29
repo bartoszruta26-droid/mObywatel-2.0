@@ -276,7 +276,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
         // Explicit device benchmark; AUTO never triggers a full accelerator race while reading.
         suspend fun benchmark(c: Context, style: ReaderStyle, progress: (String) -> Unit): String {
-            val results = mutableListOf<Pair<String, Long>>()
+            val results = mutableListOf<Pair<String, Double>>()
             val notes = mutableListOf<String>()
             for (backend in backends()) {
                 currentCoroutineContext().ensureActive()
@@ -290,14 +290,23 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         if (backend != "CPU" && !first.second.startsWith("$backend •")) {
                             notes.add("$backend: niedostępny")
                         } else {
-                            val start = android.os.SystemClock.elapsedRealtime()
-                            val second = render(c, warm, PHRASE, style.copy(backend = backend))
-                            val elapsed = android.os.SystemClock.elapsedRealtime() - start
-                            if (backend == "CPU" || second.second.startsWith("$backend •")) {
-                                val rtf = elapsed * RATE / (1000.0 * second.first.size)
-                                results.add(backend to elapsed)
-                                notes.add("$backend: ${elapsed} ms, start ${cold} ms, RTF " +
-                                    java.lang.String.format(java.util.Locale.ROOT, "%.2f", rtf))
+                            val samples = mutableListOf<Double>()
+                            for (attempt in 1..3) {
+                                currentCoroutineContext().ensureActive()
+                                progress("Pomiar $backend • próba $attempt/3")
+                                val start = android.os.SystemClock.elapsedRealtimeNanos()
+                                val run = render(c, warm, PHRASE, style.copy(backend = backend))
+                                val ns = android.os.SystemClock.elapsedRealtimeNanos() - start
+                                if (backend != "CPU" && !run.second.startsWith("$backend •")) break
+                                check(run.first.isNotEmpty())
+                                samples.add(ns.toDouble() * RATE / (1e9 * run.first.size))
+                            }
+                            if (samples.size == 3) {
+                                val median = samples.sorted()[1]
+                                results.add(backend to median)
+                                notes.add("$backend: mediana RTF " +
+                                    java.lang.String.format(java.util.Locale.ROOT, "%.2f", median) +
+                                    ", start ${cold} ms")
                             } else notes.add("$backend: powrót do CPU")
                         }
                     }

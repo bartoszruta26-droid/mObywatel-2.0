@@ -37,12 +37,12 @@ class AiReaderTest {
         assertTrue(chunks.all { it.length <= 110 && !it.last().isHighSurrogate() })
     }
 
-    @Test fun studioUsesSoxrVhqAndExplicitRates() {
+    @Test fun studioUsesSoxrHqAt92kAndVhqAt48k() {
         for (format in AudioExport.entries) {
             val args = readerEncoding(format).toList()
-            val rate = if (format in listOf(AudioExport.WAV, AudioExport.FLAC)) "96000" else "48000"
+            val rate = if (format in listOf(AudioExport.WAV, AudioExport.FLAC)) "92000" else "48000"
             assertEquals(rate, args[args.indexOf("-ar") + 1])
-            assertEquals("aresample=$rate:resampler=soxr:precision=28", args[args.indexOf("-af") + 1])
+            assertEquals("aresample=$rate:resampler=soxr:precision=${if (rate == "92000") 20 else 28}", args[args.indexOf("-af") + 1])
         }
         assertTrue("320k" in readerEncoding(AudioExport.MP3))
         assertTrue("pcm_s24le" in readerEncoding(AudioExport.WAV))
