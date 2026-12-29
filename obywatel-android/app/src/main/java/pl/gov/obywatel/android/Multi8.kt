@@ -229,7 +229,18 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             PiperSource.read(c, slot)?.takeIf { it.engine == ENGINE && validBinding(it.voice) }
                 ?: PiperSource(ENGINE, "0")
 
-        private val cooling = mutableMapOf<String, Long>()
+        private fun routeKey(setting: String) = "multi8Pinned-${BuildConfig.VERSION_CODE}-$setting"
+        fun resetRoute(c: Context, setting: String) {
+            pref(c).edit().remove(routeKey(setting)).apply()
+        }
+
+        private fun debug(c: Context, setting: String, mode: String, stage: String, reason: String, next: String?) {
+            val line = "${java.util.Date()} • $setting • $mode → ${next ?: "stop"} • $stage • $reason"
+            android.util.Log.w("Multi8Backend",line)
+            val p = pref(c)
+            val history = p.getString("multi8Errors","").orEmpty().lineSequence().take(7).joinToString("\n")
+            p.edit().putString("multi8Errors","$line\n$history".trim()).apply()
+        }
         private fun pref(c: Context) = c.getSharedPreferences("reader_voice", 0)
         fun backends(): List<String> {
             val available = OrtEnvironment.getAvailableProviders().map { it.name }
@@ -239,7 +250,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
         }
 
-        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
+        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null, diagnosticOnly: Boolean = false): Pair<FloatArray, String> =
             withContext(Dispatchers.Default) {
                 gate.withLock {
                     check(installed(c)) { "Pobierz Multi8 High" }
@@ -247,47 +258,43 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val sid = chosen.speaker.toInt()
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = backends()
-                    val requested = when (style.backend) {
-                        "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
-                            ?.takeIf { it in available } ?: listOf("NNAPI","GPU","DSP","QNN","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
-                        "HARDWARE" -> pref(c).getString("multi8Hardware-v3-${BuildConfig.VERSION_CODE}",null)
-                            ?.takeIf { it in available } ?: "NNAPI"
-                        "PAD" -> "NNAPI"
-                        else -> style.backend
-                    }
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    val memory = android.app.ActivityManager.MemoryInfo()
-                    c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-                    val candidates = multi8Route(style.backend,requested,available,
-                        !memory.lowMemory && memory.availMem > memory.threshold + 350000000L,
-                        cooling.filterValues { it>now }.keys)
+                    val setting = style.backend
+                    val key = routeKey(setting)
+                    val pinned = if (diagnosticOnly) null else pref(c).getString(key,null)
+                    val candidates = if (diagnosticOnly) listOf(setting) else multi8Route(setting,pinned,available)
+                    var stage = "otwarcie sesji"
                     suspend fun speak(mode: String): Pair<FloatArray, String> {
-                        val workers = if (style.backend=="AUTO" && mode==requested)
-                            pref(c).getInt("multi8Workers-${BuildConfig.VERSION_CODE}",style.threads).coerceIn(1,4)
-                            else style.threads
+                        val workers = style.threads
+                        stage = "otwarcie sesji"
                         val signature = "$sid/${blend?.joinToString(",")}/$workers/$mode"
                         return session.run(signature, { Multi8(dir(c), sid, blend, workers, mode, c.cacheDir) }) {
                             ensureActive()
+                            stage = "synteza i weryfikacja operatorów"
                             val pcm = it.cancellableSpeech(text, sid, style)
                             ensureActive()
                             pcm to it.providerReport
                         }
                     }
                     val errors = mutableListOf<String>()
-                    if (requested !in candidates) errors.add("$requested niedostępny lub wstrzymany")
-                    for (mode in candidates) {
+                    val expected = pinned ?: setting
+                    if (!diagnosticOnly && expected !in listOf("AUTO","HARDWARE","PAD") && expected !in available) {
+                        debug(c,setting,expected,"rejestracja","Brak dostawcy ONNX",candidates.first())
+                    }
+                    for ((index,mode) in candidates.withIndex()) {
                         try {
                             val result = speak(mode)
-                            if (style.backend=="HARDWARE" && mode !in listOf("CPU","XNNPACK") && mode!=requested) {
-                                pref(c).edit().putString("multi8Hardware-v3-${BuildConfig.VERSION_CODE}",mode).apply()
-                            }
+                            ensureActive()
+                            if (!diagnosticOnly && pinned!=mode) pref(c).edit().putString(key,mode).apply()
                             return@withLock result.first to (result.second + if (errors.isEmpty()) "" else " • "+errors.joinToString())
                         } catch (e: CancellationException) { throw e }
                         catch (e: Throwable) {
-                            if (mode=="CPU" || (e !is Exception && e !is LinkageError)) throw e
+                            if (e !is Exception && e !is LinkageError) throw e
                             ensureActive()
-                            errors.add("$mode: ${e.message?.take(100) ?: e.javaClass.simpleName}")
-                            cooling[mode]=android.os.SystemClock.elapsedRealtime()+120000L
+                            val cause = (e.message ?: "").replace(text,"[tekst]").replace('\n',' ').take(180)
+                            val reason = "${e.javaClass.simpleName} $cause"
+                            debug(c,if (diagnosticOnly) "test" else setting,mode,stage,reason,candidates.getOrNull(index+1))
+                            if (mode=="CPU" || diagnosticOnly) throw e
+                            errors.add("$mode: $reason")
                             session.close()
                         }
                     }
@@ -296,33 +303,21 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
 
         private val tuning = Mutex()
-        private fun profileKey() = "multi8Auto-v3-${BuildConfig.VERSION_CODE}"
-        suspend fun calibrate(c: Context, style: ReaderStyle, progress: (String)->Unit) {
-            if (style.backend !in listOf("AUTO","HARDWARE") || pref(c).contains(profileKey())) return
-            tuning.withLock {
-                if (pref(c).contains(profileKey()) || !installed(c)) return@withLock
-                val ram = android.app.ActivityManager.MemoryInfo()
-                c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
-                if (ram.lowMemory || ram.availMem <= ram.threshold + 550000000L) return@withLock
-                measure(c,style,true,progress)
-            }
-        }
-
         suspend fun benchmark(c: Context, style: ReaderStyle, progress: (String) -> Unit): String =
-            tuning.withLock { measure(c,style,false,progress) }
+            tuning.withLock { measure(c,style,progress) }
 
-        private suspend fun measure(c: Context, style: ReaderStyle, quick: Boolean, progress: (String) -> Unit): String {
-            val phrase = if (quick) "Dzień dobry, jak się masz?" else PHRASE
-            val trials = if (quick) 1 else 3
+        private suspend fun measure(c: Context, style: ReaderStyle, progress: (String) -> Unit): String {
+            val phrase = PHRASE
+            val trials = 3
             val results = mutableListOf<Triple<String, Int, Double>>()
             val notes = mutableListOf<String>()
-            for (backend in backends()) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
+            for (backend in backends()) for (workers in (if (backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 progress("Pomiar $backend • inicjalizacja i synteza")
                 try {
                     WarmGraph<Multi8>().use { warm ->
                         val t = android.os.SystemClock.elapsedRealtime()
-                        val first = render(c, warm, phrase, style.copy(backend = backend, threads = workers))
+                        val first = render(c, warm, phrase, style.copy(backend = backend, threads = workers), diagnosticOnly=true)
                         val cold = android.os.SystemClock.elapsedRealtime() - t
                         // A fallback is not a successful measurement for the requested accelerator.
                         if (backend != "CPU" && !first.second.startsWith("$backend •")) {
@@ -333,7 +328,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                                 currentCoroutineContext().ensureActive()
                                 progress("Pomiar $backend • próba $attempt/$trials")
                                 val start = android.os.SystemClock.elapsedRealtimeNanos()
-                                val run = render(c, warm, phrase, style.copy(backend = backend, threads = workers))
+                                val run = render(c, warm, phrase, style.copy(backend = backend, threads = workers), diagnosticOnly=true)
                                 val ns = android.os.SystemClock.elapsedRealtimeNanos() - start
                                 if (backend != "CPU" && !run.second.startsWith("$backend •")) break
                                 check(run.first.isNotEmpty())
@@ -354,10 +349,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             currentCoroutineContext().ensureActive()
             val best = results.minByOrNull { it.third } ?: error("Żaden backend nie zadziałał")
-            val accelerated = results.filter { it.first !in listOf("CPU","XNNPACK") }.minByOrNull { it.third }
-            pref(c).edit().putString("multi8Hardware-v3-${BuildConfig.VERSION_CODE}",accelerated?.first).putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", best.first)
-                .putInt("multi8Workers-${BuildConfig.VERSION_CODE}",best.second).apply()
-            return "AUTO: ${best.first} • wątki ${best.second} • " + notes.joinToString(" | ")
+            pref(c).edit().putString("multi8LastReport",notes.joinToString(" | ")).apply()
+            return "Najlepszy wynik: ${best.first} • wątki ${best.second} • " + notes.joinToString(" | ")
         }
 
         suspend fun audioNative(c: Context, text: String, sid: Int, style: ReaderStyle) =
@@ -402,13 +395,8 @@ internal fun multi8Strength(sid: Int, weights: DoubleArray?, strength: Float): D
     return DoubleArray(8) { i -> ratio * weights[i] + if (i == sid) 1.0 - ratio else 0.0 }
 }
 
-internal fun multi8Route(setting: String, preferred: String, available: List<String>,
-    enoughRam: Boolean, blocked: Set<String>): List<String> {
-    val order = mutableListOf(preferred)
-    if (setting=="HARDWARE" || (setting=="AUTO" && preferred!="CPU")) {
-        order.addAll(listOf("NNAPI","NNAPI_FP16","GPU","DSP","QNN","XNNPACK"))
-    }
-    return order.distinct().filter {
-        it!="CPU" && it in available && it !in blocked && (enoughRam || it=="XNNPACK")
-    } + "CPU"
+internal fun multi8Route(setting: String, pinned: String?, available: List<String>): List<String> {
+    if (setting=="CPU") return listOf("CPU")
+    val order = listOfNotNull(pinned,setting) + listOf("NNAPI","NNAPI_FP16","GPU","DSP","QNN","XNNPACK","CPU")
+    return order.distinct().filter { it=="CPU" || it in available }
 }

@@ -8,10 +8,12 @@ import org.junit.Test
 class Multi8Test {
     @Test fun hardwareFallbackAndTempo() {
         val all = listOf("CPU","GPU","DSP","NNAPI","NNAPI_FP16")
-        assertEquals(listOf("GPU","NNAPI_FP16","DSP","CPU"),
-            multi8Route("HARDWARE","GPU",all,true,setOf("NNAPI")))
-        assertEquals(listOf("CPU"),multi8Route("CPU","CPU",all,true,emptySet()))
-        assertEquals(listOf("CPU"),multi8Route("HARDWARE","GPU",all,false,emptySet()))
+        assertEquals(listOf("NNAPI","NNAPI_FP16","GPU","DSP","CPU"),multi8Route("AUTO",null,all))
+        assertEquals("DSP",multi8Route("AUTO","DSP",all).first())
+        assertEquals("CPU",multi8Route("AUTO","CPU",all).first())
+        assertEquals("NNAPI",multi8Route("AUTO","DSP",all-"DSP").first())
+        assertEquals(listOf("CPU"),multi8Route("CPU",null,all))
+        assertEquals(listOf("GPU","NNAPI","NNAPI_FP16","DSP","CPU"),multi8Route("GPU",null,all))
         assertEquals(listOf(readerMasteringRateFilter(92000),"atempo=0.75","apad=pad_dur=0.1"),
             readerOutputFilters(92000,.75f,100))
         assertEquals(listOf(readerMasteringRateFilter(92000)),readerOutputFilters(92000,1f,0))

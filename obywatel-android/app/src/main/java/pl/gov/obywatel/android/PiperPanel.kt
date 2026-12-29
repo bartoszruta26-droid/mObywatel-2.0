@@ -248,6 +248,27 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
     }
 
     Text("Multi8 High • polski • 8 głosów")
+    val debugPrefs = remember(c) { c.getSharedPreferences("reader_voice",0) }
+    var errors by remember { mutableStateOf(debugPrefs.getString("multi8Errors","").orEmpty()) }
+    DisposableEffect(debugPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+            if (key=="multi8Errors") errors=p.getString(key,"").orEmpty()
+        }
+        debugPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { debugPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    TextButton(enabled=usable, onClick={
+        Multi8.resetRoute(c,style.backend)
+        status="Przy następnym odczycie ponownie sprawdzę akcelerację."
+    }) { Text("Ponów wybór akceleratora") }
+    if (errors.isNotBlank()) {
+        var showErrors by remember { mutableStateOf(false) }
+        TextButton(onClick={ showErrors=!showErrors }) { Text("Debug • błędy akceleracji") }
+        if (showErrors) {
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(errors) }
+            TextButton(onClick={ debugPrefs.edit().remove("multi8Errors").apply() }) { Text("Wyczyść dziennik") }
+        }
+    }
     Text("Profil ${slot+1} • Multi8 #${current.speaker}${if (current.blend != null) " • dopasowana mieszanka" else if (dsp) " • korekcja DSP" else " • głos bazowy"}")
     if (shared) Text("Przed zmianami wyłącz udostępnianie głosu Androidowi.")
     if (!Multi8.installed(c)) {
@@ -297,7 +318,7 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
         OutlinedButton(enabled = usable && ((current.blend == null && !dsp) || consent), onClick = { launchTask {
             Multi8.benchmark(c, style) { status = it }
         } }) { Text("Porównaj akceleratory CPU / GPU / DSP / NPU") }
-        Text("Pomiar odbywa się na urządzeniu, może potrwać kilka minut; porównuje mediany RTF z trzech prób i zapisuje wybór dla AUTO. CPU i XNNPACK są sprawdzane przy 2, 3 i 4 wątkach.")
+        Text("Pomiar odbywa się na urządzeniu, może potrwać kilka minut; porównuje mediany RTF z trzech prób i nie zmienia silnika odczytu. CPU i XNNPACK są sprawdzane przy 2, 3 i 4 wątkach.")
         c.getSharedPreferences("reader_voice",0).getString("multi8LastReport",null)?.let { Text("Ostatni pomiar • $it") }
         Text("Po dodaniu nagrań ponów dopasowanie. Zapisany głos działa bez enkodera.")
 

@@ -718,7 +718,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         Slider(value = style.gain.toFloat(), onValueChange = { update(style.copy(gain = it.toInt())) }, valueRange = -18f..6f)
         val backends = runCatching { Multi8.backends() }.getOrDefault(listOf("CPU"))
         ReaderChoice("Akceleracja Piper", style.backend,
-            mapOf("AUTO" to "AUTO • najszybszy zmierzony", "HARDWARE" to "Preferuj GPU, DSP lub NNAPI", "CPU" to "CPU") +
+            mapOf("AUTO" to "AUTO • sprzęt bez pomiaru", "HARDWARE" to "Preferuj GPU, DSP lub NNAPI", "CPU" to "CPU") +
                 backends.filter { it != "CPU" }.associateWith {
                     when (it) {
                         "NNAPI" -> "NNAPI • sprzętowy"
@@ -727,7 +727,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
                         else -> QnnHtp.labels[it] ?: it
                     }
                 }) { update(style.copy(backend = it)) }
-        Text("AUTO przy pierwszym odczycie mierzy dostępne silniki. Pierwszy start może potrwać dłużej. GPU, DSP i NPU zależą od zgodności operatorów. W razie błędu działa CPU.")
+        Text("AUTO uruchamia akcelerację bez testu szybkości. Zachowuje działający silnik do błędu lub ręcznego resetu. CPU jest ostatnią opcją.")
         ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
             update(style.copy(threads = it.toInt()))
         }
