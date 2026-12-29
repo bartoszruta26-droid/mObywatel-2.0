@@ -404,11 +404,15 @@ internal object LocalPolishVoice {
                             val inputs = HashMap<String, OnnxTensor>(64)
                             val embedInputs = HashMap<String, OnnxTensor>(4)
                             embedInputs["exaggeration"] = strength
+                            val singleInput = LongArray(1)
+                            val singlePosition = LongArray(1)
                             for (step in 0 until limit) {
                                 progress?.invoke("Generowanie mowy • krok ${step + 1} z maks. $limit")
                                 currentCoroutineContext().ensureActive()
-                                val input = if (step == 0) text else longArrayOf(tokens.last())
-                                val positions = if (step > 0) longArrayOf(step.toLong())
+                                singleInput[0] = tokens.last()
+                                singlePosition[0] = step.toLong()
+                                val input = if (step == 0) text else singleInput
+                                val positions = if (step > 0) singlePosition
                                     else LongArray(input.size) { if (input[it] >= 6561L) 0L else it - 1L }
                                 val vector = longs(input).use { ids -> longs(positions).use { pos ->
                                     embedInputs["input_ids"] = ids
