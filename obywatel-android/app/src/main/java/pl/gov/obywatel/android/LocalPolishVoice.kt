@@ -255,6 +255,11 @@ internal object LocalPolishVoice {
             options.setMemoryPatternOptimization(false)
             options.setIntraOpNumThreads(style.threads.coerceIn(1, 4))
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+            if (style.backend == "XNNPACK") {
+                options.setIntraOpNumThreads(1)
+                options.addConfigEntry("session.intra_op.allow_spinning", "0")
+                options.addXnnpack(mapOf("intra_op_num_threads" to style.threads.coerceIn(1, 4).toString()))
+            }
             if (graph == "speech_encoder" || graph == "conditional_decoder") {
                 when (style.backend) {
                     in QnnHtp.backends -> {
@@ -275,7 +280,7 @@ internal object LocalPolishVoice {
         trace: MutableList<String>, run: (OrtSession) -> T): T {
         val label = if (graph == "speech_encoder") "wejście" else "wyjście"
         val prefs = c.getSharedPreferences("reader_voice", 0)
-        val cacheKey = "race-v3-${BuildConfig.VERSION_CODE}-$graph-${style.slot}-${style.threads}"
+        val cacheKey = "race-v4-${BuildConfig.VERSION_CODE}-$graph-${style.slot}-${style.threads}"
         fun execute(id: String): T {
             val probe = if (id in QnnHtp.backends) QnnProbe(c.cacheDir) else null
             try {
@@ -298,7 +303,8 @@ internal object LocalPolishVoice {
             if (cached != null) mode = cached
             else {
                 val race = BackendRace()
-                val variants = listOf("CPU", "PAD", "NNAPI") + (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
+                val variants = listOf("CPU", "PAD", "NNAPI") +
+                    (if (OrtEnvironment.getAvailableProviders().any { it.name == "XNNPACK" }) listOf("XNNPACK") else emptyList()) + (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
                 val failed = mutableSetOf<String>()
                 var best: T? = null
                 var bestId: String? = null
@@ -333,7 +339,7 @@ internal object LocalPolishVoice {
                     val winnerId = bestId
                     if (winner != null && winnerId != null) {
                         prefs.edit().putString(cacheKey, winnerId).apply()
-                        trace.add("$label: " + (QnnHtp.labels[winnerId] ?: if (winnerId == "CPU") "CPU" else "żądanie NNAPI"))
+                        trace.add("$label: " + (QnnHtp.labels[winnerId] ?: if (winnerId == "CPU") "CPU" else if (winnerId == "XNNPACK") "żądanie XNNPACK" else "żądanie NNAPI"))
                         best = null
                         return winner
                     }
@@ -345,7 +351,7 @@ internal object LocalPolishVoice {
         }
         val candidates = when (mode) {
             in QnnHtp.backends -> if (QnnHtp.available()) listOf(mode, "PAD") else listOf("PAD")
-            "NNAPI", "PAD" -> listOf(mode)
+            "NNAPI", "PAD", "XNNPACK" -> listOf(mode)
             else -> emptyList()
         }
         for (backend in candidates) {
@@ -354,7 +360,7 @@ internal object LocalPolishVoice {
             currentCoroutineContext().ensureActive()
             try {
                 val result = execute(backend)
-                val provider = QnnHtp.labels[backend] ?: "żądanie NNAPI"
+                val provider = QnnHtp.labels[backend] ?: if (backend == "XNNPACK") "żądanie XNNPACK" else "żądanie NNAPI"
                 trace.add("$label: $provider")
                 return result
             } catch (e: Exception) {
