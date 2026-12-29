@@ -440,11 +440,20 @@ internal object LocalPolishVoice {
                                 val logits = next.tensor(0)
                                 val size = logits.info.shape.last().toInt()
                                 val scores = logits.floatBuffer
+                                require(size > 0 && scores.limit() >= size) { "Nieprawidłowy rozmiar logitów Chatterbox" }
                                 val offset = scores.limit() - size
-                                val best = (0 until size).maxByOrNull {
-                                    val value = scores.get(offset + it)
-                                    if (it.toLong() !in seen) value else if (value < 0) value * 1.2f else value / 1.2f
-                                } ?: error("Brak wyników modelu")
+                                var best = -1
+                                var bestScore = Float.NEGATIVE_INFINITY
+                                for (index in 0 until size) {
+                                    val value = scores.get(offset + index)
+                                    if (!value.isFinite()) continue
+                                    val score = if (index.toLong() !in seen) value else if (value < 0) value * 1.2f else value / 1.2f
+                                    if (best == -1 || score > bestScore) {
+                                        best = index
+                                        bestScore = score
+                                    }
+                                }
+                                check(best >= 0) { "Brak skończonych wyników modelu Chatterbox" }
                                 if (best == 6562) break
                                 tokens.add(best.toLong())
                                 seen.add(best.toLong())
