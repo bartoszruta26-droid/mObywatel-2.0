@@ -245,10 +245,35 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     Column {
         OutlinedButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Lektor AI ▴" else "Lektor AI ▾") }
         if (expanded) {
+            Text("Odtwarzanie", style = MaterialTheme.typography.titleMedium)
+            if (!imported) Text(if (text.isBlank()) "Wybierz dokument lub wróć do tekstu w aplikacji." else text.take(140), maxLines = 3)
+            Text(ReaderControl.status.value)
+            if (ReaderControl.quality.value.isNotBlank()) Text(ReaderControl.quality.value)
+            if (ReaderControl.sentence.value.isNotBlank()) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(ReaderControl.sentence.value, style = MaterialTheme.typography.titleMedium)
+            }
+            Row {
+                TextButton(onClick = { command("play") }, enabled = text.isNotBlank() && !busy && !saving) { Text("Czytaj w tle") }
+                TextButton(onClick = { command("stop") }) { Text("Stop") }
+            }
+            Row {
+                TextButton(onClick = { command("pause") }) { Text("Pauza") }
+                TextButton(onClick = { command("resume") }) { Text("Wznów") }
+            }
+            if (status.isNotBlank() && !saving) Text(status)
+            ReaderDetails("Sterowanie głosem") {
+                Text("Powiedz po naciśnięciu przycisku „czytaj”, „pauza”, „wznów”, „dalej”, „wstecz” lub „stop”.")
+                OutlinedButton(onClick = {
+                    runCatching { asr.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
+                        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
+                        .onFailure { status = "Brak rozpoznawania mowy" }
+                }) { Text("Polecenie głosowe") }
+            }
             ReaderTools(style, cloneMode, busy, imported, text, { style = it; context.saveStyle(it) },
                 { doc.launch(arrayOf("application/pdf", "application/epub+zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/*")) },
                 { change(null) }, { address -> task("Strona gotowa") { change(ReaderBooks.web(address)) } })
-            if (busy) Text(status)
             if (showLegacyReader) LaunchedEffect(engine, refresh) {
                 voices = emptyMap()
                 try {
@@ -269,12 +294,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 Text(" Chatterbox i Piper • własny głos lokalnie")
             }
             if (cloneMode) {
-                Text("Piper Multi8 High • polski lektor lokalny")
-                val lastReport by LocalPolishVoice.diagnostic.collectAsState()
-                if (lastReport.isNotBlank()) {
-                    Text("Ostatni fragment głosu • $lastReport")
-                    Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
-                }
+            Text("Piper Multi8 High", style = MaterialTheme.typography.titleMedium)
                 if (showLegacyReader) {
                 Text("Kopia Chatterbox po odinstalowaniu • wybierz lokalny folder Dokumenty/Modele AI. Bez nagrań i profili głosu. Pozostań na ekranie do zakończenia.")
                 OutlinedButton(enabled = !busy && !saving, onClick = {
@@ -286,16 +306,6 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     modelFolder.launch(null)
                 }) { Text("Przywróć Chatterbox z folderu") }
                 }
-                Text("Osobna szyfrowana kopia głosów • nazwy, próbki, dostępne klony oraz oryginały nagrań dodanych od tej wersji. Import pomija zajęte profile. Zachowaj hasło poza aplikacją.")
-                OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it },
-                    singleLine = true, enabled = !busy,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    label = { Text("Hasło kopii • min. 12 znaków") })
-                OutlinedButton(enabled = !busy && !saving && backupPassword.length >= 12,
-                    onClick = { exportVoices.launch("glosy.aria-voices") }) { Text("Zapisz kopię głosów") }
-                OutlinedButton(enabled = !busy && !saving && !systemVoice && backupPassword.length >= 12,
-                    onClick = { consent = false; importVoices.launch(arrayOf("*/*")) }) { Text("Przywróć głosy") }
-                if (voiceCopyReport.isNotBlank()) Text(voiceCopyReport)
                 if (showLegacyReader) {
                 Text("1. Modele Chatterbox Multilingual z Hugging Face. Pobieraj przez Wi-Fi i zostaw ekran otwarty. Warianty współdzielą część plików.")
                 LaunchedEffect(busy, autoPrecision) {
@@ -333,7 +343,6 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }
                 }
                 Text("Wybierz głos bazowy albo dopasuj go do swoich nagrań. Podczas odczytu działa wyłącznie Piper.")
-                Text("Dodaj do 20 nagrań tej samej osoby, każde od 3 do 20 s. Analiza DSP zapisze korekcję barwy dla wybranego głosu Multi8.")
                 if (!systemVoice && !busy) {
                     val nameKey = "voiceName-" + style.slot
                     var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
@@ -399,62 +408,60 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                             style = style.copy(cast = emptyMap())
                             consent = false
                         })
-                    CastControls(style, { style = it; consent = false }, name)
-                    ReaderChoice("Kwestie po myślniku", style.dialogue.toString(), mapOf("-1" to "Narrator") +
-                        profiles.filterKeys { LocalPolishVoice.hasVoice(context, it.toInt()) }) {
-                        style = style.copy(dialogue = it.toInt(), cast = emptyMap())
-                        consent = false
-                    }
-                    Row { Checkbox(checked = clean, onCheckedChange = {
-                        clean = it
-                        prefs.edit().putBoolean("cleanImport", it).apply()
-                    }); Text("Automatyczne odszumianie i usuwanie ciszy na początku") }
+            ReaderDetails("Obsada dialogów") {
+                        CastControls(style, { style = it; consent = false }, name)
+                        ReaderChoice("Kwestie po myślniku", style.dialogue.toString(), mapOf("-1" to "Narrator") +
+                            profiles.filterKeys { LocalPolishVoice.hasVoice(context, it.toInt()) }) {
+                            style = style.copy(dialogue = it.toInt(), cast = emptyMap())
+                            consent = false
+                        }
+            }
                 }
                 Row {
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("Mam zgodę na używanie wszystkich wybranych głosów do klonowania i odczytu.")
                 }
-                Text("Aplikacja przechowa oryginały w prywatnym profilu aż do zastąpienia lub usunięcia próbki.")
-                TextButton(enabled = consent && !busy && !systemVoice && clips.size < VoiceTakes.LIMIT, onClick = {
-                    pendingSlot = style.slot
-                    importVoice.launch(arrayOf("audio/*", "application/octet-stream"))
-                }) {
-                    Text("Dodaj nagranie • ${clips.size}/20")
-                }
-                if (clips.isNotEmpty() && !systemVoice && !busy) {
-                    val existing = LocalPolishVoice.hasVoice(context, style.slot)
-                    if (existing) {
-                        Text("Dodawaj wyłącznie nagrania tej samej osoby. Limit całego profilu to 20 nagrań po 20 sekund.")
-                        OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList(), append = true) }) {
-                            Text("Dodaj do profilu ${style.slot + 1} i zachowaj głos Piper")
-                        }
-                        Text("Zastąpienie usuwa wcześniejsze nagrania i przypisanie głosu bazowego.")
-                    }
-                    OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList()) }) {
-                        Text(if (existing) "Zastąp nagrania profilu • ${clips.size}" else "Zapisz profil • nagrania: ${clips.size}")
-                    }
-                    TextButton(onClick = { clips = arrayListOf(); importReport = "" }) { Text("Wyczyść wybór") }
-                }
-                TextButton(enabled = !busy, onClick = {
-                    consent = false
-                    style = style.copy(cast = emptyMap(), dialogue = -1)
-                    clips = arrayListOf()
-                    setSystemVoice(false)
-                    command("stop")
-                    importReport = ""
-                    task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
-                }) { Text("Usuń próbkę i modele Piper tego profilu") }
-                if (status.isNotBlank()) Text(status)
-                if (importReport.isNotBlank()) Text(importReport)
-                Text("Pauza między zdaniami • ${style.sentenceGap} ms")
-                Slider(value=style.sentenceGap.toFloat(), valueRange=0f..1200f, steps=59, enabled=!busy && !saving,
-                    onValueChange={ val next=style.copy(sentenceGap=kotlin.math.round(it/20f).toInt()*20)
-                        style=next
-                        context.saveStyle(next)
-                    })
-                Text("0 ms wyłącza dodaną pauzę. Przy dłuższym oddechu lub pauzie fragmentu obowiązuje większa wartość. Ręczne SSML ma pierwszeństwo.")
-                ReadingPlanPanel(style, !busy && !saving) { style = it; context.saveStyle(it) }
                 Multi8Panel(style, consent, busy || saving, systemVoice, { busy = it }) { refresh++ }
+            ReaderDetails("Moje nagrania i odszumianie") {
+                    Text("Dodaj do 20 nagrań tej samej osoby, każde od 3 do 20 s. Analiza DSP zapisze korekcję barwy dla wybranego głosu Multi8.")
+                    if (!systemVoice && !busy) {
+                        Row { Checkbox(checked = clean, onCheckedChange = {
+                            clean = it
+                            prefs.edit().putBoolean("cleanImport", it).apply()
+                        }); Text("Automatyczne odszumianie i usuwanie ciszy na początku") }
+                    }
+                    Text("Aplikacja przechowa oryginały w prywatnym profilu aż do zastąpienia lub usunięcia próbki.")
+                    TextButton(enabled = consent && !busy && !systemVoice && clips.size < VoiceTakes.LIMIT, onClick = {
+                        pendingSlot = style.slot
+                        importVoice.launch(arrayOf("audio/*", "application/octet-stream"))
+                    }) {
+                        Text("Dodaj nagranie • ${clips.size}/20")
+                    }
+                    if (clips.isNotEmpty() && !systemVoice && !busy) {
+                        val existing = LocalPolishVoice.hasVoice(context, style.slot)
+                        if (existing) {
+                            Text("Dodawaj wyłącznie nagrania tej samej osoby. Limit całego profilu to 20 nagrań po 20 sekund.")
+                            OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList(), append = true) }) {
+                                Text("Dodaj do profilu ${style.slot + 1} i zachowaj głos Piper")
+                            }
+                            Text("Zastąpienie usuwa wcześniejsze nagrania i przypisanie głosu bazowego.")
+                        }
+                        OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList()) }) {
+                            Text(if (existing) "Zastąp nagrania profilu • ${clips.size}" else "Zapisz profil • nagrania: ${clips.size}")
+                        }
+                        TextButton(onClick = { clips = arrayListOf(); importReport = "" }) { Text("Wyczyść wybór") }
+                    }
+                    TextButton(enabled = !busy, onClick = {
+                        consent = false
+                        style = style.copy(cast = emptyMap(), dialogue = -1)
+                        clips = arrayListOf()
+                        setSystemVoice(false)
+                        command("stop")
+                        importReport = ""
+                        task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
+                    }) { Text("Usuń próbkę i modele Piper tego profilu") }
+            }
+                if (importReport.isNotBlank()) Text(importReport)
                 if (showLegacyReader) {
                 PiperColorPanel(style.slot, consent, busy || saving, systemVoice, engines, refresh) { refresh++ }
                 if (PiperSource.read(context, style.slot) == null)
@@ -464,6 +471,15 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 else if (!consent) Text("Potwierdź zgodę, aby uruchomić test")
                 VoiceProbe(style, cloneLanguage, !busy && !saving, readyForTest && consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
                 }
+            Text("Płynność i jakość odczytu", style = MaterialTheme.typography.titleMedium)
+                ReadingPlanPanel(style, !busy && !saving) { style = it; context.saveStyle(it) }
+                Text("Pauza między zdaniami • ${style.sentenceGap} ms")
+                Slider(value=style.sentenceGap.toFloat(), valueRange=0f..1200f, steps=59, enabled=!busy && !saving,
+                    onValueChange={ val next=style.copy(sentenceGap=kotlin.math.round(it/20f).toInt()*20)
+                        style=next
+                        context.saveStyle(next)
+                    })
+                Text("0 ms wyłącza dodaną pauzę. Przy dłuższym oddechu lub pauzie fragmentu obowiązuje większa wartość. Ręczne SSML ma pierwszeństwo.")
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Switch(checked = studio, enabled = !busy, onCheckedChange = {
                         studio = it
@@ -471,10 +487,18 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     })
                     Text("SoXR HQ • 92 kHz")
                 }
-                TextButton(enabled = !busy, onClick = {
-                    task("Sprawdzono SoXR") { importReport = context.readerStudioProbe() }
-                }) { Text("Sprawdź SoXR 92 kHz") }
-                Text("Wyłącz 92 kHz, jeśli zależy Panu na minimalnym opóźnieniu lub sterownik audio odrzuca ten format.")
+            ReaderDetails("Diagnostyka syntezy i SoXR") {
+                    val lastReport by LocalPolishVoice.diagnostic.collectAsState()
+                    if (lastReport.isNotBlank()) {
+                        Text("Ostatni fragment głosu • $lastReport")
+                        Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
+                    }
+                    TextButton(enabled = !busy, onClick = {
+                        task("Sprawdzono SoXR") { importReport = context.readerStudioProbe() }
+                    }) { Text("Sprawdź SoXR 92 kHz") }
+                    Text("Wyłącz 92 kHz, jeśli zależy Panu na minimalnym opóźnieniu lub sterownik audio odrzuca ten format.")
+            }
+            Text("Głos systemowy Androida", style = MaterialTheme.typography.titleMedium)
                 Text("Po odsłuchu możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
                 var askShare by remember(style.slot) { mutableStateOf(false) }
                 val blockReason = when {
@@ -509,6 +533,18 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                             .onFailure { status = "W ustawieniach Androida wyszukaj Synteza mowy" }
                     }) { Text("Wybierz silnik w Androidzie") }
                 }
+            ReaderDetails("Kopia i przywracanie głosów") {
+                    Text("Osobna szyfrowana kopia głosów • nazwy, próbki, dostępne klony oraz oryginały nagrań dodanych od tej wersji. Import pomija zajęte profile. Zachowaj hasło poza aplikacją.")
+                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it },
+                        singleLine = true, enabled = !busy,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        label = { Text("Hasło kopii • min. 12 znaków") })
+                    OutlinedButton(enabled = !busy && !saving && backupPassword.length >= 12,
+                        onClick = { exportVoices.launch("glosy.aria-voices") }) { Text("Zapisz kopię głosów") }
+                    OutlinedButton(enabled = !busy && !saving && !systemVoice && backupPassword.length >= 12,
+                        onClick = { consent = false; importVoices.launch(arrayOf("*/*")) }) { Text("Przywróć głosy") }
+                    if (voiceCopyReport.isNotBlank()) Text(voiceCopyReport)
+            }
             } else {
             OutlinedButton(onClick = { guide = !guide }) { Text("Jak zainstalować głos neuronowy Piper?") }
             if (guide) {
@@ -559,6 +595,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 if (target.isBlank() && it.isNotBlank()) source = voiceLanguages[it] ?: source
             }
             }
+            Text("Wymowa i odsłuch", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Switch(checked = polish, onCheckedChange = { polish = it })
                 Text(" Polska wymowa liczb, dat i skrótów")
@@ -622,35 +659,18 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             }) { Text("Zapisz wybór głosu i trybu") }
             if (!cloneMode) Text("Tempo ${(speed * 100).toInt()}%")
             if (!cloneMode) Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f)
-            Text(ReaderControl.status.value)
-            if (ReaderControl.quality.value.isNotBlank()) Text(ReaderControl.quality.value)
-            if (ReaderControl.sentence.value.isNotBlank()) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                Text(ReaderControl.sentence.value, style = MaterialTheme.typography.titleMedium)
-            }
-            Row {
-                TextButton(onClick = { command("play") }, enabled = text.isNotBlank() && !busy && !saving) { Text("Czytaj w tle") }
-                TextButton(onClick = { command("stop") }) { Text("Stop") }
-            }
-            Row {
-                TextButton(onClick = { command("pause") }) { Text("Pauza") }
-                TextButton(onClick = { command("resume") }) { Text("Wznów") }
-            }
-            Text("Powiedz po naciśnięciu przycisku „czytaj”, „pauza”, „wznów”, „dalej”, „wstecz” lub „stop”.")
-            OutlinedButton(onClick = {
-                runCatching { asr.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
-                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
-                    .onFailure { status = "Brak rozpoznawania mowy" }
-            }) { Text("Polecenie głosowe") }
+            Text("Audiobook", style = MaterialTheme.typography.titleMedium)
             OutlinedButton(enabled = !busy && !saving && text.isNotBlank() && (!cloneMode || consent || !usesPersonalSamples()), onClick = {
                 bookJob = request()
                 runCatching { book.launch("Audiobook.zip") }.onFailure { bookJob = null; status = "Brak aplikacji zapisu" }
             }) { Text("Audiobook • rozdziały MP3 w ZIP") }
+            Text("Zapis pliku audio", style = MaterialTheme.typography.titleMedium)
             Text("Eksport z bieżącym ustawieniem głosu, SSML i korektorem. WAV i FLAC • 92 kHz / 24 bity. MP3, AAC i OGG • 48 kHz.")
             if (!saving) ReaderChoice("Format", format.name, AudioExport.entries.associate { it.name to it.name }) {
                 format = AudioExport.valueOf(it)
             }
+            if (saving) Text("Pozostań na tym ekranie do końca eksportu.")
+            if (status.isNotBlank()) Text(status)
             OutlinedButton(enabled = !busy && !saving && text.isNotBlank() && (!cloneMode || consent || !usesPersonalSamples()), onClick = {
                 val job = request()
                 val chosen = format
@@ -674,8 +694,6 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     finally { if (!launched) { pending = null; tmp?.delete(); saving = false } }
                 }
             }) { Text("Przygotuj i zapisz $format") }
-            if (saving) Text("Pozostań na tym ekranie do końca eksportu.")
-            if (status.isNotBlank()) Text(status)
         }
     }
 }
@@ -686,7 +704,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     val context = LocalContext.current
     var show by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf("") }
-    TextButton(onClick = { show = !show }) { Text("Dokumenty, brzmienie i odtwarzanie") }
+    TextButton(onClick = { show = !show }) { Text(if (show) "Ukryj dokumenty i ustawienia brzmienia ▴" else "Dokumenty, brzmienie i akceleracja ▾") }
     if (imported) {
         Text("Odczyt z importu • " + text.take(100))
         TextButton(onClick = clear) { Text("Wróć do tekstu z aplikacji") }
