@@ -92,39 +92,54 @@ class PolishTtsService : TextToSpeechService() {
             runBlocking(session) {
                 val graph = ""
                 val style = readerStyle()
-                for (part in ReaderScene.plan(text, "pl", 160, style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty())) {
-                    ensureActive()
-                    if (part.isBlank()) continue
-                    check(SystemReader.enabled(this@PolishTtsService))
-                    val wav = File.createTempFile("tts-", ".wav", cacheDir)
-                    try {
-                        val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
-                        val phraseStyle = style.forPhrase(part)
-                        val requestPitch = (12.0 * kotlin.math.log2((request.pitch / 100.0).coerceIn(.5, 2.0))).toFloat()
-                        val phrasing = phraseStyle.copy(rate = (phraseStyle.rate * speed).coerceIn(.5f, 2f),
-                            pitch = (phraseStyle.pitch + requestPitch).coerceIn(-8f, 8f))
-                        LocalPolishVoice.readSelected(this@PolishTtsService, ReaderScript.plain(part), wav, voices, "pl", graph, phrasing)
-                        ensureActive()
-                        try {
-                            shapeVoice(wav, phrasing.copy(rate = 1f), part, outputRate, forceRate = true)
-                        } catch (e: LinkageError) {
-                            // Do not feed mismatched PCM to Android's fixed-rate callback.
-                            if (outputRate != Multi8.RATE) throw e
+                val parts = ReaderScene.plan(text, "pl", 160, style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty()).filter { it.isNotBlank() }.iterator()
+                val files = java.util.concurrent.ConcurrentLinkedQueue<File>()
+                try {
+                    coroutineScope {
+                        fun prepare(part: String) = async(Dispatchers.IO) {
+                            ensureActive()
+                            check(SystemReader.enabled(this@PolishTtsService))
+                            val wav = File.createTempFile("tts-", ".wav", cacheDir)
+                            files.add(wav)
+                            val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
+                            val requestPitch = (12.0 * kotlin.math.log2((request.pitch / 100.0).coerceIn(.5, 2.0))).toFloat()
+                            val phrasing = style.copy(rate = (style.rate * speed).coerceIn(.5f, 2f),
+                                pitch = (style.pitch + requestPitch).coerceIn(-8f, 8f))
+                            LocalPolishVoice.readSelected(this@PolishTtsService, ReaderScript.plain(part), wav, voices, "pl", graph, phrasing)
+                            ensureActive()
+                            try {
+                                shapeVoice(wav, phrasing.copy(rate = 1f), part, outputRate, forceRate = true)
+                            } catch (e: LinkageError) {
+                                if (outputRate != Multi8.RATE) throw e
+                            }
+                            wav
                         }
-                        val (format, offset) = ReaderWave.header(wav)
-                        check(format.rate == outputRate && format.bits == 16 && format.channels == 1)
-                        java.io.RandomAccessFile(wav, "r").use { input ->
-                            input.seek(offset)
-                            var remaining = format.frames * 2
-                            while (remaining > 0) {
-                                ensureActive()
-                                val n = minOf(remaining, buffer.size.toLong()).toInt()
-                                input.readFully(buffer, 0, n)
-                                if (callback.audioAvailable(buffer, 0, n) != TextToSpeech.SUCCESS) return@runBlocking
-                                remaining -= n
+                        var pending = if (parts.hasNext()) prepare(parts.next()) else null
+                        while (pending != null) {
+                            val wav = pending.await()
+                            pending = if (parts.hasNext()) prepare(parts.next()) else null
+                            try {
+                                val (format, offset) = ReaderWave.header(wav)
+                                check(format.rate == outputRate && format.bits == 16 && format.channels == 1)
+                                java.io.RandomAccessFile(wav, "r").use { input ->
+                                    input.seek(offset)
+                                    var remaining = format.frames * 2
+                                    while (remaining > 0) {
+                                        ensureActive()
+                                        val n = minOf(remaining, buffer.size.toLong()).toInt()
+                                        input.readFully(buffer, 0, n)
+                                        if (callback.audioAvailable(buffer, 0, n) != TextToSpeech.SUCCESS)
+                                            throw CancellationException("Android TTS stopped accepting audio")
+                                        remaining -= n
+                                    }
+                                }
+                            } finally {
+                                if (wav.delete()) files.remove(wav)
                             }
                         }
-                    } finally { wav.delete() }
+                    }
+                } finally {
+                    files.forEach { it.delete() }
                 }
             }
         } catch (_: CancellationException) {
