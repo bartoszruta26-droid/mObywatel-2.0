@@ -9,6 +9,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderProbeTest {
+    @Test fun rejectsSilenceClicksOffsetAndInvalidSamples() {
+        val samples = FloatArray(72000)
+        assertFalse(samples.hasReaderSignal())
+        samples[50] = 1f
+        assertFalse(samples.hasReaderSignal())
+        samples.fill(0.1f)
+        assertFalse(samples.hasReaderSignal())
+        for (i in 1000..5000) samples[i] = if (i % 80 < 40) 0.02f else -0.02f
+        assertTrue(samples.hasReaderSignal())
+        samples[samples.lastIndex] = Float.NaN
+        assertFalse(samples.hasReaderSignal())
+    }
+
     @Test fun anchorSurvivesInsertedSentencesAndRepeatedLines() {
         val lines = listOf("Powtórka.", "Wstęp.", "Dalej.", "Powtórka.")
         assertEquals(3, ReaderProgress.locate(lines, 2, ReaderProgress.anchor("Powtórka.")))

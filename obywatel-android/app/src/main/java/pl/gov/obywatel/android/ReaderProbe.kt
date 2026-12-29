@@ -10,6 +10,19 @@ import java.util.UUID
 import java.util.Locale
 import kotlinx.coroutines.*
 
+// Ignore DC offset and isolated clicks. Require at least 10 ms of varying PCM at 24 kHz.
+internal fun FloatArray.hasReaderSignal(): Boolean {
+    if (size < 240) return false
+    var audible = 0
+    var baseline = first()
+    for (sample in this) {
+        if (!sample.isFinite()) return false
+        baseline += (sample - baseline) * 0.05f
+        if (kotlin.math.abs(sample - baseline) > 0.0001f) audible++
+    }
+    return audible >= 240
+}
+
 internal object ReaderProgress {
     fun anchor(text: String) = UUID.nameUUIDFromBytes(ReaderScript.plain(text).toByteArray()).toString()
     fun locate(parts: List<String>, index: Int, expected: String?): Int {

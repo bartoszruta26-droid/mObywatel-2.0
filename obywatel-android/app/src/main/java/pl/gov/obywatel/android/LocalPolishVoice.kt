@@ -135,7 +135,7 @@ internal object LocalPolishVoice {
                     val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
                     val values = FloatArray(buffer.remaining())
                     buffer.get(values)
-                    check(values.all { it.isFinite() } && values.any { kotlin.math.abs(it) > 0.0001f }) {
+                    check(values.hasReaderSignal()) {
                         "Próbka zawiera ciszę lub nieprawidłowy sygnał"
                     }
                     clips.add(values)
@@ -400,7 +400,7 @@ internal object LocalPolishVoice {
                             "speaker_features" to ref.tensor(3))).use { it.tensor(0).samples() }
                     }
                 }
-                check(wave.all { it.isFinite() } && wave.any { kotlin.math.abs(it) > 0.0001f }) { "Dekoder Chatterbox zwrócił ciszę lub błędny sygnał" }
+                check(wave.hasReaderSignal()) { "Dekoder Chatterbox zwrócił ciszę lub błędny sygnał" }
                 val bytes = ByteBuffer.allocate(44 + wave.size * 2).order(ByteOrder.LITTLE_ENDIAN)
                 bytes.put("RIFF".toByteArray()).putInt(bytes.capacity()-8).put("WAVEfmt ".toByteArray())
                     .putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)
