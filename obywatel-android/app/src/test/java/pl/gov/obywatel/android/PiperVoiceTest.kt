@@ -24,4 +24,18 @@ class PiperVoiceTest {
         assertEquals(0.0,voiceCosine(a,floatArrayOf(0f,1f)),.00001)
         assertTrue(runCatching { voiceCosine(a,FloatArray(2)) }.isFailure)
     }
+    @Test fun mobileDecoderFitsTwoBands() {
+        val x = FloatArray(4096) { i ->
+            (.15*kotlin.math.sin((i%2048)*(if (i<2048) .04 else 1.5))).toFloat()
+        }
+        val model = MobileDecoder(floatArrayOf(1f,1f))
+        val y = model.render(x)
+        assertEquals(kotlin.math.tanh(x[12]+x[2060]),y[12],.00001f)
+        val target = model.features(MobileDecoder(floatArrayOf(1.2f,.8f)).render(x))
+        val start = model.step(x,target)
+        repeat(24) { model.step(x,target) }
+        assertTrue(model.step(x,target) < start)
+        assertTrue(model.gains.all { it in .7f..1.3f })
+        assertTrue(runCatching { model.features(FloatArray(1000)) }.isFailure)
+    }
 }

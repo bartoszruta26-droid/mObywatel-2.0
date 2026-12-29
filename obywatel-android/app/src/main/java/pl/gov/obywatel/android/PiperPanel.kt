@@ -137,7 +137,7 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
     TextButton(onClick = { expanded = !expanded }) { Text("Utwórz szybki głos Piper") }
     Text("Profil ${slot+1} • " + (active?.let { "Piper $it" } ?: "Chatterbox"))
     if (!expanded) return
-    Text("Trening odbywa się na komputerze. Po imporcie model działa offline. Przy zmianach wyłącz udostępnianie głosu Androidowi i potwierdź zgodę powyżej.")
+    Text("Pełny trening odbywa się na komputerze. Po imporcie model działa offline. Przy zmianach wyłącz udostępnianie głosu Androidowi i potwierdź zgodę powyżej.")
     if (!busy) ReaderChoice("Jakość", quality.name, PiperQuality.entries.associate {
         it.name to "${it.name} • ${it.hz} Hz" }) { quality = PiperQuality.valueOf(it) }
     Text("High ma większy model niż Medium. Zacznij od kilku godzin nagrań. Same próbki profilu wystarczą do próby eksportu.")
@@ -153,6 +153,20 @@ internal fun PiperPanel(style: ReaderStyle, consent: Boolean, shared: Boolean,
     Text("Pakiet zawiera prywatne nagrania z profilu. Zapisuj go tylko w zaufanym miejscu. Dodatkowe zdania mogą generować się wiele minut.")
     Checkbox(checked = confirmed, enabled = usable, onCheckedChange = { confirmed = it })
     Text("Mam zgodę na eksport nagrań i trening tego głosu.")
+    if (quality == PiperQuality.MEDIUM && !PiperLibrary.installed(c,slot,quality)) {
+        var url by remember { mutableStateOf("") }
+        var digest by remember { mutableStateOf("") }
+        Text("Eksperymentalne dostrajanie barwy Medium na tablecie. Potrzebujesz specjalnej bazy z mobile_base.py. Nagrania pozostają lokalne. Wynik może różnić się od głosu mówcy.")
+        OutlinedTextField(value=url, onValueChange={ url=it.trim() }, enabled=!busy, label={ Text("Bezpośredni adres HTTPS bazy") })
+        OutlinedTextField(value=digest, onValueChange={ digest=it.trim() }, enabled=!busy, label={ Text("SHA-256 od dostawcy") })
+        OutlinedButton(enabled=usable && confirmed && url.startsWith("https://") && digest.length==64, onClick={
+            launchTask {
+                status="Pobieranie bazy i dostrajanie ostatniej warstwy…"
+                quality=PiperLibrary.install(c,slot,null,url to digest)
+                "Zapisano lokalny głos Medium. Porównaj z Chatterbox."
+            }
+        }) { Text("Pobierz bazę i dostrój na tablecie") }
+    }
     OutlinedButton(enabled = usable && confirmed && valid, onClick = { export.launch("piper-${slot+1}-$quality.zip") }) {
         Text("Eksportuj próbki i wygeneruj ${prompts.size} zdań")
     }

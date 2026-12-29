@@ -41,3 +41,11 @@ W aplikacji wyłącz udostępnianie głosu, wybierz ten sam profil i wskaż wyge
 Aby używać głosu poza aplikacją, świadomie włącz udostępnianie i wybierz silnik aplikacji w ustawieniach zamiany tekstu na mowę Androida. Inne aplikacje będą mogły generować mowę tym głosem. Sprawdź odczyt polskiego tekstu przez ponad trzy minuty i zatrzymanie odczytu. Wyłącz udostępnianie po teście.
 
 Testy przygotowania danych wymagają FFmpeg i używają atrapy rozpoznawania mowy. Uruchom je poleceniem `python -m unittest -v test_piper_voice.py`.
+
+## Eksperymentalna baza mobilna Medium
+
+Dostawca modelu uruchamia w środowisku trenera `python mobile_base.py praca/voice.onnx baza.zip` na zaufanym polskim modelu Medium, którego licencja i zgoda mówcy pozwalają na rozpowszechnianie. Konwerter wymaga końcówki Conv1d bez biasu i Tanh oraz stałych wag. Usuwa identyfikator profilu. Model nadal zawiera cechy głosu bazowego. Nie publikuj prywatnego głosu. Udostępnij pakiet przez HTTPS bez przekierowań i podaj zaufaną sumę SHA-256 osobno.
+
+Na tablecie wybierz profil z nagraniami bez zainstalowanego Medium, wyłącz udostępnianie, wybierz Medium i potwierdź zgodę. Wklej adres i sumę. Pozostań na ekranie do końca treningu. Telefon pobiera wyłącznie bazę. Trzy frazy i 36 kroków gradientowych dopasowują wzmocnienia kanałów ostatniego splotu przed tanh do energii różnic sygnału przy kilku opóźnieniach. Reszta sieci jest zamrożona. To ograniczona adaptacja barwy, bez nauki wymowy i prozodii. Wagi pozostają w prywatnym katalogu aplikacji. Model z tym dekoderem wymaga Lektora AI.
+
+Przed dystrybucją porównaj wyjście bazowe z sumą kanałów po tanh na tych samych wejściach bez losowości. Sprawdź pamięć i czas syntezy długich zdań na urządzeniu, przerwanie treningu, błędną sumę i odsłuch na niezależnych zdaniach. Repozytorium nie zawiera gotowej bazy.
