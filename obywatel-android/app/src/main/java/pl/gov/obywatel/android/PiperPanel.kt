@@ -308,6 +308,8 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
 
 @Composable
 internal fun ReadingPlanPanel(style: ReaderStyle, enabled: Boolean, change: (ReaderStyle)->Unit) {
+    if (enabled) ReaderChoice("Przygotowanie SSML",style.ssmlMode,ReaderSsml.modes) { change(style.copy(ssmlMode=it)) }
+    Text("Aktywny Bielik dobiera tempo i pauzy raz na tekst. Bez niego działają reguły. Systemowy TTS używa reguł, aby skrócić start. Własny SSML pozostaje bez zmian.")
     if (enabled) ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) { change(style.copy(readMode=it)) }
     Text("Bufor PCM • ${style.bufferSec} s. Długie akapity są dzielone dla ochrony pamięci.")
     Slider(value=style.bufferSec.toFloat(), onValueChange={ change(style.copy(bufferSec=it.toInt())) },

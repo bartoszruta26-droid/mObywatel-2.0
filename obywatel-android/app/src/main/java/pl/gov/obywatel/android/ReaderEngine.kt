@@ -66,14 +66,15 @@ internal fun speechParts(input: String, limit: Int = 450): List<String> {
     return result
 }
 
-internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
+internal suspend fun ReadingJob.prepare(readerContext: Context? = null): Pair<String, List<String>> {
     val detected = source.ifEmpty {
         val identifier = LanguageIdentification.getClient()
         try { identifier.identifyLanguage(text.take(1000)).await() }
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        ReaderScene.plan(value, language, if (personalVoice) multi8Limit(value, style.rate) else 450, style, normalizePolish, dictionary, multilingual = false)
+        val spoken = if (personalVoice && language=="pl") ReaderSsml.prepare(readerContext,value,style.ssmlMode) else value
+        ReaderScene.plan(spoken, language, if (personalVoice) multi8Limit(value, style.rate) else 450, style, normalizePolish, dictionary, multilingual = false)
     }
     check(text.isNotBlank()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target) {
@@ -110,7 +111,7 @@ internal fun TextToSpeech.localVoices() = voices.orEmpty().filter {
 internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     prepared: Pair<String, List<String>>? = null, start: Int = 0,
     before: suspend (Int, Int, String) -> Unit) {
-    val (lang, parts) = prepared ?: job.prepare()
+    val (lang, parts) = prepared ?: job.prepare(this)
     val playback = StudioPlayback()
     if (job.personalVoice) {
         val graph = "" // Models for Chatterbox are not needed during Piper reading.
