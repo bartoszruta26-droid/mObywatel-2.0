@@ -71,7 +71,7 @@ internal class PiperVoice(dir: File, val quality: PiperQuality) : AutoCloseable 
         }
         require(listOf("^", "_", "$", " ", "ł", "a", "g").all { it in alphabet })
         model = OrtSession.SessionOptions().use {
-            it.setIntraOpNumThreads(3)
+            it.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 7))
             it.setMemoryPatternOptimization(false)
             env.createSession(File(dir, "voice.onnx").path, it)
         }
