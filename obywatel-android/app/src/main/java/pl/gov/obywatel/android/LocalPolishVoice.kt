@@ -469,6 +469,13 @@ internal object LocalPolishVoice {
                             val singleInput = LongArray(1)
                             val singlePosition = LongArray(1)
                             for (step in 0 until limit) {
+                                if (step % 8 == 0) {
+                                    val memory = android.app.ActivityManager.MemoryInfo()
+                                    (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(memory)
+                                    check(!memory.lowMemory && memory.availMem > memory.threshold) {
+                                        "Generacja Chatterbox przerwana z powodu niedoboru RAM"
+                                    }
+                                }
                                 progress?.invoke("Generowanie mowy • krok ${step + 1} z maks. $limit")
                                 currentCoroutineContext().ensureActive()
                                 singleInput[0] = tokens[tokenCount - 1]
