@@ -383,7 +383,8 @@ internal object LocalPolishVoice {
     }
 
     private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
-        val tokens = ArrayList<Long>(500).apply { add(6561L) }
+        val tokens = LongArray(501).apply { this[0] = 6561L }
+        var tokenCount = 1
         val seen = java.util.BitSet().apply { set(6561) }
         val width = encoded.tensor(0).info.shape.last()
         require(width in 1..Int.MAX_VALUE.toLong()) { "Nieprawidłowa szerokość osadzeń Chatterbox" }
@@ -410,7 +411,7 @@ internal object LocalPolishVoice {
                             for (step in 0 until limit) {
                                 progress?.invoke("Generowanie mowy • krok ${step + 1} z maks. $limit")
                                 currentCoroutineContext().ensureActive()
-                                singleInput[0] = tokens.last()
+                                singleInput[0] = tokens[tokenCount - 1]
                                 singlePosition[0] = step.toLong()
                                 val input = if (step == 0) text else singleInput
                                 val positions = if (step > 0) singlePosition
@@ -473,7 +474,7 @@ internal object LocalPolishVoice {
                                 }
                                 check(best >= 0) { "Brak skończonych wyników modelu Chatterbox" }
                                 if (best == 6562) break
-                                tokens.add(best.toLong())
+                                tokens[tokenCount++] = best.toLong()
                                 seen.set(best)
                             }
                         }
@@ -487,8 +488,8 @@ internal object LocalPolishVoice {
                 }
             }
         } finally { previous?.close() }
-        check(tokens.size in 2..500) { "Podziel tekst na krótsze zdania" }
-        return tokens.drop(1).toLongArray()
+        check(tokenCount in 2..500) { "Podziel tekst na krótsze zdania" }
+        return tokens.copyOfRange(1, tokenCount)
     }
 
     suspend fun render(c: Context, text: String, output: File, session: Session, language: String = "pl", graph: String = active(c), style: ReaderStyle = c.readerStyle(), options: OrtSession.RunOptions? = null, progress: ((String) -> Unit)? = null) = withContext(Dispatchers.Default) {
