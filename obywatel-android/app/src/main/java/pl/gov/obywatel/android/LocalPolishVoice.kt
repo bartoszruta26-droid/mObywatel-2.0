@@ -572,8 +572,14 @@ internal object LocalPolishVoice {
                 val generationStart = now()
                 trace.add("profil ${generationStart - profileStart} ms")
                 memoryCheckpoint("przed generacją")
+                val generationRetryKey = "XNNPACK-generation-$graph"
+                val generationCoolingDown = android.os.SystemClock.elapsedRealtime() <
+                    (retryAt[generationRetryKey] ?: 0L)
                 val generationBackend = if (selected.backend == "AUTO" &&
-                    OrtEnvironment.getAvailableProviders().any { it.name == "XNNPACK" }) "XNNPACK" else selected.backend
+                    !generationCoolingDown &&
+                    OrtEnvironment.getAvailableProviders().any { it.name == "XNNPACK" }) "XNNPACK"
+                    else if (selected.backend == "XNNPACK" && generationCoolingDown) "CPU"
+                    else selected.backend
                 val generated = if (generationBackend == "XNNPACK") {
                     try {
                         generate(c, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress).also {
@@ -582,6 +588,7 @@ internal object LocalPolishVoice {
                     } catch (e: ai.onnxruntime.OrtException) {
                         ensureActive()
                         if (!QnnHtp.retryable(e)) throw e
+                        retryAt[generationRetryKey] = android.os.SystemClock.elapsedRealtime() + 120000L
                         memoryCheckpoint("przed ponowieniem CPU")
                         trace.add("generacja: XNNPACK niedostępny, ponowienie CPU")
                         generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress)
