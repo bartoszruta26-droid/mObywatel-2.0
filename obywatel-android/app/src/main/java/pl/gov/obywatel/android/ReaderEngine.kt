@@ -121,6 +121,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val fixed = TtsProsody.apply(this,job.style)
         try {
             supervisorScope {
+                var flacMode = folder == null && job.highQuality &&
+                    getSharedPreferences("reader_voice",0).getBoolean("flacPlayback",true)
                 suspend fun prepareOne(i: Int): Pair<File, Long> = withContext(Dispatchers.Default) {
                     val started = android.os.SystemClock.elapsedRealtime()
                     val part = parts[i]
@@ -132,18 +134,38 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
                                 outputRate = if (hq) 92000 else Multi8.RATE,
-                                forceRate = hq, outputBits = if (folder != null) 24 else 16)
+                                forceRate = hq, outputBits = if (folder != null || flacMode) 24 else 16)
                         } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
-                            if (folder != null || !file.isFile || file.length() <= 44) throw e
+                            if (folder != null || flacMode || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie bez efektów • brak FFmpeg"
                         } catch (e: Exception) {
-                            if (folder != null || !hq || !file.isFile || file.length() <= 44) throw e
+                            if (folder != null || flacMode || !hq || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie źródłowe • SoXR lub efekt niedostępny"
                         }
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
                     file to (android.os.SystemClock.elapsedRealtime() - started)
+                }
+                if (flacMode) {
+                    var announced = false
+                    try {
+                        playMulti8Flac(checkNotNull(scratch), flacBlocks(start,parts.size,job.style.bufferSec),
+                            { i -> prepareOne(i).first }) { i ->
+                            before(i, parts.size, ReaderScene.language(parts[i], lang))
+                            announced = true
+                        }
+                        return@supervisorScope
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        if (announced) throw e
+                        currentCoroutineContext().ensureActive()
+                        flacMode = false
+                        ReaderControl.quality.value = "Nie udało się przygotować FLAC • przejście na PCM"
+                    } catch (e: LinkageError) {
+                        if (announced) throw e
+                        flacMode = false
+                    }
                 }
                 val pending = Multi8Lookahead(this, ::prepareOne)
                 try {
@@ -347,9 +369,7 @@ internal suspend fun Context.exportSpeech(job: ReadingJob, format: AudioExport, 
         withContext(Dispatchers.IO) {
             val manifest = File(dir, "parts.txt").apply { writeText(list.toString()) }
             val output = File(dir, "reader.${format.name.lowercase()}")
-            val session = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-f", "concat",
-                "-i", manifest.absolutePath, "-vn", *readerEncoding(format), output.absolutePath))
-            check(ReturnCode.isSuccess(session.returnCode) && output.length() > 0) { "Błąd kodowania $format" }
+            encodeReaderFiles(manifest,output,format)
             ensureActive()
             checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { stream ->
                 output.inputStream().use { check(it.copyTo(stream) == output.length()) }

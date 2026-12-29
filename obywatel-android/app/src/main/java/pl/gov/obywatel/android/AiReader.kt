@@ -53,6 +53,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     val prefs = remember { context.getSharedPreferences("reader_voice", 0) }
     var guide by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
+    var flacPlayback by remember { mutableStateOf(prefs.getBoolean("flacPlayback", true)) }
     var studio by remember { mutableStateOf(prefs.getBoolean("studio", true)) }
     var engine by remember { mutableStateOf(prefs.getString("engine", "").orEmpty()) }
     var voice by remember { mutableStateOf(prefs.getString("voice", "").orEmpty()) }
@@ -488,6 +489,17 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         prefs.edit().putBoolean("studio", it).apply()
                     })
                     Text("SoXR HQ • 92 kHz")
+                }
+                if (studio) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Switch(checked = flacPlayback, enabled = !busy && !saving, onCheckedChange = {
+                            flacPlayback = it
+                            prefs.edit().putBoolean("flacPlayback", it).apply()
+                        })
+                        Text(" Czytaj jak z pliku FLAC")
+                    }
+                    Text(if (flacPlayback) "Lektor łączy od 3 do 10 fragmentów zgodnie z ustawieniem bufora. Pierwszy blok wymaga przygotowania. Kolejny powstaje w tle."
+                        else "Szybki start • strumień PCM")
                 }
             ReaderDetails("Diagnostyka syntezy i SoXR") {
                     val lastReport by LocalPolishVoice.diagnostic.collectAsState()
