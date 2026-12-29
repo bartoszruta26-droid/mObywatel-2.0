@@ -26,7 +26,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     private val workerCount = threads.coerceIn(1,7)
     private var decoderPath: File? = null
     private var decoder: OrtSession? = null
-    private var lastFrames = 0L
+    private val decoderCache = linkedMapOf<Long, Pair<OrtSession, String>>()
     private var table: OnnxTensor? = null
     private val probe = if (backend == "CPU") null else File(cache, "multi8-profile-" + UUID.randomUUID())
     private var verified = backend == "CPU"
@@ -150,10 +150,21 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val samples = multi8Samples(frames)
         require(z.info.shape.contentEquals(longArrayOf(1,192,frames)))
         require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
-        if (frames != lastFrames || decoder == null) {
-            decoder?.close()
+        val cached = decoderCache.remove(frames)
+        if (cached != null) {
+            decoderCache[frames] = cached
+            decoder = cached.first
+            providerReport = cached.second
+            verified = true
+        } else {
             decoder = null
             verified = false
+            // Bound native memory: at most two decoder sessions, including the new one.
+            if (decoderCache.size >= 2) {
+                val oldest = decoderCache.entries.first()
+                decoderCache.remove(oldest.key)
+                oldest.value.first.close()
+            }
             val dir = checkNotNull(probe)
             check(dir.mkdirs() || dir.isDirectory)
             decoder = OrtSession.SessionOptions().use { config ->
@@ -181,18 +192,26 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     }
                 }
             }
-            lastFrames = frames
+
         }
         val active = checkNotNull(decoder)
         val inputs = mapOf("/Mul_7_output_0" to z,"/Unsqueeze_output_0" to voice)
+        try {
         val pcm = active.run(inputs,run).use { result ->
             val buffer = (result[0] as OnnxTensor).floatBuffer
             check(buffer.remaining().toLong() == samples)
             FloatArray(samples.toInt()).also { buffer.get(it) }
         }
         check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
-        verifyProvider(active)
-        return pcm
+            verifyProvider(active)
+            decoderCache[frames] = active to providerReport
+            return pcm
+        } finally {
+            if (!decoderCache.containsKey(frames)) {
+                decoder = null
+                active.close()
+            }
+        }
     }
 
     private fun verifyProvider(active: OrtSession) {
@@ -239,7 +258,14 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     }
 
     override fun close() {
-        try { try { decoder?.close() } finally { model.close() } }
+        try {
+            try {
+                val sessions = (decoderCache.values.map { it.first } + listOfNotNull(decoder)).distinct()
+                decoderCache.clear()
+                decoder = null
+                sessions.forEach { runCatching { it.close() } }
+            } finally { model.close() }
+        }
         finally { try { table?.close() } finally { probe?.deleteRecursively() } }
     }
 
