@@ -298,6 +298,7 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
             Multi8.benchmark(c, style) { status = it }
         } }) { Text("Porównaj akceleratory CPU / GPU / DSP / NPU") }
         Text("Pomiar odbywa się na urządzeniu, może potrwać kilka minut; porównuje mediany RTF z trzech prób i zapisuje wybór dla AUTO. CPU i XNNPACK są sprawdzane przy 2, 3 i 4 wątkach.")
+        c.getSharedPreferences("reader_voice",0).getString("multi8LastReport",null)?.let { Text("Ostatni pomiar • $it") }
         Text("Po dodaniu nagrań ponów dopasowanie. Zapisany głos działa bez enkodera.")
 
     }

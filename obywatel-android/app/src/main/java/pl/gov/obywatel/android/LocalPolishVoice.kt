@@ -765,6 +765,9 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
         language: String, graph: String, style: ReaderStyle) {
         check(language == "pl") { "Multi8 obsługuje język polski" }
         val started = android.os.SystemClock.elapsedRealtime()
+        if (session.allowBenchmark && session.bindings.isEmpty()) {
+            Multi8.calibrate(c,style) { diagnostic.value = "Pierwszy pomiar AUTO • $it" }
+        }
         val (rawPcm, provider) = Multi8.render(c, session.multi8, text, style, session.bindings)
         val wave = trimPiperSilence(rawPcm,Multi8.RATE,style.sentenceGap)
         writeVoiceWave(wave, output, Multi8.RATE)

@@ -25,6 +25,7 @@ internal object ReaderSsml {
                 val dialog = line.startsWith("—") || line.startsWith("– ")
                 val sentences = java.text.BreakIterator.getSentenceInstance(java.util.Locale.forLanguageTag("pl-PL"))
                 sentences.setText(line)
+                var previousTag = ""
                 var start = sentences.first()
                 var end = sentences.next()
                 while (end != java.text.BreakIterator.DONE) {

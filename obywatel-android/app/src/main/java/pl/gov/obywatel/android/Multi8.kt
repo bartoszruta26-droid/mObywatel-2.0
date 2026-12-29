@@ -47,6 +47,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         options.addConfigEntry("session.intra_op.allow_spinning", "0")
                         options.addXnnpack(mapOf("intra_op_num_threads" to threads.coerceIn(1, 4).toString()))
                     }
+                    "NNAPI_FP16" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED, ai.onnxruntime.providers.NNAPIFlags.USE_FP16))
                     "NNAPI", "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
                     in QnnHtp.backends -> QnnHtp.register(options, backend)
                 }
@@ -144,7 +145,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             val key = when (backend) {
                 "XNNPACK" -> "xnnpack"
-                "NNAPI", "PAD" -> "nnapi"
+                "NNAPI", "NNAPI_FP16", "PAD" -> "nnapi"
                 else -> "qnn"
             }
             check(providers.keys.any { it.contains(key, ignoreCase = true) }) { "Brak operatorów $backend w profilu" }
@@ -234,7 +235,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             val available = OrtEnvironment.getAvailableProviders().map { it.name }
             return listOf("CPU") +
                 (if ("XNNPACK" in available) listOf("XNNPACK") else emptyList()) +
-                (if ("NNAPI" in available) listOf("NNAPI") else emptyList()) +
+                (if ("NNAPI" in available) listOf("NNAPI","NNAPI_FP16") else emptyList()) +
                 (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
         }
 
@@ -247,8 +248,8 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = backends()
                     val requested = when (style.backend) {
-                        "AUTO" -> pref(c).getString("multi8Auto-${BuildConfig.VERSION_CODE}", null)
-                            ?.takeIf { it in available } ?: "CPU"
+                        "AUTO" -> pref(c).getString("multi8Auto-v2-${BuildConfig.VERSION_CODE}", null)
+                            ?.takeIf { it in available } ?: listOf("NNAPI","GPU","DSP","QNN","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
                         "PAD" -> "NNAPI"
                         else -> style.backend
                     }
@@ -291,35 +292,52 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 }
             }
 
-        // Explicit device benchmark; AUTO never triggers a full accelerator race while reading.
-        suspend fun benchmark(c: Context, style: ReaderStyle, progress: (String) -> Unit): String {
+        private val tuning = Mutex()
+        private fun profileKey() = "multi8Auto-v2-${BuildConfig.VERSION_CODE}"
+        suspend fun calibrate(c: Context, style: ReaderStyle, progress: (String)->Unit) {
+            if (style.backend!="AUTO" || pref(c).contains(profileKey())) return
+            tuning.withLock {
+                if (pref(c).contains(profileKey()) || !installed(c)) return@withLock
+                val ram = android.app.ActivityManager.MemoryInfo()
+                c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
+                if (ram.lowMemory || ram.availMem <= ram.threshold + 550000000L) return@withLock
+                measure(c,style,true,progress)
+            }
+        }
+
+        suspend fun benchmark(c: Context, style: ReaderStyle, progress: (String) -> Unit): String =
+            tuning.withLock { measure(c,style,false,progress) }
+
+        private suspend fun measure(c: Context, style: ReaderStyle, quick: Boolean, progress: (String) -> Unit): String {
+            val phrase = if (quick) "Dzień dobry, jak się masz?" else PHRASE
+            val trials = if (quick) 1 else 3
             val results = mutableListOf<Triple<String, Int, Double>>()
             val notes = mutableListOf<String>()
-            for (backend in backends()) for (workers in (if (backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
+            for (backend in backends()) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 progress("Pomiar $backend • inicjalizacja i synteza")
                 try {
                     WarmGraph<Multi8>().use { warm ->
                         val t = android.os.SystemClock.elapsedRealtime()
-                        val first = render(c, warm, PHRASE, style.copy(backend = backend, threads = workers))
+                        val first = render(c, warm, phrase, style.copy(backend = backend, threads = workers))
                         val cold = android.os.SystemClock.elapsedRealtime() - t
                         // A fallback is not a successful measurement for the requested accelerator.
                         if (backend != "CPU" && !first.second.startsWith("$backend •")) {
-                            notes.add("$backend: niedostępny")
+                            notes.add("$backend: ${first.second}")
                         } else {
                             val samples = mutableListOf<Double>()
-                            for (attempt in 1..3) {
+                            for (attempt in 1..trials) {
                                 currentCoroutineContext().ensureActive()
-                                progress("Pomiar $backend • próba $attempt/3")
+                                progress("Pomiar $backend • próba $attempt/$trials")
                                 val start = android.os.SystemClock.elapsedRealtimeNanos()
-                                val run = render(c, warm, PHRASE, style.copy(backend = backend, threads = workers))
+                                val run = render(c, warm, phrase, style.copy(backend = backend, threads = workers))
                                 val ns = android.os.SystemClock.elapsedRealtimeNanos() - start
                                 if (backend != "CPU" && !run.second.startsWith("$backend •")) break
                                 check(run.first.isNotEmpty())
                                 samples.add(ns.toDouble() * RATE / (1e9 * run.first.size))
                             }
-                            if (samples.size == 3) {
-                                val median = samples.sorted()[1]
+                            if (samples.size == trials) {
+                                val median = samples.sorted()[trials/2]
                                 results.add(Triple(backend,workers,median))
                                 notes.add("$backend ($workers): mediana RTF " +
                                     java.lang.String.format(java.util.Locale.ROOT, "%.2f", median) +
@@ -333,7 +351,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             currentCoroutineContext().ensureActive()
             val best = results.minByOrNull { it.third } ?: error("Żaden backend nie zadziałał")
-            pref(c).edit().putString("multi8Auto-${BuildConfig.VERSION_CODE}", best.first)
+            pref(c).edit().putString("multi8LastReport",notes.joinToString(" | ")).putString("multi8Auto-v2-${BuildConfig.VERSION_CODE}", best.first)
                 .putInt("multi8Workers-${BuildConfig.VERSION_CODE}",best.second).apply()
             return "AUTO: ${best.first} • wątki ${best.second} • " + notes.joinToString(" | ")
         }

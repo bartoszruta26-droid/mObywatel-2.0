@@ -718,11 +718,12 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
                 backends.filter { it != "CPU" }.associateWith {
                     when (it) {
                         "NNAPI" -> "NNAPI • sprzętowy"
+                        "NNAPI_FP16" -> "NNAPI • FP16"
                         "XNNPACK" -> "XNNPACK • CPU"
                         else -> QnnHtp.labels[it] ?: it
                     }
                 }) { update(style.copy(backend = it)) }
-        Text("AUTO korzysta z zapisanego pomiaru, a do tego czasu z CPU. GPU, DSP i NPU zależą od zgodności operatorów. W razie błędu działa CPU.")
+        Text("AUTO przy pierwszym odczycie mierzy dostępne silniki. Pierwszy start może potrwać dłużej. GPU, DSP i NPU zależą od zgodności operatorów. W razie błędu działa CPU.")
         ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
             update(style.copy(threads = it.toInt()))
         }
