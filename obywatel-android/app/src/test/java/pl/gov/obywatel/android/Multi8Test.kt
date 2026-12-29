@@ -6,6 +6,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun adaptiveSegmentsAndStudioRate() {
+        val long = "słowo ".repeat(120)
+        val limit = multi8Limit(long,1f)
+        assertTrue(limit > multi8Limit(long,.6f))
+        assertTrue(limit > multi8Limit("1234 ".repeat(150),1f))
+        assertEquals(long,speechParts(long,limit).joinToString(""))
+        assertTrue(speechParts(long,limit).all { it.length <= limit })
+        assertEquals("aresample=92000:resampler=soxr:precision=20",readerMasteringRateFilter(92000))
+        assertTrue(readerEncoding(AudioExport.WAV).contains("92000"))
+        assertTrue(readerEncoding(AudioExport.MP3).contains("48000"))
+    }
+
     @Test fun masteringNeutralAndSpeechPreset() {
         assertTrue(masteringFilters(VoiceMastering()).isEmpty())
         val chain = masteringFilters(VoiceMastering.narration)

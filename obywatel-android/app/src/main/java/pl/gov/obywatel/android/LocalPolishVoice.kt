@@ -39,6 +39,7 @@ internal object LocalPolishVoice {
         val speakers = SpeakerCache<EncodedVoice>()
         val piper = WarmGraph<PiperVoice>()
         val multi8 = WarmGraph<Multi8>()
+        val bindings = java.util.concurrent.ConcurrentHashMap<Int,PiperSource>()
         val embeddings = WarmGraph<OrtSession>()
         val generator = WarmGraph<OrtSession>()
         fun cool() {
@@ -760,7 +761,7 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
         language: String, graph: String, style: ReaderStyle) {
         check(language == "pl") { "Multi8 obsługuje język polski" }
         val started = android.os.SystemClock.elapsedRealtime()
-        val (wave, provider) = Multi8.render(c, session.multi8, text, style)
+        val (wave, provider) = Multi8.render(c, session.multi8, text, style, session.bindings)
         writeVoiceWave(wave, output, Multi8.RATE)
         val elapsed = android.os.SystemClock.elapsedRealtime() - started
         diagnostic.value = String.format(java.util.Locale.ROOT,

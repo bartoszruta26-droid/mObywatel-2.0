@@ -224,11 +224,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
         }
 
-        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle): Pair<FloatArray, String> =
+        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
             withContext(Dispatchers.Default) {
                 gate.withLock {
                     check(installed(c)) { "Pobierz Multi8 High" }
-                    val chosen = selected(c, style.slot)
+                    val chosen = bindings?.getOrPut(style.slot) { selected(c, style.slot) } ?: selected(c, style.slot)
                     val sid = chosen.speaker.toInt()
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = backends()
@@ -294,8 +294,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                             val second = render(c, warm, PHRASE, style.copy(backend = backend))
                             val elapsed = android.os.SystemClock.elapsedRealtime() - start
                             if (backend == "CPU" || second.second.startsWith("$backend •")) {
+                                val rtf = elapsed * RATE / (1000.0 * second.first.size)
                                 results.add(backend to elapsed)
-                                notes.add("$backend: ${elapsed} ms, start ${cold} ms")
+                                notes.add("$backend: ${elapsed} ms, start ${cold} ms, RTF " +
+                                    java.lang.String.format(java.util.Locale.ROOT, "%.2f", rtf))
                             } else notes.add("$backend: powrót do CPU")
                         }
                     }

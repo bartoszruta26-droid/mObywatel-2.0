@@ -69,7 +69,9 @@ internal fun masteringFilters(m: VoiceMastering): List<String> = buildList {
     }
 }
 
-internal fun readerMasteringRateFilter(rate: Int) = "aresample=$rate:resampler=soxr:precision=28"
+internal const val MULTI8_HQ_RATE = 92000
+internal fun readerMasteringRateFilter(rate: Int) =
+    "aresample=$rate:resampler=soxr:precision=${if (rate == MULTI8_HQ_RATE) 20 else 28}"
 internal const val READER_PEAK_LIMIT = "alimiter=limit=0.891:attack=5:release=70:level=0:latency=1"
 
 internal data class ReaderStyle(
