@@ -161,7 +161,6 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
     check(LocalPolishVoice.ready(this)) { "Najpierw pobierz model i wybierz nagranie" }
     val graph = LocalPolishVoice.active(this)
     val raw = File.createTempFile("test-tts-", ".wav", cacheDir)
-    val converted = File(raw.path + ".studio.wav")
     val reports = mutableListOf<String>()
     try {
         val sentence = when (language) {
@@ -177,7 +176,7 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
             var stage = "Start"
             val completed = LocalPolishVoice.Session().use { session ->
                 OrtSession.RunOptions().use { options ->
-                    runReaderProbe(90000L, { options.setTerminate(true) }) {
+                    runReaderProbe(360000L, { options.setTerminate(true) }) {
                         LocalPolishVoice.render(app, sentence, raw, session, language, graph,
                             delivery.copy(backend = "CPU"), options) {
                             stage = it
@@ -186,23 +185,31 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
                     }
                 }
             }
-            check(completed) { "Przekroczono 90 s • $stage • sprawdź wariant Q4 i wolną pamięć" }
+            check(completed) { "Przekroczono 6 min • $stage • sprawdź wariant Q4 i wolną pamięć" }
             val elapsed = SystemClock.elapsedRealtime() - start
             val original = ReaderWave.read(raw)
             check(original.rate == 24000 && original.channels == 1)
             progress("Odtwarzanie głosu • 24 kHz")
             StudioPlayback().playFile(raw) {}
-            progress("Sprawdzanie efektów głosu")
-            shapeVoice(raw, delivery, sentence)
-            progress("Sprawdzanie SoXR • 96 kHz")
-            convertStudio(raw, converted)
-            val result = ReaderWave.read(converted)
-            check(result.rate == 96000 && result.bits == 24 && result.channels == 1) { "Niepoprawny format WAV" }
             val total = SystemClock.elapsedRealtime() - start
             reports.add(String.format(Locale.forLanguageTag("pl-PL"),
                 "Synteza %.2f s • RTF %.2f • łącznie %.2f s • WAV %.2f s",
-                elapsed / 1000.0, elapsed / 1000.0 / original.seconds, total / 1000.0, result.seconds))
+                elapsed / 1000.0, elapsed / 1000.0 / original.seconds, total / 1000.0, original.seconds))
         }
-        return "Test zakończony • 96 kHz / 24 bity\n" + reports.joinToString("\n")
+        return "Odtworzono klon głosu • 24 kHz\n" + reports.joinToString("\n")
+    } finally { raw.delete() }
+}
+
+internal suspend fun Context.readerStudioProbe(): String = withContext(Dispatchers.IO) {
+    val raw = File.createTempFile("test-resample-", ".wav", cacheDir)
+    val converted = File(raw.path + ".studio.wav")
+    try {
+        // A short impulse exercises the converter without reading any saved voice.
+        writeVoiceWave(FloatArray(12000).also { it[6000] = 0.5f }, raw)
+        convertStudio(raw, converted)
+        val result = ReaderWave.read(converted)
+        check(result.rate == 96000 && result.bits == 24 && result.channels == 1 &&
+            result.frames == 48000L) { "Błędny format lub czas trwania WAV" }
+        "SoXR działa • 96 kHz / 24 bity"
     } finally { raw.delete(); converted.delete() }
 }

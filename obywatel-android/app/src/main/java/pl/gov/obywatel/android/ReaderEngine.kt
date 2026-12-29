@@ -115,7 +115,11 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     val selected = narrator.forPhrase(part)
                     try {
                         LocalPolishVoice.render(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
-                        shapeVoice(file, selected, part)
+                        try { shapeVoice(file, selected, part) }
+                        catch (e: LinkageError) {
+                            if (folder != null || !file.isFile || file.length() <= 44) throw e
+                            ReaderControl.quality.value = "Odtwarzanie bez efektów • brak FFmpeg"
+                        }
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
                     file
@@ -258,7 +262,8 @@ internal suspend fun convertStudio(input: File, output: File) = withContext(Disp
             "-vn", *readerEncoding(AudioExport.WAV), output.path))
         check(ReturnCode.isSuccess(encoding.returnCode) && output.length() > 44) { "Błąd SoXR 96 kHz" }
     } catch (e: LinkageError) {
-        throw IllegalStateException("Brak biblioteki SoXR", e)
+        val reason = e.cause?.message ?: e.message ?: e.javaClass.simpleName
+        throw IllegalStateException("Błąd ładowania FFmpeg • ${android.os.Build.SUPPORTED_ABIS.firstOrNull()} • ${reason.takeLast(220)}", e)
     }
 }
 

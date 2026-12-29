@@ -328,7 +328,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 val readyForTest = LocalPolishVoice.ready(context)
                 if (!readyForTest && !busy && importReport.isBlank()) Text(if (!LocalPolishVoice.installed(context, activeGraph)) "Brak plików wybranego modelu" else "Brak próbki w wybranym profilu")
                 else if (!consent) Text("Potwierdź zgodę, aby uruchomić test")
-                VoiceProbe(style, cloneLanguage, readyForTest && consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
+                VoiceProbe(style, cloneLanguage, !busy && !saving, readyForTest && consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
                 Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. W aplikacji używany jest wybrany język. Głos systemowy pozostaje polski.")
                 Text("4. Po udanej próbie możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -587,7 +587,7 @@ private fun CastControls(style: ReaderStyle, change: (ReaderStyle) -> Unit, curr
 }
 
 @Composable
-private fun VoiceProbe(style: ReaderStyle, language: String, enabled: Boolean, busy: (Boolean) -> Unit) {
+private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Boolean, enabled: Boolean, busy: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var probe by remember { mutableStateOf<Job?>(null) }
@@ -600,6 +600,7 @@ private fun VoiceProbe(style: ReaderStyle, language: String, enabled: Boolean, b
             delay(500)
         }
     }
+    var studioReport by remember { mutableStateOf("") }
     if (probe == null) {
         TextButton(enabled = enabled, onClick = {
             busy(true)
@@ -625,10 +626,22 @@ private fun VoiceProbe(style: ReaderStyle, language: String, enabled: Boolean, b
                 finally { busy(false); probe = null }
             }.takeIf { it.isActive }
         }) { Text("Test Chatterbox • odtwórz głos") }
+        TextButton(enabled = studioEnabled, onClick = {
+            busy(true)
+            seconds = 0
+            studioReport = "Sprawdzanie SoXR…"
+            probe = scope.launch {
+                try { studioReport = context.readerStudioProbe() }
+                catch (e: CancellationException) { studioReport = "Test SoXR przerwany"; throw e }
+                catch (e: Exception) { studioReport = "SoXR niedostępny • " + e.message.orEmpty().take(320) + " • odsłuch 24 kHz pozostaje dostępny" }
+                finally { busy(false); probe = null }
+            }
+        }) { Text("Sprawdź SoXR 96 kHz bez syntezy") }
     } else {
         Text("Czas • $seconds s")
         TextButton(onClick = { report = "Przerywanie…"; probe?.cancel() }) { Text("Przerwij test") }
     }
     if (report.isNotBlank()) Text(report)
-    Text("Krótki test CPU • jedno słowo, maks. 48 kroków. Po 90 s aplikacja żąda przerwania syntezy. Ładowanie modelu może potrwać dłużej. Po odsłuchu 24 kHz sprawdzana jest konwersja do 96 kHz.")
+    if (studioReport.isNotBlank()) Text(studioReport)
+    Text("Test CPU • jedno słowo w 24 kHz, maks. 48 kroków. Po 6 minutach aplikacja żąda przerwania syntezy. Ładowanie modelu może potrwać dłużej. Osobny test SoXR działa bez dźwięku.")
 }
