@@ -13,8 +13,6 @@ import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
 import android.speech.tts.TextToSpeechService
-import com.arthenica.ffmpegkit.FFmpegKit
-import com.arthenica.ffmpegkit.ReturnCode
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
@@ -72,7 +70,7 @@ class PolishTtsService : TextToSpeechService() {
     override fun onStop() = SystemReader.stop()
 
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
-        val voices = LocalPolishVoice.Session()
+        val voices = LocalPolishVoice.Session(allowBenchmark = false)
         val session = Job()
         SystemReader.begin(session)
         try {
@@ -85,55 +83,48 @@ class PolishTtsService : TextToSpeechService() {
                 callback.error(TextToSpeech.ERROR_INVALID_REQUEST)
                 return
             }
-            // Android requires one fixed rate for the entire utterance.
-            val studio = try {
-                runBlocking(session) { this@PolishTtsService.readerStudioProbe() }
-                true
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { false }
-            catch (_: LinkageError) { false }
-            if (callback.start(if (studio) 96000 else 24000, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
+            // Keep the native rate throughout the utterance. No studio probe or upsampling.
+            if (callback.start(24000, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
             val buffer = ByteArray(callback.maxBufferSize.coerceAtMost(8192) and -2)
             check(buffer.isNotEmpty())
             runBlocking(session) {
                 val graph = LocalPolishVoice.active(this@PolishTtsService)
                 val style = readerStyle()
-                for (part in ReaderScene.plan(text, "pl", 110, style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty())) {
+                for (part in ReaderScene.plan(text, "pl", 64, style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty())) {
                     ensureActive()
                     if (part.isBlank()) continue
                     check(SystemReader.enabled(this@PolishTtsService))
                     val wav = File.createTempFile("tts-", ".wav", cacheDir)
-                    val pcm = File(wav.path + ".pcm")
                     try {
                         val phrasing = style.forPhrase(part)
                         LocalPolishVoice.render(this@PolishTtsService, ReaderScript.plain(part), wav, voices, graph = graph, style = phrasing)
                         ensureActive()
-                        if (studio) {
-                            shapeVoice(wav, phrasing, part)
-                            ensureActive()
-                            val tempo = (request.speechRate / 100.0).coerceIn(0.5, 2.0)
-                            val filter = (if (tempo == 1.0) "" else "atempo=$tempo,") +
-                                "aresample=96000:resampler=soxr:precision=28"
-                            val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",wav.path,
-                                "-af",filter,"-ac","1","-f","s16le",pcm.path))
-                            check(ReturnCode.isSuccess(result.returnCode) && pcm.length() > 0)
-                            }
-                        (if (studio) pcm else wav).inputStream().use { input ->
-                            // writeVoiceWave always emits PCM16 mono with a 44-byte header.
-                            if (!studio) java.io.DataInputStream(input).readFully(ByteArray(44))
-                            while (true) {
+                        val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
+                        try {
+                            shapeVoice(wav, phrasing.copy(rate = (phrasing.rate * speed).coerceIn(.5f, 2f)), part)
+                        } catch (_: LinkageError) {
+                            // The original, unfiltered WAV remains usable without FFmpeg.
+                        }
+                        val (format, offset) = ReaderWave.header(wav)
+                        check(format.rate == 24000 && format.bits == 16 && format.channels == 1)
+                        java.io.RandomAccessFile(wav, "r").use { input ->
+                            input.seek(offset)
+                            var remaining = format.frames * 2
+                            while (remaining > 0) {
                                 ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
+                                val n = minOf(remaining, buffer.size.toLong()).toInt()
+                                input.readFully(buffer, 0, n)
                                 if (callback.audioAvailable(buffer, 0, n) != TextToSpeech.SUCCESS) return@runBlocking
+                                remaining -= n
                             }
                         }
-                    } finally { wav.delete(); pcm.delete() }
+                    } finally { wav.delete() }
                 }
             }
         } catch (_: CancellationException) {
             callback.error()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            LocalPolishVoice.diagnostic.value = "TTS Android • błąd syntezy: " + e.javaClass.simpleName
             callback.error(TextToSpeech.ERROR_SYNTHESIS)
         } catch (_: LinkageError) {
             callback.error(TextToSpeech.ERROR_SYNTHESIS)

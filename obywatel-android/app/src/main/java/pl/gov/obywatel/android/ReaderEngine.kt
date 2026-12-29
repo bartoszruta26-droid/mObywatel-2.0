@@ -156,15 +156,22 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
             "Brak lokalnego głosu dla $lang. Zmień głos lub silnik."
         }
         check(selected.locale.language == locale.language) { "Wybierz głos dla języka $lang" }
+        val ownEngine = job.engine.ifBlank { speech.defaultEngine.orEmpty() } == packageName
         speech.setSpeechRate(job.speed)
         parts.forEachIndexed { index, part ->
             if (index < start) return@forEachIndexed
             val id = UUID.randomUUID().toString()
-            val done = CompletableDeferred<Boolean>()
+            val done = CompletableDeferred<Int>()
+            val activity = java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.elapsedRealtime())
+            fun touch(key: String?) {
+                if (key == id) activity.set(android.os.SystemClock.elapsedRealtime())
+            }
             speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(key: String?) {}
-                override fun onDone(key: String?) { if (key == id) done.complete(true) }
-                override fun onError(key: String?) { if (key == id) done.complete(false) }
+                override fun onStart(key: String?) = touch(key)
+                override fun onAudioAvailable(key: String?, audio: ByteArray?) = touch(key)
+                override fun onDone(key: String?) { if (key == id) done.complete(TextToSpeech.SUCCESS) }
+                override fun onError(key: String?) { if (key == id) done.complete(TextToSpeech.ERROR) }
+                override fun onError(key: String?, errorCode: Int) { if (key == id) done.complete(errorCode) }
                 override fun onStop(key: String?, interrupted: Boolean) = onError(key)
             })
             val phrasing = job.style.forPhrase(part)
@@ -174,9 +181,15 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
             try {
                 val result = if (folder == null && !preview) speech.speak(ReaderScript.plain(part), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
                     else speech.synthesizeToFile(ReaderScript.plain(part), Bundle(), file, id)
-                check(result == TextToSpeech.SUCCESS && withTimeoutOrNull(180000) { done.await() } == true) {
-                    "Silnik przerwał syntezę"
+                check(result == TextToSpeech.SUCCESS) { "Android TTS odrzucił fragment ${index + 1}" }
+                val quietLimit = if (ownEngine) 600000L else 180000L
+                while (!done.isCompleted) {
+                    val remaining = quietLimit - (android.os.SystemClock.elapsedRealtime() - activity.get())
+                    check(remaining > 0) { "Android TTS • brak dźwięku przez ${quietLimit / 1000} s, fragment ${index + 1}" }
+                    withTimeoutOrNull(remaining) { done.await() }
                 }
+                val code = done.await()
+                check(code == TextToSpeech.SUCCESS) { "Android TTS • błąd $code, fragment ${index + 1}" }
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
                 if (preview || folder != null) shapeVoice(file, phrasing, part)
