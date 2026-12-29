@@ -384,6 +384,8 @@ internal object LocalPolishVoice {
 
     private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
         val tokens = mutableListOf(6561L)
+        val seen = hashSetOf(6561L)
+        val width = encoded.tensor(0).info.shape.last()
         var previous: OrtSession.Result? = null
         var length = 0
         try {
@@ -405,7 +407,6 @@ internal object LocalPolishVoice {
                                         "exaggeration" to strength), options).use { it.tensor(0).samples() }
                                 } }
                                 val values = if (step == 0) encoded.tensor(0).samples() + vector else vector
-                                val width = encoded.tensor(0).info.shape.last()
                                 val count = values.size / width.toInt()
                                 length += count
                                 val next = floats(values, 1, count.toLong(), width).use { embeddings ->
@@ -424,13 +425,13 @@ internal object LocalPolishVoice {
                                 val size = logits.info.shape.last().toInt()
                                 val scores = logits.floatBuffer
                                 val offset = scores.limit() - size
-                                val seen = tokens.toHashSet()
                                 val best = (0 until size).maxByOrNull {
                                     val value = scores.get(offset + it)
                                     if (it.toLong() !in seen) value else if (value < 0) value * 1.2f else value / 1.2f
                                 } ?: error("Brak wyników modelu")
                                 if (best == 6562) break
                                 tokens.add(best.toLong())
+                                seen.add(best.toLong())
                             }
                         }
                     }
