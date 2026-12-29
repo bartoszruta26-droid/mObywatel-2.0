@@ -92,7 +92,7 @@ class PolishTtsService : TextToSpeechService() {
             runBlocking(session) {
                 val graph = ""
                 val style = TtsProsody.apply(this@PolishTtsService,readerStyle())
-                val spoken = ReaderSsml.prepare(null,text,style.ssmlMode)
+                val spoken = ReaderSsml.prepare(null,text,style.ssmlMode,style.sentenceGap)
                 val parts = ReaderScene.plan(spoken, "pl", multi8Limit(text, style.rate * request.speechRate / 100f), style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty()).filter { it.isNotBlank() }.iterator()
                 val files = java.util.concurrent.ConcurrentLinkedQueue<File>()
                 try {

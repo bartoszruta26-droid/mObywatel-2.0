@@ -73,7 +73,7 @@ internal suspend fun ReadingJob.prepare(readerContext: Context? = null): Pair<St
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        val spoken = if (personalVoice && language=="pl") ReaderSsml.prepare(readerContext,value,style.ssmlMode) else value
+        val spoken = if (personalVoice && language=="pl") ReaderSsml.prepare(readerContext,value,style.ssmlMode,style.sentenceGap) else value
         ReaderScene.plan(spoken, language, if (personalVoice) multi8Limit(value, style.rate) else 450, style, normalizePolish, dictionary, multilingual = false)
     }
     check(text.isNotBlank()) { "Brak tekstu" }

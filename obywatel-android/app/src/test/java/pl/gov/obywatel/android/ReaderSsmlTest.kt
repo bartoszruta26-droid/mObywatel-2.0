@@ -14,7 +14,7 @@ class ReaderSsmlTest {
         assertEquals(xml,ReaderSsml.markup(xml))
         val parts = ReaderScene.plan(xml,"pl",160,ReaderStyle(),false,"")
         assertEquals("AT&T <test> 12,5 mg",ReaderScript.plain(parts.first()))
-        assertEquals(120,ReaderScript.pauseMs(parts.first()))
+        assertEquals(60,ReaderScript.pauseMs(parts.first()))
     }
 
     @Test fun onlyTimingCanChange() {
@@ -31,7 +31,7 @@ class ReaderSsmlTest {
         val parts = ReaderScene.plan(xml,"pl",160,style,false,"")
         assertEquals(3,parts.size)
         assertEquals(2.2f,style.forPhrase(parts[0]).pitch,.01f)
-        assertEquals(210,ReaderScript.pauseMs(parts[0]))
+        assertEquals(60,readerGap(style,parts[0]))
         assertEquals(-2,style.forPhrase(parts[1]).gain)
         assertTrue(style.forPhrase(parts[2]).rate < .9f)
     }
@@ -41,5 +41,18 @@ class ReaderSsmlTest {
         val part = ReaderScene.plan("""<speak><p><prosody pitch="+10%">Pytanie?</prosody></p></speak>""","pl",160,style,false,"").single()
         assertTrue(style.forPhrase(part).pitch>1f)
         assertEquals(350,ReaderScript.pauseMs(part))
+    }
+
+    @Test fun noStackedPausesOrForcedSentenceBoundaries() {
+        val style = ReaderStyle(readMode="THREE",sentenceGap=40,breath=80,pause=60)
+        val xml = ReaderSsml.markup("Pierwsze. Drugie. Trzecie.")
+        val parts = ReaderScene.plan(xml,"pl",160,style,false,"")
+        assertEquals(1,parts.size)
+        assertEquals(80,readerGap(style,parts.first()))
+        assertEquals(0,readerGap(ReaderStyle(sentenceGap=0),"Koniec."))
+        val pcm = FloatArray(1200) { if (it in 250..349 || it in 850..949) .2f else 0f }
+        val trimmed = trimPiperSilence(pcm,1000,100)
+        assertEquals(324,trimmed.size)
+        assertEquals(200,trimmed.count { it==.2f })
     }
 }

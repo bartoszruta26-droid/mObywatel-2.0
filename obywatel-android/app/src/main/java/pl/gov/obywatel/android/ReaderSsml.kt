@@ -11,7 +11,7 @@ internal object ReaderSsml {
     private val allowed = setOf("NORMAL","SLOW","DIALOG")
     private fun escape(s: String) = s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")
 
-    fun markup(text: String, suggestion: String? = null): String {
+    fun markup(text: String, suggestion: String? = null, gap: Int = 60): String {
         if (text.isBlank() || text.trimStart().startsWith("<speak")) return text
         val style = suggestion?.trim()?.uppercase()?.takeIf { it in allowed }
         return buildString {
@@ -53,18 +53,18 @@ internal object ReaderSsml {
                     }
                     val db = if (heading || punctuation=='!') 2 else 0
                     if (!first && start==0) {
-                        val ms = if (heading) 400 else if (dialog || style=="DIALOG") 120 else if (style=="SLOW") 330 else 200
+                        val ms = if (heading) 400 else gap
                         append("<break time=\"").append(ms).append("ms\"/>")
                     }
                     first=false
-                    append("<prosody rate=\"").append(rate).append("%\" pitch=\"").append(pitch)
-                        .append("st\" volume=\"").append(db).append("dB\">")
-                    append(escape(phrase))
-                    append("</prosody>")
-                    if (!last) {
-                        val ms = when (punctuation) { '…' -> 400; '?','!' -> 210; else -> 130 }
-                        append("<break time=\"").append(ms).append("ms\"/>")
+                    val tag = """<prosody rate="$rate%" pitch="${pitch}st" volume="${db}dB">"""
+                    if (tag == previousTag) append(' ') else {
+                        if (previousTag.isNotEmpty()) append("</prosody>")
+                        append(tag)
                     }
+                    append(escape(phrase))
+                    previousTag = tag
+                    if (last) append("</prosody>")
                     start = nextStart
                 }
             }
@@ -72,7 +72,7 @@ internal object ReaderSsml {
         }
     }
 
-    suspend fun prepare(c: Context?, text: String, mode: String): String = withContext(Dispatchers.Default) {
+    suspend fun prepare(c: Context?, text: String, mode: String, gap: Int = 60): String = withContext(Dispatchers.Default) {
         if (mode=="OFF" || text.isBlank() || text.trimStart().startsWith("<speak")) return@withContext text
         val choice = if (mode=="AUTO" && c!=null) try {
             withTimeoutOrNull(6000L) {
@@ -82,6 +82,6 @@ internal object ReaderSsml {
             }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { null } catch (_: LinkageError) { null } else null
-        markup(text,choice)
+        markup(text,choice,gap)
     }
 }

@@ -82,13 +82,13 @@ internal data class ReaderStyle(
     val slot: Int = 0, val intonation: Boolean = true,
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
     val piperNoise: Float = .3f, val piperRhythm: Float = .3f, val piperBlend: Float = 1f,
-    val ssmlMode: String = "AUTO", val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
+    val sentenceGap: Int = 60, val ssmlMode: String = "AUTO", val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
     val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering()
 )
 
 internal fun Context.readerStyle(): ReaderStyle {
     val p = getSharedPreferences("reader_voice", 0)
-    return ReaderStyle(ssmlMode=p.getString("ssmlMode","AUTO") ?: "AUTO",readMode=p.getString("readingMode","AUTO") ?: "AUTO", bufferSec=p.getInt("bufferSec",3).coerceIn(2,10),
+    return ReaderStyle(sentenceGap=p.getInt("sentenceGap",60).coerceIn(0,1200),ssmlMode=p.getString("ssmlMode","AUTO") ?: "AUTO",readMode=p.getString("readingMode","AUTO") ?: "AUTO", bufferSec=p.getInt("bufferSec",3).coerceIn(2,10),
         lastRtf=p.getFloat("readerRtf",1f), dspStrength=p.getFloat("dspStrength",.36f), resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
@@ -103,7 +103,7 @@ internal fun Context.readerStyle(): ReaderStyle {
 internal fun Context.saveStyle(s: ReaderStyle) {
     val edit = getSharedPreferences("reader_voice", 0).edit()
     s.mastering.save(edit)
-    edit.putString("ssmlMode",s.ssmlMode).putString("readingMode",s.readMode).putInt("bufferSec",s.bufferSec).putFloat("dspStrength",s.dspStrength)
+    edit.putInt("sentenceGap",s.sentenceGap).putString("ssmlMode",s.ssmlMode).putString("readingMode",s.readMode).putInt("bufferSec",s.bufferSec).putFloat("dspStrength",s.dspStrength)
     edit.putFloat("emotion", s.emotion)
         .putFloat("pitch", s.pitch).putFloat("warmth", s.warmth).putInt("pause", s.pause)
         .putInt("breath", s.breath).putBoolean("neural", s.neural).putBoolean("medicine", s.medicine)
@@ -395,8 +395,7 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
     }
     filters.addAll(masteringFilters(style.mastering))
     if (style.gain != 0) filters.add("volume=${style.gain}dB")
-    val pause = ReaderScript.pauseMs(part) + style.pause +
-        if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) style.breath else 0
+    val pause = readerGap(style,part)
     if (pause > 0) filters.add("apad=pad_dur="+pause/1000.0)
     if (filters.isNotEmpty() || style.mastering.limiter || (forceRate && (ReaderWave.read(file).rate != outputRate || ReaderWave.read(file).bits != outputBits))) {
         val out = File(file.path + ".fx.wav")
@@ -410,4 +409,42 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
             }
         } finally { out.delete() }
     }
+}
+
+internal fun readerGap(style: ReaderStyle, part: String): Int {
+    if ('\uE000' in part) return ReaderScript.pauseMs(part)
+    val end = ReaderScript.plain(part).trimEnd('”','»','"').lastOrNull()
+    return if (end in listOf('.', '!', '?', '…')) maxOf(style.sentenceGap,style.breath,style.pause)
+        else style.pause
+}
+
+// Trim only sustained near-silence. Keep a margin around speech to protect quiet consonants.
+internal fun trimPiperSilence(pcm: FloatArray, rate: Int, gap: Int): FloatArray {
+    val margin = rate*12/1000
+    val first = pcm.indexOfFirst { kotlin.math.abs(it) > .0008f }
+    if (first < 0) return pcm
+    val start = maxOf(0,first-margin)
+    val end = minOf(pcm.size,pcm.indexOfLast { kotlin.math.abs(it) > .0008f }+margin+1)
+    val keep = maxOf(rate*80/1000,rate*gap/1000)
+    var write = 0
+    var i = start
+    while (i<end) {
+        if (kotlin.math.abs(pcm[i]) > .0008f) {
+            pcm[write++] = pcm[i++]
+            continue
+        }
+        val from = i
+        while (i<end && kotlin.math.abs(pcm[i]) <= .0008f) i++
+        val n = i-from
+        if (n>maxOf(keep,rate/4)) {
+            val half = keep/2
+            pcm.copyInto(pcm,write,from,from+half)
+            pcm.copyInto(pcm,write+half,i-(keep-half),i)
+            write+=keep
+        } else {
+            if (from!=write) pcm.copyInto(pcm,write,from,i)
+            write+=n
+        }
+    }
+    return if (write==pcm.size) pcm else pcm.copyOf(write)
 }

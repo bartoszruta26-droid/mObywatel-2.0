@@ -446,6 +446,13 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
+                Text("Pauza między zdaniami • ${style.sentenceGap} ms")
+                Slider(value=style.sentenceGap.toFloat(), valueRange=0f..1200f, steps=59, enabled=!busy && !saving,
+                    onValueChange={ val next=style.copy(sentenceGap=kotlin.math.round(it/20f).toInt()*20)
+                        style=next
+                        context.saveStyle(next)
+                    })
+                Text("0 ms wyłącza dodaną pauzę. Przy dłuższym oddechu lub pauzie fragmentu obowiązuje większa wartość. Ręczne SSML ma pierwszeństwo.")
                 ReadingPlanPanel(style, !busy && !saving) { style = it; context.saveStyle(it) }
                 Multi8Panel(style, consent, busy || saving, systemVoice, { busy = it }) { refresh++ }
                 if (showLegacyReader) {
@@ -774,7 +781,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     Slider(value = style.warmth, onValueChange = { update(style.copy(warmth = it)) }, valueRange = -4f..4f)
     Text("Pauza między fragmentami • " + style.pause + " ms")
     Slider(value = style.pause.toFloat(), onValueChange = { update(style.copy(pause = it.toInt())) }, valueRange = 0f..1200f)
-    Text("Dodatkowa przerwa na oddech po zdaniu • " + style.breath + " ms")
+    Text("Minimalny oddech po zdaniu • " + style.breath + " ms")
     Slider(value = style.breath.toFloat(), onValueChange = { update(style.copy(breath = it.toInt())) }, valueRange = 0f..1600f)
     Row { Checkbox(checked = style.neural, onCheckedChange = { update(style.copy(neural = it)) }); Text("Neuronowe odszumianie RNNoise") }
     TextButton(onClick = { context.saveStyle(style); show = false }) { Text("Zapisz brzmienie także dla TTS Androida") }
