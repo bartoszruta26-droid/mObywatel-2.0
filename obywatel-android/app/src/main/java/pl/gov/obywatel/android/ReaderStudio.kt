@@ -11,6 +11,67 @@ import kotlin.math.pow
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 
+internal data class VoiceMastering(
+    val bass: Float = 0f, val body: Float = 0f, val boxiness: Float = 0f,
+    val mid: Float = 0f, val presence: Float = 0f, val air: Float = 0f,
+    val highpass: Int = 0, val compression: Float = 0f, val deess: Float = 0f,
+    val limiter: Boolean = false
+) {
+    companion object {
+        val narration = VoiceMastering(bass = 1f, body = 1.5f, boxiness = -2f,
+            mid = -.5f, presence = 2f, air = 1f, highpass = 65, compression = .3f,
+            deess = .2f, limiter = true)
+        val clarity = VoiceMastering(bass = -1f, body = -1f, boxiness = -3f,
+            mid = 1f, presence = 3f, air = 1f, highpass = 80, compression = .25f,
+            deess = .25f, limiter = true)
+        val warm = VoiceMastering(bass = 2f, body = 2f, boxiness = -1.5f,
+            mid = -.5f, presence = 1f, air = -.5f, highpass = 45,
+            compression = .2f, deess = .15f, limiter = true)
+
+        fun load(p: android.content.SharedPreferences) = VoiceMastering(
+            bass = p.getFloat("eqBass", 0f), body = p.getFloat("eqBody", 0f),
+            boxiness = p.getFloat("eqBox", 0f), mid = p.getFloat("eqMid", 0f),
+            presence = p.getFloat("eqPresence", 0f), air = p.getFloat("eqAir", 0f),
+            highpass = p.getInt("eqHighpass", 0), compression = p.getFloat("eqCompress", 0f),
+            deess = p.getFloat("eqDeess", 0f), limiter = p.getBoolean("eqLimiter", false))
+    }
+    fun save(e: android.content.SharedPreferences.Editor) = e.putFloat("eqBass", bass)
+        .putFloat("eqBody", body).putFloat("eqBox", boxiness).putFloat("eqMid", mid)
+        .putFloat("eqPresence", presence).putFloat("eqAir", air)
+        .putInt("eqHighpass", highpass).putFloat("eqCompress", compression)
+        .putFloat("eqDeess", deess).putBoolean("eqLimiter", limiter)
+}
+
+// Neutral controls produce no filters. Shelves and peaking filters operate on dry speech;
+// dynamics are applied after EQ so boosts do not defeat compression.
+internal fun masteringFilters(m: VoiceMastering): List<String> = buildList {
+    fun gain(v: Float) = if (v.isFinite()) v.coerceIn(-9f, 9f) else 0f
+    fun number(v: Float) = String.format(java.util.Locale.ROOT, "%.3f", v)
+    fun band(v: Float, filter: String) {
+        val g = gain(v)
+        if (g != 0f) add("$filter:g=${number(g)}")
+    }
+    if (m.highpass > 0) add("highpass=f=${m.highpass.coerceIn(35, 150)}")
+    band(m.bass, "bass=f=100:t=q:w=0.707")
+    band(m.body, "equalizer=f=220:t=q:w=1.1")
+    band(m.boxiness, "equalizer=f=500:t=q:w=1.2")
+    band(m.mid, "equalizer=f=1200:t=q:w=1.0")
+    band(m.presence, "equalizer=f=3200:t=q:w=0.9")
+    band(m.air, "treble=f=7800:t=q:w=0.707")
+    if (m.deess.isFinite() && m.deess > 0f) {
+        val d = m.deess.coerceIn(0f, 1f)
+        add("deesser=i=${number(d)}:m=${number(.2f + .5f*d)}:f=0.5")
+    }
+    if (m.compression.isFinite() && m.compression > 0f) {
+        val d = m.compression.coerceIn(0f, 1f)
+        val threshold = 10.0.pow((-12.0 - 12.0*d) / 20.0).toFloat()
+        add("acompressor=threshold=${number(threshold)}:ratio=${number(1f+3f*d)}:attack=12:release=150:makeup=1:knee=2.8:detection=rms")
+    }
+}
+
+internal fun readerMasteringRateFilter(rate: Int) = "aresample=$rate:resampler=soxr:precision=28"
+internal const val READER_PEAK_LIMIT = "alimiter=limit=0.891:attack=5:release=70:level=0:latency=1"
+
 internal data class ReaderStyle(
     val emotion: Float = 0.5f, val pitch: Float = 0f, val warmth: Float = 0f,
     val pause: Int = 0, val breath: Int = 0, val neural: Boolean = false,
@@ -18,7 +79,8 @@ internal data class ReaderStyle(
     val medicine: Boolean = false, val backend: String = "AUTO", val threads: Int = 4,
     val slot: Int = 0, val intonation: Boolean = true,
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
-    val piperNoise: Float = .667f, val piperRhythm: Float = .8f, val piperBlend: Float = 1f
+    val piperNoise: Float = .667f, val piperRhythm: Float = .8f, val piperBlend: Float = 1f,
+    val mastering: VoiceMastering = VoiceMastering()
 )
 
 internal fun Context.readerStyle(): ReaderStyle {
@@ -31,11 +93,13 @@ internal fun Context.readerStyle(): ReaderStyle {
         rate = p.getFloat("piperRate", 1f).coerceIn(.5f, 2f), gain = p.getInt("piperGain", 0).coerceIn(-18, 6),
         piperNoise = p.getFloat("piperNoise", .667f).coerceIn(0f, 1.2f),
         piperRhythm = p.getFloat("piperRhythm", .8f).coerceIn(0f, 1.2f),
-        piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f))
+        piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f), mastering = VoiceMastering.load(p))
 }
 
 internal fun Context.saveStyle(s: ReaderStyle) {
-    getSharedPreferences("reader_voice", 0).edit().putFloat("emotion", s.emotion)
+    val edit = getSharedPreferences("reader_voice", 0).edit()
+    s.mastering.save(edit)
+    edit.putFloat("emotion", s.emotion)
         .putFloat("pitch", s.pitch).putFloat("warmth", s.warmth).putInt("pause", s.pause)
         .putInt("breath", s.breath).putBoolean("neural", s.neural).putBoolean("medicine", s.medicine)
         .putFloat("piperRate", s.rate).putInt("piperGain", s.gain)
@@ -298,11 +362,11 @@ internal object ReaderScript {
     private object LocaleHolder { val polish = java.util.Locale.forLanguageTag("pl") }
 }
 
-internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, outputRate: Int = 24000, forceRate: Boolean = false) = withContext(Dispatchers.IO) {
+internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, outputRate: Int = 24000, forceRate: Boolean = false, outputBits: Int = 16) = withContext(Dispatchers.IO) {
     val filters = mutableListOf<String>()
     if (part.contains('\uE002')) filters.add("volume=1.15")
     if (style.rate != 1f) filters.add("atempo=${style.rate}")
-    if (style.gain != 0) filters.add("volume=${style.gain}dB")
+
     if (style.neural) {
         // GregorR/rnnoise-models, beguiling-drafter-2018-08-30/bd.rnnn
         val model = File(filesDir, "reader-bd.rnnn")
@@ -324,15 +388,18 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
         filters.add("bass=g="+style.warmth)
         filters.add("treble=g="+(-style.warmth/2))
     }
+    filters.addAll(masteringFilters(style.mastering))
+    if (style.gain != 0) filters.add("volume=${style.gain}dB")
     val pause = ReaderScript.pauseMs(part) + style.pause +
         if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) style.breath else 0
     if (pause > 0) filters.add("apad=pad_dur="+pause/1000.0)
-    if (filters.isNotEmpty() || (forceRate && ReaderWave.read(file).rate != outputRate)) {
+    if (filters.isNotEmpty() || style.mastering.limiter || (forceRate && (ReaderWave.read(file).rate != outputRate || ReaderWave.read(file).bits != outputBits))) {
         val out = File(file.path + ".fx.wav")
         try {
             val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",file.path,
-                "-af",(filters + "aresample=$outputRate:resampler=soxr:precision=28").joinToString(","),
-                "-ac","1","-c:a","pcm_s16le",out.path))
+                "-af",(filters + readerMasteringRateFilter(outputRate) +
+                    (if (style.mastering.limiter) listOf(READER_PEAK_LIMIT) else emptyList())).joinToString(","),
+                "-ac","1","-c:a",if (outputBits == 24) "pcm_s24le" else "pcm_s16le",out.path))
             check(ReturnCode.isSuccess(result.returnCode) && out.length() > 44 && out.renameTo(file)) {
                 "Błąd filtrów lektora. Wyłącz filtr neuronowy i ponów próbę."
             }

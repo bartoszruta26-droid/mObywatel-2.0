@@ -295,9 +295,10 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
                 LocalPolishVoice.Session(false).use { session ->
                     LocalPolishVoice.readSelected(c, Multi8.PHRASE, file, session, "pl", "", style)
                 }
-                shapeVoiceForPreview(c, file, style)
-                if (c.getSharedPreferences("reader_voice", 0).getBoolean("studio", true)) StudioPlayback().play(file) {}
-                else StudioPlayback().playFile(file) {}
+                val hq = c.getSharedPreferences("reader_voice", 0).getBoolean("studio", true)
+                c.shapeVoice(file, style.copy(rate = 1f), Multi8.PHRASE,
+                    outputRate = if (hq) 96000 else Multi8.RATE, forceRate = hq, outputBits = if (hq) 24 else 16)
+                StudioPlayback().playFile(file) {}
                 "Odtworzono zapisany głos bez uruchamiania Chatterbox"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj dopasowany głos i ustawienia") }
@@ -308,5 +309,3 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
     if (status.isNotBlank()) Text(status)
 }
 
-private suspend fun shapeVoiceForPreview(c: Context, file: File, style: ReaderStyle) =
-    c.shapeVoice(file, style.copy(rate = 1f), Multi8.PHRASE, outputRate = Multi8.RATE)

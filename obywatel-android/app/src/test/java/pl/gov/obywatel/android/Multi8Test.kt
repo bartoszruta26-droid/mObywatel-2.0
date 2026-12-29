@@ -6,6 +6,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun masteringNeutralAndSpeechPreset() {
+        assertTrue(masteringFilters(VoiceMastering()).isEmpty())
+        val chain = masteringFilters(VoiceMastering.narration)
+        assertEquals(9, chain.size)
+        assertTrue(chain.first().startsWith("highpass=f=65"))
+        assertTrue(chain.any { it.startsWith("equalizer=f=3200:") })
+        assertTrue(chain[chain.lastIndex - 1].startsWith("deesser="))
+        assertTrue(chain.last().startsWith("acompressor="))
+        assertEquals("aresample=96000:resampler=soxr:precision=28", readerMasteringRateFilter(96000))
+        assertTrue(READER_PEAK_LIMIT.contains("limit=0.891"))
+        assertTrue(masteringFilters(VoiceMastering(bass = 100f)).single().endsWith("g=9.000"))
+    }
+
     @Test fun directPiperScalesAndBlendStrength() {
         assertArrayEquals(floatArrayOf(.667f, 1f, .8f), multi8Scales(ReaderStyle()), .0001f)
         assertArrayEquals(floatArrayOf(.4f, .5f, 1.1f),

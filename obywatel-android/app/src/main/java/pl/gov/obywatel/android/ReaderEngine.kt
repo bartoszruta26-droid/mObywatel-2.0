@@ -115,10 +115,18 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     val selected = narrator.forPhrase(part)
                     try {
                         LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
-                        try { shapeVoice(file, selected.copy(rate = 1f), part, outputRate = Multi8.RATE) }
+                        val hq = folder == null && job.highQuality
+                        try {
+                            shapeVoice(file, selected.copy(rate = 1f), part,
+                                outputRate = if (hq) 96000 else Multi8.RATE,
+                                forceRate = hq, outputBits = if (hq) 24 else 16)
+                        } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
                             if (folder != null || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie bez efektów • brak FFmpeg"
+                        } catch (e: Exception) {
+                            if (!hq || !file.isFile || file.length() <= 44) throw e
+                            ReaderControl.quality.value = "Odtwarzanie źródłowe • SoXR lub efekt niedostępny"
                         }
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
@@ -137,10 +145,14 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                             this@renderSpeech.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
                             if (!ram.lowMemory && ram.availMem > ram.threshold + 350000000L) queued?.start()
                         }
-                        if (job.highQuality) playback.play(current) { before(i, parts.size, language) }
-                        else playback.playFile(current) {
+                        val info = ReaderWave.read(current)
+                        playback.playFile(current) {
                             before(i, parts.size, language)
-                            ReaderControl.quality.value = "Piper • 22,05 kHz"
+                            ReaderControl.quality.value = when {
+                                info.rate == 96000 -> "SoXR VHQ • 96 kHz / ${info.bits} bit"
+                                job.highQuality -> "Piper • format źródłowy • SoXR/efekty niedostępne"
+                                else -> "Piper • ${info.rate / 1000.0} kHz"
+                            }
                         }
                         current.delete()
                     }

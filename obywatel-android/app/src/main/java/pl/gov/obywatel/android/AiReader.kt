@@ -729,6 +729,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
             update(style.copy(threads = it.toInt()))
         }
     }
+    VoiceMasteringPanel(style.mastering, busy) { update(style.copy(mastering = it)) }
     Text("Efekty dla Piper, odczytu 96 kHz i eksportu")
     Text("Wysokość • " + style.pitch.toInt() + " półtonów")
     Slider(value = style.pitch, onValueChange = { update(style.copy(pitch = it)) }, valueRange = -4f..4f, steps = 7)
@@ -741,6 +742,44 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     Row { Checkbox(checked = style.neural, onCheckedChange = { update(style.copy(neural = it)) }); Text("Neuronowe odszumianie RNNoise") }
     TextButton(onClick = { context.saveStyle(style); show = false }) { Text("Zapisz brzmienie także dla TTS Androida") }
     TextButton(onClick = { update(ReaderStyle(slot = style.slot)) }) { Text("Przywróć ustawienia naturalne") }
+}
+
+@Composable
+private fun VoiceMasteringPanel(value: VoiceMastering, busy: Boolean, change: (VoiceMastering) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }) { Text("Korektor parametryczny i mastering mowy" + if (open) " ▴" else " ▾") }
+    if (!open) return
+    Text("Korektor 6-pasmowy (dB). Ustawienie 0 dB pozostawia dane pasmo bez zmian.")
+    Row {
+        TextButton(enabled = !busy, onClick = { change(VoiceMastering()) }) { Text("Neutralny") }
+        TextButton(enabled = !busy, onClick = { change(VoiceMastering.narration) }) { Text("Audiobook") }
+        TextButton(enabled = !busy, onClick = { change(VoiceMastering.clarity) }) { Text("Wyraźny") }
+    }
+    TextButton(enabled = !busy, onClick = { change(VoiceMastering.warm) }) { Text("Ciepły / radiowy") }
+    MasteringBand("100 Hz • głębia", value.bass, busy) { change(value.copy(bass = it)) }
+    MasteringBand("220 Hz • pełnia", value.body, busy) { change(value.copy(body = it)) }
+    MasteringBand("500 Hz • dudnienie", value.boxiness, busy) { change(value.copy(boxiness = it)) }
+    MasteringBand("1,2 kHz • nosowość", value.mid, busy) { change(value.copy(mid = it)) }
+    MasteringBand("3,2 kHz • czytelność", value.presence, busy) { change(value.copy(presence = it)) }
+    MasteringBand("7,8 kHz • blask", value.air, busy) { change(value.copy(air = it)) }
+    Text("Filtr dolnych częstotliwości • " + if (value.highpass == 0) "wyłączony" else "${value.highpass} Hz")
+    Slider(value = value.highpass.toFloat().coerceIn(0f,150f), enabled = !busy,
+        onValueChange = { change(value.copy(highpass = if (it < 35f) 0 else it.toInt())) }, valueRange = 0f..150f)
+    Text("Kompresja dynamiki • ${(value.compression * 100).toInt()}%")
+    Slider(value = value.compression, enabled = !busy, onValueChange = { change(value.copy(compression = it)) }, valueRange = 0f..1f)
+    Text("Redukcja sybilantów (de-esser) • ${(value.deess * 100).toInt()}%")
+    Slider(value = value.deess, enabled = !busy, onValueChange = { change(value.copy(deess = it)) }, valueRange = 0f..1f)
+    Row {
+        Checkbox(checked = value.limiter, enabled = !busy, onCheckedChange = { change(value.copy(limiter = it)) })
+        Text("Limiter szczytów −1 dBFS")
+    }
+    Text("Presety są punktem wyjścia. Unikaj nadmiernego wzmacniania pasm. EQ i efekty nie zmieniają wyuczonej mieszanki głosów.")
+}
+
+@Composable
+private fun MasteringBand(label: String, gain: Float, busy: Boolean, change: (Float) -> Unit) {
+    Text(label + " • " + String.format(java.util.Locale.forLanguageTag("pl"), "%+.1f dB", gain))
+    Slider(value = gain.coerceIn(-9f, 9f), enabled = !busy, onValueChange = change, valueRange = -9f..9f, steps = 35)
 }
 
 @Composable
