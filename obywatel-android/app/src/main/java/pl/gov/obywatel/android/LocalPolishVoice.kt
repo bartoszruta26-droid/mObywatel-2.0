@@ -89,10 +89,11 @@ internal object LocalPolishVoice {
 
     suspend fun reference(c: Context, uri: Uri?) = references(c, listOfNotNull(uri), true)
 
-    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean, emptySlot: Int? = null) = withContext(Dispatchers.IO) {
         lock.withLock {
             check(!SystemReader.enabled(c)) { "Wyłącz udostępnianie głosu przed zmianą" }
             val slot = c.readerStyle().slot
+            if (emptySlot != null) check(slot == emptySlot && !hasVoice(c, slot)) { "Wybierz pusty profil" }
             if (uris.isEmpty()) {
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
                 revisions[slot]++
@@ -117,18 +118,26 @@ internal object LocalPolishVoice {
                             }
                         }
                     }
-                    val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
+                    fun decode(resampler: String) = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-protocol_whitelist","file",
                         "-i",raw.path,"-vn","-t", "10", "-ac","1","-af",
                         (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40:tn=1,silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB:start_silence=0.1," else "") +
-                        "aresample=24000:resampler=soxr:precision=28,afade=t=in:d=0.01",
+                        "aresample=24000$resampler,afade=t=in:d=0.01",
                         "-f","f32le",pcm.path))
-                    check(ReturnCode.isSuccess(result.returnCode) && pcm.length() in 288000L..960000L) {
-                        "Potrzeba 3–10 sekund mowy"
+                    val first = decode(":resampler=soxr:precision=28")
+                    val result = if (ReturnCode.isSuccess(first.returnCode)) first else decode("")
+                    check(ReturnCode.isSuccess(result.returnCode)) {
+                        "Nie można dekodować próbki. Spróbuj WAV PCM 16 bitów bez odszumiania."
+                    }
+                    check(pcm.length() in 288000L..960000L) {
+                        "Po filtracji pozostało ${pcm.length() / 96} ms. Potrzeba minimum 3000 ms. Nagraj 6–10 sekund lub wyłącz odszumianie."
                     }
                     ensureActive()
                     val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
                     val values = FloatArray(buffer.remaining())
                     buffer.get(values)
+                    check(values.all { it.isFinite() } && values.any { kotlin.math.abs(it) > 0.0001f }) {
+                        "Próbka zawiera ciszę lub nieprawidłowy sygnał"
+                    }
                     clips.add(values)
                 } finally { raw.delete(); pcm.delete() }
             }
@@ -391,7 +400,7 @@ internal object LocalPolishVoice {
                             "speaker_features" to ref.tensor(3))).use { it.tensor(0).samples() }
                     }
                 }
-                check(wave.isNotEmpty() && wave.all { it.isFinite() })
+                check(wave.all { it.isFinite() } && wave.any { kotlin.math.abs(it) > 0.0001f }) { "Dekoder Chatterbox zwrócił ciszę lub błędny sygnał" }
                 val bytes = ByteBuffer.allocate(44 + wave.size * 2).order(ByteOrder.LITTLE_ENDIAN)
                 bytes.put("RIFF".toByteArray()).putInt(bytes.capacity()-8).put("WAVEfmt ".toByteArray())
                     .putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)

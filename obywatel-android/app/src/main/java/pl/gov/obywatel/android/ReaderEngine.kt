@@ -194,7 +194,7 @@ internal fun readerEncoding(format: AudioExport): Array<String> {
         "-c:a", format.codec, *extras)
 }
 
-private class StudioPlayback {
+internal class StudioPlayback {
     private var fallback = false
     suspend fun play(input: File, ready: suspend () -> Unit) {
         var started = false
@@ -222,7 +222,7 @@ private class StudioPlayback {
         }
     }
 
-    private suspend fun playFile(input: File, ready: suspend () -> Unit) {
+    suspend fun playFile(input: File, ready: suspend () -> Unit) {
         val player = android.media.MediaPlayer()
         try {
             val done = CompletableDeferred<Unit>()

@@ -78,6 +78,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     fun task(success: String, work: suspend () -> Unit) {
         if (busy) return
         busy = true
+        status = "Przygotowywanie głosu…"
         scope.launch {
             try { work(); status = success }
             catch (e: CancellationException) { throw e }
@@ -154,7 +155,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 { doc.launch(arrayOf("application/pdf", "application/epub+zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/*")) },
                 { change(null) }, { address -> task("Strona gotowa") { change(ReaderBooks.web(address)) } })
             if (busy) Text(status)
-            if (!cloneMode) LaunchedEffect(engine, refresh) {
+            LaunchedEffect(engine, refresh) {
                 voices = emptyMap()
                 try {
                     context.withSpeech(engine) { speech ->
@@ -167,7 +168,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 catch (e: Exception) { status = "Sprawdź silnik TTS w ustawieniach Androida" }
             }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Switch(checked = cloneMode, onCheckedChange = {
+                Switch(enabled = !busy, checked = cloneMode, onCheckedChange = {
                     cloneMode = it
                     consent = false
                 })
@@ -180,7 +181,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
                 }
                 Text("1. Modele Chatterbox Multilingual z Hugging Face. Pobieraj przez Wi-Fi i zostaw ekran otwarty. Warianty współdzielą część plików.")
-                Text("Aktywny wariant: ${LocalPolishVoice.models[activeGraph]}")
+                Text("Wybrany wariant: ${LocalPolishVoice.models[activeGraph]}")
                 if (!busy) ReaderChoice("Wariant", graph, LocalPolishVoice.models) { graph = it }
                 if (graph == "language_model") Text("FP32 wymaga więcej RAM. Na słabszym urządzeniu zacznij od Q4.")
                 val installed = remember(graph, busy) { LocalPolishVoice.installed(context, graph) }
@@ -194,11 +195,12 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     runCatching { LocalPolishVoice.activate(context, graph) }
                         .onSuccess { activeGraph = graph; status = "Model aktywny przy następnym odczycie" }
                         .onFailure { status = "Sprawdź pliki modelu" }
-                }) { Text(if (activeGraph == graph) "Pobrany i aktywny" else "Aktywuj model") }
+                }) { Text(if (activeGraph == graph) "Pliki modelu aktywne" else "Aktywuj model") }
                 ReaderChoice("Język Chatterbox", cloneLanguage, languages.filterKeys { it in listOf("pl","en","ru") }) {
                     cloneLanguage = it
                 }
-                Text("2. Wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Profil łączy równe odcinki do 10 sekund łącznie.")
+                Text("Model nie zawiera głosów. Obsada dotyczy tylko dialogów. Do czytania wystarczy jeden zapisany profil narratora.")
+                Text("2. Użyj głosu offline Androida lub wybierz 1–3 nagrania tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Profil łączy równe odcinki do 10 sekund łącznie.")
                 if (!systemVoice && !busy) {
                     val nameKey = "voiceName-" + style.slot
                     var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
@@ -210,6 +212,49 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         prefs.edit().putInt("slot", it.toInt()).apply()
                         style = style.copy(slot = it.toInt(), dialogue = -1, cast = emptyMap())
                         consent = false
+                    }
+                    if (!LocalPolishVoice.hasVoice(context, style.slot)) {
+                        val pkg = engine.ifBlank { defaultEngine }
+                        val choices = voices.filterKeys { voiceLanguages[it] == cloneLanguage }
+                        var preset by remember(engine, choices, cloneLanguage) { mutableStateOf(choices.keys.firstOrNull().orEmpty()) }
+                        ReaderChoice("Silnik wzorca", engine, mapOf("" to "Domyślny") + engines.filterKeys { it != context.packageName }) {
+                            engine = it
+                            voice = ""
+                            voices = emptyMap()
+                            consent = false
+                        }
+                        if (pkg.isBlank() || pkg == context.packageName || choices.isEmpty()) {
+                            Text("Brak głosu offline dla tego języka. Zmień silnik lub pobierz dane głosu w ustawieniach syntezy mowy Androida.")
+                            TextButton(onClick = { refresh++ }) { Text("Odśwież głosy") }
+                        } else {
+                            ReaderChoice("Głos offline", preset, choices) { preset = it; consent = false }
+                            val language = cloneLanguage
+                            val phrase = when (language) {
+                                "en" -> "On a quiet summer morning we followed the winding path through the forest to a small lake surrounded by trees."
+                                "ru" -> "Тихим летним утром мы пошли по узкой лесной тропинке к маленькому озеру в окружении высоких деревьев."
+                                else -> "W pogodny letni poranek poszliśmy wąską leśną ścieżką nad niewielkie jezioro otoczone wysokimi drzewami."
+                            }
+                            val selected = preset
+                            val job = ReadingJob(phrase, pkg, selected, language, "", 1f, false)
+                            TextButton(onClick = {
+                                task("Odtworzono głos Androida") {
+                                    context.renderSpeech(job, prepared = language to listOf(phrase)) { _, _, _ -> }
+                                }
+                            }) { Text("Posłuchaj bez klonowania") }
+                            OutlinedButton(enabled = consent && !saving, onClick = {
+                                val slot = style.slot
+                                task("Zapisano wzorzec z Androida. Uruchom test Chatterbox.") {
+                                    val folder = java.io.File(context.cacheDir, java.util.UUID.randomUUID().toString())
+                                    check(folder.mkdir())
+                                    try {
+                                        context.renderSpeech(job, folder, language to listOf(phrase)) { _, _, _ -> }
+                                        val wav = java.io.File(folder, "0.wav")
+                                        LocalPolishVoice.references(context, listOf(android.net.Uri.fromFile(wav)), false, slot)
+                                        if (name.isBlank()) prefs.edit().putString(nameKey, selected.take(40)).apply()
+                                    } finally { folder.deleteRecursively() }
+                                }
+                            }) { Text("Utwórz profil Chatterbox z głosu offline") }
+                        }
                     }
                     OutlinedTextField(value = name, singleLine = true, label = { Text("Nazwa profilu") },
                         onValueChange = {
@@ -243,7 +288,11 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     command("stop")
                     task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
                 }) { Text("Usuń próbkę z aplikacji") }
-                VoiceProbe(style, consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
+                if (status.isNotBlank()) Text(status)
+                val readyForTest = LocalPolishVoice.ready(context)
+                if (!readyForTest) Text(if (!LocalPolishVoice.installed(context, activeGraph)) "Brak plików wybranego modelu" else "Brak próbki w wybranym profilu")
+                else if (!consent) Text("Potwierdź zgodę, aby uruchomić test")
+                VoiceProbe(style, cloneLanguage, readyForTest && consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
                 Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. W aplikacji używany jest wybrany język. Głos systemowy pozostaje polski.")
                 Text("4. Po udanej próbie możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -502,23 +551,23 @@ private fun CastControls(style: ReaderStyle, change: (ReaderStyle) -> Unit, curr
 }
 
 @Composable
-private fun VoiceProbe(style: ReaderStyle, enabled: Boolean, busy: (Boolean) -> Unit) {
+private fun VoiceProbe(style: ReaderStyle, language: String, enabled: Boolean, busy: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var probe by remember { mutableStateOf<Job?>(null) }
-    var report by remember { mutableStateOf("") }
+    var report by remember(style.slot, language) { mutableStateOf("") }
     if (probe == null) {
         OutlinedButton(enabled = enabled, onClick = {
             busy(true)
             probe = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                try { report = context.readerProbe(style) { report = it } }
+                try { report = context.readerProbe(style, language) { report = it } }
                 catch (e: CancellationException) { report = "Test przerwany"; throw e }
-                catch (e: Exception) { report = e.message ?: "Błąd testu głosu" }
+                catch (e: Exception) { report = "$report • ${e.javaClass.simpleName} • ${e.message.orEmpty().take(350)}" }
                 catch (e: LinkageError) { report = "Nie można uruchomić bibliotek audio lub ONNX" }
                 finally { busy(false); probe = null }
             }.takeIf { it.isActive }
-        }) { Text("Test lokalny • głos i 96 kHz") }
+        }) { Text("Test Chatterbox • odtwórz głos") }
     } else TextButton(onClick = { probe?.cancel() }) { Text("Przerwij test") }
     if (report.isNotBlank()) Text(report)
-    Text("Test tworzy dwa nagrania bez odtwarzania i usuwa je po pomiarze. Sprawdza format pliku. Android może zmienić częstotliwość na wyjściu.")
+    Text("Test odtwarza jedno zdanie w 24 kHz, następnie sprawdza konwersję do 96 kHz i usuwa pliki. Android może zmienić częstotliwość na wyjściu.")
 }

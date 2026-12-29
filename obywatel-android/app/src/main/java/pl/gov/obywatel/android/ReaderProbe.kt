@@ -64,7 +64,7 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
     }
 }
 
-internal suspend fun Context.readerProbe(style: ReaderStyle, progress: (String) -> Unit): String {
+internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, progress: (String) -> Unit): String {
     check(LocalPolishVoice.ready(this)) { "Najpierw pobierz model i wybierz nagranie" }
     val session = LocalPolishVoice.Session()
     val graph = LocalPolishVoice.active(this)
@@ -72,22 +72,31 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, progress: (String) 
     val converted = File(raw.path + ".studio.wav")
     val reports = mutableListOf<String>()
     try {
-        for ((i, sentence) in listOf("Dzień dobry! Czy słyszysz mój głos?", "Za pięć minut wrócę do domu.").withIndex()) {
-            progress("Test lokalny • fragment "+(i+1)+" z 2")
+        val sentence = when (language) {
+            "en" -> "Hello! Can you hear my voice?"
+            "ru" -> "Добрый день! Вы слышите мой голос?"
+            else -> "Dzień dobry! Czy słyszysz mój głos?"
+        }
+        run {
+            progress("Synteza Chatterbox • $language")
             val start = SystemClock.elapsedRealtime()
             val delivery = style.forPhrase(sentence)
-            LocalPolishVoice.render(this, sentence, raw, session, "pl", graph, delivery)
+            LocalPolishVoice.render(this, sentence, raw, session, language, graph, delivery)
             val elapsed = SystemClock.elapsedRealtime() - start
             val original = ReaderWave.read(raw)
             check(original.rate == 24000 && original.channels == 1)
+            progress("Odtwarzanie głosu • 24 kHz")
+            StudioPlayback().playFile(raw) {}
+            progress("Sprawdzanie efektów głosu")
             shapeVoice(raw, delivery, sentence)
+            progress("Sprawdzanie SoXR • 96 kHz")
             convertStudio(raw, converted)
             val result = ReaderWave.read(converted)
             check(result.rate == 96000 && result.bits == 24 && result.channels == 1) { "Niepoprawny format WAV" }
             val total = SystemClock.elapsedRealtime() - start
             reports.add(String.format(Locale.forLanguageTag("pl-PL"),
-                "%d. Synteza %.2f s • RTF %.2f • łącznie %.2f s • WAV %.2f s",
-                i+1, elapsed / 1000.0, elapsed / 1000.0 / original.seconds, total / 1000.0, result.seconds))
+                "Synteza %.2f s • RTF %.2f • łącznie %.2f s • WAV %.2f s",
+                elapsed / 1000.0, elapsed / 1000.0 / original.seconds, total / 1000.0, result.seconds))
         }
         return "Test zakończony • 96 kHz / 24 bity\n" + reports.joinToString("\n")
     } finally { raw.delete(); converted.delete(); session.close() }
