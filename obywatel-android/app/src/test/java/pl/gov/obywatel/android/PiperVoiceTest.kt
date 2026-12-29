@@ -38,4 +38,14 @@ class PiperVoiceTest {
         assertTrue(model.gains.all { it in .7f..1.3f })
         assertTrue(runCatching { model.features(FloatArray(1000)) }.isFailure)
     }
+    @Test fun toneStrengthAndIsolation() {
+        val x = FloatArray(24000) { kotlin.math.sin(it*.1).toFloat() }
+        val a = PiperTone.bands(x,24000)
+        val b = PiperTone.bands(FloatArray(x.size) { x[it]*.5f },24000)
+        assertArrayEquals(a,b,.001)
+        val loud = DoubleArray(a.size) { a[it]+20 }
+        assertTrue(PiperTone.gains(loud,a,0).all { it==0.0 })
+        assertTrue(PiperTone.gains(loud,a,50).all { it==3.0 })
+        assertNotEquals(PiperTone.key("e","darkman",0),PiperTone.key("e","meski_wg_glos",0))
+    }
 }

@@ -157,6 +157,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         }
         check(selected.locale.language == locale.language) { "Wybierz głos dla języka $lang" }
         val ownEngine = job.engine.ifBlank { speech.defaultEngine.orEmpty() } == packageName
+        val tone = if (job.voice.isBlank() || ownEngine) null else PiperTone.reference(
+            this, PiperTone.key(job.engine.ifBlank { speech.defaultEngine.orEmpty() },job.voice,job.style.slot),job.style.slot)
         speech.setSpeechRate(job.speed)
         parts.forEachIndexed { index, part ->
             if (index < start) return@forEachIndexed
@@ -175,7 +177,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 override fun onStop(key: String?, interrupted: Boolean) = onError(key)
             })
             val phrasing = job.style.forPhrase(part)
-            val preview = folder == null && (job.highQuality || phrasing.rate != 1f || phrasing.gain != 0 || phrasing.pitch != job.style.pitch)
+            val preview = folder == null && (tone != null || job.highQuality || phrasing.rate != 1f || phrasing.gain != 0 || phrasing.pitch != job.style.pitch)
             if (!preview) before(index, parts.size, lang)
             val file = if (preview) File(cacheDir, "reader-$id.wav") else File(folder, "$index.wav")
             try {
@@ -192,7 +194,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 check(code == TextToSpeech.SUCCESS) { "Android TTS • błąd $code, fragment ${index + 1}" }
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
-                if (preview || folder != null) shapeVoice(file, phrasing, part)
+                if (preview || folder != null) shapeVoice(file, phrasing, part, tone)
                 if (preview) playback.play(file) { before(index, parts.size, lang) }
             } finally {
                 if (preview) file.delete()

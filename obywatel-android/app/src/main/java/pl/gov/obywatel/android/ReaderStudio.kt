@@ -291,8 +291,9 @@ internal object ReaderScript {
     private object LocaleHolder { val polish = java.util.Locale.forLanguageTag("pl") }
 }
 
-internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String) = withContext(Dispatchers.IO) {
+internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, tone: Pair<DoubleArray,Int>? = null) = withContext(Dispatchers.IO) {
     val filters = mutableListOf<String>()
+    if (tone != null) filters.addAll(PiperTone.filters(file,tone))
     if (part.contains('\uE002')) filters.add("volume=1.15")
     if (style.rate != 1f) filters.add("atempo=${style.rate}")
     if (style.gain != 0) filters.add("volume=${style.gain}dB")
