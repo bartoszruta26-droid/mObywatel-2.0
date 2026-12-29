@@ -43,6 +43,13 @@ class Multi8SimpleTest {
         }
     }
 
+    @Test fun staticDecoderSizesAreBounded() {
+        assertEquals(2816L,multi8Samples(11L))
+        assertEquals(34304L,multi8Samples(134L))
+        assertTrue(runCatching { multi8Samples(0L) }.isFailure)
+        assertTrue(runCatching { multi8Samples(Long.MAX_VALUE) }.isFailure)
+        assertTrue("DEC_NNAPI" in extendedMulti8Engines(listOf("CPU","NNAPI")))
+    }
     @Test fun excludesFailedPadProviders() {
         assertEquals(listOf("CPU","XNNPACK","NNAPI"),stockEngines(
             listOf("GPU","GPU_FIXED","QNN","NNAPI","CPU","XNNPACK","DSP")))

@@ -22,6 +22,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     private val alphabet: Map<String, Long>
     private val model: OrtSession
 
+    private val split = backend.startsWith("DEC_")
+    private val workerCount = threads.coerceIn(1,7)
+    private var decoderPath: File? = null
+    private var decoder: OrtSession? = null
+    private var lastFrames = 0L
     private var table: OnnxTensor? = null
     private val probe = if (backend == "CPU") null else File(cache, "multi8-profile-" + UUID.randomUUID())
     private var verified = backend == "CPU"
@@ -36,6 +41,14 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val file = File(folder, "voice.onnx")
         model = try {
             OrtSession.SessionOptions().use { options ->
+                if (split) {
+                    check(weights == null)
+                    val pair = Multi8Split.files(file,cache)
+                    decoderPath = pair.second
+                    options.setIntraOpNumThreads(workerCount)
+                    options.setMemoryPatternOptimization(false)
+                    return@use env.createSession(pair.first.path,options)
+                }
                 if (backend !in listOf("CPU", "XNNPACK")) {
                     options.setSymbolicDimensionValue("batch_size", 1L)
                     fixedLength?.let { options.setSymbolicDimensionValue("phonemes", it.toLong()) }
@@ -95,7 +108,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     fun speakNative(text: String, sid: Int, style: ReaderStyle, options: OrtSession.RunOptions? = null): FloatArray {
         require(sid in 0..7)
         return OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sid.toLong())), longArrayOf(1)).use { speaker ->
-            synthesize(text, speaker, style, options).also { verifyProvider() }
+            synthesize(text, speaker, style, options).also { if (!split) verifyProvider(model) }
         }
     }
 
@@ -107,6 +120,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(n)), longArrayOf(1)).use { length ->
                 OnnxTensor.createTensor(env, FloatBuffer.wrap(multi8Scales(style)), longArrayOf(3)).use { scales ->
                     model.run(mapOf("input" to input, "input_lengths" to length, "scales" to scales, "sid" to speaker), options).use {
+                        if (split) return decode(it[0] as OnnxTensor,it[1] as OnnxTensor,options)
                         val buffer = (it[0] as OnnxTensor).floatBuffer
                         require(buffer.remaining() in 2..22050 * 90)
                         val wave = FloatArray(buffer.remaining())
@@ -131,11 +145,49 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         }
 
-    private fun verifyProvider() {
+    private fun decode(z: OnnxTensor, voice: OnnxTensor, run: OrtSession.RunOptions?): FloatArray {
+        val frames = z.info.shape.last()
+        val samples = multi8Samples(frames)
+        require(z.info.shape.contentEquals(longArrayOf(1,192,frames)))
+        require(voice.info.shape.contentEquals(longArrayOf(1,512,1)))
+        if (frames != lastFrames || decoder == null) {
+            decoder?.close()
+            decoder = null
+            verified = false
+            val dir = checkNotNull(probe)
+            check(dir.mkdirs() || dir.isDirectory)
+            decoder = OrtSession.SessionOptions().use { config ->
+                config.setIntraOpNumThreads(workerCount)
+                config.setSymbolicDimensionValue("frames",frames)
+                config.setSymbolicDimensionValue("samples",samples)
+                config.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+                when (backend) {
+                    "DEC_NNAPI" -> config.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
+                    "DEC_GPU","DEC_DSP" -> QnnHtp.register(config,backend.removePrefix("DEC_"))
+                    else -> error("Nieznany dekoder")
+                }
+                config.enableProfiling(File(dir,"decoder").path)
+                env.createSession(checkNotNull(decoderPath).path,config)
+            }
+            lastFrames = frames
+        }
+        val active = checkNotNull(decoder)
+        val inputs = mapOf("/Mul_7_output_0" to z,"/Unsqueeze_output_0" to voice)
+        val pcm = active.run(inputs,run).use { result ->
+            val buffer = (result[0] as OnnxTensor).floatBuffer
+            check(buffer.remaining().toLong() == samples)
+            FloatArray(samples.toInt()).also { buffer.get(it) }
+        }
+        check(pcm.all { it.isFinite() } && pcm.hasReaderSignal())
+        verifyProvider(active)
+        return pcm
+    }
+
+    private fun verifyProvider(active: OrtSession) {
         if (verified) return
         val directory = checkNotNull(probe)
         try {
-            val file = File(model.endProfiling())
+            val file = File(active.endProfiling())
             check(file.canonicalFile.parentFile == directory.canonicalFile && file.isFile)
             val providers = mutableMapOf<String, Int>()
             file.reader().use { source ->
@@ -165,7 +217,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
             val key = when (multi8Device(backend)) {
                 "XNNPACK" -> "xnnpack"
-                "NNAPI", "NNAPI_FP16", "PAD" -> "nnapi"
+                "DEC_NNAPI", "NNAPI", "NNAPI_FP16", "PAD" -> "nnapi"
                 else -> "qnn"
             }
             check(providers.keys.any { it.contains(key, ignoreCase = true) }) { "Brak operatorów $backend w profilu" }
@@ -175,7 +227,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     }
 
     override fun close() {
-        try { model.close() }
+        try { try { decoder?.close() } finally { model.close() } }
         finally { try { table?.close() } finally { probe?.deleteRecursively() } }
     }
 
@@ -267,7 +319,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             return listOf("CPU") +
                 (if ("XNNPACK" in available) listOf("XNNPACK") else emptyList()) +
                 (if ("NNAPI" in available) listOf("NNAPI","NNAPI_FP16","NNAPI_FIXED") else emptyList()) +
-                (if (QnnHtp.available()) listOf("GPU_FIXED") else emptyList())
+                (if (QnnHtp.available()) listOf("GPU_FIXED","DEC_GPU","DEC_DSP") else emptyList())
         }
 
         suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
@@ -338,7 +390,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
 
         private val tuning = Mutex()
-        private fun stockKey() = "piperStock-v3-${BuildConfig.VERSION_CODE}-${android.os.Build.FINGERPRINT}"
+        private fun stockKey() = "piperStock-v4-${BuildConfig.VERSION_CODE}-${android.os.Build.FINGERPRINT}"
         fun selectStockCpu(c: Context) { pref(c).edit().putString(stockKey(),"CPU").apply() }
         fun stockReport(c: Context) = pref(c).getString(stockKey()+"-report",null)
         fun stockEngine(c: Context) = pref(c).getString(stockKey(),null)
@@ -368,7 +420,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 else if (style.stockSid != null) stockEngines(backends())
                 else backends().filterNot { quick && it.endsWith("_FIXED") }
             if (!quick && style.stockSid != null)
-                notes.add("DSP i HTP pominięte • ten model Multi8 nie ma wariantu przygotowanego dla tych układów.")
+                notes.add("DEC = stały dekoder i dynamiczna część na CPU. HTP wymaga osobnego modelu kwantowanego.")
             for (backend in engines) for (workers in (if (style.stockSid == null && !quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 val skipKey = stockKey()+"-skip-"+backend
@@ -496,6 +548,7 @@ internal fun extendedMulti8Engines(available: List<String>): List<String> = buil
     addAll(available.filterNot { multi8Device(it) in listOf("DSP","QNN") || it == "GPU" })
     if ("NNAPI" in available) {
         add("NNAPI_FP16_FIXED")
+        add("DEC_NNAPI")
         if ("XNNPACK" in available) {
             add("NNAPI_XNN")
             add("NNAPI_FP16_FIXED_XNN")
