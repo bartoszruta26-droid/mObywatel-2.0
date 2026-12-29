@@ -248,7 +248,7 @@ internal object LocalPolishVoice {
         }
     }
 
-    private fun open(c: Context, graph: String, style: ReaderStyle, probe: QnnProbe? = null): OrtSession {
+    private fun open(c: Context, graph: String, style: ReaderStyle, probe: QnnProbe? = null, profilePrefix: String? = null): OrtSession {
         return OrtSession.SessionOptions().use { options ->
             // Variable KV lengths and one-shot audio graphs do not need retained CPU pools.
             options.setCPUArenaAllocator(false)
@@ -270,6 +270,7 @@ internal object LocalPolishVoice {
                     "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
                 }
             }
+            if (profilePrefix != null) options.enableProfiling(profilePrefix)
             env.createSession(asset(c, "$graph.onnx").path, options)
         }
     }
@@ -388,7 +389,54 @@ internal object LocalPolishVoice {
         } finally { file.delete() }
     }
 
-    private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
+    // Diagnostic probes only: aggregate operator events without retaining the JSON in RAM.
+    private fun finishOperatorProfile(session: OrtSession, graph: String, trace: MutableList<String>) {
+        var file: File? = null
+        try {
+            file = File(session.endProfiling())
+            val totals = mutableMapOf<String, Pair<Long, Long>>()
+            file.reader().use { source ->
+                android.util.JsonReader(source).use { reader ->
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        var category = ""
+                        var provider = ""
+                        var duration = 0L
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            when (reader.nextName()) {
+                                "cat" -> category = reader.nextString()
+                                "dur" -> duration = reader.nextLong()
+                                "args" -> {
+                                    reader.beginObject()
+                                    while (reader.hasNext()) {
+                                        if (reader.nextName() == "provider") provider = reader.nextString()
+                                        else reader.skipValue()
+                                    }
+                                    reader.endObject()
+                                }
+                                else -> reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
+                        if (category == "Node" && provider.isNotBlank()) {
+                            val old = totals[provider] ?: (0L to 0L)
+                            totals[provider] = (old.first + 1L) to (old.second + duration.coerceAtLeast(0L))
+                        }
+                    }
+                    reader.endArray()
+                }
+            }
+            trace.add("$graph: profil operatorów " + if (totals.isEmpty()) "brak danych" else
+                totals.entries.joinToString { (provider, stats) -> "$provider: ${stats.first} zdarzeń, ${stats.second} µs" })
+        } catch (e: Exception) {
+            trace.add("$graph: profil niedostępny (${e.javaClass.simpleName})")
+        } finally {
+            file?.delete()
+        }
+    }
+
+    private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?, trace: MutableList<String>): LongArray {
         val tokens = LongArray(501).apply { this[0] = 6561L }
         var tokenCount = 1
         val seen = java.util.BitSet().apply { set(6561) }
@@ -400,11 +448,17 @@ internal object LocalPolishVoice {
         }
         var previous: OrtSession.Result? = null
         var length = 0
+        fun profilePrefix(name: String): String? = if (progress != null &&
+            c.getSharedPreferences("reader_voice", 0).getBoolean("operator_profiling", false))
+            File(c.cacheDir, "ort-$name-" + java.util.UUID.randomUUID()).path else null
+        val embedProfile = profilePrefix("embed")
+        val modelProfile = profilePrefix(graph)
         try {
             progress?.invoke("Wczytywanie osadzeń tekstu")
-            open(c, "embed_tokens", style).use { embed ->
+            open(c, "embed_tokens", style, profilePrefix = embedProfile).use { embed ->
+                try {
                 progress?.invoke("Wczytywanie modelu językowego")
-                open(c, graph, style).use { model ->
+                open(c, graph, style, profilePrefix = modelProfile).use { model ->
                     try {
                     floats(floatArrayOf(style.emotion), 1).use { strength ->
                         floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
@@ -491,7 +545,11 @@ internal object LocalPolishVoice {
                         val last = previous
                         previous = null
                         last?.close()
+                        if (modelProfile != null) finishOperatorProfile(model, graph, trace)
                     }
+                }
+                } finally {
+                    if (embedProfile != null) finishOperatorProfile(embed, "embed_tokens", trace)
                 }
             }
         } finally { previous?.close() }
@@ -586,7 +644,7 @@ internal object LocalPolishVoice {
                 trace.add("generacja: model $graph, backend wybrany $generationBackend")
                 val generated = if (generationBackend == "XNNPACK") {
                     try {
-                        generate(c, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress).also {
+                        generate(c, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress, trace).also {
                             trace.add("generacja: żądanie XNNPACK (możliwy fallback operatorów CPU)")
                         }
                     } catch (e: ai.onnxruntime.OrtException) {
@@ -596,11 +654,11 @@ internal object LocalPolishVoice {
                         memoryCheckpoint("przed ponowieniem CPU")
                         trace.add("generacja: XNNPACK niedostępny, ponowienie CPU")
                         trace.add("generacja: przyczyna fallback ${e.javaClass.simpleName}")
-                        generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress)
+                        generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress, trace)
                     }
                 } else {
                     trace.add("generacja: CPU")
-                    generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress)
+                    generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress, trace)
                 }
                 ensureActive()
                 val decoderStart = now()
