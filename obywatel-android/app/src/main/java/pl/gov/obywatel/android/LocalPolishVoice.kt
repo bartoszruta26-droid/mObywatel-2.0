@@ -275,7 +275,7 @@ internal object LocalPolishVoice {
         trace: MutableList<String>, run: (OrtSession) -> T): T {
         val label = if (graph == "speech_encoder") "wejście" else "wyjście"
         val prefs = c.getSharedPreferences("reader_voice", 0)
-        val cacheKey = "race-${BuildConfig.VERSION_CODE}-$graph-${style.slot}-${style.threads}"
+        val cacheKey = "race-v2-${BuildConfig.VERSION_CODE}-$graph-${style.slot}-${style.threads}"
         fun execute(id: String): T {
             val probe = if (id in QnnHtp.backends) QnnProbe(c.cacheDir) else null
             try {
@@ -298,7 +298,7 @@ internal object LocalPolishVoice {
             if (cached != null) mode = cached
             else {
                 val race = BackendRace()
-                val variants = if (QnnHtp.available()) listOf("CPU") + QnnHtp.backends.keys else listOf("CPU")
+                val variants = listOf("CPU", "PAD", "NNAPI") + (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
                 val failed = mutableSetOf<String>()
                 for (id in variants + variants.reversed()) {
                     currentCoroutineContext().ensureActive()
