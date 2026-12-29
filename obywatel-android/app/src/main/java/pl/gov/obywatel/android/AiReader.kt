@@ -576,11 +576,13 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         Text("Ekspresja Chatterbox • " + (style.emotion*100).toInt() + "%")
         Slider(value = style.emotion, onValueChange = { update(style.copy(emotion = it)) }, valueRange = 0.1f..1f)
         ReaderChoice("Akceleracja", style.backend, mapOf("PAD" to "Xiaomi Pad 6 • automatycznie", "CPU" to "CPU", "NNAPI" to "NNAPI • eksperymentalna") +
-            (if (BuildConfig.QNN_INCLUDED) mapOf("AUTO" to "Porównaj CPU i QNN") + QnnHtp.labels else emptyMap())) {
+            mapOf("AUTO" to "Automatyczny dobór backendu") +
+            (if (ai.onnxruntime.OrtEnvironment.getAvailableProviders().any { it.name == "XNNPACK" }) mapOf("XNNPACK" to "XNNPACK • CPU") else emptyMap()) +
+            (if (BuildConfig.QNN_INCLUDED) QnnHtp.labels else emptyMap())) {
             update(style.copy(backend = it))
         }
         if (style.backend == "AUTO") {
-            Text("Przy pierwszym odczycie po dwa pomiary na wariant dla kodera i dekodera. Może potrwać kilka minut.")
+            Text("Przy pierwszym odczycie jeden pomiar na dostępny wariant dla kodera i dekodera. Wynik jest zapamiętywany. Może potrwać kilka minut.")
             TextButton(enabled = !busy, onClick = {
                 val store = context.getSharedPreferences("reader_voice", 0)
                 val editor = store.edit()
@@ -590,6 +592,18 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         }
         if (style.backend in QnnHtp.backends) Text("Próba QNN dla kodera i dekodera. W razie błędu kolejno NNAPI i CPU. Rejestracja QNN nie potwierdza pracy Hexagon.")
         Text("Tryb Pad 6 próbuje NNAPI dla kodera i dekodera przy dostępnym RAM i niskiej temperaturze. Sterownik wybiera układ. Po błędzie aplikacja wraca do CPU na 2 minuty.")
+        val diagnosticPrefs = remember(context) { context.getSharedPreferences("reader_voice", 0) }
+        var operatorProfiling by remember(diagnosticPrefs) {
+            mutableStateOf(diagnosticPrefs.getBoolean("operator_profiling", false))
+        }
+        Row {
+            Checkbox(checked = operatorProfiling, enabled = !busy, onCheckedChange = {
+                operatorProfiling = it
+                diagnosticPrefs.edit().putBoolean("operator_profiling", it).apply()
+            })
+            Text("Profilowanie operatorów ONNX podczas testu")
+        }
+        Text("Diagnostyka zwiększa obciążenie podczas testu. Raport pokazuje backendy operatorów, nie potwierdza konkretnego układu GPU lub DSP.")
         ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
             update(style.copy(threads = it.toInt()))
         }
