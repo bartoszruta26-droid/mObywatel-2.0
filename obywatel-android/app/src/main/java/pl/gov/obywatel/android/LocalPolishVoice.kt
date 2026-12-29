@@ -495,7 +495,7 @@ internal object LocalPolishVoice {
             val ids = tokenize(tokenizer, text, language)
             val trace = mutableListOf<String>()
             val selected = if (style.backend == "AUTO" && memory.availMem < minimum + 1000000000L) style.copy(backend = "CPU")
-            else if (style.backend in QnnHtp.backends || style.backend in listOf("PAD", "AUTO")) {
+            else if (style.backend in QnnHtp.backends || style.backend in listOf("PAD", "NNAPI", "AUTO")) {
                 val state = PadSnapshot.read(c)
                 val allow = !state.low && PadAcceleration.allowVoice(state.available, state.threshold,
                     minimum, state.thermal ?: -1)
@@ -503,6 +503,16 @@ internal object LocalPolishVoice {
                     threads = if ((state.thermal ?: 0) >= 3) minOf(2, style.threads) else style.threads)
             } else style
             fun now() = android.os.SystemClock.elapsedRealtime()
+            fun memoryCheckpoint(stage: String) {
+                manager.getMemoryInfo(memory)
+                val nativeMb = android.os.Debug.getNativeHeapAllocatedSize() / 1000000L
+                val pssMb = android.os.Debug.getPss() / 1000L
+                trace.add("$stage: RAM wolny ${memory.availMem / 1000000L} MB, native heap $nativeMb MB, PSS $pssMb MB")
+                check(!memory.lowMemory && memory.availMem > memory.threshold) {
+                    "$stage: Android zgłasza niedobór RAM; zamknij inne aplikacje i ponów syntezę"
+                }
+            }
+            memoryCheckpoint("start")
             val profileStart = now()
             progress?.invoke("Wczytywanie profilu głosu")
             val ref = session.speakers.acquire(style.slot, revisions[style.slot]) {
@@ -535,10 +545,12 @@ internal object LocalPolishVoice {
                 val prefix = LongArray(prompt.remaining()).also { prompt.get(it) }
                 val generationStart = now()
                 trace.add("profil ${generationStart - profileStart} ms")
+                memoryCheckpoint("przed generacją")
                 val generated = generate(c, ref, ids, graph, selected, options, progress)
                 ensureActive()
                 val decoderStart = now()
                 trace.add("generacja ${decoderStart - generationStart} ms")
+                memoryCheckpoint("przed dekoderem")
                 progress?.invoke("Dekodowanie dźwięku • ${generated.size} tokenów")
                 val wave = voiceStage(c, "conditional_decoder", selected, trace) { decoder ->
                     longs(prefix + generated).use { speech ->
