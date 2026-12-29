@@ -145,6 +145,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     file to (android.os.SystemClock.elapsedRealtime() - started)
                 }
                 var queued: Deferred<Pair<File,Long>>? = null
+                try {
                 for (i in start until parts.size) {
                     val language = ReaderScene.language(parts[i], lang)
                     if (folder != null) before(i, parts.size, language)
@@ -176,9 +177,10 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     }
                 }
                 stream.drain()
+                } finally { stream.close() }
             }
         } finally {
-            try { stream.close() } finally { try { session.close() } finally { scratch?.deleteRecursively() } }
+            try { session.close() } finally { scratch?.deleteRecursively() }
         }
         return
     }
