@@ -73,6 +73,41 @@ internal object LocalPolishVoice {
     }
     fun ready(c: Context) = sample(c).isFile && installed(c, active(c))
 
+    suspend fun copyModels(c: Context, tree: Uri, restore: Boolean, progress: (String) -> Unit) =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val dir = ModelCopies.folder(c, tree)
+                val graphs = models.keys.filter { graph ->
+                    if (restore) assets(graph).all { dir.findFile("chatter-" + asset(c, it).name + ".bin") != null }
+                    else installed(c, graph)
+                }
+                check(graphs.isNotEmpty()) { "Brak kompletnego modelu Chatterbox" }
+                val paths = graphs.flatMap { assets(it) }.distinct()
+                for (path in paths) {
+                    ensureActive()
+                    val file = asset(c, path)
+                    val name = "chatter-" + file.name + ".bin"
+                    val size = sizes.getValue(file.name)
+                    if (!restore) {
+                        ModelCopies.export(c, dir, file, name, size, null, progress)
+                    } else if (file.length() != size) {
+                        check(file.parentFile!!.usableSpace > size + 64000000L) { "Brak miejsca na model" }
+                        val tmp = File(root(c), "restore.tmp")
+                        try {
+                            ModelCopies.read(c, checkNotNull(dir.findFile(name))).use { input ->
+                                tmp.outputStream().use { out ->
+                                    ModelCopies.copyChecked(input, out, size, file.name, progress = progress)
+                                }
+                            }
+                            ensureActive()
+                            check(tmp.renameTo(file)) { "Nie udało się zapisać modelu" }
+                        } finally { tmp.delete() }
+                    }
+                }
+                check(graphs.all { installed(c, it) })
+            }
+        }
+
     suspend fun install(c: Context, graph: String, progress: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
         lock.withLock {
             require(graph in models)

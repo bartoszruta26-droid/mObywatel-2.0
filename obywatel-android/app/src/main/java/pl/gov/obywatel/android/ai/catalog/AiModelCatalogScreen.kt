@@ -32,6 +32,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
+import pl.gov.obywatel.android.ModelCopies
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +63,37 @@ internal class VerifiedModelManagement(
     private val registry: FileInstalledModelRegistry,
     private val runtimeReady: (AiModelDescriptor) -> Boolean
 ) : InstalledModelMaintenance {
+    suspend fun copyModels(context: android.content.Context, tree: android.net.Uri, restore: Boolean,
+                           progress: (String) -> Unit): Int = withContext(Dispatchers.IO) {
+        val dir = ModelCopies.folder(context, tree)
+        val records = installed()
+        var count = 0
+        for (model in available()) {
+            val present = records.any { it.id == model.id && it.version == model.version }
+            if (restore == present) continue
+            val name = "llm-${model.sha256.lowercase()}.bin"
+            val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+            if (restore) {
+                val doc = dir.findFile(name) ?: continue
+                progress("Przywracanie • ${model.displayName}")
+                ModelCopies.read(context, doc).use { input ->
+                    val guarded = object : java.io.FilterInputStream(input) {
+                        override fun read(b: ByteArray, off: Int, len: Int): Int {
+                            if (job?.isCancelled == true) throw CancellationException("Przerwano kopiowanie")
+                            return super.read(b, off, len)
+                        }
+                    }
+                    coordinator.restoreFile(model, guarded)
+                }
+            } else {
+                ModelCopies.export(context, dir, coordinator.backupFile(model), name,
+                    model.artifactSizeBytes, model.sha256) { progress("${model.displayName} • $it") }
+            }
+            count++
+        }
+        count
+    }
+
     fun available(): List<AiModelDescriptor> {
         catalog.assertCurrent()
         return catalog.list(AiModelTask.LLM).sortedBy { it.artifactSizeBytes }
@@ -235,6 +270,29 @@ private fun AiModelCatalogContent(
             } finally { busy = false }
         }
     }
+    val copyContext = LocalContext.current
+    var restoreModels by rememberSaveable { mutableStateOf(false) }
+    var transfer by remember { mutableStateOf("") }
+    val modelFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (management != null && tree != null && !busy) {
+            val restore = restoreModels
+            busy = true
+            transfer = "Sprawdzanie modeli…"
+            scope.launch {
+                try {
+                    val count = management.copyModels(copyContext, tree, restore) { transfer = it }
+                    transfer = when {
+                        count == 0 -> "Brak pasujących modeli do skopiowania"
+                        restore -> "Przywrócono modele: $count. Wybierz model do aktywacji."
+                        else -> "Sprawdzono kopie modeli: $count"
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { transfer = "Przerwano kopiowanie • " + e.message.orEmpty().take(180) }
+                finally { busy = false }
+                refresh()
+            }
+        }
+    }
     LaunchedEffect(management, maintenance) { refresh() }
 
     pendingRemoval?.let { record ->
@@ -282,6 +340,7 @@ private fun AiModelCatalogContent(
                 Text("Odśwież")
             }
         }
+        if (transfer.isNotEmpty()) Text(transfer)
         if (busy) Text("Trwa operacja na modelu.")
         if (management == null) Text("Brak skonfigurowanego zaufanego katalogu. Możesz przeglądać instalacje i usuwać nieaktywne wersje.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -295,6 +354,13 @@ private fun AiModelCatalogContent(
         } else {
             LazyColumn(Modifier.weight(1f).testTag("model-catalog-list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (management != null && installedSnapshotKnown && available.isNotEmpty()) item {
+                    Column {
+                        Text("Kopia LLM • wybierz lokalny folder Dokumenty/Modele AI. Po reinstalacji wskaż ten sam folder. Pozostań na ekranie do zakończenia.")
+                        OutlinedButton(onClick = { restoreModels = false; modelFolder.launch(null) }) { Text("Zapisz modele LLM w folderze") }
+                        OutlinedButton(onClick = { restoreModels = true; modelFolder.launch(null) }) { Text("Przywróć modele LLM z folderu") }
+                    }
+                }
                 if (!installedSnapshotKnown) item {
                     Text("Nie potwierdzono aktualnej listy instalacji. Odśwież rejestr przed wykonaniem operacji.")
                 }

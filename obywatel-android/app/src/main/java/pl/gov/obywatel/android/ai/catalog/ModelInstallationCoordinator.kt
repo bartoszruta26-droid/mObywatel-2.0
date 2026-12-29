@@ -85,6 +85,30 @@ class ModelInstallationCoordinator(
 ) {
     private val maintenance = FileInstalledModelMaintenance(registry, artifactStore)
 
+    @Synchronized
+    internal fun backupFile(model: AiModelDescriptor): File {
+        catalog.assertCurrent()
+        require(model.task == AiModelTask.LLM && catalog.find(model.id, model.version) == model)
+        val record = registry.list().single { it.id == model.id && it.version == model.version }
+        return artifactStore.requireInstalledArtifact(model.id, model.version, record.artifactPath)
+    }
+
+    @Synchronized
+    internal fun restoreFile(model: AiModelDescriptor, input: java.io.InputStream) {
+        catalog.assertCurrent()
+        require(model.task == AiModelTask.LLM && catalog.find(model.id, model.version) == model)
+        check(registry.list().none { it.id == model.id && it.version == model.version })
+        val recovered = artifactStore.findManagedArtifact(model.id, model.version)
+        if (recovered == null) {
+            val checkResult = ModelCompatibilityChecker.check(model, deviceProfile())
+            check(checkResult.compatible) { checkResult.reasons.joinToString(" ") }
+            // The store verifies byte count and SHA-256 before publishing model.bin.
+            artifactStore.install(model, input)
+        }
+        // Reuse normal verification, compatibility and registration. Never download here.
+        installInternal(model.id, model.version, {}, true)
+    }
+
     fun install(
         modelId: String,
         version: String,
@@ -119,7 +143,10 @@ class ModelInstallationCoordinator(
         modelId: String,
         version: String,
         onState: (ModelInstallState) -> Unit = {}
-    ): ModelInstallationReport {
+    ): ModelInstallationReport = installInternal(modelId, version, onState, false)
+
+    private fun installInternal(modelId: String, version: String, onState: (ModelInstallState) -> Unit,
+                                localOnly: Boolean): ModelInstallationReport {
         val model = observeCommunication(DiagnosticComponent.AI, DiagnosticProtocol.LOCAL, DiagnosticStage.AI_CATALOG_CHECK) {
             catalog.assertCurrent()
             val entry = catalog.find(modelId, version)
@@ -170,6 +197,7 @@ class ModelInstallationCoordinator(
             move(ModelInstallState.QUEUED)
             val recovered = artifactStore.findManagedArtifact(model.id, model.version)
             val payload = recovered ?: run {
+                check(!localOnly) { "Brak lokalnego pliku modelu" }
                 move(ModelInstallState.DOWNLOADING)
                 downloadStarted = true
                 observeCommunication(DiagnosticComponent.AI, DiagnosticProtocol.LOCAL, DiagnosticStage.AI_MODEL_DOWNLOAD) {

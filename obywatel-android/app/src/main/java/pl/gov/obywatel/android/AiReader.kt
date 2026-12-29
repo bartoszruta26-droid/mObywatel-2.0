@@ -92,6 +92,15 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             finally { busy = false }
         }
     }
+    var restoreModels by rememberSaveable { mutableStateOf(false) }
+    val modelFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) {
+            val restore = restoreModels
+            task(if (restore) "Przywrócono modele Chatterbox" else "Sprawdzono kopię modeli Chatterbox") {
+                LocalPolishVoice.copyModels(context, tree, restore) { status = it }
+            }
+        }
+    }
     var systemVoice by remember { mutableStateOf(SystemReader.enabled(context)) }
     fun setSystemVoice(enable: Boolean) {
         try {
@@ -228,6 +237,15 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Text("Ostatni fragment Chatterbox • $lastReport")
                     Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
                 }
+                Text("Kopia Chatterbox po odinstalowaniu • wybierz lokalny folder Dokumenty/Modele AI. Bez nagrań i profili głosu. Pozostań na ekranie do zakończenia.")
+                OutlinedButton(enabled = !busy && !saving, onClick = {
+                    restoreModels = false
+                    modelFolder.launch(null)
+                }) { Text("Zapisz modele Chatterbox w folderze") }
+                OutlinedButton(enabled = !busy && !saving, onClick = {
+                    restoreModels = true
+                    modelFolder.launch(null)
+                }) { Text("Przywróć Chatterbox z folderu") }
                 Text("1. Modele Chatterbox Multilingual z Hugging Face. Pobieraj przez Wi-Fi i zostaw ekran otwarty. Warianty współdzielą część plików.")
                 LaunchedEffect(busy, autoPrecision) {
                     if (!busy) activeGraph = LocalPolishVoice.active(context)
