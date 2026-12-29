@@ -300,25 +300,47 @@ internal object LocalPolishVoice {
                 val race = BackendRace()
                 val variants = listOf("CPU", "PAD", "NNAPI") + (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
                 val failed = mutableSetOf<String>()
-                for (id in variants) {
-                    currentCoroutineContext().ensureActive()
-                    if (id in failed) continue
-                    val snapshot = PadSnapshot.read(c)
-                    if (snapshot.low || (snapshot.thermal ?: 0) >= 3) break
-                    try {
-                        val start = System.nanoTime()
-                        val value = execute(id)
-                        (value as? AutoCloseable)?.close()
-                        race.record(id, System.nanoTime() - start)
-                    } catch (e: Exception) {
-                        if (!QnnHtp.retryable(e)) throw e
-                        failed.add(id)
+                var best: T? = null
+                var bestId: String? = null
+                var bestNs = Long.MAX_VALUE
+                try {
+                    for (id in variants) {
+                        currentCoroutineContext().ensureActive()
+                        val snapshot = PadSnapshot.read(c)
+                        if (snapshot.low || (snapshot.thermal ?: 0) >= 3) break
+                        try {
+                            val start = System.nanoTime()
+                            val value = execute(id)
+                            val elapsed = System.nanoTime() - start
+                            race.record(id, elapsed)
+                            if (elapsed < bestNs) {
+                                (best as? AutoCloseable)?.close()
+                                best = value
+                                bestId = id
+                                bestNs = elapsed
+                            } else {
+                                (value as? AutoCloseable)?.close()
+                            }
+                        } catch (e: Exception) {
+                            if (!QnnHtp.retryable(e)) throw e
+                            failed.add(id)
+                        }
                     }
+                    currentCoroutineContext().ensureActive()
+                    trace.add("$label • " + race.summary() +
+                        if (failed.isEmpty()) "" else " • pominięto " + failed.joinToString())
+                    val winner = best
+                    val winnerId = bestId
+                    if (winner != null && winnerId != null) {
+                        prefs.edit().putString(cacheKey, winnerId).apply()
+                        trace.add("$label: " + (QnnHtp.labels[winnerId] ?: if (winnerId == "CPU") "CPU" else "żądanie NNAPI"))
+                        best = null
+                        return winner
+                    }
+                    mode = "CPU"
+                } finally {
+                    (best as? AutoCloseable)?.close()
                 }
-                mode = race.winner() ?: "CPU"
-                if (race.winner() != null) prefs.edit().putString(cacheKey, mode).apply()
-                trace.add("$label • " + race.summary() +
-                    if (failed.isEmpty()) "" else " • pominięto " + failed.joinToString())
             }
         }
         val candidates = when (mode) {
