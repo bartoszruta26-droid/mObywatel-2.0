@@ -575,13 +575,15 @@ internal object LocalPolishVoice {
                 val generationRetryKey = "XNNPACK-generation-$graph"
                 val generationCoolingDown = android.os.SystemClock.elapsedRealtime() <
                     (retryAt[generationRetryKey] ?: 0L)
-                trace.add("ONNX dostępne backendy: " + OrtEnvironment.getAvailableProviders().joinToString { it.name })
+                val availableProviders = OrtEnvironment.getAvailableProviders()
+                trace.add("ONNX dostępne backendy: " + availableProviders.joinToString { it.name })
                 if (generationCoolingDown) trace.add("generacja: okres ochronny XNNPACK")
                 val generationBackend = if (selected.backend == "AUTO" &&
                     !generationCoolingDown &&
-                    OrtEnvironment.getAvailableProviders().any { it.name == "XNNPACK" }) "XNNPACK"
+                    availableProviders.any { it.name == "XNNPACK" }) "XNNPACK"
                     else if (selected.backend == "XNNPACK" && generationCoolingDown) "CPU"
                     else selected.backend
+                trace.add("generacja: model $graph, backend wybrany $generationBackend")
                 val generated = if (generationBackend == "XNNPACK") {
                     try {
                         generate(c, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress).also {
@@ -593,6 +595,7 @@ internal object LocalPolishVoice {
                         retryAt[generationRetryKey] = android.os.SystemClock.elapsedRealtime() + 120000L
                         memoryCheckpoint("przed ponowieniem CPU")
                         trace.add("generacja: XNNPACK niedostępny, ponowienie CPU")
+                        trace.add("generacja: przyczyna fallback ${e.javaClass.simpleName}")
                         generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress)
                     }
                 } else {
