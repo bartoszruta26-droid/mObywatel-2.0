@@ -302,6 +302,10 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
                 "Odtworzono zapisany głos bez uruchamiania Chatterbox"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj dopasowany głos i ustawienia") }
+        OutlinedButton(enabled = usable && (current.blend == null || consent), onClick = { launchTask {
+            Multi8.benchmark(c, style) { status = it }
+        } }) { Text("Porównaj akceleratory CPU / GPU / DSP / NPU") }
+        Text("Pomiar odbywa się na urządzeniu, może potrwać kilka minut; porównuje drugą syntezę i zapisuje wybór dla AUTO. Przerwanie działa po zakończeniu bieżącego wywołania ONNX.")
         Text("Po dodaniu nagrań ponów dopasowanie. Zapisany głos działa bez enkodera.")
 
     }

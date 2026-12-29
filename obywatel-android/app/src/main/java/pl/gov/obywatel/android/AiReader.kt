@@ -679,6 +679,17 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         Slider(value = style.piperBlend, onValueChange = { update(style.copy(piperBlend = it)) }, valueRange = 0f..1f)
         Text("Głośność • ${style.gain} dB")
         Slider(value = style.gain.toFloat(), onValueChange = { update(style.copy(gain = it.toInt())) }, valueRange = -18f..6f)
+        val backends = runCatching { Multi8.backends() }.getOrDefault(listOf("CPU"))
+        ReaderChoice("Akceleracja Piper", style.backend,
+            mapOf("AUTO" to "AUTO • najszybszy zmierzony", "CPU" to "CPU") +
+                backends.filter { it != "CPU" }.associateWith {
+                    when (it) {
+                        "NNAPI" -> "NNAPI • sprzętowy"
+                        "XNNPACK" -> "XNNPACK • CPU"
+                        else -> QnnHtp.labels[it] ?: it
+                    }
+                }) { update(style.copy(backend = it)) }
+        Text("AUTO korzysta z zapisanego pomiaru, a do tego czasu z CPU. GPU, DSP i NPU zależą od zgodności operatorów. W razie błędu działa CPU.")
         ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
             update(style.copy(threads = it.toInt()))
         }

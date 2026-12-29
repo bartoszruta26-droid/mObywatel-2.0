@@ -17,12 +17,16 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlin.math.*
 
-internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 4) : AutoCloseable {
+internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 4, private val backend: String = "CPU", cache: File = folder) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val alphabet: Map<String, Long>
     private val model: OrtSession
 
     private var table: OnnxTensor? = null
+    private val probe = if (backend == "CPU") null else File(cache, "multi8-profile-" + UUID.randomUUID())
+    private var verified = backend == "CPU"
+    var providerReport = "CPU"
+        private set
 
     init {
         val json = JSONObject(File(folder, "voice.onnx.json").readText())
@@ -37,6 +41,16 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             OrtSession.SessionOptions().use { options ->
                 options.setIntraOpNumThreads(threads.coerceIn(1, 4))
                 options.setMemoryPatternOptimization(false)
+                when (backend) {
+                    "XNNPACK" -> {
+                        options.setIntraOpNumThreads(1)
+                        options.addConfigEntry("session.intra_op.allow_spinning", "0")
+                        options.addXnnpack(mapOf("intra_op_num_threads" to threads.coerceIn(1, 4).toString()))
+                    }
+                    "NNAPI", "PAD" -> options.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.CPU_DISABLED))
+                    in QnnHtp.backends -> QnnHtp.register(options, backend)
+                }
+                probe?.let { check(it.mkdir()); options.enableProfiling(File(it, "run").path) }
                 if (weights != null) {
                     val (name, rows) = Multi8Table.read(file)
                     val data = java.nio.ByteBuffer.allocateDirect(rows.size * 4)
@@ -51,6 +65,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         } catch (e: Throwable) {
             table?.close()
+            probe?.deleteRecursively()
             throw e
         }
     }
@@ -60,7 +75,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     fun speakNative(text: String, sid: Int, style: ReaderStyle): FloatArray {
         require(sid in 0..7)
         return OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sid.toLong())), longArrayOf(1)).use { speaker ->
-            synthesize(text, speaker, style)
+            synthesize(text, speaker, style).also { verifyProvider() }
         }
     }
 
@@ -81,7 +96,53 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         }
     }
-    override fun close() { try { model.close() } finally { table?.close() } }
+    private fun verifyProvider() {
+        if (verified) return
+        val directory = checkNotNull(probe)
+        try {
+            val file = File(model.endProfiling())
+            check(file.canonicalFile.parentFile == directory.canonicalFile && file.isFile)
+            val providers = mutableMapOf<String, Int>()
+            file.reader().use { source ->
+                android.util.JsonReader(source).use { json ->
+                    json.beginArray()
+                    while (json.hasNext()) {
+                        var category = ""
+                        var provider = ""
+                        json.beginObject()
+                        while (json.hasNext()) when (json.nextName()) {
+                            "cat" -> category = json.nextString()
+                            "args" -> {
+                                json.beginObject()
+                                while (json.hasNext()) {
+                                    if (json.nextName() == "provider") provider = json.nextString() else json.skipValue()
+                                }
+                                json.endObject()
+                            }
+                            else -> json.skipValue()
+                        }
+                        json.endObject()
+                        if (category == "Node" && provider.isNotBlank())
+                            providers[provider] = 1 + (providers[provider] ?: 0)
+                    }
+                    json.endArray()
+                }
+            }
+            val key = when (backend) {
+                "XNNPACK" -> "xnnpack"
+                "NNAPI", "PAD" -> "nnapi"
+                else -> "qnn"
+            }
+            check(providers.keys.any { it.contains(key, ignoreCase = true) }) { "Brak operatorów $backend w profilu" }
+            providerReport = "$backend • " + providers.entries.joinToString { "${it.key}: ${it.value}" }
+            verified = true
+        } finally { directory.deleteRecursively() }
+    }
+
+    override fun close() {
+        try { model.close() }
+        finally { try { table?.close() } finally { probe?.deleteRecursively() } }
+    }
 
     companion object {
         const val RATE = 22050
@@ -153,20 +214,100 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             PiperSource.read(c, slot)?.takeIf { it.engine == ENGINE && validBinding(it.voice) }
                 ?: PiperSource(ENGINE, "0")
 
-        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle): FloatArray =
+        private val cooling = mutableMapOf<String, Long>()
+        private fun pref(c: Context) = c.getSharedPreferences("reader_voice", 0)
+        fun backends(): List<String> {
+            val available = OrtEnvironment.getAvailableProviders().map { it.name }
+            return listOf("CPU") +
+                (if ("XNNPACK" in available) listOf("XNNPACK") else emptyList()) +
+                (if ("NNAPI" in available) listOf("NNAPI") else emptyList()) +
+                (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
+        }
+
+        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle): Pair<FloatArray, String> =
             withContext(Dispatchers.Default) {
                 gate.withLock {
                     check(installed(c)) { "Pobierz Multi8 High" }
                     val chosen = selected(c, style.slot)
                     val sid = chosen.speaker.toInt()
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
-                    val signature = "$sid/${blend?.joinToString(",")}/${style.threads}"
-                    session.run(signature, { Multi8(dir(c), sid, blend, style.threads) }) {
+                    val available = backends()
+                    val requested = when (style.backend) {
+                        "AUTO" -> pref(c).getString("multi8Auto-${BuildConfig.VERSION_CODE}", null)
+                            ?.takeIf { it in available } ?: "CPU"
+                        "PAD" -> "NNAPI"
+                        else -> style.backend
+                    }
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val memory = android.app.ActivityManager.MemoryInfo()
+                    c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
+                    val selectedBackend = if (requested in available && (cooling[requested] ?: 0L) <= now &&
+                        (requested in listOf("CPU", "XNNPACK") || (!memory.lowMemory && memory.availMem > memory.threshold + 350000000L)))
+                        requested else "CPU"
+                    suspend fun speak(mode: String): Pair<FloatArray, String> {
+                        val signature = "$sid/${blend?.joinToString(",")}/${style.threads}/$mode"
+                        return session.run(signature, { Multi8(dir(c), sid, blend, style.threads, mode, c.cacheDir) }) {
+                            ensureActive()
+                            val pcm = it.speakNative(text, sid, style)
+                            ensureActive()
+                            pcm to it.providerReport
+                        }
+                    }
+                    try {
+                        val result = speak(selectedBackend)
+                        if (selectedBackend != requested) result.first to "${result.second} • $requested niedostępny" else result
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        if (selectedBackend == "CPU") throw e
                         ensureActive()
-                        it.speakNative(text, sid, style).also { ensureActive() }
+                        cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
+                        session.close()
+                        val result = speak("CPU")
+                        result.first to "CPU • powrót z $selectedBackend (${e.javaClass.simpleName})"
+                    } catch (e: LinkageError) {
+                        if (selectedBackend == "CPU") throw e
+                        ensureActive()
+                        cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
+                        session.close()
+                        speak("CPU").first to "CPU • brak biblioteki $selectedBackend"
                     }
                 }
             }
+
+        // Explicit device benchmark; AUTO never triggers a full accelerator race while reading.
+        suspend fun benchmark(c: Context, style: ReaderStyle, progress: (String) -> Unit): String {
+            val results = mutableListOf<Pair<String, Long>>()
+            val notes = mutableListOf<String>()
+            for (backend in backends()) {
+                currentCoroutineContext().ensureActive()
+                progress("Pomiar $backend • inicjalizacja i synteza")
+                try {
+                    WarmGraph<Multi8>().use { warm ->
+                        val t = android.os.SystemClock.elapsedRealtime()
+                        val first = render(c, warm, PHRASE, style.copy(backend = backend))
+                        val cold = android.os.SystemClock.elapsedRealtime() - t
+                        // A fallback is not a successful measurement for the requested accelerator.
+                        if (backend != "CPU" && !first.second.startsWith("$backend •")) {
+                            notes.add("$backend: niedostępny")
+                        } else {
+                            val start = android.os.SystemClock.elapsedRealtime()
+                            val second = render(c, warm, PHRASE, style.copy(backend = backend))
+                            val elapsed = android.os.SystemClock.elapsedRealtime() - start
+                            if (backend == "CPU" || second.second.startsWith("$backend •")) {
+                                results.add(backend to elapsed)
+                                notes.add("$backend: ${elapsed} ms, start ${cold} ms")
+                            } else notes.add("$backend: powrót do CPU")
+                        }
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { notes.add("$backend: ${e.javaClass.simpleName}") }
+                catch (_: LinkageError) { notes.add("$backend: brak biblioteki") }
+            }
+            currentCoroutineContext().ensureActive()
+            val best = results.minByOrNull { it.second }?.first ?: error("Żaden backend nie zadziałał")
+            pref(c).edit().putString("multi8Auto-${BuildConfig.VERSION_CODE}", best).apply()
+            return "AUTO: $best • " + notes.joinToString(" | ")
+        }
 
         suspend fun audioNative(c: Context, text: String, sid: Int, style: ReaderStyle) =
             withContext(Dispatchers.Default) {

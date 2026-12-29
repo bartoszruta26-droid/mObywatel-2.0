@@ -760,11 +760,11 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
         language: String, graph: String, style: ReaderStyle) {
         check(language == "pl") { "Multi8 obsługuje język polski" }
         val started = android.os.SystemClock.elapsedRealtime()
-        val wave = Multi8.render(c, session.multi8, text, style)
+        val (wave, provider) = Multi8.render(c, session.multi8, text, style)
         writeVoiceWave(wave, output, Multi8.RATE)
         val elapsed = android.os.SystemClock.elapsedRealtime() - started
         diagnostic.value = String.format(java.util.Locale.ROOT,
-            "Piper Multi8 • %d ms • %.2f s • RTF %.2f", elapsed, wave.size / Multi8.RATE.toDouble(),
+            "Piper Multi8 • %s • %d ms • %.2f s • RTF %.2f", provider, elapsed, wave.size / Multi8.RATE.toDouble(),
             elapsed * Multi8.RATE / (1000.0 * wave.size))
     }
 
