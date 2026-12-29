@@ -169,7 +169,7 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
             else -> "Cześć!"
         }
         run {
-            progress("Synteza Chatterbox • $language")
+            progress("Synteza Chatterbox • $language • ${style.backend}")
             val start = SystemClock.elapsedRealtime()
             val delivery = style.forPhrase(sentence)
             val app = this
@@ -178,7 +178,7 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
                 OrtSession.RunOptions().use { options ->
                     runReaderProbe(360000L, { options.setTerminate(true) }) {
                         LocalPolishVoice.render(app, sentence, raw, session, language, graph,
-                            delivery.copy(backend = "CPU"), options) {
+                            delivery.copy(backend = style.backend), options) {
                             stage = it
                             progress(it)
                         }
@@ -196,7 +196,7 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
                 "Synteza %.2f s • RTF %.2f • łącznie %.2f s • WAV %.2f s",
                 elapsed / 1000.0, elapsed / 1000.0 / original.seconds, total / 1000.0, original.seconds))
         }
-        return "Odtworzono klon głosu • 24 kHz\n" + reports.joinToString("\n")
+        return "Odtworzono klon głosu • 24 kHz • ustawienie ${style.backend}\n" + reports.joinToString("\n")
     } finally { raw.delete() }
 }
 

@@ -10,6 +10,17 @@ import org.junit.Test
 import kotlinx.coroutines.*
 
 class ReaderProbeTest {
+    @Test fun audioAcceleratorsAreNeverReportedAsTokenGenerators() {
+        for (mode in listOf("PAD", "NNAPI", "QNN", "CPU")) {
+            assertEquals("CPU", readerGenerationBackend(mode, false, true))
+        }
+        for (mode in listOf("AUTO", "XNNPACK")) {
+            assertEquals("XNNPACK", readerGenerationBackend(mode, false, true))
+            assertEquals("CPU", readerGenerationBackend(mode, true, true))
+            assertEquals("CPU", readerGenerationBackend(mode, false, false))
+        }
+    }
+
     @Test fun probeTimeoutRequestsNativeStopAndWaitsForCleanup() = runBlocking {
         val stopped = java.util.concurrent.CountDownLatch(1)
         val complete = runReaderProbe(150, { stopped.countDown() }) {

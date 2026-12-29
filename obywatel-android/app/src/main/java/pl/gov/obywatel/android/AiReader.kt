@@ -660,6 +660,7 @@ private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Bool
             delay(500)
         }
     }
+    var useSettings by remember(style.backend) { mutableStateOf(false) }
     var studioReport by remember { mutableStateOf("") }
     if (probe == null) {
         TextButton(enabled = enabled, onClick = {
@@ -675,17 +676,25 @@ private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Bool
                 finally { busy(false); probe = null }
             }
         }) { Text("Odsłuchaj oryginalną próbkę bez AI") }
+        if (style.backend != "CPU") {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = useSettings, onCheckedChange = { useSettings = it })
+                Text("Testuj z ustawieniem lektora • ${style.backend}")
+            }
+            if (useSettings && style.backend == "AUTO") Text("Pierwszy pomiar AUTO może potrwać kilka minut.")
+        }
+        val testBackend = if (useSettings) style.backend else "CPU"
         OutlinedButton(enabled = enabled, onClick = {
             busy(true)
             seconds = 0
             probe = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                try { report = context.readerProbe(style, language) { report = it } }
+                try { report = context.readerProbe(style.copy(backend = testBackend), language) { report = it } }
                 catch (e: CancellationException) { report = "Test przerwany"; throw e }
                 catch (e: Exception) { report = "$report • ${e.javaClass.simpleName} • ${e.message.orEmpty().take(350)}" }
                 catch (e: LinkageError) { report = "Nie można uruchomić bibliotek audio lub ONNX" }
                 finally { busy(false); probe = null }
             }.takeIf { it.isActive }
-        }) { Text("Test Chatterbox • odtwórz głos") }
+        }) { Text("Test Chatterbox • $testBackend") }
         TextButton(enabled = studioEnabled, onClick = {
             busy(true)
             seconds = 0
@@ -703,5 +712,5 @@ private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Bool
     }
     if (report.isNotBlank()) Text(report)
     if (studioReport.isNotBlank()) Text(studioReport)
-    Text("Test CPU • jedno słowo w 24 kHz, maks. 48 kroków. Po 6 minutach aplikacja żąda przerwania syntezy. Ładowanie modelu może potrwać dłużej. Osobny test SoXR działa bez dźwięku.")
+    Text("Test • jedno słowo w 24 kHz, maks. 48 kroków. Po 6 minutach aplikacja żąda przerwania syntezy. Ładowanie modelu może potrwać dłużej. NNAPI i QNN dotyczą analizy nagrania i dekodowania. Generacja tokenów używa CPU lub XNNPACK. Osobny test SoXR działa bez dźwięku.")
 }

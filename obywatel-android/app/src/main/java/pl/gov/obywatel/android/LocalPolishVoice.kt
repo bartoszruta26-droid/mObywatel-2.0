@@ -15,6 +15,10 @@ import java.io.File
 import java.net.URL
 import java.nio.*
 
+// NNAPI and QNN are only registered on the audio graphs in open().
+internal fun readerGenerationBackend(requested: String, coolingDown: Boolean, hasXnnpack: Boolean): String =
+    if (!coolingDown && hasXnnpack && requested in listOf("AUTO", "XNNPACK")) "XNNPACK" else "CPU"
+
 internal object LocalPolishVoice {
     private val lock = Mutex()
     private val revisions = LongArray(8)
@@ -646,12 +650,9 @@ internal object LocalPolishVoice {
                 val availableProviders = OrtEnvironment.getAvailableProviders()
                 trace.add("ONNX dostępne backendy: " + availableProviders.joinToString { it.name })
                 if (generationCoolingDown) trace.add("generacja: okres ochronny XNNPACK")
-                val generationBackend = if (selected.backend == "AUTO" &&
-                    !generationCoolingDown &&
-                    availableProviders.any { it.name == "XNNPACK" }) "XNNPACK"
-                    else if (selected.backend == "XNNPACK" && generationCoolingDown) "CPU"
-                    else selected.backend
-                trace.add("generacja: model $graph, backend wybrany $generationBackend")
+                val generationBackend = readerGenerationBackend(selected.backend, generationCoolingDown,
+                    availableProviders.any { it.name == "XNNPACK" })
+                trace.add("generacja: model $graph, wybrano $generationBackend")
                 val generated = if (generationBackend == "XNNPACK") {
                     try {
                         generate(c, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress, trace).also {
