@@ -369,7 +369,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 (if (QnnHtp.available()) listOf("GPU_FIXED","DEC_GPU","DEC_DSP") else emptyList())
         }
 
-        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
+        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null, benchmark: Boolean = false): Pair<FloatArray, String> =
             withContext(Dispatchers.Default) {
                 gate.withLock {
                     check(installed(c)) { "Pobierz Multi8 High" }
@@ -390,7 +390,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val now = android.os.SystemClock.elapsedRealtime()
                     val memory = android.app.ActivityManager.MemoryInfo()
                     c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-                    val testing = style.stockSid != null && style.backend != "PIPER_AUTO"
+                    val testing = benchmark || (style.stockSid != null && style.backend != "PIPER_AUTO")
                     val selectedBackend = if (requested in available && (testing || (cooling[requested] ?: 0L) <= now) &&
                         (requested in listOf("CPU", "XNNPACK") || (!memory.lowMemory && memory.availMem > memory.threshold + 350000000L)))
                         requested else "CPU"
@@ -480,7 +480,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 try {
                     WarmGraph<Multi8>().use { warm ->
                         val t = android.os.SystemClock.elapsedRealtime()
-                        val first = render(c, warm, phrase, style.copy(backend = backend, threads = workers))
+                        val first = render(c, warm, phrase, style.copy(backend = backend, threads = workers), benchmark = true)
                         val cold = android.os.SystemClock.elapsedRealtime() - t
                         // A fallback is not a successful measurement for the requested accelerator.
                         if (backend != "CPU" && !first.second.startsWith("$backend •")) {
@@ -493,7 +493,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                                 val start = android.os.SystemClock.elapsedRealtimeNanos()
                                 // Changing input sizes includes the cost of recompiling a fixed graph.
                                 val sample = if (quick) phrase else multi8TrialText(attempt)
-                                val run = render(c, warm, sample, style.copy(backend = backend, threads = workers))
+                                val run = render(c, warm, sample, style.copy(backend = backend, threads = workers), benchmark = true)
                                 val ns = android.os.SystemClock.elapsedRealtimeNanos() - start
                                 if (backend != "CPU" && !run.second.startsWith("$backend •")) break
                                 check(run.first.isNotEmpty())
