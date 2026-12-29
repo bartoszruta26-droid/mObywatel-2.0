@@ -129,10 +129,12 @@ internal object ReaderScene {
                     val percent = rate.removeSuffix("%").toIntOrNull() ?: when (rate) {
                         "slow" -> 80; "fast" -> 125; "x-slow" -> 60; "x-fast" -> 160; else -> 100
                     }
-                    val semitones = pitch.removeSuffix("st").toFloatOrNull() ?: when (pitch) {
+                    val semitones = (if (pitch.endsWith("%")) pitch.dropLast(1).toFloatOrNull()?.let {
+                        (12.0*kotlin.math.log2((1.0+it/100.0).coerceIn(.5,2.0))).toFloat()
+                    } else pitch.removeSuffix("st").toFloatOrNull()) ?: when (pitch) {
                         "low" -> -2f; "high" -> 2f; else -> 0f
                     }
-                    val db = gain.removeSuffix("dB").toIntOrNull() ?: when (gain) {
+                    val db = gain.removeSuffix("dB").toFloatOrNull()?.toInt() ?: when (gain) {
                         "soft" -> -5; "loud" -> 3; else -> 0
                     }
                     next = inherited.copy(rate = (cue.rate * percent.coerceIn(50,200) / 100).coerceIn(50,200),
@@ -141,6 +143,7 @@ internal object ReaderScene {
                 }
                 "mark", "metadata", "lexicon", "script", "style" -> return
             }
+            val initialSize = output.size
             val inline = StringBuilder()
             fun flush() {
                 if (inline.isNotEmpty()) emit(inline.toString(), next)
@@ -154,6 +157,11 @@ internal object ReaderScene {
                 }
             }
             flush()
+            if (output.size>initialSize && node.normalName() in setOf("p","s") &&
+                ReaderScript.pauseMs(output.last())==0) {
+                val delay = if (node.normalName()=="p") 350 else 150
+                output[output.lastIndex] += "\uE000" + (0xE100+delay).toChar() + "\uE001"
+            }
         }
         if (raw.trimStart().startsWith("<speak")) {
             val root = Jsoup.parse(raw, "", Parser.xmlParser()).selectFirst("speak")

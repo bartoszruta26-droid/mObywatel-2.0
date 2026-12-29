@@ -92,7 +92,8 @@ class PolishTtsService : TextToSpeechService() {
             runBlocking(session) {
                 val graph = ""
                 val style = TtsProsody.apply(this@PolishTtsService,readerStyle())
-                val parts = ReaderScene.plan(text, "pl", multi8Limit(text, style.rate * request.speechRate / 100f), style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty()).filter { it.isNotBlank() }.iterator()
+                val spoken = ReaderSsml.prepare(null,text,style.ssmlMode,style.sentenceGap)
+                val parts = ReaderScene.plan(spoken, "pl", multi8Limit(text, style.rate * request.speechRate / 100f), style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty()).filter { it.isNotBlank() }.iterator()
                 val files = java.util.concurrent.ConcurrentLinkedQueue<File>()
                 try {
                     coroutineScope {
@@ -103,8 +104,9 @@ class PolishTtsService : TextToSpeechService() {
                             files.add(wav)
                             val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
                             val requestPitch = (12.0 * kotlin.math.log2((request.pitch / 100.0).coerceIn(.5, 2.0))).toFloat()
-                            val phrasing = style.copy(rate = (style.rate * speed).coerceIn(.5f, 2f),
-                                pitch = (style.pitch + requestPitch).coerceIn(-8f, 8f))
+                            val cue = style.forPhrase(part)
+                            val phrasing = cue.copy(slot = style.slot, rate = (cue.rate * speed).coerceIn(.5f, 2f),
+                                pitch = (cue.pitch + requestPitch).coerceIn(-8f, 8f))
                             LocalPolishVoice.readSelected(this@PolishTtsService, ReaderScript.plain(part), wav, voices, "pl", graph, phrasing)
                             ensureActive()
                             try {

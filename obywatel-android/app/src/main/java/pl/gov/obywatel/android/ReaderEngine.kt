@@ -66,14 +66,15 @@ internal fun speechParts(input: String, limit: Int = 450): List<String> {
     return result
 }
 
-internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
+internal suspend fun ReadingJob.prepare(readerContext: Context? = null): Pair<String, List<String>> {
     val detected = source.ifEmpty {
         val identifier = LanguageIdentification.getClient()
         try { identifier.identifyLanguage(text.take(1000)).await() }
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        ReaderScene.plan(value, language, if (personalVoice) multi8Limit(value, style.rate) else 450, style, normalizePolish, dictionary, multilingual = false)
+        val spoken = if (personalVoice && language=="pl") ReaderSsml.prepare(readerContext,value,style.ssmlMode,style.sentenceGap) else value
+        ReaderScene.plan(spoken, language, if (personalVoice) multi8Limit(value, style.rate) else 450, style, normalizePolish, dictionary, multilingual = false)
     }
     check(text.isNotBlank()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target) {
@@ -110,7 +111,7 @@ internal fun TextToSpeech.localVoices() = voices.orEmpty().filter {
 internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     prepared: Pair<String, List<String>>? = null, start: Int = 0,
     before: suspend (Int, Int, String) -> Unit) {
-    val (lang, parts) = prepared ?: job.prepare()
+    val (lang, parts) = prepared ?: job.prepare(this)
     val playback = StudioPlayback()
     if (job.personalVoice) {
         val graph = "" // Models for Chatterbox are not needed during Piper reading.
@@ -127,17 +128,17 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     val selected = fixed.forPhrase(part).copy(slot=fixed.slot)
                     try {
                         LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
-                        val hq = folder == null && job.highQuality
+                        val hq = folder != null || job.highQuality
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
                                 outputRate = if (hq) 92000 else Multi8.RATE,
-                                forceRate = hq, outputBits = 16)
+                                forceRate = hq, outputBits = if (folder != null) 24 else 16)
                         } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
                             if (folder != null || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie bez efektów • brak FFmpeg"
                         } catch (e: Exception) {
-                            if (!hq || !file.isFile || file.length() <= 44) throw e
+                            if (folder != null || !hq || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie źródłowe • SoXR lub efekt niedostępny"
                         }
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
@@ -229,7 +230,8 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                 check(code == TextToSpeech.SUCCESS) { "Android TTS • błąd $code, fragment ${index + 1}" }
                 if (!preview && folder == null) delay((ReaderScript.pauseMs(part) + job.style.pause +
                     if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) job.style.breath else 0).toLong())
-                if (preview || folder != null) shapeVoice(file, phrasing, part)
+                if (folder != null) shapeVoice(file, phrasing, part, MULTI8_HQ_RATE, forceRate=true, outputBits=24)
+                else if (preview) shapeVoice(file, phrasing, part)
                 if (preview) playback.play(file) { before(index, parts.size, lang) }
             } finally {
                 if (preview) file.delete()

@@ -165,7 +165,7 @@ class ReaderPlaybackService : Service() {
         wake.acquire(600000L)
         running = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val parts = prepared ?: data.prepare()
+                val parts = prepared ?: data.prepare(this@ReaderPlaybackService)
                 ensureActive()
                 if (prepared == null && data.style.resume) {
                     val expected = positions.getString("$bookmark-anchor", null)
