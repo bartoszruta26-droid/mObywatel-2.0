@@ -407,17 +407,23 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     val sid = chosen.speaker.toInt()
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = extendedMulti8Engines(backends())
-                    val requested = when (style.backend) {
+                    val automatic = style.backend in listOf("PIPER_AUTO","AUTO")
+                    val order = listOf("DEC_GPU","DEC_DSP","DEC_QNN","NNAPI","XNNPACK").filter {
+                        it in available && (blend == null || !it.startsWith("DEC_")) &&
+                            (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime()
+                    }
+                    val preferred = when (style.backend) {
                         "PIPER_AUTO" -> pref(c).getString(stockKey(),null)?.takeIf {
                             it in available
-                        } ?: listOf("DEC_GPU","DEC_DSP","DEC_QNN","NNAPI","XNNPACK").firstOrNull {
-                            it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime()
-                        } ?: "CPU"
+                        } ?: order.firstOrNull() ?: "CPU"
                         "AUTO" -> pref(c).getString("multi8Auto-v3-${BuildConfig.VERSION_CODE}", null)
-                            ?.takeIf { it in available } ?: listOf("DEC_GPU","DEC_DSP","DEC_QNN","NNAPI","XNNPACK").firstOrNull { it in available && (cooling[it] ?: 0L) <= android.os.SystemClock.elapsedRealtime() } ?: "CPU"
+                            ?.takeIf { it in available } ?: order.firstOrNull() ?: "CPU"
                         "PAD" -> "NNAPI"
                         else -> style.backend
                     }
+                    val requested = if (automatic && preferred != "CPU" &&
+                        ((cooling[preferred] ?: 0L) > android.os.SystemClock.elapsedRealtime() ||
+                            (blend != null && preferred.startsWith("DEC_")))) order.firstOrNull() ?: "CPU" else preferred
                     val now = android.os.SystemClock.elapsedRealtime()
                     val memory = android.app.ActivityManager.MemoryInfo()
                     c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
@@ -444,26 +450,26 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                             pcm to it.providerReport
                         }
                     }
-                    try {
-                        val result = speak(selectedBackend)
-                        if (selectedBackend != requested) result.first to "${result.second} • $requested niedostępny" else result
-                    } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) {
-                        if (testing || selectedBackend == "CPU") throw e
-                        ensureActive()
-                        if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
-                        cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
-                        session.close()
-                        val result = speak("CPU")
-                        result.first to "CPU • powrót z $selectedBackend (${e.javaClass.simpleName})"
-                    } catch (e: LinkageError) {
-                        if (testing || selectedBackend == "CPU") throw e
-                        ensureActive()
-                        if (style.backend == "PIPER_AUTO") pref(c).edit().putString(stockKey(),"CPU").apply()
-                        cooling[selectedBackend] = android.os.SystemClock.elapsedRealtime() + 120000L
-                        session.close()
-                        speak("CPU").first to "CPU • brak biblioteki $selectedBackend"
+                    val attempts = if (automatic && selectedBackend != "CPU" && !testing)
+                        (listOf(selectedBackend) + order).distinct() else listOf(selectedBackend)
+                    val errors = mutableListOf<String>()
+                    for (mode in attempts) {
+                        try {
+                            val result = speak(mode)
+                            if (errors.isNotEmpty()) return@withLock result.first to (result.second + " • błędy " + errors.joinToString())
+                            return@withLock if (mode != requested)
+                                result.first to "${result.second} • $requested niedostępny" else result
+                        } catch (e: Throwable) {
+                            if (e is CancellationException || (e !is Exception && e !is LinkageError) ||
+                                testing || mode == "CPU") throw e
+                            ensureActive()
+                            android.util.Log.w("Multi8","Błąd syntezy $mode",e)
+                            errors.add("$mode (${e.javaClass.simpleName})")
+                            cooling[mode] = android.os.SystemClock.elapsedRealtime() + 120000L
+                            session.close()
+                        }
                     }
+                    speak("CPU").first to ("CPU • błędy " + errors.joinToString())
                 }
             }
 
