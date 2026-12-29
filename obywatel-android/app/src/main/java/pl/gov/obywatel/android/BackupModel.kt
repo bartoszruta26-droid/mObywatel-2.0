@@ -27,16 +27,23 @@ internal object BackupModel {
         }.getOrNull()
     }
 
-    fun enqueue(context: Context, pack: QwenPack): String {
+    fun enqueue(context: Context, pack: QwenPack, offline: Boolean = false): String {
         if (activeQwen(context) != null) return "Zachowano aktywny model. "
-        val data = workDataOf("pack" to pack.key, "backup" to snapshot(pack).getValue(FIELD))
+        if (offline && ModelDisk.tree(context)==null) {
+            ModelDisk.postpone(context,pack)
+            return "Wybierz folder kopii w sekcji Modele lokalne. Przywracanie ${pack.title} czeka na dostęp do dysku. "
+        }
+        val data = workDataOf("pack" to pack.key, "backup" to snapshot(pack).getValue(FIELD),
+            "disk" to if (offline) "restore" else null)
         val download = OneTimeWorkRequestBuilder<QwenFetchWorker>()
             .setInputData(data)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (offline) NetworkType.NOT_REQUIRED else NetworkType.UNMETERED)
                 .setRequiresStorageNotLow(true).build()).build()
         val activate = OneTimeWorkRequestBuilder<RestoreModelWorker>().setInputData(data).build()
         WorkManager.getInstance(context).beginUniqueWork(pack.key, ExistingWorkPolicy.APPEND_OR_REPLACE, download)
             .then(activate).enqueue().result.get()
+        ModelDisk.clearPending(context)
+        if (offline) return "Zaplanowano przywrócenie z dysku i test modelu ${pack.title}. "
         return "Zaplanowano pobranie i test modelu ${pack.title}. "
     }
 }

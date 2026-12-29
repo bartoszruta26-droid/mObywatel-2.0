@@ -54,12 +54,22 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
         val backup = inputData.getString("backup")
         if (backup != null && (activeQwen(applicationContext) != null ||
             BackupModel.match(backup, listOf(pack), null) == null)) return@withContext Result.success()
+        val disk = inputData.getString("disk")
         val dir = File(applicationContext.noBackupFilesDir, pack.key)
         dir.mkdirs()
         try {
             java.io.RandomAccessFile(File(dir,"lock"),"rw").use { lock ->
                 val held = try { lock.channel.tryLock() } catch (_: java.nio.channels.OverlappingFileLockException) { null }
                 if (held == null) return@withContext Result.retry()
+                val root = try { ModelDisk.folder(applicationContext) } catch (_: Exception) { null }
+                if (disk!=null && root==null) return@withContext Result.failure(workDataOf("error" to "Wskaż ponownie folder modeli"))
+                var warning = if (root==null && ModelDisk.tree(applicationContext)!=null) "Brak dostępu do folderu kopii" else ""
+                suspend fun mirror(p: QwenPart, file: File) {
+                    if (root==null || disk=="restore") return
+                    try { ModelDisk.save(applicationContext,root,p,file) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { warning="Nie udało się potwierdzić kopii ${p.name}. Sprawdź miejsce, plik i uprawnienia folderu." }
+                }
                 val remaining = pack.parts.sumOf { p ->
                     p.size - maxOf(File(dir,p.name).length(), File(dir,p.name+".part").length()).coerceAtMost(p.size)
                 }
@@ -72,8 +82,27 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
                     if (file.length() == p.size) {
                         try {
                             verifyQwenFile(file.canonicalFile, p)
+                            mirror(p,file)
                             continue
-                        } catch (_: IllegalArgumentException) { check(file.delete()) }
+                        } catch (_: IllegalArgumentException) {
+                            if (disk=="save") return@withContext Result.failure(workDataOf("error" to "Uszkodzony model lokalny"))
+                        }
+                    }
+                    if (disk=="save") return@withContext Result.failure(workDataOf("error" to "Brak kompletnego modelu"))
+                    if (root!=null && temp.length()!=p.size) {
+                        try {
+                            if (dir.usableSpace < p.size + 256_000_000L) throw java.io.IOException()
+                            if (ModelDisk.restore(applicationContext,root,p,file)) {
+                                temp.delete()
+                                continue
+                            }
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) {
+                            if (disk=="restore") return@withContext Result.failure(workDataOf("error" to "Nie przywrócono ${p.name}. Sprawdź SHA-256, wolne miejsce i dostęp do folderu."))
+                        }
+                    }
+                    if (disk=="restore" && temp.length()!=p.size) {
+                        return@withContext Result.failure(workDataOf("error" to "Brak kopii ${p.name}. Nie pobrano z sieci."))
                     }
                     if (temp.length() > p.size) temp.delete()
                     if (temp.length() < p.size) fetch(pack,p,temp)
@@ -93,9 +122,16 @@ internal class QwenFetchWorker(context: Context, params: WorkerParameters) : Cor
                         return@withContext Result.failure(workDataOf("error" to "Niezgodna suma SHA-256"))
                     }
                     check(temp.renameTo(file))
+                    mirror(p,file)
                 }
+                if (warning.isNotBlank() && disk=="save") return@withContext Result.failure(workDataOf("error" to warning))
+                Result.success(workDataOf("diskReport" to when {
+                    warning.isNotBlank() -> warning
+                    disk=="restore" -> "Przywrócono i sprawdzono SHA-256 bez sieci"
+                    root!=null -> "Kopia na dysku sprawdzona"
+                    else -> ""
+                }))
             }
-            Result.success()
         } catch (e: CancellationException) { throw e }
         catch (_: java.io.IOException) { if (runAttemptCount < 5) Result.retry() else Result.failure(workDataOf("error" to "Błąd połączenia lub zapisu pliku po ponowieniach")) }
         catch (_: SecurityException) { Result.failure(workDataOf("error" to "Brak uprawnień do pliku modelu")) }
@@ -171,6 +207,8 @@ internal fun QwenDownloads(context: Context) {
             notice = ""
         }) { Text("Wyłącz model lokalny") }
     }
+    var diskEnabled by remember { mutableStateOf(ModelDisk.tree(context)!=null) }
+    ModelDiskPanel(context) { notice=it; diskEnabled=ModelDisk.tree(context)!=null }
     if (notice.isNotBlank()) Text(notice)
     val wm = remember(context) { WorkManager.getInstance(context) }
     fun memoryNow() = PadSnapshot.read(context)
@@ -270,12 +308,20 @@ internal fun QwenDownloads(context: Context) {
         else if (mapped(pack)) Text("Automatycznie CPU i mmap • " + pack.ramInfo(memory))
         else if (!pack.fitsAvailable(memory.available, memory.threshold)) Text("Poza aktualnym budżetem pamięci lub model wieloczęściowy.")
         if (pack.onnx) Text("Eksperymentalny ONNX • maksymalnie 2048 tokenów kontekstu.")
-        if (running == null && complete && selected != pack) {
+        if (running==null) {
+            jobs.firstOrNull { it.outputData.getString("diskReport")?.isNotEmpty()==true }?.outputData?.getString("diskReport")?.let { Text(it) }
+            if (diskEnabled) {
+                TextButton(enabled=!testing, onClick={ ModelDisk.enqueue(context,pack,complete) }) {
+                    Text(if (complete) "Zapisz lub sprawdź kopię na dysku" else "Przywróć z dysku bez internetu")
+                }
+            }
+        }
+        if (running == null && complete) {
             jobs.firstOrNull { it.state == WorkInfo.State.FAILED }?.outputData?.getString("error")?.let { Text(it) }
         }
         when {
             running != null -> {
-                Text(if (running.state == WorkInfo.State.RUNNING) "Pobieranie i weryfikacja" else "W kolejce")
+                Text(if (running.state == WorkInfo.State.RUNNING) "Przetwarzanie plików i weryfikacja" else "W kolejce")
                 TextButton(onClick = { wm.cancelUniqueWork(pack.key) }) { Text("Wstrzymaj") }
             }
             complete -> {

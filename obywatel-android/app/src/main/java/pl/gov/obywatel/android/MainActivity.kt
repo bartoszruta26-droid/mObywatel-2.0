@@ -2355,6 +2355,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
             val modelToRestore = remember(incoming) {
                 BackupModel.match(incoming[BackupModel.FIELD], ModelJson.load(context).models, activeQwen(context))
             }
+            var diskOnly by remember(incoming) { mutableStateOf(true) }
             var restoreModel by remember(incoming) { mutableStateOf(modelToRestore != null) }
             var restoreLayout by remember(incoming) { mutableStateOf(DashboardLayout.FIELD in incoming) }
             AlertDialog(
@@ -2371,7 +2372,11 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                     if (modelToRestore != null) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = restoreModel, enabled = !importBusy, onCheckedChange = { restoreModel = it })
-                            Text("Pobierz i aktywuj ${modelToRestore.title} (ok. ${modelToRestore.parts.sumOf { it.size } / 1000000} MB) w sieci bez limitu danych, jeśli nie ma aktywnego modelu.")
+                            Text("Przywróć i aktywuj ${modelToRestore.title} (ok. ${modelToRestore.parts.sumOf { it.size } / 1000000} MB), jeśli nie ma aktywnego modelu.")
+                        }
+                        if (restoreModel) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked=diskOnly, enabled=!importBusy, onCheckedChange={ diskOnly=it })
+                            Text("Tylko z dysku. Po reinstalacji wskaż folder w sekcji Modele lokalne. Odznacz, aby zezwolić na pobranie brakujących plików w sieci bez limitu danych.")
                         }
                     } else if (BackupModel.FIELD in incoming) {
                         Text(if (activeQwen(context) != null) "Zachowano wybór aktywnego modelu."
@@ -2532,7 +2537,7 @@ private fun HomeScreen(onAppearanceChange: (ApplicationAppearance) -> Unit) {
                                     importedLayout?.restore(context)
                             RestoreProgressJournal.complete(context)
                             val modelStatus = if (restoreModel && modelToRestore != null) {
-                                runCatching { BackupModel.enqueue(context, modelToRestore) }
+                                runCatching { BackupModel.enqueue(context, modelToRestore, diskOnly) }
                                     .getOrDefault("Nie zaplanowano pobierania modelu. Wybierz go w ustawieniach AI. ")
                             } else ""
                             modelStatus +
