@@ -229,8 +229,8 @@ internal suspend fun Context.readerStudioProbe(): String = withContext(Dispatche
         writeVoiceWave(FloatArray(12000).also { it[6000] = 0.5f }, raw)
         convertStudio(raw, converted)
         val result = ReaderWave.read(converted)
-        check(result.rate == 96000 && result.bits == 24 && result.channels == 1 &&
-            result.frames == 48000L) { "Błędny format lub czas trwania WAV" }
-        "SoXR działa • 96 kHz / 24 bity"
+        check(result.rate == 92000 && result.bits == 24 && result.channels == 1 &&
+            result.frames == 46000L) { "Błędny format lub czas trwania WAV" }
+        "SoXR działa • 92 kHz / 24 bity"
     } finally { raw.delete(); converted.delete() }
 }

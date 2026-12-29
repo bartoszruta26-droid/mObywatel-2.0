@@ -72,20 +72,20 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
     fun speak(text: String, sid: Int): FloatArray = piperResample(speakNative(text, sid, ReaderStyle()), RATE)
 
-    fun speakNative(text: String, sid: Int, style: ReaderStyle): FloatArray {
+    fun speakNative(text: String, sid: Int, style: ReaderStyle, options: OrtSession.RunOptions? = null): FloatArray {
         require(sid in 0..7)
         return OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sid.toLong())), longArrayOf(1)).use { speaker ->
-            synthesize(text, speaker, style).also { verifyProvider() }
+            synthesize(text, speaker, style, options).also { verifyProvider() }
         }
     }
 
-    private fun synthesize(text: String, speaker: OnnxTensor, style: ReaderStyle): FloatArray {
+    private fun synthesize(text: String, speaker: OnnxTensor, style: ReaderStyle, options: OrtSession.RunOptions?): FloatArray {
         val ids = Multi8Polish.ids(text, alphabet)
         val n = ids.size.toLong()
         return OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1,n)).use { input ->
             OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(n)), longArrayOf(1)).use { length ->
                 OnnxTensor.createTensor(env, FloatBuffer.wrap(multi8Scales(style)), longArrayOf(3)).use { scales ->
-                    model.run(mapOf("input" to input, "input_lengths" to length, "scales" to scales, "sid" to speaker)).use {
+                    model.run(mapOf("input" to input, "input_lengths" to length, "scales" to scales, "sid" to speaker), options).use {
                         val buffer = (it[0] as OnnxTensor).floatBuffer
                         require(buffer.remaining() in 2..22050 * 90)
                         val wave = FloatArray(buffer.remaining())
@@ -96,6 +96,20 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         }
     }
+    private suspend fun cancellableSpeech(text: String, sid: Int, style: ReaderStyle): FloatArray =
+        suspendCancellableCoroutine { continuation ->
+            val options = OrtSession.RunOptions()
+            var closed = false
+            continuation.invokeOnCancellation {
+                synchronized(options) { if (!closed) runCatching { options.setTerminate(true) } }
+            }
+            try {
+                if (continuation.isActive) continuation.resumeWith(runCatching { speakNative(text,sid,style,options) })
+            } finally {
+                synchronized(options) { closed = true; options.close() }
+            }
+        }
+
     private fun verifyProvider() {
         if (verified) return
         val directory = checkNotNull(probe)
@@ -224,11 +238,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 (if (QnnHtp.available()) QnnHtp.backends.keys.toList() else emptyList())
         }
 
-        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle): Pair<FloatArray, String> =
+        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle, bindings: MutableMap<Int,PiperSource>? = null): Pair<FloatArray, String> =
             withContext(Dispatchers.Default) {
                 gate.withLock {
                     check(installed(c)) { "Pobierz Multi8 High" }
-                    val chosen = selected(c, style.slot)
+                    val chosen = bindings?.getOrPut(style.slot) { selected(c, style.slot) } ?: selected(c, style.slot)
                     val sid = chosen.speaker.toInt()
                     val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
                     val available = backends()
@@ -245,10 +259,13 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                         (requested in listOf("CPU", "XNNPACK") || (!memory.lowMemory && memory.availMem > memory.threshold + 350000000L)))
                         requested else "CPU"
                     suspend fun speak(mode: String): Pair<FloatArray, String> {
-                        val signature = "$sid/${blend?.joinToString(",")}/${style.threads}/$mode"
-                        return session.run(signature, { Multi8(dir(c), sid, blend, style.threads, mode, c.cacheDir) }) {
+                        val workers = if (style.backend=="AUTO" && mode==requested)
+                            pref(c).getInt("multi8Workers-${BuildConfig.VERSION_CODE}",style.threads).coerceIn(1,4)
+                            else style.threads
+                        val signature = "$sid/${blend?.joinToString(",")}/$workers/$mode"
+                        return session.run(signature, { Multi8(dir(c), sid, blend, workers, mode, c.cacheDir) }) {
                             ensureActive()
-                            val pcm = it.speakNative(text, sid, style)
+                            val pcm = it.cancellableSpeech(text, sid, style)
                             ensureActive()
                             pcm to it.providerReport
                         }
@@ -276,26 +293,37 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
 
         // Explicit device benchmark; AUTO never triggers a full accelerator race while reading.
         suspend fun benchmark(c: Context, style: ReaderStyle, progress: (String) -> Unit): String {
-            val results = mutableListOf<Pair<String, Long>>()
+            val results = mutableListOf<Triple<String, Int, Double>>()
             val notes = mutableListOf<String>()
-            for (backend in backends()) {
+            for (backend in backends()) for (workers in (if (backend in listOf("CPU","XNNPACK")) listOf(2,3,4) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 progress("Pomiar $backend • inicjalizacja i synteza")
                 try {
                     WarmGraph<Multi8>().use { warm ->
                         val t = android.os.SystemClock.elapsedRealtime()
-                        val first = render(c, warm, PHRASE, style.copy(backend = backend))
+                        val first = render(c, warm, PHRASE, style.copy(backend = backend, threads = workers))
                         val cold = android.os.SystemClock.elapsedRealtime() - t
                         // A fallback is not a successful measurement for the requested accelerator.
                         if (backend != "CPU" && !first.second.startsWith("$backend •")) {
                             notes.add("$backend: niedostępny")
                         } else {
-                            val start = android.os.SystemClock.elapsedRealtime()
-                            val second = render(c, warm, PHRASE, style.copy(backend = backend))
-                            val elapsed = android.os.SystemClock.elapsedRealtime() - start
-                            if (backend == "CPU" || second.second.startsWith("$backend •")) {
-                                results.add(backend to elapsed)
-                                notes.add("$backend: ${elapsed} ms, start ${cold} ms")
+                            val samples = mutableListOf<Double>()
+                            for (attempt in 1..3) {
+                                currentCoroutineContext().ensureActive()
+                                progress("Pomiar $backend • próba $attempt/3")
+                                val start = android.os.SystemClock.elapsedRealtimeNanos()
+                                val run = render(c, warm, PHRASE, style.copy(backend = backend, threads = workers))
+                                val ns = android.os.SystemClock.elapsedRealtimeNanos() - start
+                                if (backend != "CPU" && !run.second.startsWith("$backend •")) break
+                                check(run.first.isNotEmpty())
+                                samples.add(ns.toDouble() * RATE / (1e9 * run.first.size))
+                            }
+                            if (samples.size == 3) {
+                                val median = samples.sorted()[1]
+                                results.add(Triple(backend,workers,median))
+                                notes.add("$backend ($workers): mediana RTF " +
+                                    java.lang.String.format(java.util.Locale.ROOT, "%.2f", median) +
+                                    ", start ${cold} ms")
                             } else notes.add("$backend: powrót do CPU")
                         }
                     }
@@ -304,9 +332,10 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 catch (_: LinkageError) { notes.add("$backend: brak biblioteki") }
             }
             currentCoroutineContext().ensureActive()
-            val best = results.minByOrNull { it.second }?.first ?: error("Żaden backend nie zadziałał")
-            pref(c).edit().putString("multi8Auto-${BuildConfig.VERSION_CODE}", best).apply()
-            return "AUTO: $best • " + notes.joinToString(" | ")
+            val best = results.minByOrNull { it.third } ?: error("Żaden backend nie zadziałał")
+            pref(c).edit().putString("multi8Auto-${BuildConfig.VERSION_CODE}", best.first)
+                .putInt("multi8Workers-${BuildConfig.VERSION_CODE}",best.second).apply()
+            return "AUTO: ${best.first} • wątki ${best.second} • " + notes.joinToString(" | ")
         }
 
         suspend fun audioNative(c: Context, text: String, sid: Int, style: ReaderStyle) =

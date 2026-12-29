@@ -193,7 +193,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     var comparison by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf(false) }
     fun usesPersonalSamples() = (listOf(style.slot, style.dialogue) + style.cast.values).filter { it in 0..7 }.any {
-        Multi8.selected(context, it).blend != null
+        Multi8.selected(context, it).blend != null || prefs.contains("dsp-$it")
     }
     fun request() = if (cloneMode) {
         check(consent || !usesPersonalSamples()) { "Potwierdź zgodę na użycie głosu" }
@@ -326,7 +326,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }
                 }
                 Text("Wybierz głos bazowy albo dopasuj go do swoich nagrań. Podczas odczytu działa wyłącznie Piper.")
-                Text("Dodaj do 20 nagrań tej samej osoby, każde od 3 do 20 s. Enkoder porówna barwę, a dopasowanie zapisze proporcje głosów Multi8.")
+                Text("Dodaj do 20 nagrań tej samej osoby, każde od 3 do 20 s. Analiza DSP zapisze korekcję barwy dla wybranego głosu Multi8.")
                 if (!systemVoice && !busy) {
                     val nameKey = "voiceName-" + style.slot
                     var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
@@ -439,6 +439,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
+                ReadingPlanPanel(style, !busy && !saving) { style = it; context.saveStyle(it) }
                 Multi8Panel(style, consent, busy || saving, systemVoice, { busy = it }) { refresh++ }
                 if (showLegacyReader) {
                 PiperColorPanel(style.slot, consent, busy || saving, systemVoice, engines, refresh) { refresh++ }
@@ -454,12 +455,12 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         studio = it
                         prefs.edit().putBoolean("studio", it).apply()
                     })
-                    Text("SoXR VHQ • 96 kHz")
+                    Text("SoXR HQ • 92 kHz")
                 }
                 TextButton(enabled = !busy, onClick = {
                     task("Sprawdzono SoXR") { importReport = context.readerStudioProbe() }
-                }) { Text("Sprawdź SoXR 96 kHz") }
-                Text("Wyłącz 96 kHz, jeśli zależy Panu na minimalnym opóźnieniu lub sterownik audio odrzuca ten format.")
+                }) { Text("Sprawdź SoXR 92 kHz") }
+                Text("Wyłącz 92 kHz, jeśli zależy Panu na minimalnym opóźnieniu lub sterownik audio odrzuca ten format.")
                 Text("Po odsłuchu możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
                 var askShare by remember(style.slot) { mutableStateOf(false) }
                 val blockReason = when {
@@ -517,9 +518,9 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Switch(checked = studio, onCheckedChange = { studio = it })
-                Text(" Odczyt 96 kHz • SoXR VHQ")
+                Text(" Odczyt 92 kHz • SoXR HQ")
             }
-            Text("Model głosu nadaje intonację. Tryb 96 kHz przelicza gotową mowę i może wydłużyć przerwy. Android może zmienić częstotliwość na wyjściu.")
+            Text("Model głosu nadaje intonację. Tryb 92 kHz przelicza gotową mowę i może wydłużyć przerwy. Android może zmienić częstotliwość na wyjściu.")
             ReaderChoice("Silnik", engine, mapOf("" to "Domyślny") + engines) { engine = it; voice = "" }
             ReaderChoice("Język", source, mapOf("" to "Wykryj automatycznie") + languages) { source = it; voice = "" }
             ReaderChoice("Tłumaczenie", target, mapOf("" to "Wyłączone") + languages) { target = it; voice = "" }
@@ -628,7 +629,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
                     .onFailure { status = "Brak rozpoznawania mowy" }
             }) { Text("Polecenie głosowe") }
-            Text("WAV i FLAC • 96 kHz / 24 bity. MP3 • 48 kHz / 320 kb/s. AAC i OGG • 48 kHz. Eksport zawsze z SoXR VHQ.")
+            Text("WAV i FLAC • 92 kHz / 24 bity. MP3 • 48 kHz / 320 kb/s. AAC i OGG • 48 kHz. Eksport zawsze z SoXR HQ.")
             ReaderChoice("Format", format.name, AudioExport.entries.associate { it.name to it.name }) {
                 format = AudioExport.valueOf(it)
             }
@@ -741,7 +742,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         }
     }
     VoiceMasteringPanel(style.mastering, busy) { update(style.copy(mastering = it)) }
-    Text("Efekty dla Piper, odczytu 96 kHz i eksportu")
+    Text("Efekty dla Piper, odczytu 92 kHz i eksportu")
     Text("Wysokość • " + style.pitch.toInt() + " półtonów")
     Slider(value = style.pitch, onValueChange = { update(style.copy(pitch = it)) }, valueRange = -4f..4f, steps = 7)
     Text("Barwa • od jasnej do ciepłej")
@@ -876,7 +877,7 @@ private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Bool
                 catch (e: Exception) { studioReport = "SoXR niedostępny • " + e.message.orEmpty().take(320) + " • odsłuch 24 kHz pozostaje dostępny" }
                 finally { busy(false); probe = null }
             }
-        }) { Text("Sprawdź SoXR 96 kHz bez syntezy") }
+        }) { Text("Sprawdź SoXR 92 kHz bez syntezy") }
     } else {
         Text("Czas • $seconds s")
         TextButton(onClick = { report = "Przerywanie…"; probe?.cancel() }) { Text("Przerwij test") }

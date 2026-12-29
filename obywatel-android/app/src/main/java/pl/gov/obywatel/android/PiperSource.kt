@@ -30,7 +30,7 @@ internal data class PiperSource(val engine: String, val voice: String) {
         fun save(c: Context, slot: Int, source: PiperSource?) {
             require(source == null || source.usable(c.packageName))
             c.getSharedPreferences("reader_voice", 0).edit()
-                .putString("colorEngine-$slot", source?.engine)
+                .remove("dsp-$slot").putString("colorEngine-$slot", source?.engine)
                 .putString("colorVoice-$slot", source?.voice).apply()
         }
     }

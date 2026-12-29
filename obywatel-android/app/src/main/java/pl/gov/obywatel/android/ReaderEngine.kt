@@ -36,6 +36,17 @@ private fun String.readerBoundary(i: Int): Boolean {
     return token.length != 1 && token.lowercase() !in readerAbbreviations
 }
 
+// Deterministic boundaries keep bookmarks valid when load changes between sessions.
+internal fun multi8Limit(text: String, speed: Float): Int {
+    val size = when {
+        text.length <= 120 -> 120
+        text.length < 480 -> 152
+        else -> 208
+    }
+    val dense = text.count { it.isDigit() || it in ",;:" } > text.length / 8
+    return ((size - if (dense) 40 else 0) * speed.coerceIn(.65f,1.15f)).toInt().coerceIn(80,224)
+}
+
 internal fun speechParts(input: String, limit: Int = 450): List<String> {
     val result = mutableListOf<String>()
     var start = 0
@@ -62,7 +73,7 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        ReaderScene.plan(value, language, if (personalVoice) 160 else 450, style, normalizePolish, dictionary, multilingual = false)
+        ReaderScene.plan(value, language, if (personalVoice) multi8Limit(value, style.rate) else 450, style, normalizePolish, dictionary, multilingual = false)
     }
     check(text.isNotBlank()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target) {
@@ -105,21 +116,22 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val graph = "" // Models for Chatterbox are not needed during Piper reading.
         val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
         val session = LocalPolishVoice.Session()
+        val stream = PcmReader(job.style.bufferSec)
+        val fixed = TtsProsody.apply(this,job.style)
         try {
             supervisorScope {
                 fun prepareOne(i: Int) = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
+                    val started = android.os.SystemClock.elapsedRealtime()
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
-                    val narrator = if (job.style.dialogue >= 0 && (part.startsWith("—") || part.startsWith("– ")))
-                        job.style.copy(slot = job.style.dialogue) else job.style
-                    val selected = narrator.forPhrase(part)
+                    val selected = fixed.forPhrase(part).copy(slot=fixed.slot)
                     try {
                         LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
                         val hq = folder == null && job.highQuality
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
-                                outputRate = if (hq) 96000 else Multi8.RATE,
-                                forceRate = hq, outputBits = if (hq) 24 else 16)
+                                outputRate = if (hq) 92000 else Multi8.RATE,
+                                forceRate = hq, outputBits = 16)
                         } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
                             if (folder != null || !file.isFile || file.length() <= 44) throw e
@@ -130,13 +142,14 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         }
                     } catch (e: LinkageError) { error("Brak lokalnego środowiska syntezy") }
                     catch (e: ai.onnxruntime.OrtException) { error("Błąd ONNX: ${e.message?.take(160)}") }
-                    file
+                    file to (android.os.SystemClock.elapsedRealtime() - started)
                 }
-                var queued: Deferred<File>? = null
+                var queued: Deferred<Pair<File,Long>>? = null
+                try {
                 for (i in start until parts.size) {
                     val language = ReaderScene.language(parts[i], lang)
                     if (folder != null) before(i, parts.size, language)
-                    val current = (queued ?: prepareOne(i)).await()
+                    val (current, elapsedMs) = (queued ?: prepareOne(i)).await()
                     if (folder == null) {
                         queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
                         // Defer a failed lookahead until its turn, so the current WAV finishes.
@@ -146,17 +159,25 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                             if (!ram.lowMemory && ram.availMem > ram.threshold + 350000000L) queued?.start()
                         }
                         val info = ReaderWave.read(current)
-                        playback.playFile(current) {
+                        val rtf = elapsedMs / (1000.0 * info.seconds)
+                        if (i > start && rtf.isFinite()) {
+                            val p = getSharedPreferences("reader_voice",0)
+                            p.edit().putFloat("readerRtf",(.75*p.getFloat("readerRtf",1f)+.25*rtf).toFloat()).apply()
+                        }
+                        stream.play(current,playback) {
                             before(i, parts.size, language)
-                            ReaderControl.quality.value = when {
-                                info.rate == 96000 -> "SoXR VHQ • 96 kHz / ${info.bits} bit"
+                            ReaderControl.quality.value = (when {
+                                info.rate == 92000 -> "SoXR HQ • 92 kHz / ${info.bits} bit"
                                 job.highQuality -> "Piper • format źródłowy • SoXR/efekty niedostępne"
                                 else -> "Piper • ${info.rate / 1000.0} kHz"
-                            }
+                            }) + String.format(Locale.forLanguageTag("pl-PL"), " • RTF z efektami %.2f",
+                                elapsedMs / (1000.0 * info.seconds))
                         }
                         current.delete()
                     }
                 }
+                stream.drain()
+                } finally { stream.close() }
             }
         } finally {
             try { session.close() } finally { scratch?.deleteRecursively() }
@@ -220,14 +241,14 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
 internal fun readerEncoding(format: AudioExport): Array<String> {
     val rate = when (format) {
         AudioExport.MP3, AudioExport.AAC, AudioExport.OGG -> 48000
-        else -> 96000
+        else -> 92000
     }
     val extras = when (format) {
         AudioExport.FLAC -> arrayOf("-sample_fmt", "s32", "-bits_per_raw_sample", "24")
         AudioExport.MP3 -> arrayOf("-b:a", "320k")
         else -> emptyArray<String>()
     }
-    return arrayOf("-af", "aresample=$rate:resampler=soxr:precision=28", "-ar", rate.toString(),
+    return arrayOf("-af", readerMasteringRateFilter(rate), "-ar", rate.toString(),
         "-c:a", format.codec, *extras)
 }
 
@@ -236,13 +257,13 @@ internal class StudioPlayback(private val onStart: (() -> Unit)? = null) {
     suspend fun play(input: File, ready: suspend () -> Unit) {
         var started = false
         if (!fallback) {
-            val output = File(input.parentFile, input.nameWithoutExtension + "-96.wav")
+            val output = File(input.parentFile, input.nameWithoutExtension + "-92.wav")
             try {
                 convertStudio(input, output)
                 playFile(output) {
                     ready()
                     started = true
-                    ReaderControl.quality.value = "SoXR VHQ • 96 kHz"
+                    ReaderControl.quality.value = "SoXR HQ • 92 kHz"
                 }
                 return
             } catch (e: CancellationException) {
@@ -255,7 +276,7 @@ internal class StudioPlayback(private val onStart: (() -> Unit)? = null) {
         currentCoroutineContext().ensureActive()
         playFile(input) {
             ready()
-            ReaderControl.quality.value = "Format źródłowy • odtwarzanie 96 kHz niedostępne"
+            ReaderControl.quality.value = "Format źródłowy • odtwarzanie 92 kHz niedostępne"
         }
     }
 
@@ -290,7 +311,7 @@ internal suspend fun convertStudio(input: File, output: File) = withContext(Disp
     try {
         val encoding = FFmpegKit.executeWithArguments(arrayOf("-nostdin", "-y", "-i", input.path,
             "-vn", *readerEncoding(AudioExport.WAV), output.path))
-        check(ReturnCode.isSuccess(encoding.returnCode) && output.length() > 44) { "Błąd SoXR 96 kHz" }
+        check(ReturnCode.isSuccess(encoding.returnCode) && output.length() > 44) { "Błąd SoXR 92 kHz" }
     } catch (e: LinkageError) {
         val reason = e.cause?.message ?: e.message ?: e.javaClass.simpleName
         throw IllegalStateException("Błąd ładowania FFmpeg • ${android.os.Build.SUPPORTED_ABIS.firstOrNull()} • ${reason.takeLast(220)}", e)

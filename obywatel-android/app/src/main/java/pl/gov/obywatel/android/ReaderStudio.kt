@@ -69,7 +69,9 @@ internal fun masteringFilters(m: VoiceMastering): List<String> = buildList {
     }
 }
 
-internal fun readerMasteringRateFilter(rate: Int) = "aresample=$rate:resampler=soxr:precision=28"
+internal const val MULTI8_HQ_RATE = 92000
+internal fun readerMasteringRateFilter(rate: Int) =
+    "aresample=$rate:resampler=soxr:precision=${if (rate == MULTI8_HQ_RATE) 20 else 28}"
 internal const val READER_PEAK_LIMIT = "alimiter=limit=0.891:attack=5:release=70:level=0:latency=1"
 
 internal data class ReaderStyle(
@@ -79,26 +81,29 @@ internal data class ReaderStyle(
     val medicine: Boolean = false, val backend: String = "AUTO", val threads: Int = 4,
     val slot: Int = 0, val intonation: Boolean = true,
     val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
-    val piperNoise: Float = .667f, val piperRhythm: Float = .8f, val piperBlend: Float = 1f,
-    val mastering: VoiceMastering = VoiceMastering()
+    val piperNoise: Float = .3f, val piperRhythm: Float = .3f, val piperBlend: Float = 1f,
+    val readMode: String = "AUTO", val bufferSec: Int = 3, val lastRtf: Float = 1f,
+    val dspStrength: Float = .36f, val mastering: VoiceMastering = VoiceMastering()
 )
 
 internal fun Context.readerStyle(): ReaderStyle {
     val p = getSharedPreferences("reader_voice", 0)
-    return ReaderStyle(resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
+    return ReaderStyle(readMode=p.getString("readingMode","AUTO") ?: "AUTO", bufferSec=p.getInt("bufferSec",3).coerceIn(2,10),
+        lastRtf=p.getFloat("readerRtf",1f), dspStrength=p.getFloat("dspStrength",.36f), resume = p.getBoolean("resume", false), emotion = p.getFloat("emotion", .5f), pitch = p.getFloat("pitch", 0f),
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
         backend = p.getString("backend", "AUTO") ?: "AUTO", threads = p.getInt("threads", 4).coerceIn(1, 4),
         intonation = p.getBoolean("intonation", true), slot = p.getInt("slot", 0),
         rate = p.getFloat("piperRate", 1f).coerceIn(.5f, 2f), gain = p.getInt("piperGain", 0).coerceIn(-18, 6),
-        piperNoise = p.getFloat("piperNoise", .667f).coerceIn(0f, 1.2f),
-        piperRhythm = p.getFloat("piperRhythm", .8f).coerceIn(0f, 1.2f),
+        piperNoise = p.getFloat("piperNoise", .3f).coerceIn(0f, 1.2f),
+        piperRhythm = p.getFloat("piperRhythm", .3f).coerceIn(0f, 1.2f),
         piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f), mastering = VoiceMastering.load(p))
 }
 
 internal fun Context.saveStyle(s: ReaderStyle) {
     val edit = getSharedPreferences("reader_voice", 0).edit()
     s.mastering.save(edit)
+    edit.putString("readingMode",s.readMode).putInt("bufferSec",s.bufferSec).putFloat("dspStrength",s.dspStrength)
     edit.putFloat("emotion", s.emotion)
         .putFloat("pitch", s.pitch).putFloat("warmth", s.warmth).putInt("pause", s.pause)
         .putInt("breath", s.breath).putBoolean("neural", s.neural).putBoolean("medicine", s.medicine)

@@ -228,11 +228,12 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
     val scope = rememberCoroutineScope()
     val slot = style.slot
     val current = Multi8.selected(c, slot)
+    val dsp = c.getSharedPreferences("reader_voice",0).contains("dsp-$slot")
     var sid by remember(slot, current) { mutableStateOf(current.speaker) }
     var status by remember(slot) { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
     val usable = !shared && !busy
-    val canFit = usable && consent && LocalPolishVoice.hasVoice(c, slot) && LocalPolishVoice.fitReady(c)
+    val canFit = usable && consent && LocalPolishVoice.hasVoice(c, slot)
     fun launchTask(block: suspend () -> String) {
         if (!usable || job != null) return
         setBusy(true)
@@ -247,7 +248,7 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
     }
 
     Text("Multi8 High • polski • 8 głosów")
-    Text("Profil ${slot+1} • Multi8 #${current.speaker}${if (current.blend != null) " • dopasowana mieszanka" else " • głos bazowy"}")
+    Text("Profil ${slot+1} • Multi8 #${current.speaker}${if (current.blend != null) " • dopasowana mieszanka" else if (dsp) " • korekcja DSP" else " • głos bazowy"}")
     if (shared) Text("Przed zmianami wyłącz udostępnianie głosu Androidowi.")
     if (!Multi8.installed(c)) {
         OutlinedButton(enabled = usable, onClick = { launchTask {
@@ -269,43 +270,34 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
                 "Odtworzono Multi8 #$sid bez zmiany barwy"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj głos bazowy") }
-        Text("Dopasowanie porówna osiem głosów z wektorem ze wszystkich nagrań. Uczy proporcji głosów i sprawdza je na innym zdaniu. Gdy mieszanka nie poprawi wyniku, zapisuje jeden głos. Model bazowy pozostaje bez zmian.")
-        if (!LocalPolishVoice.fitReady(c)) {
-            OutlinedButton(enabled = usable, onClick = { launchTask {
-                LocalPolishVoice.installFitEncoder(c) { status = it }
-                "Pobrano enkoder barwy. Nie będzie używany w trakcie czytania."
-            } }) { Text("Pobierz enkoder dopasowania barwy • 592 MB") }
-        }
-        if (!canFit && usable) Text("Dodaj nagrania, pobierz enkoder barwy i potwierdź zgodę.")
+        Text("Jednorazowa analiza DSP bez enkodera. Wybierz bazę i potwierdź zgodę na użycie próbek.")
         OutlinedButton(enabled = canFit, onClick = { launchTask {
-            val (scores, result) = LocalPolishVoice.fitMulti8(c, slot) { status = it }
-            val order = scores.indices.sortedByDescending { scores[it] }
-            sid = order.first().toString()
-            "$result Baza #$sid • podobieństwo wektorów (−1 do 1) • " +
-                order.joinToString { String.format(Locale.ROOT, "#%d %.3f", it, scores[it]) }
-        } }) { Text("Dopasuj do moich nagrań i zapisz") }
+            val base = sid.toInt()
+            TtsProsody.fit(c,slot,base)
+            "Zapisano profil akustyczny dla Multi8 #$base"
+        } }) { Text("Dopasuj barwę do moich nagrań") }
         OutlinedButton(enabled = usable, onClick = {
             Multi8.activate(c, slot, sid.toInt())
             status = "Zapisano Multi8 #$sid"
             refresh()
         }) { Text("Ustaw #$sid jako głos bazowy") }
-        TextButton(enabled = usable && (current.blend == null || consent), onClick = { launchTask {
+        TextButton(enabled = usable && ((current.blend == null && !dsp) || consent), onClick = { launchTask {
             val file = File.createTempFile("multi8-fit-", ".wav", c.cacheDir)
             try {
                 LocalPolishVoice.Session(false).use { session ->
                     LocalPolishVoice.readSelected(c, Multi8.PHRASE, file, session, "pl", "", style)
                 }
                 val hq = c.getSharedPreferences("reader_voice", 0).getBoolean("studio", true)
-                c.shapeVoice(file, style.copy(rate = 1f), Multi8.PHRASE,
-                    outputRate = if (hq) 96000 else Multi8.RATE, forceRate = hq, outputBits = if (hq) 24 else 16)
+                c.shapeVoice(file, TtsProsody.apply(c,style).copy(rate = 1f), Multi8.PHRASE,
+                    outputRate = if (hq) 92000 else Multi8.RATE, forceRate = hq, outputBits = if (hq) 24 else 16)
                 StudioPlayback().playFile(file) {}
                 "Odtworzono zapisany głos bez uruchamiania Chatterbox"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj dopasowany głos i ustawienia") }
-        OutlinedButton(enabled = usable && (current.blend == null || consent), onClick = { launchTask {
+        OutlinedButton(enabled = usable && ((current.blend == null && !dsp) || consent), onClick = { launchTask {
             Multi8.benchmark(c, style) { status = it }
         } }) { Text("Porównaj akceleratory CPU / GPU / DSP / NPU") }
-        Text("Pomiar odbywa się na urządzeniu, może potrwać kilka minut; porównuje drugą syntezę i zapisuje wybór dla AUTO. Przerwanie działa po zakończeniu bieżącego wywołania ONNX.")
+        Text("Pomiar odbywa się na urządzeniu, może potrwać kilka minut; porównuje mediany RTF z trzech prób i zapisuje wybór dla AUTO. CPU i XNNPACK są sprawdzane przy 2, 3 i 4 wątkach.")
         Text("Po dodaniu nagrań ponów dopasowanie. Zapisany głos działa bez enkodera.")
 
     }
@@ -313,3 +305,13 @@ internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, sh
     if (status.isNotBlank()) Text(status)
 }
 
+
+@Composable
+internal fun ReadingPlanPanel(style: ReaderStyle, enabled: Boolean, change: (ReaderStyle)->Unit) {
+    if (enabled) ReaderChoice("Czytanie",style.readMode,TtsReadingPlanner.modes) { change(style.copy(readMode=it)) }
+    Text("Bufor PCM • ${style.bufferSec} s. Długie akapity są dzielone dla ochrony pamięci.")
+    Slider(value=style.bufferSec.toFloat(), onValueChange={ change(style.copy(bufferSec=it.toInt())) },
+        enabled=enabled, valueRange=2f..10f, steps=7)
+    Text("Siła dopasowania DSP • ${(style.dspStrength*100).toInt()}%")
+    Slider(value=style.dspStrength,onValueChange={ change(style.copy(dspStrength=it)) },enabled=enabled)
+}

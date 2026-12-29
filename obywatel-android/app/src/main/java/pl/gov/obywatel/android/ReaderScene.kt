@@ -76,7 +76,7 @@ internal object ReaderScene {
                     val spoken = if (normalize && lang == "pl")
                         ReaderScript.polish(dict.apply(line), base.medicine) else line
                     if (ReaderScript.plain(spoken).isBlank()) return
-                    for (chunk in ReaderScript.chunks(controls.replace(spoken, ""), limit)) {
+                    for (chunk in TtsReadingPlanner.group(ReaderScript.chunks(controls.replace(spoken, ""), limit), base, limit)) {
                         output.add(delivery.prefix() + (if (delivery.stress) "\uE002" else "") + chunk)
                     }
                 }

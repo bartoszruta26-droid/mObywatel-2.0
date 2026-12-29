@@ -6,6 +6,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun longReadingPreservesOrderAndPauseBoundaries() {
+        val sentences = List(1800) { "Zdanie $it." }
+        for (mode in TtsReadingPlanner.modes.keys) {
+            val chunks = TtsReadingPlanner.group(sentences,ReaderStyle(readMode=mode),152)
+            assertEquals(sentences.joinToString(" "),chunks.joinToString(" "))
+            assertTrue(chunks.all { it.length <= 152 })
+        }
+    }
+
+    @Test fun planningAndAcousticProfile() {
+        val lines = listOf("Dr.", "Kowalski pracuje.", "Wraca.", "Śpi.")
+        fun plan(mode:String) = TtsReadingPlanner.group(lines,ReaderStyle(readMode=mode),160)
+        assertEquals(3,plan("ONE").size)
+        assertEquals("Dr. Kowalski pracuje.",plan("ONE").first())
+        assertEquals(lines.joinToString(" "),plan("PARA").single())
+        assertEquals(2,TtsReadingPlanner.group(List(6) { "Zdanie." },ReaderStyle(readMode="THREE"),160).size)
+        assertEquals(4,TtsReadingPlanner.group(List(4) { "Zdanie." },ReaderStyle(lastRtf=1.4f),160).size)
+        val sine = FloatArray(24000) { kotlin.math.sin(it * 2.0 * Math.PI * 125 / 24000).toFloat() }
+        val stats = TtsProsody.measure(sine)
+        assertEquals(125.0,stats.first(),3.0)
+        assertTrue(stats.all { it.isFinite() })
+        assertTrue(runCatching { TtsProsody.measure(FloatArray(24000)) }.isFailure)
+    }
+
+    @Test fun adaptiveSegmentsAndStudioRate() {
+        val long = "słowo ".repeat(120)
+        val limit = multi8Limit(long,1f)
+        assertTrue(limit > multi8Limit(long,.6f))
+        assertTrue(limit > multi8Limit("1234 ".repeat(150),1f))
+        assertEquals(long,speechParts(long,limit).joinToString(""))
+        assertTrue(speechParts(long,limit).all { it.length <= limit })
+        assertEquals("aresample=92000:resampler=soxr:precision=20",readerMasteringRateFilter(92000))
+        assertTrue(readerEncoding(AudioExport.WAV).contains("92000"))
+        assertTrue(readerEncoding(AudioExport.MP3).contains("48000"))
+    }
+
     @Test fun masteringNeutralAndSpeechPreset() {
         assertTrue(masteringFilters(VoiceMastering()).isEmpty())
         val chain = masteringFilters(VoiceMastering.narration)
@@ -20,7 +56,7 @@ class Multi8Test {
     }
 
     @Test fun directPiperScalesAndBlendStrength() {
-        assertArrayEquals(floatArrayOf(.667f, 1f, .8f), multi8Scales(ReaderStyle()), .0001f)
+        assertArrayEquals(floatArrayOf(.3f, 1f, .3f), multi8Scales(ReaderStyle()), .0001f)
         assertArrayEquals(floatArrayOf(.4f, .5f, 1.1f),
             multi8Scales(ReaderStyle(rate = 2f, piperNoise = .4f, piperRhythm = 1.1f)), .0001f)
         val weights = DoubleArray(8) { if (it == 2) .25 else if (it == 3) .75 else 0.0 }
