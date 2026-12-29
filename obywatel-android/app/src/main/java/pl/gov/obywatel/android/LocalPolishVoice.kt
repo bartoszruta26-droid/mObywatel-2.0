@@ -414,16 +414,9 @@ internal object LocalPolishVoice {
                                 val input = if (step == 0) text else singleInput
                                 val positions = if (step > 0) singlePosition
                                     else LongArray(input.size) { if (input[it] >= 6561L) 0L else it - 1L }
-                                val vector = longs(input).use { ids -> longs(positions).use { pos ->
-                                    embedInputs["input_ids"] = ids
-                                    embedInputs["position_ids"] = pos
-                                    embed.run(embedInputs, options).use { it.tensor(0).samples() }
-                                } }
-                                val values = if (step == 0) encoded.tensor(0).samples() + vector else vector
-                                val count = values.size / width.toInt()
-                                length += count
-                                val next = floats(values, 1, count.toLong(), width).use { embeddings ->
-                                    longs(LongArray(length) { 1L }).use { mask ->
+                                fun infer(embeddings: OnnxTensor, count: Int): OrtSession.Result {
+                                    length += count
+                                    return longs(LongArray(length) { 1L }).use { mask ->
                                         inputs["inputs_embeds"] = embeddings
                                         inputs["attention_mask"] = mask
                                         for (i in cacheNames.indices) {
@@ -432,6 +425,24 @@ internal object LocalPolishVoice {
                                         model.run(inputs, options)
                                     }
                                 }
+                                val next = longs(input).use { ids -> longs(positions).use { pos ->
+                                    embedInputs["input_ids"] = ids
+                                    embedInputs["position_ids"] = pos
+                                    embed.run(embedInputs, options).use { result ->
+                                        val vector = result.tensor(0)
+                                        val shape = vector.info.shape
+                                        if (step > 0 && shape.contentEquals(longArrayOf(1, 1, width)) &&
+                                            vector.info.type == ai.onnxruntime.OnnxJavaType.FLOAT) {
+                                            // Keep the embedding result alive through synchronous inference.
+                                            infer(vector, 1)
+                                        } else {
+                                            val samples = vector.samples()
+                                            val values = if (step == 0) encoded.tensor(0).samples() + samples else samples
+                                            val count = values.size / width.toInt()
+                                            floats(values, 1, count.toLong(), width).use { infer(it, count) }
+                                        }
+                                    }
+                                } }
                                 // Transfer ownership before closing the old cache, so the new result
                                 // is still released by finally if closing the old result fails.
                                 val old = previous
