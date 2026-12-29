@@ -365,7 +365,7 @@ internal object LocalPolishVoice {
         }
         currentCoroutineContext().ensureActive()
         trace.add("$label: CPU")
-        return open(c, graph, style.copy(backend = "CPU")).use(run)
+        return execute("CPU")
     }
 
     suspend fun playReference(c: Context, slot: Int) {
