@@ -401,6 +401,7 @@ internal object LocalPolishVoice {
                     floats(floatArrayOf(style.emotion), 1).use { strength ->
                         floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
                             val limit = if (progress == null) 500 else PROBE_STEPS
+                            val inputs = HashMap<String, OnnxTensor>(64)
                             for (step in 0 until limit) {
                                 progress?.invoke("Generowanie mowy • krok ${step + 1} z maks. $limit")
                                 currentCoroutineContext().ensureActive()
@@ -416,7 +417,8 @@ internal object LocalPolishVoice {
                                 length += count
                                 val next = floats(values, 1, count.toLong(), width).use { embeddings ->
                                     longs(LongArray(length) { 1L }).use { mask ->
-                                        val inputs = mutableMapOf("inputs_embeds" to embeddings, "attention_mask" to mask)
+                                        inputs["inputs_embeds"] = embeddings
+                                        inputs["attention_mask"] = mask
                                         for (i in cacheNames.indices) {
                                             inputs[cacheNames[i]] = previous?.tensor(i+1) ?: empty
                                         }
