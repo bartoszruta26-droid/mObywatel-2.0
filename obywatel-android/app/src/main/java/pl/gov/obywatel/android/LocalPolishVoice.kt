@@ -393,6 +393,7 @@ internal object LocalPolishVoice {
             open(c, "embed_tokens", style).use { embed ->
                 progress?.invoke("Wczytywanie modelu językowego")
                 open(c, graph, style).use { model ->
+                    try {
                     floats(floatArrayOf(style.emotion), 1).use { strength ->
                         floats(FloatArray(0), 1, 16, 0, 64).use { empty ->
                             val limit = if (progress == null) 500 else PROBE_STEPS
@@ -435,9 +436,12 @@ internal object LocalPolishVoice {
                             }
                         }
                     }
-                    // Release the final KV cache before closing the model session.
-                    previous?.close()
-                    previous = null
+                    } finally {
+                        // Release KV cache even on cancellation or inference failure.
+                        val last = previous
+                        previous = null
+                        last?.close()
+                    }
                 }
             }
         } finally { previous?.close() }
