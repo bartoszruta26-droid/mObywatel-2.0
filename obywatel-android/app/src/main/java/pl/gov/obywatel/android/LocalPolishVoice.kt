@@ -575,6 +575,8 @@ internal object LocalPolishVoice {
                 val generationRetryKey = "XNNPACK-generation-$graph"
                 val generationCoolingDown = android.os.SystemClock.elapsedRealtime() <
                     (retryAt[generationRetryKey] ?: 0L)
+                trace.add("ONNX dostępne backendy: " + OrtEnvironment.getAvailableProviders().joinToString { it.name })
+                if (generationCoolingDown) trace.add("generacja: okres ochronny XNNPACK")
                 val generationBackend = if (selected.backend == "AUTO" &&
                     !generationCoolingDown &&
                     OrtEnvironment.getAvailableProviders().any { it.name == "XNNPACK" }) "XNNPACK"
@@ -600,6 +602,8 @@ internal object LocalPolishVoice {
                 ensureActive()
                 val decoderStart = now()
                 trace.add("generacja ${decoderStart - generationStart} ms")
+                trace.add("generacja: ${generated.size} tokenów, " +
+                    String.format(java.util.Locale.ROOT, "%.2f tokenów/s", generated.size * 1000.0 / (decoderStart - generationStart).coerceAtLeast(1L)))
                 memoryCheckpoint("przed dekoderem")
                 progress?.invoke("Dekodowanie dźwięku • ${generated.size} tokenów")
                 val wave = voiceStage(c, "conditional_decoder", selected, trace) { decoder ->
