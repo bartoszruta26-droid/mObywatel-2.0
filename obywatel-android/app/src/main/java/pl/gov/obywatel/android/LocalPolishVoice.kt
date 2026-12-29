@@ -383,8 +383,8 @@ internal object LocalPolishVoice {
     }
 
     private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
-        val tokens = mutableListOf(6561L)
-        val seen = hashSetOf(6561L)
+        val tokens = ArrayList<Long>(500).apply { add(6561L) }
+        val seen = HashSet<Long>(512).apply { add(6561L) }
         val width = encoded.tensor(0).info.shape.last()
         require(width in 1..Int.MAX_VALUE.toLong()) { "Nieprawidłowa szerokość osadzeń Chatterbox" }
         val cacheNames = Array(60) { i ->
@@ -454,7 +454,9 @@ internal object LocalPolishVoice {
                                 previous = next
                                 old?.close()
                                 val logits = next.tensor(0)
-                                val size = logits.info.shape.last().toInt()
+                                val vocabulary = logits.info.shape.last()
+                                require(vocabulary in 1..Int.MAX_VALUE.toLong()) { "Nieprawidłowy słownik Chatterbox" }
+                                val size = vocabulary.toInt()
                                 val scores = logits.floatBuffer
                                 require(size > 0 && scores.limit() >= size) { "Nieprawidłowy rozmiar logitów Chatterbox" }
                                 val offset = scores.limit() - size
