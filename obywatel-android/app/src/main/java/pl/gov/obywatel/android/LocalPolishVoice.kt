@@ -384,7 +384,7 @@ internal object LocalPolishVoice {
 
     private suspend fun generate(c: Context, encoded: EncodedVoice, text: LongArray, graph: String, style: ReaderStyle, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): LongArray {
         val tokens = ArrayList<Long>(500).apply { add(6561L) }
-        val seen = HashSet<Long>(512).apply { add(6561L) }
+        val seen = java.util.BitSet().apply { set(6561) }
         val width = encoded.tensor(0).info.shape.last()
         require(width in 1..Int.MAX_VALUE.toLong()) { "Nieprawidłowa szerokość osadzeń Chatterbox" }
         val cacheNames = Array(60) { i ->
@@ -465,7 +465,7 @@ internal object LocalPolishVoice {
                                 for (index in 0 until size) {
                                     val value = scores.get(offset + index)
                                     if (!value.isFinite()) continue
-                                    val score = if (index.toLong() !in seen) value else if (value < 0) value * 1.2f else value / 1.2f
+                                    val score = if (!seen.get(index)) value else if (value < 0) value * 1.2f else value / 1.2f
                                     if (best == -1 || score > bestScore) {
                                         best = index
                                         bestScore = score
@@ -474,7 +474,7 @@ internal object LocalPolishVoice {
                                 check(best >= 0) { "Brak skończonych wyników modelu Chatterbox" }
                                 if (best == 6562) break
                                 tokens.add(best.toLong())
-                                seen.add(best.toLong())
+                                seen.set(best)
                             }
                         }
                     }
