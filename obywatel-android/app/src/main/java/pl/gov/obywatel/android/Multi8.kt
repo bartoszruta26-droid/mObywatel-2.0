@@ -397,7 +397,9 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                     if (testing && selectedBackend != requested)
                         error("Za mało wolnej pamięci lub brak sterownika")
                     suspend fun speak(mode: String): Pair<FloatArray, String> {
-                        val workers = if (style.backend=="AUTO" && mode==requested)
+                        val workers = if (style.backend=="PIPER_AUTO" && mode==requested)
+                            pref(c).getInt(stockKey()+"-workers",style.threads).coerceIn(1,7)
+                            else if (style.backend=="AUTO" && mode==requested)
                             pref(c).getInt("multi8Workers-${BuildConfig.VERSION_CODE}",style.threads).coerceIn(1,7)
                             else style.threads
                         // Use exact lengths only. Padding would alter the VITS sequence mask.
@@ -468,7 +470,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 else backends().filterNot { quick && it.endsWith("_FIXED") }
             if (!quick && style.stockSid != null)
                 notes.add("DEC = stały dekoder i dynamiczna część na CPU. HTP wymaga osobnego modelu kwantowanego.")
-            for (backend in engines) for (workers in (if (style.stockSid == null && !quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4,5,6,7) else listOf(style.threads))) {
+            for (backend in engines) for (workers in (if (!quick && backend in listOf("CPU","XNNPACK")) listOf(2,3,4,5,6,7) else listOf(style.threads))) {
                 currentCoroutineContext().ensureActive()
                 val skipKey = stockKey()+"-skip-"+backend
                 val skip = pref(c).getString(skipKey,null)
@@ -524,6 +526,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
                 val cpu = results.firstOrNull { it.first == "CPU" }
                 val winner = if (cpu != null && best.third >= cpu.third * .95) cpu else best
                 pref(c).edit().putString(stockKey(),winner.first)
+                    .putInt(stockKey()+"-workers",winner.second)
                     .putString(stockKey()+"-report",notes.joinToString("\n")).apply()
                 return "Wybrano ${winner.first} • " + results.joinToString { (name, _, rtf) ->
                     name + " " + java.lang.String.format(java.util.Locale.ROOT,"%.2f",rtf)
