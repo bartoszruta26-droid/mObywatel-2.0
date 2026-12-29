@@ -85,7 +85,14 @@ class PolishTtsService : TextToSpeechService() {
                 callback.error(TextToSpeech.ERROR_INVALID_REQUEST)
                 return
             }
-            if (callback.start(96000, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
+            // Android requires one fixed rate for the entire utterance.
+            val studio = try {
+                runBlocking(session) { this@PolishTtsService.readerStudioProbe() }
+                true
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { false }
+            catch (_: LinkageError) { false }
+            if (callback.start(if (studio) 96000 else 24000, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
             val buffer = ByteArray(callback.maxBufferSize.coerceAtMost(8192) and -2)
             check(buffer.isNotEmpty())
             runBlocking(session) {
@@ -100,15 +107,20 @@ class PolishTtsService : TextToSpeechService() {
                     try {
                         val phrasing = style.forPhrase(part)
                         LocalPolishVoice.render(this@PolishTtsService, ReaderScript.plain(part), wav, voices, graph = graph, style = phrasing)
-                        shapeVoice(wav, phrasing, part)
                         ensureActive()
-                        val tempo = (request.speechRate / 100.0).coerceIn(0.5, 2.0)
-                        val filter = (if (tempo == 1.0) "" else "atempo=$tempo,") +
-                            "aresample=96000:resampler=soxr:precision=28"
-                        val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",wav.path,
-                            "-af",filter,"-ac","1","-f","s16le",pcm.path))
-                        check(ReturnCode.isSuccess(result.returnCode) && pcm.length() > 0)
-                        pcm.inputStream().use { input ->
+                        if (studio) {
+                            shapeVoice(wav, phrasing, part)
+                            ensureActive()
+                            val tempo = (request.speechRate / 100.0).coerceIn(0.5, 2.0)
+                            val filter = (if (tempo == 1.0) "" else "atempo=$tempo,") +
+                                "aresample=96000:resampler=soxr:precision=28"
+                            val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",wav.path,
+                                "-af",filter,"-ac","1","-f","s16le",pcm.path))
+                            check(ReturnCode.isSuccess(result.returnCode) && pcm.length() > 0)
+                            }
+                        (if (studio) pcm else wav).inputStream().use { input ->
+                            // writeVoiceWave always emits PCM16 mono with a 44-byte header.
+                            if (!studio) java.io.DataInputStream(input).readFully(ByteArray(44))
                             while (true) {
                                 ensureActive()
                                 val n = input.read(buffer)

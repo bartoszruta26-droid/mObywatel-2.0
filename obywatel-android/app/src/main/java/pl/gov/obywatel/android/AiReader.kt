@@ -7,6 +7,9 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,11 +103,8 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     var clean by remember { mutableStateOf(prefs.getBoolean("cleanImport", true)) }
     var pendingSlot by rememberSaveable { mutableStateOf(-1) }
     var importReport by rememberSaveable { mutableStateOf("") }
-    val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        val slot = pendingSlot
-        pendingSlot = -1
-        expanded = true
-        cloneMode = true
+    var clips by rememberSaveable(style.slot) { mutableStateOf(arrayListOf<android.net.Uri>()) }
+    fun saveClips(slot: Int, uris: List<android.net.Uri>) {
         when {
             uris.isEmpty() -> importReport = "Nie wybrano nagrania"
             slot !in 0..7 || slot != style.slot -> importReport = "Wybierz profil i ponownie wskaż plik"
@@ -116,6 +116,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         val fallback = LocalPolishVoice.references(context, uris, clean, expectedSlot = slot)
                         val ms = LocalPolishVoice.durationMs(context, slot)
                         check(ms >= 3000) { "Nie potwierdzono zapisu próbki" }
+                        clips = arrayListOf()
                         importReport = "Głos ${slot + 1} • zapisano $ms ms" +
                             if (fallback) " • użyto WAV PCM bez odszumiania i SoXR" else ""
                     } catch (e: CancellationException) {
@@ -129,6 +130,22 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         throw e
                     }
                 }
+            }
+        }
+    }
+    val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val slot = pendingSlot
+        pendingSlot = -1
+        expanded = true
+        cloneMode = true
+        val combined = (clips + uris).distinct()
+        when {
+            slot != style.slot -> importReport = "Profil zmieniony. Wybierz nagrania ponownie."
+            uris.isEmpty() -> importReport = "Anulowano wybór"
+            combined.size > 3 -> importReport = "Możesz dodać maksymalnie trzy nagrania"
+            else -> {
+                clips = ArrayList(combined)
+                importReport = "Wybrano ${clips.size} z 3. Dodaj kolejne lub zapisz profil."
             }
         }
     }
@@ -309,15 +326,23 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("Mam zgodę na używanie wszystkich wybranych głosów do klonowania i odczytu.")
                 }
-                TextButton(enabled = consent && !busy && !systemVoice, onClick = {
+                TextButton(enabled = consent && !busy && !systemVoice && clips.size < 3, onClick = {
                     pendingSlot = style.slot
                     importVoice.launch(arrayOf("audio/*", "application/octet-stream"))
                 }) {
-                    Text("Wybierz lub zastąp próbkę")
+                    Text("Dodaj nagranie • ${clips.size}/3")
+                }
+                if (clips.isNotEmpty() && !systemVoice && !busy) {
+                    Text("Dodaj do trzech różnych nagrań tej samej osoby. Zapis zastąpi poprzednią próbkę w profilu ${style.slot + 1}.")
+                    OutlinedButton(enabled = consent, onClick = { saveClips(style.slot, clips.toList()) }) {
+                        Text("Zapisz profil • nagrania: ${clips.size}")
+                    }
+                    TextButton(onClick = { clips = arrayListOf(); importReport = "" }) { Text("Wyczyść wybór") }
                 }
                 TextButton(enabled = !busy, onClick = {
                     consent = false
                     style = style.copy(cast = emptyMap(), dialogue = -1)
+                    clips = arrayListOf()
                     setSystemVoice(false)
                     command("stop")
                     importReport = ""
@@ -331,11 +356,32 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 VoiceProbe(style, cloneLanguage, !busy && !saving, readyForTest && consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
                 Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. W aplikacji używany jest wybrany język. Głos systemowy pozostaje polski.")
                 Text("4. Po udanej próbie możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Switch(checked = systemVoice, enabled = systemVoice || (consent && !busy),
-                        onCheckedChange = { setSystemVoice(it) })
+                var askShare by remember(style.slot) { mutableStateOf(false) }
+                val blockReason = when {
+                    busy -> "Zakończ lub przerwij bieżący test."
+                    clips.isNotEmpty() -> "Zapisz profil lub wyczyść wybór nagrań."
+                    !readyForTest -> "Wybierz pobrany model i profil z zapisaną próbką."
+                    else -> ""
+                }
+                Row(modifier = Modifier.toggleable(value = systemVoice, role = Role.Switch,
+                    enabled = systemVoice || blockReason.isEmpty(),
+                    onValueChange = { if (it) askShare = true else setSystemVoice(false) }),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Switch(checked = systemVoice, enabled = systemVoice || blockReason.isEmpty(), onCheckedChange = null)
                     Text(" Udostępnij mój głos aplikacjom Androida")
                 }
+                if (!systemVoice && blockReason.isNotEmpty()) Text(blockReason)
+                if (askShare) AlertDialog(
+                    onDismissRequest = { askShare = false },
+                    title = { Text("Udostępnić głos ${style.slot + 1}?") },
+                    text = { Text("Potwierdzam zgodę na klonowanie i udostępnienie tego głosu. Inne aplikacje będą mogły generować i zapisywać dowolne wypowiedzi tym głosem.") },
+                    confirmButton = { TextButton(enabled = blockReason.isEmpty(), onClick = {
+                        askShare = false
+                        consent = true
+                        setSystemVoice(true)
+                    }) { Text("Zgadzam się i udostępniam") } },
+                    dismissButton = { TextButton(onClick = { askShare = false }) { Text("Anuluj") } }
+                )
                 if (systemVoice) {
                     Text("5. Wybierz preferowany silnik Lektor AI • Chatterbox PL, język polski i uruchom przykład. Przed wyłączeniem przywróć poprzedni silnik.")
                     TextButton(onClick = {
