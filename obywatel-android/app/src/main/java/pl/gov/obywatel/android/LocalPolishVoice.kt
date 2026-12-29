@@ -43,6 +43,7 @@ internal object LocalPolishVoice {
     private fun root(c: Context) = File(c.noBackupFilesDir, "chatter-pl").apply { mkdirs() }
     private fun sample(c: Context, slot: Int = c.readerStyle().slot) =
         File(root(c), if (slot == 0) "reference.f32" else "voice-$slot.f32")
+    fun durationMs(c: Context, slot: Int) = sample(c, slot).length() / 96L
     fun hasVoice(c: Context, slot: Int) = sample(c, slot).isFile
     private fun assets(graph: String) = listOf("tokenizer.json") +
         listOf("speech_encoder", "embed_tokens", graph, "conditional_decoder").flatMap { listOf("onnx/$it.onnx", "onnx/$it.onnx_data") }
@@ -89,15 +90,17 @@ internal object LocalPolishVoice {
 
     suspend fun reference(c: Context, uri: Uri?) = references(c, listOfNotNull(uri), true)
 
-    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean, emptySlot: Int? = null) = withContext(Dispatchers.IO) {
+    suspend fun references(c: Context, uris: List<Uri>, clean: Boolean, emptySlot: Int? = null, expectedSlot: Int? = null) = withContext(Dispatchers.IO) {
         lock.withLock {
             check(!SystemReader.enabled(c)) { "Wyłącz udostępnianie głosu przed zmianą" }
             val slot = c.readerStyle().slot
+            check(expectedSlot == null || expectedSlot == slot) { "Zmieniono profil. Wybierz nagranie ponownie." }
+            var fallback = false
             if (emptySlot != null) check(slot == emptySlot && !hasVoice(c, slot)) { "Wybierz pusty profil" }
             if (uris.isEmpty()) {
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
                 revisions[slot]++
-                return@withLock
+                return@withLock false
             }
             require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
             require(uris.size <= 3) { "Wybierz do trzech próbek tej samej osoby" }
@@ -106,7 +109,7 @@ internal object LocalPolishVoice {
                 val raw = File.createTempFile("source", ".audio", c.cacheDir)
                 val pcm = File(root(c), "stage.f32")
                 try {
-                    checkNotNull(c.contentResolver.openInputStream(uri)).use { input ->
+                    checkNotNull(c.contentResolver.openInputStream(uri)) { "Brak dostępu do pliku WAV" }.use { input ->
                         raw.outputStream().use { out ->
                             val buffer = ByteArray(32768)
                             while (true) {
@@ -123,18 +126,25 @@ internal object LocalPolishVoice {
                         (if (clean) "highpass=f=65,afftdn=nr=8:nf=-40:tn=1,silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB:start_silence=0.1," else "") +
                         "aresample=24000$resampler,afade=t=in:d=0.01",
                         "-f","f32le",pcm.path))
-                    val first = decode(":resampler=soxr:precision=28")
-                    val result = if (ReturnCode.isSuccess(first.returnCode)) first else decode("")
-                    check(ReturnCode.isSuccess(result.returnCode)) {
-                        "Nie można dekodować próbki. Spróbuj WAV PCM 16 bitów bez odszumiania."
+                    fun nativeClip(): FloatArray? {
+                        val first = decode(":resampler=soxr:precision=28")
+                        val result = if (ReturnCode.isSuccess(first.returnCode)) first else decode("")
+                        if (!ReturnCode.isSuccess(result.returnCode) || pcm.length() !in 288000L..960000L) return null
+                        val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                        return FloatArray(buffer.remaining()).also { buffer.get(it) }.takeIf { it.hasReaderSignal() }
                     }
-                    check(pcm.length() in 288000L..960000L) {
-                        "Po filtracji pozostało ${pcm.length() / 96} ms. Potrzeba minimum 3000 ms. Nagraj 6–10 sekund lub wyłącz odszumianie."
-                    }
+                    val decoded = try { nativeClip() }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: LinkageError) { null }
+                    catch (_: Exception) { null }
                     ensureActive()
-                    val buffer = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                    val values = FloatArray(buffer.remaining())
-                    buffer.get(values)
+                    val values = decoded ?: try {
+                        fallback = true
+                        ReaderWave.reference(raw)
+                    } catch (e: IllegalArgumentException) {
+                        error("Nie udało się odczytać próbki. Wybierz WAV PCM 16, 24 lub 32 bity, minimum 3 sekundy. " +
+                            (e.message?.takeUnless { it == "Failed requirement." } ?: ""))
+                    }
                     check(values.hasReaderSignal()) {
                         "Próbka zawiera ciszę lub nieprawidłowy sygnał"
                     }
@@ -149,9 +159,10 @@ internal object LocalPolishVoice {
                 val bytes = ByteBuffer.allocate(joined.size * 4).order(ByteOrder.LITTLE_ENDIAN)
                 bytes.asFloatBuffer().put(joined)
                 stage.writeBytes(bytes.array())
-                check(stage.renameTo(sample(c, slot)))
+                check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
                 revisions[slot]++
             } finally { stage.delete() }
+            fallback
         }
     }
 

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
 
@@ -45,7 +46,7 @@ internal fun AiReaderPanel(text: String) {
 private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("reader_voice", 0) }
     var guide by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
@@ -58,7 +59,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     var target by remember { mutableStateOf("") }
     var speed by remember { mutableStateOf(prefs.getFloat("speed", 1f)) }
     var format by remember { mutableStateOf(AudioExport.WAV) }
-    var status by remember { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<Pair<ReadingJob, AudioExport>?>(null) }
     val languages = remember { mapOf("pl" to "Polski", "en" to "Angielski", "de" to "Niemiecki",
@@ -72,7 +73,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     val installer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refresh++
     }
-    var cloneMode by remember { mutableStateOf(false) }
+    var cloneMode by rememberSaveable { mutableStateOf(false) }
     var consent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     fun task(success: String, work: suspend () -> Unit) {
@@ -97,9 +98,38 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     }
     var style by remember { mutableStateOf(context.readerStyle()) }
     var clean by remember { mutableStateOf(prefs.getBoolean("cleanImport", true)) }
+    var pendingSlot by rememberSaveable { mutableStateOf(-1) }
+    var importReport by rememberSaveable { mutableStateOf("") }
     val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty() && consent && !systemVoice) task("Profil głosu zapisany w telefonie") {
-            LocalPolishVoice.references(context, uris, clean)
+        val slot = pendingSlot
+        pendingSlot = -1
+        expanded = true
+        cloneMode = true
+        when {
+            uris.isEmpty() -> importReport = "Nie wybrano nagrania"
+            slot !in 0..7 || slot != style.slot -> importReport = "Wybierz profil i ponownie wskaż plik"
+            systemVoice || busy -> importReport = "Wyłącz udostępnianie głosu i poczekaj na zakończenie pracy lektora"
+            else -> {
+                importReport = "Import do profilu ${slot + 1}…"
+                task("Zapisano próbkę") {
+                    try {
+                        val fallback = LocalPolishVoice.references(context, uris, clean, expectedSlot = slot)
+                        val ms = LocalPolishVoice.durationMs(context, slot)
+                        check(ms >= 3000) { "Nie potwierdzono zapisu próbki" }
+                        importReport = "Głos ${slot + 1} • zapisano $ms ms" +
+                            if (fallback) " • użyto WAV PCM bez odszumiania i SoXR" else ""
+                    } catch (e: CancellationException) {
+                        importReport = "Przerwano import"
+                        throw e
+                    } catch (e: Exception) {
+                        importReport = "Import nieudany • " + (e.message ?: e.javaClass.simpleName)
+                        throw e
+                    } catch (e: LinkageError) {
+                        importReport = "Błąd biblioteki audio"
+                        throw e
+                    }
+                }
+            }
         }
     }
     var dictionary by remember { mutableStateOf(prefs.getString(Pronunciation.KEY, "").orEmpty()) }
@@ -209,6 +239,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         it.toString() to ("Głos " + (it+1) + (if (label.isBlank()) "" else " • $label") +
                         if (LocalPolishVoice.hasVoice(context, it)) " • zapisany" else " • pusty") }
                     ReaderChoice("Biblioteka", style.slot.toString(), profiles) {
+                        importReport = ""
                         prefs.edit().putInt("slot", it.toInt()).apply()
                         style = style.copy(slot = it.toInt(), dialogue = -1, cast = emptyMap())
                         consent = false
@@ -278,7 +309,10 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("Mam zgodę na używanie wszystkich wybranych głosów do klonowania i odczytu.")
                 }
-                TextButton(enabled = consent && !busy && !systemVoice, onClick = { importVoice.launch(arrayOf("audio/*")) }) {
+                TextButton(enabled = consent && !busy && !systemVoice, onClick = {
+                    pendingSlot = style.slot
+                    importVoice.launch(arrayOf("audio/*", "application/octet-stream"))
+                }) {
                     Text("Wybierz lub zastąp próbkę")
                 }
                 TextButton(enabled = !busy, onClick = {
@@ -286,11 +320,13 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     style = style.copy(cast = emptyMap(), dialogue = -1)
                     setSystemVoice(false)
                     command("stop")
+                    importReport = ""
                     task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
                 }) { Text("Usuń próbkę z aplikacji") }
                 if (status.isNotBlank()) Text(status)
+                if (importReport.isNotBlank()) Text(importReport)
                 val readyForTest = LocalPolishVoice.ready(context)
-                if (!readyForTest) Text(if (!LocalPolishVoice.installed(context, activeGraph)) "Brak plików wybranego modelu" else "Brak próbki w wybranym profilu")
+                if (!readyForTest && !busy && importReport.isBlank()) Text(if (!LocalPolishVoice.installed(context, activeGraph)) "Brak plików wybranego modelu" else "Brak próbki w wybranym profilu")
                 else if (!consent) Text("Potwierdź zgodę, aby uruchomić test")
                 VoiceProbe(style, cloneLanguage, readyForTest && consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
                 Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. W aplikacji używany jest wybrany język. Głos systemowy pozostaje polski.")

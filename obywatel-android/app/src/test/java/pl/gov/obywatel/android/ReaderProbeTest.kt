@@ -9,6 +9,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderProbeTest {
+    @Test fun importsPcmWithStereoAndDifferentRatesWithoutNativeLibraries() {
+        val tmp = File.createTempFile("voice", ".wav")
+        try {
+            for ((rate, bits) in listOf(44100 to 16, 48000 to 24, 24000 to 32)) {
+                val stride = 2 * bits / 8
+                val size = rate * 3 * stride
+                val b = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN)
+                b.put("RIFF".toByteArray()).putInt(size + 36).put("WAVEfmt ".toByteArray())
+                    .putInt(16).putShort(1).putShort(2).putInt(rate).putInt(rate * stride)
+                    .putShort(stride.toShort()).putShort(bits.toShort()).put("data".toByteArray()).putInt(size)
+                repeat(rate * 3) { frame ->
+                    repeat(2) {
+                        repeat(bits / 8 - 1) { b.put(0.toByte()) }
+                        b.put((if (frame % 100 < 50) -32 else 32).toByte())
+                    }
+                }
+                tmp.writeBytes(b.array())
+                val pcm = ReaderWave.reference(tmp)
+                assertEquals(72000, pcm.size)
+                assertTrue(pcm.hasReaderSignal())
+                assertEquals(-0.25f, pcm[10], 0.01f)
+                tmp.writeBytes(b.array().copyOf(100))
+                assertTrue(runCatching { ReaderWave.reference(tmp) }.isFailure)
+            }
+        } finally { tmp.delete() }
+    }
+
     @Test fun rejectsSilenceClicksOffsetAndInvalidSamples() {
         val samples = FloatArray(72000)
         assertFalse(samples.hasReaderSignal())

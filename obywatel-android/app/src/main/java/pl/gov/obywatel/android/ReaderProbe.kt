@@ -40,7 +40,9 @@ internal object ReaderProgress {
 internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, val frames: Long) {
     val seconds get() = frames.toDouble() / rate
     companion object {
-        fun read(file: File): ReaderWave = RandomAccessFile(file, "r").use { input ->
+        fun read(file: File): ReaderWave = header(file).first
+
+        private fun header(file: File): Pair<ReaderWave, Long> = RandomAccessFile(file, "r").use { input ->
             fun shortLE() = java.lang.Short.reverseBytes(input.readShort()).toInt() and 65535
             fun intLE() = Integer.reverseBytes(input.readInt())
             require(input.readInt() == 0x52494646)
@@ -50,6 +52,7 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
             var bits = 0
             var channels = 0
             var bytes = 0
+            var offset = 0L
             while (input.filePointer + 8 <= input.length()) {
                 val kind = input.readInt()
                 val size = intLE()
@@ -64,15 +67,57 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
                         rate = intLE()
                         input.skipBytes(6)
                         bits = shortLE()
+                        if (type == 65534) {
+                            require(size >= 40)
+                            input.skipBytes(8)
+                            require(intLE() == 1) { "Wymagany WAV PCM" }
+                        }
                     }
-                    0x64617461 -> { bytes = size; break }
+                    0x64617461 -> { bytes = size; offset = input.filePointer; break }
                 }
                 input.seek(end + (size and 1))
             }
             require(rate > 0 && bits in listOf(16,24,32) && channels in 1..2 && bytes > 0)
             val stride = channels * (bits / 8)
             require(bytes % stride == 0)
-            ReaderWave(rate, bits, channels, bytes.toLong()/stride)
+            ReaderWave(rate, bits, channels, bytes.toLong()/stride) to offset
+        }
+
+        // Bounded PCM path for devices without the native FFmpeg libraries.
+        fun reference(file: File): FloatArray {
+            val (wav, offset) = header(file)
+            require(wav.rate in 8000..192000)
+            val frames = minOf(wav.frames, wav.rate * 10L).toInt()
+            require(frames >= wav.rate * 3) { "WAV ma mniej niż 3 sekundy" }
+            val raw = ByteArray(frames * wav.channels * (wav.bits / 8))
+            RandomAccessFile(file, "r").use { it.seek(offset); it.readFully(raw) }
+            val data = java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            fun next(): Float = when (wav.bits) {
+                16 -> data.short / 32768f
+                24 -> ((data.get().toInt() and 255) or (data.short.toInt() shl 8)) / 8388608f
+                else -> data.int / 2147483648f
+            }
+            val mono = FloatArray(frames) { if (wav.channels == 1) next() else (next() + next()) * 0.5f }
+            if (wav.rate == 24000) return mono
+            val cutoff = minOf(1.0, 24000.0 / wav.rate)
+            val kernels = Array(256) { phase ->
+                val weights = DoubleArray(64) { tap ->
+                    val x = tap - 31 - phase / 256.0
+                    val a = Math.PI * x
+                    val sinc = if (x == 0.0) cutoff else Math.sin(a * cutoff) / a
+                    sinc * (0.5 + 0.5 * Math.cos(a / 32))
+                }
+                val sum = weights.sum()
+                FloatArray(64) { (weights[it] / sum).toFloat() }
+            }
+            return FloatArray((frames * 24000L / wav.rate).toInt()) { i ->
+                val pos = i * wav.rate.toLong()
+                val base = (pos / 24000).toInt() - 31
+                val weights = kernels[(pos % 24000 * 256 / 24000).toInt()]
+                var value = 0f
+                for (j in weights.indices) if (base + j in mono.indices) value += mono[base + j] * weights[j]
+                value.coerceIn(-1f, 1f)
+            }
         }
     }
 }
