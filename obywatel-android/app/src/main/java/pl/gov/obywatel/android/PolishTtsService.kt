@@ -19,11 +19,12 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal object SystemReader {
     private val current = AtomicReference<Job?>(null)
+    fun ready(c: Context) = PiperLibrary.selected(c, c.readerStyle().slot) != null || LocalPolishVoice.ready(c)
     fun enabled(c: Context) = c.packageManager.getComponentEnabledSetting(
         ComponentName(c, PolishTtsService::class.java)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
     fun configure(c: Context, enable: Boolean) {
-        if (enable) check(LocalPolishVoice.ready(c)) { "Najpierw pobierz modele i dodaj próbkę" }
+        if (enable) check(SystemReader.ready(c)) { "Najpierw pobierz modele i dodaj próbkę" }
         c.packageManager.setComponentEnabledSetting(ComponentName(c, PolishTtsService::class.java),
             if (enable) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
             PackageManager.DONT_KILL_APP)
@@ -38,7 +39,7 @@ internal object SystemReader {
 class PolishTtsDataActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val ready = SystemReader.enabled(this) && LocalPolishVoice.ready(this)
+        val ready = SystemReader.enabled(this) && SystemReader.ready(this)
         val result = Intent()
         if (intent.action == TextToSpeech.Engine.ACTION_CHECK_TTS_DATA) {
             result.putStringArrayListExtra(TextToSpeech.Engine.EXTRA_AVAILABLE_VOICES,
@@ -59,7 +60,7 @@ class PolishTtsService : TextToSpeechService() {
 
     override fun onIsLanguageAvailable(lang: String?, country: String?, variant: String?): Int {
         if (!lang.equals("pol", true) && !lang.equals("pl", true)) return TextToSpeech.LANG_NOT_SUPPORTED
-        if (!SystemReader.enabled(this) || !LocalPolishVoice.ready(this)) return TextToSpeech.LANG_MISSING_DATA
+        if (!SystemReader.enabled(this) || !SystemReader.ready(this)) return TextToSpeech.LANG_MISSING_DATA
         return if (country.equals("POL", true) || country.equals("PL", true))
             TextToSpeech.LANG_COUNTRY_AVAILABLE else TextToSpeech.LANG_AVAILABLE
     }
@@ -97,7 +98,7 @@ class PolishTtsService : TextToSpeechService() {
                     val wav = File.createTempFile("tts-", ".wav", cacheDir)
                     try {
                         val phrasing = style.forPhrase(part)
-                        LocalPolishVoice.render(this@PolishTtsService, ReaderScript.plain(part), wav, voices, graph = graph, style = phrasing)
+                        LocalPolishVoice.readSelected(this@PolishTtsService, ReaderScript.plain(part), wav, voices, "pl", graph, phrasing)
                         ensureActive()
                         val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
                         try {

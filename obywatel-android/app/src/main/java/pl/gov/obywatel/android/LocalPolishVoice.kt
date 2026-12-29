@@ -37,6 +37,7 @@ internal object LocalPolishVoice {
     private val revisions = LongArray(8)
     class Session(val allowBenchmark: Boolean = true) : AutoCloseable {
         val speakers = SpeakerCache<EncodedVoice>()
+        val piper = WarmGraph<PiperVoice>()
         val embeddings = WarmGraph<OrtSession>()
         val generator = WarmGraph<OrtSession>()
         fun cool() {
@@ -45,7 +46,7 @@ internal object LocalPolishVoice {
         var tokenizer: JSONObject? = null
         override fun close() {
             tokenizer = null
-            try { cool() } finally { speakers.close() }
+            try { cool() } finally { try { piper.close() } finally { speakers.close() } }
         }
     }
     val diagnostic = kotlinx.coroutines.flow.MutableStateFlow("")
@@ -270,6 +271,7 @@ internal object LocalPolishVoice {
             var fallback = false
             if (emptySlot != null) check(slot == emptySlot && !hasVoice(c, slot)) { "Wybierz pusty profil" }
             if (uris.isEmpty()) {
+                PiperLibrary.erase(c, slot)
                 check(originals(c, slot).deleteRecursively()) { "Nie udało się usunąć nagrań" }
                 VoiceProfileStore.erase(profile(c, slot))
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
@@ -333,6 +335,7 @@ internal object LocalPolishVoice {
                 val stage = File(root(c), "joined.f32")
                 try {
                     stage.writeBytes(VoiceTakes.pack(clips))
+                    PiperLibrary.erase(c, slot)
                     VoiceProfileStore.erase(profile(c, slot))
                     check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
                     revisions[slot]++
@@ -559,6 +562,41 @@ internal object LocalPolishVoice {
         currentCoroutineContext().ensureActive()
         trace.add("$label: CPU")
         return execute("CPU")
+    }
+
+    suspend fun <T> withSource(c: Context, slot: Int, block: suspend (ByteArray) -> T): T =
+        lock.withLock {
+            check(slot in 0..7 && sample(c, slot).isFile) { "Brak nagrań w profilu" }
+            block(sample(c, slot).readBytes())
+        }
+
+    suspend fun vector(c: Context, samples: FloatArray): FloatArray = lock.withLock {
+        val clip = samples.copyOf(minOf(samples.size, 240000))
+        open(c, "speech_encoder", ReaderStyle(backend = "CPU")).use { encoder ->
+            floats(clip, 1L, clip.size.toLong()).use { audio ->
+                encoder.run(mapOf("audio_values" to audio)).use { it.tensor(2).samples() }
+            }
+        }
+    }
+
+    suspend fun readSelected(c: Context, text: String, output: File, session: Session,
+        language: String, graph: String, style: ReaderStyle) {
+        val q = PiperLibrary.selected(c, style.slot)
+        if (q == null) {
+            render(c, text, output, session, language, graph, style)
+            return
+        }
+        check(language == "pl") { "Ten głos Piper obsługuje język polski" }
+        withContext(Dispatchers.Default) {
+            val start = android.os.SystemClock.elapsedRealtime()
+            val key = "${style.slot}/$q"
+            session.piper.run(key, { PiperLibrary.open(c, style.slot, q) }) { piper ->
+                val pcm = piper.speak(text)
+                ensureActive()
+                writeVoiceWave(pcm, output)
+                diagnostic.value = "Piper $q • " + synthesisReport(android.os.SystemClock.elapsedRealtime() - start, pcm.size)
+            }
+        }
     }
 
     suspend fun playReference(c: Context, slot: Int) {

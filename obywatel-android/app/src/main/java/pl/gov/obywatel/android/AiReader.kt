@@ -27,7 +27,7 @@ internal fun readerCommand(text: String?) = when (text?.trim()?.lowercase()?.tri
 }
 
 @Composable
-private fun ReaderChoice(label: String, value: String, options: Map<String, String>, select: (String) -> Unit) {
+internal fun ReaderChoice(label: String, value: String, options: Map<String, String>, select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { open = true }) { Text("$label • ${options[value] ?: value} ▾") }
@@ -252,12 +252,12 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     cloneMode = it
                     consent = false
                 })
-                Text(" Chatterbox • własny głos lokalnie (eksperymentalne)")
+                Text(" Chatterbox i Piper • własny głos lokalnie")
             }
             if (cloneMode) {
                 val lastReport by LocalPolishVoice.diagnostic.collectAsState()
                 if (lastReport.isNotBlank()) {
-                    Text("Ostatni fragment Chatterbox • $lastReport")
+                    Text("Ostatni fragment głosu • $lastReport")
                     Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
                 }
                 Text("Kopia Chatterbox po odinstalowaniu • wybierz lokalny folder Dokumenty/Modele AI. Bez nagrań i profili głosu. Pozostań na ekranie do zakończenia.")
@@ -415,9 +415,10 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     command("stop")
                     importReport = ""
                     task("Usunięto kopię próbki z aplikacji") { LocalPolishVoice.reference(context, null) }
-                }) { Text("Usuń próbkę z aplikacji") }
+                }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
+                PiperPanel(style, consent, systemVoice, busy || saving, { busy = it })
                 val readyForTest = LocalPolishVoice.ready(context)
                 if (!readyForTest && !busy && importReport.isBlank()) Text(if (!LocalPolishVoice.installed(context, activeGraph)) "Brak plików wybranego modelu" else "Brak próbki w wybranym profilu")
                 else if (!consent) Text("Potwierdź zgodę, aby uruchomić test")
@@ -428,7 +429,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 val blockReason = when {
                     busy -> "Zakończ lub przerwij bieżący test."
                     clips.isNotEmpty() -> "Zapisz profil lub wyczyść wybór nagrań."
-                    !readyForTest -> "Wybierz pobrany model i profil z zapisaną próbką."
+                    !SystemReader.ready(context) -> "Wybierz pobrany model i profil z zapisaną próbką."
                     else -> ""
                 }
                 Row(modifier = Modifier.toggleable(value = systemVoice, role = Role.Switch,
@@ -451,7 +452,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     dismissButton = { TextButton(onClick = { askShare = false }) { Text("Anuluj") } }
                 )
                 if (systemVoice) {
-                    Text("5. Wybierz preferowany silnik Lektor AI • Chatterbox PL, język polski i uruchom przykład. Przed wyłączeniem przywróć poprzedni silnik.")
+                    Text("5. Wybierz preferowany silnik Lektor AI • Chatterbox i Piper PL, język polski i uruchom przykład. Przed wyłączeniem przywróć poprzedni silnik.")
                     TextButton(onClick = {
                         runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
                             .onFailure { status = "W ustawieniach Androida wyszukaj Synteza mowy" }
