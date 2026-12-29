@@ -435,6 +435,9 @@ internal object LocalPolishVoice {
                             }
                         }
                     }
+                    // Release the final KV cache before closing the model session.
+                    previous?.close()
+                    previous = null
                 }
             }
         } finally { previous?.close() }
