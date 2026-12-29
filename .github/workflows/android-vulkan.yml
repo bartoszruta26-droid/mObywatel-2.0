@@ -121,7 +121,20 @@ jobs:
           # The dedicated ARM64 build uses the QNN-enabled ONNX Runtime AAR.
           grep -Fx 'lib/arm64-v8a/libonnxruntime.so' "$RUNNER_TEMP/vulkan-apk-files.txt"
           grep -Fx 'lib/arm64-v8a/libonnxruntime4j_jni.so' "$RUNNER_TEMP/vulkan-apk-files.txt"
-          grep -E '^lib/arm64-v8a/libQnn.*\.so
+          grep -E '^lib/arm64-v8a/libQnn.*\.so$' "$RUNNER_TEMP/vulkan-apk-files.txt" | tee "$RUNNER_TEMP/qnn-native-libs.txt"
+          if grep -Eq '^lib/(x86|x86_64|armeabi-v7a)/' "$RUNNER_TEMP/vulkan-apk-files.txt"; then
+            echo "::error::Vulkan tablet APK must contain only ARM64 native code"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          cp "$apk" mObywatelska-Vulkan.apk
+          sha256sum mObywatelska-Vulkan.apk | tee mObywatelska-Vulkan.apk.sha256
+          {
+            echo "## Xiaomi Pad 6 / ARM64 Vulkan"
+            echo "Commit: $GITHUB_SHA"
+            echo "Vulkan native link and ONNX/QNN package inspected."
+            echo "Actual Adreno/DSP/HTP operator offload requires testing on the tablet."
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: mObywatelska-Vulkan.apk
@@ -150,27 +163,3 @@ jobs:
             mObywatelska-Vulkan.apk
             mObywatelska-Vulkan.apk.sha256
           fail_on_unmatched_files: true
-
- "$RUNNER_TEMP/vulkan-apk-files.txt" | tee "$RUNNER_TEMP/qnn-native-libs.txt"
-          if grep -Eq '^lib/(x86|x86_64|armeabi-v7a)/' "$RUNNER_TEMP/vulkan-apk-files.txt"; then
-            echo "::error::Vulkan tablet APK must contain only ARM64 native code"
-            exit 1
-          fi
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
-          cp "$apk" mObywatelska-Vulkan.apk
-          sha256sum mObywatelska-Vulkan.apk | tee mObywatelska-Vulkan.apk.sha256
-          {
-            echo "## Xiaomi Pad 6 / ARM64 Vulkan"
-            echo "Commit: $GITHUB_SHA"
-            echo "Vulkan native link and ONNX/QNN package inspected."
-            echo "Actual Adreno/DSP/HTP operator offload requires testing on the tablet."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mObywatelska-Vulkan.apk
-          archive: false
-          path: mObywatelska-Vulkan.apk
-          if-no-files-found: error
-          retention-days: 7
-
-# Integrated main build: Android integration hub #1197.
