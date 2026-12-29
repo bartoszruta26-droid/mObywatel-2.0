@@ -420,8 +420,11 @@ internal object LocalPolishVoice {
                                         model.run(inputs, options)
                                     }
                                 }
-                                previous?.close()
+                                // Transfer ownership before closing the old cache, so the new result
+                                // is still released by finally if closing the old result fails.
+                                val old = previous
                                 previous = next
+                                old?.close()
                                 val logits = next.tensor(0)
                                 val size = logits.info.shape.last().toInt()
                                 val scores = logits.floatBuffer
