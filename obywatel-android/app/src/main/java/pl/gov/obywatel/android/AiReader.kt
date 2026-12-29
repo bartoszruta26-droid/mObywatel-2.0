@@ -70,6 +70,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
         "cs" to "Czeski", "sk" to "Słowacki", "bg" to "Bułgarski", "hr" to "Chorwacki", "sl" to "Słoweński", "pt" to "Portugalski", "ru" to "Rosyjski") }
     var activeGraph by remember { mutableStateOf(LocalPolishVoice.active(context)) }
     var graph by remember { mutableStateOf(activeGraph) }
+    var autoPrecision by remember { mutableStateOf(LocalPolishVoice.automatic(context)) }
     var cloneLanguage by remember { mutableStateOf("pl") }
     var voiceLanguages by remember { mutableStateOf(emptyMap<String, String>()) }
     var defaultEngine by remember { mutableStateOf("") }
@@ -228,6 +229,20 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
                 }
                 Text("1. Modele Chatterbox Multilingual z Hugging Face. Pobieraj przez Wi-Fi i zostaw ekran otwarty. Warianty współdzielą część plików.")
+                LaunchedEffect(busy, autoPrecision) {
+                    if (!busy) activeGraph = LocalPolishVoice.active(context)
+                }
+                if (!busy) ReaderChoice("Precyzja", if (autoPrecision) "AUTO" else "manual",
+                    mapOf("AUTO" to "AUTO • preferuj Q4", "manual" to "Ręcznie")) { choice ->
+                    if (choice == "AUTO") {
+                        LocalPolishVoice.useAutomatic(context)
+                        autoPrecision = true
+                    } else if (LocalPolishVoice.installed(context, activeGraph)) {
+                        LocalPolishVoice.activate(context, activeGraph)
+                        autoPrecision = false
+                    } else status = "Pobierz i aktywuj wybrany model"
+                }
+                if (autoPrecision) Text("AUTO wybiera Q4, gdy jest zainstalowany. Jeśli dostępny jest tylko FP32, używa FP32.")
                 Text("Wybrany wariant: ${LocalPolishVoice.models[activeGraph]}")
                 if (!busy) ReaderChoice("Wariant", graph, LocalPolishVoice.models) { graph = it }
                 if (graph == "language_model") Text("FP32 wymaga więcej RAM. Na słabszym urządzeniu zacznij od Q4.")
@@ -240,7 +255,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Pobierz wybrany model") }
                 else OutlinedButton(enabled = !busy && activeGraph != graph, onClick = {
                     runCatching { LocalPolishVoice.activate(context, graph) }
-                        .onSuccess { activeGraph = graph; status = "Model aktywny przy następnym odczycie" }
+                        .onSuccess { autoPrecision = false; activeGraph = graph; status = "Model aktywny przy następnym odczycie" }
                         .onFailure { status = "Sprawdź pliki modelu" }
                 }) { Text(if (activeGraph == graph) "Pliki modelu aktywne" else "Aktywuj model") }
                 ReaderChoice("Język Chatterbox", cloneLanguage, languages.filterKeys { it in listOf("pl","en","ru") }) {
@@ -594,7 +609,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
         Text("Tryb Pad 6 próbuje NNAPI dla kodera i dekodera przy dostępnym RAM i niskiej temperaturze. Sterownik wybiera układ. Po błędzie aplikacja wraca do CPU na 2 minuty.")
         val diagnosticPrefs = remember(context) { context.getSharedPreferences("reader_voice", 0) }
         var operatorProfiling by remember(diagnosticPrefs) {
-            mutableStateOf(diagnosticPrefs.getBoolean("operator_profiling", false))
+            mutableStateOf(diagnosticPrefs.getBoolean("operator_profiling", true))
         }
         Row {
             Checkbox(checked = operatorProfiling, enabled = !busy, onCheckedChange = {
@@ -660,7 +675,7 @@ private fun VoiceProbe(style: ReaderStyle, language: String, studioEnabled: Bool
             delay(500)
         }
     }
-    var useSettings by remember(style.backend) { mutableStateOf(false) }
+    var useSettings by remember(style.backend) { mutableStateOf(true) }
     var studioReport by remember { mutableStateOf("") }
     if (probe == null) {
         TextButton(enabled = enabled, onClick = {

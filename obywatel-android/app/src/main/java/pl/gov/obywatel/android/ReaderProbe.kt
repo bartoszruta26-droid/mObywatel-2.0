@@ -190,7 +190,9 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
             val original = ReaderWave.read(raw)
             check(original.rate == 24000 && original.channels == 1)
             progress("Odtwarzanie głosu • 24 kHz")
-            StudioPlayback().playFile(raw) {}
+            var startDelayMs = 0L
+            StudioPlayback { startDelayMs = SystemClock.elapsedRealtime() - start }.playFile(raw) {}
+            reports.add("Do startu odtwarzacza • $startDelayMs ms (bez opóźnienia głośnika lub Bluetooth)")
             val total = SystemClock.elapsedRealtime() - start
             reports.add(String.format(Locale.forLanguageTag("pl-PL"),
                 "Synteza %.2f s • RTF %.2f • łącznie %.2f s • WAV %.2f s",

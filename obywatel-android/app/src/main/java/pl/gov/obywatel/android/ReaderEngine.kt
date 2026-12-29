@@ -202,7 +202,7 @@ internal fun readerEncoding(format: AudioExport): Array<String> {
         "-c:a", format.codec, *extras)
 }
 
-internal class StudioPlayback {
+internal class StudioPlayback(private val onStart: (() -> Unit)? = null) {
     private var fallback = false
     suspend fun play(input: File, ready: suspend () -> Unit) {
         var started = false
@@ -251,6 +251,7 @@ internal class StudioPlayback {
             ready()
             currentCoroutineContext().ensureActive()
             player.start()
+            onStart?.invoke()
             check(withTimeoutOrNull(300000L) { done.await() } != null) { "Przekroczono czas odtwarzania" }
         } finally { player.release() }
     }

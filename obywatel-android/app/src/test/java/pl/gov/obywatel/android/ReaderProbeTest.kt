@@ -10,6 +10,16 @@ import org.junit.Test
 import kotlinx.coroutines.*
 
 class ReaderProbeTest {
+    @Test fun automaticPrecisionPrefersInstalledQ4AndRespectsManualSelection() {
+        assertEquals("language_model_q4", readerPrecision(null, true, true))
+        assertEquals("language_model_q4", readerPrecision(null, false, false))
+        assertEquals("language_model", readerPrecision(null, false, true))
+        assertEquals("language_model", readerPrecision("language_model", true, true))
+        assertEquals("language_model_q4", readerPrecision("language_model_q4", false, true))
+        assertEquals("AUTO", ReaderStyle().backend)
+        assertEquals(4, ReaderStyle().threads)
+    }
+
     @Test fun audioAcceleratorsAreNeverReportedAsTokenGenerators() {
         for (mode in listOf("PAD", "NNAPI", "QNN", "CPU")) {
             assertEquals("CPU", readerGenerationBackend(mode, false, true))

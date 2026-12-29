@@ -19,6 +19,12 @@ import java.nio.*
 internal fun readerGenerationBackend(requested: String, coolingDown: Boolean, hasXnnpack: Boolean): String =
     if (!coolingDown && hasXnnpack && requested in listOf("AUTO", "XNNPACK")) "XNNPACK" else "CPU"
 
+internal fun readerPrecision(manual: String?, q4: Boolean, fp32: Boolean): String = when {
+    manual == "language_model" || manual == "language_model_q4" -> manual
+    q4 || !fp32 -> "language_model_q4"
+    else -> "language_model"
+}
+
 internal object LocalPolishVoice {
     private val lock = Mutex()
     private val revisions = LongArray(8)
@@ -38,8 +44,15 @@ internal object LocalPolishVoice {
         "embed_tokens.onnx" to 13286L, "embed_tokens.onnx_data" to 68390912L,
         "conditional_decoder.onnx" to 6350448L, "conditional_decoder.onnx_data" to 533970816L,
         "speech_encoder.onnx" to 1184608L, "speech_encoder.onnx_data" to 591274880L)
-    fun active(c: Context) = c.getSharedPreferences("reader_voice", 0).getString("graph", null)
-        ?.takeIf { it in models } ?: "language_model_q4"
+    fun automatic(c: Context) = c.getSharedPreferences("reader_voice", 0).getString("graph", null).orEmpty() !in models.keys
+    fun active(c: Context): String {
+        val manual = c.getSharedPreferences("reader_voice", 0).getString("graph", null)
+        if (manual != null && manual in models) return manual
+        return readerPrecision(null, installed(c, "language_model_q4"), installed(c, "language_model"))
+    }
+    fun useAutomatic(c: Context) {
+        c.getSharedPreferences("reader_voice", 0).edit().remove("graph").apply()
+    }
     fun activate(c: Context, graph: String) {
         check(installed(c, graph)) { "Najpierw pobierz komplet plików" }
         c.getSharedPreferences("reader_voice", 0).edit().putString("graph", graph).apply()
@@ -282,15 +295,20 @@ internal object LocalPolishVoice {
     // Access only under lock. A failing graph does not disable the other one.
     private val retryAt = mutableMapOf<String, Long>()
     private suspend fun <T> voiceStage(c: Context, graph: String, style: ReaderStyle,
-        trace: MutableList<String>, run: (OrtSession) -> T): T {
+        trace: MutableList<String>, diagnosticRun: Boolean, run: (OrtSession) -> T): T {
         val label = if (graph == "speech_encoder") "wejście" else "wyjście"
         val prefs = c.getSharedPreferences("reader_voice", 0)
         val cacheKey = "race-v4-${BuildConfig.VERSION_CODE}-$graph-${style.slot}-${style.threads}"
         fun execute(id: String): T {
             val probe = if (id in QnnHtp.backends) QnnProbe(c.cacheDir) else null
             try {
-                return open(c, graph, style.copy(backend = id), probe).use { session ->
-                    val result = run(session)
+                // QNN's verifier already owns the session profiler.
+                val prefix = if (diagnosticRun && probe == null && prefs.getBoolean("operator_profiling", true))
+                    File(c.cacheDir, "ort-$graph-" + java.util.UUID.randomUUID()).path else null
+                return open(c, graph, style.copy(backend = id), probe, prefix).use { session ->
+                    val result = try { run(session) } finally {
+                        if (prefix != null) finishOperatorProfile(session, "$graph/$id", trace)
+                    }
                     try {
                         probe?.verify(session)
                         if (result is FloatArray) require(result.isNotEmpty() && result.all { it.isFinite() })
@@ -454,7 +472,7 @@ internal object LocalPolishVoice {
         var length = 0
         var maskValues = LongArray(0)
         fun profilePrefix(name: String): String? = if (progress != null &&
-            c.getSharedPreferences("reader_voice", 0).getBoolean("operator_profiling", false))
+            c.getSharedPreferences("reader_voice", 0).getBoolean("operator_profiling", true))
             File(c.cacheDir, "ort-$name-" + java.util.UUID.randomUUID()).path else null
         val embedProfile = profilePrefix("embed")
         val modelProfile = profilePrefix(graph)
@@ -623,7 +641,7 @@ internal object LocalPolishVoice {
                 } else {
                     progress?.invoke("Analiza próbki głosu")
                     val pcm = ByteBuffer.wrap(source).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                    val result = voiceStage(c, "speech_encoder", selected, trace) { encoder ->
+                    val result = voiceStage(c, "speech_encoder", selected, trace, progress != null) { encoder ->
                         OnnxTensor.createTensor(env, pcm.duplicate(), longArrayOf(1, pcm.remaining().toLong())).use {
                             encoder.run(mapOf("audio_values" to it), options)
                         }
@@ -678,7 +696,7 @@ internal object LocalPolishVoice {
                     String.format(java.util.Locale.ROOT, "%.2f tokenów/s", generated.size * 1000.0 / (decoderStart - generationStart).coerceAtLeast(1L)))
                 memoryCheckpoint("przed dekoderem")
                 progress?.invoke("Dekodowanie dźwięku • ${generated.size} tokenów")
-                val wave = voiceStage(c, "conditional_decoder", selected, trace) { decoder ->
+                val wave = voiceStage(c, "conditional_decoder", selected, trace, progress != null) { decoder ->
                     longs(prefix + generated).use { speech ->
                         decoder.run(mapOf("speech_tokens" to speech, "speaker_embeddings" to ref.tensor(2),
                             "speaker_features" to ref.tensor(3)), options).use { it.tensor(0).samples() }
