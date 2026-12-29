@@ -335,7 +335,7 @@ internal object LocalPolishVoice {
                 val stage = File(root(c), "joined.f32")
                 try {
                     stage.writeBytes(VoiceTakes.pack(clips))
-                    PiperLibrary.erase(c, slot)
+                    check(PiperQuality.entries.none { PiperLibrary.installed(c, slot, it) }) { "Profil zawiera modele Piper. Wybierz pusty profil lub świadomie usuń dotychczasowy głos." }
                     VoiceProfileStore.erase(profile(c, slot))
                     check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
                     revisions[slot]++
