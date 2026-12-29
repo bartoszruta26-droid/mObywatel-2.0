@@ -193,7 +193,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     var comparison by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf(false) }
     fun usesPersonalSamples() = (listOf(style.slot, style.dialogue) + style.cast.values).filter { it in 0..7 }.any {
-        Multi8.selected(context, it).blend != null
+        Multi8.selected(context, it).blend != null || prefs.contains("dsp-$it")
     }
     fun request() = if (cloneMode) {
         check(consent || !usesPersonalSamples()) { "Potwierdź zgodę na użycie głosu" }
@@ -326,7 +326,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }
                 }
                 Text("Wybierz głos bazowy albo dopasuj go do swoich nagrań. Podczas odczytu działa wyłącznie Piper.")
-                Text("Dodaj do 20 nagrań tej samej osoby, każde od 3 do 20 s. Enkoder porówna barwę, a dopasowanie zapisze proporcje głosów Multi8.")
+                Text("Dodaj do 20 nagrań tej samej osoby, każde od 3 do 20 s. Analiza DSP zapisze korekcję barwy dla wybranego głosu Multi8.")
                 if (!systemVoice && !busy) {
                     val nameKey = "voiceName-" + style.slot
                     var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
@@ -439,6 +439,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
+                ReadingPlanPanel(style, !busy && !saving) { style = it; context.saveStyle(it) }
                 Multi8Panel(style, consent, busy || saving, systemVoice, { busy = it }) { refresh++ }
                 if (showLegacyReader) {
                 PiperColorPanel(style.slot, consent, busy || saving, systemVoice, engines, refresh) { refresh++ }

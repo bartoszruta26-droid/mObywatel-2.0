@@ -275,7 +275,8 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
                             }
                             check(originals(c, slot).deleteRecursively() && dir.renameTo(originals(c, slot)))
                             check(File(originals(c, slot), pcm.name).renameTo(sample(c, slot)))
-                            revisions[slot]++
+                            c.getSharedPreferences("reader_voice",0).edit().remove("dsp-$slot").apply()
+                    revisions[slot]++
                             prefs.edit().putString("voiceName-$slot", name).apply()
                             bindings[slot]?.let { PiperSource.save(c, slot, PiperSource(Multi8.ENGINE, it)) }
                             restored++
@@ -303,7 +304,8 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
                 check(originals(c, slot).deleteRecursively()) { "Nie udało się usunąć nagrań" }
                 VoiceProfileStore.erase(profile(c, slot))
                 check(!sample(c, slot).exists() || sample(c, slot).delete())
-                revisions[slot]++
+                c.getSharedPreferences("reader_voice",0).edit().remove("dsp-$slot").apply()
+                    revisions[slot]++
                 return@withLock false
             }
             require(uris.distinct().size == uris.size) { "Wybierz różne pliki" }
@@ -384,7 +386,8 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
                             ensureActive()
                             VoiceProfileStore.erase(profile(c, slot))
                             check(stage.renameTo(sample(c, slot))) { "Nie udało się rozszerzyć profilu" }
-                            revisions[slot]++
+                            c.getSharedPreferences("reader_voice",0).edit().remove("dsp-$slot").apply()
+                    revisions[slot]++
                         } catch (e: Throwable) {
                             moved.forEach { it.delete() }
                             throw e
@@ -394,6 +397,7 @@ private suspend fun installAssets(c: Context, paths: List<String>, progress: sus
                     VoiceProfileStore.erase(profile(c, slot))
                     check(stage.renameTo(sample(c, slot))) { "Nie udało się zapisać profilu głosu" }
                     PiperSource.save(c, slot, null)
+                    c.getSharedPreferences("reader_voice",0).edit().remove("dsp-$slot").apply()
                     revisions[slot]++
                     check(originals(c, slot).deleteRecursively() && pending.renameTo(originals(c, slot))) {
                         "Zapisano próbkę, ale zabrakło miejsca na nagrania"

@@ -116,22 +116,22 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
         val graph = "" // Models for Chatterbox are not needed during Piper reading.
         val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
         val session = LocalPolishVoice.Session()
+        val stream = PcmReader(job.style.bufferSec)
+        val fixed = TtsProsody.apply(this,job.style)
         try {
             supervisorScope {
                 fun prepareOne(i: Int) = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
                     val started = android.os.SystemClock.elapsedRealtime()
                     val part = parts[i]
                     val file = File(folder ?: scratch!!, "$i.wav")
-                    val narrator = if (job.style.dialogue >= 0 && (part.startsWith("—") || part.startsWith("– ")))
-                        job.style.copy(slot = job.style.dialogue) else job.style
-                    val selected = narrator.forPhrase(part)
+                    val selected = fixed.forPhrase(part).copy(slot=fixed.slot)
                     try {
                         LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
                         val hq = folder == null && job.highQuality
                         try {
                             shapeVoice(file, selected.copy(rate = 1f), part,
                                 outputRate = if (hq) 92000 else Multi8.RATE,
-                                forceRate = hq, outputBits = if (hq) 24 else 16)
+                                forceRate = hq, outputBits = 16)
                         } catch (e: CancellationException) { throw e }
                         catch (e: LinkageError) {
                             if (folder != null || !file.isFile || file.length() <= 44) throw e
@@ -158,7 +158,12 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                             if (!ram.lowMemory && ram.availMem > ram.threshold + 350000000L) queued?.start()
                         }
                         val info = ReaderWave.read(current)
-                        playback.playFile(current) {
+                        val rtf = elapsedMs / (1000.0 * info.seconds)
+                        if (i > start && rtf.isFinite()) {
+                            val p = getSharedPreferences("reader_voice",0)
+                            p.edit().putFloat("readerRtf",(.75*p.getFloat("readerRtf",1f)+.25*rtf).toFloat()).apply()
+                        }
+                        stream.play(current,playback) {
                             before(i, parts.size, language)
                             ReaderControl.quality.value = (when {
                                 info.rate == 92000 -> "SoXR HQ • 92 kHz / ${info.bits} bit"
@@ -170,9 +175,10 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         current.delete()
                     }
                 }
+                stream.drain()
             }
         } finally {
-            try { session.close() } finally { scratch?.deleteRecursively() }
+            try { stream.close() } finally { try { session.close() } finally { scratch?.deleteRecursively() } }
         }
         return
     }

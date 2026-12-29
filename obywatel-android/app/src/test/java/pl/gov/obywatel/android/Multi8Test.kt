@@ -6,6 +6,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun planningAndAcousticProfile() {
+        val lines = listOf("Dr.", "Kowalski pracuje.", "Wraca.", "Śpi.")
+        fun plan(mode:String) = TtsReadingPlanner.group(lines,ReaderStyle(readMode=mode),160)
+        assertEquals(3,plan("ONE").size)
+        assertEquals("Dr. Kowalski pracuje.",plan("ONE").first())
+        assertEquals(lines.joinToString(" "),plan("PARA").single())
+        assertEquals(2,TtsReadingPlanner.group(List(6) { "Zdanie." },ReaderStyle(readMode="THREE"),160).size)
+        assertEquals(4,TtsReadingPlanner.group(List(4) { "Zdanie." },ReaderStyle(lastRtf=1.4f),160).size)
+        val sine = FloatArray(24000) { kotlin.math.sin(it * 2.0 * Math.PI * 125 / 24000).toFloat() }
+        val stats = TtsProsody.measure(sine)
+        assertEquals(125.0,stats.first(),3.0)
+        assertTrue(stats.all { it.isFinite() })
+        assertTrue(runCatching { TtsProsody.measure(FloatArray(24000)) }.isFailure)
+    }
+
     @Test fun adaptiveSegmentsAndStudioRate() {
         val long = "słowo ".repeat(120)
         val limit = multi8Limit(long,1f)
@@ -32,7 +47,7 @@ class Multi8Test {
     }
 
     @Test fun directPiperScalesAndBlendStrength() {
-        assertArrayEquals(floatArrayOf(.667f, 1f, .8f), multi8Scales(ReaderStyle()), .0001f)
+        assertArrayEquals(floatArrayOf(.3f, 1f, .3f), multi8Scales(ReaderStyle()), .0001f)
         assertArrayEquals(floatArrayOf(.4f, .5f, 1.1f),
             multi8Scales(ReaderStyle(rate = 2f, piperNoise = .4f, piperRhythm = 1.1f)), .0001f)
         val weights = DoubleArray(8) { if (it == 2) .25 else if (it == 3) .75 else 0.0 }
