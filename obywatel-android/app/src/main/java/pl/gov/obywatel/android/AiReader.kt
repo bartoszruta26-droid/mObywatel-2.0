@@ -77,7 +77,10 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     val installer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refresh++
     }
-    var cloneMode by rememberSaveable { mutableStateOf(false) }
+    var cloneMode by rememberSaveable { mutableStateOf(true) }
+    // Legacy TTS screens remain in source but are hidden in the Piper-only release.
+    val showLegacyReader = false
+    LaunchedEffect(cloneMode) { if (!showLegacyReader && !cloneMode) cloneMode = true }
     var consent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     fun task(success: String, work: suspend () -> Unit) {
@@ -151,7 +154,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         check(ms >= 3000) { "Nie potwierdzono zapisu próbki" }
                         clips = arrayListOf()
                         importReport = "Głos ${slot + 1} • zapisano $ms ms" +
-                            (if (append) " • dodano ${uris.size}. Przy kolejnym odczycie powstanie nowy wektor z całego profilu." else "") +
+                            (if (append) " • dodano ${uris.size}. Ponów dopasowanie Multi8, aby uwzględnić nowe nagrania." else "") +
                             if (fallback) " • użyto WAV PCM bez odszumiania i SoXR" else ""
                     } catch (e: CancellationException) {
                         importReport = "Przerwano import"
@@ -189,12 +192,15 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     var polish by remember { mutableStateOf(true) }
     var comparison by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf(false) }
+    fun usesPersonalSamples() = (listOf(style.slot, style.dialogue) + style.cast.values).filter { it in 0..7 }.any {
+        Multi8.selected(context, it).blend != null
+    }
     fun request() = if (cloneMode) {
-        check(consent) { "Potwierdź zgodę na użycie głosu" }
-        ReadingJob(text, "", "", cloneLanguage, "", 1f, true, true, polish, dictionary, style)
+        check(consent || !usesPersonalSamples()) { "Potwierdź zgodę na użycie głosu" }
+        ReadingJob(text, "", "", "pl", "", 1f, studio, true, polish, dictionary, style)
     } else ReadingJob(text, engine, voice, source, target, speed, studio, normalizePolish = polish, dictionary = dictionary, style = style)
     fun command(action: String) {
-        if (action == "play" && cloneMode && !consent) { status = "Potwierdź zgodę na użycie głosu"; return }
+        if (action == "play" && cloneMode && !consent && usesPersonalSamples()) { status = "Potwierdź zgodę na użycie głosu"; return }
         status = ""
         if (action == "play" && text.isBlank()) { status = "Wprowadź tekst"; return }
         runCatching { ReaderControl.send(context, action, if (action == "play") request() else null) }
@@ -232,11 +238,11 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
     Column {
         OutlinedButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Lektor AI ▴" else "Lektor AI ▾") }
         if (expanded) {
-            ReaderTools(style, cloneMode, busy, imported, text, { style = it },
+            ReaderTools(style, cloneMode, busy, imported, text, { style = it; context.saveStyle(it) },
                 { doc.launch(arrayOf("application/pdf", "application/epub+zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/*")) },
                 { change(null) }, { address -> task("Strona gotowa") { change(ReaderBooks.web(address)) } })
             if (busy) Text(status)
-            LaunchedEffect(engine, refresh) {
+            if (showLegacyReader) LaunchedEffect(engine, refresh) {
                 voices = emptyMap()
                 try {
                     context.withSpeech(engine) { speech ->
@@ -248,7 +254,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { status = "Sprawdź silnik TTS w ustawieniach Androida" }
             }
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            if (showLegacyReader) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Switch(enabled = !busy, checked = cloneMode, onCheckedChange = {
                     cloneMode = it
                     consent = false
@@ -256,11 +262,13 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 Text(" Chatterbox i Piper • własny głos lokalnie")
             }
             if (cloneMode) {
+                Text("Piper Multi8 High • polski lektor lokalny")
                 val lastReport by LocalPolishVoice.diagnostic.collectAsState()
                 if (lastReport.isNotBlank()) {
                     Text("Ostatni fragment głosu • $lastReport")
                     Text("RTF poniżej 1 oznacza, że synteza trwała krócej niż nagranie. Pomiar nie obejmuje resamplingu ani odtwarzania.")
                 }
+                if (showLegacyReader) {
                 Text("Kopia Chatterbox po odinstalowaniu • wybierz lokalny folder Dokumenty/Modele AI. Bez nagrań i profili głosu. Pozostań na ekranie do zakończenia.")
                 OutlinedButton(enabled = !busy && !saving, onClick = {
                     restoreModels = false
@@ -270,6 +278,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     restoreModels = true
                     modelFolder.launch(null)
                 }) { Text("Przywróć Chatterbox z folderu") }
+                }
                 Text("Osobna szyfrowana kopia głosów • nazwy, próbki, dostępne klony oraz oryginały nagrań dodanych od tej wersji. Import pomija zajęte profile. Zachowaj hasło poza aplikacją.")
                 OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it },
                     singleLine = true, enabled = !busy,
@@ -280,6 +289,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 OutlinedButton(enabled = !busy && !saving && !systemVoice && backupPassword.length >= 12,
                     onClick = { consent = false; importVoices.launch(arrayOf("*/*")) }) { Text("Przywróć głosy") }
                 if (voiceCopyReport.isNotBlank()) Text(voiceCopyReport)
+                if (showLegacyReader) {
                 Text("1. Modele Chatterbox Multilingual z Hugging Face. Pobieraj przez Wi-Fi i zostaw ekran otwarty. Warianty współdzielą część plików.")
                 LaunchedEffect(busy, autoPrecision) {
                     if (!busy) activeGraph = LocalPolishVoice.active(context)
@@ -314,8 +324,9 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 ReaderChoice("Język Chatterbox", cloneLanguage, languages.filterKeys { it in listOf("pl","en","ru") }) {
                     cloneLanguage = it
                 }
-                Text("Model nie zawiera głosów. Obsada dotyczy tylko dialogów. Do czytania wystarczy jeden zapisany profil narratora.")
-                Text("2. Użyj głosu offline Androida lub wybierz od 1 do 20 nagrań tej samej osoby, każde co najmniej 3 sekundy mowy po odszumieniu. Analiza obejmuje do 20 sekund na plik (łącznie 6 min 40 s). Barwa pochodzi ze wszystkich nagrań. Pierwszy fragment z sygnałem wyznacza rytm i intonację (do 10 s). Zacznij od najczystszego nagrania.")
+                }
+                Text("Wybierz głos bazowy albo dopasuj go do swoich nagrań. Podczas odczytu działa wyłącznie Piper.")
+                Text("Dodaj do 20 nagrań tej samej osoby, każde od 3 do 20 s. Enkoder porówna barwę, a dopasowanie zapisze proporcje głosów Multi8.")
                 if (!systemVoice && !busy) {
                     val nameKey = "voiceName-" + style.slot
                     var name by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
@@ -331,7 +342,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                         importReport = ""
                         consent = false
                     }
-                    if (!LocalPolishVoice.hasVoice(context, style.slot)) {
+                    if (showLegacyReader && !LocalPolishVoice.hasVoice(context, style.slot)) {
                         val pkg = engine.ifBlank { defaultEngine }
                         val choices = voices.filterKeys { voiceLanguages[it] == cloneLanguage }
                         var preset by remember(engine, choices, cloneLanguage) { mutableStateOf(choices.keys.firstOrNull().orEmpty()) }
@@ -428,7 +439,8 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
-                Multi8Panel(style.slot, consent, busy || saving, systemVoice, { busy = it }) { refresh++ }
+                Multi8Panel(style, consent, busy || saving, systemVoice, { busy = it }) { refresh++ }
+                if (showLegacyReader) {
                 PiperColorPanel(style.slot, consent, busy || saving, systemVoice, engines, refresh) { refresh++ }
                 if (PiperSource.read(context, style.slot) == null)
                     PiperPanel(style, consent, systemVoice, busy || saving, { busy = it })
@@ -436,13 +448,24 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 if (!readyForTest && !busy && importReport.isBlank()) Text(if (!LocalPolishVoice.installed(context, activeGraph)) "Brak plików wybranego modelu" else "Brak próbki w wybranym profilu")
                 else if (!consent) Text("Potwierdź zgodę, aby uruchomić test")
                 VoiceProbe(style, cloneLanguage, !busy && !saving, readyForTest && consent && !busy && !saving && ReaderControl.status.value.isBlank()) { busy = it }
-                Text("3. Włącz tryb samolotowy i odsłuchaj próbkę. Synteza działa na telefonie, wymaga dużo RAM i może trwać kilka minut. W aplikacji używany jest wybrany język. Głos systemowy pozostaje polski.")
-                Text("4. Po udanej próbie możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Switch(checked = studio, enabled = !busy, onCheckedChange = {
+                        studio = it
+                        prefs.edit().putBoolean("studio", it).apply()
+                    })
+                    Text("SoXR VHQ • 96 kHz")
+                }
+                TextButton(enabled = !busy, onClick = {
+                    task("Sprawdzono SoXR") { importReport = context.readerStudioProbe() }
+                }) { Text("Sprawdź SoXR 96 kHz") }
+                Text("Wyłącz 96 kHz, jeśli zależy Panu na minimalnym opóźnieniu lub sterownik audio odrzuca ten format.")
+                Text("Po odsłuchu możesz udostępnić głos Androidowi. Inne aplikacje będą mogły czytać dowolny tekst i zapisywać nagrania tym głosem. Przed zmianą próbki wyłącz udostępnianie.")
                 var askShare by remember(style.slot) { mutableStateOf(false) }
                 val blockReason = when {
                     busy -> "Zakończ lub przerwij bieżący test."
                     clips.isNotEmpty() -> "Zapisz profil lub wyczyść wybór nagrań."
-                    !SystemReader.ready(context) -> "Wybierz pobrany model i profil z zapisaną próbką."
+                    !SystemReader.ready(context) -> "Pobierz Multi8 High."
                     else -> ""
                 }
                 Row(modifier = Modifier.toggleable(value = systemVoice, role = Role.Switch,
@@ -465,7 +488,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                     dismissButton = { TextButton(onClick = { askShare = false }) { Text("Anuluj") } }
                 )
                 if (systemVoice) {
-                    Text("5. Wybierz preferowany silnik Lektor AI • Chatterbox i Piper PL, język polski i uruchom przykład. Przed wyłączeniem przywróć poprzedni silnik.")
+                    Text("Wybierz preferowany silnik systemowy Lektor AI • Piper PL, język polski i uruchom przykład. Przed wyłączeniem przywróć poprzedni silnik.")
                     TextButton(onClick = {
                         runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
                             .onFailure { status = "W ustawieniach Androida wyszukaj Synteza mowy" }
@@ -527,7 +550,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             }
             TextButton(onClick = { editing = !editing }) { Text("Własny słownik polskiej wymowy") }
             if (editing) {
-                Text("Jedno hasło w wierszu, np. MRI=em er i. Wielkość liter ma znaczenie. Słownik działa także w systemowym głosie Chatterbox. Nie wpisuj danych pacjentów.")
+                Text("Jedno hasło w wierszu, np. MRI=em er i. Wielkość liter ma znaczenie. Słownik działa także w systemowym głosie Piper. Nie wpisuj danych pacjentów.")
                 OutlinedTextField(value = draft, onValueChange = { draft = it }, minLines = 2,
                     maxLines = 6, label = { Text("Hasło=wymowa") })
                 TextButton(onClick = {
@@ -561,7 +584,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
             OutlinedTextField(value = comparison, onValueChange = { comparison = it.take(100) },
                 label = { Text("Własna próbka porównawcza (do 100 znaków)") },
                 placeholder = { Text("Puste pole używa przykładu w wybranym języku") }, maxLines = 3)
-            TextButton(enabled = !cloneMode || (consent && !busy), onClick = {
+            TextButton(enabled = !cloneMode || ((consent || !usesPersonalSamples()) && !busy), onClick = {
                 val language = if (cloneMode) cloneLanguage else target.ifBlank { source.ifBlank { "pl" } }
                 val sentence = if (comparison.isNotBlank()) comparison else when (language) {
                     "pl" -> "Dzień dobry! Czy słyszysz różnicę? Spotkajmy się o 08:05. Weź 2 kg jabłek."
@@ -614,7 +637,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 runCatching { save.launch("Lektor.${format.name.lowercase()}") }
                     .onFailure { pending = null; status = "Brak aplikacji zapisu" }
             }) { Text("Zapisz nagranie") }
-            OutlinedButton(enabled = !busy && !saving && text.isNotBlank() && (!cloneMode || consent), onClick = {
+            OutlinedButton(enabled = !busy && !saving && text.isNotBlank() && (!cloneMode || consent || !usesPersonalSamples()), onClick = {
                 bookJob = request()
                 runCatching { book.launch("Audiobook.zip") }.onFailure { bookJob = null; status = "Brak aplikacji zapisu" }
             }) { Text("Audiobook • rozdziały MP3 w ZIP") }
@@ -639,13 +662,29 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
     OutlinedButton(enabled = !busy, onClick = pick) { Text("PDF, DOCX, EPUB, HTML lub tekst") }
     OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Adres HTTPS") })
     TextButton(enabled = !busy && address.isNotBlank(), onClick = { web(address) }) { Text("Pobierz stronę przez internet") }
-    Text("SSML w tekście <speak> • voice, lang (xml:lang dla pl, en, ru w Chatterbox), prosody (rate, pitch, volume), break, sub, emphasis, s, p, say-as characters/digits/date/telephone. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
+    Text("SSML w tekście <speak> • voice, lang (xml:lang dla pl w Multi8), prosody (rate, pitch, volume), break, sub, emphasis, s, p, say-as characters/digits/date/telephone. Nagłówki Rozdział, Chapter, Część lub # wyznaczają rozdziały MP3.")
     ReaderChoice("Wyłącznik", style.timer.toString(), listOf(0, 5, 15, 30, 45, 60).associate {
         it.toString() to if (it == 0) "Wyłączony" else "$it min"
     }) { update(style.copy(timer = it.toInt())) }
     Row { Checkbox(checked = style.resume, onCheckedChange = { context.getSharedPreferences("reader_voice", 0).edit().putBoolean("resume", it).apply(); update(style.copy(resume = it)) }); Text("Wznów od zapamiętanego fragmentu") }
     Row { Checkbox(checked = style.medicine, onCheckedChange = { update(style.copy(medicine = it)) }); Text("Terminologia medyczna i łacińska") }
     if (clone) {
+        Text("Tempo • ${(style.rate * 100).toInt()}%")
+        Slider(value = style.rate, onValueChange = { update(style.copy(rate = it)) }, valueRange = .5f..2f)
+        Text("Zmienność barwy • ${(style.piperNoise * 100).toInt()}%")
+        Slider(value = style.piperNoise, onValueChange = { update(style.copy(piperNoise = it)) }, valueRange = 0f..1.2f)
+        Text("Zmienność rytmu • ${(style.piperRhythm * 100).toInt()}%")
+        Slider(value = style.piperRhythm, onValueChange = { update(style.copy(piperRhythm = it)) }, valueRange = 0f..1.2f)
+        Text("Udział dopasowanej mieszanki • ${(style.piperBlend * 100).toInt()}%")
+        Slider(value = style.piperBlend, onValueChange = { update(style.copy(piperBlend = it)) }, valueRange = 0f..1f)
+        Text("Głośność • ${style.gain} dB")
+        Slider(value = style.gain.toFloat(), onValueChange = { update(style.copy(gain = it.toInt())) }, valueRange = -18f..6f)
+        ReaderChoice("Wątki CPU", style.threads.toString(), (1..4).associate { it.toString() to it.toString() }) {
+            update(style.copy(threads = it.toInt()))
+        }
+    }
+    // Chatterbox-specific controls intentionally hidden.
+    if (false) {
         Row {
             TextButton(onClick = { update(style.copy(emotion = .25f, pitch = -1f, warmth = 1f)) }) { Text("Spokojnie") }
             TextButton(onClick = { update(style.copy(emotion = .5f, pitch = 0f, warmth = 0f)) }) { Text("Neutralnie") }
@@ -690,7 +729,7 @@ private fun ReaderTools(style: ReaderStyle, clone: Boolean, busy: Boolean, impor
             update(style.copy(threads = it.toInt()))
         }
     }
-    Text("Efekty dla Chatterbox, odczytu 96 kHz i eksportu")
+    Text("Efekty dla Piper, odczytu 96 kHz i eksportu")
     Text("Wysokość • " + style.pitch.toInt() + " półtonów")
     Slider(value = style.pitch, onValueChange = { update(style.copy(pitch = it)) }, valueRange = -4f..4f, steps = 7)
     Text("Barwa • od jasnej do ciepłej")

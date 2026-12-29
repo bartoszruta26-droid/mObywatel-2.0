@@ -19,12 +19,12 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal object SystemReader {
     private val current = AtomicReference<Job?>(null)
-    fun ready(c: Context) = PiperLibrary.selected(c, c.readerStyle().slot) != null || LocalPolishVoice.ready(c)
+    fun ready(c: Context) = Multi8.installed(c)
     fun enabled(c: Context) = c.packageManager.getComponentEnabledSetting(
         ComponentName(c, PolishTtsService::class.java)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
     fun configure(c: Context, enable: Boolean) {
-        if (enable) check(SystemReader.ready(c)) { "Najpierw pobierz modele i dodaj próbkę" }
+        if (enable) check(SystemReader.ready(c)) { "Najpierw pobierz Multi8 High" }
         c.packageManager.setComponentEnabledSetting(ComponentName(c, PolishTtsService::class.java),
             if (enable) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
             PackageManager.DONT_KILL_APP)
@@ -84,30 +84,35 @@ class PolishTtsService : TextToSpeechService() {
                 callback.error(TextToSpeech.ERROR_INVALID_REQUEST)
                 return
             }
-            // Keep the native rate throughout the utterance. No studio probe or upsampling.
-            if (callback.start(24000, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
+            // Fixed output format for the entire Android TTS request.
+            val outputRate = if (getSharedPreferences("reader_voice", 0).getBoolean("studio", true)) 96000 else Multi8.RATE
+            if (callback.start(outputRate, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return
             val buffer = ByteArray(callback.maxBufferSize.coerceAtMost(8192) and -2)
             check(buffer.isNotEmpty())
             runBlocking(session) {
-                val graph = LocalPolishVoice.active(this@PolishTtsService)
+                val graph = ""
                 val style = readerStyle()
-                for (part in ReaderScene.plan(text, "pl", 64, style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty())) {
+                for (part in ReaderScene.plan(text, "pl", 160, style, true, getSharedPreferences("reader_voice", 0).getString(Pronunciation.KEY, "").orEmpty())) {
                     ensureActive()
                     if (part.isBlank()) continue
                     check(SystemReader.enabled(this@PolishTtsService))
                     val wav = File.createTempFile("tts-", ".wav", cacheDir)
                     try {
-                        val phrasing = style.forPhrase(part)
+                        val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
+                        val phraseStyle = style.forPhrase(part)
+                        val requestPitch = (12.0 * kotlin.math.log2((request.pitch / 100.0).coerceIn(.5, 2.0))).toFloat()
+                        val phrasing = phraseStyle.copy(rate = (phraseStyle.rate * speed).coerceIn(.5f, 2f),
+                            pitch = (phraseStyle.pitch + requestPitch).coerceIn(-8f, 8f))
                         LocalPolishVoice.readSelected(this@PolishTtsService, ReaderScript.plain(part), wav, voices, "pl", graph, phrasing)
                         ensureActive()
-                        val speed = (request.speechRate / 100f).coerceIn(.5f, 2f)
                         try {
-                            shapeVoice(wav, phrasing.copy(rate = (phrasing.rate * speed).coerceIn(.5f, 2f)), part)
-                        } catch (_: LinkageError) {
-                            // The original, unfiltered WAV remains usable without FFmpeg.
+                            shapeVoice(wav, phrasing.copy(rate = 1f), part, outputRate, forceRate = true)
+                        } catch (e: LinkageError) {
+                            // Do not feed mismatched PCM to Android's fixed-rate callback.
+                            if (outputRate != Multi8.RATE) throw e
                         }
                         val (format, offset) = ReaderWave.header(wav)
-                        check(format.rate == 24000 && format.bits == 16 && format.channels == 1)
+                        check(format.rate == outputRate && format.bits == 16 && format.channels == 1)
                         java.io.RandomAccessFile(wav, "r").use { input ->
                             input.seek(offset)
                             var remaining = format.frames * 2

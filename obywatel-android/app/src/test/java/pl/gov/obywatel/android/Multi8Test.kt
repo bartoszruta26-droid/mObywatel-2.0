@@ -6,6 +6,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Multi8Test {
+    @Test fun directPiperScalesAndBlendStrength() {
+        assertArrayEquals(floatArrayOf(.667f, 1f, .8f), multi8Scales(ReaderStyle()), .0001f)
+        assertArrayEquals(floatArrayOf(.4f, .5f, 1.1f),
+            multi8Scales(ReaderStyle(rate = 2f, piperNoise = .4f, piperRhythm = 1.1f)), .0001f)
+        val weights = DoubleArray(8) { if (it == 2) .25 else if (it == 3) .75 else 0.0 }
+        assertNull(multi8Strength(2, weights, 0f))
+        assertArrayEquals(weights, multi8Strength(2, weights, 1f)!!, .00001)
+        val half = multi8Strength(2, weights, .5f)!!
+        assertEquals(.625, half[2], .00001)
+        assertEquals(.375, half[3], .00001)
+        assertTrue(Multi8.validBinding("0"))
+        assertTrue(Multi8.validBinding("2|" + weights.joinToString(",")))
+        assertFalse(Multi8.validBinding("9"))
+        assertFalse(Multi8.validBinding("2|0.1,0.2"))
+    }
+
+    @Test fun nativePiperWaveRate() {
+        val file = java.io.File.createTempFile("multi8-rate", ".wav")
+        try {
+            writeVoiceWave(FloatArray(Multi8.RATE) { if (it % 2 == 0) .1f else -.1f }, file, Multi8.RATE)
+            val info = ReaderWave.read(file)
+            assertEquals(Multi8.RATE, info.rate)
+            assertEquals(Multi8.RATE.toLong(), info.frames)
+            assertEquals(16, info.bits)
+        } finally { file.delete() }
+    }
+
     @Test fun trainOnlyOneSpeakerRow() {
         val vectors = List(8) { i -> FloatArray(8) { if (i == it) 1f else 0f } }
         val goal = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f, 0f, 0f)

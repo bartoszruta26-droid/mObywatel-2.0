@@ -31,9 +31,9 @@ internal object ReaderScene {
         val slot = fields[1].toInt()
         return base.copy(
             slot = slot.takeIf { it in base.cast.values } ?: base.slot,
-            rate = fields[2].toInt().coerceIn(50,200) / 100f,
+            rate = (base.rate * fields[2].toInt().coerceIn(50,200) / 100f).coerceIn(.5f, 2f),
             pitch = (base.pitch + fields[3].toInt() / 10f).coerceIn(-8f,8f),
-            gain = fields[4].toInt().coerceIn(-18,6))
+            gain = (base.gain + fields[4].toInt()).coerceIn(-18,6))
     }
 
     private data class Cue(val slot: Int = -1, val rate: Int = 100, val pitch: Int = 0,

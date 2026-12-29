@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/android-vulkan.yml"
       - "obywatel-android/app/src/main/cpp/llama/**"
+      - "obywatel-android/app/src/main/java/pl/gov/obywatel/android/Multi8*.kt"
+      - "obywatel-android/app/src/main/java/pl/gov/obywatel/android/ReaderStudio.kt"
 permissions:
   contents: write
 

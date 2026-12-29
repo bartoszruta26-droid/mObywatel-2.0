@@ -17,7 +17,8 @@ internal data class ReaderStyle(
     val dialogue: Int = -1, val timer: Int = 0, val resume: Boolean = false,
     val medicine: Boolean = false, val backend: String = "AUTO", val threads: Int = 4,
     val slot: Int = 0, val intonation: Boolean = true,
-    val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0
+    val cast: Map<String, Int> = emptyMap(), val rate: Float = 1f, val gain: Int = 0,
+    val piperNoise: Float = .667f, val piperRhythm: Float = .8f, val piperBlend: Float = 1f
 )
 
 internal fun Context.readerStyle(): ReaderStyle {
@@ -26,13 +27,19 @@ internal fun Context.readerStyle(): ReaderStyle {
         warmth = p.getFloat("warmth", 0f), pause = p.getInt("pause", 0), breath = p.getInt("breath", 0),
         neural = p.getBoolean("neural", false), medicine = p.getBoolean("medicine", false),
         backend = p.getString("backend", "AUTO") ?: "AUTO", threads = p.getInt("threads", 4).coerceIn(1, 4),
-        intonation = p.getBoolean("intonation", true), slot = p.getInt("slot", 0))
+        intonation = p.getBoolean("intonation", true), slot = p.getInt("slot", 0),
+        rate = p.getFloat("piperRate", 1f).coerceIn(.5f, 2f), gain = p.getInt("piperGain", 0).coerceIn(-18, 6),
+        piperNoise = p.getFloat("piperNoise", .667f).coerceIn(0f, 1.2f),
+        piperRhythm = p.getFloat("piperRhythm", .8f).coerceIn(0f, 1.2f),
+        piperBlend = p.getFloat("piperBlend", 1f).coerceIn(0f, 1f))
 }
 
 internal fun Context.saveStyle(s: ReaderStyle) {
     getSharedPreferences("reader_voice", 0).edit().putFloat("emotion", s.emotion)
         .putFloat("pitch", s.pitch).putFloat("warmth", s.warmth).putInt("pause", s.pause)
         .putInt("breath", s.breath).putBoolean("neural", s.neural).putBoolean("medicine", s.medicine)
+        .putFloat("piperRate", s.rate).putInt("piperGain", s.gain)
+        .putFloat("piperNoise", s.piperNoise).putFloat("piperRhythm", s.piperRhythm).putFloat("piperBlend", s.piperBlend)
         .putBoolean("intonation", s.intonation).putString("backend", s.backend).putInt("threads", s.threads).apply()
 }
 
@@ -291,7 +298,7 @@ internal object ReaderScript {
     private object LocaleHolder { val polish = java.util.Locale.forLanguageTag("pl") }
 }
 
-internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String) = withContext(Dispatchers.IO) {
+internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: String, outputRate: Int = 24000, forceRate: Boolean = false) = withContext(Dispatchers.IO) {
     val filters = mutableListOf<String>()
     if (part.contains('\uE002')) filters.add("volume=1.15")
     if (style.rate != 1f) filters.add("atempo=${style.rate}")
@@ -320,11 +327,11 @@ internal suspend fun Context.shapeVoice(file: File, style: ReaderStyle, part: St
     val pause = ReaderScript.pauseMs(part) + style.pause +
         if (ReaderScript.plain(part).lastOrNull() in listOf('.', '!', '?', '…')) style.breath else 0
     if (pause > 0) filters.add("apad=pad_dur="+pause/1000.0)
-    if (filters.isNotEmpty()) {
+    if (filters.isNotEmpty() || (forceRate && ReaderWave.read(file).rate != outputRate)) {
         val out = File(file.path + ".fx.wav")
         try {
             val result = FFmpegKit.executeWithArguments(arrayOf("-nostdin","-y","-i",file.path,
-                "-af",filters.joinToString(",")+",aresample=24000:resampler=soxr:precision=28",
+                "-af",(filters + "aresample=$outputRate:resampler=soxr:precision=28").joinToString(","),
                 "-ac","1","-c:a","pcm_s16le",out.path))
             check(ReturnCode.isSuccess(result.returnCode) && out.length() > 44 && out.renameTo(file)) {
                 "Błąd filtrów lektora. Wyłącz filtr neuronowy i ponów próbę."

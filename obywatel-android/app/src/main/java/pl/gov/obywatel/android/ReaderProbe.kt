@@ -137,10 +137,13 @@ internal fun readerRamMinimum(graph: String) = when (graph) {
 
 internal const val PROBE_STEPS = 48
 
-internal fun writeVoiceWave(wave: FloatArray, output: File) {
+internal fun writeVoiceWave(wave: FloatArray, output: File) = writeVoiceWave(wave, output, 24000)
+
+internal fun writeVoiceWave(wave: FloatArray, output: File, rate: Int) {
+    require(rate in 8000..192000)
     val bytes = ByteBuffer.allocate(44 + wave.size * 2).order(ByteOrder.LITTLE_ENDIAN)
     bytes.put("RIFF".toByteArray()).putInt(bytes.capacity()-8).put("WAVEfmt ".toByteArray())
-        .putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)
+        .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
         .put("data".toByteArray()).putInt(wave.size * 2)
     wave.forEach { bytes.putShort((it.coerceIn(-1f, 1f) * 32767).toInt().toShort()) }
     output.writeBytes(bytes.array())

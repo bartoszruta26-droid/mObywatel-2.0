@@ -62,7 +62,7 @@ internal suspend fun ReadingJob.prepare(): Pair<String, List<String>> {
         finally { identifier.close() }
     }
     suspend fun partsFor(value: String, language: String) = withContext(Dispatchers.Default) {
-        ReaderScene.plan(value, language, if (personalVoice) 110 else 450, style, normalizePolish, dictionary, multilingual = personalVoice)
+        ReaderScene.plan(value, language, if (personalVoice) 160 else 450, style, normalizePolish, dictionary, multilingual = false)
     }
     check(text.isNotBlank()) { "Brak tekstu" }
     if (target.isEmpty() || detected == target) {
@@ -102,7 +102,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
     val (lang, parts) = prepared ?: job.prepare()
     val playback = StudioPlayback()
     if (job.personalVoice) {
-        val graph = LocalPolishVoice.active(this)
+        val graph = "" // Models for Chatterbox are not needed during Piper reading.
         val scratch = if (folder == null) File(cacheDir, "voice-" + UUID.randomUUID()).apply { check(mkdir()) } else null
         val session = LocalPolishVoice.Session()
         try {
@@ -115,7 +115,7 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     val selected = narrator.forPhrase(part)
                     try {
                         LocalPolishVoice.readSelected(this@renderSpeech, ReaderScript.plain(part), file, session, ReaderScene.language(part, lang), graph, selected)
-                        try { shapeVoice(file, selected, part) }
+                        try { shapeVoice(file, selected.copy(rate = 1f), part, outputRate = Multi8.RATE) }
                         catch (e: LinkageError) {
                             if (folder != null || !file.isFile || file.length() <= 44) throw e
                             ReaderControl.quality.value = "Odtwarzanie bez efektów • brak FFmpeg"
@@ -135,9 +135,13 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                         if (queued != null) {
                             val ram = android.app.ActivityManager.MemoryInfo()
                             this@renderSpeech.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
-                            if (!ram.lowMemory && ram.availMem > readerRamMinimum(graph) + 600000000L) queued?.start()
+                            if (!ram.lowMemory && ram.availMem > ram.threshold + 350000000L) queued?.start()
                         }
-                        playback.play(current) { before(i, parts.size, language) }
+                        if (job.highQuality) playback.play(current) { before(i, parts.size, language) }
+                        else playback.playFile(current) {
+                            before(i, parts.size, language)
+                            ReaderControl.quality.value = "Piper • 22,05 kHz"
+                        }
                         current.delete()
                     }
                 }

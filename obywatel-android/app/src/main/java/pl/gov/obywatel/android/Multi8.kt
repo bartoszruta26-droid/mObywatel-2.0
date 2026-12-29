@@ -17,7 +17,7 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlin.math.*
 
-internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null) : AutoCloseable {
+internal class Multi8 private constructor(private val folder: File, sid: Int = 0, weights: DoubleArray? = null, threads: Int = 4) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val alphabet: Map<String, Long>
     private val model: OrtSession
@@ -35,7 +35,7 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         val file = File(folder, "voice.onnx")
         model = try {
             OrtSession.SessionOptions().use { options ->
-                options.setIntraOpNumThreads(4)
+                options.setIntraOpNumThreads(threads.coerceIn(1, 4))
                 options.setMemoryPatternOptimization(false)
                 if (weights != null) {
                     val (name, rows) = Multi8Table.read(file)
@@ -55,27 +55,27 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
         }
     }
 
-    fun speak(text: String, sid: Int): FloatArray {
+    fun speak(text: String, sid: Int): FloatArray = piperResample(speakNative(text, sid, ReaderStyle()), RATE)
+
+    fun speakNative(text: String, sid: Int, style: ReaderStyle): FloatArray {
         require(sid in 0..7)
         return OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sid.toLong())), longArrayOf(1)).use { speaker ->
-            synthesize(text, speaker)
+            synthesize(text, speaker, style)
         }
     }
 
-    private fun synthesize(text: String, speaker: OnnxTensor): FloatArray {
+    private fun synthesize(text: String, speaker: OnnxTensor, style: ReaderStyle): FloatArray {
         val ids = Multi8Polish.ids(text, alphabet)
         val n = ids.size.toLong()
         return OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1,n)).use { input ->
             OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(n)), longArrayOf(1)).use { length ->
-                OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(.667f,1f,.8f)), longArrayOf(3)).use { scales ->
+                OnnxTensor.createTensor(env, FloatBuffer.wrap(multi8Scales(style)), longArrayOf(3)).use { scales ->
                     model.run(mapOf("input" to input, "input_lengths" to length, "scales" to scales, "sid" to speaker)).use {
                         val buffer = (it[0] as OnnxTensor).floatBuffer
                         require(buffer.remaining() in 2..22050 * 90)
                         val wave = FloatArray(buffer.remaining())
                         buffer.get(wave)
-                        piperResample(wave, 22050).also { pcm ->
-                            check(pcm.hasReaderSignal()) { "Piper zwrócił ciszę" }
-                        }
+                        wave.also { check(it.hasReaderSignal()) { "Piper zwrócił ciszę" } }
                     }
                 }
             }
@@ -84,12 +84,14 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
     override fun close() { try { model.close() } finally { table?.close() } }
 
     companion object {
+        const val RATE = 22050
         const val ENGINE = "internal:multi8-pl-high"
         const val PHRASE = "Dzień dobry. Dzisiaj rano poszliśmy na spacer, a potem wróciliśmy do domu."
         private const val URL = "https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/" +
             "81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
         fun activate(c: Context, slot: Int, sid: Int, weights: DoubleArray? = null) {
-            require(sid in 0..7 && installed(c) && LocalPolishVoice.hasVoice(c, slot))
+            require(slot in 0..7 && sid in 0..7 && installed(c))
+            require(weights == null || LocalPolishVoice.hasVoice(c, slot))
             PiperLibrary.select(c, slot, null)
             PiperSource.save(c, slot, PiperSource(ENGINE, sid.toString() + (weights?.joinToString(",", "|") ?: "")))
         }
@@ -139,6 +141,41 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         }
 
+        fun validBinding(voice: String): Boolean = runCatching {
+            val source = PiperSource(ENGINE, voice)
+            val sid = source.speaker.toInt()
+            require(sid in 0..7 && voice.length <= 256)
+            multi8Strength(sid, source.blend, 1f)
+            true
+        }.getOrDefault(false)
+
+        fun selected(c: Context, slot: Int): PiperSource =
+            PiperSource.read(c, slot)?.takeIf { it.engine == ENGINE && validBinding(it.voice) }
+                ?: PiperSource(ENGINE, "0")
+
+        suspend fun render(c: Context, session: WarmGraph<Multi8>, text: String, style: ReaderStyle): FloatArray =
+            withContext(Dispatchers.Default) {
+                gate.withLock {
+                    check(installed(c)) { "Pobierz Multi8 High" }
+                    val chosen = selected(c, style.slot)
+                    val sid = chosen.speaker.toInt()
+                    val blend = multi8Strength(sid, chosen.blend, style.piperBlend)
+                    val signature = "$sid/${blend?.joinToString(",")}/${style.threads}"
+                    session.run(signature, { Multi8(dir(c), sid, blend, style.threads) }) {
+                        ensureActive()
+                        it.speakNative(text, sid, style).also { ensureActive() }
+                    }
+                }
+            }
+
+        suspend fun audioNative(c: Context, text: String, sid: Int, style: ReaderStyle) =
+            withContext(Dispatchers.Default) {
+                gate.withLock {
+                    check(installed(c)) { "Pobierz Multi8 High" }
+                    Multi8(dir(c), threads = style.threads).use { it.speakNative(text, sid, style) }
+                }
+            }
+
         suspend fun audio(c: Context, text: String, sid: Int, weights: DoubleArray? = null) = withContext(Dispatchers.Default) {
             gate.withLock {
                 check(installed(c)) { "Pobierz Multi8 High" }
@@ -158,4 +195,17 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             }
         }
     }
+}
+
+internal fun multi8Scales(style: ReaderStyle) = floatArrayOf(
+    style.piperNoise.coerceIn(0f, 1.2f),
+    1f / style.rate.coerceIn(0.5f, 2f),
+    style.piperRhythm.coerceIn(0f, 1.2f))
+
+internal fun multi8Strength(sid: Int, weights: DoubleArray?, strength: Float): DoubleArray? {
+    if (weights == null || strength <= 0f) return null
+    require(sid in 0..7 && weights.size == 8 && weights.all { it in 0.0..1.0 } &&
+        kotlin.math.abs(weights.sum() - 1.0) < .00001)
+    val ratio = strength.coerceIn(0f, 1f).toDouble()
+    return DoubleArray(8) { i -> ratio * weights[i] + if (i == sid) 1.0 - ratio else 0.0 }
 }

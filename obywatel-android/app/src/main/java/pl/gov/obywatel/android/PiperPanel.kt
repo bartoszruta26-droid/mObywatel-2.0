@@ -222,16 +222,17 @@ internal fun PiperColorPanel(slot: Int, consent: Boolean, busy: Boolean, shared:
 }
 
 @Composable
-internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boolean,
+internal fun Multi8Panel(style: ReaderStyle, consent: Boolean, busy: Boolean, shared: Boolean,
     setBusy: (Boolean) -> Unit, refresh: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
-    val current = PiperSource.read(c, slot)?.takeIf { it.engine == Multi8.ENGINE }
-    var sid by remember(slot, current) { mutableStateOf(current?.speaker ?: "0") }
+    val slot = style.slot
+    val current = Multi8.selected(c, slot)
+    var sid by remember(slot, current) { mutableStateOf(current.speaker) }
     var status by remember(slot) { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
     val usable = !shared && !busy
-    val canFit = usable && consent && LocalPolishVoice.hasVoice(c, slot) && LocalPolishVoice.ready(c)
+    val canFit = usable && consent && LocalPolishVoice.hasVoice(c, slot) && LocalPolishVoice.fitReady(c)
     fun launchTask(block: suspend () -> String) {
         if (!usable || job != null) return
         setBusy(true)
@@ -246,7 +247,7 @@ internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boo
     }
 
     Text("Multi8 High • polski • 8 głosów")
-    if (current != null) Text("Profil ${slot+1} • Multi8 #${current.speaker} z barwą Chatterbox${if (current.blend != null) " • wyuczona mieszanka" else ""}")
+    Text("Profil ${slot+1} • Multi8 #${current.speaker}${if (current.blend != null) " • dopasowana mieszanka" else " • głos bazowy"}")
     if (shared) Text("Przed zmianami wyłącz udostępnianie głosu Androidowi.")
     if (!Multi8.installed(c)) {
         OutlinedButton(enabled = usable, onClick = { launchTask {
@@ -261,14 +262,21 @@ internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boo
         TextButton(enabled = usable, onClick = { launchTask {
             val file = File.createTempFile("multi8-", ".wav", c.cacheDir)
             try {
-                val wave = Multi8.audio(c, Multi8.PHRASE, sid.toInt())
-                withContext(Dispatchers.IO) { writeVoiceWave(wave, file) }
-                StudioPlayback().playFile(file) {}
+                val wave = Multi8.audioNative(c, Multi8.PHRASE, sid.toInt(), style)
+                withContext(Dispatchers.IO) { writeVoiceWave(wave, file, Multi8.RATE) }
+                if (c.getSharedPreferences("reader_voice", 0).getBoolean("studio", true)) StudioPlayback().play(file) {}
+                else StudioPlayback().playFile(file) {}
                 "Odtworzono Multi8 #$sid bez zmiany barwy"
             } finally { file.delete() }
         } }) { Text("Odsłuchaj głos bazowy") }
         Text("Dopasowanie porówna osiem głosów z wektorem ze wszystkich nagrań. Uczy proporcji głosów i sprawdza je na innym zdaniu. Gdy mieszanka nie poprawi wyniku, zapisuje jeden głos. Model bazowy pozostaje bez zmian.")
-        if (!canFit && usable) Text("Pobierz Chatterbox, zapisz nagrania i zaznacz zgodę na używanie głosu.")
+        if (!LocalPolishVoice.fitReady(c)) {
+            OutlinedButton(enabled = usable, onClick = { launchTask {
+                LocalPolishVoice.installFitEncoder(c) { status = it }
+                "Pobrano enkoder barwy. Nie będzie używany w trakcie czytania."
+            } }) { Text("Pobierz enkoder dopasowania barwy • 592 MB") }
+        }
+        if (!canFit && usable) Text("Dodaj nagrania, pobierz enkoder barwy i potwierdź zgodę.")
         OutlinedButton(enabled = canFit, onClick = { launchTask {
             val (scores, result) = LocalPolishVoice.fitMulti8(c, slot) { status = it }
             val order = scores.indices.sortedByDescending { scores[it] }
@@ -276,20 +284,29 @@ internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boo
             "$result Baza #$sid • podobieństwo wektorów (−1 do 1) • " +
                 order.joinToString { String.format(Locale.ROOT, "#%d %.3f", it, scores[it]) }
         } }) { Text("Dopasuj do moich nagrań i zapisz") }
-        OutlinedButton(enabled = canFit, onClick = {
+        OutlinedButton(enabled = usable, onClick = {
             Multi8.activate(c, slot, sid.toInt())
             status = "Zapisano Multi8 #$sid"
             refresh()
-        }) { Text("Użyj #$sid z moją barwą bez mieszanki") }
-        if (current != null) {
-            Text("Wybierz język polski i „Odsłuchaj wybrany głos”. Po dodaniu nagrań możesz ponowić dopasowanie.")
-            TextButton(enabled = usable, onClick = {
-                PiperSource.save(c, slot, null)
-                status = "Wyłączono Multi8"
-                refresh()
-            }) { Text("Wróć do Chatterbox") }
-        }
+        }) { Text("Ustaw #$sid jako głos bazowy") }
+        TextButton(enabled = usable && (current.blend == null || consent), onClick = { launchTask {
+            val file = File.createTempFile("multi8-fit-", ".wav", c.cacheDir)
+            try {
+                LocalPolishVoice.Session(false).use { session ->
+                    LocalPolishVoice.readSelected(c, Multi8.PHRASE, file, session, "pl", "", style)
+                }
+                shapeVoiceForPreview(c, file, style)
+                if (c.getSharedPreferences("reader_voice", 0).getBoolean("studio", true)) StudioPlayback().play(file) {}
+                else StudioPlayback().playFile(file) {}
+                "Odtworzono zapisany głos bez uruchamiania Chatterbox"
+            } finally { file.delete() }
+        } }) { Text("Odsłuchaj dopasowany głos i ustawienia") }
+        Text("Po dodaniu nagrań ponów dopasowanie. Zapisany głos działa bez enkodera.")
+
     }
     if (job != null) TextButton(onClick = { job?.cancel() }) { Text("Przerwij pracę Multi8") }
     if (status.isNotBlank()) Text(status)
 }
+
+private suspend fun shapeVoiceForPreview(c: Context, file: File, style: ReaderStyle) =
+    c.shapeVoice(file, style.copy(rate = 1f), Multi8.PHRASE, outputRate = Multi8.RATE)

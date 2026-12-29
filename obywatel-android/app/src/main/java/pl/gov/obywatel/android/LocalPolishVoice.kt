@@ -38,6 +38,7 @@ internal object LocalPolishVoice {
     class Session(val allowBenchmark: Boolean = true) : AutoCloseable {
         val speakers = SpeakerCache<EncodedVoice>()
         val piper = WarmGraph<PiperVoice>()
+        val multi8 = WarmGraph<Multi8>()
         val embeddings = WarmGraph<OrtSession>()
         val generator = WarmGraph<OrtSession>()
         fun cool() {
@@ -46,7 +47,7 @@ internal object LocalPolishVoice {
         var tokenizer: JSONObject? = null
         override fun close() {
             tokenizer = null
-            try { cool() } finally { try { piper.close() } finally { speakers.close() } }
+            try { cool() } finally { try { multi8.close() } finally { try { piper.close() } finally { speakers.close() } } }
         }
     }
     val diagnostic = kotlinx.coroutines.flow.MutableStateFlow("")
@@ -128,15 +129,27 @@ internal object LocalPolishVoice {
             }
         }
 
-    suspend fun install(c: Context, graph: String, progress: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
+        private val fitAssets = listOf("onnx/speech_encoder.onnx", "onnx/speech_encoder.onnx_data")
+    fun fitReady(c: Context) = fitAssets.all {
+        val file = asset(c, it)
+        file.length() == sizes.getValue(file.name)
+    }
+    suspend fun installFitEncoder(c: Context, progress: suspend (String) -> Unit) =
+        installAssets(c, fitAssets, progress)
+
+    suspend fun install(c: Context, graph: String, progress: suspend (String) -> Unit) {
+        require(graph in models)
+        installAssets(c, assets(graph), progress)
+    }
+
+private suspend fun installAssets(c: Context, paths: List<String>, progress: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
         lock.withLock {
-            require(graph in models)
-            assets(graph).forEachIndexed { i, path ->
+            paths.forEachIndexed { i, path ->
                 val out = asset(c, path)
                 val expected = sizes.getValue(out.name)
                 if (out.length() == expected) return@forEachIndexed
                 check(root(c).usableSpace > expected + 64000000L) { "Brak miejsca na ${out.name}" }
-                withContext(Dispatchers.Main) { progress("Pobieranie ${i+1}/9 • ${out.name}") }
+                withContext(Dispatchers.Main) { progress("Pobieranie ${i+1}/${paths.size} • ${out.name}") }
                 val temp = File(root(c), "download.tmp")
                 val url = URL("https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX/resolve/452d3f434aa592098f1eedac9099f33642ab2da5/$path")
                 val connection = url.openConnection().apply { connectTimeout = 20000; readTimeout = 60000 }
@@ -176,11 +189,12 @@ internal object LocalPolishVoice {
                         check(slots.isNotEmpty()) { "Brak zapisanych głosów" }
                         var recordings = 0
                         DataOutputStream(data.outputStream().buffered()).use { out ->
-                            out.writeInt(-slots.size) // Negative count denotes 20 recording fields per slot.
+                            out.writeInt(-100-slots.size) // Version 2: 20 takes, plus saved Multi8 binding.
                             for (slot in slots) {
                                 ensureActive()
                                 out.writeInt(slot)
                                 out.writeUTF(prefs.getString("voiceName-$slot", "").orEmpty().take(40))
+                                out.writeUTF(PiperSource.read(c, slot)?.takeIf { it.engine == Multi8.ENGINE }?.voice.orEmpty())
                                 val files = listOf(sample(c, slot), profile(c, slot)) +
                                     (0 until VoiceTakes.LIMIT).map { File(originals(c, slot), "recording-$it") }
                                 for ((i, file) in files.withIndex()) {
@@ -202,16 +216,25 @@ internal object LocalPolishVoice {
                             data.outputStream().use { VoiceArchive.open(input, it, password) }
                         }
                         val names = mutableMapOf<Int, String>()
+                        val bindings = mutableMapOf<Int, String>()
                         val buffer = ByteArray(131072)
                         DataInputStream(data.inputStream().buffered()).use { input ->
                             val marker = input.readInt()
-                            val count = kotlin.math.abs(marker)
+                            val version2 = marker in -108..-101
+                            val count = if (version2) -marker - 100 else kotlin.math.abs(marker)
                             val recordings = if (marker < 0) VoiceTakes.LIMIT else 3
                             require(count in 1..8)
                             repeat(count) {
                                 val slot = input.readInt()
                                 require(slot in 0..7 && slot !in names)
                                 names[slot] = input.readUTF().take(40)
+                                if (version2) {
+                                    val binding = input.readUTF()
+                                    if (binding.isNotEmpty()) {
+                                        require(Multi8.validBinding(binding)) { "Nieprawidłowy profil Multi8 w kopii" }
+                                        bindings[slot] = binding
+                                    }
+                                }
                                 val dir = File(temp, "slot-$slot")
                                 check(dir.mkdir())
                                 for (i in 0 until (2 + recordings)) {
@@ -253,6 +276,7 @@ internal object LocalPolishVoice {
                             check(File(originals(c, slot), pcm.name).renameTo(sample(c, slot)))
                             revisions[slot]++
                             prefs.edit().putString("voiceName-$slot", name).apply()
+                            bindings[slot]?.let { PiperSource.save(c, slot, PiperSource(Multi8.ENGINE, it)) }
                             restored++
                         }
                         "Przywrócono profile: $restored. Pominięto zajęte: ${names.size - restored}"
@@ -664,7 +688,7 @@ internal object LocalPolishVoice {
 
     suspend fun fitMulti8(c: Context, slot: Int, progress: (String) -> Unit) = withContext(Dispatchers.Default) {
         val revision = lock.withLock {
-            check(hasVoice(c, slot) && installed(c, active(c))) { "Dodaj nagrania i pobierz Chatterbox" }
+            check(hasVoice(c, slot) && fitReady(c)) { "Dodaj nagrania i pobierz enkoder dopasowania barwy" }
             revisions[slot]
         }
         // Release Piper before opening the speech encoder on memory-constrained devices.
@@ -731,7 +755,21 @@ internal object LocalPolishVoice {
         }
     }
 
+    // Default reader: direct Multi8 only. The legacy Chatterbox route remains available in source.
     suspend fun readSelected(c: Context, text: String, output: File, session: Session,
+        language: String, graph: String, style: ReaderStyle) {
+        check(language == "pl") { "Multi8 obsługuje język polski" }
+        val started = android.os.SystemClock.elapsedRealtime()
+        val wave = Multi8.render(c, session.multi8, text, style)
+        writeVoiceWave(wave, output, Multi8.RATE)
+        val elapsed = android.os.SystemClock.elapsedRealtime() - started
+        diagnostic.value = String.format(java.util.Locale.ROOT,
+            "Piper Multi8 • %d ms • %.2f s • RTF %.2f", elapsed, wave.size / Multi8.RATE.toDouble(),
+            elapsed * Multi8.RATE / (1000.0 * wave.size))
+    }
+
+    @Suppress("unused")
+    private suspend fun readSelectedLegacy(c: Context, text: String, output: File, session: Session,
         language: String, graph: String, style: ReaderStyle) {
         val source = PiperSource.read(c, style.slot)
         if (source != null) {
