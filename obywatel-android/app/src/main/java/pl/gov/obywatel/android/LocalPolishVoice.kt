@@ -386,6 +386,7 @@ internal object LocalPolishVoice {
         val tokens = mutableListOf(6561L)
         val seen = hashSetOf(6561L)
         val width = encoded.tensor(0).info.shape.last()
+        require(width in 1..Int.MAX_VALUE.toLong()) { "Nieprawidłowa szerokość osadzeń Chatterbox" }
         val cacheNames = Array(60) { i ->
             val kind = if (i % 2 == 0) "key" else "value"
             "past_key_values.${i/2}.$kind"
@@ -415,6 +416,7 @@ internal object LocalPolishVoice {
                                 val positions = if (step > 0) singlePosition
                                     else LongArray(input.size) { if (input[it] >= 6561L) 0L else it - 1L }
                                 fun infer(embeddings: OnnxTensor, count: Int): OrtSession.Result {
+                                    require(count > 0 && length <= Int.MAX_VALUE - count) { "Nieprawidłowa długość kontekstu Chatterbox" }
                                     length += count
                                     return longs(LongArray(length) { 1L }).use { mask ->
                                         inputs["inputs_embeds"] = embeddings
