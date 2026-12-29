@@ -33,6 +33,7 @@ internal data class PiperSource(val engine: String, val voice: String) {
 
     suspend fun audio(c: Context, text: String): FloatArray = withContext(Dispatchers.IO) {
         check(usable(c.packageName)) { "Wybierz zewnętrzny silnik Piper i głos offline" }
+        if (engine == Multi8.ENGINE) return@withContext Multi8.audio(c, text, voice.toInt())
         val file = File.createTempFile("piper-source-", ".wav", c.cacheDir)
         try {
             c.withSpeech(engine) { tts ->

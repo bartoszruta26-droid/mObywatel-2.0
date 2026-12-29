@@ -428,6 +428,7 @@ private fun ReaderBody(text: String, imported: Boolean, change: (String?) -> Uni
                 }) { Text("Usuń próbkę i modele Piper tego profilu") }
                 if (status.isNotBlank()) Text(status)
                 if (importReport.isNotBlank()) Text(importReport)
+                Multi8Panel(style.slot, consent, busy || saving, systemVoice, { busy = it }) { refresh++ }
                 PiperColorPanel(style.slot, consent, busy || saving, systemVoice, engines, refresh) { refresh++ }
                 if (PiperSource.read(context, style.slot) == null)
                     PiperPanel(style, consent, systemVoice, busy || saving, { busy = it })

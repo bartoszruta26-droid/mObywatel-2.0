@@ -1,0 +1,143 @@
+// SPDX-FileCopyrightText: 2026 mObywatel-2.0 contributors
+// SPDX-License-Identifier: EUPL-1.2
+package pl.gov.obywatel.android
+
+import ai.onnxruntime.*
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+import java.io.File
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import java.text.Normalizer
+import java.util.UUID
+import java.util.zip.ZipInputStream
+import kotlin.math.*
+
+internal class Multi8 private constructor(private val folder: File) : AutoCloseable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val alphabet: Map<String, Long>
+    private val model: OrtSession
+
+    init {
+        val json = JSONObject(File(folder, "voice.onnx.json").readText())
+        require(json.getInt("num_speakers") == 8 && json.getJSONObject("audio").getInt("sample_rate") == 22050 &&
+            json.getJSONObject("espeak").getString("voice") == "pl")
+        val ids = json.getJSONObject("phoneme_id_map")
+        alphabet = ids.keys().asSequence().associateWith { key ->
+            ids.getJSONArray(key).getLong(0).also { require(it in 0L..255L) }
+        }
+        model = OrtSession.SessionOptions().use {
+            it.setIntraOpNumThreads(4)
+            it.setMemoryPatternOptimization(false)
+            env.createSession(File(folder, "voice.onnx").path, it)
+        }
+    }
+
+    fun speak(text: String, sid: Int): FloatArray {
+        require(sid in 0..7)
+        return OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sid.toLong())), longArrayOf(1)).use { speaker ->
+            synthesize(text, speaker)
+        }
+    }
+
+    private fun synthesize(text: String, speaker: OnnxTensor): FloatArray {
+        val ids = Multi8Polish.ids(text, alphabet)
+        val n = ids.size.toLong()
+        return OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1,n)).use { input ->
+            OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(n)), longArrayOf(1)).use { length ->
+                OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(.667f,1f,.8f)), longArrayOf(3)).use { scales ->
+                    model.run(mapOf("input" to input, "input_lengths" to length, "scales" to scales, "sid" to speaker)).use {
+                        val buffer = (it[0] as OnnxTensor).floatBuffer
+                        require(buffer.remaining() in 2..22050 * 90)
+                        val wave = FloatArray(buffer.remaining())
+                        buffer.get(wave)
+                        piperResample(wave, 22050).also { pcm ->
+                            check(pcm.hasReaderSignal()) { "Piper zwrócił ciszę" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    override fun close() = model.close()
+
+    companion object {
+        const val ENGINE = "internal:multi8-pl-high"
+        const val PHRASE = "Dzień dobry. Dzisiaj rano poszliśmy na spacer, a potem wróciliśmy do domu."
+        private const val URL = "https://huggingface.co/fox3000foxy/piper-voices-collection/resolve/" +
+            "81171151d112ec74568eaa21f4dcefa4cd69aad2/drewThomasson--Pipertts/content_piper_src_python_multi8plen147.onnx.onnx"
+        fun activate(c: Context, slot: Int, sid: Int) {
+            require(sid in 0..7 && installed(c) && LocalPolishVoice.hasVoice(c, slot))
+            PiperLibrary.select(c, slot, null)
+            PiperSource.save(c, slot, PiperSource(ENGINE, sid.toString()))
+        }
+
+        private val gate = Mutex()
+        private fun dir(c: Context) = File(c.noBackupFilesDir, "multi8-pl-v1")
+        fun installed(c: Context) = File(dir(c), "voice.onnx").length() == 128276666L &&
+            File(dir(c), "voice.onnx.json").length() == 6988L
+
+        suspend fun install(c: Context, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
+            gate.withLock {
+                if (installed(c)) return@withLock
+                val stage = File(c.noBackupFilesDir, "multi8-stage")
+                check(stage.deleteRecursively() && stage.mkdir())
+                try {
+                    val client = okhttp3.OkHttpClient.Builder().followSslRedirects(false)
+                        .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+                    for ((suffix, size) in listOf(".json" to 6988L, "" to 128276666L)) {
+                        val target = File(stage, "voice.onnx$suffix")
+                        val request = okhttp3.Request.Builder().url(URL + suffix).build()
+                        client.newCall(request).execute().use { response ->
+                            check(response.isSuccessful) { "Multi8 • HTTP ${response.code}" }
+                            val input = checkNotNull(response.body).byteStream()
+                            val buffer = ByteArray(65536)
+                            target.outputStream().use { output ->
+                                var total = 0L
+                                var percent = -1
+                                while (true) {
+                                    ensureActive()
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    total += n
+                                    check(total <= size)
+                                    output.write(buffer, 0, n)
+                                    val p = (100 * total / size).toInt()
+                                    if (suffix.isEmpty() && p != percent) { progress(p); percent = p }
+                                }
+                                check(total == size) { "Niepełny plik Multi8" }
+                            }
+                        }
+                    }
+                    ensureActive()
+                    Multi8(stage).use { it.speak("Dzień dobry.", 0) }
+                    ensureActive()
+                    check(dir(c).deleteRecursively() && stage.renameTo(dir(c))) { "Nie udało się zapisać Multi8" }
+                } finally { stage.deleteRecursively() }
+            }
+        }
+
+        suspend fun audio(c: Context, text: String, sid: Int) = withContext(Dispatchers.Default) {
+            gate.withLock {
+                check(installed(c)) { "Pobierz Multi8 High" }
+                Multi8(dir(c)).use { it.speak(text, sid) }
+            }
+        }
+
+        suspend fun candidates(c: Context, progress: (String) -> Unit) = withContext(Dispatchers.Default) {
+            gate.withLock {
+                Multi8(dir(c)).use { model ->
+                    List(8) { sid ->
+                        ensureActive()
+                        progress("Przygotowanie głosu ${sid+1}/8")
+                        model.speak(PHRASE, sid)
+                    }
+                }
+            }
+        }
+    }
+}

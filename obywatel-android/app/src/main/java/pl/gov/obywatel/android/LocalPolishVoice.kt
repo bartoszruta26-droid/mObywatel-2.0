@@ -601,6 +601,99 @@ internal object LocalPolishVoice {
             block(sample(c, slot).readBytes())
         }
 
+    private suspend fun speakerProfile(c: Context, session: Session, style: ReaderStyle, selected: ReaderStyle,
+        trace: MutableList<String>, options: OrtSession.RunOptions?, progress: ((String) -> Unit)?): EncodedVoice =
+        session.speakers.acquire(style.slot, revisions[style.slot]) {
+            val source = sample(c, style.slot).readBytes()
+            val saved = profile(c, style.slot)
+            val cached = VoiceProfileStore.load(saved, source)?.let { restore(it) }
+            if (cached != null) {
+                trace.add("profil z urządzenia")
+                cached
+            } else {
+                session.cool()
+                progress?.invoke("Analiza próbki głosu")
+                val takes = VoiceTakes.unpack(source)
+                val worker = currentCoroutineContext()
+                val encoderStyle = if (selected.backend == "AUTO" && takes.size > 3) {
+                    val key = "race-v4-${BuildConfig.VERSION_CODE}-speech_encoder-${selected.slot}-${selected.threads}"
+                    val measured = probeSettings?.getString(key) ?: c.getSharedPreferences("reader_voice", 0).getString(key, null)
+                    selected.copy(backend = measured ?: "CPU")
+                } else selected
+                val voice = voiceStage(c, "speech_encoder", encoderStyle, trace, progress != null, session.allowBenchmark) { encoder ->
+                    fun encode(clip: FloatArray): EncodedVoice {
+                        worker.ensureActive()
+                        val result = floats(clip, 1L, clip.size.toLong()).use {
+                            encoder.run(mapOf("audio_values" to it), options)
+                        }
+                        return try { EncodedVoice(List(4) { result.tensor(it) }, result) }
+                            catch (e: Exception) { result.close(); throw e }
+                    }
+                    if (takes.size == 1 && source.size <= 960000) encode(takes.first()) else {
+                        var reference: List<VoiceBlock>? = null
+                        val vectors = takes.mapIndexed { i, clip ->
+                            val windows = VoiceTakes.windows(clip)
+                            val parts = windows.mapIndexed { j, part ->
+                                progress?.invoke("Nagranie ${i+1}/${takes.size} • część ${j+1}/${windows.size}")
+                                worker.ensureActive()
+                                if (!part.hasReaderSignal()) null else encode(part).use { voice ->
+                                    // Keep tokens and aligned features from one continuous prompt.
+                                    if (reference == null) reference = voice.blocks()
+                                    voice.tensor(2).samples()
+                                }
+                            }.filterNotNull()
+                            require(parts.isNotEmpty()) { "Brak sygnału w nagraniu ${i+1}" }
+                            if (parts.size == 1) parts.single() else VoiceTakes.average(parts)
+                        }
+                        progress?.invoke("Łączenie cech głosu")
+                        val blocks = checkNotNull(reference)
+                        val mean = if (vectors.size == 1) vectors.single() else VoiceTakes.average(vectors)
+                        require(blocks[2].data.size == mean.size * 4)
+                        ByteBuffer.wrap(blocks[2].data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().put(mean)
+                        checkNotNull(restore(blocks)) { "Nie udało się połączyć cech głosu" }
+                    }
+                }
+                trace.add("nagrania: ${takes.size}, ${source.size / 96} ms")
+                try {
+                    VoiceProfileStore.save(saved, source, voice.blocks())
+                    trace.add("zapisano analizę")
+                } catch (_: Exception) { trace.add("profil tylko w sesji") }
+                voice
+            }
+        }
+
+    suspend fun fitMulti8(c: Context, slot: Int, progress: (String) -> Unit) = withContext(Dispatchers.Default) {
+        val revision = lock.withLock {
+            check(hasVoice(c, slot) && installed(c, active(c))) { "Dodaj nagrania i pobierz Chatterbox" }
+            revisions[slot]
+        }
+        // Release Piper before opening the speech encoder on memory-constrained devices.
+        val voices = Multi8.candidates(c, progress)
+        lock.withLock {
+            check(revision == revisions[slot] && !SystemReader.enabled(c)) { "Zmieniono profil" }
+            val style = ReaderStyle(slot = slot, backend = "CPU")
+            val target = Session(false).use { session ->
+                speakerProfile(c, session, style, style, mutableListOf(), null, progress).tensor(2).samples()
+            }
+            val scores = open(c, "speech_encoder", style).use { encoder ->
+                voices.mapIndexed { index, clip ->
+                    ensureActive()
+                    progress("Porównanie z profilem • ${index+1}/8")
+                    floats(clip, 1L, clip.size.toLong()).use { audio ->
+                        encoder.run(mapOf("audio_values" to audio)).use { result ->
+                            voiceCosine(target, result.tensor(2).samples())
+                        }
+                    }
+                }
+            }
+            ensureActive()
+            check(!SystemReader.enabled(c) && c.readerStyle().slot == slot) { "Zmieniono profil" }
+            val best = scores.indices.maxByOrNull { scores[it] }!!
+            Multi8.activate(c, slot, best)
+            scores
+        }
+    }
+
     suspend fun vector(c: Context, samples: FloatArray): FloatArray = lock.withLock {
         val clip = samples.copyOf(minOf(samples.size, 240000))
         open(c, "speech_encoder", ReaderStyle(backend = "CPU")).use { encoder ->
@@ -902,64 +995,7 @@ internal object LocalPolishVoice {
             memoryCheckpoint("start")
             val profileStart = now()
             progress?.invoke("Wczytywanie profilu głosu")
-            val ref = session.speakers.acquire(style.slot, revisions[style.slot]) {
-                val source = sample(c, style.slot).readBytes()
-                val saved = profile(c, style.slot)
-                val cached = VoiceProfileStore.load(saved, source)?.let { restore(it) }
-                if (cached != null) {
-                    trace.add("profil z urządzenia")
-                    cached
-                } else {
-                    session.cool()
-                    progress?.invoke("Analiza próbki głosu")
-                    val takes = VoiceTakes.unpack(source)
-                    val worker = currentCoroutineContext()
-                    val encoderStyle = if (selected.backend == "AUTO" && takes.size > 3) {
-                        val key = "race-v4-${BuildConfig.VERSION_CODE}-speech_encoder-${selected.slot}-${selected.threads}"
-                        val measured = probeSettings?.getString(key) ?: c.getSharedPreferences("reader_voice", 0).getString(key, null)
-                        selected.copy(backend = measured ?: "CPU")
-                    } else selected
-                    val voice = voiceStage(c, "speech_encoder", encoderStyle, trace, progress != null, session.allowBenchmark) { encoder ->
-                        fun encode(clip: FloatArray): EncodedVoice {
-                            worker.ensureActive()
-                            val result = floats(clip, 1L, clip.size.toLong()).use {
-                                encoder.run(mapOf("audio_values" to it), options)
-                            }
-                            return try { EncodedVoice(List(4) { result.tensor(it) }, result) }
-                                catch (e: Exception) { result.close(); throw e }
-                        }
-                        if (takes.size == 1 && source.size <= 960000) encode(takes.first()) else {
-                            var reference: List<VoiceBlock>? = null
-                            val vectors = takes.mapIndexed { i, clip ->
-                                val windows = VoiceTakes.windows(clip)
-                                val parts = windows.mapIndexed { j, part ->
-                                    progress?.invoke("Nagranie ${i+1}/${takes.size} • część ${j+1}/${windows.size}")
-                                    worker.ensureActive()
-                                    if (!part.hasReaderSignal()) null else encode(part).use { voice ->
-                                        // Keep tokens and aligned features from one continuous prompt.
-                                        if (reference == null) reference = voice.blocks()
-                                        voice.tensor(2).samples()
-                                    }
-                                }.filterNotNull()
-                                require(parts.isNotEmpty()) { "Brak sygnału w nagraniu ${i+1}" }
-                                if (parts.size == 1) parts.single() else VoiceTakes.average(parts)
-                            }
-                            progress?.invoke("Łączenie cech głosu")
-                            val blocks = checkNotNull(reference)
-                            val mean = if (vectors.size == 1) vectors.single() else VoiceTakes.average(vectors)
-                            require(blocks[2].data.size == mean.size * 4)
-                            ByteBuffer.wrap(blocks[2].data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().put(mean)
-                            checkNotNull(restore(blocks)) { "Nie udało się połączyć cech głosu" }
-                        }
-                    }
-                    trace.add("nagrania: ${takes.size}, ${source.size / 96} ms")
-                    try {
-                        VoiceProfileStore.save(saved, source, voice.blocks())
-                        trace.add("zapisano analizę")
-                    } catch (_: Exception) { trace.add("profil tylko w sesji") }
-                    voice
-                }
-            }
+            val ref = speakerProfile(c, session, style, selected, trace, options, progress)
             if (trace.isEmpty()) trace.add("wejście: profil z pamięci")
             run {
                 val prompt = ref.tensor(1).longBuffer

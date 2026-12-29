@@ -180,6 +180,7 @@ internal fun PiperColorPanel(slot: Int, consent: Boolean, busy: Boolean, shared:
     val c = LocalContext.current
     if (!LocalPolishVoice.hasVoice(c, slot)) return
     val current = PiperSource.read(c, slot)
+    if (current?.engine == Multi8.ENGINE) return
     var engine by remember(slot, current) { mutableStateOf(current?.engine.orEmpty()) }
     var voices by remember(engine, refresh) { mutableStateOf(emptyMap<String, String>()) }
     var name by remember(slot, current, engine) { mutableStateOf(current?.takeIf { it.engine == engine }?.voice.orEmpty()) }
@@ -218,4 +219,77 @@ internal fun PiperColorPanel(slot: Int, consent: Boolean, busy: Boolean, shared:
             update()
         }) { Text("Wyłącz zmianę barwy i wróć do Chatterbox") }
     }
+}
+
+@Composable
+internal fun Multi8Panel(slot: Int, consent: Boolean, busy: Boolean, shared: Boolean,
+    setBusy: (Boolean) -> Unit, refresh: () -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val current = PiperSource.read(c, slot)?.takeIf { it.engine == Multi8.ENGINE }
+    var sid by remember(slot, current) { mutableStateOf(current?.voice ?: "0") }
+    var status by remember(slot) { mutableStateOf("") }
+    var job by remember { mutableStateOf<Job?>(null) }
+    val usable = !shared && !busy
+    val canFit = usable && consent && LocalPolishVoice.hasVoice(c, slot) && LocalPolishVoice.ready(c)
+    fun launchTask(block: suspend () -> String) {
+        if (!usable || job != null) return
+        setBusy(true)
+        job = scope.launch(start = CoroutineStart.LAZY) {
+            try { status = "Przetwarzanie…"; status = block() }
+            catch (e: CancellationException) { status = "Przerwano"; throw e }
+            catch (e: Exception) { status = e.message ?: "Błąd Pipera" }
+            catch (_: LinkageError) { status = "Brak biblioteki syntezy" }
+            finally { setBusy(false); job = null; refresh() }
+        }
+        job?.start()
+    }
+
+    Text("Multi8 High • polski • 8 głosów")
+    if (current != null) Text("Profil ${slot+1} • Multi8 #${current.voice} z barwą Chatterbox")
+    if (shared) Text("Przed zmianami wyłącz udostępnianie głosu Androidowi.")
+    if (!Multi8.installed(c)) {
+        OutlinedButton(enabled = usable, onClick = { launchTask {
+            Multi8.install(c) { status = "Pobieranie Multi8 • $it%" }
+            "Zainstalowano Multi8. Odsłuchaj głosy od 0 do 7."
+        } }) { Text("Pobierz Multi8 High • 128 MB") }
+    } else {
+        Text("Eksperymentalna polska wymowa. Po pobraniu wszystko działa na urządzeniu.")
+        ReaderChoice("Głos Multi8", sid, (0..7).associate { it.toString() to "Multi8 #$it" }) {
+            if (usable) sid = it
+        }
+        TextButton(enabled = usable, onClick = { launchTask {
+            val file = File.createTempFile("multi8-", ".wav", c.cacheDir)
+            try {
+                val wave = Multi8.audio(c, Multi8.PHRASE, sid.toInt())
+                withContext(Dispatchers.IO) { writeVoiceWave(wave, file) }
+                StudioPlayback().playFile(file) {}
+                "Odtworzono Multi8 #$sid bez zmiany barwy"
+            } finally { file.delete() }
+        } }) { Text("Odsłuchaj głos bazowy") }
+        Text("Dopasowanie porówna osiem głosów z wektorem ze wszystkich nagrań. Zapisze najlepszy wariant w profilu. Wagi Piper pozostaną bez zmian.")
+        if (!canFit && usable) Text("Pobierz Chatterbox, zapisz nagrania i zaznacz zgodę na używanie głosu.")
+        OutlinedButton(enabled = canFit, onClick = { launchTask {
+            val scores = LocalPolishVoice.fitMulti8(c, slot) { status = it }
+            val order = scores.indices.sortedByDescending { scores[it] }
+            sid = order.first().toString()
+            "Zapisano #$sid • podobieństwo wektorów (−1 do 1) • " +
+                order.joinToString { String.format(Locale.ROOT, "#%d %.3f", it, scores[it]) }
+        } }) { Text("Dopasuj do moich nagrań i zapisz") }
+        OutlinedButton(enabled = canFit, onClick = {
+            Multi8.activate(c, slot, sid.toInt())
+            status = "Zapisano Multi8 #$sid"
+            refresh()
+        }) { Text("Użyj #$sid z moją barwą") }
+        if (current != null) {
+            Text("Wybierz język polski i „Odsłuchaj wybrany głos”. Po dodaniu nagrań możesz ponowić dopasowanie.")
+            TextButton(enabled = usable, onClick = {
+                PiperSource.save(c, slot, null)
+                status = "Wyłączono Multi8"
+                refresh()
+            }) { Text("Wróć do Chatterbox") }
+        }
+    }
+    if (job != null) TextButton(onClick = { job?.cancel() }) { Text("Przerwij pracę Multi8") }
+    if (status.isNotBlank()) Text(status)
 }
