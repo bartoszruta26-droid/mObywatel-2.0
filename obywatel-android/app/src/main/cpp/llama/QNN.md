@@ -57,3 +57,12 @@ Biblioteka DSP zawiera wariant V66 w tym APK. Możliwość jej użycia przez
 ONNX Runtime zależy od sterownika i grafu. Brak operatora QNN w profilu
 pierwszego wykonania wyklucza próbę. Profil nie potwierdza pełnego
 przeniesienia grafu ani konkretnej architektury sprzętu.
+
+## Test APK ARM64 po rozszerzeniu profili głosowych
+
+Porównaj odczyt tego samego zdania dla jednej próbki oraz dla profilu
+z 20 nagrań po 20 sekund. Po zmianie profilu powtórz pomiar akceleracji.
+Zapisz osobno czas pierwszego odczytu i kolejnego odczytu z bufora,
+wybrany układ dla kodera i dekodera oraz szczytowe użycie RAM.
+Po przywróceniu starszego archiwum sprawdź ponownie odczyt i nazwę głosu.
+Przy porównywaniu wyników podaj SHA rewizji i sumę SHA-256 pliku APK.
