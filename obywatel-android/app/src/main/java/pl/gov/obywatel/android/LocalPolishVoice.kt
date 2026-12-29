@@ -448,6 +448,7 @@ internal object LocalPolishVoice {
         }
         var previous: OrtSession.Result? = null
         var length = 0
+        var maskValues = LongArray(0)
         fun profilePrefix(name: String): String? = if (progress != null &&
             c.getSharedPreferences("reader_voice", 0).getBoolean("operator_profiling", false))
             File(c.cacheDir, "ort-$name-" + java.util.UUID.randomUUID()).path else null
@@ -487,7 +488,8 @@ internal object LocalPolishVoice {
                                 fun infer(embeddings: OnnxTensor, count: Int): OrtSession.Result {
                                     require(count > 0 && length <= Int.MAX_VALUE - count) { "Nieprawidłowa długość kontekstu Chatterbox" }
                                     length += count
-                                    return longs(LongArray(length) { 1L }).use { mask ->
+                                    if (maskValues.size != length) maskValues = LongArray(length) { 1L }
+                                    return longs(maskValues).use { mask ->
                                         inputs["inputs_embeds"] = embeddings
                                         inputs["attention_mask"] = mask
                                         for (i in cacheNames.indices) {
