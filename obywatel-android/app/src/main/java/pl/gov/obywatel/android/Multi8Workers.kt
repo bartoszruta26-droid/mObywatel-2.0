@@ -39,7 +39,11 @@ internal class Multi8Workers : AutoCloseable {
 
     suspend fun <T> useNext(block: suspend (Multi8) -> T): T {
         val worker = free.receive()
-        return try { block(worker) } finally { check(free.trySend(worker).isSuccess) }
+        return try { block(worker) } finally {
+            // Closing the pool during cancellation must not mask the original exception.
+            val returned = free.trySend(worker)
+            check(returned.isSuccess || returned.isClosed)
+        }
     }
 
     override fun close() {
