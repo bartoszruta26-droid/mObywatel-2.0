@@ -474,6 +474,7 @@ internal object LocalPolishVoice {
                                 }
                                 check(best >= 0) { "Brak skończonych wyników modelu Chatterbox" }
                                 if (best == 6562) break
+                                check(tokenCount < 500) { "Podziel tekst na krótsze zdania" }
                                 tokens[tokenCount++] = best.toLong()
                                 seen.set(best)
                             }
