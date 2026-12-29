@@ -206,6 +206,11 @@ internal class Multi8 private constructor(private val folder: File, sid: Int = 0
             verifyProvider(active)
             decoderCache[frames] = active to providerReport
             return pcm
+        } catch (failure: Throwable) {
+            // Never reuse a decoder after failed or cancelled native inference.
+            decoderCache.remove(frames)
+            verified = false
+            throw failure
         } finally {
             if (!decoderCache.containsKey(frames)) {
                 decoder = null
