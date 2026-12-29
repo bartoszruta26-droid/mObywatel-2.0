@@ -125,6 +125,8 @@ internal data class ReaderWave(val rate: Int, val bits: Int, val channels: Int, 
     }
 }
 
+internal fun readerRamMinimum(graph: String) = if (graph == "language_model") 3500000000L else 1100000000L
+
 internal const val PROBE_STEPS = 48
 
 internal fun writeVoiceWave(wave: FloatArray, output: File) {
@@ -157,7 +159,6 @@ internal suspend fun runReaderProbe(limitMs: Long, stop: () -> Unit, work: suspe
 
 internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, progress: (String) -> Unit): String {
     check(LocalPolishVoice.ready(this)) { "Najpierw pobierz model i wybierz nagranie" }
-    val session = LocalPolishVoice.Session()
     val graph = LocalPolishVoice.active(this)
     val raw = File.createTempFile("test-tts-", ".wav", cacheDir)
     val converted = File(raw.path + ".studio.wav")
@@ -174,12 +175,14 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
             val delivery = style.forPhrase(sentence)
             val app = this
             var stage = "Start"
-            val completed = OrtSession.RunOptions().use { options ->
-                runReaderProbe(90000L, { options.setTerminate(true) }) {
-                    LocalPolishVoice.render(app, sentence, raw, session, language, graph,
-                        delivery.copy(backend = "CPU"), options) {
-                        stage = it
-                        progress(it)
+            val completed = LocalPolishVoice.Session().use { session ->
+                OrtSession.RunOptions().use { options ->
+                    runReaderProbe(90000L, { options.setTerminate(true) }) {
+                        LocalPolishVoice.render(app, sentence, raw, session, language, graph,
+                            delivery.copy(backend = "CPU"), options) {
+                            stage = it
+                            progress(it)
+                        }
                     }
                 }
             }
@@ -201,5 +204,5 @@ internal suspend fun Context.readerProbe(style: ReaderStyle, language: String, p
                 elapsed / 1000.0, elapsed / 1000.0 / original.seconds, total / 1000.0, result.seconds))
         }
         return "Test zakończony • 96 kHz / 24 bity\n" + reports.joinToString("\n")
-    } finally { raw.delete(); converted.delete(); session.close() }
+    } finally { raw.delete(); converted.delete() }
 }

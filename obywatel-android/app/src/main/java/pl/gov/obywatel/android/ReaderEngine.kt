@@ -128,7 +128,11 @@ internal suspend fun Context.renderSpeech(job: ReadingJob, folder: File? = null,
                     if (folder == null) {
                         queued = if (i < parts.lastIndex) prepareOne(i + 1) else null
                         // Defer a failed lookahead until its turn, so the current WAV finishes.
-                        queued?.start()
+                        if (queued != null) {
+                            val ram = android.app.ActivityManager.MemoryInfo()
+                            this@renderSpeech.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(ram)
+                            if (!ram.lowMemory && ram.availMem > readerRamMinimum(graph) + 600000000L) queued?.start()
+                        }
                         playback.play(current) { before(i, parts.size, language) }
                         current.delete()
                     }

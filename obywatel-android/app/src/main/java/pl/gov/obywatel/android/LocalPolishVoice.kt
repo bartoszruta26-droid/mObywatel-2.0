@@ -211,6 +211,9 @@ internal object LocalPolishVoice {
     }
     private fun open(c: Context, graph: String, style: ReaderStyle, probe: QnnProbe? = null): OrtSession {
         return OrtSession.SessionOptions().use { options ->
+            // Variable KV lengths and one-shot audio graphs do not need retained CPU pools.
+            options.setCPUArenaAllocator(false)
+            options.setMemoryPatternOptimization(false)
             options.setIntraOpNumThreads(style.threads.coerceIn(1, 4))
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
             if (graph == "speech_encoder" || graph == "conditional_decoder") {
@@ -384,14 +387,23 @@ internal object LocalPolishVoice {
             check(installed(c, graph)) { "Najpierw pobierz modele Chatterbox" }
             check(sample(c, style.slot).isFile) { "Wybierz próbkę głosu" }
             val memory = android.app.ActivityManager.MemoryInfo()
-            c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-            check(!memory.lowMemory && memory.availMem > (if (graph == "language_model") 3500000000L else 1100000000L)) { "Za mało wolnej pamięci RAM. Zamknij inne aplikacje." }
+            val manager = c.getSystemService(android.app.ActivityManager::class.java)
+            val minimum = readerRamMinimum(graph)
+            for (attempt in 0..8) {
+                manager.getMemoryInfo(memory)
+                if (!memory.lowMemory && memory.availMem > minimum) break
+                val detail = "RAM • dostępne ${memory.availMem / 1000000} MB • wymagane ponad ${minimum / 1000000} MB" +
+                    if (memory.lowMemory) " • Android zgłasza niedobór pamięci" else ""
+                if (attempt == 8) error(detail + if (graph == "language_model") " • wybierz Q4" else " • zamknij inne aplikacje i spróbuj ponownie")
+                progress?.invoke("$detail • czekam ${8 - attempt} s")
+                delay(1000)
+            }
             val tokenizer = session.tokenizer ?: JSONObject(asset(c, "tokenizer.json").readText()).also { session.tokenizer = it }
             val ids = tokenize(tokenizer, text, language)
             val trace = mutableListOf<String>()
-            val selected = if (style.backend in QnnHtp.backends || style.backend in listOf("PAD", "AUTO")) {
+            val selected = if (style.backend == "AUTO" && memory.availMem < minimum + 1000000000L) style.copy(backend = "CPU")
+            else if (style.backend in QnnHtp.backends || style.backend in listOf("PAD", "AUTO")) {
                 val state = PadSnapshot.read(c)
-                val minimum = if (graph == "language_model") 3500000000L else 1100000000L
                 val allow = !state.low && PadAcceleration.allowVoice(state.available, state.threshold,
                     minimum, state.thermal ?: -1)
                 style.copy(backend = if (allow) style.backend else "CPU",
