@@ -572,7 +572,24 @@ internal object LocalPolishVoice {
                 val generationStart = now()
                 trace.add("profil ${generationStart - profileStart} ms")
                 memoryCheckpoint("przed generacją")
-                val generated = generate(c, ref, ids, graph, selected, options, progress)
+                val generationBackend = if (selected.backend == "AUTO" &&
+                    OrtEnvironment.getAvailableProviders().any { it.name == "XNNPACK" }) "XNNPACK" else selected.backend
+                val generated = if (generationBackend == "XNNPACK") {
+                    try {
+                        generate(c, ref, ids, graph, selected.copy(backend = "XNNPACK"), options, progress).also {
+                            trace.add("generacja: żądanie XNNPACK (możliwy fallback operatorów CPU)")
+                        }
+                    } catch (e: ai.onnxruntime.OrtException) {
+                        ensureActive()
+                        if (!QnnHtp.retryable(e)) throw e
+                        memoryCheckpoint("przed ponowieniem CPU")
+                        trace.add("generacja: XNNPACK niedostępny, ponowienie CPU")
+                        generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress)
+                    }
+                } else {
+                    trace.add("generacja: CPU")
+                    generate(c, ref, ids, graph, selected.copy(backend = "CPU"), options, progress)
+                }
                 ensureActive()
                 val decoderStart = now()
                 trace.add("generacja ${decoderStart - generationStart} ms")
